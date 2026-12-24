@@ -37,8 +37,6 @@ pub use calendars::{
     NextcloudAccount, NextcloudState, PALETTE_COLOR, PALETTE_COLORS, RemovalRefusal, TALK_ASKS_MAX, TalkAsk, TalkState,
 };
 pub(crate) use chats::Created;
-#[cfg(test)]
-pub(crate) use chats::TEAMS_NOT_YET;
 pub(crate) use chats::TeamsPrivately;
 pub(crate) use chats::WebexWantedFile;
 pub(crate) use chats::default_settings as default_teams_settings;

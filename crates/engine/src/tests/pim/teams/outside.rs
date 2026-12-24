@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Engine tests: Teams with people of other organisations. The commands and their params, each refused
-//! whole when anything in it isn't what it says; the settings; and that what isn't written yet says so and
-//! asks nothing of anyone.
+//! whole when anything in it isn't what it says; and the settings.
 
 use super::*;
-use crate::session::pim::TEAMS_NOT_YET;
 
 /// Files sent to people outside: who couldn't be given one, and the two ways out.
 mod files;
@@ -22,14 +20,6 @@ fn refused(s: &mut Session, id: &str, params: &[Value]) {
         assert!(matches!(s.run(id, v), Err(CmdError::Params(_))), "{id} {v}: {:?}", s.run(id, v));
     }
     assert!(teams_jobs(s).is_empty(), "{id}");
-}
-
-/// The params are taken, and it says that it can't be done yet.
-fn not_yet(s: &mut Session, id: &str, params: &[Value]) {
-    for v in params {
-        assert!(matches!(s.run(id, v), Err(CmdError::Disabled(why)) if why == TEAMS_NOT_YET), "{id} {v}: {:?}", s.run(id, v));
-    }
-    assert!(teams_jobs(s).is_empty() && s.take_teams_page().is_none(), "{id}");
 }
 
 #[test]

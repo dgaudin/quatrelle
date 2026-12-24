@@ -65,9 +65,6 @@ pub(crate) use sharing::TeamsPrivately;
 #[cfg(test)]
 pub(crate) use window::row_scans;
 
-/// The refusal of what is planned with people of other organisations and isn't written yet.
-pub(crate) const TEAMS_NOT_YET: &str = "this can't be done from here yet";
-
 /// The most search hits kept (the worker sends at most this many).
 pub const TEAMS_HITS_MAX: usize = 200;
 /// The most people whose presence is kept.
