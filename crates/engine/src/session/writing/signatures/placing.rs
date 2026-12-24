@@ -59,7 +59,8 @@ impl Compose {
     /// with the line over it.
     fn own_end(&self, words: &mime::QuoteWords) -> usize {
         let all = self.body.chars().count();
-        let header = quote_header(&self.body, words).or_else(|| quote_header(&self.body, &mime::QuoteWords::default()));
+        let found = |words: &mime::QuoteWords| quote_header(&self.body, words, mime::QUOTE_SIGN);
+        let header = found(words).or_else(|| found(&mime::QuoteWords::default()));
         let at = match header {
             Some((b, _)) => chars_to(&self.body, b),
             // A reply whose header isn't one known (another language's): from the line over it.

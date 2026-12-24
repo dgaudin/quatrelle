@@ -194,16 +194,27 @@ fn one_spaced(text: &str) -> String {
 /// What the user wrote of message `c`: its text without the signature put in it (its text as it
 /// went in, or where one written in HTML stands) and without an original quoted under it, from
 /// its header on (who sent it, when, to whom, its subject, written in `words`), whether or not the
-/// message still knows it's a reply (a draft saved elsewhere doesn't); and its subject, empty
-/// when it's the original's (`Re: …` as the reply came).
-pub(super) fn own_words<'a>(c: &'a Compose, words: &mime::QuoteWords) -> (String, &'a str) {
+/// message still knows it's a reply (a draft saved elsewhere doesn't), and with `sign` before each
+/// of its lines or without; and its subject, empty when it's the original's (`Re: …` as the reply
+/// came).
+pub(super) fn own_words<'a>(c: &'a Compose, words: &mime::QuoteWords, sign: &str) -> (String, &'a str) {
     let mut text = c.body.as_str();
     let mut subject = c.subject.as_str();
-    if let Some((at, original)) = quote_header(text, words) {
+    let base = quatrelle_model::thread::base_subject(subject);
+    let same = |original: &str| base.eq_ignore_ascii_case(&quatrelle_model::thread::base_subject(original));
+    if let Some((at, original)) = quote_header(text, words, sign) {
         text = text.get(..at).unwrap_or(text);
-        if quatrelle_model::thread::base_subject(subject).eq_ignore_ascii_case(&quatrelle_model::thread::base_subject(original)) {
+        if same(original) {
             subject = "";
         }
+    } else if let Some(q) = &c.quote {
+        // Set off, its header is with it, out of the text.
+        if same(&q.parsed.subject) {
+            subject = "";
+        }
+    } else if c.mode.is_some() && base.len() < subject.trim().len() {
+        // Attached or left out: its subject is known by the `Re:` before it.
+        subject = "";
     }
     let mut text = text.replace(mime::rich::SIGNATURE, "");
     let signature = c.signature.trim();
@@ -216,15 +227,18 @@ pub(super) fn own_words<'a>(c: &'a Compose, words: &mime::QuoteWords) -> (String
 }
 
 /// Where the original's header starts in a reply's text (a line `From: …`, in `words`, with
-/// `Sent: …` right under it), and the subject it gives.
-pub(super) fn quote_header<'a>(text: &'a str, words: &mime::QuoteWords) -> Option<(usize, &'a str)> {
+/// `Sent: …` right under it, `sign` before them or not), and the subject it gives.
+pub(super) fn quote_header<'a>(text: &'a str, words: &mime::QuoteWords, sign: &str) -> Option<(usize, &'a str)> {
+    fn unsigned<'a>(line: &'a str, sign: &str) -> &'a str {
+        line.strip_prefix(sign).and_then(|l| l.strip_prefix(' ')).unwrap_or(line)
+    }
     let (from, sent, subject) = (format!("{} ", words.from), format!("{} ", words.sent), format!("{} ", words.subject));
     let mut at = 0;
     let mut lines = text.split_inclusive('\n').peekable();
     while let Some(line) = lines.next() {
-        if line.starts_with(&from) && lines.peek().is_some_and(|next| next.starts_with(&sent)) {
+        if unsigned(line, sign).starts_with(&from) && lines.peek().is_some_and(|next| unsigned(next, sign).starts_with(&sent)) {
             let header = text.get(at..).unwrap_or_default();
-            let original = header.lines().take(8).find_map(|l| l.strip_prefix(&subject)).unwrap_or_default();
+            let original = header.lines().take(8).find_map(|l| unsigned(l, sign).strip_prefix(&subject)).unwrap_or_default();
             return Some((at, original.trim()));
         }
         at += line.len();

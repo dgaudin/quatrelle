@@ -176,12 +176,14 @@ fn same_part(c: &Compose, at: usize, text: &str, styles: &quatrelle_mime::rich::
 
 /// Where the text the user wrote ends in a message being written: before its signature, or for
 /// a reply or a forward without one, before the message quoted: its `From:` line, in `from`,
-/// the interface's word for it (« De : » in French), or in English.
-pub fn own_text_end(c: &Compose, from: &str) -> usize {
+/// the interface's word for it (« De : » in French), or in English, `sign` before it or not. An
+/// original set off in HTML isn't in the text.
+pub fn own_text_end(c: &Compose, from: &str, sign: &str) -> usize {
     let body = c.body.as_str();
     let sig = Some(c.signature.trim()).filter(|s| !s.is_empty()).and_then(|s| body.find(s));
     let quote = c.mode.and_then(|_| {
-        [from.trim(), "From:"].into_iter().filter(|w| !w.is_empty()).filter_map(|w| body.find(&format!("\n{w} ")).map(|i| i + 1)).min()
+        let words = [from.trim(), "From:"].into_iter().filter(|w| !w.is_empty());
+        words.flat_map(|w| [format!("\n{w} "), format!("\n{sign} {w} ")]).filter_map(|w| body.find(&w).map(|i| i + 1)).min()
     });
     let end = match (sig, quote) {
         (Some(a), Some(b)) => a.min(b),
@@ -495,7 +497,7 @@ impl Session {
         }
         let prompt = rewrite_prompt(how).ok_or_else(|| CmdError::Params(format!("no rewrite `{how}`")))?;
         let c = self.compose.as_ref().ok_or_else(|| CmdError::Disabled("write a message first".into()))?;
-        let end = own_text_end(c, &self.quote_words.from);
+        let end = own_text_end(c, &self.quote_words.from, self.prefs.defaults.sign());
         let (start, stop) = match selection {
             Some((a, b)) if b > a => {
                 let (start, stop) = (a.min(end), b.min(end));
@@ -542,7 +544,9 @@ impl Session {
     /// Whether something is written in the message being written, above its signature or the
     /// message quoted: what Rewrite works on (its button stays grey until then).
     pub fn has_written_text(&self) -> bool {
-        self.compose.as_ref().is_some_and(|c| c.body.chars().take(own_text_end(c, &self.quote_words.from)).any(|ch| !ch.is_whitespace()))
+        self.compose
+            .as_ref()
+            .is_some_and(|c| c.body.chars().take(own_text_end(c, &self.quote_words.from, self.prefs.defaults.sign())).any(|ch| !ch.is_whitespace()))
     }
 
     /// Put the rewritten text in place of the part it was asked about (`use`), or let it go. It

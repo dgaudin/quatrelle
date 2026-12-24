@@ -245,7 +245,7 @@ impl Session {
         let came_as = r.security.as_ref().filter(|s| s.lock.is_some() || s.signed.is_some()).map(|s| if s.pgp { Scheme::Pgp } else { Scheme::Smime });
         let encrypted = r.security.as_ref().is_some_and(|s| matches!(s.lock, Some(Lock::Open { .. })));
         let parsed = r.parsed.ok_or_else(|| CmdError::Disabled(crate::STILL_DOWNLOADING.into()))?;
-        if r.text_first && !answerable_from_text(&parsed, mode) {
+        if r.text_first && !self.left_out(mode) && !answerable_from_text(&parsed, mode) {
             self.whole_here()?;
         }
         let raw = self.readable_raw(&r.key);
@@ -265,7 +265,8 @@ impl Session {
     }
 
     /// The answer to (or forward of) the message `a` says, as Outlook writes it.
-    pub(crate) fn answer(&mut self, a: Answered, mode: ReplyMode) -> CmdResult {
+    pub(crate) fn answer(&mut self, mut a: Answered, mode: ReplyMode) -> CmdResult {
+        let original = self.chosen_original(&mut a, mode)?;
         let can = match a.came_as {
             Some(Scheme::Pgp) => self.pgp_active(&a.account),
             _ => self.identity(&a.account).is_some(),
@@ -342,6 +343,7 @@ impl Session {
             quote,
             ..Default::default()
         });
+        self.place_original(original);
         self.dress_compose();
         self.style_signature();
         if let Some(c) = self.compose.as_mut() {
@@ -387,13 +389,12 @@ impl Session {
         let from = self.compose.as_ref().map_or(r.key.account.clone(), |c| c.account.clone());
         let (sig, signature_id) = self.starting_signature(&from, true);
         let subject = r.parsed.as_ref().map(|p| p.subject.trim().to_string()).unwrap_or_default();
-        let name = format!("{}.eml", if subject.is_empty() { "message" } else { subject.as_str() });
         if let Some(c) = self.compose.as_mut() {
             // Before the text: what's typed is given its look around it.
             (c.signature, c.signature_id) = (sig.clone(), signature_id);
             c.set_text(if sig.is_empty() { String::new() } else { format!("\n\n{sig}") });
             c.quote = None;
-            c.attachments = vec![OutAttachment::message(name, raw)];
+            c.attachments = vec![quote::attached(&subject, raw)];
         }
         self.style_signature();
         Ok(out)
@@ -489,7 +490,7 @@ impl Session {
         // Something said to be attached, and nothing is: the words the user wrote alone, not the
         // signature, nor a reply's subject as it came, nor the original under it.
         if d.attachments.is_empty() && c.links.is_empty() && self.prefs.attachment_reminder {
-            let (own, subject) = reminder::own_words(c, &self.quote_words);
+            let (own, subject) = reminder::own_words(c, &self.quote_words, self.prefs.defaults.sign());
             if reminder::mentions_attachment(subject, &own) {
                 found.push(SendCheck::MissingAttachment);
             }

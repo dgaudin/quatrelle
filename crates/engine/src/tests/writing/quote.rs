@@ -7,6 +7,8 @@
 use super::drafts::{MILL, open_mill};
 use super::*;
 
+mod chosen;
+
 /// The block of text of the quote that holds `words`.
 fn cell_with(c: &crate::Compose, words: &str) -> usize {
     let q = c.quote.clone().expect("a quote");

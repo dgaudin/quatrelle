@@ -227,12 +227,17 @@ Content-Type: multipart/related; boundary=\"R\"\r\n\r\n--R\r\nContent-Type: text
 
 /// [`MILL`] in the sample Inbox, opened in the reading pane; its key.
 pub(super) fn open_mill(s: &mut Session) -> MessageKey {
+    open_in_inbox(s, MILL, 9400)
+}
+
+/// Message `raw`, put in the sample Inbox as number `uid`, opened in the reading pane; its key.
+pub(super) fn open_in_inbox(s: &mut Session, raw: &[u8], uid: u32) -> MessageKey {
     let store = s.store.clone().unwrap();
     let mut inbox = store.load_folder("sample", "INBOX").unwrap();
-    let key = MessageKey { account: "sample".into(), folder: "INBOX".into(), validity: inbox.validity, uid: 9400 };
-    inbox.messages.insert(0, quatrelle_mime::summary_from_full(MILL, key.clone(), quatrelle_model::Flags::default(), 0, NOW - 3600));
+    let key = MessageKey { account: "sample".into(), folder: "INBOX".into(), validity: inbox.validity, uid };
+    inbox.messages.insert(0, quatrelle_mime::summary_from_full(raw, key.clone(), quatrelle_model::Flags::default(), 0, NOW - 3600));
     store.save_folder("sample", "INBOX", &inbox).unwrap();
-    store.write_body(&key, MILL).unwrap();
+    store.write_body(&key, raw).unwrap();
     s.apply(Event::FolderChanged { account: "sample".into(), folder: "INBOX".into() });
     s.run("folder.open", &json!({"account": "sample", "folder": "INBOX"})).unwrap();
     s.run("list.open", &json!({"key": key.to_id()})).unwrap();
