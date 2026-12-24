@@ -344,7 +344,8 @@ impl Session {
 
     /// A message opened again (a draft): which named signature stands in it, so that it can be
     /// changed for another. One written in HTML by its code, else the one whose words stand on
-    /// lines of their own: the account's before the others, then the longest.
+    /// lines of their own: the longest (one can begin as another does), the account's before the
+    /// others.
     pub(in crate::session) fn recognise_signature(&self, c: &mut Compose) {
         if !c.signature_html.is_empty() {
             let text = |html: &str| signature_text(html);
@@ -357,7 +358,7 @@ impl Session {
         let account = &c.account;
         let its = |id: &str| [false, true].into_iter().any(|reply| self.account_signature(account, reply).is_some_and(|s| s.id == id));
         let mut all: Vec<&NamedSignature> = self.signatures.iter().filter(|s| !s.is_html()).collect();
-        all.sort_by_key(|s| (!its(&s.id), std::cmp::Reverse(s.text.len())));
+        all.sort_by_key(|s| (std::cmp::Reverse(s.text.trim_end().len()), !its(&s.id)));
         let found = all.into_iter().find_map(|s| stands(&c.body, &s.text, own).map(|r| (s.id.clone(), r)));
         let Some((id, mut at)) = found else { return };
         // The `-- ` line over it is part of it (its space may have gone on the way).

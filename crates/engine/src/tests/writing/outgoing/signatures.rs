@@ -562,3 +562,24 @@ fn the_list_is_kept_for_the_person_alone_and_within_bounds() {
     assert_eq!(names(&reopen(&store)), ["One"]);
     let _ = std::fs::remove_dir_all(store.root());
 }
+/// A draft whose signature begins as the account's own does: the whole of it is known, and goes
+/// when another is chosen.
+#[test]
+fn the_longest_signature_a_draft_has_is_its_own() {
+    let mut s = sample_session("signatures-longest");
+    save(&mut s, "Mine", "Didier");
+    save(&mut s, "Full", "Didier\nDirecteur");
+    s.run("account.signatures", &json!({"account": "sample", "newMessages": "Mine", "replies": "Mine"})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.insertSignature", &json!({"signature": "Full"})).unwrap();
+    s.run("compose.update", &json!({"subject": "Longest"})).unwrap();
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    s.compose = None;
+    s.run("folder.open", &json!({"account": "sample", "folder": "Drafts"})).unwrap();
+    let key = s.list.iter().find(|m| m.subject == "Longest").unwrap().key.to_id();
+    s.run("draft.edit", &json!({"key": key})).unwrap();
+    s.change_signature(None, 0).unwrap();
+    assert!(!body(&s).contains("Directeur"), "{:?}", body(&s));
+    done(s);
+}
+
