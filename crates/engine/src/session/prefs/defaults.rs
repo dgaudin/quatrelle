@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! What is done unless it's said otherwise (File › Options): how messages are written and answered,
-//! the reminders of new events, how Quatrelle opens and quits. Kept
+//! the reminders of new events, how Quatrelle opens and quits, the calendar's second time zone. Kept
 //! together in the settings under `defaults`, each read alone: one that isn't what it should be
 //! starts as it does for everyone, the others are kept.
 
@@ -84,6 +84,9 @@ pub struct Defaults {
     pub start: StartAt,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_view: Option<View>,
+    /// The second time zone in the calendar's Day and Week views.
+    #[serde(skip_serializing_if = "SecondZone::is_none")]
+    pub second_zone: SecondZone,
 }
 
 impl Default for Defaults {
@@ -100,6 +103,7 @@ impl Default for Defaults {
             empty_deleted: false,
             start: StartAt::Inbox,
             last_view: None,
+            second_zone: SecondZone::default(),
         }
     }
 }
@@ -148,6 +152,7 @@ impl Defaults {
             empty_deleted: v.get("emptyDeleted") == Some(&Value::Bool(true)),
             start: StartAt::read(v.get("start")),
             last_view: start::read_view(v.get("lastView")),
+            second_zone: SecondZone::read(v.get("secondZone")),
         }
     }
 }

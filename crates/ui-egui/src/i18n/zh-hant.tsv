@@ -4873,4 +4873,12 @@ key	Right	向右鍵
 	Folder shown when Quatrelle opens	開啟 Quatrelle 時顯示的資料夾
 	The folder last shown	上次顯示的資料夾
 	It asks each time, with the number of messages in each account. They are deleted for good.	每次都會詢問，並顯示各帳戶的郵件數。郵件將被永久刪除。
+	Show a second time zone	顯示第二個時區
+	Its hours beside yours in the Day and Week views	在日檢視和週檢視中，其時間顯示在您的時間旁邊
+	Second time zone	第二個時區
+	Name shown over its hours	顯示在其時間上方的名稱
+	Look for a city or region	尋找城市或地區
+	Nothing found	找不到任何內容
+	That day, {zone} is {shift} from the hours shown at the side	當天，{zone} 與側邊顯示的時間相差 {shift}
+	For part of that day, {zone} is {shift} from the hours shown at the side	當天的部分時間，{zone} 與側邊顯示的時間相差 {shift}
 	An account that keeps nothing on this computer is left as it is.	不在此電腦上保存任何內容的帳戶保持不變。

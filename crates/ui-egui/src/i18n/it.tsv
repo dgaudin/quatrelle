@@ -4861,4 +4861,12 @@ key	Right	Destra
 	Folder shown when Quatrelle opens	Cartella mostrata all’apertura di Quatrelle
 	The folder last shown	L’ultima cartella mostrata
 	It asks each time, with the number of messages in each account. They are deleted for good.	Lo chiede ogni volta, con il numero di messaggi di ogni account. Vengono eliminati definitivamente.
+	Show a second time zone	Mostrare un secondo fuso orario
+	Its hours beside yours in the Day and Week views	Le sue ore accanto alle tue nelle viste Giorno e Settimana
+	Second time zone	Secondo fuso orario
+	Name shown over its hours	Nome mostrato sopra le sue ore
+	Look for a city or region	Cerca una città o una regione
+	Nothing found	Nessun risultato
+	That day, {zone} is {shift} from the hours shown at the side	Quel giorno, {zone} è a {shift} dalle ore mostrate a lato
+	For part of that day, {zone} is {shift} from the hours shown at the side	Per una parte di quel giorno, {zone} è a {shift} dalle ore mostrate a lato
 	An account that keeps nothing on this computer is left as it is.	Un account che non conserva nulla su questo computer resta com’è.

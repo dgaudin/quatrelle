@@ -99,7 +99,9 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
     let n = i64::try_from(days.len()).unwrap_or(1).max(1);
     // The day of column `i`.
     let day_in = |i: i64| usize::try_from(i).ok().and_then(|i| days.get(i)).copied();
-    let gutter = 52.0;
+    // The hours here, after a second time zone's when one is shown.
+    let other = second_zone::Column::of(s, days);
+    let gutter = 52.0 + other.as_ref().map_or(0.0, |_| second_zone::WIDTH);
     let now = today(s);
     let full = ui.available_rect_before_wrap();
     // Side by side (Outlook's): each calendar shown a pane of its own, its days in it, under a
@@ -159,7 +161,15 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
             clip.text(pos2(x + 8.0, head.min.y + 13.0), Align2::LEFT_CENTER, tl!(wd), theme::regular(12.5), if today_col { t.accent } else { t.dim });
             let font = if today_col { theme::bold(17.0) } else { theme::regular(17.0) };
             clip.text(pos2(x + 8.0, head.min.y + 32.0), Align2::LEFT_CENTER, dd.to_string(), font, if today_col { t.accent } else { t.text });
+            // The second zone isn't as far off that day as its hours at the left have it.
+            if let Some((other, shift)) = other.as_ref().and_then(|o| Some((o, o.shift(s, d)?))) {
+                let r = Rect::from_x_y_ranges(x + 34.0..=x + cw - 6.0, head.min.y + 22.0..=head.max.y);
+                other.note(ui, &t, r, &shift, (d, j));
+            }
         }
+    }
+    if let Some(other) = &other {
+        other.names(ui, s, &t, head, gutter);
     }
     // The calendar of pane `j`, when calendars are side by side.
     let pane_cal = |j: usize| cals.get(j).filter(|_| k > 1);
@@ -344,6 +354,10 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
                 let h = l / per_hour.max(1);
                 if whole && l > first && h < 24 {
                     ui.painter().text(pos2(grid.min.x + gutter - 6.0, y), Align2::RIGHT_CENTER, format!("{h:02}:00"), theme::regular(11.0), t.faint);
+                    if let Some(there) = other.as_ref().and_then(|o| o.hour(s, h * 3600)) {
+                        let x = grid.min.x + second_zone::WIDTH - 4.0;
+                        ui.painter().text(pos2(x, y), Align2::RIGHT_CENTER, there, theme::regular(11.0), t.faint);
+                    }
                 }
             }
             for j in 0..k {

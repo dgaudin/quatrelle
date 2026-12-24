@@ -4870,4 +4870,12 @@ key	Right	向右键
 	Folder shown when Quatrelle opens	打开 Quatrelle 时显示的文件夹
 	The folder last shown	上次显示的文件夹
 	It asks each time, with the number of messages in each account. They are deleted for good.	每次都会询问，并显示各账户的邮件数。邮件将被永久删除。
+	Show a second time zone	显示第二个时区
+	Its hours beside yours in the Day and Week views	在日视图和周视图中，其时间显示在您的时间旁边
+	Second time zone	第二个时区
+	Name shown over its hours	显示在其时间上方的名称
+	Look for a city or region	查找城市或地区
+	Nothing found	未找到任何内容
+	That day, {zone} is {shift} from the hours shown at the side	当天，{zone} 与侧边显示的时间相差 {shift}
+	For part of that day, {zone} is {shift} from the hours shown at the side	当天的部分时间，{zone} 与侧边显示的时间相差 {shift}
 	An account that keeps nothing on this computer is left as it is.	不在此计算机上保存任何内容的账户保持不变。

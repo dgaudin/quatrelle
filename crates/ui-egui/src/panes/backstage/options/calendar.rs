@@ -2,11 +2,13 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! The File page: Options › Calendar: meetings (who comes in to the Teams meetings to come, and who
-//! presents in them), the reminders of new events, how the weeks are shown, and working hours.
+//! presents in them), the reminders of new events, how the weeks are shown, working hours, and a
+//! second time zone.
 
 use super::*;
 
 mod reminders;
+mod second_zone;
 
 /// Who comes in to the Teams meetings made from now on, and who presents: a list each, the organisation's
 /// own choice first.
@@ -98,5 +100,6 @@ pub(super) fn calendar(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Ac
         super::week_start::week_start(ui, s, &t, acts);
         super::work_days::work_days(ui, s, &t, acts);
         super::work_hours::work_hours(ui, s, &t, acts);
+        second_zone::second_zone(ui, s, &t, acts);
     });
 }

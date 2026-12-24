@@ -4861,4 +4861,12 @@ key	Right	오른쪽 화살표
 	Folder shown when Quatrelle opens	Quatrelle이 열릴 때 보여 줄 폴더
 	The folder last shown	마지막으로 본 폴더
 	It asks each time, with the number of messages in each account. They are deleted for good.	계정마다 메시지 수를 보여 주고 매번 묻습니다. 메시지는 완전히 지워집니다.
+	Show a second time zone	두 번째 표준 시간대 표시
+	Its hours beside yours in the Day and Week views	일 보기와 주 보기에서 내 시간 옆에 그곳 시간을 보여 줍니다
+	Second time zone	두 번째 표준 시간대
+	Name shown over its hours	시간 위에 보이는 이름
+	Look for a city or region	도시나 지역 찾기
+	Nothing found	찾은 것이 없습니다
+	That day, {zone} is {shift} from the hours shown at the side	이날 {zone}은(는) 옆에 표시된 시간과 {shift} 차이가 납니다
+	For part of that day, {zone} is {shift} from the hours shown at the side	이날 일부 시간 동안 {zone}은(는) 옆에 표시된 시간과 {shift} 차이가 납니다
 	An account that keeps nothing on this computer is left as it is.	이 컴퓨터에 아무것도 보관하지 않는 계정은 그대로 둡니다.

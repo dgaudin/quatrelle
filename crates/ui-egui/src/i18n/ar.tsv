@@ -4867,4 +4867,12 @@ key	Right	سهم لليمين
 	Folder shown when Quatrelle opens	المجلد المعروض عند فتح Quatrelle
 	The folder last shown	آخر مجلد عُرض
 	It asks each time, with the number of messages in each account. They are deleted for good.	يُطرح السؤال في كل مرة مع عدد الرسائل في كل حساب. وتُحذف نهائيًا.
+	Show a second time zone	عرض منطقة زمنية ثانية
+	Its hours beside yours in the Day and Week views	ساعاتها بجانب ساعاتك في عرضي اليوم والأسبوع
+	Second time zone	المنطقة الزمنية الثانية
+	Name shown over its hours	الاسم المعروض فوق ساعاتها
+	Look for a city or region	البحث عن مدينة أو منطقة
+	Nothing found	لم يُعثر على شيء
+	That day, {zone} is {shift} from the hours shown at the side	في ذلك اليوم، تختلف {zone} بمقدار {shift} عن الساعات المعروضة على الجانب
+	For part of that day, {zone} is {shift} from the hours shown at the side	في جزء من ذلك اليوم، تختلف {zone} بمقدار {shift} عن الساعات المعروضة على الجانب
 	An account that keeps nothing on this computer is left as it is.	يبقى الحساب الذي لا يحفظ شيئًا على هذا الكمبيوتر كما هو.

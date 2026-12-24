@@ -4858,4 +4858,12 @@ key	Right	Rechts
 	Folder shown when Quatrelle opens	Beim Öffnen von Quatrelle angezeigter Ordner
 	The folder last shown	Der zuletzt angezeigte Ordner
 	It asks each time, with the number of messages in each account. They are deleted for good.	Es wird jedes Mal gefragt, mit der Zahl der Nachrichten je Konto. Sie werden endgültig gelöscht.
+	Show a second time zone	Zweite Zeitzone anzeigen
+	Its hours beside yours in the Day and Week views	Seine Uhrzeiten neben Ihren in den Ansichten Tag und Woche
+	Second time zone	Zweite Zeitzone
+	Name shown over its hours	Name über seinen Uhrzeiten
+	Look for a city or region	Stadt oder Region suchen
+	Nothing found	Nichts gefunden
+	That day, {zone} is {shift} from the hours shown at the side	An diesem Tag weicht {zone} um {shift} von den Uhrzeiten am Rand ab
+	For part of that day, {zone} is {shift} from the hours shown at the side	An einem Teil dieses Tages weicht {zone} um {shift} von den Uhrzeiten am Rand ab
 	An account that keeps nothing on this computer is left as it is.	Ein Konto, das nichts auf diesem Computer speichert, bleibt unverändert.

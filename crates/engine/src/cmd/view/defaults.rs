@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Commands: what is done unless it's said otherwise (File › Options): how messages are written and
-//! answered, the reminders of new events, how Quatrelle opens and quits.
+//! answered, the reminders of new events, how Quatrelle opens and quits, a second time zone.
 
 use super::*;
 use crate::{Original, StartAt, View, WritingLook};
@@ -16,6 +16,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         ),
         CommandSpec::new("calendar.defaultReminder", "Reminder for new appointments", "File › Options › Calendar", default_reminder).params(
             r#"{"minutes"?: number (before a new appointment starts, up to four weeks) | null (none), "allDay"?: the same for a new event that lasts all day} → {"minutes", "allDay"} (new events made in the window; event.create says its own)"#,
+        ),
+        CommandSpec::new("calendar.secondZone", "Show a second time zone", "File › Options › Calendar", second_zone).params(
+            r#"{"on"?: bool, "zone"?: string (a zone of the IANA database, `Asia/Tokyo`; Windows' name for one; or an offset, `+0530`), "label"?: string (its name over the hours, 30 characters at most) | null (its place's)} → {"on", "zone", "label"} (its hours beside those here in the Day and Week views; what isn't named stays)"#,
         ),
         CommandSpec::new("options.startFolder", "Folder shown when Quatrelle opens", "File › Options › General", start_folder).params(
             r#"{"at": "inbox" (the first account's) | "last" (the folder last shown) | "folder", "account"?: string, "folder"?: string (with "folder": its account's id and path)} → as given (one gone by then: the Inbox)"#,
@@ -160,4 +163,25 @@ fn start_folder(s: &mut Session, v: &Value) -> CmdResult {
     d.last_view = (start == StartAt::Last && s.view != View::Empty).then(|| s.view.clone());
     d.start = start;
     Ok(json!(d.start))
+}
+
+fn second_zone(s: &mut Session, v: &Value) -> CmdResult {
+    let mut z = s.prefs.defaults.second_zone.clone();
+    if let Some(id) = v.get("zone") {
+        let zone = id.as_str().and_then(quatrelle_model::zone::Zone::named);
+        z.zone = zone.ok_or_else(|| CmdError::Params("`zone` is a time zone, as `Asia/Tokyo`".into()))?.id();
+        // Naming one shows it, unless said otherwise.
+        z.on = true;
+    }
+    match v.get("label") {
+        None => {}
+        Some(Value::Null) => z.label.clear(),
+        Some(l) => z.label = crate::zone_label(l.as_str().ok_or_else(|| CmdError::Params("`label` is a name, or null".into()))?),
+    }
+    z.on = p::bool(v, "on").unwrap_or(z.on);
+    if z.on && z.zone.is_empty() {
+        return Err(CmdError::Params("`zone` is required: none was chosen yet".into()));
+    }
+    s.prefs.defaults.second_zone = z.clone();
+    Ok(json!({"on": z.on, "zone": z.zone, "label": z.name()}))
 }

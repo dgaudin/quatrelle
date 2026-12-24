@@ -4863,4 +4863,12 @@ key	Right	Вправо
 	Folder shown when Quatrelle opens	Папка, которая показывается при запуске Quatrelle
 	The folder last shown	Последняя показанная папка
 	It asks each time, with the number of messages in each account. They are deleted for good.	Каждый раз задаётся вопрос с числом сообщений в каждой учётной записи. Они удаляются навсегда.
+	Show a second time zone	Показывать второй часовой пояс
+	Its hours beside yours in the Day and Week views	Его часы рядом с вашими в режимах «День» и «Неделя»
+	Second time zone	Второй часовой пояс
+	Name shown over its hours	Название над его часами
+	Look for a city or region	Найти город или регион
+	Nothing found	Ничего не найдено
+	That day, {zone} is {shift} from the hours shown at the side	В этот день {zone} отличается от времени сбоку на {shift}
+	For part of that day, {zone} is {shift} from the hours shown at the side	Часть этого дня {zone} отличается от времени сбоку на {shift}
 	An account that keeps nothing on this computer is left as it is.	Учётная запись, которая ничего не хранит на этом компьютере, остаётся как есть.

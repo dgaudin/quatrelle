@@ -4860,4 +4860,12 @@ key	Right	Rechts
 	Folder shown when Quatrelle opens	Map die wordt getoond als Quatrelle opent
 	The folder last shown	De laatst getoonde map
 	It asks each time, with the number of messages in each account. They are deleted for good.	Er wordt elke keer gevraagd, met het aantal berichten per account. Ze worden definitief verwijderd.
+	Show a second time zone	Een tweede tijdzone tonen
+	Its hours beside yours in the Day and Week views	De uren ervan naast die van jou in de weergaven Dag en Week
+	Second time zone	Tweede tijdzone
+	Name shown over its hours	Naam boven de uren ervan
+	Look for a city or region	Een stad of regio zoeken
+	Nothing found	Niets gevonden
+	That day, {zone} is {shift} from the hours shown at the side	Die dag wijkt {zone} {shift} af van de uren aan de zijkant
+	For part of that day, {zone} is {shift} from the hours shown at the side	Een deel van die dag wijkt {zone} {shift} af van de uren aan de zijkant
 	An account that keeps nothing on this computer is left as it is.	Een account dat niets op deze computer bewaart, blijft zoals het is.

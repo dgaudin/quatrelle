@@ -11,6 +11,7 @@ use crate::calendar::{StripLook, chip_id, strip_look, title};
 
 mod clock_changes;
 mod month_chips;
+mod second_zone;
 mod weeks;
 mod work_time;
 

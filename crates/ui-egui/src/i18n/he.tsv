@@ -4859,4 +4859,12 @@ key	Right	חץ ימינה
 	Folder shown when Quatrelle opens	התיקייה שמוצגת כש־Quatrelle נפתח
 	The folder last shown	התיקייה האחרונה שהוצגה
 	It asks each time, with the number of messages in each account. They are deleted for good.	בכל פעם תוצג שאלה עם מספר ההודעות בכל חשבון. הן נמחקות לצמיתות.
+	Show a second time zone	להציג אזור זמן שני
+	Its hours beside yours in the Day and Week views	השעות שלו לצד השעות שלך בתצוגות יום ושבוע
+	Second time zone	אזור הזמן השני
+	Name shown over its hours	השם שמוצג מעל השעות שלו
+	Look for a city or region	חיפוש עיר או אזור
+	Nothing found	לא נמצא דבר
+	That day, {zone} is {shift} from the hours shown at the side	באותו יום, {zone} נבדל ב־{shift} מהשעות שמוצגות בצד
+	For part of that day, {zone} is {shift} from the hours shown at the side	בחלק מאותו יום, {zone} נבדל ב־{shift} מהשעות שמוצגות בצד
 	An account that keeps nothing on this computer is left as it is.	חשבון שאינו שומר דבר במחשב הזה נשאר כפי שהוא.

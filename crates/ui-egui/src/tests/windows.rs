@@ -6,6 +6,7 @@
 use super::*;
 
 mod agents;
+mod defaults;
 mod dialog_keys;
 mod event_changed;
 mod greyed_reasons;

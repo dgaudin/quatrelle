@@ -6,6 +6,7 @@
 //! time zone they're in, by its offset: this computer's, or a mailbox's whose hours would run
 //! past midnight in it, with a button that puts them back in this one (`calendar.workTimeHere`).
 
+use quatrelle_engine::model::zone::utc_text;
 use quatrelle_engine::{WORK_STEP, time_of_day_text};
 
 use super::work_days::{WEEKDAYS, in_reading_order};
@@ -64,16 +65,6 @@ fn time_zone(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>) {
             }
         });
     });
-}
-
-/// A zone's offset from UTC (seconds east), as `UTC−10:00`, `UTC+05:30` or `UTC`.
-fn utc_text(east: i64) -> String {
-    let m = east.div_euclid(60);
-    if m == 0 {
-        return "UTC".into();
-    }
-    let sign = if m < 0 { '−' } else { '+' };
-    format!("UTC{sign}{:02}:{:02}", m.unsigned_abs() / 60, m.unsigned_abs() % 60)
 }
 
 /// From one time to another, each picked in a list by the half hour; a start only before the

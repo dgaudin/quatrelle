@@ -4859,4 +4859,12 @@ key	Right	→
 	Folder shown when Quatrelle opens	Quatrelle の起動時に表示するフォルダー
 	The folder last shown	最後に表示したフォルダー
 	It asks each time, with the number of messages in each account. They are deleted for good.	毎回、アカウントごとのメッセージ数を示して確認します。メッセージは完全に削除されます。
+	Show a second time zone	2 つ目のタイム ゾーンを表示する
+	Its hours beside yours in the Day and Week views	日ビューと週ビューで、自分の時刻の横にその時刻を表示します
+	Second time zone	2 つ目のタイム ゾーン
+	Name shown over its hours	時刻の上に表示する名前
+	Look for a city or region	都市または地域を検索
+	Nothing found	見つかりませんでした
+	That day, {zone} is {shift} from the hours shown at the side	この日の {zone} は、横に表示されている時刻と {shift} ずれています
+	For part of that day, {zone} is {shift} from the hours shown at the side	この日の一部の時間帯、{zone} は横に表示されている時刻と {shift} ずれています
 	An account that keeps nothing on this computer is left as it is.	このコンピューターに何も保存しないアカウントは、そのままです。

@@ -54,6 +54,19 @@ fn in_database(name: &str) -> Option<Zone> {
     jiff_tzdb::get(name).map(|(canonical, _)| Zone::Named(canonical))
 }
 
+/// The regions whose zones are places (`Asia/Tokyo`), as the database names them.
+const REGIONS: [&str; 10] = ["Africa", "America", "Antarctica", "Arctic", "Asia", "Atlantic", "Australia", "Europe", "Indian", "Pacific"];
+
+/// The zones to choose among: UTC, then the places of the database built in, by name (not its
+/// offsets without a place, nor its older names for a country).
+pub fn choices() -> Vec<Zone> {
+    let place = |name: &str| name.split_once('/').is_some_and(|(region, _)| REGIONS.contains(&region));
+    let mut names: Vec<&'static str> = jiff_tzdb::available().filter(|n| place(n)).collect();
+    names.sort_unstable();
+    names.dedup();
+    std::iter::once(Zone::UTC).chain(names.into_iter().map(Zone::Named)).collect()
+}
+
 impl Default for Zone {
     fn default() -> Zone {
         Zone::UTC
@@ -176,6 +189,15 @@ impl Zone {
         }
     }
 
+    /// Its place alone, as a heading names it: `New York`, `Ho Chi Minh`, `Knox`; an offset, as
+    /// `UTC+05:30`.
+    pub fn place(&self) -> String {
+        match self {
+            Zone::Named(name) => name.rsplit('/').next().unwrap_or(name).replace('_', " "),
+            Zone::Fixed(o) => utc_text(i64::from(*o)),
+        }
+    }
+
     /// Its Windows name (`Romance Standard Time`), as Exchange names zones, when it's the zone
     /// CLDR gives a Windows name.
     pub fn windows_name(&self) -> Option<&'static str> {
@@ -261,6 +283,16 @@ impl Zone {
     }
 }
 
+/// An offset from UTC (seconds east), as `UTC−10:00`, `UTC+05:30` or `UTC`.
+pub fn utc_text(east: i64) -> String {
+    let m = east.div_euclid(60);
+    if m == 0 {
+        return "UTC".into();
+    }
+    let sign = if m < 0 { '−' } else { '+' };
+    format!("UTC{sign}{:02}:{:02}", m.unsigned_abs() / 60, m.unsigned_abs() % 60)
+}
+
 /// `+0530`, `-05:00`, `+05` → seconds east.
 fn fixed_offset(s: &str) -> Option<i32> {
     let sign = match s.get(..1)? {
@@ -326,6 +358,23 @@ mod tests {
         for (iana, w) in WINDOWS {
             assert!(Zone::named(iana).is_some() && Zone::named(w).is_some(), "{w} → {iana}");
         }
+    }
+
+    /// The zones to choose among are places, each once and readable, UTC first; a heading names
+    /// them by the place alone.
+    #[test]
+    fn places_to_choose_among() {
+        let all = choices();
+        assert_eq!(all.first(), Some(&Zone::UTC));
+        for id in ["Europe/Paris", "Asia/Tokyo", "Asia/Kolkata", "Asia/Kathmandu", "Australia/Lord_Howe", "America/Argentina/Buenos_Aires"] {
+            assert!(all.iter().any(|z| z.name() == Some(id)), "{id}");
+        }
+        assert!(all.len() > 300 && all.iter().all(|z| Zone::named(&z.id()) == Some(*z)));
+        assert!(!all.iter().any(|z| z.name().is_some_and(|n| n.starts_with("Etc/") || n.starts_with("US/") || !n.contains('/'))));
+        let place = |id: &str| Zone::named(id).map(|z| z.place()).unwrap_or_default();
+        assert_eq!(place("America/New_York"), "New York");
+        assert_eq!(place("America/Argentina/Buenos_Aires"), "Buenos Aires");
+        assert_eq!((place("+0545"), place("-0330"), place("UTC")), ("UTC+05:45".into(), "UTC−03:30".into(), "UTC".into()));
     }
 
     #[test]

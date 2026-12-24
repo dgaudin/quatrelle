@@ -24,6 +24,7 @@ mod hours;
 mod menu;
 mod pick;
 mod schedule;
+mod second_zone;
 mod shading;
 mod side;
 #[cfg(test)]
