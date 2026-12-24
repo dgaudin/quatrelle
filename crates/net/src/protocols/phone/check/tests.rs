@@ -238,6 +238,7 @@ fn a_refusals_own_words_are_said_without_whom_they_name() {
     let (_, r) = go(Manners { refuses: Some((488, "Not for 5550", warning)), ..known() });
     r.says("registered: no, refused: 488 Not for <number>; warning 399: no <line> for <user> on <name>, ask <number>");
     assert_eq!((seconds(120), seconds(331_234_567)), ("120 s".into(), "more than a day".into()));
+    assert_eq!((kind("RSA 2048"), kind("1.3.33123452001")), ("RSA 2048", "a key of another kind"));
 }
 
 /// Whoever reads these lines administers telephones in use: what is the whole cluster's is to be read,

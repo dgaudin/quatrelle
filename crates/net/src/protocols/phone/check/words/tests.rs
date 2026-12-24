@@ -110,33 +110,21 @@ fn a_servers_words_stay_on_one_short_line() {
         let said = words(shown).theirs("a\r\nyes\u{1b}[2J\u{202E}x\u{2028}\u{200B}y \u{e9}\0");
         assert_eq!(said, format!("a yes [2Jx y {last}"));
         let long = words(shown).theirs(&"ab ".repeat(100_000));
-        assert!(long.len() <= LONGEST + 3 && long.ends_with("..."));
+        assert!(long.len() <= LONGEST + 4 && long.ends_with("..."));
     }
     // Cut nowhere that leaves the beginning of a name.
     for spaces in LONGEST - 8..LONGEST + 2 {
         let said = words(false).theirs(&format!("{}riley", "- ".repeat(spaces / 2)));
         assert!(!said.contains("ril"), "{said}");
     }
+    // Nor in the middle of a word, that what says it was cut would lengthen (found by the fuzzer).
+    let dotted = [("xp..e".to_string(), "<user>")];
+    for before in LONGEST - 8..LONGEST + 2 {
+        let text = format!("{}expires=120 and more", "- ".repeat(before / 2) + &"-".repeat(before % 2));
+        assert!(held::holds(&dotted, &text).is_ok_and(|said| said.ends_with("...")), "{:?}", held::holds(&dotted, &text));
+    }
     let said = words(false).theirs(&format!("{}riley", " ".repeat(READ - 3)));
     assert_eq!(said, "");
-}
-
-/// What of `name` is found in `said`, in either's case: the whole of it, or four characters of it in
-/// a row, within a word. What stands for a name isn't looked at.
-fn left_of(name: &str, said: &str) -> Option<String> {
-    let mut said = said.to_ascii_lowercase();
-    for mask in ["server", "line", "user", "device", "certificate", "address", "name", "number", "..."] {
-        said = said.replace(&format!("<{mask}>"), "\n");
-    }
-    let parts = |t: &str| t.split(|c: char| c.is_whitespace() || APART.contains(&c)).map(str::to_string).collect::<Vec<_>>();
-    let (said, name) = (parts(&said), parts(&name.to_ascii_lowercase()));
-    if let [name] = &name[..]
-        && let Some(w) = said.iter().find(|w| w.contains(name.as_str()))
-    {
-        return Some(w.clone());
-    }
-    let pieces = name.iter().flat_map(|p| p.as_bytes().windows(4));
-    pieces.map(|p| String::from_utf8_lossy(p).to_string()).find(|p| said.iter().any(|w| w.contains(p.as_str())))
 }
 
 /// A name written with something between its letters, in capitals or cut.
@@ -164,23 +152,27 @@ proptest! {
         accented in "[a-zéèôß]{1,3}[a-z]{0,8}",
         device in "[0-9A-F]{12}",
         host in "[a-z0-9][a-z0-9-]{0,11}(\\.[a-z0-9]{1,10}){0,3}",
-        around in prop::collection::vec(("[ -~é]{0,12}", 0usize..8, any::<u8>(), any::<usize>(), 0usize..12, "[ -~]{0,8}"), 1..8),
+        around in prop::collection::vec(("[ -~é]{0,12}", 0usize..8, any::<u8>(), any::<usize>(), 0usize..12, "[ -~]{0,8}"), 1..24),
     ) {
-        let names = [&line, &user, &accented, &device, &host];
-        let mut w = Words::new(false);
-        for (name, word) in names.iter().zip(["<line>", "<user>", "<certificate>", "<device>", "<server>"]) {
-            w.hide(name, word);
-        }
+        let names = [(line, "<line>"), (user, "<user>"), (accented, "<certificate>"), (device, "<device>"), (host, "<server>")];
         let text: String = around.iter().map(|(before, which, how, from, len, after)| {
-            let name = names.get(*which).map(|n| written(n, *how, *from, *len)).unwrap_or_default();
+            let name = names.get(*which).map(|(n, _)| written(n, *how, *from, *len)).unwrap_or_default();
             format!("{before}{name}{after}")
         }).collect();
-        let said = w.theirs(&text);
-        prop_assert!(said.is_ascii() && said.len() <= LONGEST + 3 && !said.bytes().any(|b| b.is_ascii_control()), "{said:?}");
-        for name in names {
-            prop_assert_eq!(left_of(name, &said), None, "{:?} is left of {:?}: {:?}", name, text, said);
-        }
-        prop_assert!(!said.as_bytes().windows(6).any(|w| w.iter().all(u8::is_ascii_digit)), "{said:?}");
-        prop_assert!(!said.contains('@'), "{said:?}");
+        prop_assert_eq!(held::holds(&names, &text).err(), None);
     }
+}
+
+/// The fuzz target's own way in.
+#[test]
+fn words_of_a_fuzzer_are_looked_at() {
+    for data in [&b""[..], b"~~~~", b"2001~riley~cucm.example~Zoe Q.~call +3312345$0, $1@studio.example, $5 $7 on $2:5061", b"1~\xff~~\xff~$0$1$2$3"]
+    {
+        assert_eq!(fuzz_words(data), Ok(()));
+    }
+    // What looks isn't blind.
+    for (name, said, left) in [("riley", "no RILE here", Some("rile")), ("42", "x421", Some("x421")), ("zoe quinn", "a quin <user>", Some("quin"))] {
+        assert_eq!(held::left_of(name, said).as_deref(), left);
+    }
+    assert!(held::left_of("userx", "a <user> of <number>").is_none() && held::left_of("al b", "all but").is_none());
 }

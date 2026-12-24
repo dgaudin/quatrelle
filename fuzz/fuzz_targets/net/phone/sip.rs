@@ -5,14 +5,18 @@
 //! (`~` parts them), its answers made to fit what was asked (`$v`, `$f`, `$t`, `$i`, `$c`, `$m`: the
 //! request's own `Via`, `From`, `To`, `Call-ID`, `CSeq` and `Contact`). It always ends, says no more
 //! than its caps, never says the password, and leaves nothing registered it was told of unless the
-//! server wouldn't take it back.
+//! server wouldn't take it back. The same bytes as names known and a server's words about them, parted
+//! by `~` (`fuzz_words`): nothing of a name is left in what is said. And as the file of certificates
+//! given with `--trust`: read within its caps, or not at all.
 #![no_main]
 
 use std::time::Duration;
 
 use libfuzzer_sys::fuzz_target;
+use quatrelle_net::phone::check::fuzz_words;
 use quatrelle_net::phone::register::{CHALLENGES_MAX, MESSAGES_MAX, Phone, Registration};
 use quatrelle_net::phone::sip::{HEADERS_MAX, LINE_MAX, MESSAGE_MAX, Message, Reader, Start, Unreadable, address, elements, param};
+use quatrelle_net::phone::tls::{TRUST_MAX, Trust};
 use quatrelle_shield::Sealed;
 
 const PASSWORD: &str = "zqpassword";
@@ -132,8 +136,19 @@ fn registration(data: &[u8]) {
     assert!(r.over(), "it always ends");
 }
 
+fn trust(file: &[u8]) {
+    if let Ok(Trust::Given(read)) = Trust::given(file) {
+        assert!(file.len() <= TRUST_MAX && (1..=32).contains(&read.len()));
+        assert!(read.iter().all(|c| quatrelle_smime::cert::info(c).is_ok()));
+    }
+}
+
 fuzz_target!(|data: &[u8]| {
     let piece = usize::from(data.first().copied().unwrap_or(1)) + 1;
     messages(data, piece);
     registration(data);
+    if let Err(e) = fuzz_words(data) {
+        panic!("{e}");
+    }
+    trust(data);
 });

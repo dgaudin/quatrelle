@@ -19,12 +19,15 @@ use quatrelle_shield::Sealed;
 
 use super::assumed;
 use super::certificate::Kept;
-use super::register::{Found, Phone, Registration, Request};
+use super::register::{Found, Phone, Refusal, Registration, Request};
 use super::tls::{self, Came, Connection, Lost, Shown, Trust, Verdict};
 use words::Words;
 
 mod said;
 mod words;
+
+#[doc(hidden)]
+pub use words::fuzz_words;
 
 /// The most addresses of a name tried, and how long each.
 const ADDRESSES: usize = 6;
@@ -341,19 +344,23 @@ impl Check<'_> {
             self.say("server's certificate: can't be read");
             return;
         };
-        for n in names.iter().chain([&info.name]) {
-            self.words.hide(n, "<server>");
-            self.words.hide(n.split('.').next().filter(|l| l.len() > 2 && n.parse::<IpAddr>().is_err()).unwrap_or_default(), "<server>");
+        let hidden = guarded(|| {
+            for n in names.iter().chain([&info.name]) {
+                self.words.hide(n, "<server>");
+                self.words.hide(n.split('.').next().filter(|l| l.len() > 2 && n.parse::<IpAddr>().is_err()).unwrap_or_default(), "<server>");
+            }
+            self.words.hide(&info.issuer, "<issuer>");
+        });
+        if hidden.is_none() {
+            self.say("server's certificate: its names can't be read");
+            return;
         }
-        self.words.hide(&info.issuer, "<issuer>");
         let own_issuer = quatrelle_smime::cert::self_signed(own);
         let more = match shown.chain.len().saturating_sub(1) {
             0 => "no other sent with it".to_string(),
             n => format!("{n} more sent with it"),
         };
-        // One not known is a row of numbers of the server's own.
-        let key = if info.key.starts_with(|c: char| c.is_ascii_digit()) { "a key of another kind" } else { &info.key };
-        self.say(format!("server's certificate: {key}, from {} to {}, {more}", day(info.not_before), day(info.not_after)));
+        self.say(format!("server's certificate: {}, from {} to {}, {more}", kind(&info.key), day(info.not_before), day(info.not_after)));
         // Public authorities publish what they sign: the fingerprint finds it there, its names with it.
         self.say(if own_issuer || self.asked.names {
             format!("  SHA-256 {}", info.fingerprint)
@@ -542,6 +549,11 @@ impl Check<'_> {
         }
     }
 
+    /// A refusal in the server's words, or its number alone if they can't be read.
+    fn refused(&self, r: &Refusal) -> String {
+        guarded(|| said::refused(r, &self.words)).unwrap_or_else(|| r.status.to_string())
+    }
+
     /// Say something found.
     fn found(&mut self, f: Found, told: &mut Told) {
         let mut refused = |ck: &mut Self, line: String, why: said::Why, answer| {
@@ -564,11 +576,11 @@ impl Check<'_> {
                 told.secs = Some(secs);
             }
             Found::Refused(r) => {
-                let line = format!("registered: no, refused: {}", said::refused(&r, &self.words));
+                let line = format!("registered: no, refused: {}", self.refused(&r));
                 refused(self, line, said::refusal(&r), Answer::No);
             }
             Found::Password(r) => {
-                let line = format!("registered: no, the password was refused: {}", said::refused(&r, &self.words));
+                let line = format!("registered: no, the password was refused: {}", self.refused(&r));
                 refused(self, line, said::password(), Answer::No);
             }
             Found::Unanswerable(w) => refused(self, "registered: no, the password can't be given".into(), said::unanswerable(w), Answer::NotKnown),
@@ -681,6 +693,11 @@ fn bracketed(host: &str) -> String {
 fn day(t: i64) -> String {
     let (y, m, d) = quatrelle_model::dates::civil_from_days(t.div_euclid(86_400));
     format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// A key's kind; one that isn't known is a row of numbers of the server's own.
+fn kind(key: &str) -> &str {
+    if key.starts_with(|c: char| c.is_ascii_digit()) { "a key of another kind" } else { key }
 }
 
 /// A time the server gives: a number of six digits is said of nothing.

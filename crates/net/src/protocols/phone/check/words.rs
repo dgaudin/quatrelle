@@ -16,7 +16,13 @@ use quatrelle_model::search::fold_word;
 
 use super::super::assumed;
 
-/// The longest text of a server's shown, and how much of one is read.
+mod held;
+
+#[doc(hidden)]
+pub use held::fuzz_words;
+
+/// The longest text of a server's shown, before the dots that say it was cut; and how much of one is
+/// read.
 const LONGEST: usize = 200;
 const READ: usize = LONGEST * 4;
 /// A word this long is no word: a nonce, a key, an identifier.
@@ -39,7 +45,7 @@ const DEVICE: &str = "<device>";
 const UNSAID: &str = "<...>";
 
 /// The names known, and whether they are shown.
-pub struct Words {
+pub(super) struct Words {
     shown: bool,
     /// The longest first: a name holds others.
     known: Vec<Known>,
@@ -92,12 +98,12 @@ impl Known {
 }
 
 impl Words {
-    pub fn new(shown: bool) -> Words {
+    pub(super) fn new(shown: bool) -> Words {
         Words { shown, known: Vec::new(), pieces: HashSet::new() }
     }
 
     /// `name` is never said from now on, but as `word`.
-    pub fn hide(&mut self, name: &str, word: &'static str) {
+    pub(super) fn hide(&mut self, name: &str, word: &'static str) {
         self.learn(name, word);
         if !name.is_ascii() {
             // As it is written where there are no accents.
@@ -122,7 +128,7 @@ impl Words {
     }
 
     /// Words of the server's, on one line and short, without what they name.
-    pub fn theirs(&self, text: &str) -> String {
+    pub(super) fn theirs(&self, text: &str) -> String {
         if self.shown {
             return shortened(clean(text));
         }
@@ -318,15 +324,18 @@ fn clean(text: &str) -> String {
     on_one_line(text.chars().take(READ)).replace(OTHER, "?")
 }
 
-/// A line no longer than is shown.
+/// A line no longer than is shown, cut between two words: neither what stands for a name nor what the
+/// dots would lengthen is left in half.
 fn shortened(mut line: String) -> String {
     if line.len() > LONGEST {
+        let whole = line.get(LONGEST..).is_some_and(|rest| rest.starts_with(is_apart));
         line.truncate(LONGEST);
-        // Not in the middle of what stands for a name.
         if let Some(open) = line.rfind('<').filter(|i| !line.get(*i..).unwrap_or_default().contains('>')) {
             line.truncate(open);
+        } else if let Some(last) = line.rfind(is_apart).filter(|_| !whole) {
+            line.truncate(last + 1);
         }
-        line.push_str("...");
+        line.push_str(if line.ends_with(is_apart) { "..." } else { " ..." });
     }
     line
 }
