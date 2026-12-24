@@ -135,15 +135,20 @@ impl<'a> Asking<'a> {
         !address.is_empty() && self.s.teams.rows.iter().any(|r| theirs(&r))
     }
 
+    /// That whoever is at `address` waits to be accepted, when they do: nothing is begun with them before.
+    fn not_a_strangers(&mut self, address: &str) {
+        if self.a_strangers(address) {
+            self.say(Said::Stranger { allowed: false });
+        }
+    }
+
     /// Someone a conversation is begun with.
     fn chosen(&mut self, p: &Person) {
         let (name, id) = (one_line(&p.name), short_line(if p.address.is_empty() { &p.id } else { &p.address }, MAX_NAME));
         if p.outside() {
             // By the address alone, it is their name.
             self.outsider(if p.id.is_empty() { "" } else { &p.name }, &p.address);
-            if self.a_strangers(&p.address) {
-                self.say(Said::Stranger { allowed: false });
-            }
+            self.not_a_strangers(&p.address);
         } else if p.guest {
             self.say(Said::Who { source: TalkSource::Guest, name, id });
             self.does(Does::GuestMustSwitch);
@@ -208,6 +213,7 @@ impl<'a> Asking<'a> {
                 self.say(Said::Who { source: TalkSource::Email, name: String::new(), id: short_line(&a, MAX_NAME) });
             } else {
                 self.outsider("", &a);
+                self.not_a_strangers(&a);
             }
         }
     }

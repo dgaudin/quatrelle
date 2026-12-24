@@ -326,8 +326,14 @@ fn nothing_towards_a_stranger_can_be_allowed_but_accepting_them() {
     s.run("teams.people", &json!({"query": "d"})).unwrap();
     let typed = typed_person("desk@quillhelp.onmicrosoft.com", &[]).unwrap();
     s.apply(teams_event(teams::Event::People { query: "d".into(), people: vec![typed.clone()], failed: false }));
-    let a = about(&s, "teams.create", json!({"people": [typed.address], "text": "Hello"}));
-    assert!(!a.named() && a.said.contains(&blocked), "{a:?}");
+    for (id, v) in [
+        ("teams.create", json!({"people": [typed.address], "text": "Hello"})),
+        ("teams.newInTeams", json!({"people": ["DESK@quillhelp.onmicrosoft.com"]})),
+        ("teams.mailInstead", json!({"people": [typed.address], "text": "Hello"})),
+    ] {
+        let a = about(&s, id, v);
+        assert!(!a.named() && a.said.contains(&blocked), "{id}: {a:?}");
+    }
 
     let room = Says::Room { name: "Help desk".into(), id: "desk@quillhelp.onmicrosoft.com".into(), people: None };
     let theirs = [room, does(Does::Outsider), does(Does::NoDomain), Says::Stranger { allowed: true }];
