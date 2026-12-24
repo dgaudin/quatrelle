@@ -6,6 +6,7 @@
 
 use quatrelle_model::{Sensitivity, SentCopy};
 
+use super::look::look_of;
 use super::*;
 use crate::tests::writing::drafts::again::{put, taken};
 use crate::{Compose, MessageOptions};
@@ -180,5 +181,67 @@ fn a_template_and_another_account_leave_them() {
     s.run("compose.insertSignature", &json!({})).unwrap();
     let c = at(&s);
     assert!(c.body.trim_end().ends_with("Riley, at home") && !c.body.contains(WORK), "its own, when asked for: {}", c.body);
+    done(s);
+}
+
+/// The typeface chosen for writing is the writer's words' through all of it, never a signature's,
+/// whichever takes the place of which: a template put in, another account, a draft opened again
+/// once another was chosen, a reply and a forward with their own. One sent again has the look it
+/// went in.
+#[test]
+fn the_look_chosen_for_writing_is_the_words_and_never_the_signatures() {
+    let mut s = signed("together-look");
+    let font = |s: &Session, words: &str| look_of(s, words).0;
+    let other = s.run("account.add", &json!({"email": "riley@home.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    s.run("signatures.save", &json!({"name": "Home", "signature": "Riley, at home"})).unwrap();
+    s.run("account.signatures", &json!({"account": other, "newMessages": "Home", "replies": "Home"})).unwrap();
+    s.run("templates.save", &json!({"title": "Offer", "text": "Our offer."})).unwrap();
+    s.run("options.writingLook", &json!({"font": "Georgia"})).unwrap();
+    s.run("options.writingLook", &json!({"for": "reply", "font": "Verdana"})).unwrap();
+
+    s.run("mail.new", &json!({})).unwrap();
+    let body = at(&s).body.replacen("\n\n", "Hello Ana,\n\n", 1);
+    s.run("compose.update", &json!({"to": "ana@soundlab.example", "subject": "Looks", "body": body})).unwrap();
+    assert_eq!((font(&s, "Hello Ana").as_deref(), font(&s, "Riley Moreno")), (Some("Georgia"), None));
+    for (name, line) in [("Desk", "The front desk"), ("Short", "R."), ("Work", "Riley Moreno")] {
+        s.run("compose.insertSignature", &json!({"signature": name})).unwrap();
+        assert_eq!((font(&s, "Hello Ana").as_deref(), font(&s, line)), (Some("Georgia"), None), "{name}");
+    }
+    s.run("compose.insertTemplate", &json!({"title": "Offer", "at": 0})).unwrap();
+    assert_eq!((font(&s, "Our offer").as_deref(), font(&s, "Riley Moreno")), (Some("Georgia"), None));
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    s.run("compose.update", &json!({"account": other})).unwrap();
+    s.run("compose.insertSignature", &json!({})).unwrap();
+    assert_eq!((font(&s, "Hello Ana").as_deref(), font(&s, "Riley, at home")), (Some("Georgia"), None));
+    s.compose = None;
+
+    s.run("options.writingLook", &json!({"font": "Arial"})).unwrap();
+    s.run("folder.open", &json!({"account": "sample", "folder": "Drafts"})).unwrap();
+    let key = s.list.iter().find(|m| m.subject == "Looks").unwrap().key.to_id();
+    s.run("draft.edit", &json!({"key": key})).unwrap();
+    assert_eq!(signature(&s), is("Work"));
+    assert_eq!((font(&s, "Hello Ana").as_deref(), font(&s, "Riley Moreno")), (Some("Georgia"), None), "as it was written");
+    s.run("compose.insertSignature", &json!({"signature": "Desk"})).unwrap();
+    assert_eq!((font(&s, "Our offer").as_deref(), font(&s, "The front desk")), (Some("Georgia"), None));
+    s.compose = None;
+
+    let raw = "From: Riley Chen <riley@studio.example>\r\nTo: Ana <ana@soundlab.example>\r\nSubject: Went\r\nMessage-ID: <w@studio.example>\r\n\
+Date: Tue, 01 Dec 2026 10:00:00 +0000\r\nContent-Type: text/html; charset=utf-8\r\n\r\n\
+<div><span style=\"font-family:'Verdana',sans-serif\">It went so.</span></div><div><br></div><div>The front desk</div><div>+1 555 0100</div>\r\n";
+    put(&mut s, "Sent", 9003, raw.as_bytes());
+    taken(&mut s, "mail.resend");
+    assert_eq!(signature(&s), is("Desk"));
+    assert_eq!((font(&s, "It went so").as_deref(), font(&s, "The front desk")), (Some("Verdana"), None));
+    s.compose = None;
+    for command in ["mail.reply", "mail.forward"] {
+        s.run(command, &json!({})).unwrap();
+        assert_eq!(signature(&s), is("Short"), "{command}");
+        let c = at(&s);
+        assert_eq!((c.typed.font.as_deref(), c.styles.style(0).font.as_deref()), (Some("Verdana"), Some("Verdana")), "{command}");
+        assert_eq!((font(&s, "R."), font(&s, "Subject:")), (None, None), "{command}");
+        s.run("compose.insertSignature", &json!({"signature": "Desk"})).unwrap();
+        assert_eq!((font(&s, "The front desk"), at(&s).styles.style(0).font.as_deref()), (None, Some("Verdana")), "{command}");
+        s.compose = None;
+    }
     done(s);
 }

@@ -9,7 +9,7 @@ use quatrelle_mime::rich::Style;
 const BLUE: [u8; 3] = [0x00, 0x20, 0x60];
 
 /// What a stretch of the message being written looks like.
-fn look_of(s: &Session, words: &str) -> (Option<String>, Option<[u8; 3]>) {
+pub(super) fn look_of(s: &Session, words: &str) -> (Option<String>, Option<[u8; 3]>) {
     let c = s.compose.as_ref().unwrap();
     let b = c.body.find(words).unwrap_or_else(|| panic!("no {words:?} in {:?}", c.body));
     let st = c.styles.style(c.body[..b].chars().count());
