@@ -13,6 +13,8 @@ use quatrelle_model::thread::norm_id;
 
 use super::*;
 
+mod again;
+
 impl Session {
     /// A draft nothing could keep (the server and the disk both refused it, [`Event::DraftReturned`])
     /// opens again in a window of its own, as it was written, the notice saying why: a draft is

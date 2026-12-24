@@ -17,7 +17,7 @@ pub(crate) fn is_sealed(raw: &[u8]) -> bool {
 }
 
 /// Whether `raw` is encrypted as it stands (S/MIME, or OpenPGP in its own part or in its text).
-fn is_encrypted(raw: &[u8]) -> bool {
+pub(crate) fn is_encrypted(raw: &[u8]) -> bool {
     if matches!(mime::smime::protection(raw), mime::smime::Protection::Encrypted(_)) {
         return true;
     }

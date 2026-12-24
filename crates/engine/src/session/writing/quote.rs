@@ -149,11 +149,17 @@ impl Compose {
         (text, html, mut pictures): (String, Option<String>, Vec<mime::InlinePicture>),
     ) -> (String, Option<String>, Vec<mime::InlinePicture>) {
         let Some(q) = &self.quote else { return (text, html, pictures) };
-        let text = format!("{}\n\n{}", text.trim_end(), q.text());
+        // Nothing written over it (a message taken up again whole): it starts the message, no
+        // empty line before it.
+        let bare = self.body.is_empty();
+        let text = if bare { q.text() } else { format!("{}\n\n{}", text.trim_end(), q.text()) };
         if self.plain {
             return (text, None, Vec::new());
         }
-        let mut out = html.unwrap_or_else(|| {
+        let mut out = html.filter(|_| !bare).unwrap_or_else(|| {
+            if bare {
+                return String::new();
+            }
             let mut styles = self.styles.clone();
             styles.fit(&self.body);
             rich::to_html_in(&self.body, &styles, self.size)

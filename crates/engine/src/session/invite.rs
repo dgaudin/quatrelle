@@ -138,7 +138,7 @@ impl Session {
 
     /// The calendar in a message's source (its `text/calendar` part or `.ics` file), and the
     /// address the message is from.
-    fn calendar_in(&self, raw: &[u8]) -> Option<(ICalendar, String)> {
+    pub(super) fn calendar_in(&self, raw: &[u8]) -> Option<(ICalendar, String)> {
         let (index, from) = calendar_part(&mime::parse(raw)?)?;
         self.calendar_at(raw, index, from)
     }
@@ -738,7 +738,7 @@ fn parts_by_occurrence<'a>(parts: &[&'a StoredEvent]) -> BTreeMap<Option<i64>, &
 }
 
 /// A message's calendar part (its `text/calendar` part or `.ics` file), and who it's from.
-fn calendar_part(p: &mime::Parsed) -> Option<(usize, String)> {
+pub(super) fn calendar_part(p: &mime::Parsed) -> Option<(usize, String)> {
     p.attachments
         .iter()
         .find(|a| a.mime.to_ascii_lowercase().starts_with("text/calendar") || a.name.to_ascii_lowercase().ends_with(".ics"))
