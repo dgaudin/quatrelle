@@ -50,7 +50,7 @@ fn list(s: &mut Session, _: &Value) -> CmdResult {
         .map(|x| {
             json!({
                 "name": x.name,
-                "text": x.text,
+                "text": if x.is_html() { x.words() } else { x.text.clone() },
                 "formatted": !x.styles.is_plain(),
                 "writtenInHtml": x.is_html(),
                 "pictures": x.pictures.len(),

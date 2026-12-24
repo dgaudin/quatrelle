@@ -31,6 +31,9 @@ fn what_is_kept_comes_back() {
     let raw = r#"<table width="300"><tr><td><img src="cid:logo@x" width="40"></td><td><b>Riley</b> &amp; Co<br><a href="https://studio.example/?a=1&amp;b=2">Studio</a></td></tr></table>"#;
     let once = NamedSignature { name: "Web".into(), raw_html: raw.into(), ..Default::default() }.sound().unwrap();
     assert!(once.is_html() && once.text.contains("Riley & Co"), "{once:?}");
+    let two = "<table border=1><tr><td>Riley Moreno<br>Producer</td><td>Studio</td></tr></table><p><img src=\"cid:logo@x\"></p>";
+    let two = NamedSignature { name: "Two".into(), raw_html: two.into(), ..Default::default() }.sound().unwrap();
+    assert_eq!(two.words(), "Riley Moreno Studio\nProducer", "told in a list without the table's lines: {}", two.text);
     let again = once.clone().sound().unwrap();
     assert!(again.same_content(&once), "{}\n{}", once.raw_html, again.raw_html);
 }

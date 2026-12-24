@@ -26,8 +26,8 @@ pub(in crate::rich_edit) fn menu(ui: &mut Ui, c: &Compose, signatures: &[NamedSi
     };
     egui::ScrollArea::vertical().id_salt("signatures").max_height(360.0).show(ui, |ui| {
         for s in signatures {
-            let first: String = s.text.chars().filter(|c| *c != PICTURE).take(200).collect();
-            line(ui, there == Some(s.id.as_str()), &s.name, Some(format!("{}\n{}", s.name, first.trim())), Some(&s.name));
+            let first: String = s.words().chars().take(200).collect();
+            line(ui, there == Some(s.id.as_str()), &s.name, Some(format!("{}\n{first}", s.name)), Some(&s.name));
         }
     });
     line(ui, there.is_none(), crate::i18n::tc("signature", "None"), None, None);

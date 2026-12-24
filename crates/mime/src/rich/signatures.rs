@@ -58,6 +58,16 @@ impl NamedSignature {
         !self.raw_html.trim().is_empty()
     }
 
+    /// Its words alone, to tell it in a list: no pictures, nor the lines a table laid out as
+    /// text is drawn with, nor empty lines.
+    pub fn words(&self) -> String {
+        let words = |l: &str| {
+            let l: String = l.chars().map(|c| if c == PICTURE || ('\u{2500}'..='\u{257F}').contains(&c) { ' ' } else { c }).collect();
+            l.split_whitespace().collect::<Vec<_>>().join(" ")
+        };
+        self.text.lines().map(words).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")
+    }
+
     /// Whether both say and show the same, whatever they're called.
     pub fn same_content(&self, other: &NamedSignature) -> bool {
         let look = |s: &NamedSignature| {
