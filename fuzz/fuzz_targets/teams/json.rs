@@ -59,6 +59,8 @@ fn check_sender(s: &Sender) {
 fn check_chat(c: &Chat) {
     assert!(id_ok(&c.id) && c.members.len() <= MAX_MEMBERS);
     assert!(c.topic.as_deref().is_none_or(line_ok));
+    // The link its meeting is joined by is one of Teams' own, or none.
+    assert!(c.join_url.as_deref().is_none_or(teams_meeting_url), "{:?}", c.join_url);
     c.members.iter().for_each(check_member);
     if let Some(p) = &c.preview {
         assert!(line_ok(&p.text), "{:?}", p.text);
