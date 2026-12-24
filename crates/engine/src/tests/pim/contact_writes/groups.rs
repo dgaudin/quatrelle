@@ -7,7 +7,7 @@
 
 use quatrelle_model::pim::{BookInfo, DavSync, LOCAL, StoredCard};
 use quatrelle_model::vcard::{Card, GroupMember, member_changes};
-use quatrelle_model::{Addressee, AddresseeKind};
+use quatrelle_model::{Addressee, AddresseeKind, EmailAddress};
 
 use super::*;
 use crate::{Fetched, FieldId, GROUPS_BOOK};
@@ -108,6 +108,9 @@ fn groups_inside_groups_can_loop() {
         rows.iter().map(|r| (r.name.as_str(), r.address.as_str())).collect::<Vec<_>>(),
         [("Ana", "ana@studio.example"), ("Two", ""), ("One", "")]
     );
+    // An empty name takes no one out, though a group in the group has no address.
+    s.run("group.update", &json!({"uid": "g1", "remove": ["", " "]})).unwrap();
+    assert_eq!(card(&s, &id, "g1").card.group_members().len(), 3);
     s.run("group.update", &json!({"uid": "g1", "remove": ["ana@studio.example", rows[2].key]})).unwrap();
     assert_eq!(card(&s, &id, "g1").card.group_members(), [GroupMember::Card("g2".into())]);
     done(s);
@@ -329,6 +332,35 @@ fn a_group_goes_elsewhere_whole_or_not_at_all() {
     s.pim_mut(&id).cards.iter_mut().find(|c| c.card.uid == "g1").unwrap().card.extra.pop();
     let moved = s.run("contact.move", &json!({"uid": "g1", "account": other, "book": LOCAL})).unwrap();
     assert_eq!(card(&s, &other, moved["uid"].as_str().unwrap()).card.group_members().len(), 2);
+    done(s);
+}
+
+/// Within an account too, a group goes to its Exchange server with every member or stays: there it
+/// has their addresses alone. One with more members than are read here goes nowhere: the others
+/// would go with the copy it leaves.
+#[test]
+fn a_group_moved_within_its_account_loses_no_one() {
+    let (mut s, id) = exchange("group-move-within");
+    let books = [LOCAL, "ews:contacts"].map(|b| BookInfo { id: b.into(), name: b.into(), ..Default::default() });
+    s.pim_mut(&id).books = books.to_vec();
+    put(&mut s, &id, "c1", "Ana", "ana@studio.example", &[]);
+    put(&mut s, &id, "c2", "No address", "", &[]);
+    put(&mut s, &id, "g1", "One", "", &["KIND:group", "MEMBER:urn:uuid:c1", "MEMBER:urn:uuid:c2"]);
+    let went = s.run("contact.move", &json!({"uid": "g1", "book": "ews:contacts"}));
+    assert!(went.unwrap_err().to_string().contains("left out"));
+    assert_eq!(card(&s, &id, "g1").card.group_members().len(), 2, "where it was, whole");
+    s.pim_mut(&id).cards.iter_mut().find(|c| c.card.uid == "g1").unwrap().card.extra.pop();
+    s.run("contact.move", &json!({"uid": "g1", "book": "ews:contacts"})).unwrap();
+    assert_eq!(card(&s, &id, "g1").card.group_members(), [GroupMember::Address(EmailAddress::new("Ana", "ana@studio.example"))]);
+    done(s);
+    let (mut s, id) = plain("group-move-many");
+    let books = [LOCAL, "/dav/book/"].map(|b| BookInfo { id: b.into(), name: b.into(), ..Default::default() });
+    s.pim_mut(&id).books = books.to_vec();
+    put(&mut s, &id, "big", "Many", "", &["KIND:group", "MEMBER:mailto:bo@studio.example"]);
+    let c = s.pim_mut(&id).cards.iter_mut().find(|c| c.card.uid == "big").unwrap();
+    (c.book, c.href, c.card.members_left_out) = ("/dav/book/".into(), "/dav/book/big.vcf".into(), true);
+    assert!(s.run("contact.move", &json!({"uid": "big", "book": LOCAL})).unwrap_err().to_string().contains("more members"));
+    assert!(s.pim[&id].deleted.is_empty());
     done(s);
 }
 

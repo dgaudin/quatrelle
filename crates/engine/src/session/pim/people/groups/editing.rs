@@ -149,7 +149,8 @@ impl Session {
                 .into_iter()
                 .zip(rows)
                 .filter(|(m, row)| {
-                    change.remove.iter().map(|r| r.trim()).any(|r| r.eq_ignore_ascii_case(&member_key(m)) || r.eq_ignore_ascii_case(&row.address))
+                    let mut named = change.remove.iter().map(|r| r.trim()).filter(|r| !r.is_empty());
+                    named.any(|r| r.eq_ignore_ascii_case(&member_key(m)) || r.eq_ignore_ascii_case(&row.address))
                 })
                 .map(|(m, _)| m)
                 .collect()
@@ -247,16 +248,17 @@ impl Session {
     /// Why a group can't go to `book` of `account` (`None`: it can): for [`Session::move_contact`].
     pub(in crate::session::pim) fn group_move_refused(&self, uid: &str, account: &str, book: &str) -> Option<&'static str> {
         let (from, c) = self.stored_card(uid).filter(|(_, c)| c.card.is_group())?;
-        if is_local_book(book) && from == account {
-            return None;
-        }
-        if self.book_server(account) == Some(BookServer::Microsoft365) && !is_local_book(book) {
-            return Some(MICROSOFT);
-        }
         if c.card.members_left_out {
             return Some(TOO_MANY);
         }
-        if from == account || on_its_server(c) {
+        let server = self.book_server(account).filter(|_| !is_local_book(book));
+        if server == Some(BookServer::Microsoft365) {
+            return Some(MICROSOFT);
+        }
+        // Its card goes as it is within its account, but for Exchange, which is given the
+        // addresses alone ([`Session::group_for_elsewhere`]).
+        let made_there = server == Some(BookServer::Exchange) && is_local_book(&c.book);
+        if (from == account && !made_there) || on_its_server(c) {
             return None;
         }
         let o = self.opened(from, &c.card);

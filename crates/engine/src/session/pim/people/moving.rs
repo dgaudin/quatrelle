@@ -157,7 +157,7 @@ impl Session {
         src.cards.retain(|c| c.card.uid != uid);
         let mut card = first.card.clone();
         // The cards a group names as its members stay in the account it leaves.
-        if from.account != account || self.book_server(&account) == Some(BookServer::Exchange) {
+        if from.account != account || (remote && self.book_server(&account) == Some(BookServer::Exchange)) {
             card = elsewhere.clone().unwrap_or(card);
         }
         card.uid.clone_from(&new_uid);
