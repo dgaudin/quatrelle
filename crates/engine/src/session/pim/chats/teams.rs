@@ -60,7 +60,7 @@ pub use outbox::{
 };
 pub use outside::{TEAMS_STRANGER, TeamsOutsider, TeamsOutsiders};
 pub(crate) use people::Created;
-pub use people::{TEAMS_FILES_STAY, TEAMS_NEEDS_NETWORK, TEAMS_NO_CALL, TEAMS_PEOPLE_KEPT, TeamsCreating, TeamsPeople};
+pub use people::{TEAMS_FILES_STAY, TEAMS_NEEDS_NETWORK, TEAMS_NO_CALL, TEAMS_PEOPLE_KEPT, TeamsCreating, TeamsCreation, TeamsPeople};
 pub use settings::{TEAMS_LEAVE_MISSING, TEAMS_LEAVE_NEEDS, TeamsSettling};
 pub(crate) use sharing::TeamsPrivately;
 
@@ -204,11 +204,9 @@ pub struct TeamsState {
     known: people::Known,
     /// The first message of the conversation being created, until it exists.
     first: Option<people::FirstMessage>,
-    /// The chat a creation ended in, for the window once ([`Session::take_teams_created`]).
-    created: Option<String>,
-    /// The one it ended in without its first message, whoever began it to be accepted before
-    /// ([`Session::take_teams_held_back`]).
-    held_back: Option<String>,
+    /// The last creation over, by the name `teams.create` gave whoever asked for it, and how it ended
+    /// ([`Session::teams_creation`]).
+    over: Option<(String, TeamsCreation)>,
     /// The chats whose settings are on their way to Teams, by chat id: what a refusal puts back.
     pub settling: HashMap<String, TeamsSettling>,
     /// The open chat marked unread from here: not marked read by being on screen until it is

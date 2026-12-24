@@ -265,7 +265,7 @@ pub(crate) fn refused(c: &mut ConversationsUi, open: Option<&str>, id: &str, par
     let chat = match id {
         _ if verb_of(id) == "create" => {
             if let Some(n) = c.new_chat.as_mut() {
-                n.asked = false;
+                n.asked = None;
             }
             Some(NEW)
         }

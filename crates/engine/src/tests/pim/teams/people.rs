@@ -8,7 +8,7 @@
 use quatrelle_model::pim::teams::{ChatKind, ChatRow, Member, NotCreated, Op, Person};
 
 use super::*;
-use crate::{TEAMS_NEEDS_NETWORK, TEAMS_NO_CALL, TeamsCreating, TeamsPage};
+use crate::{TEAMS_NEEDS_NETWORK, TEAMS_NO_CALL, TeamsCreating, TeamsCreation, TeamsPage};
 
 const ME: &str = "00000000-0000-0000-0000-0000000000e1";
 const ANA: &str = "00000000-0000-0000-0000-0000000000a1";
@@ -61,6 +61,14 @@ fn tmp(name: &str) -> String {
 
 fn local_of(v: &Value) -> String {
     v["creating"].as_str().unwrap_or_default().to_string()
+}
+
+/// The creation whose command answered `v` ended in the chat `chat`, for whoever asked for it and nobody else.
+fn begun(s: &Session, v: &Value, chat: &str) -> bool {
+    let local = v["creating"].as_str().or(v["local"].as_str()).unwrap();
+    s.teams_creation(local) == Some(&TeamsCreation::Begun { chat: chat.into() })
+        && s.teams_creation_answer(local) == Some(Ok(json!({"chat": chat})))
+        && s.teams_creation("another").is_none()
 }
 
 #[test]
@@ -129,9 +137,8 @@ fn a_person_already_chatted_with_opens_that_chat() {
     assert!(!jobs.iter().any(|j| matches!(j, teams::Job::Create { .. })), "{jobs:?}");
     assert!(matches!(&sends(&jobs)[..], [Op::Send { chat, .. }] if chat == CHAT), "{jobs:?}");
     assert!(s.teams.creating.is_none());
-    // The window closes its pane on it (once).
-    assert_eq!(s.take_teams_created().as_deref(), Some(CHAT));
-    assert_eq!(s.take_teams_created(), None);
+    // The window closes the pane that asked for it.
+    assert!(begun(&s, &r, CHAT));
     // A chat left isn't reused: a new one is made.
     let mut left = one_on_one(ANA);
     left.left = true;
@@ -149,7 +156,7 @@ fn a_new_chat_is_created_then_its_first_message_sent() {
     let jobs = teams_jobs(&mut s);
     assert_eq!(jobs, [teams::Job::Create { local: local.clone(), people: vec![ana()], topic: None }]);
     assert_eq!(s.teams.creating, Some(TeamsCreating::Waiting { local: local.clone() }));
-    assert_eq!(s.take_teams_created(), None);
+    assert!(s.teams_creation(&local).is_none() && s.teams_creation_answer(&local).is_none(), "waited for");
     s.apply(teams_event(teams::Event::Chats { rows: vec![one_on_one(ANA)] }));
     s.take_jobs();
     s.apply(teams_event(teams::Event::Created { local, chat: CHAT.into() }));
@@ -160,7 +167,7 @@ fn a_new_chat_is_created_then_its_first_message_sent() {
     assert_eq!(chat, CHAT);
     assert_eq!(parts.len(), 1);
     assert!(!body.blocks.is_empty());
-    assert_eq!(s.take_teams_created().as_deref(), Some(CHAT));
+    assert!(begun(&s, &r, CHAT));
     // Nothing is sent twice by a second answer.
     s.apply(teams_event(teams::Event::Created { local: "other".into(), chat: CHAT.into() }));
     assert!(teams_jobs(&mut s).iter().all(|j| !matches!(j, teams::Job::Op { .. })));
@@ -172,10 +179,10 @@ fn a_creation_for_a_chat_never_listed_fails() {
     found(&mut s, "ana", vec![ana()]);
     let local = local_of(&s.run("teams.create", &json!({"people": [ANA], "text": "hello"})).unwrap());
     s.take_jobs();
-    s.apply(teams_event(teams::Event::Created { local, chat: "19:nowhere@thread.v2".into() }));
+    s.apply(teams_event(teams::Event::Created { local: local.clone(), chat: "19:nowhere@thread.v2".into() }));
     assert_eq!(s.teams.creating, Some(TeamsCreating::Failed { why: NotCreated::Refused, code: None }));
     assert!(sends(&teams_jobs(&mut s)).is_empty());
-    assert_eq!(s.take_teams_created(), None);
+    assert_eq!(s.teams_creation(&local), Some(&TeamsCreation::NotMade { why: NotCreated::Refused, code: None }));
 }
 
 #[test]
@@ -184,7 +191,9 @@ fn a_creation_not_made_says_why_and_sends_nothing() {
     found(&mut s, "ana", vec![ana()]);
     let local = local_of(&s.run("teams.create", &json!({"people": [ANA], "text": "hello"})).unwrap());
     s.take_jobs();
-    s.apply(teams_event(teams::Event::NotCreated { local, why: NotCreated::Refused, code: Some("HTTP 403 Forbidden".into()) }));
+    s.apply(teams_event(teams::Event::NotCreated { local: local.clone(), why: NotCreated::Refused, code: Some("HTTP 403 Forbidden".into()) }));
+    let said = s.teams_creation_answer(&local).unwrap().unwrap_err();
+    assert!(said.starts_with("nothing was sent") && said.ends_with("(HTTP 403 Forbidden)"), "{said}");
     assert_eq!(s.teams.creating, Some(TeamsCreating::Failed { why: NotCreated::Refused, code: Some("HTTP 403 Forbidden".into()) }));
     assert!(sends(&teams_jobs(&mut s)).is_empty());
     // A new one is taken.
@@ -328,10 +337,11 @@ fn a_member_address_cant_add_someone_to_the_call() {
 fn signing_out_forgets_people_and_a_creation() {
     let mut s = session();
     found(&mut s, "ana", vec![ana()]);
-    s.run("teams.create", &json!({"people": [ANA], "text": "hello"})).unwrap();
+    let local = local_of(&s.run("teams.create", &json!({"people": [ANA], "text": "hello"})).unwrap());
     assert!(s.teams.people.is_some() && s.teams.creating.is_some());
     s.run("teams.signOut", &json!({})).unwrap();
     assert!(s.teams.people.is_none() && s.teams.creating.is_none());
+    assert!(matches!(s.teams_creation_answer(&local), Some(Err(why)) if why.contains("signed out")), "an agent doesn't wait for it");
     // The people remembered are gone too: the directory must say them again.
     s.prefs.teams.on = true;
     s.prefs.teams.signed_in = true;
@@ -352,13 +362,11 @@ fn a_refused_first_message_in_an_existing_chat_changes_nothing() {
     outbox_full(&mut s);
     assert!(matches!(s.run("teams.create", &json!({"people": [ANA], "text": "hello"})), Err(CmdError::Disabled(_))));
     assert_eq!(s.teams.open.as_deref(), Some("19:chat2@thread.v2"));
-    assert_eq!(s.take_teams_created(), None);
     assert!(teams_jobs(&mut s).is_empty());
     // Too long a body: the same.
     s.teams.unsent = 0;
     assert!(s.run("teams.create", &json!({"people": [ANA], "text": "x".repeat(200_000)})).is_err());
     assert_eq!(s.teams.open.as_deref(), Some("19:chat2@thread.v2"));
-    assert_eq!(s.take_teams_created(), None);
 }
 
 #[test]
@@ -369,14 +377,14 @@ fn a_refused_first_message_in_a_created_chat_keeps_the_pane() {
     s.apply(teams_event(teams::Event::Chats { rows: vec![one_on_one(ANA)] }));
     s.take_jobs();
     outbox_full(&mut s);
-    s.apply(teams_event(teams::Event::Created { local, chat: CHAT.into() }));
+    s.apply(teams_event(teams::Event::Created { local: local.clone(), chat: CHAT.into() }));
     assert_eq!(s.teams.open, None, "no chat switched");
-    assert_eq!(s.take_teams_created(), None, "the pane stays");
+    assert!(matches!(s.teams_creation(&local), Some(TeamsCreation::NotMade { .. })), "the pane stays");
     assert!(matches!(s.teams.creating, Some(TeamsCreating::Failed { .. })), "{:?}", s.teams.creating);
     assert!(sends(&teams_jobs(&mut s)).is_empty());
     // Sending again is taken: the chat is there now, and is opened.
     s.teams.unsent = 0;
     let r = s.run("teams.create", &json!({"people": [ANA], "text": "hello"})).unwrap();
     assert_eq!(r["chat"], CHAT);
-    assert_eq!(s.take_teams_created().as_deref(), Some(CHAT));
+    assert!(begun(&s, &r, CHAT));
 }

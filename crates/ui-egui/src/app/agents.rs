@@ -16,6 +16,7 @@ use crate::*;
 
 mod described;
 mod digest;
+mod settling;
 mod talk;
 mod undoing;
 mod voice;
@@ -169,24 +170,8 @@ pub struct Agents {
     next: u64,
     /// The ask last brought to the user's attention.
     announced: u64,
-    /// Commands run whose answer is the server's, awaited ([`SETTLES`]).
-    settling: Vec<Settling>,
-}
-
-/// A command that asks a server, answering `pending` (issue #255: an agent was given only that):
-/// its answer is what it reads with `refresh` false, once that isn't pending any more.
-const SETTLES: [&str; 1] = ["account.vacation"];
-/// How long a server's answer is awaited, in seconds.
-const SETTLE_WAIT: f64 = 60.0;
-
-/// A command run whose answer is awaited from the server.
-#[derive(Clone, Debug)]
-struct Settling {
-    ticket: u64,
-    command: String,
-    params: Value,
-    /// When it was first looked at (the window's clock), once it has been.
-    since: Option<f64>,
+    /// Commands run whose answer is the server's, awaited.
+    settling: Vec<settling::Settling>,
 }
 
 /// A reply's error, refused because agents are off.
@@ -244,10 +229,9 @@ impl MailApp {
         };
         if self.agent_runs_unasked(command, Some(&params)) {
             let ran = self.agent_run(command, &params);
-            if awaits_server(command, &ran) {
-                self.ui.agents.next = self.ui.agents.next.wrapping_add(1);
-                let ticket = self.ui.agents.next;
-                self.ui.agents.settling.push(Settling { ticket, command: command.to_string(), params, since: None });
+            let ticket = self.ui.agents.next.wrapping_add(1);
+            if self.agent_awaits(ticket, command, &params, &ran) {
+                self.ui.agents.next = ticket;
                 return AgentAnswer::Asking(ticket);
             }
             return AgentAnswer::Now(ran);
@@ -370,10 +354,15 @@ impl MailApp {
     fn agent_ran(&mut self, command: &str, ran: quatrelle_engine::CmdResult) -> Result<Value, String> {
         let ran = ran.map_err(|e| e.to_string());
         self.agent_log(command.to_string(), ran.as_ref().map_or_else(|e| AgentOutcome::Failed(e.clone()), |_| AgentOutcome::Ran));
+        self.agent_given(ran)
+    }
+
+    /// What an agent is given of an answer: with an account kept from agents, only that it ran.
+    fn agent_given(&self, answer: Result<Value, String>) -> Result<Value, String> {
         if self.session.prefs.agents_hidden.is_empty() {
-            ran
+            answer
         } else {
-            ran.map(|_| json!({"ran": true, "result": "not given while an account is kept from AI agents"}))
+            answer.map(|_| json!({"ran": true, "result": "not given while an account is kept from AI agents"}))
         }
     }
 
@@ -413,37 +402,6 @@ impl MailApp {
         self.ui.agents.asks.retain(|a| a.ticket != ticket);
         self.ui.agents.settling.retain(|a| a.ticket != ticket);
         self.ui.agents.asks.len() + self.ui.agents.settling.len() != before
-    }
-
-    /// The commands awaiting a server's answer, answered once it came, or after [`SETTLE_WAIT`]
-    /// with what there is: every frame, at the window's time `now`.
-    pub(crate) fn agents_settle(&mut self, now: f64) {
-        for mut w in std::mem::take(&mut self.ui.agents.settling) {
-            let since = *w.since.get_or_insert(now);
-            let mut asked = w.params.clone();
-            if let Some(o) = asked.as_object_mut() {
-                o.insert("refresh".into(), json!(false));
-            }
-            let read = self.session.run(&w.command, &asked).map_err(|e| e.to_string());
-            let waiting = read.as_ref().is_ok_and(|v| v.get("pending").and_then(Value::as_bool) == Some(true));
-            if waiting && now - since < SETTLE_WAIT {
-                self.ui.agents.settling.push(w);
-                continue;
-            }
-            let answer = if waiting {
-                Err(format!("`{}`: the server didn't answer within a minute; ask again with \"refresh\": false later", w.command))
-            } else if self.session.prefs.agents_hidden.is_empty() {
-                read
-            } else {
-                read.map(|_| json!({"ran": true, "result": "not given while an account is kept from AI agents"}))
-            };
-            self.ui.agents.decided.push((w.ticket, answer));
-        }
-    }
-
-    /// Whether answers are awaited from servers for agents.
-    pub fn agents_settling(&self) -> bool {
-        !self.ui.agents.settling.is_empty()
     }
 
     /// The user's answer to the command waiting under `ticket`: `allow` (and, with `always`, that
@@ -501,8 +459,7 @@ impl MailApp {
                     let _ = self.session.run("options.agentsAlways", &json!({"allow": ask.command}));
                 }
                 let ran = self.agent_run_asked(&ask.command, &ask.params, held);
-                if awaits_server(&ask.command, &ran) {
-                    self.ui.agents.settling.push(Settling { ticket: ask.ticket, command: ask.command, params: ask.params, since: None });
+                if self.agent_awaits(ask.ticket, &ask.command, &ask.params, &ran) {
                     return;
                 }
                 ran
@@ -729,11 +686,6 @@ impl MailApp {
             self.agent_decide(ask.ticket, allow, always);
         }
     }
-}
-
-/// Whether a command's answer is a server's, still to come ([`SETTLES`]).
-fn awaits_server(command: &str, ran: &Result<Value, String>) -> bool {
-    SETTLES.contains(&command) && ran.as_ref().is_ok_and(|v| v.get("pending").and_then(Value::as_bool) == Some(true))
 }
 
 /// Param names whose value never shows in the asking window, whatever an agent sent.

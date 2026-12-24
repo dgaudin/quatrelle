@@ -29,6 +29,8 @@ use quatrelle_model::pim::teams::{
     person_ok, teams_new_chat_link, typed_person,
 };
 
+use serde_json::json;
+
 use super::*;
 use crate::sample::SAMPLE_NO_SERVER;
 
@@ -64,6 +66,39 @@ pub struct TeamsPeople {
 pub enum TeamsCreating {
     Waiting { local: String },
     Failed { why: NotCreated, code: Option<String> },
+}
+
+/// How the creation of a conversation ended, for whoever asked for it ([`Session::teams_creation`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TeamsCreation {
+    /// Made, or there already: shown, its first message on its way in it.
+    Begun { chat: String },
+    /// One someone else began, who isn't accepted yet: shown, at its barrier, and nothing was sent.
+    HeldBack { chat: String },
+    /// Not made, or its first message not taken: nothing was sent.
+    NotMade { why: NotCreated, code: Option<String> },
+}
+
+impl TeamsCreation {
+    /// What an agent that asked for it is answered.
+    fn answer(&self) -> Result<Value, String> {
+        let why = match self {
+            TeamsCreation::Begun { chat } => return Ok(json!({"chat": chat})),
+            TeamsCreation::HeldBack { .. } => {
+                return Err("nothing was sent: this person began that conversation, and the user hasn't accepted them yet; \
+                            it is shown to the user, who accepts them or not"
+                    .into());
+            }
+            TeamsCreation::NotMade { why, .. } => match why {
+                NotCreated::Offline | NotCreated::Unconfirmed => "Teams can't be reached, or didn't answer",
+                NotCreated::TooMany => BEING_CREATED,
+                NotCreated::Outside => "no one uses Teams at this address, or one of the two organizations doesn't allow it",
+                NotCreated::Refused => "Teams refused the conversation, or its message",
+            },
+        };
+        let code = if let TeamsCreation::NotMade { code: Some(code), .. } = self { format!(" ({code})") } else { String::new() };
+        Err(format!("nothing was sent: {why}{code}"))
+    }
 }
 
 /// The people the directory gave, for a conversation to be made with: by [`person_key`] (whatever its
@@ -240,7 +275,7 @@ impl Session {
             // Queued first: refused, nothing changes and the pane keeps what was typed.
             let local = self.teams_send(&chat, typed, parts)?;
             self.teams_show(Some(chat.clone()));
-            self.teams.created = Some(chat.clone());
+            self.teams.over = Some((local.clone(), TeamsCreation::Begun { chat: chat.clone() }));
             return Ok(Created::Chat { chat, local });
         }
         if self.teams.status == Status::Offline {
@@ -259,16 +294,30 @@ impl Session {
         Ok(Created::Creating { local })
     }
 
-    /// The chat the last creation ended in (or the one a creation found already there), once: the
-    /// window leaves the pane for it.
-    pub fn take_teams_created(&mut self) -> Option<String> {
-        self.teams.created.take()
+    /// How the creation `local` ended, when it was the last one to: `local` is what `teams.create` gave whoever
+    /// asked for it (`creating`, or the message's own id for a chat there already). The window's pane, a script or
+    /// an agent: each looks for its own, and what one began does nothing to what another is writing.
+    pub fn teams_creation(&self, local: &str) -> Option<&TeamsCreation> {
+        self.teams.over.as_ref().filter(|(l, _)| l == local).map(|(_, end)| end)
     }
 
-    /// The chat the last creation ended in without its first message, once: whoever began it is to be accepted
-    /// first, and what was typed is still the window's, for that chat's box.
-    pub fn take_teams_held_back(&mut self) -> Option<String> {
-        self.teams.held_back.take()
+    /// What an agent that asked for the creation `local` is answered: none while it is waited for.
+    pub fn teams_creation_answer(&self, local: &str) -> Option<Result<Value, String>> {
+        if matches!(&self.teams.creating, Some(TeamsCreating::Waiting { local: l }) if l == local) {
+            return None;
+        }
+        // Switched off, or signed out, meanwhile: nothing of it is known any more.
+        let gone = || Err("nothing was sent: Teams was signed out before the conversation was created".into());
+        Some(self.teams_creation(local).map_or_else(gone, TeamsCreation::answer))
+    }
+
+    /// The creation waited for ended so.
+    fn teams_creation_over(&mut self, local: &str, end: TeamsCreation) {
+        self.teams.creating = match &end {
+            TeamsCreation::NotMade { why, code } => Some(TeamsCreating::Failed { why: *why, code: code.clone() }),
+            TeamsCreation::Begun { .. } | TeamsCreation::HeldBack { .. } => None,
+        };
+        self.teams.over = Some((local.to_string(), end));
     }
 
     /// [`teams::Event::Created`]: for the creation waited for only, the chat listed is shown and
@@ -278,18 +327,16 @@ impl Session {
             return;
         }
         let first = self.teams.first.take().filter(|f| f.local == local);
+        let refused = TeamsCreation::NotMade { why: NotCreated::Refused, code: None };
         if !self.teams.has_chat(&chat) {
-            self.teams.creating = Some(TeamsCreating::Failed { why: NotCreated::Refused, code: None });
-            return;
+            return self.teams_creation_over(local, refused);
         }
         // The one there already is a stranger's: nothing was refused, and nothing goes to them before they
-        // are accepted. It is shown, at its barrier, and the window keeps what was typed for it.
+        // are accepted. It is shown, at its barrier; whoever asked for it still has what was typed.
         if self.teams.past_the_barrier(&chat).is_err() {
-            self.teams.creating = None;
             self.notice_with(ACCEPT_FIRST, &[], true);
             self.teams_show(Some(chat.clone()));
-            self.teams.held_back = Some(chat);
-            return;
+            return self.teams_creation_over(local, TeamsCreation::HeldBack { chat });
         }
         // The first message is queued before the chat is shown: refused (the outbox full, too long),
         // the creation ends as failed, the pane stays with what was typed, and the chat, there in
@@ -298,13 +345,11 @@ impl Session {
         if let Some(FirstMessage { typed, parts, .. }) = first
             && self.teams_send(&chat, &typed, parts).is_err()
         {
-            self.teams.creating = Some(TeamsCreating::Failed { why: NotCreated::Refused, code: None });
             self.notice_with("Your message to the new conversation wasn't sent", &[], true);
-            return;
+            return self.teams_creation_over(local, refused);
         }
-        self.teams.creating = None;
         self.teams_show(Some(chat.clone()));
-        self.teams.created = Some(chat);
+        self.teams_creation_over(local, TeamsCreation::Begun { chat });
     }
 
     /// [`teams::Event::NotCreated`]: for the creation waited for only; what was typed stays in the
@@ -315,7 +360,7 @@ impl Session {
         }
         self.teams.first = None;
         let code = code.filter(|c| c.len() <= MAX_ID).map(|c| one_line(&c));
-        self.teams.creating = Some(TeamsCreating::Failed { why, code });
+        self.teams_creation_over(local, TeamsCreation::NotMade { why, code });
     }
 
     /// [`teams::Event::People`]. The user's id is left out of what is found.

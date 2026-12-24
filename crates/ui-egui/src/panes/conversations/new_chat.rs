@@ -27,7 +27,7 @@
 
 use egui::{Align, Color32, Layout, RichText, Ui};
 use quatrelle_engine::model::pim::teams::{NAME_CHARS, NEW_CHAT_PEOPLE, NotCreated, Person, TEAMS_QUERY_CHARS, one_line, person_key};
-use quatrelle_engine::{Session, TeamsCreating};
+use quatrelle_engine::{Session, TeamsCreating, TeamsCreation};
 use serde_json::{Map, Value, json};
 
 use super::ConversationsUi;
@@ -65,9 +65,10 @@ pub(crate) struct NewChat {
     people: PeopleRow<Person>,
     /// The group's name (sent from two people on).
     pub(crate) topic: String,
-    /// The pane asked for the conversation and the engine took it: a failure since is the pane's
-    /// own, and said (one left from before it opened isn't).
-    pub(super) asked: bool,
+    /// The conversation the pane asked for, by the name the engine gave it: how it ended is the pane's own
+    /// ([`Session::teams_creation`]), and a failure is said. One an agent or a command asked for isn't, nor one
+    /// left from before the pane opened.
+    pub(super) asked: Option<String>,
     /// Whom it was asked for with: a refusal is about them, whoever is picked since.
     asked_of: Vec<Person>,
     /// A chat was opened from behind the pane: at the next frame it takes the pane's place.
@@ -77,7 +78,7 @@ pub(crate) struct NewChat {
 impl Default for NewChat {
     fn default() -> Self {
         let takes = Takes { most: NEW_CHAT_PEOPLE, chars: TO_CHARS, asked: TEAMS_QUERY_CHARS, whole: |_| None };
-        NewChat { people: PeopleRow::taking(takes), topic: String::new(), asked: false, asked_of: Vec::new(), leaving: false }
+        NewChat { people: PeopleRow::taking(takes), topic: String::new(), asked: None, asked_of: Vec::new(), leaving: false }
     }
 }
 
@@ -201,21 +202,26 @@ pub(crate) fn escape(ctx: &egui::Context, s: &Session, c: &mut ConversationsUi) 
 }
 
 /// What the pane learns each frame, before the window tells the engine what's on screen
-/// (`MailApp::announce`): Teams off or signed out, it goes; the chat a creation ended in, or the
+/// (`MailApp::announce`): Teams off or signed out, it goes; the chat its creation ended in, or the
 /// one-to-one chat found there already (the engine shows it), closes it, its draft going, its files
 /// the message's now; the chat of someone to be accepted first, which nothing was sent to, closes it too, what
-/// was typed waiting in that chat's box; a chat opened from behind it takes its place, the pane set aside as it is.
+/// was typed waiting in that chat's box; one created for an agent or a command leaves it as it is; a chat
+/// opened from behind it takes its place, the pane set aside as it is.
 pub(crate) fn each_frame(s: &mut Session, c: &mut ConversationsUi) {
     if !(s.prefs.teams.on && s.prefs.teams.signed_in) {
         close(s, c);
     }
-    if s.take_teams_created().is_some() {
-        (c.new_chat, c.new_chat_aside) = (None, None);
-        super::writing::drop_draft(c, NEW, true);
-    }
-    if let Some(chat) = s.take_teams_held_back() {
-        (c.new_chat, c.new_chat_aside) = (None, None);
-        super::writing::hand_on(c, NEW, &chat);
+    let asked = [&c.new_chat, &c.new_chat_aside].into_iter().flatten().find_map(|n| n.asked.as_deref());
+    match asked.and_then(|local| s.teams_creation(local)) {
+        Some(TeamsCreation::Begun { .. }) => {
+            (c.new_chat, c.new_chat_aside) = (None, None);
+            super::writing::drop_draft(c, NEW, true);
+        }
+        Some(TeamsCreation::HeldBack { chat }) => {
+            (c.new_chat, c.new_chat_aside) = (None, None);
+            super::writing::hand_on(c, NEW, chat);
+        }
+        Some(TeamsCreation::NotMade { .. }) | None => {}
     }
     if c.new_chat.as_ref().is_some_and(|n| n.leaving) {
         c.new_chat_aside = c.new_chat.take().map(|n| NewChat { leaving: false, ..n });
@@ -249,9 +255,17 @@ pub(super) fn send(n: &mut NewChat, mut message: Map<String, Value>, acts: &mut 
     if n.picked.len() >= 2 && !topic.is_empty() {
         message.insert("topic".into(), json!(topic));
     }
-    n.asked = true;
+    n.asked = None;
     n.asked_of.clone_from(&n.people.picked);
     acts.push(Action::Run("teams.create", Value::Object(message)));
+}
+
+/// The engine took what the pane asked for ([`send`]), and answered `v`: the pane goes by how that ends.
+pub(crate) fn taken(c: &mut ConversationsUi, v: &Value) {
+    let local = v.get("creating").or_else(|| v.get("local")).and_then(Value::as_str);
+    if let (Some(n), Some(local)) = (c.new_chat.as_mut().or(c.new_chat_aside.as_mut()), local) {
+        n.asked = Some(local.to_string());
+    }
 }
 
 /// What the organisation's directory last answered.
@@ -331,7 +345,9 @@ pub(crate) fn pane(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tokens
 fn state(s: &Session, n: &NewChat, ui: &mut Ui, t: &Tokens) -> outside::Chosen {
     match &s.teams.creating {
         Some(TeamsCreating::Waiting { .. }) => line(ui, tl!("Creating the conversation…"), t.dim),
-        Some(TeamsCreating::Failed { why, code }) if n.asked => return outside::refusal(s, n, *why, code.as_deref(), ui, t),
+        Some(TeamsCreating::Failed { why, code }) if n.asked.as_deref().is_some_and(|l| s.teams_creation(l).is_some()) => {
+            return outside::refusal(s, n, *why, code.as_deref(), ui, t);
+        }
         _ => {}
     }
     None

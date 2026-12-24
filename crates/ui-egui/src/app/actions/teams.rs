@@ -135,12 +135,13 @@ impl MailApp {
     /// What the box of a conversation of Teams' or of Webex's asked for (`id`, a command of that service's),
     /// run: refused, a message or an edit goes back in the box, why said under it in the interface's
     /// language (not a notice). A conversation of Webex's that was there already takes the place of the new
-    /// one that asked for it.
+    /// one that asked for it; how one of Teams' ends is told by the name it is given here.
     pub(super) fn box_asks(&mut self, id: &'static str, p: &Value) {
         match self.session.run(id, p) {
             Ok(v) if id == "webex.startWith" && v.get("chat").is_some_and(Value::is_string) => {
                 conversations::new_chat::webex_found_there(&mut self.ui.conversations);
             }
+            Ok(v) if id == "teams.create" => conversations::new_chat::taken(&mut self.ui.conversations, &v),
             Ok(_) => {}
             Err(e) => {
                 log::info!("{id}: {e}");

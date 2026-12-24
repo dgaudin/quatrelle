@@ -8,16 +8,18 @@
 
 use std::collections::BTreeSet;
 
+use quatrelle_engine::TeamsCreating;
 use quatrelle_engine::mime::teams_text;
 use quatrelle_engine::model::Job;
 use quatrelle_engine::model::pim::teams::{
-    self, Attachment, ChatKind, ChatMessage, ChatRow, Member, OutState, Outgoing, Person, RowPerson, Sender, TeamsMeetingFields, Unsent,
+    self, Attachment, ChatKind, ChatMessage, ChatRow, Member, NotCreated, OutState, Outgoing, Person, RowPerson, Sender, TeamsMeetingFields, Unsent,
 };
 
 use super::super::super::list::follow_up::{Textures, frame_with_size};
 use super::sending::agents_in;
 use super::talk::{asks, question, waiting};
 use super::*;
+use crate::conversations::{NEW, draft, open_new_chat};
 
 const OFFER: &str = "19:offer@thread.v2";
 const TWO: &str = "19:vera-and-me@unq.gbl.spaces";
@@ -351,6 +353,57 @@ fn what_changed_in_teams_is_asked_again() {
         a.agent_decide(t, true, false);
         assert!(matches!(a.agent_decisions().as_slice(), [(_, Ok(_))]), "{command}: as it is now");
         assert_eq!(teams_jobs(&mut a).len(), 1, "{command}");
+    }
+}
+
+/// A conversation an agent, or a command, begins while the user writes one of their own: theirs stays as it is, its
+/// pane open, whatever becomes of the other; and the agent is told how it ended, and why nothing went.
+#[test]
+fn what_an_agent_begins_leaves_the_users_own_alone() {
+    const WORDS: &str = "The budget, for Zoe alone";
+    let ends: [(&str, fn(String) -> teams::Event, Result<&str, &str>); 3] = [
+        ("held", |local| teams::Event::Created { local, chat: ASKING.into() }, Err("nothing was sent")),
+        ("begun", |local| teams::Event::Created { local, chat: TWO.into() }, Ok(TWO)),
+        (
+            "refused",
+            |local| teams::Event::NotCreated { local, why: NotCreated::Outside, code: Some("HTTP 403 Forbidden".into()) },
+            Err("nothing was sent"),
+        ),
+    ];
+    for (name, end, told) in ends {
+        for by_agent in [true, false] {
+            let mut a = with_teams(&format!("agents-teams-own-{name}-{by_agent}"));
+            let ctx = egui::Context::default();
+            a.session.module = quatrelle_engine::Module::Conversations;
+            open_new_chat(&a.session, &mut a.ui.conversations);
+            draft(&mut a.ui.conversations, NEW).text = WORDS.into();
+            frame(&ctx, &mut a, vec![]);
+            let create = json!({"people": ["otto@quillworks.example"], "text": "Hello"});
+            if by_agent {
+                let t = asks(&mut a, "teams.create", &create);
+                a.agent_decide(t, true, false);
+            } else {
+                a.run("teams.create", create);
+            }
+            let Some(TeamsCreating::Waiting { local }) = a.session.teams.creating.clone() else { panic!("{name}: asked for") };
+            frame(&ctx, &mut a, vec![]);
+            assert!(a.agent_decisions().is_empty(), "{name}: not known yet");
+            a.session.teams_apply(end(local));
+            for _ in 0..3 {
+                frame(&ctx, &mut a, vec![]);
+            }
+            let words = |a: &MailApp, chat: &str| a.ui.conversations.drafts.get(chat).map(|d| d.text.clone()).unwrap_or_default();
+            assert!(a.ui.conversations.new_chat.is_some(), "{name}: the user's pane");
+            assert_eq!((words(&a, NEW).as_str(), words(&a, ASKING), words(&a, TWO)), (WORDS, String::new(), String::new()), "{name}");
+            match (a.agent_decisions().as_slice(), told) {
+                ([], _) if !by_agent => {}
+                ([(_, Ok(v))], Ok(chat)) => assert_eq!(v["chat"], chat, "{name}"),
+                ([(_, Err(why))], Err(said)) => {
+                    assert!(why.contains(said) && (name != "held" || why.contains("accept")), "{name}: {why}");
+                }
+                (other, _) => panic!("{name}: {other:?}"),
+            }
+        }
     }
 }
 

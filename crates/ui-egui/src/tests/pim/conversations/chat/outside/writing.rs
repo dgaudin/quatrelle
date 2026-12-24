@@ -217,6 +217,25 @@ fn someone_who_wrote_first_is_shown_and_nothing_typed_is_lost() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Refused, then another conversation a command asks for refused too: the pane says nothing of that one, which it
+/// didn't ask for, and what was written in it stays to be sent again.
+#[test]
+fn a_refusal_of_what_someone_else_asked_isnt_the_panes() {
+    let (mut a, dir, mut w) = otto_refused("teams-out-another");
+    a.run("teams.people", json!({"query": "ana"}));
+    a.session.teams_apply(teams::Event::People { query: "ana".into(), people: vec![ana()], failed: false });
+    a.run("teams.create", json!({"people": [ana().id], "text": "Hello, Ana"}));
+    refused(&mut a, NotCreated::Refused, Some("HTTP 400 BadRequest"));
+    let texts = w.texts(&mut a);
+    assert!(texts_with(&texts, "HTTP 400").is_empty() && !has_text(&texts, "Teams didn't create the conversation"), "{texts:?}");
+    assert_eq!((picked(&a), in_new_box(&a)), (vec![OTTO.to_string()], "Hello, Otto".to_string()));
+    w.click_text(&mut a, "Hello, Otto");
+    assert_eq!(w.send(&mut a).len(), 1);
+    refused(&mut a, NotCreated::Outside, None);
+    assert!(has_text(&w.texts(&mut a), "Teams didn't let you write to otto@quillworks.example"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A refusal that isn't about them is said as any other, Teams' code with it, and the ways out are there;
 /// no answer at all, or colleagues alone, offers none.
 #[test]

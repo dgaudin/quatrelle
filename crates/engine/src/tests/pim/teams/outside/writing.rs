@@ -6,7 +6,7 @@
 use quatrelle_model::pim::teams::{ChatKind, ChatRow, Member, NotCreated, Op, Person, Sender, typed_person};
 
 use super::*;
-use crate::{TeamsCreating, TeamsPage};
+use crate::{TeamsCreating, TeamsCreation, TeamsPage};
 
 const ME: &str = "00000000-0000-4000-8000-0000000000e1";
 const HOME: &str = "00000000-0000-4000-8000-00000000c0c0";
@@ -110,9 +110,10 @@ fn the_first_message_goes_to_the_address_typed_or_not_at_all() {
     let local = s.run("teams.create", &ask).unwrap()["creating"].as_str().unwrap().to_string();
     assert_eq!(teams_jobs(&mut s), [teams::Job::Create { local: local.clone(), people: vec![otto()], topic: None }]);
     let code = Some("HTTP 403 Forbidden".to_string());
-    s.apply(teams_event(teams::Event::NotCreated { local, why: NotCreated::Outside, code: code.clone() }));
-    assert_eq!(s.teams.creating, Some(TeamsCreating::Failed { why: NotCreated::Outside, code }));
-    assert!(teams_jobs(&mut s).is_empty() && s.take_teams_created().is_none(), "nothing asked again");
+    s.apply(teams_event(teams::Event::NotCreated { local: local.clone(), why: NotCreated::Outside, code: code.clone() }));
+    assert_eq!(s.teams.creating, Some(TeamsCreating::Failed { why: NotCreated::Outside, code: code.clone() }));
+    assert_eq!(s.teams_creation(&local), Some(&TeamsCreation::NotMade { why: NotCreated::Outside, code }));
+    assert!(teams_jobs(&mut s).is_empty(), "nothing asked again");
     // Sent again by the user, and made this time.
     let local = s.run("teams.create", &ask).unwrap()["creating"].as_str().unwrap().to_string();
     s.apply(teams_event(teams::Event::Chats { rows: vec![with(VERA, false)] }));
@@ -132,22 +133,22 @@ fn someone_not_accepted_isnt_written_to_by_their_name() {
     assert_eq!(found(&mut s, HERS, vec![vera(), guest()]), [hers.clone(), guest()]);
     let local = s.run("teams.create", &json!({"people": [HERS], "text": "Hello"})).unwrap()["creating"].as_str().unwrap().to_string();
     assert_eq!(teams_jobs(&mut s), [teams::Job::Create { local: local.clone(), people: vec![hers], topic: None }]);
-    s.apply(teams_event(teams::Event::Created { local, chat: CHAT.into() }));
+    s.apply(teams_event(teams::Event::Created { local: local.clone(), chat: CHAT.into() }));
     let jobs = teams_jobs(&mut s);
     assert!(jobs.iter().all(|j| matches!(j, teams::Job::Open { .. } | teams::Job::Pinned { .. })), "nothing sent: {jobs:?}");
     assert!(s.teams.outgoing.is_empty());
-    assert_eq!((s.teams.creating.clone(), s.take_teams_created()), (None, None), "the window keeps what was typed");
-    // Shown, at its barrier: what was typed is for its box, once.
-    assert_eq!(s.teams.open.as_deref(), Some(CHAT));
-    assert_eq!(s.take_teams_held_back().as_deref(), Some(CHAT));
-    assert_eq!(s.take_teams_held_back(), None);
+    // Shown, at its barrier: what was typed is for its box, whoever typed it knowing it for theirs.
+    assert_eq!((s.teams.creating.clone(), s.teams.open.as_deref()), (None, Some(CHAT)));
+    assert_eq!(s.teams_creation(&local), Some(&TeamsCreation::HeldBack { chat: CHAT.into() }));
+    assert_eq!(s.teams_creation("another"), None);
+    assert!(matches!(s.teams_creation_answer(&local), Some(Err(why)) if why.starts_with("nothing was sent") && why.contains("accepted")));
     assert!(s.notices.iter().any(|n| n.text.contains("accept them")), "{:?}", s.notices);
     // Accepted: as anyone.
     let mut s = session(vec![with(VERA, false)]);
     assert_eq!(found(&mut s, "vera", vec![vera()]), [vera()]);
-    s.run("teams.create", &json!({"people": [VERA], "text": "Hello"})).unwrap();
+    let v = s.run("teams.create", &json!({"people": [VERA], "text": "Hello"})).unwrap();
     assert_eq!(sent(&teams_jobs(&mut s)), 1);
-    assert_eq!(s.take_teams_held_back(), None);
+    assert_eq!(s.teams_creation(v["local"].as_str().unwrap()), Some(&TeamsCreation::Begun { chat: CHAT.into() }));
 }
 
 /// Files kept in the organisation: refused before anyone outside is asked, not after.

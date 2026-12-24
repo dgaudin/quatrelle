@@ -199,7 +199,7 @@ fn what_is_written_in_teams_is_there_and_stays_here() {
     assert_eq!(s.teams.found.as_ref().map(|f| f.hits.len()), Some(2));
     run(&mut s, "teams.people", json!({"query": "ana"}));
     run(&mut s, "teams.create", json!({"people": [cast::ANA.guid], "text": "Hello Ana"}));
-    let made = s.take_teams_created().unwrap();
+    let made = s.teams.open.clone().unwrap();
     assert_eq!(s.teams.row(&made).map(|r| (r.name.as_str(), r.last_line.as_str())), Some(("Ana Exemple", "Hello Ana")));
 }
 
@@ -216,7 +216,7 @@ fn someone_outside_is_in_teams_and_what_wants_a_server_says_so() {
     let ana = found(&mut s, "ana").pop().unwrap();
     assert!(ana.outside() && ana.address == cast::ANA.email && !found(&mut s, "sam")[0].outside());
     run(&mut s, "teams.create", json!({"people": [ana.id], "text": "Hello Ana"}));
-    let made = s.take_teams_created().unwrap();
+    let made = s.teams.open.clone().unwrap();
     let row = s.teams.row(&made).unwrap();
     assert!(row.external && !row.stranger && row.people.len() == 1 && row.people[0].outside && row.people[0].known_by == ana.address);
     assert_eq!(s.teams_outsiders().people.iter().map(|o| o.address.as_str()).collect::<Vec<_>>(), [cast::ANA.email]);
