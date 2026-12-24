@@ -254,6 +254,28 @@ fn what_a_refusal_says_is_told() {
     assert_eq!((h.gets(None, false), h.calls().len()), (failed(FileWhy::Busy), before), "nothing is asked before");
 }
 
+/// A file cut off on its way, or that the place Webex sends to doesn't give: that file alone wasn't
+/// fetched, and everything else goes on being read.
+#[test]
+fn a_file_cut_off_leaves_the_connection_as_it_is() {
+    let dir = folder("cut");
+    let mut h = sharing(&dir);
+    let cut = Got::new(200, &[PLAN, ("Content-Length", "10")], b"short");
+    // Nobody answers there.
+    let nobody = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let away = Got::new(302, &[("Location", &format!("http://{nobody}/plan.pdf"))], b"");
+    for got in [cut, away] {
+        h.fake(|c| c.gets = vec![got]);
+        h.told();
+        h.wants(None, false);
+        let news = h.hears();
+        h.w.hear(news);
+        let told = h.told();
+        assert_eq!((outcomes(&told), super::status(&told), h.w.blocked()), (vec![failed(FileWhy::Offline)], vec![], None));
+        assert_eq!(within(&dir), [""; 0]);
+    }
+}
+
 /// One at a time, the others wait; the same one asked twice is fetched once; past eight, it is said.
 #[test]
 fn files_are_fetched_one_at_a_time() {

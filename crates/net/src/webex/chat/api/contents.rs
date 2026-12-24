@@ -187,16 +187,19 @@ impl Api {
 struct Went {
     disk: Cell<bool>,
     written: Cell<u64>,
+    /// Webex answered, and sent to another place.
+    sent_on: Cell<bool>,
 }
 
 impl Went {
-    /// What stopped it.
+    /// What stopped it. A connection lost once Webex answered says nothing of Webex's own.
     fn why(&self, e: &NetError) -> NotFetched {
         let alone = |why| NotFetched::Why(why, None);
         match e {
             NetError::Protocol(m) if m.starts_with("the download is larger") => alone(FileWhy::TooBig),
             _ if self.disk.get() => alone(FileWhy::NoRoom),
             NetError::Io(io) if io.kind() == io::ErrorKind::TimedOut => alone(FileWhy::Stalled),
+            NetError::Io(_) | NetError::Tls(_) | NetError::Closed(_) if self.sent_on.get() || self.written.get() > 0 => alone(FileWhy::Offline),
             NetError::Io(_) | NetError::Tls(_) | NetError::Closed(_) => NotFetched::Api(ApiError::Network),
             _ => alone(FileWhy::Refused),
         }
@@ -241,6 +244,7 @@ impl Line {
                 }
                 with_token = with_token && is_file(&self.own, &format!("{}{}", next.origin(), next.path));
                 url = next;
+                went.sent_on.set(true);
                 continue;
             }
             return match r.status {
