@@ -92,7 +92,7 @@ fn a_meetings_conversation_is_asked_for_by_teams_own_link() {
     let bad = ["", "https://teams.microsoft.com.evil.example/l/meetup-join/x", "http://teams.microsoft.com/l/meetup-join/x", "javascript:alert(1)"];
     refused(&mut s, "teams.meetingChat", &bad.map(|u| json!({"joinUrl": u})));
     refused(&mut s, "teams.meetingChat", &[json!({})]);
-    not_yet(&mut s, "teams.meetingChat", &[json!({"joinUrl": LINK})]);
+    assert_eq!(s.run("teams.meetingChat", &json!({"joinUrl": LINK})), Ok(json!({})), "none is listed");
 }
 
 /// Who comes in and who presents: one of each list, or what the organisation decides. What isn't
@@ -119,7 +119,13 @@ fn who_comes_in_is_one_of_the_choices_or_nothing() {
         json!({"joinUrl": LINK, "lobby": "trusted", "presenters": null}),
         json!({"meeting": "m1", "presenters": "onlyMe"}),
     ];
-    not_yet(&mut s, "event.teamsMeeting", &good.map(|a| json!({"access": a})));
+    // Understood; but of no appointment of the user's (the calendar's tests have those).
+    s.prefs.teams.meetings = true;
+    refused(&mut s, "event.teamsMeeting", &good.clone().map(|a| json!({"access": a})));
+    s.teams_meetings.sent.insert("m1".into(), Default::default());
+    assert!(s.run("event.teamsMeeting", &json!({"access": good[0]})).is_ok());
+    assert!(s.run("event.teamsMeeting", &json!({"access": good[2]})).is_ok());
+    s.take_jobs();
 
     // For the meetings to come: kept, none at first, and nothing asked of Teams.
     assert!(s.prefs.teams_meeting_access.is_unset());
