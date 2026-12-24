@@ -10,6 +10,7 @@
 //! mentions checked against the text's characters, at the command's caps.
 
 use quatrelle_engine::model::pim::talk::{LATER_MAYBE, LATER_TOO_LONG, TALK_AWAY, TIME_AHEAD};
+use quatrelle_engine::sample::SAMPLE_NO_SERVER;
 use quatrelle_engine::{
     CmdError, TALK_NEEDS_NETWORK, TALK_ONLY_ONE, TALK_SEARCH_AGAIN, TALK_TOO_LONG, TEAMS_ATTACH_AGAIN, TEAMS_FILES_STAY, TEAMS_LEFT,
     TEAMS_MAY_BE_IN_TEAMS, TEAMS_NEEDS_NETWORK, TEAMS_NOTHING_LEFT, TEAMS_RANGES_MAX, TEAMS_TOO_LONG, TEAMS_TOO_MANY, TEAMS_TOO_MANY_FILES,
@@ -43,6 +44,8 @@ pub(super) enum Refusal {
     Offline,
     /// Files for someone outside the organisation, which the user keeps in it (File › Options › Teams).
     FilesStay,
+    /// Someone the sample has no server to find.
+    NoServer,
     /// Anything else of a new conversation (a person the directory didn't give, one being created).
     NotCreated,
     /// The same of Talk's: its server can't be reached, makes no group, or anything else.
@@ -92,6 +95,7 @@ impl Refusal {
             TEAMS_ATTACH_AGAIN => Some(Refusal::AttachAgain),
             TEAMS_NEEDS_NETWORK => Some(Refusal::Offline),
             TEAMS_FILES_STAY => Some(Refusal::FilesStay),
+            SAMPLE_NO_SERVER if id == "teams.create" => Some(Refusal::NoServer),
             TALK_NEEDS_NETWORK => Some(Refusal::TalkOffline),
             TALK_ONLY_ONE => Some(Refusal::OnlyOne),
             TALK_SEARCH_AGAIN if verb_of(id) == "startWith" => Some(Refusal::SearchAgain),
@@ -150,6 +154,7 @@ impl Refusal {
             Refusal::NoOne => tl!("Choose who to write to first"),
             Refusal::Offline => tl!("Teams can't be reached: try again"),
             Refusal::FilesStay => super::attach::files_stay(),
+            Refusal::NoServer => tl!("Not available: the sample mailbox has no server."),
             Refusal::NotCreated => tl!("Teams didn't create the conversation"),
             Refusal::TalkOffline => tl!("Talk can't be reached: a conversation is created online"),
             Refusal::OnlyOne => tl!("This server only lets you write to one person at a time"),

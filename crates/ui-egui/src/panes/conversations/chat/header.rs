@@ -29,7 +29,7 @@ pub(super) fn header(p: &Pane, ui: &mut Ui, row: &ChatRow, acts: &mut Vec<Action
             tag(ui, t, tl!("External")).on_hover_text(tl!("Someone in this conversation is outside your organisation"));
         }
         // Room for the members' button, and for "Open in Teams" and "Call" beside it.
-        let callable = p.view.can.meetings && !p.stranger && p.s.teams.callable(p.me).is_some();
+        let callable = p.view.can.meetings && !p.stranger && p.s.teams_callable().is_some();
         let join = row.join_url.as_deref().filter(|u| p.view.can.meetings && !p.stranger && teams_meeting_url(u));
         let buttons =
             176.0 + if p.teams_link.is_some() { 120.0 } else { 0.0 } + if callable { 100.0 } else { 0.0 } + if join.is_some() { 100.0 } else { 0.0 };

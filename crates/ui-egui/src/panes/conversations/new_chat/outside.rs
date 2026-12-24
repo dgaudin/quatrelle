@@ -64,7 +64,7 @@ fn addresses(people: &[Person]) -> Vec<String> {
 }
 
 /// The two ways out for `to`, side by side, or one under the other where they don't fit; a mail only when
-/// there is an account to write it from.
+/// there is an account to write it from, and Teams' own page not from the sample, which has no server.
 fn ways(s: &Session, to: Vec<String>, ui: &mut Ui) -> Chosen {
     if to.is_empty() {
         return None;
@@ -72,7 +72,7 @@ fn ways(s: &Session, to: Vec<String>, ui: &mut Ui) -> Chosen {
     let mut chosen = None;
     ui.add_space(4.0);
     ui.horizontal_wrapped(|ui| {
-        if ui.button(tl!("Open in Teams")).clicked() {
+        if !s.sample_teams() && ui.button(tl!("Open in Teams")).clicked() {
             chosen = Some(Way::Teams);
         }
         if !s.accounts.is_empty() && ui.button(tl!("Write an e-mail instead")).clicked() {

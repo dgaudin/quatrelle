@@ -2,13 +2,18 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The studio's Microsoft Teams, played here: it answers each job as the Teams worker would, from
 //! chats made up in memory (`teams/story.rs`), and keeps what the user does to them until Quatrelle
-//! closes. No chat has a link and no one an address, so nothing offers to open Teams or to call.
+//! closes. No chat has a link, and nobody can be called ([`Session::teams_callable`]), so nothing offers to open
+//! Teams. Someone of another organisation is there to be written to; whoever is known by an address alone isn't
+//! ([`SAMPLE_NO_SERVER`](super::SAMPLE_NO_SERVER)).
+//!
+//! [`Session::teams_callable`]: crate::Session::teams_callable
 
 use std::collections::HashMap;
 
 use quatrelle_model::pim::teams::{
     Attachment, ChatKind, ChatMessage, ChatRow, ChatSetting, Event, FileOutcome, FileWhy, Job, LocalChat, NotCreated, Op, Outcome, Person, Picture,
-    PinnedMessage, Presence, Reaction, Removal, Sender, SetReminder, Status, TeamsMeetingError, TeamsSettings, row_name, same_reaction, short_line,
+    PinnedMessage, Presence, Reaction, Removal, Sender, SetReminder, Status, TeamsMeetingError, TeamsSettings, own_domains, row_name, same_reaction,
+    short_line, typed_person,
 };
 
 use super::cast::{self, ANA, JUN, OPS, RILEY, SAM, TENANT, Who, ZOE};
@@ -377,7 +382,11 @@ impl Teams {
             }
             Job::Directory { query } if query.trim().is_empty() => Vec::new(),
             Job::Directory { query } => {
-                let people = cast::found(&query).map(Who::person).collect();
+                let mut people: Vec<Person> = cast::found(&query).map(Who::person).collect();
+                if people.is_empty() {
+                    let own = own_domains(&Teams::settings(&TeamsSettings::default()));
+                    people.extend(typed_person(&query, &own));
+                }
                 vec![Event::People { query, people, failed: false }]
             }
             Job::Create { local, people, topic } => self.create(local, &people, topic, now),
@@ -442,7 +451,7 @@ pub(super) fn chat_of(id: &str, topic: Option<&str>, kind: ChatKind, people: &[&
         hidden: false,
         left: false,
         unreadable: false,
-        external: false,
+        external: people.iter().any(|w| w.outside()),
         members: u32::try_from(people.len()).unwrap_or(0),
         person: other.map(|w| w.guid.into()),
         call: false,
@@ -456,7 +465,7 @@ pub(super) fn chat_of(id: &str, topic: Option<&str>, kind: ChatKind, people: &[&
         foreign: false,
         join_url: None,
         stranger: false,
-        people: Vec::new(),
+        people: people.iter().filter(|w| w.guid != RILEY.guid).map(|w| w.in_row()).collect(),
     };
     Chat { row, people: people.to_vec(), messages: Vec::new(), pinned: Vec::new(), read_to: 0 }
 }

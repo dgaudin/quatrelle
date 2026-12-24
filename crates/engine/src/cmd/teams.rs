@@ -17,6 +17,7 @@ use quatrelle_model::{valid_oauth_client_id, valid_oauth_tenant};
 use super::pim::event_from;
 use super::*;
 use crate::mime::Typed;
+use crate::sample::SAMPLE_NO_SERVER;
 use crate::session::pim::{Created, check_event};
 use crate::{Module, TEAMS_MEETING_ASKS_MAX, TEAMS_RANGES_MAX, TEAMS_TOO_MANY_FILES, TeamsMeetingAsk, TeamsMeetingPath, TeamsPage};
 
@@ -519,6 +520,8 @@ fn picture(s: &mut Session, v: &Value) -> CmdResult {
 /// comes in to it and who presents (`access`). Everything is checked before anything is asked.
 fn meeting(s: &mut Session, v: &Value) -> CmdResult {
     match (v.get("add"), v.get("remove"), v.get("access")) {
+        // Made, or changed, by a server the sample hasn't.
+        (Some(_), None, None) | (None, None, Some(_)) if s.sample_teams() => Err(CmdError::Disabled(SAMPLE_NO_SERVER.into())),
         (Some(add), None, None) => meeting_add(s, add),
         (None, Some(remove), None) => meeting_remove(s, remove),
         (None, None, Some(access)) => outside::meeting_access(s, access),

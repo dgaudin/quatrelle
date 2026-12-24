@@ -15,6 +15,8 @@ use crate::pim_dialogs::teams_meeting::access;
 use crate::pim_dialogs::teams_meeting::auto;
 use crate::pim_dialogs::teams_meeting::{leaving, refused, take_meeting};
 use crate::*;
+use quatrelle_engine::CmdError;
+use quatrelle_engine::sample::SAMPLE_NO_SERVER;
 
 impl MailApp {
     /// Window `w` asks for a meeting: it waits for the answer, or, in a Microsoft 365 mailbox's
@@ -35,6 +37,9 @@ impl MailApp {
         match self.session.run("event.teamsMeeting", &p) {
             Ok(v) if v.get("path").and_then(Value::as_str) == Some("mailbox") => f.teams_online = true,
             Ok(v) => f.teams_wait = v.get("ask").and_then(Value::as_u64),
+            Err(CmdError::Disabled(why)) if why == SAMPLE_NO_SERVER => {
+                f.error = Some(tl!("Not available: the sample mailbox has no server.").to_string());
+            }
             Err(e) => f.error = Some(e.to_string().trim_start_matches("bad parameters: ").to_string()),
         }
     }

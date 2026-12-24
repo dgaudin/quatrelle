@@ -203,6 +203,35 @@ fn what_is_written_in_teams_is_there_and_stays_here() {
     assert_eq!(s.teams.row(&made).map(|r| (r.name.as_str(), r.last_line.as_str())), Some(("Ana Exemple", "Hello Ana")));
 }
 
+/// Ana is of another organisation than the studio: said so wherever she is, with her address, and written to as
+/// anyone. An address nobody there has, a page of Teams' and a meeting want a server: said, and nothing goes out.
+#[test]
+fn someone_outside_is_in_teams_and_what_wants_a_server_says_so() {
+    let mut s = sample();
+    let no_server = |r: crate::CmdResult| matches!(r, Err(crate::CmdError::Disabled(why)) if why == SAMPLE_NO_SERVER);
+    let found = |s: &mut Session, query: &str| {
+        run(s, "teams.people", json!({"query": query}));
+        s.teams.people.clone().unwrap().people
+    };
+    let ana = found(&mut s, "ana").pop().unwrap();
+    assert!(ana.outside() && ana.address == cast::ANA.email && !found(&mut s, "sam")[0].outside());
+    run(&mut s, "teams.create", json!({"people": [ana.id], "text": "Hello Ana"}));
+    let made = s.take_teams_created().unwrap();
+    let row = s.teams.row(&made).unwrap();
+    assert!(row.external && !row.stranger && row.people.len() == 1 && row.people[0].outside && row.people[0].known_by == ana.address);
+    assert_eq!(s.teams_outsiders().iter().map(|o| o.address.as_str()).collect::<Vec<_>>(), [cast::ANA.email]);
+    assert!(s.teams_callable().is_none() && s.run("teams.call", &json!({})).is_err());
+
+    let nina = found(&mut s, "nina@closed.example");
+    assert!(nina.len() == 1 && nina[0].id.is_empty() && found(&mut s, "nobody@studio.example").is_empty(), "{nina:?}");
+    found(&mut s, "nina@closed.example");
+    assert!(no_server(s.run("teams.create", &json!({"people": [nina[0].address], "text": "Hello"}))) && s.teams.creating.is_none());
+    assert!(no_server(s.run("teams.newInTeams", &json!({"people": [nina[0].address]}))));
+    let add = json!({"add": {"summary": "x", "start": "2026-12-24T10:00", "account": SAMPLE_ACCOUNT, "calendar": quatrelle_model::pim::LOCAL}});
+    assert!(no_server(s.run("event.teamsMeeting", &add)) && no_server(s.run("event.teamsMeeting", &json!({"access": {"meeting": "m1"}}))));
+    assert!(s.open_urls.is_empty() && s.take_teams_page().is_none() && !s.take_jobs().iter().any(|j| matches!(j, Job::Teams { .. })));
+}
+
 /// Each window, column and menu of Talk that waits for its server is answered, whatever is asked.
 #[test]
 fn everything_that_waits_for_talk_is_answered() {

@@ -29,6 +29,7 @@ use quatrelle_model::pim::teams::{
 };
 
 use super::*;
+use crate::sample::SAMPLE_NO_SERVER;
 
 /// The most people remembered from the directory's answers (those that can be added to a
 /// conversation), the oldest out.
@@ -106,7 +107,7 @@ impl TeamsState {
     /// called: a one-to-one chat or a group, listed and not left, with 1 to
     /// [`TEAMS_CALL_PEOPLE`] others, each with an address. Whether the addresses make a link is
     /// [`teams_call_link`]'s to say.
-    pub fn callable(&self, me: &str) -> Option<Vec<&str>> {
+    pub(crate) fn callable(&self, me: &str) -> Option<Vec<&str>> {
         let row = self.open.as_deref().and_then(|c| self.row(c))?;
         if row.left || !matches!(row.kind, ChatKind::OneOnOne | ChatKind::Group) {
             return None;
@@ -244,6 +245,10 @@ impl Session {
         if self.teams.status == Status::Offline {
             return Err(CmdError::Disabled(TEAMS_NEEDS_NETWORK.into()));
         }
+        // Whoever is known by an address alone is for a server to find, and the sample has none.
+        if self.sample_teams() && chosen.iter().any(|p| p.id.is_empty()) {
+            return Err(CmdError::Disabled(SAMPLE_NO_SERVER.into()));
+        }
         let topic = topic_of(topic).filter(|_| chosen.len() >= 2);
         let n = self.fresh_id();
         let local = format!("{}-{n}", self.clock.now);
@@ -314,6 +319,9 @@ impl Session {
     /// Graph can't: its link, handed to the window as a page. Nothing is sent before the user does it there.
     pub(crate) fn teams_new_in_teams(&mut self, addresses: &[String]) -> Result<String, CmdError> {
         let people: Vec<&str> = addresses.iter().map(String::as_str).collect();
+        if self.sample_teams() {
+            return Err(CmdError::Disabled(SAMPLE_NO_SERVER.into()));
+        }
         if !is_object_id(&self.prefs.teams.tenant_id) {
             return Err(CmdError::Disabled(NOT_KNOWN_YET.into()));
         }
@@ -331,6 +339,12 @@ impl Session {
         self.mailto_compose(&Mailto { to: addr::format_field(&to.concat()), body: text.to_string(), ..Mailto::default() })
     }
 
+    /// The addresses of the open chat's other members, when it can be called ([`TeamsState::callable`]);
+    /// nobody is from the sample's, which has no server.
+    pub fn teams_callable(&self) -> Option<Vec<&str>> {
+        self.teams.callable(&self.prefs.teams.object_id).filter(|_| !self.sample_teams())
+    }
+
     /// The open chat called: Teams' call link, with video or not, handed to the window as a page.
     /// Refused when the chat can't be called from here, or its members' addresses don't make a
     /// link.
@@ -338,8 +352,7 @@ impl Session {
         if let Some(chat) = &self.teams.open {
             self.teams.past_the_barrier(chat)?;
         }
-        let me = self.prefs.teams.object_id.clone();
-        let link = self.teams.callable(&me).and_then(|a| teams_call_link(&a, video)).ok_or_else(|| CmdError::Disabled(TEAMS_NO_CALL.into()))?;
+        let link = self.teams_callable().and_then(|a| teams_call_link(&a, video)).ok_or_else(|| CmdError::Disabled(TEAMS_NO_CALL.into()))?;
         self.teams.open_page(TeamsPage::Call(link.clone()));
         Ok(link)
     }

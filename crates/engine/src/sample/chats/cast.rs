@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Who talks in the sample's chats: the people of its mail and address book, with the id each has on
-//! the studio's made-up Nextcloud, in its made-up organisation in Teams, and in its made-up Webex, where
-//! the sound lab is an organisation of its own.
+//! the studio's made-up Nextcloud, in its made-up organisation in Teams, and in its made-up Webex; in both
+//! of these the sound lab is an organisation of its own.
 
 use quatrelle_model::pim::talk::{TalkPick, TalkSource};
-use quatrelle_model::pim::teams::{Member, Person, Sender};
+use quatrelle_model::pim::teams::{Member, Person, RowPerson, Sender};
 
 /// The organisation of the sample's Teams (no real one's id).
 pub(super) const TENANT: &str = "5a3e0000-0000-4000-8000-0000000000aa";
+/// The sound lab's, an organisation of its own (no real one's id).
+const LAB_TENANT: &str = "5a3e0000-0000-4000-8000-0000000000bb";
 /// The studio's organisation in the sample's Webex, and the sound lab's (no real one's id).
 const STUDIO: &str = "sample-studio";
 const SOUND_LAB: &str = "sample-soundlab";
@@ -91,8 +93,17 @@ impl Who {
         Sender::User { id: self.id.into(), name: self.name.into(), identity_type: None, tenant_id: None }
     }
 
+    /// Whether they are of another organisation than the studio.
+    pub(super) fn outside(&self) -> bool {
+        self.org != STUDIO
+    }
+
+    fn tenant(&self) -> &'static str {
+        if self.outside() { LAB_TENANT } else { TENANT }
+    }
+
     pub(super) fn in_teams(&self) -> Sender {
-        Sender::User { id: self.guid.into(), name: self.name.into(), identity_type: Some("aadUser".into()), tenant_id: Some(TENANT.into()) }
+        Sender::User { id: self.guid.into(), name: self.name.into(), identity_type: Some("aadUser".into()), tenant_id: Some(self.tenant().into()) }
     }
 
     pub(super) fn in_webex(&self) -> Sender {
@@ -113,23 +124,31 @@ impl Who {
 
     /// As Webex's directory gives them: from outside, for whoever isn't of the studio.
     pub(super) fn in_directory(&self) -> Person {
-        Person { id: self.webex.into(), name: self.name.into(), address: self.email.into(), guest: self.org != STUDIO, tenant: None }
+        Person { id: self.webex.into(), name: self.name.into(), address: self.email.into(), guest: self.outside(), tenant: None }
     }
 
-    /// As a chat of Teams has them. Without an address: nobody can be called from the sample.
+    /// As a chat of Teams has them. Of the studio, without an address: theirs goes without saying.
     pub(super) fn member(&self) -> Member {
         Member {
             user_id: self.guid.into(),
             name: self.name.into(),
-            address: String::new(),
+            address: if self.outside() { self.email.into() } else { String::new() },
             kind: "aadUserConversationMember".into(),
-            tenant_id: Some(TENANT.into()),
+            tenant_id: Some(self.tenant().into()),
             roles: Vec::new(),
         }
     }
 
+    /// As a new conversation of Teams has them: found in the directory, or met already for one of another
+    /// organisation.
     pub(super) fn person(&self) -> Person {
-        Person { id: self.guid.into(), name: self.name.into(), address: self.email.into(), guest: false, tenant: None }
+        let tenant = self.outside().then(|| LAB_TENANT.to_string());
+        Person { id: self.guid.into(), name: self.name.into(), address: self.email.into(), guest: false, tenant }
+    }
+
+    /// As the row of a chat of Teams says them.
+    pub(super) fn in_row(&self) -> RowPerson {
+        RowPerson { name: self.name.into(), known_by: self.email.into(), outside: self.outside() }
     }
 
     pub(super) fn pick(&self) -> TalkPick {

@@ -171,6 +171,58 @@ fn closed_and_opened_again_the_sample_has_its_chats() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Someone of another organisation is in the sample's Teams, marked so, and can be written to; an address nobody
+/// there has is said to need a server, what was typed stays, and nothing offers to open Teams or to call.
+#[test]
+fn someone_outside_is_written_to_in_the_sample_and_nothing_goes_out() {
+    const NINA: &str = "nina@closed.example";
+    let (mut a, dir, asked) = with_chats("sample-chats-outside");
+    let (ctx, mut tex) = (egui::Context::default(), Textures::default());
+    a.session.module = quatrelle_engine::Module::Conversations;
+    let picked = |a: &mut MailApp, query: &str| {
+        a.run("teams.people", json!({"query": query}));
+        a.flush_jobs();
+        let found = a.session.teams.people.clone().expect("asked").people;
+        assert_eq!(found.len(), 1, "{query}: {found:?}");
+        crate::conversations::open_new_chat(&a.session, &mut a.ui.conversations);
+        a.ui.conversations.new_chat.as_mut().expect("open").picked = found.clone();
+        found[0].id.clone()
+    };
+    // "To:" has the keyboard, its caret blinking: a few frames, not until the window rests.
+    let mut shown = |a: &mut MailApp| {
+        a.flush_jobs();
+        let drawn = (0..8).map(|_| frame_with_size(&ctx, a, &mut tex, vec![], None, SIZE).1).last().unwrap_or_default();
+        drawn.iter().filter_map(|s| if let egui::Shape::Text(t) = s { Some(t.galley.text().to_string()) } else { None }).collect::<Vec<_>>()
+    };
+    assert_eq!(picked(&mut a, NINA), "", "known by the address alone");
+    a.act(crate::Action::Run("teams.create", json!({"people": [NINA], "text": "Hello"})));
+    let texts = shown(&mut a);
+    assert!(has(&texts, "Not available: the sample mailbox has no server.") && has(&texts, NINA), "{texts:?}");
+    // The ribbon's own, greyed.
+    let ribbons = |texts: &[String]| texts.iter().filter(|t| *t == "Open in Teams").count();
+    assert_eq!(ribbons(&texts), 1, "{texts:?}");
+    assert!(a.session.run("teams.newInTeams", &json!({"people": [NINA]})).is_err());
+
+    // Nor where Teams alone would do.
+    let pane = a.ui.conversations.new_chat.as_mut().expect("open");
+    (pane.picked, pane.to) = (Vec::new(), "pia@gmail.com".into());
+    let texts = shown(&mut a);
+    assert!(has(&texts, "A personal address can be reached from Teams only") && has(&texts, "Write an e-mail instead"), "{texts:?}");
+    assert_eq!(ribbons(&texts), 1, "{texts:?}");
+
+    let ana = picked(&mut a, "exemple");
+    a.act(crate::Action::Run("teams.create", json!({"people": [ana], "text": "Hello Ana"})));
+    let texts = shown(&mut a);
+    for t in ["Ana Exemple", "External", "They may have to accept in Teams before they can answer", "Hello Ana"] {
+        assert!(has(&texts, t), "{t}: {texts:?}");
+    }
+    // The ribbon's again, its button and its group's name.
+    assert_eq!((ribbons(&texts), texts.iter().filter(|t| *t == "Call").count()), (1, 2), "{texts:?}");
+    assert!(a.session.open_urls.is_empty() && a.session.take_teams_page().is_none());
+    assert!(!asked.borrow().iter().any(of_the_chats), "{:?}", asked.borrow());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// File › Options › Webex says who is signed in, and shows no integration to fill in: there is none. An
 /// appointment's Webex meeting says that there is no server.
 #[test]

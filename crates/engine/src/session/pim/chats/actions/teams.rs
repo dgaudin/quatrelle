@@ -40,8 +40,7 @@ impl Session {
         let row = aimed.and_then(|c| self.teams.row(c));
         let open = aimed.filter(|c| self.teams.open.as_deref() == Some(*c));
         let link = aimed.and_then(|c| self.teams.link_of(c));
-        let me = self.prefs.teams.object_id.as_str();
-        let calls = open.is_some() && self.teams.callable(me).is_some_and(|a| teams_call_link(&a, false).is_some());
+        let calls = open.is_some() && self.teams_callable().is_some_and(|a| teams_call_link(&a, false).is_some());
         let p = |v: Value| if aimed.is_some() { with_chat(aimed, v) } else { json!({}) };
         let writable = row.is_some_and(|r| !r.left && !r.unreadable);
         // Nothing goes to someone outside not accepted yet.
