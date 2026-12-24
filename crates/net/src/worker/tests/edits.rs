@@ -220,3 +220,19 @@ fn a_pop_accounts_thread_starts_after_the_changes_already_handed_over() {
     assert!(moved.flags.flagged, "and marked");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A POP account with no password here (the keychain locked) has no thread: a message moved is filed all the
+/// same. It left its folder, and was in none.
+#[test]
+fn a_pop_message_moved_while_the_password_is_awaited_is_kept() {
+    let (store, dir, acc, _silent) = pop_account("pop-no-password");
+    let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    pool.submit(Job::Start { account: acc, password: None });
+    until(&pool, "the password asked", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
+    let one = key_of(&store, "pop-no-password", "INBOX", "One");
+    pool.submit(Job::Apply { account: "pop-no-password".into(), op: Op::Move { keys: vec![one], to: "Deleted Items".into() } });
+    pool.shutdown_and_wait();
+    assert_eq!(subjects(&store, "pop-no-password", "INBOX"), ["Two"]);
+    assert_eq!(subjects(&store, "pop-no-password", "Deleted Items").len(), 2);
+    let _ = std::fs::remove_dir_all(dir);
+}

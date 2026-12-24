@@ -764,7 +764,9 @@ impl Pool {
             Some(auth) => auth,
             None => {
                 let Some(pw) = password.map(|p| p.0).or_else(|| self.kept_password(&account)) else {
+                    // Known all the same: what is changed meanwhile is, as working offline.
                     self.sink.emit(Event::Status { account: account.id.clone(), status: SyncStatus::NeedsPassword { error: String::new() } });
+                    self.configs.insert(account.id.clone(), account);
                     return;
                 };
                 Auth::shared(pw)
