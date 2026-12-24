@@ -285,3 +285,47 @@ fn a_change_whose_ids_were_lost_is_made_or_said() {
     assert_eq!(away.listed("INBOX").len(), 3, "back here");
     pool.shutdown_and_wait();
 }
+
+/// The server never answers about one message (it breaks on it: HTTP 503 each time), and answers all the rest:
+/// the deletion that names it waits, and the change after it behind. After a day, over two starts here, it's
+/// given up and said, its messages are back, and the one after it goes.
+#[test]
+fn a_delete_the_server_never_answers_about_is_given_up_after_a_day() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    let trash = d.folder("Deleted Items", None, Some("deleteditems"));
+    let ids: Vec<String> = (0..3).map(|n| d.deliver(&trash, &mail("Old", &format!("t{n}")), true, "2024-05-06T09:00:00Z")).collect();
+    let new = d.deliver(&inbox, &mail("New", "n1"), false, "2024-05-07T09:00:00Z");
+    let away = Away::after_reading("held-a-day", d, "Deleted Items", 3);
+    eventually("the Inbox listed", || away.listed("INBOX").len() == 1);
+    away.deletes_all_of("Deleted Items");
+    let read = Op::SetFlag { keys: away.listed("INBOX"), flag: quatrelle_model::Flag::Seen, on: true, all: false };
+    away.store.apply_op("a1", &read).unwrap();
+    away.store.add_op("a1", read).unwrap();
+    away.server.data.lock().unwrap().unsaid.push((ids[1].clone(), 503));
+    let is_read = || away.server.data.lock().unwrap().messages.iter().any(|m| m.id == new && m.read);
+    let refused = |e: &Event| matches!(e, Event::OpFailed { op: Op::Expunge { .. }, error, .. } if error.contains("no clear answer"));
+    let whole = |pool: &crate::worker::Pool| until(pool, "a whole sync", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+
+    let mut pool = away.online();
+    let mut seen = whole(&pool);
+    pool.submit(Job::SyncAll { account: "a1".into() });
+    seen.extend(whole(&pool));
+    assert_eq!((away.waiting(), is_read(), seen.iter().filter(|e| refused(e)).count()), (2, false, 0), "it waits, and the next behind it");
+    pool.shutdown_and_wait();
+    // It has waited a day.
+    let mut held: Value = away.store.load_account_doc("a1", "held-change.json").unwrap();
+    held["since"] = json!(held["since"].as_i64().unwrap() - 24 * 3600);
+    away.store.save_account_doc("a1", "held-change.json", &held).unwrap();
+    let mut pool = away.online();
+    let seen = whole(&pool);
+    assert_eq!((away.waiting(), seen.iter().filter(|e| refused(e)).count()), (2, 0), "not before the server is seen to answer the rest");
+    pool.submit(Job::SyncAll { account: "a1".into() });
+    let seen = whole(&pool);
+    assert_eq!((away.waiting(), is_read(), seen.iter().filter(|e| refused(e)).count()), (0, true, 1), "{seen:?}");
+    assert!(ids.iter().all(|id| away.there(id)) && away.asked("DELETE") == 0, "nothing deleted");
+    assert_eq!(away.listed("Deleted Items").len(), 3, "they are back");
+    pool.shutdown_and_wait();
+    let held: Value = away.store.load_account_doc("a1", "held-change.json").unwrap();
+    assert!(held["op"].is_null(), "deleted again, they wait a day of their own");
+}

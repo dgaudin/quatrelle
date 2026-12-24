@@ -1938,6 +1938,7 @@ month	May	mai
 	The rule ran on the mail there now: {n} messages matched	La règle a été appliquée au courrier qui s’y trouve : {n} messages correspondent
 	A change wasn't kept: {error}	Une modification n'a pas été conservée : {error}
 	this computer no longer had the message's id on the server; its folder is read again, and the change can be made anew	cet ordinateur n’avait plus l’identifiant du message sur le serveur ; son dossier est relu, et la modification peut être refaite
+	the server gave no clear answer about it for a day	le serveur n’a pas donné de réponse claire à ce sujet pendant une journée
 	Your certificate for {who} is ready: it signs and encrypts from now on	Votre certificat pour {who} est prêt : il signe et chiffre désormais
 	Your certificate for {who} is ready: it decrypts mail sent to it	Votre certificat pour {who} est prêt : il déchiffre le courrier qui lui est envoyé
 	Your certificate for {who} is ready: new messages are signed	Votre certificat pour {who} est prêt : les nouveaux messages sont signés

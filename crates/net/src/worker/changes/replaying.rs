@@ -7,6 +7,7 @@
 use super::calling_off::CalledOff;
 use super::*;
 
+mod held;
 mod lost;
 
 impl Worker {
@@ -77,10 +78,15 @@ impl Worker {
     }
 
     /// The server refused `op` for now. On IMAP it is tried again later (the refusal is returned
-    /// as it came); the third time it is the server's final word.
+    /// as it came); the third time it is the server's final word. Elsewhere, a day of it is
+    /// ([`Worker::held_a_day`]).
     fn refused_for_now(&mut self, op: &Op, e: NetError) -> (Result<()>, bool) {
         let NetError::Later(said) = e else { return (Err(e), false) };
         if !matches!(self.conn, Some(Conn::Imap(_))) {
+            if self.held_a_day(op) {
+                log::warn!("{}: a change given up after a day ({}): {said}", self.acc.id, op.summary());
+                return (Err(NetError::Refused(held::HELD.into())), true);
+            }
             return (Err(NetError::Later(said)), false);
         }
         let tries = self.waiting.as_ref().filter(|w| w.op == *op).map_or(0, |w| w.tries).saturating_add(1);
@@ -224,6 +230,7 @@ impl Worker {
                 Ok(()) => {
                     self.waiting = None;
                     self.broken = None;
+                    self.no_longer_held();
                     retried = false;
                     self.told_of_called_off(&called_off);
                     if let (Some(Conn::Graph(_)), Op::Move { keys, to }) = (&self.conn, &op) {
@@ -365,6 +372,7 @@ impl Worker {
     /// The folders it touched; `None` when the queue couldn't be written.
     fn refused(&mut self, stored: &Op, op: &Op, error: String) -> Option<Vec<String>> {
         self.broken = None;
+        self.no_longer_held();
         if let Err(e) = self.store.remove_op_then(&self.acc.id, stored, |later| later.after_refused(op)) {
             self.notice(e.to_string());
             return None;

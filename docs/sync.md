@@ -206,6 +206,11 @@ at once on Send/Receive). Only a subject change that loses the connection three 
 sign-in refused as a change is sent (the password changed meanwhile, a proxy splitting the
 sign-in) leaves it waiting too, the account asking for the password.
 
+On JMAP, Exchange and Microsoft 365, a change the server gives no clear answer about (an HTTP 500 on one
+damaged message each time) waits, with every change made after it. Once the server has answered everything
+else for a day, over several starts of Quatrelle if need be (`held-change.json`), it's dropped as refused, and
+those after it go (`worker/changes/replaying/held.rs`).
+
 Folder changes (create, rename, move, delete) are pending actions too: `CREATE` + `SUBSCRIBE`,
 `RENAME` (subfolders follow; the cache directories move with them), `DELETE`. Deleting a folder
 first moves it into Deleted Items, like mail.

@@ -1938,6 +1938,7 @@ month	May	5월
 	The rule ran on the mail there now: {n} messages matched	지금 있는 메일에 이 규칙을 적용했습니다: 메시지 {n}개가 일치했습니다
 	A change wasn't kept: {error}	변경 사항이 유지되지 않았습니다: {error}
 	this computer no longer had the message's id on the server; its folder is read again, and the change can be made anew	이 컴퓨터에 서버의 메시지 ID가 더 이상 없었습니다. 폴더를 다시 읽으므로 변경을 다시 할 수 있습니다
+	the server gave no clear answer about it for a day	서버가 하루 동안 이에 대해 명확한 응답을 주지 않았습니다
 	Your certificate for {who} is ready: it signs and encrypts from now on	{who}의 인증서가 준비되었습니다: 이제부터 서명하고 암호화합니다
 	Your certificate for {who} is ready: it decrypts mail sent to it	{who}의 인증서가 준비되었습니다: 이 인증서로 보낸 메일을 복호화합니다
 	Your certificate for {who} is ready: new messages are signed	{who}의 인증서가 준비되었습니다: 새 메시지에 서명합니다

@@ -1938,6 +1938,7 @@ month	May	Май
 	The rule ran on the mail there now: {n} messages matched	Правило применено к имеющейся там почте, подошло писем: {n}
 	A change wasn't kept: {error}	Изменение не сохранено: {error}
 	this computer no longer had the message's id on the server; its folder is read again, and the change can be made anew	на этом компьютере больше не было идентификатора сообщения на сервере; его папка читается заново, и изменение можно повторить
+	the server gave no clear answer about it for a day	сервер в течение суток не дал об этом ясного ответа
 	Your certificate for {who} is ready: it signs and encrypts from now on	Ваш сертификат для {who} готов: теперь письма подписываются и шифруются
 	Your certificate for {who} is ready: it decrypts mail sent to it	Ваш сертификат для {who} готов: он расшифровывает почту, отправленную на него
 	Your certificate for {who} is ready: new messages are signed	Ваш сертификат для {who} готов: новые письма подписываются

@@ -1938,6 +1938,7 @@ month	May	5月
 	The rule ran on the mail there now: {n} messages matched	此規則已套用至現有郵件: 有 {n} 封郵件符合
 	A change wasn't kept: {error}	有一項變更未保留: {error}
 	this computer no longer had the message's id on the server; its folder is read again, and the change can be made anew	此電腦上已沒有該郵件在伺服器上的識別碼；將重新讀取其資料夾，之後可以再次進行變更
+	the server gave no clear answer about it for a day	伺服器在一天內未對此給出明確答覆
 	Your certificate for {who} is ready: it signs and encrypts from now on	你的 {who} 憑證已就緒: 從現在起會簽署並加密
 	Your certificate for {who} is ready: it decrypts mail sent to it	你的 {who} 憑證已就緒: 它會解密傳送給它的郵件
 	Your certificate for {who} is ready: new messages are signed	你的 {who} 憑證已就緒: 新郵件會簽署

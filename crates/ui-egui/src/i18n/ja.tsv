@@ -1936,6 +1936,7 @@ month	May	5月
 	The rule ran on the mail there now: {n} messages matched	現在のメールにこのルールを適用しました: {n} 件のメッセージが一致しました
 	A change wasn't kept: {error}	変更が保持されませんでした: {error}
 	this computer no longer had the message's id on the server; its folder is read again, and the change can be made anew	サーバー上のメッセージの ID がこのコンピューターになくなっていました。フォルダーを読み直すので、変更をやり直せます
+	the server gave no clear answer about it for a day	サーバーから 1 日の間、これについて明確な応答がありませんでした
 	Your certificate for {who} is ready: it signs and encrypts from now on	{who} の証明書の準備ができました: 今後は署名と暗号化を行います
 	Your certificate for {who} is ready: it decrypts mail sent to it	{who} の証明書の準備ができました: この証明書宛てのメールを復号します
 	Your certificate for {who} is ready: new messages are signed	{who} の証明書の準備ができました: 新しいメッセージに署名します

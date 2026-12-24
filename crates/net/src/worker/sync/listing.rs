@@ -312,6 +312,7 @@ impl Worker {
             self.report_quota();
             self.prune_jmap_numbers();
             self.last_full = Some(Instant::now());
+            self.whole_at = self.last_full;
             // The look after the pass counts from when it read the Inbox, its first folder, not
             // from its end (issue #145: a pass of a minute and more, then the calendars, and new
             // mail that came just after the Inbox was read waited minutes).

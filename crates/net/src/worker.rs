@@ -384,6 +384,10 @@ pub(crate) struct Worker {
     parked: Option<quatrelle_model::job::transfer::Job>,
     next_attempt: Instant,
     last_full: Option<Instant>,
+    /// When the last whole sync ended, asked again since or not: the server answers.
+    whole_at: Option<Instant>,
+    /// Whether a change's wait is noted (`changes/replaying/held.rs`); `None`: not looked at yet.
+    held_noted: Option<bool>,
     /// Not connecting again until asked (Send / Receive, a new start): the sign-in was refused,
     /// or the server said no to the account itself.
     auth_failed: bool,
@@ -593,6 +597,8 @@ impl Worker {
             parked: None,
             next_attempt: Instant::now(),
             last_full: None,
+            whole_at: None,
+            held_noted: None,
             auth_failed: false,
             token_retried: false,
             renewals: connect::Renewals::default(),
