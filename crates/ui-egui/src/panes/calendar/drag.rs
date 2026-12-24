@@ -135,14 +135,14 @@ impl Area<'_> {
                 // the start, the body along the row, within its day.
                 let secs = secs_across(*x0, *hour_w, hours, p.x);
                 let grain = hours.snap();
-                let midnight = s.local_midnight(*day);
+                let at = |secs: i64| super::hours::instant(s, *day, snap(secs, grain).clamp(0, 86_400));
                 if d.resize && d.top {
-                    Some(((midnight + snap(secs, grain)).max(midnight).min(it.end - grain), it.end))
+                    Some((at(secs).min(it.end - grain), it.end))
                 } else if d.resize {
-                    Some((it.start, (midnight + snap(secs, grain)).min(midnight + 86_400).max(it.start + grain)))
+                    Some((it.start, at(secs).max(it.start + grain)))
                 } else {
                     let len = (it.end - it.start).clamp(grain, 86_400);
-                    let start = midnight + snap(secs - d.grab, grain).clamp(0, 86_400 - len);
+                    let start = at(snap(secs - d.grab, grain).clamp(0, 86_400 - len));
                     Some((start, start + len))
                 }
             }
@@ -187,8 +187,7 @@ impl Area<'_> {
                 painter.with_clip_rect(r).text(r.left_center() + vec2(6.0, 0.0), Align2::LEFT_CENTER, text, theme::regular(12.0), t.text);
             }
             Area::Schedule { x0, hour_w, hours, day, band, seen } => {
-                let midnight = s.local_midnight(*day);
-                let x = |time: i64| x0 + ((time - midnight - hours.from) as f32 / 3600.0) * hour_w;
+                let x = |time: i64| x0 + ((super::hours::clock_secs(s, *day, time) - hours.from) as f32 / 3600.0) * hour_w;
                 let r = Rect::from_min_max(pos2(x(start), band.min.y), pos2(x(end).max(x(start) + 3.0), band.max.y));
                 // On the pane's colour first: the appointment's own title doesn't show through.
                 let painter = ui.painter_at(*seen);
@@ -253,13 +252,13 @@ pub(super) fn chip(
         // own ends only, seen, on a box wide enough to keep a body to move it by (not where
         // the hours drawn cut it).
         Area::Schedule { hours, day, seen, .. } => {
-            let midnight = s.local_midnight(*day);
+            let (from, to) = super::hours::clock_span(s, *day, item.start, item.end);
             let side = egui::CursorIcon::ResizeHorizontal;
             let end = |left: bool, own: bool| {
                 let r = side_rect(rect, left);
                 (own && rect.width() >= 18.0 && seen.contains_rect(r)).then(|| edge(r, if left { "resize-top" } else { "resize" }, side))
             };
-            (end(false, item.end <= midnight + hours.to), end(true, item.start >= midnight + hours.from))
+            (end(false, to <= hours.to), end(true, from >= hours.from))
         }
         Area::Strip { days, .. } => {
             let (first, last) = (day_of(item.start, s), day_of(item.end.max(item.start + 1) - 1, s));
@@ -305,7 +304,9 @@ pub(super) fn chip(
             (Area::Hours { grid, hours, .. }, Some(p)) => {
                 hours.secs_at(grid.min.y, p.y).clamp(-86_400, 2 * 86_400) - super::hours::clock_secs(s, day_of(item.start, s), item.start)
             }
-            (Area::Schedule { x0, hour_w, hours, day, .. }, Some(p)) => secs_across(*x0, *hour_w, hours, p.x) - (item.start - s.local_midnight(*day)),
+            (Area::Schedule { x0, hour_w, hours, day, .. }, Some(p)) => {
+                secs_across(*x0, *hour_w, hours, p.x) - super::hours::clock_secs(s, *day, item.start)
+            }
             _ => 0,
         };
         st.cal_drag = Some(Drag { item: item.clone(), resize, top, grab, to: None });

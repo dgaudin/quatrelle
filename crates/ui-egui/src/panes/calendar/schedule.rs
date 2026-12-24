@@ -204,12 +204,12 @@ fn grid(s: &Session, st: &mut UiState, ui: &mut Ui, rows: &[ScheduleRow], items:
             if lane.max.y < seen.min.y || lane.min.y > seen.max.y {
                 continue;
             }
-            background(ui, s, &t, &across, lane, row, from, to, seen);
+            background(ui, s, &t, &across, lane, row, day, seen);
             let lane_now = s.schedule_lane(row, from, to);
             // On a colleague's busy time, its own hint (what and when: a plain block says
             // nothing else), not the free time's under it.
             let on_busy = match &lane_now {
-                Lane::Busy(slots) => ui.ctx().pointer_hover_pos().is_some_and(|p| lane.contains(p) && busy_at(&across, slots, from, p.x)),
+                Lane::Busy(slots) => ui.ctx().pointer_hover_pos().is_some_and(|p| lane.contains(p) && busy_at(s, &across, slots, day, p.x)),
                 _ => false,
             };
             free_time(ui, s, st, &across, lane.intersect(seen), row, day, !on_busy, acts);
@@ -221,17 +221,17 @@ fn grid(s: &Session, st: &mut UiState, ui: &mut Ui, rows: &[ScheduleRow], items:
                     let area = drag::Area::Schedule { x0: across.x0, hour_w: across.hour_w, hours: across.hours, day, band, seen };
                     let mine = |it: &AgendaItem| it.account == row.account && it.calendar == row.calendar;
                     for item in items.iter().filter(|it| mine(it)) {
-                        appointment(ui, s, st, &across, lane, seen, item, row, from, &area, acts);
+                        appointment(ui, s, st, &across, lane, seen, item, row, day, &area, acts);
                     }
                     drag::paint(ui, st, s, &t, &area, i, &|it| if mine(it) { i } else { usize::MAX });
                 }
-                Lane::Busy(slots) => busy(ui, s, &t, &across, lane, seen, slots, row, from),
+                Lane::Busy(slots) => busy(ui, s, &t, &across, lane, seen, slots, row, day),
                 other => said(ui, &t, lane, seen, &other, row),
             }
             ui.painter_at(seen).line_segment([pos2(lane.min.x, lane.max.y), lane.right_bottom()], Stroke::new(1.0, t.border));
         }
         scale_lines(ui, &t, &across, rect, seen);
-        now_line(ui, s, &t, &across, day, from, seen);
+        now_line(ui, s, &t, &across, day, seen);
         heading(ui, &t, &across, clip);
         names(ui, &t, rows, rect.min.y, clip);
     });
@@ -240,11 +240,12 @@ fn grid(s: &Session, st: &mut UiState, ui: &mut Ui, rows: &[ScheduleRow], items:
 /// A row's hours: lighter where its owner works (the user's own hours; a colleague's or a room's
 /// as their server gave them, in their zone), the hours off shaded.
 #[allow(clippy::too_many_arguments)]
-fn background(ui: &Ui, s: &Session, t: &Tokens, across: &Across, lane: Rect, row: &ScheduleRow, from: i64, to: i64, seen: Rect) {
+fn background(ui: &Ui, s: &Session, t: &Tokens, across: &Across, lane: Rect, row: &ScheduleRow, day: i64, seen: Rect) {
     let p = ui.painter_at(seen);
     p.rect_filled(lane, 0.0, t.hover_row);
-    for (start, end) in s.row_work_spans(row, from, to) {
-        let r = Rect::from_min_max(pos2(across.x(start - from), lane.min.y), pos2(across.x(end - from), lane.max.y));
+    for (start, end) in s.row_work_spans(row, s.local_midnight(day), s.local_midnight(day.saturating_add(1))) {
+        let (a, b) = hours::clock_span(s, day, start, end);
+        let r = Rect::from_min_max(pos2(across.x(a), lane.min.y), pos2(across.x(b), lane.max.y));
         p.rect_filled(r.intersect(lane), 0.0, t.surface);
     }
 }
@@ -337,12 +338,13 @@ fn appointment(
     seen: Rect,
     item: &AgendaItem,
     row: &ScheduleRow,
-    from: i64,
+    day: i64,
     area: &drag::Area,
     acts: &mut Vec<Action>,
 ) {
     let t = st.tokens;
-    let Some((x0, x1)) = across.span(item.start.saturating_sub(from), item.end.saturating_sub(from)) else { return };
+    let (a, b) = hours::clock_span(s, day, item.start, item.end);
+    let Some((x0, x1)) = across.span(a, b) else { return };
     let rect = if item.all_day {
         Rect::from_min_max(pos2(x0, lane.min.y + 1.0), pos2(x1, lane.min.y + ALL_DAY_H))
     } else {
@@ -380,7 +382,8 @@ fn appointment(
     }
     // What can be dragged: the user's own (not a calendar that can't be changed, nor a meeting
     // someone else organizes), with its details shown, within the day, not an all-day band.
-    let draggable = item.movable && !secret && !item.all_day && item.start >= from && item.end <= from + 86_400;
+    let draggable =
+        item.movable && !secret && !item.all_day && item.start >= s.local_midnight(day) && item.end <= s.local_midnight(day.saturating_add(1));
     let resp = ui.interact(hit, chip_id(item).with("schedule"), if draggable { Sense::click_and_drag() } else { Sense::click() });
     // A colleague's private one isn't selected (Enter would open it), opened, nor given a menu.
     if secret {
@@ -415,14 +418,15 @@ fn busy(
     seen: Rect,
     slots: &[quatrelle_engine::model::scheduling::BusySlot],
     row: &ScheduleRow,
-    from: i64,
+    day: i64,
 ) {
     let p = ui.painter_at(seen);
     for (n, slot) in slots.iter().enumerate() {
         if slot.kind == BusyKind::Free {
             continue;
         }
-        let Some((x0, x1)) = across.span(slot.start.saturating_sub(from), slot.end.saturating_sub(from)) else { continue };
+        let (a, b) = hours::clock_span(s, day, slot.start, slot.end);
+        let Some((x0, x1)) = across.span(a, b) else { continue };
         let rect = Rect::from_min_max(pos2(x0, lane.min.y + ALL_DAY_H + 2.0), pos2(x1, lane.max.y - 3.0));
         let (fill, edge) = busy_colors(slot.kind, t);
         p.rect_filled(rect, 2.0, fill);
@@ -446,12 +450,13 @@ fn busy(
     }
 }
 
-/// Whether `x` is on one of a row's busy times (`slots`, from its server; `from`: the day's start).
-fn busy_at(across: &Across, slots: &[quatrelle_engine::model::scheduling::BusySlot], from: i64, x: f32) -> bool {
+/// Whether `x` is on one of a row's busy times of `day` (`slots`, from its server).
+fn busy_at(s: &Session, across: &Across, slots: &[quatrelle_engine::model::scheduling::BusySlot], day: i64, x: f32) -> bool {
     slots
         .iter()
         .filter(|slot| slot.kind != BusyKind::Free)
-        .any(|slot| across.span(slot.start.saturating_sub(from), slot.end.saturating_sub(from)).is_some_and(|(x0, x1)| (x0..=x1).contains(&x)))
+        .map(|slot| hours::clock_span(s, day, slot.start, slot.end))
+        .any(|(a, b)| across.span(a, b).is_some_and(|(x0, x1)| (x0..=x1).contains(&x)))
 }
 
 /// `text` on a line `width` wide in whole words, with "…" after them when more is left; nothing
@@ -536,11 +541,11 @@ fn scale_lines(ui: &Ui, t: &Tokens, across: &Across, rect: Rect, seen: Rect) {
 }
 
 /// Now, down the rows, on today.
-fn now_line(ui: &Ui, s: &Session, t: &Tokens, across: &Across, day: i64, from: i64, seen: Rect) {
+fn now_line(ui: &Ui, s: &Session, t: &Tokens, across: &Across, day: i64, seen: Rect) {
     if day != today(s) {
         return;
     }
-    let secs = s.clock.now.saturating_sub(from);
+    let secs = hours::clock_secs(s, day, s.clock.now);
     if across.hours.shows(secs) {
         let x = across.x(secs);
         ui.painter_at(seen).line_segment([pos2(x, seen.min.y), pos2(x, seen.max.y)], Stroke::new(1.5, t.danger));
@@ -620,9 +625,8 @@ fn lane_shown(s: &Session, pick: &Pick) -> Option<(ScheduleRow, i64, i64)> {
     }
     let row = s.schedule_rows().0.into_iter().find(|r| r.account == *account && r.calendar == *calendar)?;
     let step = Hours::of(s).line_secs();
-    let midnight = s.local_midnight(*day);
     let (a, b) = ((*first).min(*last), (*first).max(*last));
-    Some((row, midnight + a * step, midnight + (b + 1) * step))
+    Some((row, hours::instant(s, *day, a * step), hours::instant(s, *day, (b + 1) * step)))
 }
 
 /// A meeting over the free time selected on a row, in the row's account (its calendar when it's

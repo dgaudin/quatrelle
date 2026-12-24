@@ -9,6 +9,7 @@ use quatrelle_engine::model::ical::ShowAs;
 use super::*;
 use crate::calendar::{StripLook, chip_id, strip_look, title};
 
+mod clock_changes;
 mod month_chips;
 mod weeks;
 mod work_time;

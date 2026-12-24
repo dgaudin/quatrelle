@@ -28,6 +28,14 @@ pub(crate) fn clock_secs(s: &Session, day: i64, t: i64) -> i64 {
     s.clock.local(t).saturating_sub(day.saturating_mul(86_400))
 }
 
+/// [`clock_secs`] of both ends of a stretch: never the wrong way round, as one across the hour the clocks
+/// show twice would be.
+pub(crate) fn clock_span(s: &Session, day: i64, start: i64, end: i64) -> (i64, i64) {
+    let a = clock_secs(s, day, start);
+    let b = clock_secs(s, day, end);
+    (a, if end > start { b.max(a.saturating_add(1)) } else { b })
+}
+
 /// The instant the clocks here show `secs` from midnight of `day`: [`clock_secs`] the other way.
 pub(crate) fn instant(s: &Session, day: i64, secs: i64) -> i64 {
     s.clock.utc(day.saturating_mul(86_400).saturating_add(secs))
