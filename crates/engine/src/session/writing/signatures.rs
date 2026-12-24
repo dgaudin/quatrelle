@@ -396,7 +396,9 @@ impl Session {
                 s.id = id;
             }
         }
-        // One each: two accounts whose signatures were alike each keep their own.
+        // One each: two accounts whose signatures were alike each keep their own. One the list has
+        // already can be both's: they shared it, before a version without the list wrote them.
+        let had = list.len();
         let mut theirs: Vec<String> = self.accounts.iter().map(|a| a.config.signature_id.clone()).filter(|id| by_id(&list, id).is_some()).collect();
         let configs: Vec<AccountConfig> = self.accounts.iter().map(|a| a.config.clone()).collect();
         let mut uses = Vec::new();
@@ -407,7 +409,9 @@ impl Session {
             let mut kept = Kept::of(&c);
             kept.main = String::new();
             if let Some(own) = copied_from(&c, &own_name(&c)) {
-                let same = list.iter().find(|s| s.same_content(&own) && !theirs.contains(&s.id)).map(|s| s.id.clone());
+                let alike = |s: &&NamedSignature| s.same_content(&own);
+                let free = list.iter().find(|s| alike(s) && !theirs.contains(&s.id));
+                let same = free.or_else(|| list.iter().take(had).find(alike)).map(|s| s.id.clone());
                 kept.main = same.unwrap_or_else(|| {
                     // The id it named, when that's only its list that was lost.
                     let id = if sound_id(&c.signature_id) { c.signature_id.clone() } else { self.signature_id(&list) };

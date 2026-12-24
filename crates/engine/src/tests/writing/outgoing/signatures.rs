@@ -122,6 +122,43 @@ fn an_earlier_version_in_between_loses_nothing() {
     done(s);
 }
 
+/// Two accounts that share a signature still do after a version without the list wrote them; two
+/// that had one each, alike, still have one each.
+#[test]
+fn a_shared_signature_is_still_shared_after_an_earlier_version() {
+    let store = temp("signatures-shared");
+    let accounts = ["one", "two"].map(|id| {
+        let mut c = quatrelle_model::AccountConfig::guess(&format!("riley@{id}.example"));
+        (c.id, c.signature) = (id.into(), "Riley".into());
+        c
+    });
+    store.save_accounts(&accounts).unwrap();
+    let forget = || {
+        let mut kept = store.load_accounts().unwrap();
+        kept.iter_mut().for_each(|c| (c.signature_id, c.signature_replies_id) = Default::default());
+        store.save_accounts(&kept).unwrap();
+    };
+    let ids = |s: &Session| ["one", "two"].map(|a| s.account_signature(a, false).map(|x| x.id.clone()).unwrap());
+    let s = reopen(&store);
+    let each = ids(&s);
+    assert_ne!(each[0], each[1], "one each");
+    drop(s);
+    forget();
+    let mut s = reopen(&store);
+    assert_eq!((ids(&s), s.signatures().len()), (each, 2), "still one each");
+    save(&mut s, "Both", "Riley, for both");
+    for account in ["one", "two"] {
+        s.run("account.signatures", &json!({"account": account, "newMessages": "Both", "replies": "Both"})).unwrap();
+    }
+    let both = ids(&s);
+    assert_eq!(both[0], both[1]);
+    drop(s);
+    forget();
+    let s = reopen(&store);
+    assert_eq!((ids(&s), s.signatures().len()), (both, 3), "shared again, no copy made");
+    done(s);
+}
+
 /// The list's file damaged: it's set aside, and made again from what the accounts keep. One that
 /// can't be read is never written over, and messages have their signature all the same.
 #[test]
