@@ -102,14 +102,14 @@ impl Area<'_> {
                 // Bounded with max/min, not clamp: a chip near midnight has bounds the wrong way
                 // round (one starting at 23:50 ends after the day), and clamp panics on those.
                 let own = day_of(it.start, s);
-                let at = |day: i64, secs: i64| super::hours::instant(s, day, snap(secs, grain).clamp(0, 86_400));
+                let at = |day: i64, secs: i64, now: i64| super::hours::instant_from(s, day, snap(secs, grain).clamp(0, 86_400), now);
                 if d.resize && d.top {
-                    Some((at(own, secs).min(it.end - grain), it.end))
+                    Some((at(own, secs, it.start).min(it.end - grain), it.end))
                 } else if d.resize {
-                    Some((it.start, at(own, secs).max(it.start + grain)))
+                    Some((it.start, at(own, secs, it.end).max(it.start + grain)))
                 } else {
                     let len = (it.end - it.start).clamp(grain, 86_400);
-                    let start = at(day, snap(secs - d.grab, grain).clamp(0, 86_400 - len));
+                    let start = at(day, snap(secs - d.grab, grain).clamp(0, 86_400 - len), it.start);
                     Some((start, start + len))
                 }
             }
@@ -136,14 +136,14 @@ impl Area<'_> {
                 // the start, the body along the row, within its day.
                 let secs = secs_across(*x0, *hour_w, hours, p.x);
                 let grain = hours.snap();
-                let at = |secs: i64| super::hours::instant(s, *day, snap(secs, grain).clamp(0, 86_400));
+                let at = |secs: i64, now: i64| super::hours::instant_from(s, *day, snap(secs, grain).clamp(0, 86_400), now);
                 if d.resize && d.top {
-                    Some((at(secs).min(it.end - grain), it.end))
+                    Some((at(secs, it.start).min(it.end - grain), it.end))
                 } else if d.resize {
-                    Some((it.start, at(secs).max(it.start + grain)))
+                    Some((it.start, at(secs, it.end).max(it.start + grain)))
                 } else {
                     let len = (it.end - it.start).clamp(grain, 86_400);
-                    let start = at(snap(secs - d.grab, grain).clamp(0, 86_400 - len));
+                    let start = at(snap(secs - d.grab, grain).clamp(0, 86_400 - len), it.start);
                     Some((start, start + len))
                 }
             }
@@ -471,5 +471,49 @@ mod edge_tests {
         assert_eq!(area.target(on(5.0), &drag(at(day0, 0), at(day0 + 1, 0), true, false), &s), Some((at(day0 + 5, 0), at(day0 + 6, 0))));
         // One of two days, its last day dragged past the change: it still ends at ten.
         assert_eq!(area.target(on(5.0), &drag(at(day0, 9), at(day0 + 1, 10), false, true), &s), Some((at(day0, 9), at(day0 + 5, 10))));
+    }
+
+    /// On the night the clocks go back (Paris, 25 October 2026), two o'clock comes twice: an edge of an
+    /// appointment of the second one, or its body, dragged within that hour stays in it, down the hours as
+    /// across the Schedule view. It went to the first, an hour before: the end jumped to a quarter of an hour
+    /// after the start, whatever the drag, and the start an hour back.
+    #[test]
+    fn an_appointment_of_the_hour_that_comes_twice_stays_in_its_own() {
+        let mut clock = quatrelle_engine::model::dates::Clock::new(1_792_000_000, 0);
+        clock.zone = quatrelle_engine::model::zone::Zone::named("Europe/Paris");
+        let s = Session::open(None, clock);
+        let day = quatrelle_engine::model::dates::days_from_civil(2026, 10, 25);
+        let shown = [day];
+        let band = Rect::from_min_size(pos2(0.0, 0.0), vec2(2400.0, 24.0 * HOUR));
+        let down = Area::Hours { grid: band, pane_x: 0.0, cw: 2400.0, days: &shown, hours: Hours::DAY };
+        let across = Area::Schedule { x0: 0.0, hour_w: 100.0, hours: Hours::DAY, day, band, seen: band };
+        let first = |min: i64| super::super::hours::instant(&s, day, 2 * 3600 + min * 60);
+        let second = |min: i64| first(0) + 3600 + min * 60;
+        let to = |from: i64, till: i64, edge: Option<bool>, min: i64| {
+            let d = Drag {
+                item: AgendaItem { start: from, end: till, movable: true, ..Default::default() },
+                resize: edge.is_some(),
+                top: edge == Some(true),
+                grab: 0,
+                to: None,
+            };
+            let at = 2.0 + min as f32 / 60.0;
+            let got = [&down, &across].map(|area| area.target(pos2(at * 100.0, at * HOUR), &d, &s).unwrap());
+            assert_eq!(got[0], got[1], "one way in both views");
+            got[0]
+        };
+        assert_eq!(to(second(15), second(45), Some(false), 60), (second(15), second(60)));
+        assert_eq!(to(second(0), second(45), Some(false), 30), (second(0), second(30)));
+        assert_eq!(to(second(15), second(45), Some(true), 30), (second(30), second(45)));
+        assert_eq!(to(second(15), second(45), None, 30), (second(30), second(60)));
+        // From three o'clock back into the hour before it, that is the second.
+        assert_eq!(to(second(75), second(120), Some(true), 45), (second(45), second(120)));
+        // Those of the first stay in it, and one that spans both ends where its end was.
+        assert_eq!(to(first(0), first(30), Some(false), 45), (first(0), first(45)));
+        assert_eq!(to(first(15), first(45), Some(true), 30), (first(30), first(45)));
+        assert_eq!(to(first(0), second(30), Some(false), 45), (first(0), second(45)));
+        // Past the other edge, a quarter of an hour is left.
+        assert_eq!(to(second(30), second(45), Some(false), 0), (second(30), second(45)));
+        assert_eq!(to(second(15), second(30), Some(true), 45), (second(15), second(30)));
     }
 }

@@ -41,6 +41,14 @@ pub(crate) fn instant(s: &Session, day: i64, secs: i64) -> i64 {
     s.clock.utc(day.saturating_mul(86_400).saturating_add(secs))
 }
 
+/// [`instant`], for what is at `now` and dragged there: an hour that comes twice (the clocks go back) is the
+/// one `now` is in, or comes from, not always the first.
+pub(crate) fn instant_from(s: &Session, day: i64, secs: i64, now: i64) -> i64 {
+    let wall = day.saturating_mul(86_400).saturating_add(secs);
+    let kept = wall.saturating_sub(s.clock.local(now).saturating_sub(now));
+    if s.clock.local(kept) == wall { kept } else { s.clock.utc(wall) }
+}
+
 /// The instant `days` days after `t` at the same hour by the clocks here. (The seconds of as many days
 /// take an appointment an hour off when the clocks change in between, and a whole day to the day before.)
 pub(crate) fn days_after(s: &Session, t: i64, days: i64) -> i64 {
