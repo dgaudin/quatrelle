@@ -1584,8 +1584,6 @@ month	May	maggio
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	La tua organizzazione non consente questa integrazione ({code}). Chiedi all’amministratore di Webex: Management › Apps › Integrations.
 	Webex asks to wait: next try at {time}	Webex chiede di attendere: prossimo tentativo alle {time}
 	Webex can't be reached: next try at {time}	Webex non è raggiungibile: prossimo tentativo alle {time}
-	Webex didn't say who is signed in: next try at {time}	Webex non ha detto chi ha eseguito l’accesso: prossimo tentativo alle {time}
-	The copy of the conversations can't be written: what you send waits	Non è possibile scrivere nella copia delle conversazioni: ciò che invii resta in attesa
 	Webex can't be reached	Webex non è raggiungibile
 	Webex can't be reached: a conversation is created online	Webex non è raggiungibile: una conversazione si crea online
 	{chat}: {n} messages not sent	{chat}: {n} messaggi non inviati
@@ -1602,6 +1600,8 @@ month	May	maggio
 	Webex messaging is no longer allowed: {n} messages not sent are held in memory only. Allow it again before closing Quatrelle, or they will be lost	La messaggistica Webex non è più consentita: {n} messaggi non inviati sono solo in memoria. Consentila di nuovo prima di chiudere Quatrelle, altrimenti andranno persi
 	A message to {chat} isn't confirmed: it may be in Webex	Un messaggio a {chat} non è confermato: potrebbe essere in Webex
 	Webex: sign in again to go on	Webex: accedi di nuovo per continuare
+	Webex didn't say who is signed in: next try at {time}	Webex non ha detto chi ha eseguito l’accesso: prossimo tentativo alle {time}
+	The copy of the conversations can't be written: what you send waits	Non è possibile scrivere nella copia delle conversazioni: ciò che invii resta in attesa
 	Allow messaging again: Webex refuses to list your spaces	Consenti di nuovo la messaggistica: Webex rifiuta di elencare i tuoi spazi
 	Title unavailable	Titolo non disponibile
 	Webex doesn't let this space be read here	Webex non permette di leggere questo spazio qui

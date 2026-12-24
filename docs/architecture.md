@@ -244,9 +244,12 @@ of it.
 - **The sign-in is shared** by the meetings and the chat (`net/src/webex/access.rs`). Webex may replace
   the refresh token at each renewal: with a sign-in each, two threads would sign each other out. One
   token serves both, renewed once whichever finds it refused; the lock is held for a renewal and for
-  nothing else that waits. Signing in asks for the chat's permissions only while its switch is on, and
+  nothing else that waits, and never on the window's thread. The keychain is read again every 30 seconds
+  at most while the token is good. Signing in asks for the chat's permissions only while its switch is on, and
   replaces the sign-in there was only once it is done. The chat works for one person: nothing of theirs
-  goes with the token of someone who signed in since, and whose sign-in it is is asked at each start.
+  goes with the token of someone who signed in since. Whose sign-in it is is asked at each start, and again
+  when the keychain has another than was put there here; the answer counts for the sign-in it was got with
+  alone, each having its number. Once Webex refuses it, nothing is asked until the person signs in.
 - **The worker** (`net/src/webex/chat/worker.rs`) makes one request at a turn, the most pressing thing
   first, and hears its jobs in between. All go through `Worker::ask`, which counts them (`pace.rs`: 60 in
   any minute, nothing before the end of a `Retry-After`, slower for an hour after) and draws from a

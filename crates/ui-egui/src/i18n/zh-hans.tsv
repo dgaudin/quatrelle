@@ -1582,8 +1582,6 @@ month	May	5月
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	您的组织不允许此集成（{code}）。请联系您的 Webex 管理员：Management › Apps › Integrations。
 	Webex asks to wait: next try at {time}	Webex 要求等待：下次尝试时间为 {time}
 	Webex can't be reached: next try at {time}	无法连接到 Webex：下次尝试时间为 {time}
-	Webex didn't say who is signed in: next try at {time}	Webex 未说明当前登录者：下次尝试时间为 {time}
-	The copy of the conversations can't be written: what you send waits	无法写入会话副本：您发送的内容正在等待
 	Webex can't be reached	无法连接到 Webex
 	Webex can't be reached: a conversation is created online	无法连接到 Webex：需联网才能创建会话
 	{chat}: {n} messages not sent	{chat}：{n} 条未发送的消息
@@ -1600,6 +1598,8 @@ month	May	5月
 	Webex messaging is no longer allowed: {n} messages not sent are held in memory only. Allow it again before closing Quatrelle, or they will be lost	Webex 消息功能不再获得允许：有 {n} 条未发送的消息仅在内存中。请在关闭 Quatrelle 之前重新允许，否则它们将会丢失
 	A message to {chat} isn't confirmed: it may be in Webex	发给 {chat} 的一条消息未确认：它可能已在 Webex 中
 	Webex: sign in again to go on	Webex：请重新登录以继续
+	Webex didn't say who is signed in: next try at {time}	Webex 未说明当前登录者：下次尝试时间为 {time}
+	The copy of the conversations can't be written: what you send waits	无法写入会话副本：您发送的内容正在等待
 	Allow messaging again: Webex refuses to list your spaces	请重新允许消息：Webex 拒绝列出您的空间
 	Title unavailable	标题不可用
 	Webex doesn't let this space be read here	Webex 不允许在此处读取这个空间

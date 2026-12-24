@@ -1584,8 +1584,6 @@ month	May	mai
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	Votre organisation n’autorise pas cette intégration ({code}). Demandez à votre administrateur Webex : Management › Apps › Integrations.
 	Webex asks to wait: next try at {time}	Webex demande d’attendre : prochain essai à {time}
 	Webex can't be reached: next try at {time}	Webex est injoignable : prochain essai à {time}
-	Webex didn't say who is signed in: next try at {time}	Webex n’a pas dit qui est connecté : prochain essai à {time}
-	The copy of the conversations can't be written: what you send waits	La copie des conversations ne peut pas être écrite : ce que vous envoyez attend
 	Webex can't be reached	Webex est injoignable
 	Webex can't be reached: a conversation is created online	Webex est injoignable : il faut être en ligne pour créer une conversation
 	{chat}: {n} messages not sent	{chat} : {n} messages non envoyés
@@ -1602,6 +1600,8 @@ month	May	mai
 	Webex messaging is no longer allowed: {n} messages not sent are held in memory only. Allow it again before closing Quatrelle, or they will be lost	La messagerie Webex n’est plus autorisée : {n} messages non envoyés ne sont gardés qu’en mémoire. Autorisez-la de nouveau avant de fermer Quatrelle, sinon ils seront perdus
 	A message to {chat} isn't confirmed: it may be in Webex	Un message à {chat} n’est pas confirmé : il est peut-être dans Webex
 	Webex: sign in again to go on	Webex : reconnectez-vous pour continuer
+	Webex didn't say who is signed in: next try at {time}	Webex n’a pas dit qui est connecté : prochain essai à {time}
+	The copy of the conversations can't be written: what you send waits	La copie des conversations ne peut pas être écrite : ce que vous envoyez attend
 	Allow messaging again: Webex refuses to list your spaces	Autorisez de nouveau la messagerie : Webex refuse de donner vos espaces
 	Title unavailable	Titre indisponible
 	Webex doesn't let this space be read here	Webex ne laisse pas lire cet espace ici

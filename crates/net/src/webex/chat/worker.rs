@@ -25,8 +25,6 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use quatrelle_model::pim::teams::{FileOutcome, FileWhy, NotCreated, Status};
-#[cfg(doc)]
-use quatrelle_model::pim::webex::assumed::ABSENCE_IS_PROOF;
 use quatrelle_model::pim::webex::{COPY_UNWRITTEN, Event, Job, WHOSE_UNKNOWN, WebexMe};
 use quatrelle_store::Store;
 
@@ -95,7 +93,7 @@ pub(crate) struct Deps {
     pub(crate) access: SharedAccess,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) timing: Timing,
-    /// Whether what isn't listed isn't there: [`ABSENCE_IS_PROOF`], or a test's.
+    /// Whether what isn't listed isn't there: `assumed::ABSENCE_IS_PROOF`, or a test's.
     pub(crate) absence_proves: bool,
     /// Where a file opened without a place chosen is saved, when it isn't the user's folder of files
     /// handed to other applications (the tests').

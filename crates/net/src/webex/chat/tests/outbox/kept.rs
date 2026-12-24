@@ -68,24 +68,25 @@ fn what_waited_a_day_asks_first() {
 /// either; written since, it is looked for, and its writer asked when it isn't found.
 #[test]
 fn a_first_message_read_back_asks_first() {
-    for (age, left) in [(2 * DAY, None), (60, Some(Unsent::Unconfirmed))] {
+    let days = 2 * DAY as i64 * 1_000;
+    for (age, ahead, left) in [(2 * DAY, 0, None), (60, days, None), (60, 0, Some(Unsent::Unconfirmed))] {
         let mut h = ready();
         h.w.hear(Msg::Offline(true));
-        let made = h.ms();
+        let made = h.ms() + ahead;
         h.send("s0", "webex-1", "Hello");
         let (account, key) = (account_name(&me()), "outbox/00000000000000000001.json");
         let mut r: Value = serde_json::from_slice(&h.store.account_file(&account, key).unwrap().unwrap()).unwrap();
-        (r["chat"], r["to"]) = (json!(""), json!({"person": id("PEOPLE", "karim")}));
+        (r["chat"], r["to"], r["made"]) = (json!(""), json!({"person": id("PEOPLE", "karim")}), json!(made));
         h.store.write_account_files(&account, &[(key.into(), r.to_string().into_bytes())]).unwrap();
         h.clock.advance(Duration::from_secs(age));
         let mut h = h.again();
         h.during(300);
         let left = left.map_or(old("webex-1", made), |why| not_sent("webex-1", why, None));
-        assert_eq!((h.posts(), stand(&h.told())), (0, vec![left]), "{age}");
+        assert_eq!((h.posts(), stand(&h.told())), (0, vec![left]), "{age} {ahead}");
         h.on_time();
         h.job(Job::Retry { local: "webex-1".into() });
         h.during(60);
-        assert_eq!((h.posts(), stand(&h.told())), (1, vec![]), "{age}");
+        assert_eq!((h.posts(), stand(&h.told())), (1, vec![]), "{age} {ahead}");
     }
 }
 

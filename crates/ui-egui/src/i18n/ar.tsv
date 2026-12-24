@@ -1582,8 +1582,6 @@ month	May	مايو
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	لا تسمح مؤسستك بهذا التكامل ({code}). اطلب ذلك من مسؤول Webex لديك: Management › Apps › Integrations.
 	Webex asks to wait: next try at {time}	يطلب Webex الانتظار: المحاولة التالية في {time}
 	Webex can't be reached: next try at {time}	تعذّر الوصول إلى Webex: المحاولة التالية في {time}
-	Webex didn't say who is signed in: next try at {time}	لم يحدّد Webex من سجّل الدخول: المحاولة التالية في {time}
-	The copy of the conversations can't be written: what you send waits	تتعذّر الكتابة في نسخة المحادثات: ما ترسله ينتظر
 	Webex can't be reached	تعذّر الوصول إلى Webex
 	Webex can't be reached: a conversation is created online	تعذّر الوصول إلى Webex: تُنشأ المحادثة عبر الإنترنت
 	{chat}: {n} messages not sent	{chat}: رسائل لم تُرسل: {n}
@@ -1600,6 +1598,8 @@ month	May	مايو
 	Webex messaging is no longer allowed: {n} messages not sent are held in memory only. Allow it again before closing Quatrelle, or they will be lost	لم تعد مراسلة Webex مسموحًا بها. رسائل لم تُرسل ومحفوظة في الذاكرة فقط: {n}. اسمح بها مجددًا قبل إغلاق Quatrelle وإلا ستُفقد
 	A message to {chat} isn't confirmed: it may be in Webex	رسالة إلى {chat} غير مؤكَّدة: ربما وصلت إلى Webex
 	Webex: sign in again to go on	Webex: سجّل الدخول مجدداً للمتابعة
+	Webex didn't say who is signed in: next try at {time}	لم يحدّد Webex من سجّل الدخول: المحاولة التالية في {time}
+	The copy of the conversations can't be written: what you send waits	تتعذّر الكتابة في نسخة المحادثات: ما ترسله ينتظر
 	Allow messaging again: Webex refuses to list your spaces	اسمح بالمراسلة من جديد: يرفض Webex عرض مساحاتك
 	Title unavailable	العنوان غير متاح
 	Webex doesn't let this space be read here	لا يسمح Webex بقراءة هذه المساحة هنا

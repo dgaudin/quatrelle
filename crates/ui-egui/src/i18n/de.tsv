@@ -1584,8 +1584,6 @@ month	May	Mai
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	Ihre Organisation erlaubt diese Integration nicht ({code}). Wenden Sie sich an Ihren Webex-Administrator: Management › Apps › Integrations.
 	Webex asks to wait: next try at {time}	Webex bittet zu warten: nächster Versuch um {time}
 	Webex can't be reached: next try at {time}	Webex ist nicht erreichbar: nächster Versuch um {time}
-	Webex didn't say who is signed in: next try at {time}	Webex hat nicht mitgeteilt, wer angemeldet ist: nächster Versuch um {time}
-	The copy of the conversations can't be written: what you send waits	In die Kopie der Unterhaltungen kann nicht geschrieben werden: Was Sie senden, wartet
 	Webex can't be reached	Webex ist nicht erreichbar
 	Webex can't be reached: a conversation is created online	Webex ist nicht erreichbar: Eine Unterhaltung wird online erstellt
 	{chat}: {n} messages not sent	{chat}: {n} nicht gesendete Nachrichten
@@ -1602,6 +1600,8 @@ month	May	Mai
 	Webex messaging is no longer allowed: {n} messages not sent are held in memory only. Allow it again before closing Quatrelle, or they will be lost	Webex-Messaging ist nicht mehr erlaubt: {n} nicht gesendete Nachrichten liegen nur im Arbeitsspeicher. Erlauben Sie es erneut, bevor Sie Quatrelle schließen, sonst gehen sie verloren
 	A message to {chat} isn't confirmed: it may be in Webex	Eine Nachricht an {chat} ist nicht bestätigt: Sie ist vielleicht in Webex
 	Webex: sign in again to go on	Webex: Melden Sie sich erneut an, um fortzufahren
+	Webex didn't say who is signed in: next try at {time}	Webex hat nicht mitgeteilt, wer angemeldet ist: nächster Versuch um {time}
+	The copy of the conversations can't be written: what you send waits	In die Kopie der Unterhaltungen kann nicht geschrieben werden: Was Sie senden, wartet
 	Allow messaging again: Webex refuses to list your spaces	Erlauben Sie die Nachrichten erneut: Webex gibt Ihre Bereiche nicht heraus
 	Title unavailable	Titel nicht verfügbar
 	Webex doesn't let this space be read here	Webex lässt diesen Bereich hier nicht lesen

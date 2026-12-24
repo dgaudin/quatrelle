@@ -1584,8 +1584,6 @@ month	May	maio
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	A sua organização não permite esta integração ({code}). Fale com o administrador do Webex: Management › Apps › Integrations.
 	Webex asks to wait: next try at {time}	O Webex pede para aguardar: próxima tentativa às {time}
 	Webex can't be reached: next try at {time}	Não foi possível acessar o Webex: próxima tentativa às {time}
-	Webex didn't say who is signed in: next try at {time}	O Webex não informou quem está conectado: próxima tentativa às {time}
-	The copy of the conversations can't be written: what you send waits	Não é possível gravar na cópia das conversas: o que você envia fica em espera
 	Webex can't be reached	Não foi possível acessar o Webex
 	Webex can't be reached: a conversation is created online	Não foi possível acessar o Webex: uma conversa é criada on-line
 	{chat}: {n} messages not sent	{chat}: {n} mensagens não enviadas
@@ -1602,6 +1600,8 @@ month	May	maio
 	Webex messaging is no longer allowed: {n} messages not sent are held in memory only. Allow it again before closing Quatrelle, or they will be lost	As mensagens do Webex não são mais permitidas: {n} mensagens não enviadas estão apenas na memória. Permita-as de novo antes de fechar o Quatrelle, ou elas serão perdidas
 	A message to {chat} isn't confirmed: it may be in Webex	Uma mensagem para {chat} não foi confirmada: pode estar no Webex
 	Webex: sign in again to go on	Webex: entre de novo para continuar
+	Webex didn't say who is signed in: next try at {time}	O Webex não informou quem está conectado: próxima tentativa às {time}
+	The copy of the conversations can't be written: what you send waits	Não é possível gravar na cópia das conversas: o que você envia fica em espera
 	Allow messaging again: Webex refuses to list your spaces	Permita as mensagens de novo: o Webex se recusa a listar seus espaços
 	Title unavailable	Título indisponível
 	Webex doesn't let this space be read here	O Webex não permite ler este espaço aqui

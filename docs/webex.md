@@ -274,7 +274,8 @@ open them. Nothing of it is unread or announced.
 
 - **The list** has your spaces and one-to-one conversations, favourites first, then the most recent;
   **All**, **Unread** and **Favorites** filter it. A line over it says when Webex can't be reached or
-  asks to wait, and until when.
+  asks to wait, and until when; and what else keeps messages waiting: a sign-in to do again, or a copy that
+  can't be written (a disk full), as nothing is sent that couldn't be written down first.
 - **A conversation** shows its messages, whom they mention, what they answer (as a quote; Webex has one
   level of answers), its files, and **External** before anyone who isn't proven to be of your
   organisation. Scrolling up asks Webex for older messages.
@@ -310,8 +311,9 @@ Nothing is lost, and nothing goes twice, without a word:
   was never made, or what you wrote in one you are no longer in. Each can be copied whole.
 - What waited as Quatrelle closed goes when it starts again, once it was looked for in the space. Written
   a day ago or more (a message, an edit, a deletion, the first message of a conversation), it doesn't: it
-  says since when it waits, and you choose. Nor does a file, whatever its age, nor a message where so much
-  was written since that Quatrelle can't tell whether it is there.
+  says since when it waits, and you choose. Nor does a message where so much was written since that
+  Quatrelle can't tell whether it is there.
+- A file that waited as Quatrelle closed is sent only once you say **Retry**.
 - A message Quatrelle couldn't take (its disk is full, too many wait already) is held in memory alone.
   Switching the messaging off says how many there are, apart from those its copy keeps: they are lost. If
   Webex no longer allows the messaging when you sign in again, a notice says how many would be lost on
