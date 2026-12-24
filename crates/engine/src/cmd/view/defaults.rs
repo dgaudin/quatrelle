@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Commands: what is done unless it's said otherwise (File › Options): how messages are written and
-//! answered.
+//! answered, the reminders of new events.
 
 use super::*;
 use crate::{Original, WritingLook};
@@ -13,6 +13,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r##"{"for"?: "new" (new messages; default) | "reply" (replies and forwards), "size"?: number (points, as options.composeSize) | null, "font"?: string (a typeface's name) | null, "color"?: "#rrggbb" | null, "same"?: true (with "reply": as new messages again)} → {"new": {"size", "font", "color"}, "reply": the same, "same": bool} (what isn't named stays; null: Quatrelle's own; the signature and the original keep their look)"##),
         CommandSpec::new("options.original", "The original message in a reply", "File › Options › Mail", original).params(
             r#"{"reply"?: "include" | "indent" (further in) | "prefix" (a line down its side, or `sign` before each line in plain text) | "attach" (whole, as a file) | "leave" (left out), "forward"?: the same but "leave", "sign"?: string (1 to 8 characters, without spaces) | null (`>`)} → {"reply", "forward", "sign"} (what isn't named stays)"#,
+        ),
+        CommandSpec::new("calendar.defaultReminder", "Reminder for new appointments", "File › Options › Calendar", default_reminder).params(
+            r#"{"minutes"?: number (before a new appointment starts, up to four weeks) | null (none), "allDay"?: the same for a new event that lasts all day} → {"minutes", "allDay"} (new events made in the window; event.create says its own)"#,
         ),
     ]
 }
@@ -112,4 +115,20 @@ fn original(s: &mut Session, v: &Value) -> CmdResult {
         d.quote_sign = sign;
     }
     Ok(json!({"reply": d.reply_original.code(), "forward": d.forward_original.code(), "sign": d.sign()}))
+}
+
+fn default_reminder(s: &mut Session, v: &Value) -> CmdResult {
+    let asked = |name: &str, now: Option<i64>| match v.get(name) {
+        None => Ok(now),
+        Some(Value::Null) => Ok(None),
+        Some(m) => match m.as_i64().filter(|m| (0..=quatrelle_model::ical::REMINDER_MAX_MINUTES).contains(m)) {
+            Some(m) => Ok(Some(m)),
+            None => Err(CmdError::Params(format!("`{name}` is minutes before the start (0 to four weeks) or null"))),
+        },
+    };
+    let d = &s.prefs.defaults;
+    let (minutes, all_day) = (asked("minutes", d.reminder)?, asked("allDay", d.all_day_reminder)?);
+    s.prefs.defaults.reminder = minutes;
+    s.prefs.defaults.all_day_reminder = all_day;
+    Ok(json!({"minutes": minutes, "allDay": all_day}))
 }

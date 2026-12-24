@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! What is done unless it's said otherwise (File › Options): how messages are written and answered. Kept
+//! What is done unless it's said otherwise (File › Options): how messages are written and answered,
+//! the reminders of new events. Kept
 //! together in the settings under `defaults`, each read alone: one that isn't what it should be
 //! starts as it does for everyone, the others are kept.
 
+use quatrelle_model::ical::REMINDER_MAX_MINUTES;
+
 use super::*;
+
+/// The reminders of new events unless others are chosen, in minutes before the start, as Outlook
+/// sets them: an appointment's, and one that lasts all day's (18 hours: at six the evening before).
+pub const REMINDER: i64 = 15;
+pub const ALL_DAY_REMINDER: i64 = 18 * 60;
 
 /// What becomes of the original in a reply or forward, as Outlook's options have it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,7 +54,7 @@ impl Original {
 }
 
 /// The defaults chosen ([`Prefs::defaults`]).
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Defaults {
     /// The typeface and the colour new messages are written in (their size is
@@ -64,9 +72,33 @@ pub struct Defaults {
     /// The sign before each line of an original in plain text ([`Defaults::sign`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quote_sign: Option<String>,
+    /// The reminder of a new appointment, and of a new event that lasts all day, in minutes before
+    /// it starts; none: without one.
+    pub reminder: Option<i64>,
+    pub all_day_reminder: Option<i64>,
+}
+
+impl Default for Defaults {
+    fn default() -> Self {
+        Defaults {
+            font: None,
+            color: None,
+            reply: None,
+            reply_original: Original::default(),
+            forward_original: Original::default(),
+            quote_sign: None,
+            reminder: Some(REMINDER),
+            all_day_reminder: Some(ALL_DAY_REMINDER),
+        }
+    }
 }
 
 impl Defaults {
+    /// The reminder of a new event, one that lasts all day or not.
+    pub fn reminder_for(&self, all_day: bool) -> Option<i64> {
+        if all_day { self.all_day_reminder } else { self.reminder }
+    }
+
     /// The sign put before each line of an original in plain text: the one chosen, or `>`.
     pub fn sign(&self) -> &str {
         self.quote_sign.as_deref().unwrap_or(quatrelle_mime::QUOTE_SIGN)
@@ -85,6 +117,12 @@ impl Defaults {
     fn read(v: &Value) -> Defaults {
         let look = WritingLook::read(v);
         let text = |name: &str| v.get(name).and_then(Value::as_str);
+        let first = Defaults::default();
+        // Null is no reminder; what isn't one, the first.
+        let reminder = |name: &str, first: Option<i64>| match v.get(name) {
+            Some(Value::Null) => None,
+            m => m.and_then(Value::as_i64).filter(|m| (0..=REMINDER_MAX_MINUTES).contains(m)).or(first),
+        };
         let original = |name: &str, forward: bool| text(name).and_then(|c| Original::from_code(c, forward)).unwrap_or_default();
         Defaults {
             font: look.font,
@@ -93,6 +131,8 @@ impl Defaults {
             reply_original: original("replyOriginal", false),
             forward_original: original("forwardOriginal", true),
             quote_sign: text("quoteSign").and_then(quatrelle_mime::quote_sign).filter(|s| *s != quatrelle_mime::QUOTE_SIGN).map(str::to_string),
+            reminder: reminder("reminder", first.reminder),
+            all_day_reminder: reminder("allDayReminder", first.all_day_reminder),
         }
     }
 }

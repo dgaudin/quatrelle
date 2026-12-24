@@ -12,6 +12,8 @@ use super::*;
 
 mod copy;
 mod opening;
+mod reminder;
+pub(super) use reminder::reminder_choice;
 pub(crate) mod own_copy;
 mod stamp;
 pub(crate) mod talk;
@@ -83,6 +85,8 @@ pub struct EventForm {
     pub cancelled: bool,
     /// Its reminder: minutes before the start (0: when it starts); `None`: none.
     pub reminder: Option<i64>,
+    /// It was chosen in this window: it stays, whatever the event becomes.
+    pub(crate) reminder_chosen: bool,
     pub read_only: bool,
     /// Its categories, and every category there is (name, colour) to pick from.
     pub categories: Vec<String>,
@@ -217,8 +221,7 @@ impl EventForm {
             end: local_time(start + 3600, s),
             can_invite: true,
             all_categories: all_categories(s, &[]),
-            // As Outlook sets a new appointment's reminder.
-            reminder: Some(DEFAULT_REMINDER),
+            reminder: s.prefs.defaults.reminder_for(false),
             responses: true,
             new_times: true,
             webex_allowed: true,
@@ -360,6 +363,7 @@ impl EventForm {
         self.end_date = local_date(s.local_midnight(last), s);
         self.start = "00:00".into();
         self.end = "00:00".into();
+        self.follow_all_day(s);
     }
 
     pub(crate) fn params(&self) -> Value {
@@ -471,24 +475,6 @@ pub(super) fn repeat_options(ui: &mut Ui, f: &mut EventForm) {
     }
 }
 
-/// Outlook's reminder: how long before it starts, or none.
-pub(super) fn reminder_choice(ui: &mut Ui, f: &mut EventForm, width: f32) {
-    let label = |m: Option<i64>| match m {
-        None => tl!("None").to_string(),
-        Some(m) => crate::calendar::reminder_text(m),
-    };
-    let mut choices: Vec<Option<i64>> = std::iter::once(None).chain(REMINDER_CHOICES.iter().map(|m| Some(*m))).collect();
-    // One set elsewhere (another app, a server) stays offered as it is.
-    if !choices.contains(&f.reminder) {
-        choices.push(f.reminder);
-    }
-    egui::ComboBox::from_id_salt("event-reminder").width(width).selected_text(label(f.reminder)).show_ui(ui, |ui| {
-        for c in choices {
-            ui.selectable_value(&mut f.reminder, c, label(c));
-        }
-    });
-}
-
 /// The most rooms a meeting books.
 pub(super) const MAX_ROOMS: usize = 50;
 
@@ -562,7 +548,9 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
             }
             ui.add_space(6.0);
             ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.checkbox(&mut f.all_day, tl!("All day"));
+                if ui.checkbox(&mut f.all_day, tl!("All day")).changed() {
+                    f.follow_all_day(s);
+                }
             });
         });
         form_row(ui, t, true, Some(Icon::Sync), "Repeat", |ui| {

@@ -646,7 +646,9 @@ fn times(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session) {
         }
         ui.add_space(8.0);
         ui.allocate_ui_with_layout(vec2(ui.available_width(), FIELD_H), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.checkbox(&mut f.all_day, tl!("All day event"));
+            if ui.checkbox(&mut f.all_day, tl!("All day event")).changed() {
+                f.follow_all_day(s);
+            }
         });
     });
     if moved && let (Some((a, b)), Some((start, _))) = (before, f.times(s)) {

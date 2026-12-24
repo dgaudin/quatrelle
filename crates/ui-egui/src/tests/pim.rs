@@ -476,7 +476,7 @@ fn reminders_pop_up_snooze_and_dismiss() {
     let mut d = Dialog::new_event(&a.session, Some(start));
     let params = match &mut d {
         Dialog::Event(f) => {
-            assert_eq!(f.reminder, Some(crate::pim_dialogs::DEFAULT_REMINDER));
+            assert_eq!(f.reminder, Some(quatrelle_engine::REMINDER));
             f.summary = "Colour review".into();
             f.location = "Suite B".into();
             f.params()

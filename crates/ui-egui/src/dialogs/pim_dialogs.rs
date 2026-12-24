@@ -70,8 +70,6 @@ pub use rooms::RoomFinderUi;
 pub use scheduling::SchedDrag;
 pub use snooze::{SnoozeForm, snooze};
 
-/// A new event's reminder (Outlook's default for appointments).
-pub const DEFAULT_REMINDER: i64 = 15;
 /// The reminders offered, in minutes before the start (Outlook's list).
 pub const REMINDER_CHOICES: [i64; 18] = [0, 5, 10, 15, 30, 60, 120, 180, 240, 480, 720, 1080, 1440, 2880, 4320, 5760, 10080, 20160];
 

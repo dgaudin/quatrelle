@@ -382,3 +382,39 @@ fn the_left_edge_of_an_all_day_chip_changes_its_first_day() {
     assert_eq!(after.end, before.end, "ends when it did");
     assert_eq!(after.start, before.start - by * 86_400, "starts {by} days earlier");
 }
+
+/// A new event starts with the reminder chosen for what it is (File › Options › Calendar): an
+/// appointment's or, all day, that one's, as All day is ticked or not; one chosen in its window
+/// stays, and an event that's there keeps its own.
+#[test]
+fn a_new_events_reminder_is_the_default_for_what_it_is() {
+    let (mut a, dir) = app("default-reminder");
+    a.run("calendar.defaultReminder", json!({"minutes": 30, "allDay": 720}));
+    let form = |d: Dialog| if let Dialog::Event(f) = d { f } else { panic!("an event's form") };
+    let mut f = form(Dialog::new_event(&a.session, Some(NOW)));
+    assert_eq!(f.reminder, Some(30));
+    f.all_day = true;
+    f.follow_all_day(&a.session);
+    assert_eq!(f.reminder, Some(720));
+    let day = a.session.cal_day();
+    f.set_all_day_range(&a.session, day, day);
+    assert_eq!(f.reminder, Some(720));
+    f.all_day = false;
+    f.follow_all_day(&a.session);
+    assert_eq!(f.reminder, Some(30));
+    // Chosen, even the same as it was: it stays.
+    f.reminder_chosen = true;
+    f.all_day = true;
+    f.follow_all_day(&a.session);
+    assert_eq!(f.reminder, Some(30));
+    a.run("calendar.defaultReminder", json!({"minutes": null}));
+    assert_eq!(form(Dialog::new_event(&a.session, None)).reminder, None);
+    // One that's there, made all day: its reminder is its own.
+    let it = a.session.agenda(NOW - 7 * 86_400, NOW + 7 * 86_400).into_iter().find(|i| i.summary == "Lunch with Jun").unwrap();
+    let mut f = form(Dialog::open_event(&a.session, &it.uid, it.occurrence).unwrap());
+    let own = f.reminder;
+    f.all_day = true;
+    f.follow_all_day(&a.session);
+    assert_eq!(f.reminder, own);
+    let _ = std::fs::remove_dir_all(dir);
+}

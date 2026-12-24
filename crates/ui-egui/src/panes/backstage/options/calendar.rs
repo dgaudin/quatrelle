@@ -2,9 +2,11 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! The File page: Options › Calendar: meetings (who comes in to the Teams meetings to come, and who
-//! presents in them), how the weeks are shown, and working hours.
+//! presents in them), the reminders of new events, how the weeks are shown, and working hours.
 
 use super::*;
+
+mod reminders;
 
 /// Who comes in to the Teams meetings made from now on, and who presents: a list each, the organisation's
 /// own choice first.
@@ -89,6 +91,7 @@ pub(super) fn calendar(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Ac
         }
         #[cfg(not(target_arch = "wasm32"))]
         teams_access(ui, s, &t, acts);
+        reminders::reminders(ui, s, &t, acts);
         o.setting(ui, false, tl!("Show week numbers"), None, &mut |ui| {
             o.switch(ui, s.prefs.calendar_look.week_numbers, tl!("Show week numbers"), "calendar.weekNumbers", acts);
         });
