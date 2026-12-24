@@ -163,6 +163,9 @@ fn settings(s: &mut Session, v: &Value) -> CmdResult {
     if only_direct.is_some() {
         s.prefs.notifying.teams_none = false;
     }
+    if let Some(x) = p::bool(v, "filesOutside") {
+        s.teams_files_outside(x);
+    }
     let t = &mut s.prefs.teams;
     if let Some(x) = client_id {
         t.client_id = x;
@@ -178,9 +181,6 @@ fn settings(s: &mut Session, v: &Value) -> CmdResult {
     }
     if let Some(x) = p::bool(v, "showUnreadable") {
         t.show_unreadable = x;
-    }
-    if let Some(x) = p::bool(v, "filesOutside") {
-        t.files_outside = x;
     }
     match p::bool(v, "on") {
         Some(true) if !s.prefs.teams.on => {

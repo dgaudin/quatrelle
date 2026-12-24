@@ -331,6 +331,15 @@ impl Session {
         self.teams.drive_host.clone().or_else(|| self.prefs.teams.drive_host.clone())
     }
 
+    /// Whether files go to people outside the organisation (File › Options › Teams): the worker, which
+    /// shares them, is told at once.
+    pub(crate) fn teams_files_outside(&mut self, on: bool) {
+        let changed = std::mem::replace(&mut self.prefs.teams.files_outside, on) != on;
+        if changed && self.prefs.teams.on && self.prefs.teams.signed_in {
+            self.push_job(Job::Teams { job: teams::Job::Start { settings: self.prefs.teams.clone() } });
+        }
+    }
+
     /// The open chat's file `attachment` of its message `message` opened: asked of the worker
     /// ([`teams::Job::File`]) unless it's being downloaded already, or handed to the window again
     /// when it was saved (never downloaded twice). Only a file with an address of a message in the

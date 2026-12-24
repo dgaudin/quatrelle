@@ -264,7 +264,9 @@ fn files_kept_inside_go_to_no_conversation_with_someone_outside() {
     let inside = colleagues.id.clone();
     s.apply(teams_event(teams::Event::Chats { rows: vec![colleagues] }));
     s.run("teams.settings", &json!({"filesOutside": false})).unwrap();
-    s.take_jobs();
+    s.run("teams.settings", &json!({"filesOutside": false, "notify": true})).unwrap();
+    let told = teams_jobs(&mut s);
+    assert!(matches!(&told[..], [teams::Job::Start { settings }] if !settings.files_outside), "the worker is told, once: {told:?}");
     let offer = file(&folder, "offer.pdf", b"offer");
     let v = json!({"chat": CHAT, "text": "Our offer", "files": [offer]});
     assert!(matches!(s.run("teams.send", &v), Err(CmdError::Disabled(why)) if why.contains("outside your organization")));

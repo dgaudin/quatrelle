@@ -71,8 +71,9 @@ fn a_message_not_sent_is_given_by_its_number_or_its_people() {
             json!({"people": ["ana@client.example"], "text": "x".repeat(teams::SEND_MAX + 1)}),
         ],
     );
-    not_yet(&mut s, "teams.shareInOneDrive", &[json!({"seq": 1})]);
-    not_yet(&mut s, "teams.mailInstead", &[json!({"seq": 1}), json!({"seq": 0, "local": "1-1"})]);
+    // One that isn't there (what they do: `outside/files.rs`).
+    refused(&mut s, "teams.shareInOneDrive", &[json!({"seq": 1})]);
+    refused(&mut s, "teams.mailInstead", &[json!({"seq": 1}), json!({"seq": 0, "local": "1-1"})]);
 }
 
 #[test]
