@@ -107,7 +107,7 @@ impl Run {
     }
 
     fn ask(&mut self, picture: Picture) {
-        self.w.job(Job::Picture { picture });
+        self.w.job(Job::Picture { picture, chat: None });
     }
 
     fn copy(&self) -> &Copy {

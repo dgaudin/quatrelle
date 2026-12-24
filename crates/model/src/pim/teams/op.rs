@@ -193,6 +193,9 @@ pub enum Unsent {
     /// Teams doesn't say who is in the chat (another organisation made it), so nobody can be given the
     /// file.
     MembersUnknown,
+    /// Someone outside the organisation began the chat, or came in before the user wrote in it, and isn't accepted
+    /// yet ([`super::ChatRow::stranger`]): nothing of it goes to them. Its files stay with it, to be sent again.
+    NotAccepted,
     /// The thread it was written in is no longer there (Talk): it is never put anywhere else.
     ThreadGone,
     /// It couldn't be kept on this computer, and nothing goes that isn't: its writer has it still.

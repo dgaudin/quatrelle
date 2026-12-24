@@ -464,7 +464,8 @@ fn someone_who_cant_be_read_is_someone_all_the_same() {
 }
 
 /// The second lock, whatever the engine let by: nothing goes to a stranger's chat, nor is a file or a picture
-/// from elsewhere fetched for it, until they are accepted.
+/// from elsewhere fetched for it, until they are accepted; and it is said that this is why. A message stays in the
+/// outbox, to be sent again then; a change of one doesn't.
 #[test]
 fn nothing_goes_to_a_stranger_whoever_asks() {
     let (mut r, chat, _) = a_stranger_writes(with_clients());
@@ -488,12 +489,13 @@ fn nothing_goes_to_a_stranger_whoever_asks() {
     let (hits, from) = (r.all_hits(), r.events().len());
     ops(1).into_iter().for_each(|op| r.w.job(Job::Op { op }));
     r.w.job(file.clone());
-    r.w.job(Job::Picture { picture: picture.clone() });
-    assert_eq!((r.all_hits(), r.w.copy.as_ref().unwrap().ops().len()), (hits, 0));
+    r.w.job(Job::Picture { picture: picture.clone(), chat: Some(chat.clone()) });
+    let kept = r.w.copy.as_ref().unwrap().ops();
+    assert_eq!((r.all_hits(), kept.iter().map(|o| o.local.as_str()).collect::<Vec<_>>()), (hits, vec!["1-1"]));
     let said: Vec<model::Event> = r.events().into_iter().skip(from).collect();
     let refused = |e: &model::Event| match e {
         model::Event::Outbox { items, took: Some(_), .. } => {
-            matches!(items.as_slice(), [o] if o.seq == 0 && o.state == OutState::NotSent { reason: Unsent::Refused, code: None })
+            items.iter().all(|o| o.state == OutState::NotSent { reason: Unsent::NotAccepted, code: None } && (o.seq != 0) == (o.local == "1-1"))
         }
         model::Event::File { outcome, .. } => matches!(outcome, FileOutcome::Failed { why: model::FileWhy::Refused, .. }),
         model::Event::NoPicture { picture: p } => *p == picture,
@@ -506,12 +508,32 @@ fn nothing_goes_to_a_stranger_whoever_asks() {
     r.w.job(Job::Op { op: ops(3)[0].clone() });
     r.turns(Duration::from_secs(10));
     assert_eq!(r.hits("post"), 2);
+    r.w.job(Job::Retry { seq: kept[0].seq });
+    r.turns(Duration::from_secs(10));
+    assert_eq!((r.hits("post"), r.w.copy.as_ref().unwrap().ops().len()), (3, 0));
 }
 
-/// One that waited to go, or wasn't sent, in a chat that is a stranger's by now (deleted, then listed again as
-/// new): it isn't sent again.
+/// A picture from elsewhere is judged by the chat it is asked for in, whichever the worker has open by then.
 #[test]
-fn nothing_waits_to_go_to_a_stranger() {
+fn a_picture_from_elsewhere_is_judged_by_the_chat_it_is_asked_for_in() {
+    let (mut r, theirs, _) = a_stranger_writes(with_clients());
+    r.w.hooks.outside = Some(|_, _, _| Ok(crate::http::Response { status: 200, body: b"GIF89a".to_vec(), ..Default::default() }));
+    let picture = |n: usize| Picture::Outside { url: format!("https://pictures.example/{n}.gif") };
+    let refused = |r: &Run, n: usize| r.events().iter().any(|e| matches!(e, model::Event::NoPicture { picture: p } if *p == picture(n)));
+    for (n, (open, asked)) in
+        [(Some(ZOE.to_string()), theirs.clone()), (None, theirs.clone()), (Some(theirs), ZOE.to_string())].into_iter().enumerate()
+    {
+        r.w.job(Job::Open { chat: open });
+        let theirs = asked != ZOE;
+        r.w.job(Job::Picture { picture: picture(n), chat: Some(asked) });
+        assert_eq!(refused(&r, n), theirs, "{n}");
+    }
+}
+
+/// One that wasn't sent, in a chat that is a stranger's by now (deleted, then listed again as new), isn't sent
+/// again before they are accepted. (Those that wait to go: `waiting.rs`.)
+#[test]
+fn nothing_is_sent_again_to_a_stranger() {
     let (mut r, chat, _) = a_stranger_writes(with_clients());
     r.w.job(Job::Vet { chat: chat.clone() });
     r.fake(|t| t.forbid_post.push(chat.clone()));
@@ -524,7 +546,13 @@ fn nothing_waits_to_go_to_a_stranger() {
     let copy = r.w.copy.as_ref().unwrap();
     copy.put_chat(&ChatRecord { vetted: Some(false), ..r.record(&chat) }).unwrap();
     r.fake(|t| t.forbid_post.clear());
+    let from = r.events().len();
     r.w.job(Job::Retry { seq });
+    // Said as it is: the window had it waiting.
+    let said = r.events().into_iter().skip(from).any(|e| {
+        matches!(e, model::Event::Outbox { items, .. } if matches!(items.as_slice(), [o] if o.seq == seq && matches!(o.state, OutState::NotSent { .. })))
+    });
+    assert!(said, "{:?}", r.events());
     r.turns(Duration::from_secs(10));
     assert_eq!(r.hits("post"), 1);
 }

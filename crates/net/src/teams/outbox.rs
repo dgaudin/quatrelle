@@ -178,7 +178,8 @@ pub(crate) fn queue(w: &mut Worker, op: Op) {
 }
 
 /// A message to send: kept as the next of the outbox, waiting, with its parts ([`parts::taken`]),
-/// when it can go; else answered "Not sent", nothing kept. Ids no engine makes: dropped unanswered.
+/// when it can go; else answered "Not sent", nothing kept. To a stranger's chat, not accepted yet, it is kept "Not
+/// sent", its files with it, for the user to send again once they are. Ids no engine makes: dropped unanswered.
 fn take(w: &mut Worker, chat: String, local: String, body: ChatText, mentions: Vec<Mention>, parts: Vec<Part>) {
     if !id_ok(&chat) || !local_ok(&local) {
         return log::warn!("teams: a message to send without usable ids was dropped");
@@ -198,14 +199,16 @@ fn take(w: &mut Worker, chat: String, local: String, body: ChatText, mentions: V
     if let Some(why) = why {
         return refuse(w, &ops, op, why);
     }
-    let (records, pictures, outside) = match parts::taken(w, &op.chat, parts) {
+    let theirs = withheld::is_strangers_chat(w, &op.chat);
+    let (records, pictures, outside) = match parts::taken(w, &op.chat, parts, theirs) {
         Ok(taken) => taken,
         Err(why) => return refuse(w, &ops, op, why),
     };
     // What a check of it looks after: the newest message the copy knows in the chat.
     let newest = copy.last_pages(&op.chat, 1).iter().map(|m| m.created).max();
     let after = newest.or_else(|| server_ms(w).map(|t| t.saturating_sub(OVERLAP_MS)));
-    let op = OpRecord { seq: copy.next_seq(), after, parts: records, ..op };
+    let state = if theirs { OpState::NotSent { reason: Unsent::NotAccepted, code: None } } else { op.state };
+    let op = OpRecord { seq: copy.next_seq(), after, parts: records, state, ..op };
     if let Err(e) = copy.put_op(&op).and_then(|()| parts::keep(copy, &op, pictures)) {
         log::error!("teams: a message to send couldn't be kept: {}", kind(&NetError::Store(e)));
         return refuse(w, &ops, op, Unsent::Refused);
@@ -213,7 +216,8 @@ fn take(w: &mut Worker, chat: String, local: String, body: ChatText, mentions: V
     parts::told(w, op.seq, outside);
     let mut ops = ops;
     ops.push(op.clone());
-    log::info!("teams: a message to conversation {} was taken; {} in the outbox", w.hashed(&op.chat), ops.len());
+    let kept = if theirs { "kept, not sent: it isn't accepted yet" } else { "taken" };
+    log::info!("teams: a message to conversation {} was {kept}; {} in the outbox", w.hashed(&op.chat), ops.len());
     said(w, &ops, &op.chat, Some(op.local), Vec::new());
 }
 

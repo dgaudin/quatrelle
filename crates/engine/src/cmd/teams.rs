@@ -516,7 +516,8 @@ fn picture(s: &mut Session, v: &Value) -> CmdResult {
     if !s.teams.ask_picture(&picture) {
         return Ok(json!({"asked": false}));
     }
-    s.push_job(Job::Teams { job: teams::Job::Picture { picture } });
+    let chat = s.teams.open.clone().filter(|_| matches!(picture, Picture::Outside { .. }));
+    s.push_job(Job::Teams { job: teams::Job::Picture { picture, chat } });
     Ok(json!({"asked": true}))
 }
 

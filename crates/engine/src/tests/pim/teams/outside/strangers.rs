@@ -4,7 +4,7 @@
 //! they are announced.
 
 use quatrelle_model::lookalike::SenderWarning;
-use quatrelle_model::pim::teams::{Attachment, ChatKind, ChatMessage, ChatRow, Member, News, Op};
+use quatrelle_model::pim::teams::{Attachment, ChatKind, ChatMessage, ChatRow, Member, News, Op, OutPart, OutState, Outgoing, Unsent};
 
 use super::*;
 use crate::{Announced, ChatActionId, ChatService, TEAMS_STRANGER};
@@ -63,6 +63,38 @@ fn a_stranger_accepted_is_one_no_more() {
     s.take_jobs();
     assert!(matches!(s.run("teams.accept", &json!({"chat": chat})), Err(CmdError::Disabled(_))));
     assert!(teams_jobs(&mut s).is_empty());
+}
+
+/// A message kept back stays "Not sent" until they are accepted, whoever asks for it again; then it goes, by its
+/// number, its files with it.
+#[test]
+fn a_message_kept_back_is_sent_again_once_they_are_accepted() {
+    let (mut s, chat) = with_desk(true);
+    let state = OutState::NotSent { reason: Unsent::NotAccepted, code: None };
+    let parts = vec![OutPart { name: "offer.pdf".into(), size: 48, picture: false, sent: 0 }];
+    let o = Outgoing { seq: 7, local: "l-7".into(), chat: chat.clone(), state: state.clone(), parts, ..Outgoing::default() };
+    s.apply(teams_event(teams::Event::Outbox { chat: chat.clone(), items: vec![o], took: None }));
+    s.take_jobs();
+    assert!(matches!(s.run("teams.retry", &json!({"seq": 7})), Err(CmdError::Disabled(why)) if why == TEAMS_STRANGER));
+    assert_eq!((teams_jobs(&mut s), &s.teams.outgoing[0].state), (vec![], &state));
+    s.run("teams.accept", &json!({"chat": chat})).unwrap();
+    s.run("teams.retry", &json!({"seq": 7})).unwrap();
+    assert_eq!(teams_jobs(&mut s), [teams::Job::Vet { chat }, teams::Job::Retry { seq: 7 }]);
+    assert_eq!(s.teams.outgoing[0].parts.len(), 1);
+}
+
+/// A picture from elsewhere says the conversation it is asked for in.
+#[test]
+fn a_picture_from_elsewhere_says_where_it_is_asked_for() {
+    let (mut s, chat) = with_desk(false);
+    let url = "https://quillhelp.example/seen.png";
+    s.run("teams.picture", &json!({"kind": "outside", "url": url})).unwrap();
+    s.run("teams.picture", &json!({"kind": "photo", "user": DESK})).unwrap();
+    let asked = [
+        teams::Job::Picture { picture: teams::Picture::Outside { url: url.into() }, chat: Some(chat) },
+        teams::Job::Picture { picture: teams::Picture::Photo { user: DESK.into() }, chat: None },
+    ];
+    assert_eq!(teams_jobs(&mut s), asked);
 }
 
 /// Nothing is forwarded to them: their conversation isn't among those it can be, nor opened with it.

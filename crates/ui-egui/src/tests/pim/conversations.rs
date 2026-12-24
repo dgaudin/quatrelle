@@ -657,7 +657,7 @@ fn the_people_shown_are_told_once_and_their_photos_asked_once() {
     told.sort();
     assert_eq!(told, vec!["u-ana".to_string(), "u-paul".to_string()]);
     let photos = |u: &str| {
-        jobs.iter().filter(|j| matches!(j, Job::Teams { job: teams::Job::Picture { picture: Picture::Photo { user } } } if user == u)).count()
+        jobs.iter().filter(|j| matches!(j, Job::Teams { job: teams::Job::Picture { picture: Picture::Photo { user }, .. } } if user == u)).count()
     };
     assert_eq!((photos("u-paul"), photos("u-ana")), (1, 1), "{jobs:?}");
     let _ = std::fs::remove_dir_all(dir);

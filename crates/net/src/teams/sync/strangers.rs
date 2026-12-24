@@ -142,7 +142,7 @@ pub(crate) fn vet(w: &mut Worker, chat: &str) {
 /// alone, or refused; any other is given back. Read or unread, it is so on this computer
 /// (`ChatRecord::read_here`): Teams would show them that it was read. A name and a pin, which everyone in
 /// the chat sees, are refused; so is what would go to them (a message, a reaction, a change of one), and what
-/// would be fetched from them (a file, a picture from elsewhere while their chat is the one open): the engine
+/// would be fetched from them (a file, a picture from elsewhere asked for in their chat): the engine
 /// does that already, and this is the second lock.
 pub(crate) fn unseen(w: &mut Worker, job: Job) -> Option<Job> {
     let about = match &job {
@@ -157,7 +157,7 @@ pub(crate) fn unseen(w: &mut Worker, job: Job) -> Option<Job> {
         }
         | Job::File { chat, .. } => Some(chat.clone()),
         Job::Setting { chat, setting } if !matches!(setting, ChatSetting::Hidden(_)) => Some(chat.clone()),
-        Job::Picture { picture: Picture::Outside { .. } } => w.open.clone(),
+        Job::Picture { picture: Picture::Outside { .. }, chat } => chat.clone(),
         Job::Retry { seq } => w.copy.as_ref().and_then(|c| c.op_at(*seq)).map(|o| o.chat),
         _ => None,
     };
@@ -174,13 +174,15 @@ pub(crate) fn unseen(w: &mut Worker, job: Job) -> Option<Job> {
             crate::teams::files::withheld(w, chat, message, attachment);
             return None;
         }
-        Job::Picture { picture } => {
+        Job::Picture { picture, .. } => {
             log::warn!("teams: a picture from elsewhere isn't fetched for a conversation not accepted yet");
             w.say(Event::NoPicture { picture });
             return None;
         }
         Job::Retry { .. } => {
             log::warn!("teams: nothing is sent again to a conversation not accepted yet");
+            // The window has it going out: said as it is.
+            crate::teams::outbox::say_chat(w, &r.chat.id);
             return None;
         }
         job => job,

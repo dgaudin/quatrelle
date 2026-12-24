@@ -423,9 +423,10 @@ rather than sent again, and you decide.
 
 **Not sent.** A message that couldn't go stays in its conversation marked **Not sent**, with
 why: "Teams refused this message" (with Teams' code), "Too long for Teams", "Too many messages
-are waiting", "You're no longer in this conversation", or "Quatrelle couldn't confirm it was
-sent". **Retry** sends it again; **Delete** removes it. A message not sent is never sent again by
-itself. One the outbox didn't take (too many waiting, a conversation left) is kept only while
+are waiting", "You're no longer in this conversation", "Quatrelle couldn't confirm it was
+sent", or "You haven't accepted this person yet" (**Retry** comes once you have; the message stays as it
+is until then, its files with it). **Retry** sends it again; **Delete** removes it. A message not sent is
+never sent again by itself. One the outbox didn't take (too many waiting, a conversation left) is kept only while
 Quatrelle runs. When its conversation isn't on the screen, a notice says "A message to Support
 team wasn't sent". Switching Teams off keeps the messages waiting: they go when it's on again.
 

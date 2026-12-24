@@ -386,9 +386,12 @@ impl Session {
     /// its text the same (left where it was if that's refused), unless it had files or pictures:
     /// the worker kept nothing of them and the engine only their names, so they're attached again
     /// instead. An edit isn't sent again while its message is being deleted: it would come after
-    /// the deletion. Its local id is returned.
+    /// the deletion. Nothing is to a stranger, before they are accepted. Its local id is returned.
     pub(crate) fn teams_retry(&mut self, seq: u64, local: Option<&str>) -> Result<String, CmdError> {
         let i = self.teams.outgoing_at(seq, local)?;
+        if let Some(o) = self.teams.outgoing.get(i) {
+            self.teams.past_the_barrier(&o.chat)?;
+        }
         let what = self.teams.outgoing.get(i).map(|o| &o.what);
         if seq == 0 && matches!(what, Some(OutKind::Edit { message, .. }) if self.teams.deleting(message)) {
             return Err(CmdError::Disabled("this message is being deleted".into()));

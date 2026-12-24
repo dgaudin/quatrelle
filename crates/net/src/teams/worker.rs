@@ -443,7 +443,7 @@ impl Worker {
             Job::Open { chat } => sync::open(self, chat),
             Job::Page { chat, before } => sync::page(self, &chat, before),
             Job::Visible { users } => pictures::visible(self, users),
-            Job::Picture { picture } => pictures::picture(self, picture),
+            Job::Picture { picture, .. } => pictures::picture(self, picture),
             Job::Search { query } => search::search(self, query),
             Job::DeleteSetAside { path } => self.delete_set_aside(&path),
             Job::Op { op } => outbox::queue(self, op),

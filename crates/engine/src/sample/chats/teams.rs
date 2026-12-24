@@ -356,7 +356,7 @@ impl Teams {
                 vec![Event::Presence { presences }]
             }
             Job::Search { query } => vec![self.found(&query)],
-            Job::Picture { picture } => vec![match &picture {
+            Job::Picture { picture, .. } => vec![match &picture {
                 Picture::Hosted { hosted, .. } if hosted == POSTER => Event::Picture { picture, bytes: art::poster_png() },
                 Picture::Photo { user } => {
                     let who = cast::ALL.iter().find(|w| w.guid == *user);

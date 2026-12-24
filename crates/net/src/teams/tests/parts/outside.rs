@@ -382,6 +382,35 @@ fn a_file_that_cant_be_shared_leaves_nothing_outside() {
     assert_eq!((r.hits("uploadSession"), shares(&r).len()), (1, 0));
 }
 
+/// The engine let by a file for a chat not accepted yet: nothing goes up nor is shared, and the file stays in the
+/// message, which goes once they are accepted and the user sends it again. Who is there wasn't known: they are said
+/// first, as anyone the user wasn't told of.
+#[test]
+fn a_file_kept_from_a_stranger_stays_in_its_message() {
+    for known in [true, false] {
+        let mut r = clients(|_| {});
+        let mut theirs = ChatRecord { vetted: Some(false), ..r.record(OTTO_AND_ME) };
+        if !known {
+            theirs.chat.members.clear();
+        }
+        r.w.copy.as_ref().unwrap().put_chat(&theirs).unwrap();
+        r.send_with(OTTO_AND_ME, "1-1", "Our offer", offer());
+        let o = unsent(&mut r, OTTO_AND_ME);
+        assert_eq!((why(&o), o.parts.len()), ((Unsent::NotAccepted, None), 1), "known: {known}");
+        assert!(o.seq != 0 && o.parts[0].name == "offer.pdf", "{o:?}");
+        assert_eq!((r.hits("uploadSession"), shares(&r).len()), (0, 0));
+        r.w.job(Job::Vet { chat: OTTO_AND_ME.into() });
+        r.w.job(Job::Retry { seq: o.seq });
+        if !known {
+            let o = unsent(&mut r, OTTO_AND_ME);
+            assert_eq!((why(&o).0, &o.refused[..]), (Unsent::OutsideChanged, &[OTTO.to_string()][..]));
+            r.w.job(Job::Retry { seq: o.seq });
+        }
+        assert!(until(&mut r, |r| r.ops().is_empty()), "{:?}", r.ops());
+        assert_eq!((shares(&r), r.hits("post"), r.held(OTTO_AND_ME, "Our offer")), (vec![json!([{"email": OTTO}])], 1, 1));
+    }
+}
+
 /// Someone outside put in the chat since the message was taken, whom the user wasn't told of: nobody is given
 /// anything, and all those outside are said, the new one first. Sent again, it goes to them. A guest is one too;
 /// a colleague isn't.

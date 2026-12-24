@@ -27,7 +27,7 @@ fn working_offline_asks_nothing_and_the_copy_still_answers() {
     r.post(CHAT, "u-ana", NOW + MINUTE, "Are you there?");
     r.w.job(Job::Open { chat: Some(CHAT.into()) });
     assert!(!r.messages(CHAT, from).is_empty(), "the chat opened is answered from the copy");
-    r.w.job(Job::Picture { picture: Picture::Outside { url: "https://images.contoso.example/a.gif".into() } });
+    r.w.job(Job::Picture { picture: Picture::Outside { url: "https://images.contoso.example/a.gif".into() }, chat: None });
     r.turns(Duration::from_secs(70));
     std::thread::sleep(Duration::from_millis(200));
     assert_eq!(r.all_hits(), asked, "nothing asked of Teams");

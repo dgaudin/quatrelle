@@ -330,7 +330,11 @@ fn a_picture_dropped_unseen_can_be_asked_again() {
     assert_eq!(s.teams.pictures.len(), 64);
     teams_jobs(&mut s);
     s.run("teams.picture", &json!({"kind": "photo", "user": "u-0"})).unwrap();
-    assert_eq!(teams_jobs(&mut s), [teams::Job::Picture { picture: Picture::Photo { user: "u-0".into() } }], "dropped before the window took it");
+    assert_eq!(
+        teams_jobs(&mut s),
+        [teams::Job::Picture { picture: Picture::Photo { user: "u-0".into() }, chat: None }],
+        "dropped before the window took it"
+    );
     s.run("teams.picture", &json!({"kind": "photo", "user": "u-69"})).unwrap();
     assert!(teams_jobs(&mut s).is_empty(), "still waiting for the window");
 }
@@ -431,7 +435,7 @@ fn pictures_are_asked_once_and_outside_ones_only_over_https() {
     s.run("teams.picture", &json!({"kind": "photo", "user": "u-2"})).unwrap();
     assert_eq!(
         teams_jobs(&mut s),
-        [teams::Job::Picture { picture: Picture::Photo { user: "u-2".into() } }],
+        [teams::Job::Picture { picture: Picture::Photo { user: "u-2".into() }, chat: None }],
         "a missing photo isn't asked every frame"
     );
     let hosted = json!({"kind": "hosted", "chat": "19:chat1@thread.v2", "message": "m1", "hosted": "h1"});
@@ -753,7 +757,7 @@ fn another_account_signed_in_keeps_nothing_of_the_last_ones_chats() {
     s.run("teams.visible", &json!({"users": ["u-1"]})).unwrap();
     assert_eq!(
         teams_jobs(&mut s),
-        [teams::Job::Picture { picture: Picture::Photo { user: "u-1".into() } }, teams::Job::Visible { users: vec!["u-1".into()] }],
+        [teams::Job::Picture { picture: Picture::Photo { user: "u-1".into() }, chat: None }, teams::Job::Visible { users: vec!["u-1".into()] }],
         "asked again for the new account"
     );
     // The same user id in another organisation is another account too.

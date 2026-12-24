@@ -101,8 +101,9 @@ pub(super) type Taken = (Vec<PartRecord>, Vec<Vec<u8>>, Vec<String>);
 /// file or is empty ([`Unsent::FileGone`]), a file past [`FILE_MAX`] ([`Unsent::FileTooBig`]), a
 /// picture that isn't a PNG or a JPEG of at most [`PICTURE_INLINE_MAX`] or a path that can't be
 /// one ([`Unsent::Refused`]), a file for a chat it can't be shared in ([`Unsent::NotShared`],
-/// [`Unsent::MembersUnknown`]).
-pub(super) fn taken(w: &Worker, chat: &str, parts: Vec<Part>) -> Result<Taken, Unsent> {
+/// [`Unsent::MembersUnknown`]). `theirs`: the message doesn't go to a stranger's chat, and whom its files are for is
+/// asked when it does; nobody was told of whoever isn't known now.
+pub(super) fn taken(w: &Worker, chat: &str, parts: Vec<Part>, theirs: bool) -> Result<Taken, Unsent> {
     if parts.len() > PARTS_MAX {
         return Err(Unsent::Refused);
     }
@@ -118,7 +119,10 @@ pub(super) fn taken(w: &Worker, chat: &str, parts: Vec<Part>) -> Result<Taken, U
         }
     }
     let files = records.iter().any(|p| matches!(p, PartRecord::File { .. }));
-    let outside = if files { share::shareable(w, chat)? } else { Vec::new() };
+    let outside = match if files { share::shareable(w, chat) } else { Ok(Vec::new()) } {
+        Err(_) if theirs => Vec::new(),
+        named => named?,
+    };
     Ok((records, pictures, outside))
 }
 

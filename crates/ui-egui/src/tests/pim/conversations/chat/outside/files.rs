@@ -215,6 +215,28 @@ fn others_outside_than_was_said_are_named_before_a_retry() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Kept back because whoever is there isn't accepted yet: said so, its files with it, and nothing to send it again
+/// by until they are; then Retry sends it, and it is no longer said that they aren't.
+#[test]
+fn a_message_kept_from_a_stranger_waits_for_them_to_be_accepted() {
+    const WHY: &str = "You haven't accepted this person yet";
+    let (mut a, dir) = client_app("teams-outside-not-accepted", vec![]);
+    let ctx = egui::Context::default();
+    let row = |stranger: bool| ChatRow { external: true, stranger, ..group_row() };
+    a.session.teams_apply(teams::Event::Chats { rows: vec![row(true)] });
+    let texts = shown(&ctx, &mut a, vec![unsent(7, Unsent::NotAccepted, &[], None)]);
+    for w in ["Not sent", WHY, "offer.pdf", "Delete", "Accept"] {
+        assert!(has_text(&texts, w), "{w}: {texts:?}");
+    }
+    assert!(!has_text(&texts, "Retry") && !has_text(&texts, "Attach the files again to send it"), "{texts:?}");
+    a.session.teams_apply(teams::Event::Chats { rows: vec![row(false)] });
+    settled_at(&ctx, &mut a, SIZE);
+    let texts = alone(&ctx, &mut a);
+    assert!(has_text(&texts, "Not sent") && has_text(&texts, "offer.pdf") && !has_text(&texts, WHY), "{texts:?}");
+    assert_eq!(asked(&click_pane(&ctx, &mut a, at(&texts, "Retry"), SIZE), "teams.retry"), [json!({"seq": 7})]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// In the box of a new conversation, by the people picked: a client by their address, a guest too.
 #[test]
 fn a_new_conversations_box_says_whom_its_files_go_to() {

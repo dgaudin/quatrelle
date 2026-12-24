@@ -160,6 +160,7 @@ fn why(service: Service, clock: &Clock, reason: Unsent) -> Cow<'static, str> {
         Unsent::NotShared | Unsent::OutsideNotShared => tl!("OneDrive didn't share the file with everyone in this conversation"),
         Unsent::OutsideChanged => tl!("Someone outside your organization joined before the file was shared"),
         Unsent::MembersUnknown => tl!("Teams doesn't say who is in this conversation: the file can't be shared here"),
+        Unsent::NotAccepted => tl!("You haven't accepted this person yet"),
         Unsent::ThreadGone => tl!("This thread is no longer there"),
         Unsent::NotKept => tl!("It couldn't be kept on this computer"),
         Unsent::Interrupted => tl!("Quatrelle closed before it went"),
@@ -229,12 +230,22 @@ fn state(p: &Pane, ui: &mut Ui, o: &Outgoing, acts: &mut Vec<Action>) {
     match &o.state {
         OutState::NotSent { reason, code } => {
             let headline = if view.service == Service::Webex && *reason == Unsent::Unconfirmed { "" } else { tl!("Not sent") };
-            let why = outside::refused(o).map_or_else(|| why(view.service, &p.s.clock, *reason), Cow::Owned);
+            let why = match outside::refused(o) {
+                Some(refused) => Cow::Owned(refused),
+                None if accepted_since(p, *reason) => Cow::Borrowed(""),
+                None => why(view.service, &p.s.clock, *reason),
+            };
             not_made(ui, p, o, (headline, &why, code.as_deref()), tl!("Delete"), acts)
         }
         OutState::Uploading => going(ui, t, view, o, &uploading(&o.parts), tl!("Cancel"), acts),
         OutState::Waiting | OutState::Sending => going(ui, t, view, o, tl!("Sending…"), tl!("Delete"), acts),
     }
+}
+
+/// Whether it was kept back because whoever is there wasn't accepted, and they are by now: that is no reason any
+/// more, and Retry is all there is to say.
+fn accepted_since(p: &Pane, reason: Unsent) -> bool {
+    reason == Unsent::NotAccepted && !p.stranger
 }
 
 /// Under an edit or a deletion going out (`o`): "Editing…" or "Deleting…", and Cancel while the
@@ -246,7 +257,8 @@ pub(super) fn change_state(p: &Pane, ui: &mut Ui, o: &Outgoing, acts: &mut Vec<A
         return;
     };
     let headline = if edit { tl!("Not edited") } else { tl!("Not deleted") };
-    not_made(ui, p, o, (headline, &change_why(p.view.service, &p.s.clock, *reason), code.as_deref()), tl!("Cancel"), acts);
+    let why = if accepted_since(p, *reason) { Cow::Borrowed("") } else { change_why(p.view.service, &p.s.clock, *reason) };
+    not_made(ui, p, o, (headline, &why, code.as_deref()), tl!("Cancel"), acts);
 }
 
 /// `said` ("Sending…"), and `let_go` (Delete, Cancel) while the outbox holds it waiting its turn
@@ -265,7 +277,8 @@ fn going(ui: &mut Ui, t: &Tokens, view: &ChatView, o: &Outgoing, said: &str, let
 /// What wasn't made: its headline ("Not sent") in the danger colour (none: why is said in it), why with
 /// Teams' code after it, then `let_go` (Delete, Cancel) and Retry, and Copy for the words of a message where the service
 /// has it (`Abilities::copy_unsent`). A message the outbox refused with its files (numbered 0) isn't
-/// sent again as it is: it says to attach them again, and has no Retry. One whose file couldn't be given
+/// sent again as it is: it says to attach them again, and has no Retry; nor has one in a stranger's chat, until
+/// they are accepted. One whose file couldn't be given
 /// to someone outside has its other ways beside them ([`outside::ways`]).
 fn not_made(ui: &mut Ui, p: &Pane, o: &Outgoing, (headline, why, code): (&str, &str, Option<&str>), let_go: &str, acts: &mut Vec<Action>) {
     let (t, view) = (&p.t, &p.view);
@@ -280,7 +293,9 @@ fn not_made(ui: &mut Ui, p: &Pane, o: &Outgoing, (headline, why, code): (&str, &
         ui.add(egui::Label::new(RichText::new(why).size(11.5).color(t.dim)).wrap());
     } else {
         ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-            ui.label(RichText::new(why).size(11.5).color(if headline.is_empty() { t.danger } else { t.dim }));
+            if !why.is_empty() {
+                ui.label(RichText::new(why).size(11.5).color(if headline.is_empty() { t.danger } else { t.dim }));
+            }
             if !headline.is_empty() {
                 ui.label(RichText::new(headline).size(11.5).strong().color(t.danger));
             }
@@ -303,7 +318,8 @@ fn not_made(ui: &mut Ui, p: &Pane, o: &Outgoing, (headline, why, code): (&str, &
         if ui.button(let_go).clicked() {
             acts.extend(view.service.act("discard", which.clone()));
         }
-        if !attach_again && ui.button(tl!("Retry")).clicked() {
+        // Not to a stranger: the barrier says what is to be done first.
+        if !attach_again && !p.stranger && ui.button(tl!("Retry")).clicked() {
             acts.extend(view.service.act("retry", which.clone()));
         }
         ways.buttons(ui, &which, acts);

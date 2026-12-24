@@ -273,7 +273,7 @@ fn meeting_jobs_and_events_round_trip_through_json() {
 #[test]
 fn jobs_and_events_round_trip_through_json() {
     let j = Job::Teams {
-        job: teams::Job::Picture { picture: Picture::Hosted { chat: "19:a@thread.v2".into(), message: "1".into(), hosted: "h".into() } },
+        job: teams::Job::Picture { picture: Picture::Hosted { chat: "19:a@thread.v2".into(), message: "1".into(), hosted: "h".into() }, chat: None },
     };
     assert_eq!(serde_json::from_str::<Job>(&serde_json::to_string(&j).unwrap()).unwrap(), j);
     let e = Event::Teams { event: teams::Event::Status { status: Status::Copying { done: 3, of: 9 } } };
@@ -352,8 +352,8 @@ fn every_payload_round_trips_through_json() {
         teams::Job::Page { chat: "19:a@thread.v2".into(), before: 5 },
         teams::Job::Visible { users: vec!["u2".into()] },
         teams::Job::Search { query: "plan".into() },
-        teams::Job::Picture { picture: Picture::Photo { user: "u2".into() } },
-        teams::Job::Picture { picture: Picture::Outside { url: "https://contoso.example/a.png".into() } },
+        teams::Job::Picture { picture: Picture::Photo { user: "u2".into() }, chat: None },
+        teams::Job::Picture { picture: Picture::Outside { url: "https://contoso.example/a.png".into() }, chat: None },
         teams::Job::DeleteSetAside { path: "/data/Teams-0123abcd.quatrelle.old".into() },
     ];
     for job in jobs {

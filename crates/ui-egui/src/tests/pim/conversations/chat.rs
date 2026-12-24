@@ -140,7 +140,7 @@ pub(super) fn texts_with(texts: &[(String, egui::Rect)], part: &str) -> Vec<egui
 }
 
 pub(super) fn picture_jobs(jobs: &Shared<Job>, f: impl Fn(&Picture) -> bool) -> usize {
-    jobs.borrow().iter().filter(|j| matches!(j, Job::Teams { job: teams::Job::Picture { picture } } if f(picture))).count()
+    jobs.borrow().iter().filter(|j| matches!(j, Job::Teams { job: teams::Job::Picture { picture, .. } } if f(picture))).count()
 }
 
 /// Every kind of content, light and dark: days, a sender's messages in a row under one name,

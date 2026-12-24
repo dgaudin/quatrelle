@@ -39,8 +39,13 @@ pub enum Job {
     Visible { users: Vec<String> },
     /// Look `query` up in the chats' names and the copy's messages.
     Search { query: String },
-    /// Read a picture; answered by [`Event::Picture`].
-    Picture { picture: Picture },
+    /// Read a picture; answered by [`Event::Picture`]. One from elsewhere ([`Picture::Outside`]) says the chat it
+    /// is asked for in, `chat`: nothing is fetched for a stranger's.
+    Picture {
+        picture: Picture,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        chat: Option<String>,
+    },
     /// Delete the copy [`Event::SetAside`] said was set aside at `path` (the user's choice); a
     /// path that isn't one the worker sets a copy aside under is refused.
     DeleteSetAside { path: String },
