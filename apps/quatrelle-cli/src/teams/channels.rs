@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! `teams check --channels`, its sign-in: what is said when Microsoft refuses it for one of the six
-//! channel permissions.
+//! channel permissions, and the renewal the check asks for once.
 //!
 //! The sign-in asks for the six together, and Microsoft's page refuses them all when one is missing
 //! from the app registration or waits for an administrator: often it only says so in the browser,
 //! and nothing comes back. So the refusal says which six they are, where an administrator adds them
 //! and consents, and that the conversations go on without.
 
-use quatrelle_net::{NetError, oauth};
+use quatrelle_net::oauth::{self, Provider};
+use quatrelle_net::{NetError, Result};
+use quatrelle_shield::Sealed;
 
 use super::{CONSENT_CODES, codes, sign_in_error};
 
@@ -58,8 +60,19 @@ pub(super) fn refused(e: &NetError) -> String {
     )
 }
 
+/// The permissions a renewal of the sign-in says it grants, asked for as Quatrelle renews it
+/// (`provider` asks for the same ones); `None` when the sign-in gave no refresh token.
+pub(super) fn renewal(provider: Provider, refresh: Option<Sealed>) -> Option<Box<dyn Fn() -> Result<String>>> {
+    let refresh = refresh?;
+    Some(Box::new(move || Ok(oauth::refresh(&provider, &oauth::unsealed(&refresh)?)?.granted)))
+}
+
 #[cfg(test)]
 mod tests {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    use super::super::channels_scope;
     use super::*;
 
     const SIX: [&str; 6] = [
@@ -125,5 +138,50 @@ mod tests {
         }
         assert!(BEFORE.contains("section 10") && BEFORE.contains("administrator"));
         assert_eq!(permissions(), SIX);
+    }
+
+    /// One answer of a sign-in service on this computer: its address, and the request it got.
+    fn service(status: &str, body: &str) -> (String, std::thread::JoinHandle<String>) {
+        let answer =
+            format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://{}/token", listener.local_addr().unwrap());
+        let got = std::thread::spawn(move || {
+            let (mut sock, _) = listener.accept().unwrap();
+            let mut got = Vec::new();
+            let mut buf = [0u8; 4096];
+            while !String::from_utf8_lossy(&got).split_once("\r\n\r\n").is_some_and(|(_, body)| body.contains("scope=")) {
+                match sock.read(&mut buf).unwrap() {
+                    0 => break,
+                    n => got.extend_from_slice(&buf[..n]),
+                }
+            }
+            sock.write_all(answer.as_bytes()).unwrap();
+            String::from_utf8_lossy(&got).into_owned()
+        });
+        (at, got)
+    }
+
+    #[test]
+    fn the_renewal_asks_for_the_six_again_and_says_what_is_granted() {
+        let provider = |token_url: String| {
+            let p = oauth::teams_provider("11111111-2222-3333-4444-555555555555", "contoso.example", false).unwrap();
+            Provider { scope: channels_scope(&p.scope), token_url, ..p }
+        };
+        let token = || Some(Sealed::new(b"the-refresh-token"));
+        let (at, got) = service("200 OK", r#"{"access_token":"a","expires_in":3600,"scope":"User.Read ChannelMessage.Read.All"}"#);
+        assert_eq!(renewal(provider(at), token()).unwrap()().unwrap(), "User.Read ChannelMessage.Read.All");
+        let got = got.join().unwrap();
+        assert!(got.contains("grant_type=refresh_token") && got.contains("the-refresh-token"), "{got}");
+        for p in SIX {
+            assert!(got.contains(p), "{p}: {got}");
+        }
+        // Refused: the check says it by its code.
+        let (at, got) = service("400 Bad Request", r#"{"error":"invalid_grant","error_description":"AADSTS65001: no consent."}"#);
+        let e = renewal(provider(at), token()).unwrap()().unwrap_err();
+        assert!(matches!(&e, NetError::Auth(m) if m.contains("AADSTS65001")), "{e}");
+        got.join().unwrap();
+        // Nothing to renew it with.
+        assert!(renewal(provider(String::new()), None).is_none());
     }
 }

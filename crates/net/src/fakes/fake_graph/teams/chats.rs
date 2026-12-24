@@ -428,7 +428,7 @@ pub(super) fn page(list: Vec<Value>, top: usize, q: &HashMap<String, String>, pa
 
 impl FakeTeams {
     /// How the listing of `route` pages.
-    fn paging(&self, route: &str) -> Paging {
+    pub(super) fn paging(&self, route: &str) -> Paging {
         match () {
             _ if self.loop_next == Some(route) => Paging::Second,
             _ if self.repeat_page == Some(route) => Paging::Same(self.hits.get(route).copied().unwrap_or(0)),

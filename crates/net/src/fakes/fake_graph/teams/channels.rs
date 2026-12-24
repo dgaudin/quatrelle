@@ -5,9 +5,10 @@
 //! one said as such only to a request that prefers unknown enum members, as Graph does), a
 //! channel's root messages (by the thread's last change, the newest first; `$top` from 1 to 50,
 //! `$expand=replies` with the replies cut past [`ChannelRules::expand_cap`]), a thread's replies,
-//! a channel's members, and the old `…/messages/delta` (its status the test's). Nothing here
-//! writes: a write to a channel is a Teams path no route answers (`unknown`, 404), counted with
-//! the rest in `hits` and, by its method, in `methods`.
+//! a channel's members, its folder (`filesFolder`) and what a folder holds, and the old
+//! `…/messages/delta` (its status the test's). Nothing here writes: a write to a channel is a
+//! Teams path no route answers (`unknown`, 404), counted with the rest in `hits` and, by its
+//! method, in `methods`.
 
 use super::chats::{Paging, page, top};
 use super::*;
@@ -51,6 +52,8 @@ pub(crate) struct FakeChannel {
     pub(crate) forbid_messages: bool,
     /// Its members are refused with 403.
     pub(crate) forbid_members: bool,
+    /// It has no folder yet (404), as until someone opens its files.
+    pub(crate) no_folder: bool,
 }
 
 impl FakeChannel {
@@ -107,8 +110,16 @@ impl FakeMember {
 pub(crate) struct ChannelRules {
     /// A reply moves its root's `lastModifiedDateTime` (else the root keeps its own).
     pub(crate) root_moves: bool,
-    /// Replies expanded per root at most; past it the root carries `replies@odata.nextLink`.
+    /// The threads are listed by their newest change (else by their root's making: a reply doesn't
+    /// bring its thread up).
+    pub(crate) by_activity: bool,
+    /// Replies expanded per root at most; past it the root carries `replies@odata.nextLink`, to
+    /// the others.
     pub(crate) expand_cap: usize,
+    /// The replies a cut expansion keeps are the newest (else the oldest).
+    pub(crate) expand_newest: bool,
+    /// The link to a next page of root messages is refused with 400 (no longer valid).
+    pub(crate) refuse_next: bool,
     /// `/replies` lists the oldest first (else the newest first).
     pub(crate) replies_oldest_first: bool,
     /// The old `…/messages/delta`'s status (200: an empty page with a delta link).
@@ -116,6 +127,12 @@ pub(crate) struct ChannelRules {
     /// A channel's members, and the joined teams, given this many a page.
     pub(crate) members_page: usize,
     pub(crate) teams_page: usize,
+    /// The signed-in user isn't among the members listed.
+    pub(crate) members_without_me: bool,
+    /// The host of the channels' folders.
+    pub(crate) folder_host: &'static str,
+    /// What a folder holds is refused with 403.
+    pub(crate) forbid_folder_items: bool,
     /// The joined teams are refused with 403 (no `Team.ReadBasic.All`).
     pub(crate) forbid_teams: bool,
 }
@@ -124,11 +141,17 @@ impl Default for ChannelRules {
     fn default() -> Self {
         Self {
             root_moves: true,
+            by_activity: true,
             expand_cap: 1000,
+            expand_newest: true,
+            refuse_next: false,
             replies_oldest_first: false,
             delta_status: 400,
             members_page: 100,
             teams_page: 100,
+            members_without_me: false,
+            folder_host: "contoso.sharepoint.com",
+            forbid_folder_items: false,
             forbid_teams: false,
         }
     }
@@ -209,6 +232,18 @@ impl FakeTeams {
         list
     }
 
+    /// The replies an expansion of `cap` at most keeps, in the order `/replies` lists them.
+    fn expanded<'a>(&self, th: &'a FakeThread, cap: usize) -> Vec<&'a FakeMessage> {
+        let mut list = self.replies_listed(th);
+        let kept_first = self.channel_rules.expand_newest != self.channel_rules.replies_oldest_first;
+        if kept_first {
+            list.truncate(cap);
+            list
+        } else {
+            list.split_off(list.len().saturating_sub(cap))
+        }
+    }
+
     /// The routes about teams and channels; `None` for the others.
     pub(super) fn channel_route(&self, name: &str, p: &[&str], q: &HashMap<String, String>, path: &str, query: &str, base: &str) -> Option<Reply> {
         let not_found = || Reply::error(404, "NotFound", "Not found.");
@@ -221,12 +256,30 @@ impl FakeTeams {
                 Some(t) if t.forbid_channels => Reply::error(403, "Forbidden", "Reading this team's channels is not allowed."),
                 Some(t) => Reply::json(200, &json!({ "value": t.channels.iter().map(|c| self.channel_json(t, c)).collect::<Vec<_>>() })),
             },
-            "channelMessages" | "channelReplies" | "channelDelta" | "channelMembers" => {
+            "folderItems" if rules.forbid_folder_items => Reply::error(403, "accessDenied", "Reading this folder is not allowed."),
+            "folderItems" => {
+                let files = (0..3).map(|i| json!({"id": format!("ITEM{i}"), "name": format!("plan {i}.docx"), "size": 9, "file": {}})).collect();
+                match top(q, 200) {
+                    Err(e) => e,
+                    Ok(n) => page(files, n, q, path, query, base, Paging::Plain),
+                }
+            }
+            "channelMessages" | "channelReplies" | "channelDelta" | "channelMembers" | "channelFolder" => {
                 let Some((t, c)) = self.channel_at(p) else { return Some(not_found()) };
                 match name {
                     "channelMembers" if c.forbid_members => Reply::error(403, "Forbidden", "Reading this channel's members is not allowed."),
+                    "channelFolder" if c.no_folder => not_found(),
+                    "channelFolder" => Reply::json(
+                        200,
+                        &json!({
+                            "id": "FOLDER1", "name": c.name, "folder": {"childCount": 3},
+                            "webUrl": format!("https://{}/sites/{}/Shared%20Documents/{}", rules.folder_host, t.id, crate::http::pct(&c.name)),
+                            "parentReference": {"driveId": "b!drive-1", "driveType": "documentLibrary"},
+                        }),
+                    ),
                     "channelMembers" => {
-                        let members = c.members.iter().map(|m| self.member_json(t, c, m)).collect();
+                        let listed = c.members.iter().filter(|m| !rules.members_without_me || m.user.id != self.me.id);
+                        let members = listed.map(|m| self.member_json(t, c, m)).collect();
                         page(members, rules.members_page, q, path, query, base, Paging::Plain)
                     }
                     _ if c.forbid_messages => Reply::error(403, "Forbidden", "Reading this channel's messages is not allowed."),
@@ -242,7 +295,10 @@ impl FakeTeams {
                         Some(th) => match top(q, 20) {
                             Err(e) => e,
                             Ok(n) => {
-                                let replies = self.replies_listed(th).into_iter().map(|r| self.post_json(t, c, th, Some(r))).collect();
+                                // The rest of a cut expansion, or all of them.
+                                let kept = q.get("cut").and_then(|k| k.parse().ok()).map(|cap| self.expanded(th, cap));
+                                let rest = |r: &&FakeMessage| kept.as_ref().is_none_or(|k| k.iter().all(|x| x.id != r.id));
+                                let replies = self.replies_listed(th).into_iter().filter(rest).map(|r| self.post_json(t, c, th, Some(r))).collect();
                                 page(replies, n, q, path, query, base, Paging::Plain)
                             }
                         },
@@ -253,32 +309,37 @@ impl FakeTeams {
         })
     }
 
-    /// A channel's root messages, the thread changed last first, with their replies when asked.
+    /// A channel's root messages, the thread changed last first (or as
+    /// [`ChannelRules::by_activity`] says), with their replies when asked.
     fn roots(&self, t: &FakeTeam, c: &FakeChannel, q: &HashMap<String, String>, path: &str, query: &str, base: &str) -> Reply {
         let n = match top(q, 20) {
             Ok(n) => n,
             Err(e) => return e,
         };
+        if self.channel_rules.refuse_next && q.contains_key("$skiptoken") {
+            return Reply::error(400, "BadRequest", "The skip token is no longer valid.");
+        }
         let expand = q.get("$expand").is_some_and(|e| e.split(',').any(|x| x.trim() == "replies"));
         let mut threads: Vec<&FakeThread> = c.threads.iter().collect();
-        threads.sort_by_key(|th| std::cmp::Reverse(th.activity()));
+        let by_activity = self.channel_rules.by_activity;
+        threads.sort_by_key(|th| std::cmp::Reverse(if by_activity { th.activity() } else { ms_of(&th.root.created).unwrap_or_default() }));
         let cap = self.channel_rules.expand_cap;
         let roots = threads
             .into_iter()
             .map(|th| {
                 let mut v = self.post_json(t, c, th, None);
                 if expand {
-                    let replies: Vec<Value> = self.replies_listed(th).into_iter().take(cap).map(|r| self.post_json(t, c, th, Some(r))).collect();
+                    let replies: Vec<Value> = self.expanded(th, cap).into_iter().map(|r| self.post_json(t, c, th, Some(r))).collect();
                     v["replies"] = json!(replies);
                     if th.replies.len() > cap {
                         let rest = format!("/teams/{}/channels/{}/messages/{}/replies", t.id, crate::http::pct(&c.id), th.root.id);
-                        v["replies@odata.nextLink"] = json!(format!("{base}{rest}?$skiptoken={cap}"));
+                        v["replies@odata.nextLink"] = json!(format!("{base}{rest}?cut={cap}&$skiptoken=0"));
                     }
                 }
                 v
             })
             .collect();
-        page(roots, n, q, path, query, base, Paging::Plain)
+        page(roots, n, q, path, query, base, self.paging("channelMessages"))
     }
 
     fn member_json(&self, t: &FakeTeam, c: &FakeChannel, m: &FakeMember) -> Value {

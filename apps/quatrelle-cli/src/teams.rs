@@ -31,7 +31,7 @@ use serde_json::Value;
 
 use crate::checks::{errln, launch, outln};
 
-/// The sign-in with the channels' permissions, refused.
+/// The sign-in with the channels' permissions: refused, or renewed.
 mod channels;
 /// Someone of another organisation, a file or a chat of theirs.
 mod outside;
@@ -137,6 +137,7 @@ fn run_with(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<(),
         let check = ChannelCheck {
             tenant: tokens.tenant.clone().filter(|t| quatrelle_engine::model::valid_oauth_tenant(t)),
             granted: tokens.granted.clone(),
+            renew: channels::renewal(provider, tokens.refresh.clone()),
             sleep: std::thread::sleep,
         };
         let access = oauth::unsealed(&tokens.access).map_err(|e| e.to_string())?;
@@ -566,7 +567,9 @@ mod tests {
     fn check_channels_against_the_fake_says_numbers_only() {
         let fake = quatrelle_net::teams_sample();
         let granted = format!("{} {} {}", oauth::TEAMS_SCOPE, oauth::TEAMS_CHANNELS_SCOPE, oauth::TEAMS_CHANNELS_WRITE_SCOPE);
-        let check = ChannelCheck { tenant: Some("tenant-quixote".into()), granted, sleep: |_| {} };
+        let renewed = granted.clone();
+        let check =
+            ChannelCheck { tenant: Some("tenant-quixote".into()), granted, renew: Some(Box::new(move || Ok(renewed.clone()))), sleep: |_| {} };
         let mut lines = Vec::new();
         check_channels_with(&fake.base, fake.token, &check, &mut |l| lines.push(l.to_string())).unwrap();
         let has = |l: &str| lines.iter().any(|x| x == l);
@@ -575,6 +578,8 @@ mod tests {
         assert!(has("hosted images: channel form 1, channel reply form 0, reply as a message 0, chat form 0, other 0"), "{lines:#?}");
         assert!(has("mentions: person 1 (the user 1), channel 1, team 0, tag 0, other 0"), "{lines:#?}");
         assert!(lines.iter().any(|l| l.starts_with("channel members: read 2 of 2 (refused 0; why: -); organisation 4, guests 2,")), "{lines:#?}");
+        assert!(lines.iter().any(|l| l.starts_with("after a renewal, permissions granted: Team.ReadBasic.All yes,")), "{lines:#?}");
+        assert!(has("a channel's folder: yes (host: this organisation's SharePoint yes; its files listed: yes)"), "{lines:#?}");
         assert!(lines.last().is_some_and(|l| l.starts_with("in all: requests ")), "{lines:#?}");
         for l in &lines {
             for p in &fake.private {

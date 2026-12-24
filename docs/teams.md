@@ -1015,37 +1015,45 @@ and in the check without `--channels`, they go on without them.
 
 It reads, and at most: your teams (10 pages), the channels of 200 of them; for 20 channels taken
 in turn from your teams, a page of 50 threads with their replies and the channel's members (25
-pages); the same page without the replies for the channel whose page was the largest; the replies
-of 3 threads; and the status of one old route. About a hundred requests, a second apart within a
-channel: a few minutes. When Graph asks to wait (429), the check waits as long as Graph says, and
-stops asking if Graph goes on. Ctrl+C stops it at any moment: nothing was written, and the lines
+pages); the same page without the replies for the channel whose page was the largest; a second page
+for one channel; the rest of 3 threads whose replies were cut; the replies of 3 threads; the folder of
+one channel (3 tried) with one file's name, which isn't printed; the address of your OneDrive, to
+compare that folder's with; and the status of one old route. It also renews the sign-in once. About
+a hundred requests, a second apart within a channel: a few minutes. When Graph asks to wait (429),
+the check waits as long as Graph says, and stops asking if Graph goes on. Ctrl+C stops it at any moment: nothing was written, and the lines
 already printed stand. Like the rest of the check, it prints counts, Graph's names for kinds, yes
-or no and HTTP statuses with Graph's codes: never a team's, a channel's or a person's name, an id,
-a message's text or an address.
+or no and HTTP statuses with Graph's codes: never a team's, a channel's, a file's or a person's name,
+an id, a message's text, an address or a server's name.
 
 A typical run:
 
 ```text
 channels, permissions granted: Team.ReadBasic.All yes, Channel.ReadBasic.All yes, ChannelMessage.Read.All yes, ChannelMember.Read.All yes, ChannelMessage.Send yes, ChannelMessage.ReadWrite yes
-teams: 1 (archived 0)
-channels: 2 (standard 1, private 1, shared 0, other 0; of another organisation 0; layout post 2, chat 0, other 0, none 0; webUrl l/channel 2)
-channel messages read: 2 of 2 channels (refused 0; why: -)
-messages: roots 2, replies expanded 2, system 0, from apps 0; subject 1, importance high 0, urgent 0; webUrl l/message 4
-from.user: tenantId present 4, absent 0; the user's organisation 4, another 0; userIdentityType aadUser 4, other 0
-roots with replies: 1; whose lastModifiedDateTime is at or after their newest reply: 1
+after a renewal, permissions granted: Team.ReadBasic.All yes, Channel.ReadBasic.All yes, ChannelMessage.Read.All yes, ChannelMember.Read.All yes, ChannelMessage.Send yes, ChannelMessage.ReadWrite yes
+teams: 3 (archived 1)
+channels: 6 (standard 5, private 1, shared 0, other 0; of another organisation 0; layout post 5, chat 1, other 0, none 0; webUrl l/channel 6)
+channel messages read: 6 of 6 channels (refused 0; why: -)
+messages: roots 121, replies expanded 177, system 0, from apps 0; subject 27, importance high 0, urgent 0; webUrl l/message 298
+from.user: tenantId present 298, absent 0; the user's organisation 298, another 0; userIdentityType aadUser 298, other 0
+roots with replies: 90; whose lastModifiedDateTime is at or after their newest reply: 90
 the listing is in lastModifiedDateTime order: yes (out of order 0)
-a page with $expand=replies: largest 5 KiB, median 1 KiB; without: 3 KiB; replies expanded per root at most 2; roots whose replies were cut 0
-the replies route: newest first 1, oldest first 0, mixed 0 (threads read 1, refused 0)
-hosted images: channel form 1, channel reply form 0, reply as a message 0, chat form 0, other 0
-mentions: person 1 (the user 1), channel 1, team 0, tag 0, other 0
-channel members: read 2 of 2 (refused 0; why: -); organisation 4, guests 2, another organisation 0, other kinds 0; largest channel 3
+the listing follows the threads' newest message: yes (out of order 0 of 115), their newest change: yes (out of order 0 of 115); threads left out 0
+a page with $expand=replies: largest 117 KiB, median 28 KiB; without: 49 KiB; replies expanded per root at most 3; roots whose replies were cut 0
+cut replies: not tried (no thread whose replies were cut)
+a second page of messages: yes (threads 14, on the first page too 0, replies expanded 19)
+the replies route: newest first 3, oldest first 0, mixed 0 (threads read 3, refused 0)
+hosted images: channel form 16, channel reply form 0, reply as a message 0, chat form 0, other 0
+mentions: person 27 (the user 27), channel 13, team 0, tag 0, other 0
+channel members: read 6 of 6 (refused 0; why: -); organisation 80, guests 4, another organisation 0, other kinds 0; largest channel 24; you among them: standard 5 of 5, others 1 of 1
+a channel's folder: yes (host: this organisation's SharePoint yes; its files listed: yes)
 the old delta: 400 BadRequest
-in all: requests 10, throttled 0
+in all: requests 26, throttled 0
 ```
 
 | Line | Meaning |
 |---|---|
 | `channels, permissions granted: …` | Each of the six permissions, `yes` or `no`, as the sign-in says it granted them; `not said by the sign-in` when Microsoft listed none. |
+| `after a renewal, permissions granted: …` | The sign-in renewed once, as Quatrelle does every hour: whether Microsoft says the permissions again. The same six `yes`: a permission taken back later can be seen at the next renewal. `not said by the sign-in`, or `no` where the line above says `yes`: only Graph's refusals will say it. `no renewal (AADSTS…)`: Microsoft refused it. |
 | `teams: N (archived A)` | The teams you are a member of. `at least`: more than 10 pages. `teams: no (403 …)`: Graph refused them (`Team.ReadBasic.All`); nothing more is asked. |
 | `channels: N (standard …, private …, shared …, other …; of another organisation …; layout post …, chat …, other …, none …; webUrl l/channel …)` | The channels of your teams by kind (private and shared ones only where you are a member), made in another organisation, by layout (`post`: threads; `chat`: one running conversation; `none`: not said), and with Teams' own link to them. |
 | `channel lists: asked of N teams…, refused R (why: …)` | Only when some teams' channels weren't listed: refused (`unusable id`: an id Graph gave that can't be sent back), or past 200 teams. |
@@ -1054,11 +1062,15 @@ in all: requests 10, throttled 0
 | `from.user: …` | Of the messages people wrote: whether Graph says their organisation and whether it is yours, and their kind of identity. |
 | `roots with replies: N; whose lastModifiedDateTime is at or after their newest reply: M` | Whether a reply changes its thread's first message: `M` equals `N` if it does. |
 | `the listing is in lastModifiedDateTime order: yes (out of order 0)` | Whether Graph lists the threads by that time, the newest first. |
+| `the listing follows the threads' newest message: yes (out of order N of P), their newest change: yes (…); threads left out L` | The same order compared with each thread's newest message, its replies included: `P` pairs of threads that follow each other, `N` of them in the wrong order. First by when the messages were written, then by when they last changed (edited, reacted to). Two `yes`: a new reply brings its thread to the top, and Quatrelle can stop reading at the first page it knows. The first `no` and the second `yes`: an edit brings it up too; the first `yes` and the second `no`: an edit doesn't. Two `no`: a new reply can be far down the list. `left out`: threads whose replies were cut, whose newest isn't known. `not known`: no channel has two threads. |
 | `a page with $expand=replies: largest … KiB, median … KiB; without: … KiB; replies expanded per root at most …; roots whose replies were cut …` | How large a page of threads with their replies is, the largest page again without them, and how many replies come with a thread before Graph cuts them. |
+| `cut replies: the newest kept …, the oldest kept …, neither … (threads read …, refused …)` | For 3 threads whose replies Graph cut, which end it kept, by reading the others. `the oldest kept`: the newest replies of a long thread have to be asked for apart. `not tried`: none was cut (Graph gives up to a thousand). |
+| `a second page of messages: yes (threads …, on the first page too …, replies expanded …)` | The page after the first, for one channel: whether a channel's past can be read page after page. `on the first page too` is `0` if the pages follow on; `replies expanded` says the replies still come with the threads. `no (400 …)`: Graph refused its own link. `not tried`: no channel has more than 50 threads. |
 | `the replies route: newest first …, oldest first …, mixed … (threads read …, refused …)` | The order in which Graph lists the replies of 3 threads of 2 replies or more. `not tried`: there was no such thread. |
 | `hosted images: channel form …, channel reply form …, reply as a message …, chat form …, other …` | Pictures kept with the messages, by the form of their address. |
 | `mentions: person … (the user …), channel …, team …, tag …, other …` | Mentions by what they name: a person (you among them), the channel, the team, a tag. |
-| `channel members: read R of N (refused F; why: …); organisation …, guests …, another organisation …, other kinds …; largest channel …` | The members of the same channels, counted per channel: of your organisation, guests, of another organisation, of other kinds; and the largest channel (`at least`: more than 25 pages). |
+| `channel members: read R of N (refused F; why: …); organisation …, guests …, another organisation …, other kinds …; largest channel …; you among them: standard … of …, others … of …` | The members of the same channels, counted per channel: of your organisation, guests, of another organisation, of other kinds; and the largest channel (`at least`: more than 25 pages). `you among them`: of the lists read to their end, how many have you in them, for the standard channels and for the others. Fewer than all of the standard ones: Graph's lists leave people out, and nobody can be called external because they aren't in one. Among the others, a shared channel can leave you out when you are in it through your team. |
+| `a channel's folder: yes (host: this organisation's SharePoint …; its files listed: …)` | Whether Graph gives a standard channel's folder, whether it is on your organisation's SharePoint (its name is compared with your OneDrive's, and not printed; `not known`: you have no OneDrive), and whether it says what the folder holds. `channels refused before it`: the first ones asked had none (a folder is made when someone opens the channel's files). `no (channels asked 3; …)`: three channels refused. |
 | `the old delta: …` | Whether a route Graph no longer documents still answers, on the first channel read: its status only. Nothing is followed. |
 | `stopped early: …` | Only when Graph went on asking to wait: the lines above count what was read until then. |
 | `in all: requests R, throttled T` | Every request of the run, and the 429 answers among them. |

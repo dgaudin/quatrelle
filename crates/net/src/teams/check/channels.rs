@@ -7,11 +7,12 @@
 //! ([`MAX_TEAMS`] teams, a page each); for [`READ_CHANNELS`] channels taken in turn from the teams,
 //! a page of root messages with their replies, and its members ([`MEMBER_PAGES`] pages); a page
 //! without the replies for the channel whose page was the largest; the replies route for
-//! [`REPLY_THREADS`] threads of two replies or more; and, for the first channel read, the old
-//! `…/messages/delta` (its status only, nothing followed). About a hundred requests in all on a
-//! usual account, and a few minutes: two requests about one channel are [`PACE`] apart, and a
-//! 429 or a 503 is waited out as its `Retry-After` says ([`MAX_WAIT`] at most, [`ROUNDS`] tries);
-//! when Graph still asks to wait, the check asks nothing more and says so.
+//! [`REPLY_THREADS`] threads of two replies or more; for the first channel read, the old
+//! `…/messages/delta` (its status only, nothing followed); and at most nine requests for what the
+//! first pages leave unsaid (`more.rs`). About a hundred requests in all on a usual account, and a
+//! few minutes: two requests about one channel are [`PACE`] apart, and a 429 or a 503 is waited out
+//! as its `Retry-After` says ([`MAX_WAIT`] at most, [`ROUNDS`] tries); when Graph still asks to
+//! wait, the check asks nothing more and says so.
 //!
 //! It says only counts, Graph's names for kinds, yes or no, and HTTP statuses with Graph's error
 //! codes: never a team's, a channel's or a person's name, an id, a message's text or an address.
@@ -29,7 +30,11 @@ use serde_json::Value;
 use super::{ByName, Me, TeamsClient, id_of, ms_of, text_of, why};
 use crate::graph::backoff_secs;
 use crate::oauth::{TEAMS_CHANNELS_SCOPE, TEAMS_CHANNELS_WRITE_SCOPE};
+use crate::teams::Page;
 use crate::{NetError, Result};
+
+/// What the channels' first pages leave unsaid.
+mod more;
 
 /// Pages of the joined teams followed at most.
 const TEAM_PAGES: usize = 10;
@@ -61,6 +66,9 @@ pub struct ChannelCheck {
     pub tenant: Option<String>,
     /// The permissions the sign-in says it granted (`Tokens::granted`; empty: not said).
     pub granted: String,
+    /// The permissions said again by a renewal of the sign-in (`Tokens::granted`), asked for once;
+    /// `None`: the sign-in gave nothing to renew it with.
+    pub renew: Option<Box<dyn Fn() -> Result<String>>>,
     /// How to wait: `std::thread::sleep`, or something shorter in tests.
     pub sleep: fn(Duration),
 }
@@ -91,6 +99,8 @@ struct Run<'a> {
 struct Picked {
     team: String,
     channel: String,
+    /// A standard channel (Graph's `membershipType`).
+    standard: bool,
 }
 
 /// What reading the channels' messages gave.
@@ -101,6 +111,8 @@ struct Read {
     threads: Vec<(usize, String)>,
     /// The first channel read.
     first: Option<usize>,
+    /// What the pages leave to ask for.
+    leads: more::Leads,
 }
 
 impl Run<'_> {
@@ -108,17 +120,25 @@ impl Run<'_> {
         (self.say)(&line);
     }
 
+    /// Line 1, the six permissions as the sign-in says them, then the others. Settles, by a permission
+    /// refused: `ChannelMessage.Read.All`, no channel can be read (the design is amended);
+    /// `ChannelMember.Read.All`, "External" by the channel's summary; a write permission, the second
+    /// delivery cut.
     fn all(&mut self) -> Result<()> {
-        self.permissions();
+        self.say(format!("channels, permissions granted: {}", more::permissions_said(&self.opts.granted)));
+        self.renewal();
         if let Some(teams) = self.teams()? {
             let lists = self.channels(&teams);
             let picked = pick(&lists);
             let read = self.messages(&picked);
+            self.cut_replies(&picked, &read.leads);
+            self.second_page(&picked, &read.leads);
             self.replies_route(&picked, &read.threads);
             let (pictures, mentions) = (read.tally.pictures_line(), read.tally.mentions_line());
             self.say(pictures);
             self.say(mentions);
             self.members(&picked);
+            self.folder(&picked);
             self.delta(&picked, read.first);
         }
         if let Some(why) = self.stopped.clone() {
@@ -159,27 +179,6 @@ impl Run<'_> {
         }
     }
 
-    /// Line 1: the six permissions, granted or not, as the sign-in says. Settles: `ChannelMessage.Read.All`
-    /// refused, no channel can be read (the design is amended); `ChannelMember.Read.All` refused,
-    /// "External" by the channel's summary; a write permission refused, the second delivery cut.
-    fn permissions(&mut self) {
-        let granted: Vec<&str> = self.opts.granted.split_whitespace().collect();
-        if granted.is_empty() {
-            self.say("channels, permissions granted: not said by the sign-in".into());
-            return;
-        }
-        let said: Vec<String> = TEAMS_CHANNELS_SCOPE
-            .split(' ')
-            .chain(TEAMS_CHANNELS_WRITE_SCOPE.split(' '))
-            .map(|scope| {
-                let short = scope.rsplit('/').next().unwrap_or(scope);
-                let has = granted.iter().any(|g| g.eq_ignore_ascii_case(scope) || g.eq_ignore_ascii_case(short));
-                format!("{short} {}", yes(has))
-            })
-            .collect();
-        self.say(format!("channels, permissions granted: {}", said.join(", ")));
-    }
-
     /// Line 2: the teams the user joined, and how many are archived (their ids, for the channels).
     /// Settles: the cap on teams. `None` when Graph refuses them: nothing more is asked.
     fn teams(&mut self) -> Result<Option<Vec<String>>> {
@@ -217,8 +216,8 @@ impl Run<'_> {
     /// Line 3: the channels of each team (of the first [`MAX_TEAMS`]): by kind of membership, made in
     /// another organisation, by layout, and with Teams' own link. Settles: the cap on channels,
     /// whether shared channels and the chat layout are there, and the rule for a channel's link.
-    /// The teams and their channels' ids, in Graph's order.
-    fn channels(&mut self, teams: &[String]) -> Vec<(String, Vec<String>)> {
+    /// The teams and their channels, each its id and whether it is a standard one, in Graph's order.
+    fn channels(&mut self, teams: &[String]) -> Vec<(String, Vec<(String, bool)>)> {
         let mine = self.opts.tenant.clone();
         let mut lists = Vec::new();
         let (mut total, mut kinds, mut foreign, mut layouts, mut links) = (0usize, [0usize; 4], 0usize, [0usize; 4], 0usize);
@@ -260,7 +259,7 @@ impl Run<'_> {
                 }
                 foreign += usize::from(mine.as_deref().is_some_and(|m| text_of(ch, "tenantId").is_some_and(|t| !t.eq_ignore_ascii_case(m))));
                 links += usize::from(teams_link(ch.get("webUrl").and_then(Value::as_str), "l/channel/"));
-                ids.extend(id_of(ch));
+                ids.extend(id_of(ch).map(|id| (id, kind == 0)));
             }
             lists.push((team.clone(), ids));
         }
@@ -299,6 +298,7 @@ impl Run<'_> {
                     read.first.get_or_insert(i);
                     sizes.push((self.client.last_answer_bytes(), i));
                     read.tally.page(&page.items, &self.me.id, self.opts.tenant.as_deref());
+                    read.leads.page(i, &page);
                     for root in &page.items {
                         let replies = root.get("replies").and_then(Value::as_array).map_or(0, Vec::len);
                         let cut = root.get("replies@odata.nextLink").is_some_and(Value::is_string);
@@ -323,7 +323,7 @@ impl Run<'_> {
             said(&why_not, refused)
         ));
         let t = &read.tally;
-        let lines = [t.messages_line(), t.senders_line(self.opts.tenant.is_some()), t.moved_line(), t.order_line()];
+        let lines = [t.messages_line(), t.senders_line(self.opts.tenant.is_some()), t.moved_line(), t.order_line(), t.follows.line()];
         for line in lines {
             self.say(line);
         }
@@ -398,26 +398,31 @@ impl Run<'_> {
     }
 
     /// Line 13: each channel's members: of the organisation, guests, of another organisation, of other
-    /// kinds (counted per channel), and the largest channel. Settles: "External" by the members,
-    /// and the cap on a channel's members.
+    /// kinds (counted per channel), and the largest channel; and in how many of the lists read to
+    /// their end the user is, for the standard channels and the others (a shared one can leave out
+    /// who comes to it by their team). Settles: "External" by the members, whether a list without
+    /// the user is one that hides someone, and the cap on a channel's members.
     fn members(&mut self, picked: &[Picked]) {
         let mine = self.opts.tenant.clone();
         let (mut read, mut refused, mut not_asked) = (0usize, 0usize, 0usize);
         let mut why_not = ByName::default();
         let [mut org, mut guests, mut foreign, mut other] = [0usize; 4];
         let (mut largest, mut largest_capped) = (0usize, false);
+        // The lists read to their end, and those of them the user is in: standard channels, others.
+        let (mut whole, mut with_me) = ([0usize; 2], [0usize; 2]);
         for (i, p) in picked.iter().enumerate() {
             if self.stopped.is_some() {
                 not_asked += 1;
                 continue;
             }
-            let (mut next, mut count, mut capped): (Option<String>, usize, bool) = (None, 0, true);
+            let (mut next, mut count, mut capped, mut me): (Option<String>, usize, bool, bool) = (None, 0, true, false);
             let mut failed = None;
             for page_no in 0..MEMBER_PAGES {
                 match self.ask(Some(i), |c| c.channel_members(&p.team, &p.channel, next.as_deref())) {
                     Ok(page) => {
                         for m in &page.items {
                             count += 1;
+                            me |= text_of(m, "userId").is_some_and(|id| id.eq_ignore_ascii_case(&self.me.id));
                             let kind = m.get("@odata.type").and_then(Value::as_str);
                             let guest = m.get("roles").and_then(Value::as_array).is_some_and(|r| r.iter().any(|x| x.as_str() == Some("guest")));
                             let elsewhere = mine.as_deref().is_some_and(|t| text_of(m, "tenantId").is_some_and(|x| !x.eq_ignore_ascii_case(t)));
@@ -449,6 +454,12 @@ impl Run<'_> {
                 }
                 None => {
                     read += 1;
+                    let k = usize::from(!p.standard);
+                    for (counts, more) in [(&mut whole, !capped), (&mut with_me, me && !capped)] {
+                        if let Some(n) = counts.get_mut(k) {
+                            *n += usize::from(more);
+                        }
+                    }
                     if count > largest || (count == largest && capped) {
                         (largest, largest_capped) = (count, capped);
                     }
@@ -458,9 +469,11 @@ impl Run<'_> {
         let not_asked = if not_asked > 0 { format!("; not asked {not_asked}") } else { String::new() };
         let foreign = if mine.is_some() { foreign.to_string() } else { "not known".into() };
         let least = if largest_capped { "at least " } else { "" };
+        let ([standard, others], [standard_whole, others_whole]) = (with_me, whole);
         self.say(format!(
             "channel members: read {read} of {} (refused {refused}; why: {}{not_asked}); organisation {org}, guests {guests}, \
-             another organisation {foreign}, other kinds {other}; largest channel {least}{largest}",
+             another organisation {foreign}, other kinds {other}; largest channel {least}{largest}; \
+             you among them: standard {standard} of {standard_whole}, others {others} of {others_whole}",
             picked.len(),
             said(&why_not, refused)
         ));
@@ -483,7 +496,7 @@ impl Run<'_> {
 
 /// The channels whose messages are read: [`READ_CHANNELS`] at most, taken in turn from the
 /// teams (the first of each, then the second of each…).
-fn pick(lists: &[(String, Vec<String>)]) -> Vec<Picked> {
+fn pick(lists: &[(String, Vec<(String, bool)>)]) -> Vec<Picked> {
     let mut out = Vec::new();
     let longest = lists.iter().map(|(_, c)| c.len()).max().unwrap_or(0);
     for i in 0..longest {
@@ -491,8 +504,8 @@ fn pick(lists: &[(String, Vec<String>)]) -> Vec<Picked> {
             if out.len() >= READ_CHANNELS {
                 return out;
             }
-            if let Some(c) = channels.get(i) {
-                out.push(Picked { team: team.clone(), channel: c.clone() });
+            if let Some((c, standard)) = channels.get(i) {
+                out.push(Picked { team: team.clone(), channel: c.clone(), standard: *standard });
             }
         }
     }
@@ -522,6 +535,8 @@ struct Tally {
     moved: usize,
     /// Two roots one after the other, the second changed later than the first.
     out_of_order: usize,
+    /// The same with each thread's newest message.
+    follows: more::Follows,
     most_expanded: usize,
     cut: usize,
     /// Pictures by the form of their address ([`picture_form`]).
@@ -538,6 +553,7 @@ struct Tally {
 impl Tally {
     /// A page of root messages, each with its expanded replies.
     fn page(&mut self, roots: &[Value], me: &str, tenant: Option<&str>) {
+        self.follows.page(roots);
         let mut before: Option<i64> = None;
         for root in roots {
             self.roots += 1;

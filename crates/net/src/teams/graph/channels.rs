@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Teams' teams and channels through Graph (v1.0), read only: the teams the user joined, a
 //! team's channels, a channel's root messages (with their replies or without), a thread's
-//! replies, a channel's members, and whether the old channel delta answers.
+//! replies, a channel's members, its folder and what a folder holds, and whether the old channel
+//! delta answers.
 //!
 //! Every id goes into the address as one segment of it ([`own_segment`]), else it is refused
 //! before any request; a next page is followed only on the client's own address
@@ -16,7 +17,7 @@ const MAX_TOP: u32 = 50;
 
 /// Refused before any request unless every id can be one segment of the address.
 fn ids_ok(ids: &[&str]) -> Result<()> {
-    if ids.iter().all(|id| own_segment(id)) { Ok(()) } else { Err(NetError::Refused("not a team's, a channel's or a message's id".into())) }
+    if ids.iter().all(|id| own_segment(id)) { Ok(()) } else { Err(NetError::Refused("not a team's, a channel's, a message's or a file's id".into())) }
 }
 
 impl TeamsClient {
@@ -72,6 +73,26 @@ impl TeamsClient {
         let url = match next {
             Some(n) => self.own(n)?,
             None => self.at(&format!("/teams/{}/channels/{}/members", seg(team), seg(channel))),
+        };
+        page(self.json("GET", &url, None, false)?)
+    }
+
+    /// The folder of a channel's files in its team's SharePoint, as Graph gives it (a `driveItem`).
+    pub fn channel_folder(&self, team: &str, channel: &str) -> Result<Value> {
+        ids_ok(&[team, channel])?;
+        self.json("GET", &self.at(&format!("/teams/{}/channels/{}/filesFolder", seg(team), seg(channel))), None, false)
+    }
+
+    /// A page of what a folder (the item `item` of the drive `drive`) holds, `top` of them (1 to
+    /// 50): names, sizes, times, and which are folders.
+    pub fn folder_items(&self, drive: &str, item: &str, top: u32, next: Option<&str>) -> Result<Page> {
+        ids_ok(&[drive, item])?;
+        let url = match next {
+            Some(n) => self.own(n)?,
+            None => {
+                let top = top.clamp(1, MAX_TOP);
+                self.at(&format!("/drives/{}/items/{}/children?$top={top}&$select=id,name,size,folder,lastModifiedDateTime", seg(drive), seg(item)))
+            }
         };
         page(self.json("GET", &url, None, false)?)
     }

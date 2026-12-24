@@ -16,7 +16,7 @@
 //! `item`, `deleteItem`, `invite`, `users`, `createChat`, `createMeeting`, `updateMeeting`,
 //! `deleteMeeting`, `readMeeting`, `findMeeting` (by its link: `meetings.rs`), `chat`, `createLink`,
 //! `itemByName`, `sharedItem` (`outside.rs`), the teams and channels read (`channels.rs`): `joinedTeams`, `channels`,
-//! `channelMessages`, `channelReplies`, `channelMembers`, `channelDelta`; and `unknown` for a
+//! `channelMessages`, `channelReplies`, `channelMembers`, `channelFolder`, `folderItems`, `channelDelta`; and `unknown` for a
 //! Teams path no route answers (404). Each is counted by its method too, in
 //! [`FakeTeams::methods`].
 
@@ -400,6 +400,8 @@ fn route_name(method: &str, p: &[&str]) -> Option<&'static str> {
         ("GET", ["teams", _, "channels", _, "messages", "delta"]) => "channelDelta",
         ("GET", ["teams", _, "channels", _, "messages", _, "replies"]) => "channelReplies",
         ("GET", ["teams", _, "channels", _, "members"]) => "channelMembers",
+        ("GET", ["teams", _, "channels", _, "filesFolder"]) => "channelFolder",
+        ("GET", ["drives", _, "items", _, "children"]) => "folderItems",
         ("GET", ["me", "chats"]) => "chats",
         ("GET", ["chats", _]) => "chat",
         ("GET", ["chats", _, "members"]) => "members",
@@ -451,6 +453,7 @@ fn route_name(method: &str, p: &[&str]) -> Option<&'static str> {
             | ["communications", ..]
             | ["users", _, "photo", ..]
             | ["me", "joinedTeams", ..]
+            | ["drives", ..]
             | ["teams", ..],
         ) => "unknown",
         _ => return None,
@@ -707,7 +710,7 @@ impl Data {
         if name == "createChat" {
             t.creations.push(input.clone());
         }
-        if matches!(name, "channelMessages" | "channelReplies" | "channelMembers" | "channelDelta") {
+        if matches!(name, "channelMessages" | "channelReplies" | "channelMembers" | "channelFolder" | "channelDelta") {
             t.channel_asks.push((name.to_string(), p.get(3).copied().unwrap_or_default().to_string()));
         }
         if matches!(name, "createMeeting" | "updateMeeting" | "deleteMeeting") {

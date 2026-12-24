@@ -145,7 +145,12 @@ pub fn teams_sample() -> TeamsSample {
         m.reactions = vec![("like".into(), ana.id.clone()), ("\u{1f600}".into(), bruno.id.clone())];
         m.attachments = vec![("reference".into(), SHARED.into())];
     }
-    let mut teams = FakeTeams { chats: vec![group, one], teams: vec![sample_team(&me, &ana, &bruno)], ..FakeTeams::new(me, "tenant-quixote") };
+    let mut teams = FakeTeams {
+        chats: vec![group, one],
+        teams: vec![sample_team(&me, &ana, &bruno)],
+        drive: Some("https://contoso-my.sharepoint.com/personal/quixote_contoso_example/Documents".into()),
+        ..FakeTeams::new(me, "tenant-quixote")
+    };
     teams.shares.insert(SHARED.into(), b"marmalade".to_vec());
     let mut data = Data::default();
     data.teams = Some(teams);

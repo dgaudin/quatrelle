@@ -14,6 +14,9 @@ use crate::fake_graph::{ChannelRules, FakeChannel, FakeMember, FakeTeam, FakeThr
 use crate::oauth::{TEAMS_CHANNELS_SCOPE, TEAMS_CHANNELS_WRITE_SCOPE, TEAMS_SCOPE};
 use crate::teams::{ChannelCheck, run_channel_check};
 
+/// What it learns besides each channel's first page.
+mod more;
+
 thread_local! {
     /// What the check waited, in this test's thread.
     static SLEPT: RefCell<Vec<Duration>> = const { RefCell::new(Vec::new()) };
@@ -33,7 +36,7 @@ fn granted_all() -> String {
 }
 
 fn opts() -> ChannelCheck {
-    ChannelCheck { tenant: Some(TENANT.into()), granted: granted_all(), sleep: record }
+    ChannelCheck { tenant: Some(TENANT.into()), granted: granted_all(), renew: Some(Box::new(|| Ok(granted_all()))), sleep: record }
 }
 
 /// The channel check run on a fresh client: its result and the lines it said.
@@ -123,39 +126,49 @@ fn two_teams() -> FakeTeams {
     shared.threads = vec![th5];
     let design = FakeTeam::new("t-1", "Design", vec![general, private]);
     let old = FakeTeam { archived: true, ..FakeTeam::new("t-2", "Old", vec![shared]) };
-    FakeTeams { teams: vec![design, old], ..teams_with(Vec::new()) }
+    let drive = Some("https://contoso-my.sharepoint.com/personal/morgan_contoso_example/Documents".into());
+    FakeTeams { teams: vec![design, old], drive, ..teams_with(Vec::new()) }
 }
 
 /// The routes that only read: everything else the check must never ask.
-const READS: [&str; 7] = ["me", "joinedTeams", "channels", "channelMessages", "channelReplies", "channelMembers", "channelDelta"];
+const READS: [&str; 10] =
+    ["me", "joinedTeams", "channels", "channelMessages", "channelReplies", "channelMembers", "channelFolder", "folderItems", "drive", "channelDelta"];
 
-/// Line by line, in the order they come: the permissions, the teams, the channels, the messages
-/// of each, what a reply does to its root, the order and the size of a page, the replies route,
-/// pictures, mentions, members and the old delta.
+/// How each line starts, in the order they come.
+const STARTS: [&str; 20] = [
+    "channels, permissions granted:",
+    "after a renewal, permissions granted:",
+    "teams:",
+    "channels:",
+    "channel messages read:",
+    "messages:",
+    "from.user:",
+    "roots with replies:",
+    "the listing is in lastModifiedDateTime order:",
+    "the listing follows the threads' newest message:",
+    "a page with $expand=replies:",
+    "cut replies:",
+    "a second page of messages:",
+    "the replies route:",
+    "hosted images:",
+    "mentions:",
+    "channel members:",
+    "a channel's folder:",
+    "the old delta:",
+    "in all:",
+];
+
+/// Line by line, in the order they come: the permissions, at the sign-in and after a renewal, the
+/// teams, the channels, the messages of each, what a reply does to its root, the order and the size
+/// of a page, a second one, the replies route, pictures, mentions, members, a folder and the old
+/// delta.
 #[test]
 fn a_granted_account_is_said_line_by_line() {
     let server = serve_teams(two_teams());
     let (r, lines) = channel_check(&server, &opts());
     r.unwrap();
-    let starts = [
-        "channels, permissions granted:",
-        "teams:",
-        "channels:",
-        "channel messages read:",
-        "messages:",
-        "from.user:",
-        "roots with replies:",
-        "the listing is in lastModifiedDateTime order:",
-        "a page with $expand=replies:",
-        "the replies route:",
-        "hosted images:",
-        "mentions:",
-        "channel members:",
-        "the old delta:",
-        "in all:",
-    ];
-    assert_eq!(lines.len(), starts.len(), "{lines:#?}");
-    for (l, s) in lines.iter().zip(starts) {
+    assert_eq!(lines.len(), STARTS.len(), "{lines:#?}");
+    for (l, s) in lines.iter().zip(STARTS) {
         assert!(l.starts_with(s), "{s:?} expected, {l:?} said: {lines:#?}");
     }
     for said in [
@@ -170,11 +183,12 @@ fn a_granted_account_is_said_line_by_line() {
         "the replies route: newest first 2, oldest first 0, mixed 0 (threads read 2, refused 0)",
         "hosted images: channel form 1, channel reply form 1, reply as a message 0, chat form 0, other 0",
         "mentions: person 1 (the user 1), channel 1, team 1, tag 1, other 0",
-        "channel members: read 3 of 3 (refused 0; why: -); organisation 5, guests 1, another organisation 1, other kinds 1; largest channel 4",
+        "channel members: read 3 of 3 (refused 0; why: -); organisation 5, guests 1, another organisation 1, other kinds 1; largest channel 4; you among them: standard 1 of 1, others 2 of 2",
         "the old delta: 400 BadRequest",
         // The user, the teams, two channel lists, three pages with replies and one without, two
-        // threads' replies, three channels' members and the delta.
-        "in all: requests 14, throttled 0",
+        // threads' replies, three channels' members, a folder, what it holds and the user's
+        // OneDrive's name, and the delta.
+        "in all: requests 17, throttled 0",
     ] {
         let start = said.split(':').next().unwrap();
         assert_eq!(line(&lines, &format!("{start}:")), said, "{lines:#?}");
@@ -228,7 +242,7 @@ fn refusals_are_said_by_their_status() {
     );
     assert_eq!(
         line(&lines, "channel members:"),
-        "channel members: read 2 of 3 (refused 1; why: 403 Forbidden 1); organisation 3, guests 1, another organisation 1, other kinds 1; largest channel 4"
+        "channel members: read 2 of 3 (refused 1; why: 403 Forbidden 1); organisation 3, guests 1, another organisation 1, other kinds 1; largest channel 4; you among them: standard 1 of 1, others 1 of 1"
     );
     // The delta is asked of the first channel read (taken in turn: the shared one).
     assert_eq!(line(&lines, "the old delta:"), "the old delta: 400 BadRequest");
@@ -240,9 +254,9 @@ fn refusals_are_said_by_their_status() {
     let server = serve_teams(t);
     let (r, lines) = channel_check(&server, &opts());
     r.unwrap();
-    assert_eq!(lines.len(), 3, "{lines:#?}");
-    assert_eq!(lines[1], "teams: no (403 Forbidden)");
-    assert_eq!(lines[2], "in all: requests 2, throttled 0");
+    assert_eq!(lines.len(), 4, "{lines:#?}");
+    assert_eq!(lines[2], "teams: no (403 Forbidden)");
+    assert_eq!(lines[3], "in all: requests 2, throttled 0");
 }
 
 #[test]
@@ -258,11 +272,15 @@ fn a_tenant_without_teams_says_so() {
         "from.user: tenantId present 0, absent 0; the user's organisation not known; userIdentityType aadUser 0, other 0",
         "roots with replies: 0; whose lastModifiedDateTime is at or after their newest reply: 0",
         "the listing is in lastModifiedDateTime order: yes (out of order 0)",
+        "the listing follows the threads' newest message: not known (no channel with two threads to compare); threads left out 0",
         "a page with $expand=replies: none read",
+        "cut replies: not tried (no thread whose replies were cut)",
+        "a second page of messages: not tried (no channel with more than a page)",
         "the replies route: not tried (no thread with 2 replies or more)",
         "hosted images: channel form 0, channel reply form 0, reply as a message 0, chat form 0, other 0",
         "mentions: person 0 (the user 0), channel 0, team 0, tag 0, other 0",
-        "channel members: read 0 of 0 (refused 0; why: -); organisation 0, guests 0, another organisation not known, other kinds 0; largest channel 0",
+        "channel members: read 0 of 0 (refused 0; why: -); organisation 0, guests 0, another organisation not known, other kinds 0; largest channel 0; you among them: standard 0 of 0, others 0 of 0",
+        "a channel's folder: not tried (no channel)",
         "the old delta: not tried (no channel read)",
         "in all: requests 2, throttled 0",
     ] {
@@ -282,7 +300,7 @@ fn a_429_is_waited_out_then_the_check_stops() {
     let (r, lines) = channel_check(&server, &opts());
     r.unwrap();
     assert_eq!(line(&lines, "channel messages read:"), "channel messages read: 3 of 3 channels (refused 0; why: -)");
-    assert_eq!(line(&lines, "in all:"), "in all: requests 15, throttled 1");
+    assert_eq!(line(&lines, "in all:"), "in all: requests 18, throttled 1");
     assert!(slept().contains(&Duration::from_secs(7)), "{:?}", slept());
     assert!(!lines.iter().any(|l| l.starts_with("stopped")), "{lines:#?}");
 
@@ -362,12 +380,18 @@ fn hostile_ids_are_refused_before_any_request() {
         assert!(refused(c.channel_messages(bad, CH1, 50, true, None)), "{bad:?}");
         assert!(refused(c.replies("t-1", CH1, bad, None)), "{bad:?}");
         assert!(refused(c.channel_members(bad, CH1, None)), "{bad:?}");
+        assert!(refused(c.folder_items(bad, "FOLDER1", 1, None)), "{bad:?}");
+        assert!(refused(c.folder_items("b!drive-1", bad, 1, None)), "{bad:?}");
+        assert!(matches!(c.channel_folder(bad, CH1), Err(NetError::Refused(_))), "{bad:?}");
+        assert!(matches!(c.channel_folder("t-1", bad), Err(NetError::Refused(_))), "{bad:?}");
         assert!(matches!(c.channel_delta_status("t-1", bad), Err(NetError::Refused(_))), "{bad:?}");
     }
     assert_eq!(teams_of(&server).hits, before, "nothing was asked");
     // A next page elsewhere than Graph's own address isn't followed.
     assert!(c.joined_teams(Some("https://elsewhere.example/v1.0/me/joinedTeams?$skiptoken=1")).is_err());
     assert!(c.channel_messages("t-1", CH1, 50, true, Some("https://elsewhere.example/v1.0/teams")).is_err());
+    assert!(c.replies("t-1", CH1, "1", Some("https://elsewhere.example/v1.0/teams")).is_err());
+    assert!(c.folder_items("b!drive-1", "FOLDER1", 1, Some("https://elsewhere.example/v1.0/drives")).is_err());
     assert_eq!(teams_of(&server).hits, before);
 }
 
@@ -379,7 +403,7 @@ fn the_check_writes_nothing() {
     r.unwrap();
     let t = teams_of(&server);
     assert_eq!(t.methods.keys().collect::<Vec<_>>(), ["GET"], "{:?}", t.methods);
-    assert_eq!(t.methods.get("GET"), Some(&14), "every request of the check, each a read");
+    assert_eq!(t.methods.get("GET"), Some(&17), "every request of the check, each a read");
     assert!(t.hits.keys().all(|k| READS.contains(&k.as_str())), "{:?}", t.hits);
     assert!(t.writes.is_empty() && t.posts.is_empty());
 }
@@ -406,11 +430,14 @@ fn the_check_keeps_to_its_bounds() {
     assert_eq!(read.len(), 21, "twenty, and the largest again without its replies");
     assert_eq!(t.channel_asks.iter().filter(|(r, c)| r == "channelMembers" && c == "19:t0c0@thread.tacv2").count(), 25);
     assert_eq!(t.channel_asks.iter().filter(|(r, _)| r == "channelReplies").count(), 3);
-    assert!(line(&lines, "channel members:").ends_with("largest channel at least 25"), "{lines:#?}");
-    // Every request about a channel already asked waited its second first.
+    assert!(
+        line(&lines, "channel members:").ends_with("largest channel at least 25; you among them: standard 19 of 19, others 0 of 0"),
+        "{lines:#?}"
+    );
+    // Every request about a channel already asked waited its second first, its folder's files too.
     let distinct: HashSet<&String> = t.channel_asks.iter().map(|(_, c)| c).collect();
     let paced = slept().iter().filter(|d| **d == Duration::from_secs(1)).count();
-    assert_eq!(paced, t.channel_asks.len() - distinct.len());
+    assert_eq!(paced, t.channel_asks.len() + 1 - distinct.len());
 
     // Teams: ten pages at most, then the channels of 200 teams at most.
     let teams: Vec<FakeTeam> = (0..205).map(|t| FakeTeam::new(&format!("t-{t}"), "T", Vec::new())).collect();
@@ -439,29 +466,76 @@ fn the_check_says_nothing_private() {
     let channel_id = "19:zq-nightingale@thread.tacv2";
     let mut root = post(0, Some(&other.id), &format!("<p>secret-banana {}</p>", picture(channel_id, 0, None)));
     root.mentions = vec![me_secret.id.clone(), other.id.clone()];
-    let mut th = FakeThread::new(root, vec![post(1, Some(&me_secret.id), "<p>secret-banana again</p>"); 2]);
+    let mut th = FakeThread::new(
+        root,
+        vec![post(1, Some(&me_secret.id), "<p>secret-banana again</p>"), post(2, Some(&other.id), "<p>secret-banana more</p>")],
+    );
     th.subject = Some("Project Nightingale".into());
     th.other_mentions = vec![json!({"tag": {"id": "zq-tag", "displayName": "Nightingale crew"}})];
     let members =
         vec![FakeMember::new(me_secret.clone()), FakeMember { tenant: Some(secret("tenant-other")), guest: true, ..FakeMember::new(other.clone()) }];
     let mut ch = FakeChannel::new(channel_id, "Nightingale secrets", members);
-    ch.threads = vec![th];
+    // Enough threads for a second page.
+    ch.threads = (1..60).map(|i| FakeThread::new(post(-i, Some(&other.id), "<p>secret-banana</p>"), Vec::new())).collect();
+    ch.threads.push(th);
     ch.link = Some(Some("https://teams.microsoft.com.evil.example/l/channel/zq-secret".into()));
     let team = FakeTeam { description: "secret-banana team".into(), ..FakeTeam::new(&secret("team"), "Nightingale", vec![ch]) };
     let t = FakeTeams {
         teams: vec![team],
-        channel_rules: ChannelRules { delta_status: 200, ..ChannelRules::default() },
+        channel_rules: ChannelRules { delta_status: 200, expand_cap: 1, folder_host: "zq-secret.sharepoint.com", ..ChannelRules::default() },
+        drive: Some("https://zq-secret-my.sharepoint.com/personal/zebulon_secret_example/Documents".into()),
         ..FakeTeams::new(me_secret, &secret("tenant"))
     };
+    let mut refusing = t.clone();
+    refusing.channel_rules.folder_host = "zq-evil.example";
+    refusing.channel_rules.refuse_next = true;
+    refusing.channel_rules.forbid_folder_items = true;
+    refusing.fail_next.insert("channelReplies".into(), 1);
     let server = serve_teams(t);
     let (r, mut lines) = channel_check(&server, &ChannelCheck { tenant: Some(secret("tenant")), ..opts() });
     r.unwrap();
-    let (r, more) = channel_check(&server, &ChannelCheck { tenant: None, granted: String::new(), ..opts() });
-    r.unwrap();
-    lines.extend(more);
-    assert!(lines.iter().any(|l| l.starts_with("mentions: person 2 (the user 1)")), "{lines:#?}");
+    // Everything was tried, and answered.
+    for said in [
+        "cut replies: the newest kept 1,",
+        "a second page of messages: yes (threads 10,",
+        "a channel's folder: yes (host: this organisation's SharePoint yes; its files listed: yes)",
+        "mentions: person 2 (the user 1)",
+    ] {
+        assert!(lines.iter().any(|l| l.starts_with(said)), "{said}: {lines:#?}");
+    }
+    let refused = || Err(NetError::Auth("Microsoft Teams: AADSTS65001: Zebulon Quixote (zq@secret.example) has not consented".into()));
+    let bare = || ChannelCheck { tenant: None, granted: String::new(), renew: Some(Box::new(refused)), ..opts() };
+    for server in [server, serve_teams(refusing)] {
+        let (r, more) = channel_check(&server, &bare());
+        r.unwrap();
+        lines.extend(more);
+    }
+    for said in [
+        "cut replies: the newest kept 0,",
+        "a second page of messages: no (400",
+        "a channel's folder: yes (host: this organisation's SharePoint no; ",
+    ] {
+        assert!(lines.iter().any(|l| l.starts_with(said)), "{said}: {lines:#?}");
+    }
     for l in &lines {
-        for p in ["zq", "Zebulon", "Quixote", "secret", "Nightingale", "Nightjar", "Philippa", "banana", "evil", "Project", "crew", "aW1n", "tacv2"] {
+        for p in [
+            "zq",
+            "Zebulon",
+            "Quixote",
+            "secret",
+            "Nightingale",
+            "Nightjar",
+            "Philippa",
+            "banana",
+            "evil",
+            "Project",
+            "crew",
+            "aW1n",
+            "tacv2",
+            "drive-1",
+            "FOLDER",
+            "plan",
+        ] {
             assert!(!l.contains(p), "{p:?} in {l:?}");
         }
         assert!(l.is_ascii() && !l.contains('@') && !l.contains("//") && !l.contains(&(T0 / 1000).to_string()), "{l:?}");
