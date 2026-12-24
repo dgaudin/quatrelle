@@ -485,7 +485,7 @@ proptest::proptest! {
         let all = runs(&t);
         proptest::prop_assert!(all.len() <= TEAMS_RUNS);
         for r in all {
-            proptest::prop_assert!(!r.text.is_empty() && !r.text.contains(char::is_control), "{:?}", r.text);
+            proptest::prop_assert!(!r.text.is_empty() && !r.text.contains(|c: char| c.is_control() && c != '\t'), "{:?}", r.text);
         }
         proptest::prop_assert!(t.blocks.first().is_none_or(|b| !b.runs.is_empty()) && t.blocks.last().is_none_or(|b| !b.runs.is_empty()));
         // Every character is kept but control characters.

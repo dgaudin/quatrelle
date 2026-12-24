@@ -132,9 +132,32 @@ fn looks_are_written_as_markdown() {
     assert_eq!(write("one two", &[0..7], &[4..7]), "**one *two***");
     assert_eq!(write("x(y)z", &[1..4], &[]), "x(**y**)z");
     // On two lines, each has its marks; the line is kept, and a blank one.
-    assert_eq!(write("ab\ncd\n\nef", &[0..5], &[]), "**ab**  \n**cd**\n\nef");
+    assert_eq!(write("ab\ncd\n\nef", &[0..5], &[]), "**ab**  \n**cd**  \n\u{a0}  \nef");
     // Where Markdown can't tell the marks apart, some go rather than show.
     assert_eq!(write("abc", &[1..3], &[0..1, 2..3]), "a**bc**");
+}
+
+/// Beside a look, the text keeps how it was laid out: its margins, its blank lines, its spaces. Read back it
+/// is plain spaces, that can be copied: only a tab isn't one any more.
+#[test]
+fn what_is_typed_keeps_its_layout() {
+    for (typed, read) in [
+        ("  two spaces\n\tand a tab", "  two spaces\n    and a tab"),
+        ("name:   3\nother: 12", "name:   3\nother: 12"),
+        ("a\tb \tc", "a    b     c"),
+        ("1. \u{3000}x", "1. \u{3000}x"),
+        ("\u{3000}# x", "\u{3000}# x"),
+        ("one\n\ntwo\n\n\n\nthree", "one\n\ntwo\n\n\n\nthree"),
+        ("    - item\n      goes on", "    - item\n      goes on"),
+        ("\n\nafter\n\n\n", "after"),
+    ] {
+        let out = beside_bold(typed);
+        let (got, want) = (back(&out, &[]).body.plain(), format!("{read}{}bold", if typed.ends_with('\n') { "\n\n\n " } else { " " }));
+        assert_eq!(got, want, "{}", out.words);
+    }
+    // Nothing of it in plain text, which goes as it is.
+    let words = "  a\tb\n\n\nc   d";
+    assert_eq!(sent(&Typed { text: words.to_string(), ..Typed::default() }), WebexOut { markdown: false, words: words.to_string() });
 }
 
 #[test]

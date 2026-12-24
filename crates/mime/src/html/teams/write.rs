@@ -22,7 +22,7 @@ pub struct TooLong {
 /// What the user typed in a chat's box (`text`, with the byte ranges of it in `bold` and in
 /// `italic`) as a message's text: a paragraph a line, its runs split where bold or italic starts
 /// or stops. A range off the text, or off a character's boundary, is ignored; control characters
-/// are left out but line breaks; blank lines at the start and at the end are left out, one between
+/// are left out but line breaks and tabs; blank lines at the start and at the end are left out, one between
 /// two others is kept as an empty paragraph.
 ///
 /// At most [`TEAMS_RUNS`] runs and empty paragraphs are kept. Past them the rest is left out, and
@@ -46,7 +46,7 @@ pub(super) fn compose(text: &str, bold: &[Range<usize>], italic: &[Range<usize>]
         let mark = marks.get(at).filter(|(r, _)| r.start <= i);
         let room = match c {
             '\n' => lines.end(),
-            _ if c.is_control() => true,
+            _ if c.is_control() && c != '\t' => true,
             _ => {
                 let (look, id) = mark.map_or((i, None), |(r, id)| (r.start, Some(*id)));
                 lines.put(c, bold.covers(look), italic.covers(look), id)

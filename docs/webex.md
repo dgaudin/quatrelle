@@ -282,7 +282,11 @@ open them. Nothing of it is unread or announced.
   organisation. Scrolling up asks Webex for older messages.
 - **Writing**: bold, italic, links, `@` for a member or for everyone in a group, emoji, several files (each
   a message of its own, the text with the last), up to 7,439 bytes of text. ↑ edits your last message.
-  Edit and Delete your own; Webex takes ten edits of a message.
+  Edit and Delete your own; Webex takes ten edits of a message. A message without any look goes exactly as you
+  typed it. One with bold, a link or a mention goes as Markdown, which would lose its margins, its blank
+  lines and its spaces in a row: spaces that don't break (U+00A0, four for a tab) stand for them, so it looks
+  as you typed it. Copied from Quatrelle, they are plain spaces; copied from the Webex application, they stay
+  what they are.
 - **New conversation** (Ctrl+N) looks someone up in your organisation's directory, or takes a whole
   address. The conversation is made with its first message.
 - **Files** are fetched when you click, never by themselves: opened, or saved where you choose, 100 MB at

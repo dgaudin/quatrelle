@@ -140,6 +140,13 @@ fn unmarked(run: Run) -> Vec<Run> {
     runs
 }
 
+/// A blank line is written with a space that doesn't break, or it would be lost: read, it is blank.
+fn blank_lines(run: &mut Run) {
+    while let Some(at) = run.text.find("\n \n") {
+        run.text.remove(at.saturating_add(1));
+    }
+}
+
 /// `text` with each mention one run on one line, linking nowhere, and the mentions that are in it.
 fn settled(mut text: ChatText, whose: Vec<String>) -> WebexText {
     let mut mentions: Vec<Mention> = Vec::new();
@@ -148,6 +155,7 @@ fn settled(mut text: ChatText, whose: Vec<String>) -> WebexText {
             block.runs.iter_mut().for_each(|r| r.mention = None);
             continue;
         }
+        block.runs.iter_mut().for_each(blank_lines);
         let mut runs: Vec<Run> = Vec::with_capacity(block.runs.len());
         for run in std::mem::take(&mut block.runs) {
             match runs.last_mut() {

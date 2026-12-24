@@ -8,6 +8,10 @@
 //! Markdown can't always mark a part of a word (`a**(b)**c`). The marks are moved past the punctuation at
 //! the edges, and a line with a look is read back before it's kept: where the marks would show, or fall
 //! elsewhere, it goes with fewer of them. Its words never change.
+//!
+//! Nor does its layout, as far as Markdown can keep it: a margin, spaces in a row and a blank line would be
+//! lost, so spaces that don't break stand for them (U+00A0; four for a tab). Whoever copies such a message
+//! elsewhere copies those; Quatrelle reads them back as spaces.
 
 use std::panic::catch_unwind;
 
@@ -20,6 +24,9 @@ use super::{TooLong, WebexOut, name_of};
 use crate::html::web_address;
 use crate::rich::rewrite::write_code;
 
+/// A space that Markdown and a page keep wherever it is, and what stands for a tab.
+const NO_BREAK: &str = "\u{a0}";
+const TAB: usize = 4;
 /// What Markdown could read anywhere in a line.
 const MARKS: &str = "\\`*_[]<>&~|";
 
@@ -53,16 +60,18 @@ fn linked(run: &Run) -> Option<String> {
 /// The blocks, each a paragraph of lines, a quote, an item or a fence.
 fn page(body: &ChatText, mentions: &[Mention]) -> String {
     let mut out = String::new();
-    // What the last line written belongs to; none after a blank line.
+    // What the last line written belongs to.
     let mut last: Option<BlockKind> = None;
     // How deep the item before this block is; 0 after anything else.
     let mut above = 0u8;
+    // The blank lines since then.
+    let mut blanks = 0usize;
     for block in &body.blocks {
         if let Some(fence) = fence(block) {
             apart(&mut out);
             out.push_str(&fence);
             last = Some(BlockKind::Code);
-            above = 0;
+            (above, blanks) = (0, 0);
             continue;
         }
         let kind = if block.kind == BlockKind::Code { BlockKind::Paragraph } else { block.kind };
@@ -83,17 +92,19 @@ fn page(body: &ChatText, mentions: &[Mention]) -> String {
         for pieces in lines(block, mentions) {
             let line = written(&pieces);
             if line.is_empty() {
-                // A blank line parts two paragraphs; an item's or a quote's would end it.
-                if kind == BlockKind::Paragraph {
-                    last = None;
-                }
+                // An item's or a quote's would end it.
+                blanks = blanks.saturating_add(usize::from(kind == BlockKind::Paragraph));
                 continue;
             }
             match last {
                 Some(BlockKind::Item { .. }) if item && !begun => out.push('\n'),
-                Some(before) if before == kind && (!item || begun) => out.push_str(BREAK),
+                Some(before) if before == kind && (!item || begun) => {
+                    out.push_str(BREAK);
+                    out.extend(std::iter::repeat_n([NO_BREAK, BREAK], blanks).flatten());
+                }
                 _ => apart(&mut out),
             }
+            blanks = 0;
             out.push_str(if begun { &others } else { &first });
             out.push_str(&line);
             last = Some(kind);
@@ -334,8 +345,18 @@ fn marked(line: &[Piece], bold: &[bool], italic: &[bool], trial: Option<&str>) -
         }
         let Some(piece) = line.get(n) else { break };
         match &piece.what {
-            // Leading white space would be lost, or read as code.
-            What::Char(c) if blank && c.is_whitespace() => out.push('\u{a0}'),
+            // White space that leads, or that goes before more of it, would be lost, or read as code.
+            What::Char(c @ (' ' | '\t')) => {
+                let more = line.get(n + 1).is_some_and(|next| matches!(next.what, What::Char(' ' | '\t')));
+                let wide = if *c == '\t' { TAB } else { 1 };
+                let kept = if blank || more { wide } else { wide - 1 };
+                out.extend(std::iter::repeat_n(NO_BREAK, kept));
+                if kept < wide {
+                    out.push(' ');
+                }
+                (digits, before) = (false, Some(*c));
+            }
+            What::Char(c) if blank && c.is_whitespace() => out.push(*c),
             What::Char(c) => {
                 // Before a link, it would make a picture of it.
                 let pictures = *c == '!' && matches!(line.get(n + 1), Some(Piece { what: What::Link { .. }, .. }));
