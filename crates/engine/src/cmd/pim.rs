@@ -10,6 +10,7 @@ use quatrelle_model::addr::Accepts;
 
 mod card;
 mod contacts;
+mod groups;
 mod printing;
 mod sharing;
 mod talk;
@@ -30,6 +31,7 @@ pub(crate) use talk_rooms::{rule_given, up_to};
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = contacts::commands();
+    all.extend(groups::commands());
     all.extend(sharing::commands());
     all.extend(printing::commands());
     all.extend(talk::commands());

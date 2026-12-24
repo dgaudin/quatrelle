@@ -98,6 +98,9 @@ impl Session {
                 "an Exchange contact moves only to another of its account's address books: elsewhere, what Quatrelle doesn't read of it would be lost",
             );
         }
+        if let Some(why) = self.group_move_refused(uid, account, book) {
+            return Some(why);
+        }
         // Changed by a version that didn't keep where the server has it: sent first.
         let within = p.account == account && !is_local_book(p.book) && !is_local_book(book);
         let src = self.pim.get(p.account);
@@ -121,6 +124,7 @@ impl Session {
             return Err(CmdError::Disabled(why.into()));
         }
         let flag = self.contact_flag(uid);
+        let elsewhere = from.card.is_group().then(|| self.group_for_elsewhere(&from.account, from.card.clone()));
         // Between two of the account's server's books: moved where it is.
         if from.account == account && !is_local_book(&from.book) && !is_local_book(book) {
             return self.move_contact_within(&account, uid, book);
@@ -152,6 +156,10 @@ impl Session {
         }
         src.cards.retain(|c| c.card.uid != uid);
         let mut card = first.card.clone();
+        // The cards a group names as its members stay in the account it leaves.
+        if from.account != account || self.book_server(&account) == Some(BookServer::Exchange) {
+            card = elsewhere.clone().unwrap_or(card);
+        }
         card.uid.clone_from(&new_uid);
         let dst_on_card = self.book_server(&account) == Some(BookServer::Exchange) && remote;
         card.flag = if dst_on_card { flag.clone() } else { None };

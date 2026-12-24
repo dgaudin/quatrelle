@@ -206,6 +206,21 @@ impl Card {
     }
 }
 
+/// What changed in a group's members between `was` and `now`: those to add, and the addresses to
+/// take out.
+pub fn member_changes(was: &Card, now: &Card) -> (Vec<EmailAddress>, Vec<String>) {
+    let addresses = |c: &Card| -> Vec<EmailAddress> {
+        c.group_members().into_iter().filter_map(|m| if let GroupMember::Address(a) = m { Some(a) } else { None }).collect()
+    };
+    let (was, now) = (addresses(was), addresses(now));
+    let set = |l: &[EmailAddress]| l.iter().map(|a| a.email.to_lowercase()).collect::<std::collections::HashSet<_>>();
+    let (in_was, in_now) = (set(&was), set(&now));
+    (
+        now.into_iter().filter(|a| !in_was.contains(&a.email.to_lowercase())).collect(),
+        was.into_iter().filter(|a| !in_now.contains(&a.email.to_lowercase())).map(|a| a.email).collect(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

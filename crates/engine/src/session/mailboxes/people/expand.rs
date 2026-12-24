@@ -5,12 +5,13 @@
 //! [`Job::ExpandList`] once, `Loading` while it's out, and [`Event::ListExpanded`] settles it.
 //! At most [`MAX_SHOWN_MEMBERS`] members are kept and shown; the rest is counted ("and N more").
 
-use quatrelle_model::addr::{group_ref, is_valid_email, valid_item_id};
+use quatrelle_model::addr::{group_ref, is_valid_email, parse_group_ref, valid_item_id};
 use quatrelle_model::{Addressee, AddresseeKind};
 
 use serde_json::json;
 
 use super::*;
+use crate::session::pim::people::groups::{local_uid, plain_member};
 use crate::session::scheduling::Fetched;
 
 /// Most members of a list kept and shown.
@@ -63,16 +64,24 @@ impl Session {
 
     /// Ask for a list's members (once: an ask out is not repeated, an answer is kept) and say
     /// what's known. A list is a distribution list (by its address) or a contact group (by its
-    /// item id); the directory is an Exchange account's.
+    /// item id); the directory is an Exchange account's, a contact group its own account's
+    /// ([`Session::expansion_home`]), one whose members its card has expanded here at once.
     pub fn people_expand(&mut self, account: Option<&str>, who: &Addressee) -> CmdResult {
-        let account = self.directory_account(account).ok_or_else(|| CmdError::Disabled("the directory is an Exchange account's".into()))?;
+        let account = self.expansion_home(account, who).ok_or_else(|| CmdError::Disabled("the directory is an Exchange account's".into()))?;
         if !who.kind.is_list() {
             return Err(CmdError::Params("only a list or a contact group has members".into()));
         }
         let (key, address, item_id) = who_key(who).ok_or_else(|| CmdError::Params("a list needs an address or an item id".into()))?;
         let k = (account.clone(), key);
+        if let Some(uid) = item_id.as_deref().and_then(local_uid) {
+            let x = self.expanded_here(&account, &uid);
+            let answer = expansion_json(&account, Some(&x));
+            self.expansions_room();
+            self.people.expansions.insert(k, x);
+            return Ok(answer);
+        }
         let now = self.clock.now;
-        let p = &mut self.people;
+        let p = &self.people;
         // An answer is kept; an ask out, or one that failed, is made again only after a minute.
         let ask = match p.expansions.get(&k) {
             Some(Fetched::Ready(_)) => false,
@@ -80,10 +89,8 @@ impl Session {
             None => true,
         };
         if ask {
-            if !p.expansions.contains_key(&k) && p.expansions.len() >= KEPT {
-                p.expansions.retain(|_, f| matches!(f, Fetched::Loading));
-                p.expansions_out.retain(|k, _| p.expansions.contains_key(k));
-            }
+            self.expansions_room();
+            let p = &mut self.people;
             p.expansions.insert(k.clone(), Fetched::Loading);
             p.expansions_out.insert(k.clone(), now);
             self.jobs.push(Job::ExpandList { account: account.clone(), address, item_id });
@@ -126,6 +133,12 @@ impl Session {
         self.people.expansions_out.remove(&k);
         // The total holds at least what came, not only what is kept.
         let received = members.len();
+        members.iter_mut().for_each(plain_member);
+        // Nothing can be sent to one left without an address: counted, not listed.
+        members.retain(|m| !m.address.is_empty() || !m.item_id.is_empty());
+        if let Some(id) = item_id.as_deref() {
+            self.overlay_group(account, id, &mut members);
+        }
         members.truncate(MAX_SHOWN_MEMBERS);
         self.index_directory(&members);
         let total = total.min(MAX_TOTAL).max(received.min(MAX_TOTAL));
@@ -133,6 +146,32 @@ impl Session {
         self.people.expansions.insert(k, Fetched::Ready(Expansion { members, more, total }));
         // The members may be suggested now.
         self.contacts.changed();
+    }
+
+    /// Past [`KEPT`] expansions, those answered go: asked again when wanted.
+    fn expansions_room(&mut self) {
+        let p = &mut self.people;
+        if p.expansions.len() >= KEPT {
+            p.expansions.retain(|_, f| matches!(f, Fetched::Loading));
+            p.expansions_out.retain(|k, _| p.expansions.contains_key(k));
+        }
+    }
+
+    /// What's known of a contact group's members, to lay a change made here over it.
+    pub(crate) fn expansion_mut(&mut self, account: &str, item_id: &str) -> Option<&mut Fetched<Expansion>> {
+        self.people.expansions.get_mut(&(account.to_string(), group_ref(item_id)))
+    }
+
+    /// A contact group changed on its server: its members are asked again when wanted.
+    pub(crate) fn forget_expansion(&mut self, account: &str, item_id: &str) {
+        let k = (account.to_string(), group_ref(item_id));
+        self.people.expansions.remove(&k);
+        self.people.expansions_out.remove(&k);
+    }
+
+    /// The contacts changed here: the groups expanded from them are expanded anew when wanted.
+    pub(crate) fn forget_local_expansions(&mut self) {
+        self.people.expansions.retain(|(_, k), _| parse_group_ref(k).and_then(local_uid).is_none());
     }
 
     /// An account is gone: so are its expansions.

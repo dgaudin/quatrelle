@@ -186,7 +186,7 @@ impl Session {
     }
 
     /// [`Session::local_names`], each with what it is (`account`: whose rooms and contact groups).
-    /// The account's own contact groups by their name too: its server may not resolve them.
+    /// The contact groups kept here by their name too: a server may not resolve its own.
     fn local_people(&mut self, account: Option<&str>, token: &str) -> Vec<Addressee> {
         let mut out: Vec<Addressee> = self
             .local_names(token)
@@ -196,9 +196,7 @@ impl Session {
                 Addressee::new(a.name, a.email, kind)
             })
             .collect();
-        if let Some(a) = account {
-            out.extend(self.groups_named(a, token));
-        }
+        out.extend(self.groups_named(account, token));
         out
     }
 

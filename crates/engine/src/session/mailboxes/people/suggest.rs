@@ -280,11 +280,8 @@ impl Session {
                 }
             }
         }
-        // The account's own contact groups (its server may not resolve them), by their name.
-        let kept = match account {
-            Some(a) if Accepts::taken_by(kinds, AddresseeKind::ContactGroup) => self.kept_groups(Some(a)),
-            _ => Vec::new(),
-        };
+        // The contact groups kept here (a server may not resolve its own), by their name.
+        let kept = if Accepts::taken_by(kinds, AddresseeKind::ContactGroup) { self.groups_offered(account) } else { Vec::new() };
         let keys: Vec<String> = kept.iter().map(|g| quatrelle_model::addr::group_ref(&g.who.item_id)).collect();
         let groups: Vec<Candidate> = kept
             .iter()

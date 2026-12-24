@@ -11,6 +11,7 @@ use quatrelle_model::vcard::Card;
 
 use super::*;
 
+mod groups;
 mod photos;
 
 /// An on-premises Exchange account with its Contacts and another book, each holding a contact

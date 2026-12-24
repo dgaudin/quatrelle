@@ -118,6 +118,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "calendar.search",
             "reminders.list",
             "contact.list",
+            "group.members",
             "contact.addressBook",
             "book.properties",
             "note.list",

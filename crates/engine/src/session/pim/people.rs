@@ -8,13 +8,13 @@ use quatrelle_model::pim::HeldKind;
 use super::*;
 
 mod books;
-mod groups;
+pub(crate) mod groups;
 mod marks;
 mod moving;
 pub(crate) mod photos;
 
 pub use books::{BookRefusal, BookServer};
-pub use groups::KeptGroup;
+pub use groups::{GROUPS_BOOK, GroupChange, GroupPeople, GroupRow, KeptGroup, MAX_GROUP_NAME, MAX_GROUP_NOTE};
 pub use marks::{FlagChange, MAX_CONTACT_FLAGS};
 
 /// A person in an address book.
@@ -165,20 +165,25 @@ impl Session {
     }
 
     /// Add someone; returns their uid.
-    pub fn create_card(&mut self, account: Option<&str>, mut card: Card) -> CmdResult {
+    pub fn create_card(&mut self, account: Option<&str>, card: Card) -> CmdResult {
+        self.create_card_in(account, None, card)
+    }
+
+    /// [`Session::create_card`], in the address book `book` (where new contacts go when none).
+    pub(crate) fn create_card_in(&mut self, account: Option<&str>, book: Option<&str>, mut card: Card) -> CmdResult {
         let account = self.pim_account(account)?;
         check_card(&card)?;
         if card.uid.trim().is_empty() {
             card.uid = self.new_uid();
         }
+        let book = self.book_for(&account, &card, book)?;
         let p = self.pim_mut(&account);
-        let book = p.default_book().map(|b| b.id.clone()).ok_or_else(|| CmdError::Disabled("no address book to add to".into()))?;
         let uid = card.uid.clone();
         p.cards.retain(|c| c.card.uid != uid);
         let remote = !quatrelle_model::pim::is_local_book(&book);
         p.cards.push(StoredCard { book: book.clone(), href: String::new(), etag: String::new(), card, dirty: remote });
         self.after_pim_change(&account, remote);
-        Ok(serde_json::json!({"uid": uid, "account": account}))
+        Ok(serde_json::json!({"uid": uid, "account": account, "book": book}))
     }
 
     /// Whether a person is in an address book that can't be changed here (an organisation's
@@ -188,14 +193,18 @@ impl Session {
     }
 
     /// Why a contact can't be changed here (`None`: it can): one in an address book shared with
-    /// the user, or an Exchange contact group (its members are read, not written).
+    /// the user, a group too big to be read whole, or an Exchange contact group: only its name, note
+    /// and members are changed here ([`Session::update_group`]).
     pub fn card_change_refused(&self, uid: &str) -> Option<&'static str> {
         let p = self.person_ref(uid)?;
         if self.person_read_only(uid) {
             return Some("this contact is in a shared address book that can't be changed here");
         }
+        if p.card.members_left_out {
+            return self.group_change_refused(uid);
+        }
         (p.card.is_group() && self.book_server(p.account) == Some(BookServer::Exchange) && !quatrelle_model::pim::is_local_book(p.book))
-            .then_some("a contact group's members are changed in Outlook")
+            .then_some("on Exchange, only a contact group's name, members and note are changed here")
     }
 
     /// Change a contact. One its server has keeps, until it's sent, how the server last had it

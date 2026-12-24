@@ -65,7 +65,10 @@ pub use find::{EVENT_HITS_MAX, EventHit, EventWhen};
 pub use notes::NoteRef;
 pub(crate) use opened::FromFile;
 pub use opened::{MAX_FILE_CARDS, MAX_FILE_EVENTS};
-pub use people::{BookRefusal, BookServer, FlagChange, KeptGroup, MAX_CONTACT_FLAGS, Person, PersonRef};
+pub use people::{
+    BookRefusal, BookServer, FlagChange, GROUPS_BOOK, GroupChange, GroupPeople, GroupRow, KeptGroup, MAX_CONTACT_FLAGS, MAX_GROUP_NAME,
+    MAX_GROUP_NOTE, Person, PersonRef,
+};
 #[cfg(test)]
 pub(crate) use reminders::chat_reminder_key;
 pub(crate) use reminders::is_chat_key;
@@ -281,6 +284,7 @@ impl Session {
 
     pub(crate) fn save_pim(&mut self, account: &str) {
         self.forget_contacts();
+        self.forget_local_expansions();
         self.write_pim(account);
     }
 

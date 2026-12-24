@@ -30,6 +30,7 @@ impl Session {
         let caldav_kept = !self.home_withdrawn(account, sync.caldav_home.as_deref());
         let carddav_kept = !self.home_withdrawn(account, sync.carddav_home.as_deref());
         let now = self.clock.now;
+        let groups_were = self.group_versions(account);
         let p = self.pim_mut(account);
         // As it was, to tell whether the sync changed anything: the appointments by their digest,
         // the rest as it is.
@@ -404,6 +405,7 @@ impl Session {
             self.write_pim(account);
         }
         if contacts_changed {
+            self.forget_changed_groups(account, &groups_were);
             self.forget_gone_photos();
         }
         let buried_all = buried.len() + buried_notes.len() + buried_tasks + buried_cards.len();
@@ -439,6 +441,10 @@ fn pushed_card(p: &mut Pim, x: &StoredCard) {
         c.dirty = (c.dirty && c.card != x.card) || moved_since;
         if c.dirty && !x.href.is_empty() {
             p.card_bases.insert(x.href.clone(), quatrelle_model::pim::CardBase { book: x.book.clone(), card: x.card.clone() });
+        }
+        // A group Exchange took holds nothing more of its members: the server says them.
+        if !c.dirty && c.href.starts_with("contact:") && c.card.is_group() {
+            c.card.remove_members(|_| true);
         }
         let left = base.is_some_and(|b| b.book != x.book) && !was.is_empty() && was != x.href && !was.starts_with("contact:");
         if left && !p.deleted.iter().any(|t| t.href == was) {
