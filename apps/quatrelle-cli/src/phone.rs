@@ -112,9 +112,11 @@ fn parse(args: &[String]) -> Result<Command, String> {
 
 /// `phone certificate`.
 fn made(name: &str, out: &Path, say: &mut dyn FnMut(&str)) -> Result<(), String> {
-    let made = certificate::make(name, out, now())?;
-    let until = made.until.saturating_sub(now()) / 86_400;
-    for line in [
+    // Read once: a key can take a second to make.
+    let now = now();
+    let made = certificate::make(name, out, now)?;
+    let until = made.until.saturating_sub(now) / 86_400;
+    let lines = [
         format!("certificate: {}, valid for {until} days", made.certificate.display()),
         format!("  SHA-256 {}", made.fingerprint),
         "  this file is public: it is the one to load on the CUCM (docs/phone.md)".into(),
@@ -122,14 +124,23 @@ fn made(name: &str, out: &Path, say: &mut dyn FnMut(&str)) -> Result<(), String>
         "  this file is a secret: whoever has it can pass for this phone. It never leaves this computer: don't send it, don't load it on the CUCM"
             .into(),
         "  delete it after the trial, and the certificate from the CUCM".into(),
-        format!(
-            "next step: load the certificate on the CUCM, then quatrelle-cli phone check --server ... --trust ... --certificate {} --line ... --user ...",
-            out.display()
-        ),
-    ] {
-        say(&line);
-    }
+    ];
+    lines.iter().for_each(|l| say(l));
+    whose(cfg!(unix)).into_iter().for_each(&mut *say);
+    say(&format!(
+        "next step: set up a test phone on the CUCM as docs/phone.md says (one step interrupts phones: choose when), then quatrelle-cli phone check --server ... --trust ... --certificate {} --line ... --user ...",
+        out.display()
+    ));
     Ok(())
+}
+
+/// Who else may read the key. `alone`: files are made for their owner alone, as on Unix; elsewhere
+/// (Windows) one has the permissions of its folder.
+fn whose(alone: bool) -> Option<&'static str> {
+    // Moved within a disk, a file there keeps the permissions it had.
+    (!alone).then_some(
+        "  on this system, who can open this folder can read it: unless it is in your own profile, delete both files and make them again there",
+    )
 }
 
 fn now() -> i64 {

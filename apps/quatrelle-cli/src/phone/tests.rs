@@ -66,11 +66,19 @@ fn a_certificate_made_comes_with_what_to_do_of_its_key() {
     let mut lines = Vec::new();
     made("quatrelle-phone.studio.example", &dir, &mut |l| lines.push(l.to_string())).unwrap();
     let said = lines.join("\n");
-    for part in
-        ["is a secret", "never leaves this computer", "delete it after the trial", "valid for 730 days", "quatrelle-phone.pem", "quatrelle-phone.key"]
-    {
+    for part in [
+        "is a secret",
+        "never leaves this computer",
+        "delete it after the trial",
+        "valid for 730 days",
+        "quatrelle-phone.pem",
+        "quatrelle-phone.key",
+        "interrupts phones",
+    ] {
         assert!(said.contains(part), "{part}: {said}");
     }
+    assert_eq!(said.contains("who can open this folder"), !cfg!(unix), "a file of its owner's alone, or not");
+    assert!(whose(true).is_none() && whose(false).is_some_and(|l| l.contains("your own profile")));
     assert!(!said.contains("PRIVATE"));
     assert!(made("quatrelle-phone.studio.example", &dir, &mut |_| {}).unwrap_err().contains("already there"));
     let _ = std::fs::remove_dir_all(&dir);
