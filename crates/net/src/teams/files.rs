@@ -389,7 +389,7 @@ fn connected(base: &str, url: &Url, cancel: &Arc<AtomicBool>, floor: (u64, Durat
     let s = transfer_stream_at(base, url)?;
     let sock = match &s {
         Stream::Plain(t) => t,
-        Stream::Tls(t) => &t.sock,
+        Stream::Tls(t) => &t.sock.0,
         Stream::PlainWithin(t) => t.get_ref(),
         Stream::TlsWithin(t) => t.sock.get_ref(),
     };

@@ -23,6 +23,7 @@ use tungstenite::protocol::Role;
 use tungstenite::{Message, WebSocket};
 
 use super::*;
+use crate::stream::sock::Sock;
 
 /// What the fake's WebSocket says, in its turn, once the token is taken.
 #[derive(Clone, Debug)]
@@ -209,14 +210,14 @@ fn hold(mut s: TcpStream, read: Vec<u8>, key: &str, data: &Mutex<Data>) -> Optio
         let word = if taken { "authenticated" } else { REFUSED };
         (d.push.answer.clone().unwrap_or_else(|| word.into()), taken)
     };
-    let mut ws = WebSocket::from_partially_read(s, rest, Role::Server, None);
+    let mut ws = WebSocket::from_partially_read(Sock(s), rest, Role::Server, None);
     ws.send(Message::text(answer.clone())).ok()?;
     if !taken && answer == REFUSED {
         let _ = ws.close(None);
         let _ = ws.flush();
         return Some(());
     }
-    ws.get_mut().set_read_timeout(Some(Duration::from_millis(20))).ok()?;
+    ws.get_ref().0.set_read_timeout(Some(Duration::from_millis(20))).ok()?;
     // Once it closed, nothing more of the script: the next connection says the rest.
     let mut closed = false;
     loop {
@@ -237,7 +238,7 @@ fn hold(mut s: TcpStream, read: Vec<u8>, key: &str, data: &Mutex<Data>) -> Optio
 }
 
 /// Say one thing of the script.
-fn play(ws: &mut WebSocket<TcpStream>, said: Said) -> Option<()> {
+fn play(ws: &mut WebSocket<Sock>, said: Said) -> Option<()> {
     match said {
         Said::Text(t) => ws.send(Message::text(t)).ok(),
         Said::Binary(b) => ws.send(Message::binary(b)).ok(),

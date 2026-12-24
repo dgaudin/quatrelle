@@ -478,7 +478,7 @@ pub fn serve_tcp(st: &Arc<Mutex<State>>) -> u16 {
             let _ = sock.set_read_timeout(Some(std::time::Duration::from_millis(100)));
             std::thread::spawn(move || {
                 let mut fake = Fake::connect(&st);
-                let mut sock = sock;
+                let mut sock = crate::stream::sock::Sock(sock);
                 let mut buf = [0u8; 8192];
                 // Counted so a test can see that a sync really used several connections.
                 if let Ok(mut s) = st.lock() {

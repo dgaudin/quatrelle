@@ -13,6 +13,7 @@ use rustls::pki_types::ServerName;
 use rustls::{ClientConfig, ClientConnection, StreamOwned};
 
 use crate::{NetError, Result};
+use sock::Sock;
 
 pub(crate) mod binding;
 pub mod kx;
@@ -22,6 +23,7 @@ pub use reach::Reach;
 #[cfg(test)]
 pub(crate) use reach::resolve_in_test;
 pub(crate) mod seen;
+pub(crate) mod sock;
 pub(crate) mod trust;
 pub(crate) use trust::system_roots;
 
@@ -58,7 +60,7 @@ pub trait Timeouts {
 
 pub enum Stream {
     Plain(TcpStream),
-    Tls(Box<StreamOwned<ClientConnection, TcpStream>>),
+    Tls(Box<StreamOwned<ClientConnection, Sock>>),
     /// Plain HTTP with a deadline for all of its exchange ([`Timed`]: the tests' servers).
     PlainWithin(Timed<TcpStream>),
     /// TLS spoken over a socket with a deadline ([`tls_within`]): every read and write of the
@@ -80,7 +82,7 @@ impl Stream {
                 if !s.conn.process_new_packets().is_ok_and(|io| !io.peer_has_closed() && io.plaintext_bytes_to_read() == 0) {
                     return false;
                 }
-                &mut s.sock
+                &mut s.sock.0
             }
             Stream::PlainWithin(_) | Stream::TlsWithin(_) => return false,
         };
@@ -95,7 +97,7 @@ impl Stream {
 impl Read for Stream {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         match self {
-            Stream::Plain(s) => s.read(buf),
+            Stream::Plain(s) => sock::read(s, buf),
             Stream::Tls(s) => s.read(buf),
             Stream::PlainWithin(s) => s.read(buf),
             Stream::TlsWithin(s) => s.read(buf),
@@ -138,7 +140,7 @@ impl Timeouts for Stream {
     fn set_read_timeout(&mut self, t: Option<Duration>) -> io::Result<()> {
         match self {
             Stream::Plain(s) => s.set_read_timeout(t),
-            Stream::Tls(s) => s.sock.set_read_timeout(t),
+            Stream::Tls(s) => s.sock.0.set_read_timeout(t),
             // Each read of a connection with a deadline sets its own.
             Stream::PlainWithin(s) => s.get_ref().set_read_timeout(t),
             Stream::TlsWithin(s) => s.sock.get_ref().set_read_timeout(t),
@@ -147,7 +149,7 @@ impl Timeouts for Stream {
     fn set_write_timeout(&mut self, t: Option<Duration>) -> io::Result<()> {
         match self {
             Stream::Plain(s) => s.set_write_timeout(t),
-            Stream::Tls(s) => s.sock.set_write_timeout(t),
+            Stream::Tls(s) => s.sock.0.set_write_timeout(t),
             Stream::PlainWithin(s) => s.get_ref().set_write_timeout(t),
             Stream::TlsWithin(s) => s.sock.get_ref().set_write_timeout(t),
         }
@@ -434,7 +436,8 @@ pub fn nothing_yet(e: &io::Error) -> bool {
 
 /// Whether Windows ended a read as its timeout ran out by saying that it is still going on
 /// (`WSA_IO_PENDING`, 997), as it does now and then in place of `TimedOut`. Taken for a wait that ran
-/// out only where the connection is given up after it: what such a read may have taken is lost.
+/// out only where the connection is given up after it (what such a read may have taken is lost), or
+/// where nothing was read ([`sock`]).
 fn still_pending(e: &io::Error) -> bool {
     cfg!(windows) && e.raw_os_error() == Some(997)
 }
@@ -459,7 +462,7 @@ pub fn tls_account_server(sock: TcpStream, host: &str) -> Result<Stream> {
 /// `ask`, the address a refused hello is asked about again ([`tls_account_server`]).
 fn secure(sock: TcpStream, host: &str, ask: Option<SocketAddr>) -> Result<Stream> {
     let port = sock.peer_addr().ok().map(|a| a.port());
-    let mut s = StreamOwned::new(client(host)?, sock);
+    let mut s = StreamOwned::new(client(host)?, Sock(sock));
     while s.conn.is_handshaking() {
         if let Err(e) = s.conn.complete_io(&mut s.sock) {
             let said = handshake_failed(host, &e);
@@ -640,7 +643,7 @@ mod tests {
             let config = trust::client_config(roots, Arc::clone(trust::distrusted())).unwrap();
             let name = ServerName::try_from(test_chains::HOST).unwrap();
             let sock = tcp("127.0.0.1", port).unwrap();
-            let mut s = Stream::Tls(Box::new(StreamOwned::new(ClientConnection::new(config, name).unwrap(), sock)));
+            let mut s = Stream::Tls(Box::new(StreamOwned::new(ClientConnection::new(config, name).unwrap(), Sock(sock))));
             let mut answer = [0u8; 2];
             s.read_exact(&mut answer).unwrap();
             let _open = server.join().unwrap();

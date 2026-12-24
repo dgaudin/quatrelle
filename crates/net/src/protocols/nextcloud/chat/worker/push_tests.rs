@@ -73,9 +73,14 @@ fn wait_for(server: &Server, done: impl Fn(&Server) -> bool) {
     }
 }
 
-/// The burst said so far, taken by the channel and heard by the worker.
+/// The burst said so far, taken by the channel and heard by the worker. A channel that ended has
+/// nobody to take it (the clock that opens the next one stands still): said so, with how many ended.
 fn burst_heard(h: &mut Harness) {
-    wait_for(h.server(), |s| s.data.lock().unwrap().push.script.is_empty());
+    let ended = h.server().push_ended();
+    wait_for(h.server(), |s| {
+        assert_eq!(s.push_ended(), ended, "the channel ended before it said it all");
+        s.data.lock().unwrap().push.script.is_empty()
+    });
     h.hear_all(Duration::from_millis(100));
 }
 

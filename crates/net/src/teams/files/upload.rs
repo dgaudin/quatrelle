@@ -221,7 +221,7 @@ impl Up<'_> {
         let done = transfer_stream_at(self.base, url).and_then(|mut s| {
             let sock = match &s {
                 Stream::Plain(t) => t,
-                Stream::Tls(t) => &t.sock,
+                Stream::Tls(t) => &t.sock.0,
                 Stream::PlainWithin(t) => t.get_ref(),
                 Stream::TlsWithin(t) => t.sock.get_ref(),
             };
