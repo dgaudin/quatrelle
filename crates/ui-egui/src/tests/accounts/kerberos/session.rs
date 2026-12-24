@@ -102,6 +102,10 @@ fn leaving_the_session_brings_the_password_back() {
 /// leaving it isn't (this window has no password to check with: the next connection asks).
 #[test]
 fn the_settings_window_shows_and_changes_the_choice() {
+    // Only where the system lends its ticket can an account be set to it.
+    if !SESSION_SIGN_IN {
+        return;
+    }
     let (mut a, dir) = app("session-edit");
     let ctx = egui::Context::default();
     let id = kept(&mut a);
@@ -125,6 +129,10 @@ fn the_settings_window_shows_and_changes_the_choice() {
 /// for a password.
 #[test]
 fn nothing_offers_a_password_for_it() {
+    // Only where the system lends its ticket can an account be set to it.
+    if !SESSION_SIGN_IN {
+        return;
+    }
     let (mut a, dir) = app("session-info");
     let ctx = egui::Context::default();
     let id = kept(&mut a);
