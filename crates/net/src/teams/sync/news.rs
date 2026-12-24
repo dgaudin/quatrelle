@@ -25,6 +25,7 @@
 //! whatever the message says), and an application is never a person.
 
 use super::reads::theirs;
+use super::strangers::{address_of, is_strangers};
 use super::*;
 use quatrelle_model::pim::teams::{
     ChatKind, ChatMessage, EVENT_ITEMS, Event, MessageKind, NEWS_CHARS, News, first_line, one_line, row_name, sender_internal,
@@ -46,7 +47,7 @@ pub(crate) fn say_news(w: &Worker, chat: &str, messages: &[ChatMessage], since: 
             mentions_me: names_me(m, me),
             text: first_line(&m.body.plain(), NEWS_CHARS),
             at: m.created,
-            ..about(&r.chat, &m.sender, me, tenant)
+            ..about(&r, &m.sender, me, tenant)
         })
         .collect();
     say(w, news);
@@ -63,11 +64,13 @@ fn names_me(m: &ChatMessage, me: &str) -> bool {
     !me.is_empty() && m.mentions.iter().any(|x| x.user_id.as_deref().is_some_and(|id| id.eq_ignore_ascii_case(me)))
 }
 
-/// What an announcement of a message of `c` from `sender` says besides the message itself: who,
+/// What an announcement of a message of `r`'s chat from `sender` says besides the message itself: who,
 /// as the members name them (else as the message does); External unless proven of the
 /// organisation `tenant`; App for an application; the chat's name (none for a one-to-one chat),
-/// kind and hidden mark.
-fn about(c: &Chat, sender: &Sender, me: &str, tenant: &str) -> News {
+/// kind and hidden mark; for someone outside, their address as the members have it, and whether
+/// they are a stranger, which a colleague who writes in a stranger's group isn't.
+fn about(r: &ChatRecord, sender: &Sender, me: &str, tenant: &str) -> News {
+    let c = &r.chat;
     let (name, external, app) = match sender {
         Sender::User { id, name, .. } | Sender::Guest { id, name } | Sender::Federated { id, name, .. } => {
             let own = c.members.iter().find(|m| m.user_id.eq_ignore_ascii_case(id)).map(|m| one_line(&m.name)).filter(|n| !n.is_empty());
@@ -75,6 +78,10 @@ fn about(c: &Chat, sender: &Sender, me: &str, tenant: &str) -> News {
         }
         Sender::App { name, .. } => (one_line(name), false, true),
         Sender::Nobody | Sender::Deleted => (String::new(), true, false),
+    };
+    let address = match sender {
+        Sender::User { id, .. } => address_of(&c.members, id, tenant),
+        _ => String::new(),
     };
     let direct = c.kind == ChatKind::OneOnOne;
     News {
@@ -89,8 +96,8 @@ fn about(c: &Chat, sender: &Sender, me: &str, tenant: &str) -> News {
         hidden: c.hidden,
         text: String::new(),
         at: 0,
-        address: String::new(),
-        stranger: false,
+        address,
+        stranger: is_strangers(r, me, tenant) && !sender_internal(sender, &c.members, tenant),
     }
 }
 
@@ -109,10 +116,10 @@ pub(super) fn new_preview(w: &Worker, stored: &ChatRecord, listed: &Chat) -> boo
 }
 
 /// A chat's last message as the list gives it, as an announcement says it (its id isn't known).
-pub(super) fn of_preview(w: &Worker, c: &Chat) -> Option<News> {
-    let p = c.preview.as_ref()?;
+pub(super) fn of_preview(w: &Worker, r: &ChatRecord) -> Option<News> {
+    let p = r.chat.preview.as_ref()?;
     let (me, tenant) = (w.settings.object_id.as_str(), w.settings.tenant_id.as_str());
-    Some(News { text: first_line(&p.text, NEWS_CHARS), at: p.at, ..about(c, &p.sender, me, tenant) })
+    Some(News { text: first_line(&p.text, NEWS_CHARS), at: p.at, ..about(r, &p.sender, me, tenant) })
 }
 
 /// A chat's work is past its members: when its new last message waited for them (a chat Graph
@@ -122,7 +129,7 @@ pub(super) fn after_members(w: &Worker, task: &Task) {
     if !task.preview {
         return;
     }
-    let news = w.copy.as_ref().and_then(|c| c.chat(&task.chat)).and_then(|r| of_preview(w, &r.chat));
+    let news = w.copy.as_ref().and_then(|c| c.chat(&task.chat)).and_then(|r| of_preview(w, &r));
     say(w, news.into_iter().collect());
 }
 

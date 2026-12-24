@@ -3,7 +3,7 @@
 //! Tests: the chats another organisation made, and who writes for the first time from outside.
 
 use super::*;
-use crate::fake_graph::outside::{DESK, HOME, THEIR_GROUP, with_clients};
+use crate::fake_graph::outside::{DESK, DESK_ID, HOME, OTTO, THEIR_GROUP, ZOE_ID, with_clients};
 
 const ZOE: &str = "19:zoe-and-me@unq.gbl.spaces";
 
@@ -53,17 +53,229 @@ fn a_join_link_forged_in_the_copy_is_let_go() {
     assert_eq!(copy.chat(ZOE).unwrap().chat.join_url, None);
 }
 
-/// Not written yet: a stranger's chat is listed as any other, and accepting it changes nothing and asks
-/// nothing.
+/// The news said from event number `from` on.
+fn news(r: &Run, from: usize) -> Vec<model::News> {
+    r.events().into_iter().skip(from).flat_map(|e| if let model::Event::News { news } = e { news } else { Vec::new() }).collect()
+}
+
+/// Someone of [`with_clients`] writes at `at`, the fake's clock moved past it: the chat's id.
+fn writes(r: &Run, address: &str, at: i64, html: &str) -> String {
+    r.fake(|t| {
+        t.clock = Some(t.clock.unwrap_or(NOW).max(at + 1000));
+        t.writes_from_outside(address, html, &rfc3339(at))
+    })
+}
+
+/// The user, their list read, and someone they never met who has just written.
+fn a_stranger_writes(teams: FakeTeams) -> (Run, String, usize) {
+    let mut r = run_as(teams, HOME, |_| {});
+    let from = r.events().len();
+    let chat = writes(&r, DESK, NOW + MINUTE, "<p>Your password expires</p>");
+    r.turns(Duration::from_secs(11));
+    (r, chat, from)
+}
+
+/// Someone outside whom the user never wrote to is a stranger, said with the address Graph gives them,
+/// until the user accepts: which is kept, asks nothing of Teams, and is the user's alone to say.
 #[test]
-fn accepting_someone_changes_nothing_yet() {
-    let mut t = with_clients();
-    let chat = t.writes_from_outside(DESK, "<p>Your password expires</p>", &rfc3339(NOW - MINUTE));
-    let mut r = run_as(t, HOME, |_| {});
+fn someone_new_from_outside_is_a_stranger_until_accepted() {
+    let (mut r, chat, from) = a_stranger_writes(with_clients());
     let row = r.row(&chat);
-    assert!(row.foreign && row.external && row.last_external && !row.stranger, "{row:?}");
-    let (asked, said) = (r.all_hits(), r.events().len());
-    r.w.job(Job::Vet { chat });
+    assert!(row.stranger && row.external && row.foreign, "{row:?}");
+    let said = news(&r, from);
+    let [n] = said.as_slice() else { panic!("{said:?}") };
+    assert!(n.stranger && n.external && n.address == DESK && n.sender == "Support informatique", "{n:?}");
+    // More messages of theirs, their edits, the hour's refresh: a stranger still.
+    writes(&r, DESK, NOW + 2 * MINUTE, "<p>Hurry</p>");
+    r.turns(Duration::from_secs(11));
+    assert!(r.row(&chat).stranger && news(&r, from).iter().all(|n| n.stranger));
+
+    let asked = r.all_hits();
+    r.w.job(Job::Vet { chat: chat.clone() });
+    assert!(!r.row(&chat).stranger, "at once, without a request");
+    assert_eq!(r.all_hits(), asked);
+    assert_eq!(r.record(&chat).vetted, Some(true));
+    // Again, or one that isn't there: nothing.
+    let events = r.events().len();
+    r.w.job(Job::Vet { chat: chat.clone() });
     r.w.job(Job::Vet { chat: "19:unknown@thread.v2".into() });
-    assert_eq!((r.all_hits(), r.events().len()), (asked, said));
+    r.w.job(Job::Vet { chat: ZOE.into() });
+    assert_eq!((r.events().len(), r.all_hits(), r.record(ZOE).vetted), (events, asked, None));
+    // What they write then is news as anyone's.
+    let from = r.events().len();
+    writes(&r, DESK, NOW + 3 * MINUTE, "<p>Thanks</p>");
+    r.turns(Duration::from_secs(11));
+    let said = news(&r, from);
+    assert!(matches!(said.as_slice(), [n] if !n.stranger && n.external && n.text == "Thanks"), "{said:?}");
+}
+
+/// A colleague's new chat isn't a stranger's, and nothing says an address for them.
+#[test]
+fn a_colleague_is_never_a_stranger() {
+    let mut r = run_as(with_clients(), HOME, |_| {});
+    let from = r.events().len();
+    r.fake(|t| {
+        let mut c = FakeChat::new(OTHER, "oneOnOne", None, vec![t.me.clone(), t.directory[0].clone()]);
+        let who = t.directory[0].id.clone();
+        c.messages.push(FakeMessage::new("1", Some(&who), &rfc3339(NOW + MINUTE), "<p>Hello</p>"));
+        t.clock = Some(NOW + 2 * MINUTE);
+        t.chats.push(c);
+    });
+    r.turns(Duration::from_secs(11));
+    let row = r.row(OTHER);
+    assert!(!row.stranger && !row.external, "{row:?}");
+    let said = news(&r, from);
+    assert!(matches!(said.as_slice(), [n] if !n.stranger && n.address.is_empty()), "{said:?}");
+}
+
+/// The user wrote, here or in Teams: nobody there is a stranger any more.
+#[test]
+fn a_message_of_the_users_vets_the_chat() {
+    let (mut r, chat, _) = a_stranger_writes(with_clients());
+    assert!(r.row(&chat).stranger);
+    let me = r.fake(|t| t.me.id.clone());
+    r.post(&chat, &me, NOW + 2 * MINUTE, "Who are you?");
+    r.turns(Duration::from_secs(11));
+    assert!(!r.row(&chat).stranger);
+    // A chat the user began in Teams, met with their message already in it.
+    let mut r = run_as(with_clients(), HOME, |_| {});
+    let chat = r.fake(|t| t.writes_from_outside(OTTO, "<p>Hello back</p>", &rfc3339(NOW + 2 * MINUTE)));
+    r.fake(|t| {
+        t.clock = Some(NOW + 3 * MINUTE);
+        let first = FakeMessage::new("1", Some(&me), &rfc3339(NOW + MINUTE), "<p>Hello</p>");
+        t.chat_mut(&chat).unwrap().messages.insert(0, first);
+    });
+    r.turns(Duration::from_secs(20));
+    assert!(!r.row(&chat).stranger, "{:?}", r.row(&chat));
+}
+
+/// At the first copy, only a chat of two whose last message is someone else's and less than thirty days
+/// old may be a stranger's, until the history shows a message of the user's. An older record of the copy
+/// says nothing: its chat is known.
+#[test]
+fn the_first_copy_asks_about_the_last_month_only() {
+    let first = |at: i64, mine: bool, kind: &'static str| {
+        let mut t = with_clients();
+        let me = t.me.id.clone();
+        let chat = t.writes_from_outside(DESK, "<p>Hello</p>", &rfc3339(at));
+        let c = t.chat_mut(&chat).unwrap();
+        c.kind = kind;
+        if mine {
+            c.messages.insert(0, FakeMessage::new("1", Some(&me), &rfc3339(at - 60 * DAY), "<p>I asked you</p>"));
+        }
+        let mut r = run_as(t, HOME, |_| {});
+        r.turns(Duration::from_secs(30));
+        let said = news(&r, 0);
+        assert!(said.is_empty(), "{said:?}");
+        (r.row(&chat).stranger, chat, r)
+    };
+    let (stranger, chat, r) = first(NOW - MINUTE, false, "oneOnOne");
+    assert!(stranger);
+    let old = serde_json::to_value(ChatRecord { vetted: None, ..r.record(&chat) }).unwrap();
+    assert!(old.get("vetted").is_none(), "nothing written where nothing is known");
+    assert!(!first(NOW - 31 * DAY, false, "oneOnOne").0, "an old chat");
+    assert!(!first(NOW - MINUTE, true, "oneOnOne").0, "the history has the user's word");
+    assert!(!first(NOW - MINUTE, false, "group").0, "a group there was");
+    // The list alone, its history not read yet: the user's own last message is their word too.
+    let mut t = with_clients();
+    let me = t.me.id.clone();
+    let chat = t.writes_from_outside(DESK, "<p>Hello</p>", &rfc3339(NOW - 2 * MINUTE));
+    t.chat_mut(&chat).unwrap().messages.push(FakeMessage::new("2", Some(&me), &rfc3339(NOW - MINUTE), "<p>No</p>"));
+    t.forbid_reads.push(chat.clone());
+    assert!(!run_as(t, HOME, |_| {}).row(&chat).stranger);
+}
+
+/// A group: a stranger's while the user wrote nothing in it, but what a colleague writes there is the
+/// colleague's. A meeting's never is.
+#[test]
+fn a_group_with_someone_outside_is_a_strangers_a_meeting_is_not() {
+    let mut r = run_as(with_clients(), HOME, |_| {});
+    let from = r.events().len();
+    let zoe = r.fake(|t| {
+        let zoe = t.directory.iter().find(|u| u.id == ZOE_ID).cloned().unwrap();
+        let desk = t.outside.people.iter().find(|o| o.user.mail == DESK).map(|o| o.user.clone()).unwrap();
+        for (id, kind) in [(GROUP, "group"), (OTHER, "meeting")] {
+            let mut c = FakeChat::new(id, kind, Some("Help"), vec![t.me.clone(), zoe.clone(), desk.clone()]);
+            c.messages.push(FakeMessage::new("1", Some(&desk.id), &rfc3339(NOW + MINUTE), "<p>Hello all</p>"));
+            t.chats.push(c);
+        }
+        t.clock = Some(NOW + 2 * MINUTE);
+        zoe.id
+    });
+    r.turns(Duration::from_secs(20));
+    assert!(r.row(GROUP).stranger && !r.row(OTHER).stranger);
+    let stranger = |chat: &str| news(&r, from).into_iter().filter(|n| n.chat == chat).map(|n| n.stranger).collect::<Vec<_>>();
+    assert_eq!((stranger(GROUP), stranger(OTHER)), (vec![true], vec![false]));
+    let from = r.events().len();
+    r.post(GROUP, &zoe, NOW + 3 * MINUTE, "I invited them");
+    r.turns(Duration::from_secs(11));
+    assert!(matches!(news(&r, from).as_slice(), [n] if !n.stranger && !n.external), "{:?}", news(&r, from));
+}
+
+/// An address Graph gives that isn't one is never said.
+#[test]
+fn an_address_that_is_not_one_is_not_said() {
+    let mut t = with_clients();
+    for o in &mut t.outside.people {
+        if o.user.mail == DESK {
+            o.user.mail = "me@contoso.example\u{202E} <b>".into();
+        }
+    }
+    let mut r = run_as(t, HOME, |_| {});
+    let from = r.events().len();
+    r.fake(|t| {
+        t.clock = Some(NOW + 2 * MINUTE);
+        let desk = t.outside.people.iter().find(|o| o.user.id == DESK_ID).map(|o| o.user.clone()).unwrap();
+        let mut c = FakeChat::new(OTHER, "oneOnOne", None, vec![t.me.clone(), desk]);
+        c.messages.push(FakeMessage::new("1", Some(DESK_ID), &rfc3339(NOW + MINUTE), "<p>Hello</p>"));
+        t.chats.push(c);
+    });
+    r.turns(Duration::from_secs(11));
+    assert!(matches!(news(&r, from).as_slice(), [n] if n.stranger && n.address.is_empty()), "{:?}", news(&r, from));
+}
+
+/// A chat Graph won't let be read: its stranger is announced by the list alone, all the same.
+#[test]
+fn a_stranger_in_a_chat_not_served_is_one() {
+    let mut r = run_as(with_clients(), HOME, |_| {});
+    let chat = writes(&r, DESK, NOW + MINUTE, "<p>One</p>");
+    r.fake(|t| t.forbid_reads.push(chat.clone()));
+    r.turns(Duration::from_secs(11));
+    let from = r.events().len();
+    assert!(r.row(&chat).stranger && r.row(&chat).unreadable);
+    writes(&r, DESK, NOW + 2 * MINUTE, "<p>Two</p>");
+    r.turns(Duration::from_secs(11));
+    assert!(matches!(news(&r, from).as_slice(), [n] if n.stranger && n.address == DESK), "{:?}", news(&r, from));
+}
+
+/// The members of a chat another organisation made, which `/members` refuses: they come with the chat
+/// itself, asked once; that refused too, the people are those who wrote, by name and id, without an
+/// address; both are tried again when the chat moves.
+#[test]
+fn members_refused_come_with_the_chat_or_from_its_messages() {
+    let outside = with_clients().outside.clone().least_kind();
+    let (r, chat, from) = a_stranger_writes(FakeTeams { outside: outside.clone(), ..with_clients() });
+    let desk = |r: &Run| r.record(&chat).chat.members.iter().find(|m| m.user_id == DESK_ID).cloned().unwrap();
+    assert_eq!((desk(&r).address.as_str(), r.record(&chat).chat.members.len()), (DESK, 2));
+    // The meeting another organisation made was refused too.
+    assert_eq!(r.hits("chat"), 2, "each asked once");
+    assert!(matches!(news(&r, from).as_slice(), [n] if n.stranger && n.address == DESK));
+
+    let outside = crate::fake_graph::outside::FakeOutside { no_expand: true, ..outside };
+    let (mut r, _, from) = a_stranger_writes(FakeTeams { outside, ..with_clients() });
+    assert_eq!((desk(&r).name.as_str(), desk(&r).address.as_str(), r.record(&chat).chat.members.len()), ("Support informatique", "", 1));
+    let row = r.row(&chat);
+    assert!(row.stranger && row.external && row.name == "Support informatique" && row.person.as_deref() == Some(DESK_ID), "{row:?}");
+    assert!(matches!(news(&r, from).as_slice(), [n] if n.stranger && n.address.is_empty()));
+    let (members, whole) = (r.hits("members"), r.hits("chat"));
+    r.turns(Duration::from_secs(30));
+    assert_eq!((r.hits("members"), r.hits("chat")), (members, whole), "not asked again for nothing");
+    // The chat moved, and Graph says it now.
+    r.fake(|t| {
+        t.outside.no_expand = false;
+        t.chat_mut(&chat).unwrap().updated = Some(rfc3339(NOW + 5 * MINUTE));
+    });
+    r.turns(Duration::from_secs(11));
+    assert_eq!((r.hits("members"), r.hits("chat")), (members + 1, whole + 1));
+    assert_eq!(desk(&r).address, DESK);
 }

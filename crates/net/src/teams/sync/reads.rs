@@ -15,11 +15,13 @@
 //!   (`outbox::gone`).
 
 use super::news::say_news;
+use super::strangers::{add_writers, is_strangers, users_word};
 use super::*;
 use crate::Result;
 use crate::teams::graph::{Range, member_of, message_of};
 use crate::teams::store::MAX_UNREAD;
 use crate::teams::worker::with_ids;
+use quatrelle_model::pim::teams::outside::assumed::MEMBERS_BY_EXPAND;
 use quatrelle_model::pim::teams::{ChatMessage, Event, MAX_MEMBERS, MESSAGE_PAGES, MessageKind};
 
 /// The overlap of a read with the one before.
@@ -180,7 +182,10 @@ fn strangers_step(w: &mut Worker, chat: &str, now: Instant) -> Result<ReadStep> 
     if !w.may(Route::Members, now) {
         return Ok(ReadStep::Asked);
     }
-    let got = read_members(w, chat, None, now);
+    let got = match read_members(w, chat, None, now) {
+        Ok(false) => return Ok(ReadStep::Asked),
+        got => got.map(|_| ()),
+    };
     let Some(read) = w.sync.reads.get_mut(chat) else { return got.map(|()| ReadStep::Asked) };
     let Some((messages, senders, fresh)) = read.waiting.take() else { return got.map(|()| ReadStep::Asked) };
     let (first, ended, since) = (read.first, read.ended, read.start.saturating_sub(OVERLAP_MS));
@@ -200,9 +205,17 @@ fn strangers_step(w: &mut Worker, chat: &str, now: Instant) -> Result<ReadStep> 
 }
 
 /// A read's pages are read: where it leaves the chat is kept ([`moved_on`]), and its row is sent
-/// at once when it changed something (not at its round's end).
+/// at once when it changed something (not at its round's end). After the first read of a chat the user
+/// may have to accept, its history follows: they may have written in it before.
 fn end(w: &mut Worker, chat: &str) -> Result<()> {
     let Some(read) = w.sync.reads.remove(chat) else { return Ok(()) };
+    if w.copy
+        .as_ref()
+        .and_then(|c| c.chat(chat))
+        .is_some_and(|r| r.watermark.is_none() && is_strangers(&r, &w.settings.object_id, &w.settings.tenant_id))
+    {
+        crate::teams::backfill::soon(w, chat);
+    }
     let kept = moved_on(w, chat, &read);
     if read.changed > 0 {
         dirty(w, chat);
@@ -283,21 +296,46 @@ pub(crate) fn refused(w: &mut Worker, chat: &str, e: &NetError) {
 }
 
 /// A chat's members read again (`updated`: the list's `lastUpdatedDateTime`, kept with them).
-/// Refused (403, 404): kept as they were, the name falling back on the topic. The preview's
-/// sender, still not among them, isn't looked for again.
-pub(super) fn read_members(w: &mut Worker, chat: &str, updated: Option<Option<i64>>, now: Instant) -> Result<()> {
-    let members = match w.request(Route::Members, now, |c| c.members_all(chat)) {
+/// Refused (403, 404), as Graph does for a chat another organisation made: they are asked for with the
+/// chat itself at the next step ([`MEMBERS_BY_EXPAND`]), once: `false`, called again. That refused too,
+/// those read before stay; with none, the people are those who wrote ([`add_writers`]). The preview's
+/// sender, still not among them, isn't looked for again. Whether it is over.
+pub(super) fn read_members(w: &mut Worker, chat: &str, updated: Option<Option<i64>>, now: Instant) -> Result<bool> {
+    let key = w.key_of(chat);
+    let whole = w.sync.members_whole.remove(&key);
+    let got = w.request(Route::Members, now, |c| if whole { c.members_expanded(chat) } else { c.members_all(chat) });
+    let members = match got {
         Ok(values) => Some(values.iter().filter_map(member_of).take(MAX_MEMBERS).collect::<Vec<_>>()),
+        Err(e) if refusal(&e) && !whole && MEMBERS_BY_EXPAND => {
+            log::info!("teams: the members of conversation {} were refused ({}); asked for with it", w.hashed(chat), kind(&e));
+            if w.sync.members_whole.len() < MAX_CHATS {
+                w.sync.members_whole.insert(key);
+                return Ok(false);
+            }
+            None
+        }
         Err(e) if refusal(&e) => {
             log::info!("teams: the members of conversation {} were refused ({}); kept as they were", w.hashed(chat), kind(&e));
             None
         }
         Err(e) => return Err(e),
     };
-    let Some(copy) = &w.copy else { return Ok(()) };
-    let Some(mut r) = copy.chat(chat) else { return Ok(()) };
-    if let Some(m) = members {
-        r.chat.members = m;
+    let Some(copy) = &w.copy else { return Ok(true) };
+    let Some(mut r) = copy.chat(chat) else { return Ok(true) };
+    let me = w.settings.object_id.as_str();
+    match members {
+        Some(m) => {
+            r.chat.members = m;
+            w.sync.members_unsaid.remove(&key);
+        }
+        // Graph never gave them (the user would be one): whoever wrote is known by that.
+        None if !r.chat.members.iter().any(|m| m.user_id.eq_ignore_ascii_case(me)) => {
+            add_writers(&mut r.chat.members, r.chat.preview.as_ref().map(|p| &p.sender), &copy.last_pages(chat, 2), me);
+            if w.sync.members_unsaid.len() < MAX_CHATS {
+                w.sync.members_unsaid.insert(key);
+            }
+        }
+        None => {}
     }
     if let Some(u) = updated {
         r.chat.updated = u;
@@ -309,7 +347,7 @@ pub(super) fn read_members(w: &mut Worker, chat: &str, updated: Option<Option<i6
         let id = id.clone();
         look(w, chat, &[id]);
     }
-    Ok(())
+    Ok(true)
 }
 
 /// Whether `sender` was looked for among `chat`'s members already.
@@ -345,7 +383,10 @@ fn strangers(w: &Worker, chat: &str, messages: &[ChatMessage]) -> Vec<String> {
 
 /// A chat's unread messages as `changed` come: one from someone else, made after the user last
 /// read the chat and not deleted, counts (once, edited or not); one deleted no longer does.
-pub(crate) fn count_unread(w: &Worker, chat: &str, changed: &[ChatMessage]) {
+///
+/// They say too whether the user wrote in it: whoever is there is no stranger then, the history's
+/// messages counting as any; and who is in it, where Graph doesn't.
+pub(crate) fn count_unread(w: &mut Worker, chat: &str, changed: &[ChatMessage]) {
     if changed.is_empty() {
         return;
     }
@@ -360,10 +401,23 @@ pub(crate) fn count_unread(w: &Worker, chat: &str, changed: &[ChatMessage]) {
             r.unread.push((m.id.clone(), m.created));
         }
     }
-    if r.unread != before
+    let written = r.vetted == Some(false) && users_word(changed, &w.settings.object_id);
+    if written {
+        r.vetted = Some(true);
+    }
+    let mut moved = written;
+    if w.sync.members_unsaid.contains(&w.key_of(chat)) {
+        let people = r.chat.members.len();
+        add_writers(&mut r.chat.members, None, changed, &w.settings.object_id);
+        moved |= r.chat.members.len() != people;
+    }
+    if (moved || r.unread != before)
         && let Err(e) = copy.put_chat(&r)
     {
         log::warn!("teams: a conversation's unread messages couldn't be kept: {}", kind(&NetError::Store(e)));
+    }
+    if moved {
+        dirty(w, chat);
     }
 }
 

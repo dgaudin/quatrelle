@@ -125,6 +125,11 @@ pub(crate) struct ChatRecord {
     /// The server's time when its messages were last read (an incremental read that ended).
     #[serde(default)]
     pub(crate) read_at: Option<i64>,
+    /// Whether the user knows who is in it: they wrote in it, or accepted whoever wrote from outside.
+    /// `Some(false)`: not yet (`sync/strangers.rs`). `None`: nothing to ask, as for a chat kept before
+    /// this was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) vetted: Option<bool>,
 }
 
 impl ChatRecord {
@@ -144,6 +149,7 @@ impl ChatRecord {
             photo_missing_until: None,
             unread: Vec::new(),
             read_at: None,
+            vetted: None,
         }
     }
 

@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use quatrelle_model::pim::teams::{self as model, ChatMessage, ChatRow, Job, NO_NAME};
+use quatrelle_model::pim::teams::{self as model, ChatMessage, ChatRow, Job};
 
 use super::worker::{Kept, Seen, account, by_hand_on, grant, teams_of, turn_until};
 use super::{CHAT, MINUTE, T0, TENANT, chat, hits, me, serve_teams, teams_with};
@@ -315,13 +315,18 @@ fn a_rename_reads_the_members_again() {
 fn members_refused_name_falls_back() {
     let mut teams = teams_with(vec![group(GROUP, None, T0), group(OTHER, Some("Roadmap"), T0 + MINUTE), chat(CHAT, T0 + 2 * MINUTE, 2)]);
     teams.forbid_members = vec![GROUP.into(), OTHER.into(), CHAT.into()];
-    let r = run(teams);
-    assert_eq!(r.row(GROUP).name, NO_NAME, "an untitled group, its members refused");
+    // Another organisation's chats, whose members don't come with them either.
+    teams.chats.iter_mut().for_each(|c| c.tenant = Some("away".into()));
+    teams.outside.no_expand = true;
+    let mut r = run(teams);
+    r.turns(Duration::from_secs(10));
+    assert_eq!(r.row(GROUP).name, "Ana", "an untitled group, its members refused: who wrote in it");
     assert_eq!(r.row(OTHER).name, "Roadmap", "its topic");
-    assert_eq!(r.row(CHAT).name, NO_NAME, "a one-to-one chat whose members are refused");
+    assert_eq!(r.row(CHAT).name, "Ana Exemple", "a one-to-one chat whose members are refused: who wrote");
     // Nobody proven of the organisation: External, until the members say otherwise.
     assert!([GROUP, OTHER, CHAT].iter().all(|c| r.row(c).external), "{:?}", r.rows());
     assert_eq!(r.hits("members"), 3, "each asked once");
+    assert_eq!(r.hits("chat"), 3, "each once more, with its chat");
     // Read all the same.
     assert!(r.record(GROUP).watermark.is_some());
 }

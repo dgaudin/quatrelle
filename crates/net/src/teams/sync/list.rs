@@ -257,7 +257,10 @@ fn take_chat(w: &Worker, listed: Chat, whole: bool) -> (String, Option<ChatRecor
     let updated = listed.updated;
     let mut r = match &stored {
         Some(s) => ChatRecord { chat: merged(&s.chat, listed), ..s.clone() },
-        None => ChatRecord::new(Chat { members: Vec::new(), left: false, unreadable: None, updated: None, ..listed }),
+        None => {
+            let vetted = strangers::first_word(w, &listed);
+            ChatRecord { vetted, ..ChatRecord::new(Chat { members: Vec::new(), left: false, unreadable: None, updated: None, ..listed }) }
+        }
     };
     if let Some(s) = &stored
         && s.chat.last_read != r.chat.last_read
@@ -265,6 +268,9 @@ fn take_chat(w: &Worker, listed: Chat, whole: bool) -> (String, Option<ChatRecor
         // Read elsewhere (or marked unread): what came before it no longer counts.
         let after = r.chat.last_read.unwrap_or(i64::MIN);
         r.unread.retain(|(_, created)| *created > after);
+    }
+    if r.vetted == Some(false) && strangers::first_word(w, &r.chat) == Some(true) {
+        r.vetted = Some(true);
     }
     let before = stored.as_ref().map(|s| &s.chat);
     let moved = before.is_none_or(|s| s.updated != updated);
@@ -289,7 +295,7 @@ fn take_chat(w: &Worker, listed: Chat, whole: bool) -> (String, Option<ChatRecor
         guarded: false,
         preview: new && stranger,
     });
-    let said = if new && !stranger { news::of_preview(w, &r.chat) } else { None };
+    let said = if new && !stranger { news::of_preview(w, &r) } else { None };
     let write = (stored.as_ref() != Some(&r)).then(|| r.clone());
     (r.chat.id, write, task, refresh, said)
 }

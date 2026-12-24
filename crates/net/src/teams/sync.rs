@@ -99,6 +99,10 @@ pub(crate) struct SyncState {
     dirtied: HashSet<String>,
     /// The (chat, sender) pairs already looked for among the chat's members (keyed hashes).
     looked: HashSet<u64>,
+    /// The chats whose members `/members` refused, to be asked for with the chat itself (keyed hashes).
+    members_whole: HashSet<u64>,
+    /// Those whose members Graph didn't give at all, the last time: their people are who writes.
+    members_unsaid: HashSet<u64>,
     /// The open chat's members and link as last said to the engine (their hash).
     members_said: Option<u64>,
     /// The chats of the copy the last whole list lacked, when it came to its end by itself (their
@@ -417,7 +421,9 @@ fn task_step(w: &mut Worker, which: Which, task: &Task, now: Instant) -> Progres
                 return Progress::Asked;
             }
             let goes_on = match read_members(w, &task.chat, task.updated, now) {
-                Ok(()) => {
+                // Refused, they are asked for another way at the next step.
+                Ok(false) => return Progress::Asked,
+                Ok(true) => {
                     forgive(w, Work::Members, &task.chat);
                     true
                 }

@@ -14,15 +14,16 @@
 //! that link too, Graph's only when it is a link to Teams of at most [`MAX_MESSAGE_LINK`] bytes
 //! ([`is_teams_chat_link`]): "Copy link" and "Open in Teams" of a row not open take it. A row
 //! shows the settings waiting to go as wanted ([`overlay`](crate::teams::outbox::overlay)). It says
-//! too whether another organisation made the chat (never while the user's own isn't known), and the
-//! link its meeting is joined by.
+//! too whether another organisation made the chat (never while the user's own isn't known), whether it is
+//! a stranger's ([`is_strangers`]), and the link its meeting is joined by.
 
 use super::links::built_chat_link;
 use super::reads::theirs;
+use super::strangers::{is_strangers, with_outsiders};
 use super::*;
 use quatrelle_model::ical::is_teams_chat_link;
 use quatrelle_model::pim::teams::{
-    ChatKind, ChatMessage, ChatRow, EVENT_ITEMS, Event, MAX_MESSAGE_LINK, Member, is_internal, one_line, row_name, sender_internal,
+    ChatKind, ChatMessage, ChatRow, EVENT_ITEMS, Event, MAX_MESSAGE_LINK, Member, one_line, row_name, sender_internal,
 };
 use sha2::{Digest, Sha256};
 
@@ -127,7 +128,7 @@ fn row_of(r: &ChatRecord, me: &str, tenant: &str) -> ChatRow {
         hidden: c.hidden,
         left: c.left,
         unreadable: c.unreadable.is_some(),
-        external: c.members.is_empty() || others().any(|m| !is_internal(m, tenant)),
+        external: with_outsiders(c, me, tenant),
         members: u32::try_from(c.members.len()).unwrap_or(u32::MAX),
         person: if c.kind == ChatKind::OneOnOne { others().next().map(|m| m.user_id.clone()) } else { None },
         call: false,
@@ -137,7 +138,7 @@ fn row_of(r: &ChatRecord, me: &str, tenant: &str) -> ChatRow {
         favorite: false,
         archived: false,
         muted: false,
-        stranger: false,
+        stranger: is_strangers(r, me, tenant),
         foreign: !tenant.is_empty() && c.tenant_id.as_deref().is_some_and(|t| !t.eq_ignore_ascii_case(tenant)),
         join_url: c.join_url.clone(),
         link: built_chat_link(&c.id, tenant).or_else(|| c.web_url.clone().filter(|u| u.len() <= MAX_MESSAGE_LINK && is_teams_chat_link(u))),

@@ -145,6 +145,14 @@ impl TeamsClient {
         self.asked("GET", &format!("/chats/{chat}{}", if members { "?$expand=members" } else { "" }), None, true)
     }
 
+    /// A chat's members as they come with the chat itself (`$expand=members`), for one another
+    /// organisation made: the first ones Graph gives, at most [`MAX_MEMBERS`]. A refusal is one, as for
+    /// [`TeamsClient::members_all`].
+    pub(crate) fn members_expanded(&self, chat: &str) -> Result<Vec<Value>> {
+        let v = self.json("GET", &self.at(&format!("/chats/{}?$expand=members", chat_segment(chat)?)), None, false)?;
+        Ok(v.get("members").and_then(Value::as_array).into_iter().flatten().take(MAX_MEMBERS).cloned().collect())
+    }
+
     /// A chat's members (their first page).
     pub(crate) fn outside_members(&self, chat: &str) -> Result<Answer> {
         self.asked("GET", &format!("/chats/{}/members", chat_segment(chat)?), None, true)
