@@ -3,15 +3,18 @@
 //! Tests: a file sent to people of other organisations, each given it apart; who couldn't be, said by
 //! their address, and nothing posted then.
 
-use quatrelle_model::pim::teams::{MAX_MEMBERS, Member, Outgoing, REFUSED_MAX, own_drive_page};
+use quatrelle_model::pim::teams::{Chat, MAX_MEMBERS, Member, Outgoing, REFUSED_MAX, own_drive_page};
+use serde_json::Value;
 
 use super::super::sync::run_as;
 use super::*;
 use crate::fake_graph::outside::{HOME, OTTO, THEIR_GROUP, VERA, ZOE_ID, with_clients};
+use crate::teams::store::ChatRecord;
 
 const OFFER: &str = "19:offer@thread.v2";
 const OTTO_AND_ME: &str = "19:otto-and-me@unq.gbl.spaces";
 const HOST: &str = "contoso-my.sharepoint.com";
+const ZOE: &str = "19:zoe-and-me@unq.gbl.spaces";
 
 /// The user's own group with Zoe, a colleague, Vera and Otto, of two other organisations; and a chat of the
 /// user and Otto.
@@ -161,7 +164,6 @@ fn a_file_no_longer_there_names_nobody() {
 /// message, and a colleague's file goes.
 #[test]
 fn files_kept_inside_go_to_nobody_outside() {
-    const ZOE: &str = "19:zoe-and-me@unq.gbl.spaces";
     const GIL: &str = "19:gil-and-me@unq.gbl.spaces";
     let mut r = clients(|t| {
         let guest = guest();
@@ -210,30 +212,43 @@ fn a_group_made_elsewhere_is_shared_with_who_the_chat_itself_says() {
     assert_eq!((why(&unsent(&mut r, OTTO_AND_ME)).0, r.hits("chat")), (Unsent::NotShared, before));
 }
 
-/// The members a chat's own description holds are taken only when they are all there: a list cut short would
-/// leave someone without the file.
+/// The members a chat's own description holds are said to be all of them only when they are: a list cut short
+/// would leave someone without the file.
 #[test]
-fn a_list_of_members_cut_short_isnt_taken() {
+fn a_list_of_members_cut_short_is_never_taken_for_all_of_it() {
     use crate::teams::graph::expanded_members_of;
     let ana = json!({"userId": "a1", "email": "ana@client.example"});
-    assert_eq!(expanded_members_of(&json!({"id": "x", "members": [ana]})).map(|m| m.len()), Some(1));
-    for no in [
-        json!({"members": [ana], "members@odata.nextLink": "https://graph.example/more"}),
-        json!({"id": "x"}),
-        json!({"members": {"0": ana}}),
-        json!({"members": vec![ana.clone(); MAX_MEMBERS + 1]}),
-        json!(null),
-    ] {
-        assert!(expanded_members_of(&no).is_none());
+    let read = |v: Value| {
+        let (members, all) = expanded_members_of(&v);
+        (members.len(), all)
+    };
+    assert_eq!(read(json!({"id": "x", "members": [ana]})), (1, true));
+    assert_eq!(read(json!({"members": [ana], "members@odata.nextLink": "https://graph.example/more"})), (1, false));
+    assert_eq!(read(json!({"members": vec![ana.clone(); MAX_MEMBERS + 1]})), (MAX_MEMBERS, false));
+    for none in [json!({"id": "x"}), json!({"members": {"0": ana}}), json!(null)] {
+        assert_eq!(read(none), (0, false));
     }
+
+    // As the file's turn comes: nobody is given it.
+    let mut r = clients(|_| {});
+    r.fake(|t| (t.outside.no_members, t.outside.expand_most) = (true, Some(1)));
+    r.send_with(THEIR_GROUP, "1-1", "Our plan", offer());
+    assert_eq!(why(&unsent(&mut r, THEIR_GROUP)), (Unsent::MembersUnknown, None));
+    assert!(shares(&r).is_empty());
 }
 
-/// Nobody known in a group made elsewhere, or someone there without an address: not taken, and said so.
+/// Nobody known in a group made elsewhere, someone there without an address, or a list the user isn't in, which
+/// isn't all of it: not taken, and said so, whoever made the conversation.
 #[test]
 fn a_group_whose_people_arent_known_takes_no_file() {
     let r = &mut clients(|_| {});
+    let zoe = r.record(ZOE);
+    r.w.copy.as_ref().unwrap().put_chat(&ChatRecord { chat: Chat { members: zoe.chat.members[1..].to_vec(), ..zoe.chat.clone() }, ..zoe }).unwrap();
+    r.send_with(ZOE, "1-1", "Our plan", offer());
+    assert_eq!(r.answered(ZOE), (0, "1-1".to_string(), OutState::NotSent { reason: Unsent::MembersUnknown, code: None }));
     let mut theirs = r.record(THEIR_GROUP);
-    for members in [Vec::new(), theirs.chat.members.iter().cloned().map(|m| Member { address: String::new(), ..m }).collect()] {
+    let known = theirs.chat.members.clone();
+    for members in [Vec::new(), known.iter().cloned().map(|m| Member { address: String::new(), ..m }).collect(), known[1..].to_vec()] {
         theirs.chat.members = members;
         r.w.copy.as_ref().unwrap().put_chat(&theirs).unwrap();
         r.send_with(THEIR_GROUP, "1-1", "Our plan", offer());

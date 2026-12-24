@@ -279,17 +279,6 @@ impl TeamsClient {
         Ok(if status == 207 { shared_of(&v, to.len()) } else { Shared { granted: to.len(), failed: 0 } })
     }
 
-    /// A chat's members as the chat itself says them (`$expand=members`): for one another organisation
-    /// made, whose list `/members` refuses. Cut short by Graph (it gives a link to the rest), they aren't
-    /// all there: an error, as a chat without any list is. The id must be one segment of the address.
-    pub fn members_with_chat(&self, chat: &str) -> Result<Vec<Value>> {
-        if !own_segment(chat) {
-            return Err(NetError::Refused("not a chat's id".into()));
-        }
-        let v = self.json("GET", &self.at(&format!("/chats/{}?$expand=members", seg(chat))), None, false)?;
-        expanded_members_of(&v).ok_or_else(|| NetError::Protocol("Graph: a chat without all of its members".into()))
-    }
-
     /// Delete a file of the user's OneDrive (a check's own test file): the id must be one segment
     /// of the address, else it is refused before any request.
     pub fn delete_item(&self, id: &str) -> Result<()> {
@@ -617,13 +606,6 @@ pub fn in_upload_folder(parent: &Value) -> bool {
         Some(_) => false,
         None => parent.get("name").and_then(Value::as_str).is_some_and(|n| n.eq_ignore_ascii_case(UPLOAD_FOLDER)),
     }
-}
-
-/// The members a chat's own description holds, at most [`MAX_MEMBERS`]: `None` when it holds no list, or
-/// says that there are more.
-pub fn expanded_members_of(v: &Value) -> Option<Vec<Value>> {
-    let all = v.get("members")?.as_array()?;
-    (v.get("members@odata.nextLink").is_none() && all.len() <= MAX_MEMBERS).then(|| all.clone())
 }
 
 /// A share's answer when some of the `asked` recipients failed (207): those it lists as granted

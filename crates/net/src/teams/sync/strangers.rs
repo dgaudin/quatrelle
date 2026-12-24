@@ -51,6 +51,12 @@ pub(super) fn with_outsiders(c: &Chat, me: &str, tenant: &str) -> bool {
     c.members.is_empty() || c.members.iter().any(|m| !m.user_id.eq_ignore_ascii_case(me) && !is_internal(m, tenant))
 }
 
+/// Whether `members` is all of a chat's people: the user (`me`) is one of them. Of a list without them, only
+/// some are known: Graph said no more, or they are those who wrote ([`add_writers`]).
+pub(crate) fn is_whole(members: &[Member], me: &str) -> bool {
+    !me.is_empty() && members.iter().any(|m| m.user_id.eq_ignore_ascii_case(me))
+}
+
 /// Whether `messages` hold one the user (`me`) wrote.
 pub(super) fn users_word(messages: &[ChatMessage], me: &str) -> bool {
     messages.iter().any(|m| m.kind == MessageKind::Message && of_user(&m.sender, me))

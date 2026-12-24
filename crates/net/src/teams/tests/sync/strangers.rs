@@ -282,6 +282,21 @@ fn members_refused_come_with_the_chat_or_from_its_messages() {
     assert_eq!(desk(&r).address, DESK);
 }
 
+/// The chat itself says some of its members only, and where the rest is: those are known, with whoever wrote,
+/// and the user isn't among them, which is how a list that isn't all of them is told. None said at all, they
+/// are those who wrote.
+#[test]
+fn members_cut_short_are_never_taken_for_all_of_them() {
+    for most in [1, 0] {
+        let outside = with_clients().outside.clone().least_kind();
+        let outside = crate::fake_graph::outside::FakeOutside { expand_most: Some(most), ..outside };
+        let (r, chat, _) = a_stranger_writes(FakeTeams { outside, ..with_clients() });
+        let members = r.record(&chat).chat.members;
+        assert_eq!(members.iter().map(|m| (m.user_id.as_str(), m.address.as_str())).collect::<Vec<_>>(), [(DESK_ID, "")], "{most}");
+        assert!(r.row(&chat).external && r.row(&chat).stranger);
+    }
+}
+
 /// What a stranger wrote, read here, is read here alone: Teams would tell them. So is what is marked read
 /// or unread from the list; and a pin or a name, which they'd see, isn't sent. Accepted, it is read in
 /// Teams.

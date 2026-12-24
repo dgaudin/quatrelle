@@ -24,6 +24,7 @@ use quatrelle_model::pim::teams::{
 
 use super::*;
 use crate::teams::graph::{Recipient, address_ok, member_of};
+use crate::teams::sync::is_whole;
 
 /// Members read for a share are read again when it goes later than this after them.
 const MEMBERS_FRESH: Duration = Duration::from_secs(60);
@@ -72,14 +73,17 @@ fn elsewhere(w: &Worker, chat: &str) -> bool {
 }
 
 /// Whom `members`, those of `chat`, make a file of the user's go to; else why it goes to nobody: who is
-/// there isn't known ([`Unsent::MembersUnknown`]: none is, or some of a chat made elsewhere can't be
-/// reached), or it can't be shared with all of them ([`Unsent::NotShared`]: nobody else, someone
-/// without an address, too many, or someone outside when files stay inside).
+/// there isn't known ([`Unsent::MembersUnknown`]: the list isn't all of them ([`is_whole`]), or some of a
+/// chat made elsewhere can't be reached), or it can't be shared with all of them ([`Unsent::NotShared`]:
+/// nobody else, someone without an address, too many, or someone outside when files stay inside).
 fn to<'a>(w: &Worker, chat: &str, members: &'a [Member]) -> Result<To<'a>, Unsent> {
     let (me, tenant) = (&w.settings.object_id, &w.settings.tenant_id);
-    let unknown = || if members.is_empty() || elsewhere(w, chat) { Unsent::MembersUnknown } else { Unsent::NotShared };
+    if !is_whole(members, me) {
+        return Err(Unsent::MembersUnknown);
+    }
+    let unknown = || if elsewhere(w, chat) { Unsent::MembersUnknown } else { Unsent::NotShared };
     let others: Vec<&Member> = members.iter().filter(|m| !m.user_id.eq_ignore_ascii_case(me)).collect();
-    if me.is_empty() || others.len() > SHARE_PEOPLE {
+    if others.len() > SHARE_PEOPLE {
         return Err(Unsent::NotShared);
     }
     if others.is_empty() {
@@ -221,17 +225,21 @@ fn hold(w: &mut Worker, seq: u64, sharing: Sharing) {
 
 /// The chat's members read from Graph for the share that comes next, a request on its own step: their
 /// list, or, when it is refused for a chat another organisation made, with the chat itself. A chat Graph
-/// doesn't know (404) or refuses is "Not sent", nothing shared; no answer is held back as any request of a
-/// file's is ([`failed`]).
+/// doesn't know (404) or refuses is "Not sent", nothing shared, and so is one it says some of the members of
+/// only; no answer is held back as any request of a file's is ([`failed`]).
 fn members_now(w: &mut Worker, op: &mut OpRecord, mut sharing: Sharing, now: Instant) -> Ready {
     if !w.may(Route::Members, now) {
         hold(w, op.seq, sharing);
         return Ready::Busy;
     }
     let (chat, with_chat, elsewhere) = (op.chat.clone(), sharing.with_chat, elsewhere(w, &op.chat));
-    let read = w.request(Route::Members, now, |c| if with_chat { c.members_with_chat(&chat) } else { c.members_all(&chat) });
+    let read = w.request(Route::Members, now, |c| if with_chat { c.members_with_chat(&chat) } else { c.members_all(&chat).map(|m| (m, true)) });
     match read {
-        Ok(values) => sharing.members = Some((now, values.iter().filter_map(member_of).take(MAX_MEMBERS).collect())),
+        Ok((_, false)) => {
+            log::warn!("teams: a file for conversation {} can't be shared: Graph gives some of its members only: not sent", w.hashed(&chat));
+            return not_sent(w, op, Unsent::MembersUnknown, None);
+        }
+        Ok((values, true)) => sharing.members = Some((now, values.iter().filter_map(member_of).take(MAX_MEMBERS).collect())),
         Err(e) if elsewhere && !with_chat && assumed::MEMBERS_BY_EXPAND && matches!(status_of(&e), Some(403 | 404)) => sharing.with_chat = true,
         Err(e) => {
             hold(w, op.seq, sharing);

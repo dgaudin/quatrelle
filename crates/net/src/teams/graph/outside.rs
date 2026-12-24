@@ -146,11 +146,11 @@ impl TeamsClient {
     }
 
     /// A chat's members as they come with the chat itself (`$expand=members`), for one another
-    /// organisation made: the first ones Graph gives, at most [`MAX_MEMBERS`]. A refusal is one, as for
-    /// [`TeamsClient::members_all`].
-    pub(crate) fn members_expanded(&self, chat: &str) -> Result<Vec<Value>> {
+    /// organisation made, whose list `/members` refuses; and whether that is all of them
+    /// ([`expanded_members_of`]). A refusal is one, as for [`TeamsClient::members_all`].
+    pub(crate) fn members_with_chat(&self, chat: &str) -> Result<(Vec<Value>, bool)> {
         let v = self.json("GET", &self.at(&format!("/chats/{}?$expand=members", chat_segment(chat)?)), None, false)?;
-        Ok(v.get("members").and_then(Value::as_array).into_iter().flatten().take(MAX_MEMBERS).cloned().collect())
+        Ok(expanded_members_of(&v))
     }
 
     /// A chat's members (their first page).
@@ -198,6 +198,15 @@ impl TeamsClient {
         }
         self.asked("GET", &format!("/shares/{}/driveItem?$select=id,size,file", share_id(link)), None, true)
     }
+}
+
+/// The members a chat's own description holds, at most [`MAX_MEMBERS`], and whether that is all of them: not
+/// when there are more here, or Graph gives the way to the rest; nor when it holds no list.
+pub(crate) fn expanded_members_of(v: &Value) -> (Vec<Value>, bool) {
+    let list = v.get("members").and_then(Value::as_array);
+    let members: Vec<Value> = list.into_iter().flatten().take(MAX_MEMBERS).cloned().collect();
+    let all = list.is_some_and(|l| l.len() == members.len()) && v.get("members@odata.nextLink").is_none();
+    (members, all)
 }
 
 fn chat_segment(chat: &str) -> Result<String> {

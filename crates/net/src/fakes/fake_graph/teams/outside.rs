@@ -56,6 +56,8 @@ pub(crate) struct FakeOutside {
     pub(crate) no_members: bool,
     /// Nor with the chat itself (`$expand=members`): 403.
     pub(crate) no_expand: bool,
+    /// The chat itself says this many of them only, and where the rest is.
+    pub(crate) expand_most: Option<usize>,
     /// Asking for the presence of one of them fails the whole request: 400.
     pub(crate) no_presence: bool,
     /// A meeting whose lobby or presenters are chosen is refused with 403; its title and times aren't.
@@ -114,7 +116,12 @@ impl FakeTeams {
                 }
                 let mut v = self.chat_json(c, false);
                 if expand {
-                    v["members"] = Value::Array(self.members_json(c));
+                    let mut members = self.members_json(c);
+                    if let Some(most) = self.outside.expand_most.filter(|most| *most < members.len()) {
+                        members.truncate(most);
+                        v["members@odata.nextLink"] = json!(format!("https://graph.example/chats/{}/members?$skiptoken=x", c.id));
+                    }
+                    v["members"] = Value::Array(members);
                 }
                 Reply::json(200, &v)
             }

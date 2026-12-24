@@ -15,7 +15,7 @@
 //!   (`outbox::gone`).
 
 use super::news::say_news;
-use super::strangers::{add_writers, is_strangers, users_word};
+use super::strangers::{add_writers, is_strangers, is_whole, users_word};
 use super::*;
 use crate::Result;
 use crate::teams::graph::{Range, member_of, message_of};
@@ -298,14 +298,18 @@ pub(crate) fn refused(w: &mut Worker, chat: &str, e: &NetError) {
 /// A chat's members read again (`updated`: the list's `lastUpdatedDateTime`, kept with them).
 /// Refused (403, 404), as Graph does for a chat another organisation made: they are asked for with the
 /// chat itself at the next step ([`MEMBERS_BY_EXPAND`]), once: `false`, called again. That refused too,
-/// those read before stay; with none, the people are those who wrote ([`add_writers`]). The preview's
+/// those read before stay; with none, the people are those who wrote ([`add_writers`]). Some of them only,
+/// they are kept without the user, as those who wrote are: a list the user isn't in is never taken for all
+/// of it ([`is_whole`]). The preview's
 /// sender, still not among them, isn't looked for again. Whether it is over.
 pub(super) fn read_members(w: &mut Worker, chat: &str, updated: Option<Option<i64>>, now: Instant) -> Result<bool> {
     let key = w.key_of(chat);
     let whole = w.sync.members_whole.remove(&key);
-    let got = w.request(Route::Members, now, |c| if whole { c.members_expanded(chat) } else { c.members_all(chat) });
+    let got = w.request(Route::Members, now, |c| if whole { c.members_with_chat(chat) } else { c.members_all(chat).map(|m| (m, true)) });
     let members = match got {
-        Ok(values) => Some(values.iter().filter_map(member_of).take(MAX_MEMBERS).collect::<Vec<_>>()),
+        // Graph describes the chat, and says nobody in it.
+        Ok((values, false)) if values.is_empty() => None,
+        Ok((values, all)) => Some((values.iter().filter_map(member_of).take(MAX_MEMBERS).collect::<Vec<_>>(), all)),
         Err(e) if refusal(&e) && !whole && MEMBERS_BY_EXPAND => {
             log::info!("teams: the members of conversation {} were refused ({}); asked for with it", w.hashed(chat), kind(&e));
             if w.sync.members_whole.len() < MAX_CHATS {
@@ -324,18 +328,21 @@ pub(super) fn read_members(w: &mut Worker, chat: &str, updated: Option<Option<i6
     let Some(mut r) = copy.chat(chat) else { return Ok(true) };
     let me = w.settings.object_id.as_str();
     match members {
-        Some(m) => {
+        Some((m, true)) => {
             r.chat.members = m;
             w.sync.members_unsaid.remove(&key);
         }
-        // Graph never gave them (the user would be one): whoever wrote is known by that.
-        None if !r.chat.members.iter().any(|m| m.user_id.eq_ignore_ascii_case(me)) => {
+        // Graph never gave them, or not all of them (the user would be one): whoever wrote is known by that.
+        some if some.is_some() || !is_whole(&r.chat.members, me) => {
+            if let Some((m, _)) = some {
+                r.chat.members = m.into_iter().filter(|m| !m.user_id.eq_ignore_ascii_case(me)).collect();
+            }
             add_writers(&mut r.chat.members, r.chat.preview.as_ref().map(|p| &p.sender), &copy.last_pages(chat, 2), me);
             if w.sync.members_unsaid.len() < MAX_CHATS {
                 w.sync.members_unsaid.insert(key);
             }
         }
-        None => {}
+        _ => {}
     }
     if let Some(u) = updated {
         r.chat.updated = u;
