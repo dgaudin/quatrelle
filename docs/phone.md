@@ -175,7 +175,7 @@ people reported, not checked), or *our reading*. An answer the check doesn't kno
 | `server recognised: no` | the certificate given with `--trust`: this node's own, downloaded again if it was renewed |
 | `server recognised: not known` | the server ended the connection before it could be judged: the port's number, and what inspects connections on the way |
 | `no encryption in common` | the *TLS Ciphers* enterprise parameter, to read only, as it is the whole cluster's: Quatrelle takes the ECDHE ones with AES GCM, not `TLS_RSA_WITH_AES_128_CBC_SHA`. Send its value back rather than change it |
-| `refused by the server (TLS alert: …)`, or `closed by the server without a word`, once Quatrelle's certificate was shown | steps 3 and 4 of section 2 |
+| `refused by the server (TLS alert: …)`, or `closed by the server without a word`, once Quatrelle's certificate was shown | steps 3 and 4 of section 2. Both can be the same refusal: a server that hangs up as it says why may not be heard, on Windows above all |
 | `the password was refused: 401` | the test user's digest credentials and name, the test phone's *Digest User* |
 | `404`, `Unable to find device/user in database` | the test phone's *Digest User*, and its line |
 | `503`, `device type mismatch` | the test phone's type |

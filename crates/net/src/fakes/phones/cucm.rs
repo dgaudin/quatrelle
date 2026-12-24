@@ -139,7 +139,11 @@ pub(crate) fn serve_as(manners: Manners, chain: Vec<CertificateDer<'static>>, ke
             }
             let (config, manners, told) = (config.clone(), manners.clone(), shared.clone());
             std::thread::spawn(move || {
+                let last = sock.try_clone();
                 let _ = session(sock, config, &manners, &told);
+                if let Ok(sock) = last {
+                    leave(sock);
+                }
             });
         }
     });
@@ -184,6 +188,15 @@ impl ClientCertVerifier for Knows {
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
         crate::stream::kx::provider().signature_verification_algorithms.supported_schemes()
     }
+}
+
+/// Nothing more to say, and what still comes read to its end: a connection closed on words not read is
+/// broken off, and Windows then drops what the other side had been told and hadn't read, such as why its
+/// certificate was refused.
+fn leave(mut sock: TcpStream) {
+    let _ = sock.shutdown(std::net::Shutdown::Write);
+    let _ = sock.set_read_timeout(Some(Duration::from_secs(10)));
+    let _ = io::copy(&mut sock, &mut io::sink());
 }
 
 fn session(sock: TcpStream, config: Arc<ServerConfig>, manners: &Manners, told: &Mutex<Told>) -> io::Result<()> {
