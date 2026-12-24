@@ -293,6 +293,30 @@ fn a_record_of_someone_elses_is_never_sent() {
     assert_eq!(last(&h.told()).unwrap()[0].seq, 2);
 }
 
+/// Hostile: a record at the last place there is, or near it, leaves room for what is written after: it is kept,
+/// found again, and nothing takes the place of another.
+#[test]
+fn a_record_at_the_last_place_leaves_room() {
+    const LAST: u64 = 1 << 62;
+    for place in [LAST, LAST - 1, LAST / 2, LAST / 2 - 1] {
+        let mut h = ready();
+        h.w.hear(Msg::Offline(true));
+        h.send("s0", "webex-1", "one");
+        let account = account_name(&me());
+        let mut r: Value = serde_json::from_slice(&h.store.account_file(&account, "outbox/00000000000000000001.json").unwrap().unwrap()).unwrap();
+        (r["seq"], r["local"]) = (json!(place), json!("webex-0"));
+        h.store.write_account_files(&account, &[(format!("outbox/{place:020}.json"), r.to_string().into_bytes())]).unwrap();
+        for n in 2..5 {
+            h = h.again();
+            h.w.hear(Msg::Offline(true));
+            h.send("s1", &format!("webex-{n}"), "more");
+            let out = stand(&h.told());
+            assert!(out.len() == n + 1 && out.iter().all(|(_, s)| *s == OutState::Waiting), "{place}: {out:?}");
+            assert_eq!(keys(&h).len(), n + 1, "{place}");
+        }
+    }
+}
+
 /// Hostile: a file named in a record read back isn't sent until its writer says so again, by the name of
 /// the file it is.
 #[test]

@@ -27,8 +27,11 @@ const MAX_RUNS: usize = 10_000;
 const MAX_PATH: usize = 4 << 10;
 /// The longest code of an answer.
 const MAX_CODE: usize = 64;
-/// The last place given: the next one always has room.
+/// The last place there is.
 const LAST: u64 = 1 << 62;
+/// Places are given one after the other: nobody comes to this one. A record from here on was put there by
+/// something else, and those that follow aren't given places after it, which would run out.
+const FAR: u64 = LAST / 2;
 /// The last millisecond of the year 9999.
 pub(in crate::webex::chat) const LAST_TIME: i64 = 253_402_300_799_999;
 
@@ -102,12 +105,15 @@ pub(in crate::webex::chat) fn name_of(path: &str) -> String {
 }
 
 impl Copy {
-    /// What is going out for the user `me`, in order; and the place of the next one.
+    /// What is going out for the user `me`, in order; and the place of the next one, which nothing has.
     pub(in crate::webex::chat) fn outbox(&self, me: &str) -> (Vec<OutRecord>, u64) {
         let names = self.names(OUTBOX);
         let mut seqs: Vec<u64> = names.iter().filter_map(|n| seq_of(n)).collect();
         seqs.sort_unstable();
-        let next = seqs.last().map_or(1, |last| last.saturating_add(1));
+        let mut next = seqs.iter().rfind(|seq| **seq < FAR).map_or(1, |last| last.saturating_add(1));
+        while seqs.binary_search(&next).is_ok() {
+            next = next.saturating_add(1);
+        }
         let all: Vec<OutRecord> = seqs.iter().take(OUTBOX_MAX.saturating_mul(2)).filter_map(|seq| self.out_at(*seq, me)).take(OUTBOX_MAX).collect();
         let passed = names.len().saturating_sub(all.len());
         if passed > 0 {
@@ -145,7 +151,7 @@ impl Copy {
 /// kept again as it is.
 pub(super) fn holds(copy: &Copy, me: &str) -> std::result::Result<(), String> {
     let (all, next) = copy.outbox(me);
-    if all.len() > OUTBOX_MAX || !all.is_sorted_by(|a, b| a.seq < b.seq) || all.last().is_some_and(|r| r.seq >= next) {
+    if all.len() > OUTBOX_MAX || !all.is_sorted_by(|a, b| a.seq < b.seq) || all.iter().any(|r| r.seq == next) || next > LAST {
         return Err("too much going out, or out of its order".into());
     }
     for r in all.iter().take(20) {

@@ -333,6 +333,9 @@ pub(super) fn changed_at(about: &Metadata) -> i64 {
 /// `r` given a place, and kept; given back when it can't be.
 fn keep(w: &mut Worker, mut r: OutRecord) -> Result<u64, Box<OutRecord>> {
     r.seq = w.outbox.next.max(1);
+    while w.outbox.records.iter().any(|o| o.seq == r.seq) {
+        r.seq = r.seq.saturating_add(1);
+    }
     if let Err(e) = w.copy.put_out(&r) {
         log::error!("webex: something to send couldn't be kept: {}", short(&e));
         r.seq = 0;
