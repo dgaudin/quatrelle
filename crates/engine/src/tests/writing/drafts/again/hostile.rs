@@ -88,18 +88,18 @@ fn what_a_message_hides_never_goes() {
     done(s);
 }
 
-/// A forgery from the user's own address, as the receiving server says, is someone else's; one it
-/// says nothing of shows each address it brings in a row of its own, and its marked parts go
-/// cleaned.
+/// A forgery from the user's own address, as the receiving server says, is someone else's, even in
+/// Sent Items (put there by a rule, or another program); one it says nothing of shows each address it
+/// brings in a row of its own, and its marked parts go cleaned.
 #[test]
 fn a_forgery_from_ones_own_address_is_not_ones_own() {
     let mut s = sample_session("again-forged");
     let forged = trapped(&body(false)).replace("From: Morgan Lee <morgan@mill.example>", "From: Riley Chen <riley@studio.example>");
     let failed = format!("Authentication-Results: mx.studio.example; dmarc=fail header.from=studio.example\r\n{forged}");
-    put(&mut s, "INBOX", 9513, failed.as_bytes());
+    put(&mut s, "Sent", 9513, failed.as_bytes());
     let answer = s.run("mail.resend", &json!({})).unwrap();
     assert!(matches!(asked(&answer).as_slice(), [AgainAsk::NotYours { .. }]), "{answer}");
-    put(&mut s, "INBOX", 9514, forged.as_bytes());
+    put(&mut s, "Sent", 9514, forged.as_bytes());
     s.run("mail.resend", &json!({})).unwrap();
     let c = s.compose.clone().unwrap();
     assert!(c.reply_to.contains("thief@mill.example") && c.show_reply_to && c.bcc.contains("spy@mill.example") && c.show_cc, "in sight");
@@ -214,4 +214,34 @@ proptest::proptest! {
         let _ = s.compose.as_ref().unwrap().bodies();
         done(s);
     }
+}
+
+/// The user's own address in a message that came in proves nothing (a server that wrote no verdict,
+/// a file from elsewhere): only what's in Sent Items is theirs to send again. Asked first, and
+/// neither its Bcc nor its Reply-To comes along.
+#[test]
+fn ones_own_name_on_a_message_that_came_in_isnt_ones_own() {
+    let mut s = sample_session("again-own-name");
+    let raw = trapped("<p>Our offer stands.</p>").replace("Morgan Lee <morgan@mill.example>", "Riley Chen <riley@studio.example>");
+    for (uid, folder) in [(9520, "INBOX"), (9521, "Sent")] {
+        let key = put(&mut s, folder, uid, raw.as_bytes());
+        let sent = folder == "Sent";
+        assert_eq!(s.sent_by_me(&key), sent, "{folder}");
+        let answer = s.run("mail.resend", &json!({})).unwrap();
+        assert_eq!(asked(&answer).is_empty(), sent, "{folder}: {answer}");
+        if s.compose.is_none() {
+            taken(&mut s, "mail.resend");
+        }
+        let c = s.compose.clone().unwrap();
+        assert_eq!((c.bcc.is_empty(), c.reply_to.is_empty()), (!sent, !sent), "{folder}: {} {}", c.bcc, c.reply_to);
+        s.run("compose.discard", &json!({})).unwrap();
+    }
+    // A file of a message, from wherever it came.
+    let key = s.open_message_file(raw.as_bytes(), quatrelle_mime::parse(raw.as_bytes()).unwrap()).to_id();
+    let answer = s.run("mail.resend", &json!({"key": key})).unwrap();
+    assert!(matches!(asked(&answer).as_slice(), [AgainAsk::NotYours { .. }]), "{answer}");
+    s.run("mail.resend", &json!({"key": key, "confirmed": true})).unwrap();
+    let c = s.compose.clone().unwrap();
+    assert!(c.bcc.is_empty() && c.reply_to.is_empty(), "{} {}", c.bcc, c.reply_to);
+    done(s);
 }

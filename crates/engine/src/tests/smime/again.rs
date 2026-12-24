@@ -11,6 +11,11 @@ fn from_riley(name: &str) -> Vec<u8> {
     String::from_utf8(testdata(name)).unwrap().replace("From: Ana <ana@posteo.example>", "From: Riley <riley@studio.example>").into_bytes()
 }
 
+/// One's own message, open in Sent Items: elsewhere the user's address in its From proves nothing.
+fn open_sent(s: &mut Session, uid: u32, raw: &[u8]) -> quatrelle_model::MessageKey {
+    open_raw_in(s, "Sent", uid, raw, quatrelle_model::Flags::default())
+}
+
 fn asked(answer: &Value) -> Vec<AgainAsk> {
     serde_json::from_value(answer.get("ask").cloned().unwrap_or_else(|| json!([]))).unwrap()
 }
@@ -20,7 +25,7 @@ fn asked(answer: &Value) -> Vec<AgainAsk> {
 #[test]
 fn an_encrypted_message_is_encrypted_again() {
     let mut s = with_certificate("again-encrypted");
-    open_raw(&mut s, 9601, &from_riley("encrypted-gcm.eml"));
+    open_sent(&mut s, 9601, &from_riley("encrypted-gcm.eml"));
     let e = s.run("mail.resend", &json!({})).unwrap_err().to_string();
     assert!(e.contains("decrypted first"), "{e}");
     assert!(s.compose.is_none());
@@ -39,7 +44,7 @@ fn an_encrypted_message_is_encrypted_again() {
 #[test]
 fn an_encryption_that_would_be_lost_is_said_first() {
     let mut s = with_certificate("again-in-clear");
-    let key = open_raw(&mut s, 9602, &from_riley("encrypted-gcm.eml"));
+    let key = open_sent(&mut s, 9602, &from_riley("encrypted-gcm.eml"));
     answer_decrypt(&mut s);
     // The certificate gone since, the message still open as it was decrypted.
     s.run("security.forget", &json!({"account": "sample"})).unwrap();
@@ -61,7 +66,7 @@ fn a_signature_is_made_again_never_carried() {
     let mut s = sample_session("again-signed");
     s.clock.now = LATER;
     for (uid, name) in [(9603, "signed-clear.eml"), (9604, "signed-opaque.eml")] {
-        open_raw(&mut s, uid, &from_riley(name));
+        open_sent(&mut s, uid, &from_riley(name));
         assert_eq!(asked(&s.run("mail.resend", &json!({})).unwrap()), [AgainAsk::NotSigned], "{name}");
         open_raw(&mut s, uid + 10, &testdata(name));
         let answer = s.run("mail.editAsNew", &json!({})).unwrap();
@@ -74,7 +79,7 @@ fn a_signature_is_made_again_never_carried() {
     done(s);
     let mut s = with_certificate("again-signed-again");
     s.run("security.defaults", &json!({"account": "sample", "sign": false})).unwrap();
-    open_raw(&mut s, 9605, &from_riley("signed-clear.eml"));
+    open_sent(&mut s, 9605, &from_riley("signed-clear.eml"));
     assert!(asked(&s.run("mail.resend", &json!({})).unwrap()).is_empty());
     assert!(s.compose.as_ref().unwrap().sign, "signed again as it's sent");
     assert!(s.notices.iter().any(|n| n.text.contains("signed again")));

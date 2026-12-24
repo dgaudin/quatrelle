@@ -123,19 +123,16 @@ fn a_message_opened_apart_offers_it_too() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// One's own message laid out in columns is the message, not something under it: it starts where the
+/// A message laid out in columns, taken up again, is the message, not something under it: it starts where the
 /// text does, with one line over it to write on and no word asking to write.
 #[test]
 fn a_message_in_columns_starts_where_the_text_does() {
     let table = "<p>Programme</p><table width=\"400\"><tr><td>9:00</td><td>Rough cut</td></tr></table>";
     let (mut a, dir) = app_with_html("again-columns", "Programme for Friday", table);
     let ctx = egui::Context::default();
-    for x in a.session.accounts.iter_mut() {
-        x.config.send_from = vec!["Studio Shop <shop@studio.example>".into()];
-    }
     a.session.prefs.new_mail_window = false;
     let key = a.session.list.iter().find(|m| m.subject == "Programme for Friday").map(|m| m.key.clone()).unwrap();
-    a.run("mail.resend", json!({"key": key.to_id()}));
+    a.run("mail.resend", json!({"key": key.to_id(), "confirmed": true}));
     assert!(a.session.compose.as_ref().is_some_and(|c| c.quote.is_some() && c.body.is_empty()));
     let (first, cell) = (settled_text_at(&ctx, &mut a, "Programme", SIZE).expect("its text"), settled_text_at(&ctx, &mut a, "Rough cut", SIZE));
     assert!(cell.is_some_and(|c| c.y > first.y), "its columns");

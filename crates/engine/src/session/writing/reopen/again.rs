@@ -164,7 +164,7 @@ impl Session {
         if html.as_ref().unwrap_or(&p.text).chars().nth(mime::HTML_MAX).is_some() {
             return Err(failed(TOO_BIG));
         }
-        let own = self.own_sender(t.folder.as_ref(), &p);
+        let own = self.own_sender(&t, &p);
         let mine = own.is_some();
         let (account, from) = match own {
             Some(from) => from,
@@ -306,15 +306,28 @@ impl Session {
     /// what they'd do with it.
     pub fn sent_by_me(&self, key: &MessageKey) -> bool {
         match self.loose(key) {
-            Some(l) => self.own_sender(l.outer.as_ref(), &l.parsed).is_some(),
-            None => self.summary(key).is_some_and(|m| self.sender_named(Some(key), &m.from.email).is_some()),
+            Some(_) => false,
+            None => self.went_from_here(key) && self.summary(key).is_some_and(|m| self.sender_named(Some(key), &m.from.email).is_some()),
         }
     }
 
-    /// The account and address (empty: its own) a message of the user's own went from; none for
-    /// someone else's, and for one whose sender the receiving server didn't believe.
-    fn own_sender(&self, folder: Option<&MessageKey>, p: &mime::Parsed) -> Option<(String, String)> {
-        if p.dmarc_failed { None } else { self.sender_named(folder, &p.from.email) }
+    /// The account and address (empty: its own) the message `t` of the user's own went from; none
+    /// for someone else's, for one whose sender the receiving server didn't believe, and for one
+    /// that isn't where what's sent is kept ([`Session::went_from_here`]).
+    fn own_sender(&self, t: &Taken, p: &mime::Parsed) -> Option<(String, String)> {
+        let here = self.loose(&t.key).is_none() && self.went_from_here(&t.key);
+        if p.dmarc_failed || !here { None } else { self.sender_named(t.folder.as_ref(), &p.from.email) }
+    }
+
+    /// Whether message `key` is where what's sent from here is kept: Sent Items, or the Outbox of an
+    /// account on this computer alone. Anywhere else the user's address in its From proves nothing:
+    /// it's anyone's to write, and few servers note that they didn't believe it.
+    fn went_from_here(&self, key: &MessageKey) -> bool {
+        self.folder(&key.account, &key.folder).is_some_and(|f| match f.role {
+            FolderRole::Sent => true,
+            FolderRole::Outbox => self.account(&key.account).is_some_and(|a| a.is_local()),
+            _ => false,
+        })
     }
 
     /// The account and address the user sends from as `email`: the message's own account first.

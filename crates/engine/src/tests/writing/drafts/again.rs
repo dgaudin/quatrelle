@@ -266,9 +266,9 @@ fn it_goes_from_where_it_went() {
     s.run("mail.resend", &json!({})).unwrap();
     assert_eq!(s.compose.as_ref().unwrap().from, "Bookings <bookings@studio.example>");
     s.run("compose.discard", &json!({})).unwrap();
-    // A shared mailbox's.
+    // A shared mailbox's, in its Sent Items.
     for f in s.accounts.iter_mut().flat_map(|a| a.folders.iter_mut()).filter(|f| f.path == "Archive") {
-        f.mailbox = Some("support@studio.example".into());
+        (f.mailbox, f.role) = (Some("support@studio.example".into()), FolderRole::Sent);
     }
     put(&mut s, "Archive", 9505, from("Support <support@studio.example>").as_bytes());
     assert!(asked(&s.run("mail.resend", &json!({})).unwrap()).is_empty());
@@ -285,14 +285,15 @@ fn it_goes_from_where_it_went() {
 }
 
 /// A message file, or an email attached to another, opened apart: taken up from there, in a
-/// window of its own.
+/// window of its own, as anyone's: its From is whoever's wrote the file.
 #[test]
 fn a_message_opened_apart_is_taken_up() {
     let mut s = sample_session("again-apart");
     let p = quatrelle_mime::parse(MINE.as_bytes()).unwrap();
     let key = s.open_message_file(MINE.as_bytes(), p);
-    assert!(s.sent_by_me(&key));
-    s.run("mail.resend", &json!({"key": key.to_id()})).unwrap();
+    assert!(!s.sent_by_me(&key));
+    assert!(matches!(asked(&s.run("mail.resend", &json!({"key": key.to_id()})).unwrap()).as_slice(), [AgainAsk::NotYours { .. }]));
+    s.run("mail.resend", &json!({"key": key.to_id(), "confirmed": true})).unwrap();
     let c = s.compose.clone().unwrap();
     assert!(c.window && c.account == "sample" && c.body.contains("plans") && c.attachments.len() == 1);
     done(s);

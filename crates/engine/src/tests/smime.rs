@@ -49,14 +49,18 @@ fn open_draft_raw(s: &mut Session, uid: u32, raw: &[u8]) -> quatrelle_model::Mes
 }
 
 fn open_raw_flagged(s: &mut Session, uid: u32, raw: &[u8], flags: quatrelle_model::Flags) -> quatrelle_model::MessageKey {
+    open_raw_in(s, "INBOX", uid, raw, flags)
+}
+
+fn open_raw_in(s: &mut Session, folder: &str, uid: u32, raw: &[u8], flags: quatrelle_model::Flags) -> quatrelle_model::MessageKey {
     let store = s.store.clone().unwrap();
-    let mut inbox = store.load_folder("sample", "INBOX").unwrap();
-    let key = quatrelle_model::MessageKey { account: "sample".into(), folder: "INBOX".into(), validity: inbox.validity, uid };
-    inbox.messages.insert(0, quatrelle_mime::summary_from_full(raw, key.clone(), flags, 0, s.clock.now));
-    store.save_folder("sample", "INBOX", &inbox).unwrap();
+    let mut list = store.load_folder("sample", folder).unwrap();
+    let key = quatrelle_model::MessageKey { account: "sample".into(), folder: folder.into(), validity: list.validity, uid };
+    list.messages.insert(0, quatrelle_mime::summary_from_full(raw, key.clone(), flags, 0, s.clock.now));
+    store.save_folder("sample", folder, &list).unwrap();
     store.write_body(&key, raw).unwrap();
-    s.apply(Event::FolderChanged { account: "sample".into(), folder: "INBOX".into() });
-    s.run("folder.open", &json!({"account": "sample", "folder": "INBOX"})).unwrap();
+    s.apply(Event::FolderChanged { account: "sample".into(), folder: folder.into() });
+    s.run("folder.open", &json!({"account": "sample", "folder": folder})).unwrap();
     s.run("list.open", &json!({"key": key.to_id()})).unwrap();
     key
 }
