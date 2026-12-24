@@ -194,3 +194,29 @@ fn a_pop_message_moved_offline_is_kept() {
     assert_eq!((subjects(&store, "pop-offline", "INBOX"), subjects(&store, "pop-offline", "Deleted Items").len()), (vec!["Two".to_string()], 2));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Changes made offline to a POP account's message, still with the edit writer as the account connects again,
+/// are made before those made since: marked, then moved, the message was moved first, and the mark found it no
+/// more where it was.
+#[test]
+fn a_pop_accounts_thread_starts_after_the_changes_already_handed_over() {
+    let id = pool::HELD_ACCOUNT;
+    let (store, dir, acc, silent) = pop_account(id);
+    // Refused at once: the thread is free for what it's asked.
+    drop(silent);
+    let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    pool.submit(Job::WorkOffline { on: true });
+    pool.submit(Job::Start { account: acc, password: Some(Secret::from("pw")) });
+    let one = key_of(&store, id, "INBOX", "One");
+    let held = pool::HOLD_EDITS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    pool.submit(Job::Apply { account: id.into(), op: Op::SetFlag { keys: vec![one.clone()], flag: Flag::Flagged, on: true, all: false } });
+    pool.submit(Job::WorkOffline { on: false });
+    pool.submit(Job::Apply { account: id.into(), op: Op::Move { keys: vec![one], to: "Deleted Items".into() } });
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(subjects(&store, id, "INBOX").contains(&"One".to_string()), "not before the mark");
+    drop(held);
+    pool.shutdown_and_wait();
+    let moved = store.load_folder(id, "Deleted Items").unwrap().messages.into_iter().find(|m| m.subject == "One").expect("moved");
+    assert!(moved.flags.flagged, "and marked");
+    let _ = std::fs::remove_dir_all(dir);
+}

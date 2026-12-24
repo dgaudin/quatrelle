@@ -107,7 +107,11 @@ fn edit_writer(store: Store, sink: Sink, rx: Receiver<Edit>) {
                 let _held = (account == HELD_ACCOUNT).then(|| HOLD_EDITS.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
                 write_edit(&store, &sink, account, op, worker, seen);
             }
-            Edit::Pop(account, edits) => changes::pop_edits_here(&store, &sink, &account, &edits),
+            Edit::Pop(account, edits) => {
+                #[cfg(test)]
+                let _held = (account == HELD_ACCOUNT).then(|| HOLD_EDITS.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
+                changes::pop_edits_here(&store, &sink, &account, &edits);
+            }
             Edit::File(account, folder, paths) => {
                 if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| changes::file_here(&store, &sink, &account, &folder, &paths))).is_err() {
                     log::error!("{account}: putting message files in a folder failed unexpectedly");
@@ -783,10 +787,13 @@ impl Pool {
         let for_worker = Arc::clone(&opened);
         let pop_edits: Arc<changes::PopEdits> = Arc::default();
         let its_edits = Arc::clone(&pop_edits);
+        let handed_over = if account.pop.is_some() { self.edits_so_far() } else { None };
+        let stopped = Arc::clone(&stop);
         let spawned = std::thread::Builder::new().name(format!("mail-{}", account.id)).spawn(move || {
             for t in before {
                 let _ = t.join();
             }
+            changes::made_first(handed_over, &stopped);
             // Its servers, whose connections File › Info tells of.
             crate::stream::seen::start(&acc, sieve_port);
             let mut w = Worker::new(acc.clone(), auth.clone(), store.clone(), sink.clone(), opts);

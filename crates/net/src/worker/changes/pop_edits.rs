@@ -4,7 +4,8 @@
 //! account's own thread when it has one (it keeps the record of what was downloaded). That thread
 //! can be held by a server that says nothing: what still waits for it as the account stops, or as
 //! Quatrelle closes, is made by the edit writer instead, each change once and in order. Without a
-//! thread (working offline), the edit writer makes them all.
+//! thread (working offline, its password awaited), the edit writer makes them all, and a thread that starts
+//! waits for those it has.
 
 use std::collections::VecDeque;
 use std::sync::PoisonError;
@@ -108,6 +109,17 @@ fn tell(sink: &Sink, account: &str, made: Made) {
     }
 }
 
+/// The account's thread starts once the edit writer has made the changes it was handed before (`handed_over`:
+/// [`Pool::edits_so_far`]), or the account stops.
+pub(in crate::worker) fn made_first(handed_over: Option<Receiver<()>>, stopped: &AtomicBool) {
+    let Some(made) = handed_over else { return };
+    while let Err(RecvTimeoutError::Timeout) = made.recv_timeout(Duration::from_millis(100)) {
+        if stopped.load(Ordering::SeqCst) {
+            return;
+        }
+    }
+}
+
 impl Worker {
     /// `op`, a POP account's, made here if nobody made it yet.
     pub(super) fn pop_edit(&mut self, op: Op) {
@@ -141,6 +153,12 @@ impl Pool {
                 self.pop_edits_to_writer(account, edits);
             }
         }
+    }
+
+    /// Answered once the edit writer has made what it was handed until now.
+    pub(in crate::worker) fn edits_so_far(&self) -> Option<Receiver<()>> {
+        let (done, made) = mpsc::channel();
+        self.edits.as_ref()?.send(Edit::Flush(done)).ok().map(|()| made)
     }
 
     /// What still waits for the thread of `account`, which stops: the edit writer makes it.

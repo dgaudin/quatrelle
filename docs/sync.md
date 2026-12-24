@@ -1164,7 +1164,10 @@ not seen before into the cache, saving the seen ids (`pop-seen.json`) after ever
 quits; with `popDelete` each one is then marked `DELE`, else a copy stays on the server. Lines
 and messages are capped and nothing with CR or LF is ever sent. Every other change (flags,
 moves, deletes, drafts, the sent copy) is made in the cache only; the worker carries out moves
-itself, since no server copy comes back. `account.add` with `pst` holds the account's first
+itself, since no server copy comes back. What still waits for a worker held by its server as the
+account stops, or as Quatrelle closes, is made by the edit writer instead, and so is every change made
+while working offline, or while the account's password is awaited (`worker/changes/pop_edits.rs`); a
+worker that starts waits for those handed over before it. `account.add` with `pst` holds the account's first
 connection until that data file has come into it (Outlook's "use an existing data file").
 
 ## In the browser (`apps/quatrelle-web`)

@@ -47,7 +47,7 @@ pub(super) use archive::archive_here;
 pub(super) use archive::copy_checked;
 pub(super) use filing::{file_here, file_name};
 pub(super) use pending_drafts::{PENDING_DRAFTS, PendingDraft, forget_draft, keep_draft};
-pub(super) use pop_edits::{PopEdits, pop_edits_here};
+pub(super) use pop_edits::{PopEdits, made_first, pop_edits_here};
 use remote::expunge_keys;
 pub use remote::{apply_remote, apply_remote_with};
 #[cfg(test)]
