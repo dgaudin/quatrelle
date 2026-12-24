@@ -4843,3 +4843,12 @@ key	Right	سهم لليمين
 	Write replies and forwards in the same font	كتابة الردود والرسائل المعاد توجيهها بالخط نفسه
 	Font for replies and forwards	خط الردود والرسائل المعاد توجيهها
 	Font size	حجم الخط
+	The original message in a reply	الرسالة الأصلية في الرد
+	The original message in a forward	الرسالة الأصلية عند إعادة التوجيه
+	A line goes down its side in a formatted message, a sign before each line in plain text.	يمتد خط على جانبها في الرسالة المنسقة، وتسبق علامة كل سطر في النص العادي.
+	Sign before each line in plain text	علامة قبل كل سطر في النص العادي
+	Below what you write	أسفل ما تكتبه
+	Below, further in	في الأسفل، مع إزاحة
+	Below, marked down its side	في الأسفل، مع علامة على الجانب
+	Attached	كمرفق
+	Left out	غير مضمَّنة

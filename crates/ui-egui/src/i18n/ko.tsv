@@ -4837,3 +4837,12 @@ key	Right	오른쪽 화살표
 	Write replies and forwards in the same font	회신과 전달도 같은 글꼴로 쓰기
 	Font for replies and forwards	회신과 전달 글꼴
 	Font size	글꼴 크기
+	The original message in a reply	회신에서의 원본 메시지
+	The original message in a forward	전달에서의 원본 메시지
+	A line goes down its side in a formatted message, a sign before each line in plain text.	서식 있는 메시지에서는 옆에 선이 그어지고, 일반 텍스트에서는 각 줄 앞에 기호가 붙습니다.
+	Sign before each line in plain text	일반 텍스트에서 각 줄 앞의 기호
+	Below what you write	작성한 글 아래
+	Below, further in	그 아래, 들여쓰기
+	Below, marked down its side	그 아래, 옆에 표시
+	Attached	첨부
+	Left out	포함하지 않음

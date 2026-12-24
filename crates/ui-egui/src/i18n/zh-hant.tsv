@@ -4849,3 +4849,12 @@ key	Right	向右鍵
 	Write replies and forwards in the same font	回覆和轉寄使用相同字型
 	Font for replies and forwards	回覆和轉寄的字型
 	Font size	字型大小
+	The original message in a reply	回覆中的原始郵件
+	The original message in a forward	轉寄中的原始郵件
+	A line goes down its side in a formatted message, a sign before each line in plain text.	在有格式的郵件中，其側邊有一條線；在純文字中，每行前有一個符號。
+	Sign before each line in plain text	純文字中每行前的符號
+	Below what you write	在您所寫內容的下方
+	Below, further in	在下方並縮排
+	Below, marked down its side	在下方並在側邊標記
+	Attached	作為附件
+	Left out	不包含

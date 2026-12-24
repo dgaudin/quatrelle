@@ -11,7 +11,7 @@ use super::*;
 mod markdown;
 
 /// A screen tall enough for File › Options' Reading group without scrolling.
-const SCREEN: egui::Vec2 = egui::vec2(1280.0, 1600.0);
+const SCREEN: egui::Vec2 = egui::vec2(1280.0, 2100.0);
 
 fn tall(ctx: &egui::Context, a: &mut MailApp, events: Vec<Event>) {
     let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SCREEN)), events, ..Default::default() };

@@ -19,6 +19,11 @@ pub(crate) type QuoteEditors = HashMap<(u64, usize), rich_edit::Editor>;
 /// of the same message read in the reading pane, whose heights aren't a text box's.
 const CELLS_FROM: usize = 10_000;
 
+/// How far in an original set off is drawn, and one with a line down its side (and that line).
+const SET_IN: f32 = 40.0;
+const LINE_IN: f32 = 12.0;
+const LINE: f32 = 2.0;
+
 /// The id a block of text of message `compose`'s quote is edited under (the editor's ids come
 /// from it): never a message's own, nor the signature editor's.
 pub(crate) fn cell_id(compose: u64, n: usize) -> u64 {
@@ -133,9 +138,18 @@ pub(super) fn show(
     let removed = q.removed_blocks().into_iter().map(|b| std::ptr::from_ref(b) as usize).collect();
     let mut cells = Cells { c, q: &q, index, eds, tokens: t, changed: Vec::new(), focus: None, removed, drawn: Vec::new() };
     let mut shown: Vec<String> = Vec::new();
-    let width = ui.available_width();
     let faces = crate::look::typefaces::loaded(ui.ctx());
-    {
+    // Set off (File › Options › Mail), as it goes out: further in, or a line down its side.
+    let left = match q.set_off {
+        mime::SetOff::No => 0.0,
+        mime::SetOff::Indent => SET_IN,
+        mime::SetOff::Line => LINE_IN,
+    };
+    let top = ui.cursor().min;
+    let mut room = ui.available_rect_before_wrap();
+    room.min.x += left;
+    let width = room.width();
+    ui.scope_builder(egui::UiBuilder::new().max_rect(room), |ui| {
         let mut body = Body {
             s,
             key: &q.key,
@@ -152,6 +166,10 @@ pub(super) fn show(
             edit: Some(&mut cells),
         };
         body.blocks(st, ui, &q.blocks, width, theme::surface_rgb(&t), mime::layout::Align::Left, 0);
+    });
+    if q.set_off == mime::SetOff::Line {
+        let line = Rect::from_min_max(top, egui::pos2(top.x + LINE, ui.min_rect().max.y));
+        ui.painter().rect_filled(line, 0.0, t.accent);
     }
     let (changed, focus, drawn) = (std::mem::take(&mut cells.changed), cells.focus, std::mem::take(&mut cells.drawn));
     drop(cells);

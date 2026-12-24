@@ -4839,3 +4839,12 @@ key	Right	Вправо
 	Write replies and forwards in the same font	Писать ответы и пересылаемые сообщения тем же шрифтом
 	Font for replies and forwards	Шрифт ответов и пересылаемых сообщений
 	Font size	Размер шрифта
+	The original message in a reply	Исходное сообщение в ответе
+	The original message in a forward	Исходное сообщение при пересылке
+	A line goes down its side in a formatted message, a sign before each line in plain text.	В сообщении с форматированием вдоль него идёт линия, в простом тексте перед каждой строкой стоит знак.
+	Sign before each line in plain text	Знак перед каждой строкой в простом тексте
+	Below what you write	Под вашим текстом
+	Below, further in	Ниже, с отступом
+	Below, marked down its side	Ниже, с отметкой сбоку
+	Attached	Во вложении
+	Left out	Не включать

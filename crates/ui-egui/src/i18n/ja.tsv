@@ -4835,3 +4835,12 @@ key	Right	→
 	Write replies and forwards in the same font	返信と転送も同じフォントで書く
 	Font for replies and forwards	返信と転送のフォント
 	Font size	フォント サイズ
+	The original message in a reply	返信での元のメッセージ
+	The original message in a forward	転送での元のメッセージ
+	A line goes down its side in a formatted message, a sign before each line in plain text.	書式付きのメッセージでは横に線が引かれ、テキスト形式では各行の前に記号が付きます。
+	Sign before each line in plain text	テキスト形式で各行の前に付ける記号
+	Below what you write	入力した文の下
+	Below, further in	その下に字下げして
+	Below, marked down its side	その下に横の印を付けて
+	Attached	添付する
+	Left out	含めない

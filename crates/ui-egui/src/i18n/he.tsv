@@ -4835,3 +4835,12 @@ key	Right	חץ ימינה
 	Write replies and forwards in the same font	לכתוב תשובות והעברות באותו גופן
 	Font for replies and forwards	הגופן של תשובות והעברות
 	Font size	גודל גופן
+	The original message in a reply	ההודעה המקורית בתשובה
+	The original message in a forward	ההודעה המקורית בהעברה
+	A line goes down its side in a formatted message, a sign before each line in plain text.	בהודעה מעוצבת עובר לצידה קו, ובטקסט רגיל יש סימן לפני כל שורה.
+	Sign before each line in plain text	סימן לפני כל שורה בטקסט רגיל
+	Below what you write	מתחת למה שתכתבו
+	Below, further in	מתחת, בהזחה
+	Below, marked down its side	מתחת, עם סימון בצד
+	Attached	כקובץ מצורף
+	Left out	לא נכללת

@@ -2,10 +2,11 @@
 // Copyright (c) 2026 Didier Gaudin
 //! File › Options › Mail: how messages are written unless said otherwise: the typeface, the size
 //! and the colour of new messages, and of replies and forwards when they have their own
-//! (`options.writingLook`).
+//! (`options.writingLook`); and what becomes of the original in a reply and in a forward
+//! (`options.original`).
 
-use quatrelle_engine::WritingLook;
 use quatrelle_engine::mime::rich::{DEFAULT_SIZE, SIZES};
+use quatrelle_engine::{Original, WritingLook};
 
 use super::*;
 use crate::rich_edit::{COLORS, FMT_H, FONTS, color_button};
@@ -86,4 +87,73 @@ fn size_box(ui: &mut Ui, label: &str, now: &WritingLook, which: &str) -> Set {
         .response
         .accessible_name(format!("{label}: {}", tl!("Font size")));
     set
+}
+
+/// The signs offered before each line of an original in plain text.
+const SIGNS: [&str; 4] = [">", ">>", "»", "|"];
+
+/// The rows of what becomes of the original.
+pub(super) fn original(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>) {
+    let d = &s.prefs.defaults;
+    let (reply, forward) = (d.reply_original, d.forward_original);
+    let about = tl!("A line goes down its side in a formatted message, a sign before each line in plain text.");
+    let marked = [reply, forward].contains(&Original::Prefix);
+    choice(ui, t, tl!("The original message in a reply"), "reply", &Original::ALL, reply, (reply == Original::Prefix).then_some(about), acts);
+    let label = tl!("The original message in a forward");
+    choice(ui, t, label, "forward", &Original::FORWARDED, forward, (forward == Original::Prefix).then_some(about), acts);
+    if marked {
+        let label = tl!("Sign before each line in plain text");
+        setting_row(ui, t, false, name(t, label), None, |ui| {
+            egui::ComboBox::from_id_salt("quote-sign")
+                .width(60.0)
+                .selected_text(d.sign())
+                .show_ui(ui, |ui| {
+                    for sign in Some(d.sign()).filter(|x| !SIGNS.contains(x)).into_iter().chain(SIGNS) {
+                        if ui.selectable_label(sign == d.sign(), sign).clicked() && sign != d.sign() {
+                            acts.push(Action::Run("options.original", json!({"sign": sign})));
+                        }
+                    }
+                })
+                .response
+                .accessible_name(label);
+        });
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn choice(
+    ui: &mut Ui,
+    t: &Tokens,
+    label: &str,
+    which: &'static str,
+    offered: &[Original],
+    now: Original,
+    about: Option<&str>,
+    acts: &mut Vec<Action>,
+) {
+    setting_row(ui, t, false, name(t, label), about.map(|a| note(t, a)), |ui| {
+        egui::ComboBox::from_id_salt(("original-in", which))
+            .width(260.0)
+            .selected_text(original_label(now))
+            .show_ui(ui, |ui| {
+                for o in offered {
+                    if ui.selectable_label(*o == now, original_label(*o)).clicked() && *o != now {
+                        acts.push(Action::Run("options.original", json!({which: o.code()})));
+                    }
+                }
+            })
+            .response
+            // The setting's name is beside it in the row, which doesn't hand it on.
+            .accessible_name(label);
+    });
+}
+
+fn original_label(o: Original) -> &'static str {
+    match o {
+        Original::Include => tl!("Below what you write"),
+        Original::Indent => tl!("Below, further in"),
+        Original::Prefix => tl!("Below, marked down its side"),
+        Original::Attach => tl!("Attached"),
+        Original::Leave => tl!("Left out"),
+    }
 }

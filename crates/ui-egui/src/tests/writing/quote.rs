@@ -9,6 +9,8 @@
 use super::super::list::follow_up::{Textures, frame_with_size};
 use super::*;
 
+mod set_off;
+
 /// A signature laid out in nested tables, as business mail writes one: a column of icons beside
 /// the numbers, a coloured warning line, a logo cell, a centred line under it all.
 const CARD: &str = r##"<html><body><p>Dear Riley,</p><p>We will share the updated invoice soon.</p>

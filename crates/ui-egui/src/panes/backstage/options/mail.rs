@@ -118,6 +118,7 @@ pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action
         }
         // The size new messages are written in (issue #267), with the typeface and the colour.
         writing::look(ui, s, &t, acts);
+        writing::original(ui, s, &t, acts);
         // Upstream issue #305: HTML even with nothing formatted, so what the mail server adds on
         // the way out (an Exchange signature written in HTML) keeps its look. On, as Outlook
         // writes mail in HTML.
