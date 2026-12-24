@@ -4691,5 +4691,8 @@ stranger	Ignore	להתעלם
 	The message was encrypted: this one is set to be encrypted too	ההודעה הייתה מוצפנת: גם זו תהיה מוצפנת
 	The message was signed: this one is set to be signed again as it's sent	ההודעה הייתה חתומה: זו תיחתם מחדש בעת השליחה
 	Sensitivity	רגישות
+	Message sent. No copy was kept, as you chose	ההודעה נשלחה. לא נשמר עותק, כפי שבחרת
+	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	לא נשלחה: השרת של חשבון זה אינו מציע אישורי מסירה. שלח שוב כדי לשלוח בלי אישור
+	this account's server keeps a copy of everything sent by itself	השרת של חשבון זה שומר מעצמו עותק של כל מה שנשלח
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	שרת הדואר היוצא אינו מציע אישורי מסירה, ולכן ההודעה לא נשלחה
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	השרת לא שמר את בקשת אישור המסירה, ולכן ההודעה לא נשלחה

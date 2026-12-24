@@ -4690,5 +4690,8 @@ stranger	Ignore	Ignorieren
 	The message was encrypted: this one is set to be encrypted too	Die Nachricht war verschlüsselt: Diese wird es auch sein
 	The message was signed: this one is set to be signed again as it's sent	Die Nachricht war signiert: Diese wird beim Senden neu signiert
 	Sensitivity	Vertraulichkeit
+	Message sent. No copy was kept, as you chose	Nachricht gesendet. Wie gewählt, wurde keine Kopie behalten
+	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	Nicht gesendet: Der Server dieses Kontos bietet keine Zustellbestätigungen an. Senden Sie erneut, um darauf zu verzichten
+	this account's server keeps a copy of everything sent by itself	der Server dieses Kontos behält von sich aus eine Kopie von allem Gesendeten
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	der Postausgangsserver bietet keine Zustellbestätigungen an, daher wurde die Nachricht nicht gesendet
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	der Server hat die Bitte um Zustellbestätigung nicht übernommen, daher wurde die Nachricht nicht gesendet

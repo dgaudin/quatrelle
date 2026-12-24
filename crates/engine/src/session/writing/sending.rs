@@ -90,7 +90,7 @@ impl Session {
         }
         let sig = self.signature_in_message(&self.signature_when(&to, reply));
         if let Some(c) = self.compose.as_mut() {
-            c.account = to;
+            c.goes_from(&to);
             c.from.clear();
             put_signature(c, &sig);
         }

@@ -92,6 +92,8 @@ pub use session::{
 pub use cmd::CalStyle;
 // A message sent again, or made the start of a new one.
 pub use session::{AGAIN_FILES_MAX, AGAIN_PEOPLE_MAX, AGAIN_REFUSALS, AgainAsk};
+// What a message asks of its sending.
+pub use session::{COPY_BY_SERVER, MessageOptions};
 // My templates (upstream issue #327).
 pub use session::{TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, template_title};
 

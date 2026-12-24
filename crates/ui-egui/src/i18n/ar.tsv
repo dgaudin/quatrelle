@@ -4699,5 +4699,8 @@ stranger	Ignore	تجاهل
 	The message was encrypted: this one is set to be encrypted too	كانت الرسالة مشفّرة: ستكون هذه مشفّرة أيضاً
 	The message was signed: this one is set to be signed again as it's sent	كانت الرسالة موقّعة: ستُوقَّع هذه من جديد عند إرسالها
 	Sensitivity	الحساسية
+	Message sent. No copy was kept, as you chose	أُرسلت الرسالة. لم يُحتفظ بأي نسخة، كما اخترت
+	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	لم تُرسل: لا يوفّر خادم هذا الحساب إيصالات التسليم. أرسلها مجددًا لإرسالها دون إيصال
+	this account's server keeps a copy of everything sent by itself	يحتفظ خادم هذا الحساب من تلقاء نفسه بنسخة من كل ما يُرسل
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	لا يوفّر خادم الإرسال إيصالات التسليم، لذلك لم تُرسل الرسالة
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	لم يحتفظ الخادم بإيصال التسليم المطلوب، لذلك لم تُرسل الرسالة

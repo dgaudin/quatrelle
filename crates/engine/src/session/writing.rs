@@ -30,6 +30,7 @@ use compose::with_html_signature;
 pub use compose::{
     CLOUD_UNSHARES, CloudState, LISTINGS_MAX, LinkAttachment, LinkState, Listed, PATHS_MAX, PasswordReminder, PendingUnshare, new_link_password,
 };
+pub use compose::{COPY_BY_SERVER, MessageOptions};
 pub use compose::{
     Compose, TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, add_pictures, signature_block,
     style_signature, template_title,
@@ -75,6 +76,11 @@ pub enum SendCheck {
     LinksFailed { names: Vec<String> },
     /// This many links of a draft couldn't be read on their Nextcloud again.
     LinksUnverified { count: usize },
+    /// A delivery receipt is asked for, and the outgoing server offers none: sent anyway, it goes
+    /// without.
+    NoReceipts,
+    /// It will have expired by the time it goes.
+    Expired,
 }
 
 impl Session {
@@ -485,8 +491,8 @@ impl Session {
             calendar: None,
             importance: c.importance,
             read_receipt: c.read_receipt,
-            sensitivity: Default::default(),
-            expires: 0,
+            sensitivity: c.options.sensitivity,
+            expires: c.options.expires,
             // Exchange alone carries voting buttons.
             voting: if self.account(&c.account).is_some_and(|a| a.config.ews.is_some()) { c.voting.clone() } else { String::new() },
             seven_bit: false,
@@ -550,6 +556,7 @@ impl Session {
             }
         }
         found.extend(Self::link_checks(c));
+        found.extend(self.option_checks(c));
         found
     }
 
@@ -645,7 +652,8 @@ impl Session {
     pub(super) fn deliver(&mut self, c: &Compose, raw: Vec<u8>, from: String, recipients: Vec<String>) -> CmdResult {
         self.can_send(&c.account)?;
         let local = self.account(&c.account).is_some_and(AccountState::is_local);
-        let sent_folder = self.account(&c.account).and_then(|a| a.folder(FolderRole::Sent)).map(|f| f.path.clone());
+        let options = self.send_options(c);
+        let sent_folder = self.sent_copy_folder(&c.account, &options);
         // Flagged to follow up: its copy in Sent looked for, then a reply to it.
         let goes = c.send_after.filter(|at| *at > self.clock.now && !local).unwrap_or(self.clock.now);
         self.watch_for_reply(c, &raw, goes);
@@ -654,17 +662,11 @@ impl Session {
         // handed over with its time at once (and kept here until the server has it, or while the
         // account is offline).
         if let Some(at) = c.send_after.filter(|at| *at > self.clock.now && !local) {
-            let item = OutboxItem {
-                id: c.id,
-                from,
-                recipients,
-                sent_folder,
-                queued: self.clock.now,
-                attempts: 0,
-                error: None,
-                not_before: at,
-                options: Default::default(),
-            };
+            // Its copy going elsewhere than Sent, it's kept here: the server, sending it by itself,
+            // would only know of Sent Items.
+            let usual_copy = options.copy.is_usual();
+            let item =
+                OutboxItem { id: c.id, from, recipients, sent_folder, queued: self.clock.now, attempts: 0, error: None, not_before: at, options };
             let store = self.store.as_ref().ok_or_else(|| CmdError::Failed("there is nowhere to keep it".into()))?;
             store.outbox_add(&c.account, &item, &raw).map_err(|e| CmdError::Failed(format!("the Outbox couldn't keep it: {e}")))?;
             if self.account(&c.account).is_some_and(|a| a.config.server_holds_delayed()) {
@@ -674,7 +676,7 @@ impl Session {
             self.finish_sent(c, false);
             // finish_sent says "sent"; it isn't yet.
             self.notices.pop();
-            if self.server_may_have(&c.account) {
+            if self.server_may_have(&c.account) && usual_copy {
                 self.notice_with("It will be sent {when}", &[("when", &quatrelle_model::dates::full_time(at, &self.clock))], false);
             } else {
                 self.waits_here(at);
@@ -683,14 +685,14 @@ impl Session {
         }
         if local {
             // Not kept in Sent: the message stays open, its draft too.
-            if let Some(folder) = &sent_folder {
+            if let Some(folder) = sent_folder.as_ref().filter(|_| options.copy != quatrelle_model::SentCopy::None) {
                 self.file_locally(&c.account, folder, &raw, true)?;
                 self.follow_up_reloaded(&c.account, folder);
             }
             self.finish_sent(c, true);
             return Ok(serde_json::json!({ "sent": c.id, "local": true }));
         }
-        self.jobs.push(Job::Send { account: c.account.clone(), id: c.id, raw, from, recipients, sent_folder, options: Default::default() });
+        self.jobs.push(Job::Send { account: c.account.clone(), id: c.id, raw, from, recipients, sent_folder, options });
         self.mark_sending(c.id);
         Ok(serde_json::json!({ "sending": c.id }))
     }
@@ -737,7 +739,7 @@ impl Session {
         self.sent_away.retain(|x| x.id != c.id);
         self.set_aside.retain(|x| x.id != c.id);
         self.mail_tips.remove(&c.id);
-        self.notice("Message sent", false);
+        self.notice(c.sent_words(), false);
     }
 
     /// A reply or forward delivered: its original marked replied to or forwarded. Exchange keeps

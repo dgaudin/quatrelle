@@ -12,6 +12,7 @@ mod delayed;
 mod files;
 mod fonts;
 mod mentions;
+mod options;
 mod sending;
 mod tables;
 mod templates;

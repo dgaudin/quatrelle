@@ -4694,5 +4694,8 @@ stranger	Ignore	Ignorer
 	The message was encrypted: this one is set to be encrypted too	Le message était chiffré : celui-ci le sera aussi
 	The message was signed: this one is set to be signed again as it's sent	Le message était signé : celui-ci sera signé de nouveau à l’envoi
 	Sensitivity	Caractère
+	Message sent. No copy was kept, as you chose	Message envoyé. Aucune copie n’a été gardée, comme vous l’avez choisi
+	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	Non envoyé : le serveur de ce compte ne propose pas d’accusé de remise. Envoyez à nouveau pour vous en passer
+	this account's server keeps a copy of everything sent by itself	le serveur de ce compte garde de lui-même une copie de tout ce qui est envoyé
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	le serveur d’envoi ne propose pas d’accusé de remise ; le message n’a donc pas été envoyé
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	le serveur n’a pas retenu l’accusé de remise demandé ; le message n’a donc pas été envoyé

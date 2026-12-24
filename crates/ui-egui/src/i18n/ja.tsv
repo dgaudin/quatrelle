@@ -4691,5 +4691,8 @@ stranger	Ignore	無視
 	The message was encrypted: this one is set to be encrypted too	元のメッセージは暗号化されていました。このメッセージも暗号化されます
 	The message was signed: this one is set to be signed again as it's sent	元のメッセージは署名されていました。このメッセージも送信時に署名されます
 	Sensitivity	秘密度
+	Message sent. No copy was kept, as you chose	メッセージを送信しました。選択どおり、コピーは保存されていません
+	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	送信されていません: このアカウントのサーバーは配信確認に対応していません。もう一度送信すると、確認なしで送信します
+	this account's server keeps a copy of everything sent by itself	このアカウントのサーバーは送信したものすべてのコピーを自動的に保存します
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	送信サーバーが配信確認に対応していないため、メッセージは送信されませんでした
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	サーバーが配信確認の要求を保持しなかったため、メッセージは送信されませんでした

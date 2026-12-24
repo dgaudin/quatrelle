@@ -78,7 +78,7 @@ impl Session {
             return Err(CmdError::Disabled("the message is being sent".into()));
         }
         if let Some(a) = account {
-            c.account = a.to_string();
+            c.goes_from(a);
         }
         let own = self.accounts.iter().find(|a| a.config.id == c.account).map(|a| a.config.email.clone()).unwrap_or_default();
         c.from = match address {

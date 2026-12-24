@@ -20,6 +20,8 @@ pub struct DraftBuild {
     source: Option<(ReplyMode, String)>,
     /// Its Nextcloud links, one header each in the copy ([`mime::with_link_headers`]).
     links: Vec<mime::LinkHeader>,
+    /// What it asks of its sending ([`mime::with_draft_options`]).
+    options: mime::DraftOptions,
 }
 
 /// Where a draft's copy goes once built, and for which save.
@@ -43,7 +45,8 @@ impl DraftBuild {
         let source = self.source.as_ref().map(|(m, k)| (*m, k.as_str()));
         // A draft's copy alone keeps its links: never the message sent nor the Outbox's.
         let raw = mime::build(&self.draft, &self.from, self.filing.at, &self.filing.mid)
-            .map(|raw| mime::with_link_headers(mime::draft_copy(raw, &self.draft.bcc, source), &self.links));
+            .map(|raw| mime::with_link_headers(mime::draft_copy(raw, &self.draft.bcc, source), &self.links))
+            .map(|raw| mime::with_draft_options(raw, &self.options));
         (raw, self.filing)
     }
 }
@@ -168,8 +171,8 @@ impl Session {
             calendar: None,
             importance: c.importance,
             read_receipt: c.read_receipt,
-            sensitivity: Default::default(),
-            expires: 0,
+            sensitivity: c.options.sensitivity,
+            expires: c.options.expires,
             voting: String::new(),
             seven_bit: false,
         };
@@ -187,7 +190,7 @@ impl Session {
         // again, it had neither).
         let source = c.source.as_ref().zip(c.mode).map(|(k, m)| (m, k.to_id()));
         let filing = DraftFiling { id: c.id, account: c.account.clone(), folder, mid, fp: 0, at: self.clock.now, links: self.saved_link_locals(c) };
-        Ok(DraftBuild { filing, draft, from, source, links: self.link_headers_of(c) })
+        Ok(DraftBuild { filing, draft, from, source, links: self.link_headers_of(c), options: c.draft_options() })
     }
 
     /// A copy of the message being written `id` without its files (tens of megabytes, say):

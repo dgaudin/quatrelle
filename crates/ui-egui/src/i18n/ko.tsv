@@ -4693,5 +4693,8 @@ stranger	Ignore	무시
 	The message was encrypted: this one is set to be encrypted too	메시지가 암호화되어 있었습니다. 이 메시지도 암호화됩니다
 	The message was signed: this one is set to be signed again as it's sent	메시지가 서명되어 있었습니다. 이 메시지는 보낼 때 다시 서명됩니다
 	Sensitivity	민감도
+	Message sent. No copy was kept, as you chose	메시지를 보냈습니다. 선택한 대로 사본은 보관하지 않았습니다
+	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	보내지 않았습니다. 이 계정의 서버는 배달 확인을 제공하지 않습니다. 다시 보내면 확인 없이 보냅니다
+	this account's server keeps a copy of everything sent by itself	이 계정의 서버는 보낸 모든 메시지의 사본을 스스로 보관합니다
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	보내는 서버가 배달 확인을 제공하지 않아 메시지를 보내지 않았습니다
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	서버가 요청한 배달 확인을 유지하지 않아 메시지를 보내지 않았습니다

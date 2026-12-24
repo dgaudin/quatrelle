@@ -4695,5 +4695,8 @@ stranger	Ignore	Игнорировать
 	The message was encrypted: this one is set to be encrypted too	Сообщение было зашифровано: это тоже будет зашифровано
 	The message was signed: this one is set to be signed again as it's sent	Сообщение было подписано: это будет подписано заново при отправке
 	Sensitivity	Конфиденциальность
+	Message sent. No copy was kept, as you chose	Письмо отправлено. Копия не сохранена, как вы и выбрали
+	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	Не отправлено: сервер этой учётной записи не поддерживает уведомления о доставке. Отправьте ещё раз, чтобы обойтись без него
+	this account's server keeps a copy of everything sent by itself	сервер этой учётной записи сам хранит копию всего отправленного
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	сервер исходящей почты не поддерживает уведомления о доставке, поэтому письмо не отправлено
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	сервер не сохранил запрос уведомления о доставке, поэтому письмо не отправлено

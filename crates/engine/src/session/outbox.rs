@@ -312,6 +312,9 @@ impl Session {
         // What it answers comes with what the Outbox owed it, below; it's no copy in Drafts.
         (c.source, c.mode) = (None, None);
         c.saved_id.clear();
+        // What it asked of its sending, and its time while that's still to come.
+        c.options.send = item.options.clone();
+        c.send_after = Some(item.not_before).filter(|at| *at > self.clock.now);
         // Signed and encrypted again as it goes.
         c.sign = signed;
         c.encrypt = encrypted;

@@ -9,11 +9,13 @@ use mime::rich::mention::MentionIds;
 mod cloud;
 mod digest;
 mod links;
+mod options;
 mod sent_links;
 mod templates;
 pub use cloud::{CLOUD_UNSHARES, CloudState, LISTINGS_MAX, Listed, PasswordReminder, PendingUnshare, new_link_password};
 pub use links::{LinkAttachment, LinkState, PATHS_MAX};
 pub use mime::rich::template::template_title;
+pub use options::{COPY_BY_SERVER, MessageOptions};
 pub use templates::{TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template};
 
 /// A message being written.
@@ -115,6 +117,9 @@ pub struct Compose {
     /// Hold it in the Outbox until then (Unix seconds): Outlook's Delay Delivery.
     #[serde(default)]
     pub send_after: Option<i64>,
+    /// Its sensitivity and expiry, a delivery receipt, and where its copy goes.
+    #[serde(default, skip_serializing_if = "MessageOptions::is_plain")]
+    pub options: MessageOptions,
     /// Flagged to follow up once sent (Follow Up while writing, as Outlook's): its copy in Sent
     /// is flagged so, until a reply. Never written into the message.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -174,6 +179,8 @@ impl Compose {
         if let Some(f) = self.follow_up {
             f.hash(&mut h);
         }
+        // What it asks of its sending, likewise.
+        self.hash_options(&mut h);
         // The links attached (none hashes nothing).
         for l in &self.links {
             (&l.account, &l.path).hash(&mut h);

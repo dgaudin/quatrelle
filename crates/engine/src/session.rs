@@ -100,6 +100,7 @@ pub use writing::{
 pub use writing::{
     CLOUD_UNSHARES, CloudState, LISTINGS_MAX, LinkAttachment, LinkState, Listed, PATHS_MAX, PasswordReminder, PendingUnshare, new_link_password,
 };
+pub use writing::{COPY_BY_SERVER, MessageOptions};
 pub use writing::{TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, template_title};
 
 /// A mailbox in the folder pane: an account, or a shared mailbox one opens ([`Session::pane_sections`]).
@@ -309,6 +310,9 @@ pub struct Session {
     /// the send comes: one that isn't sent after all opens again, being in neither Drafts nor
     /// the Outbox, and each counts as still being sent when Quatrelle closes (64 at most).
     pub(crate) sent_away: Vec<Compose>,
+    /// The accounts whose outgoing server said, since Quatrelle opened, that it offers no
+    /// delivery receipts ([`Event::NoReceipts`]).
+    pub(crate) no_receipts: HashSet<String>,
     /// Replies written in the reading pane and left for another message, as Outlook leaves them:
     /// kept in Drafts, and back in the pane when their message is read again (oldest first).
     pub set_aside: Vec<Compose>,

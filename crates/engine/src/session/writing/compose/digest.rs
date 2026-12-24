@@ -61,6 +61,7 @@ impl Compose {
             "importance": self.importance,
             "readReceipt": self.read_receipt,
             "voting": self.voting,
+            "options": self.options,
             "sendAfter": self.send_after,
             "followUp": self.follow_up,
             "sign": self.sign,

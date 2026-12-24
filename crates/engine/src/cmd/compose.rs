@@ -33,7 +33,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({ "kept": kept }))
         }),
         CommandSpec::new("compose.update", "Edit message", "Message", compose_update)
-            .params(r#"{"to"?: string, "cc"?: string, "bcc"?: string, "subject"?: string, "body"?: string, "marks"?: bool (the body uses **bold**, *italic*, - lists…), "account"?: string, "from"?: string (who it's from: a shared mailbox the account opens, or another address it may send from; empty: the account's own), "importance"?: "high"|"normal"|"low", "readReceipt"?: bool, "replyTo"?: string (where replies go), "sendAfter"?: number (Unix seconds: held in the Outbox until then; 0 sends at once), "voting"?: string (voting buttons, `;`-separated: "Approve;Reject"; Exchange accounts), "followUp"?: {"due"?: "today"|"tomorrow"|"thisWeek"|"nextWeek"|"none"|"YYYY-MM-DD", "reminder"?: "YYYY-MM-DDTHH:MM"|"none"} (its copy in Sent flagged so, until a reply) | false}"#)
+            .params(r#"{"to"?: string, "cc"?: string, "bcc"?: string, "subject"?: string, "body"?: string, "marks"?: bool (the body uses **bold**, *italic*, - lists…), "account"?: string, "from"?: string (who it's from: a shared mailbox the account opens, or another address it may send from; empty: the account's own), "importance"?: "high"|"normal"|"low", "readReceipt"?: bool, "replyTo"?: string (where replies go), "sendAfter"?: number (Unix seconds: held in the Outbox until then; 0 sends at once), "sensitivity"?: "normal"|"personal"|"private"|"confidential", "expires"?: number (Unix seconds; 0: never), "deliveryReceipt"?: bool, "sentCopy"?: "usual"|"none"|{"folder": string (a folder of the same account, its path)}, "voting"?: string (voting buttons, `;`-separated: "Approve;Reject"; Exchange accounts), "followUp"?: {"due"?: "today"|"tomorrow"|"thisWeek"|"nextWeek"|"none"|"YYYY-MM-DD", "reminder"?: "YYYY-MM-DDTHH:MM"|"none"} (its copy in Sent flagged so, until a reply) | false}"#)
             .when(has_compose),
         CommandSpec::new("compose.mailTips", "What the server says about the recipients", "Message", compose_mail_tips)
             .params(r#"{"refresh"?: bool (ask again, even if this set of recipients was asked about)}"#)
@@ -241,10 +241,12 @@ pub(super) fn compose_update(s: &mut Session, v: &Value) -> CmdResult {
     // A read receipt follows the account it's from (issue #418), unless it was changed by hand.
     let receipt_was = s.compose.as_ref().map(|c| s.read_receipt_from(&c.account));
     let receipt_now = account.as_deref().map(|a| s.read_receipt_from(a));
+    let options = s.options_asked(account.as_deref(), v)?;
     let c = s.compose.as_mut().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
     if c.sending {
         return Err(CmdError::Disabled("the message is being sent".into()));
     }
+    c.options = options;
     let cap = |x: &str| x.chars().take(1 << 20).collect::<String>();
     for (k, field) in [("to", &mut c.to), ("cc", &mut c.cc), ("bcc", &mut c.bcc), ("subject", &mut c.subject)] {
         if let Some(x) = p::str(v, k) {

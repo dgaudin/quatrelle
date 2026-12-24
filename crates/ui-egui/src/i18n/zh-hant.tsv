@@ -4705,5 +4705,8 @@ stranger	Ignore	忽略
 	The message was encrypted: this one is set to be encrypted too	原郵件是加密的：這封也將加密
 	The message was signed: this one is set to be signed again as it's sent	原郵件是簽署過的：這封將在傳送時重新簽署
 	Sensitivity	敏感度
+	Message sent. No copy was kept, as you chose	已傳送郵件。依您的選擇，未保留副本
+	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	未傳送：此帳戶的伺服器不提供送達回條。再次傳送即可不帶回條傳送
+	this account's server keeps a copy of everything sent by itself	此帳戶的伺服器會自行保留所有已傳送內容的副本
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	外寄伺服器不提供送達回條，因此郵件未傳送
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	伺服器未保留所要求的送達回條，因此郵件未傳送

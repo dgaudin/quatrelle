@@ -187,6 +187,10 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut people
                 }
                 SendCheck::MissingAttachment => None,
                 SendCheck::LinksFailed { names } => Some(tf!("The link to {names} couldn't be made. Send without it?", names = names.join(", "))),
+                SendCheck::NoReceipts => {
+                    Some(tl!("This account's server doesn't offer delivery receipts. The message can go without asking for one.").to_string())
+                }
+                SendCheck::Expired => Some(tl!("The message will have expired before it's sent.").to_string()),
                 SendCheck::LinksUnverified { count } => Some(tf!("{count} links couldn't be checked on Nextcloud. Send anyway?", count = count)),
             });
             for line in unread.into_iter().chain(lines) {
