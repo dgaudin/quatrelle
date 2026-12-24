@@ -229,9 +229,12 @@ fn a_list_of_members_cut_short_is_never_taken_for_all_of_it() {
         assert_eq!(read(none), (0, false));
     }
 
-    // As the file's turn comes: nobody is given it.
-    let mut r = clients(|_| {});
-    r.fake(|t| (t.outside.no_members, t.outside.expand_most) = (true, Some(1)));
+    // As the file's turn comes: nobody is given it, whom Graph does say either.
+    let mut r = clients(|t| {
+        let otto = t.outside.people.iter().find(|o| o.user.mail == OTTO).unwrap().user.clone();
+        t.chat_mut(THEIR_GROUP).unwrap().members.push(otto);
+    });
+    r.fake(|t| (t.outside.no_members, t.outside.expand_most) = (true, Some(2)));
     r.send_with(THEIR_GROUP, "1-1", "Our plan", offer());
     assert_eq!(why(&unsent(&mut r, THEIR_GROUP)), (Unsent::MembersUnknown, None));
     assert!(shares(&r).is_empty());
