@@ -61,7 +61,7 @@ fn everything_allowed_is_said_line_by_line() {
             "directory, this address before: no",
             "conversation, by address and domain: yes",
             "conversation, already there before: no",
-            "conversation, members read back: yes (2: with an id 2, an address 2, an organisation 2; of another organisation 1)",
+            "conversation, members read back: yes (2: with an id 2, an address 2, an organisation 2; of another organisation 1; you among them yes)",
             "conversation, their address is the one typed: yes",
             "conversation, they are of another organisation: yes",
             "conversation, by id and organisation: yes (the same one: yes)",
@@ -95,6 +95,23 @@ fn everything_allowed_is_said_line_by_line() {
     assert_eq!((&invite["recipients"], &invite["requireSignIn"]), (&json!([{"email": VERA}]), &json!(true)));
     assert_eq!((&invite["roles"], &invite["sendInvitation"]), (&json!(["read"]), &json!(false)));
     assert_eq!(t.outside.links, [json!({"type": "view", "scope": "users", "recipients": [{"email": VERA}]})]);
+}
+
+/// The address Graph gives of them isn't the one typed: said, and whether it is at least at its domain, never
+/// which; a list of the user alone is told from one of everyone.
+#[test]
+fn an_address_that_isnt_the_one_typed_is_said_to_be_another() {
+    for (shown, said) in
+        [("vera.marzipan@fabrikam.example", "no (at the same domain: yes)"), ("vera@elsewhere.example", "no (at the same domain: no)")]
+    {
+        let server = server(|t| t.outside.people[0].user.mail = shown.into());
+        let lines = run(&server, &vera());
+        assert_eq!(line(&lines, "conversation, their address"), format!("conversation, their address is the one typed: {said}"));
+    }
+    let server = server(|t| t.outside.members_most = Some(1));
+    let lines = run(&server, &OutsideCheck { chat: Some(THEIR_GROUP.into()), ..asked() });
+    let alone = "yes (1: with an id 1, an address 1, an organisation 1; of another organisation 0; you among them yes)";
+    assert_eq!(line(&lines, "outside chat, members by /members"), format!("outside chat, members by /members: {alone}"));
 }
 
 #[test]
@@ -238,7 +255,7 @@ fn a_file_and_a_chat_of_theirs_are_only_read() {
     let both = OutsideCheck { file: Some(THEIR_FILE.into()), chat: Some(THEIR_GROUP.into()), ..asked() };
     let open = server(|_| {});
     let lines = run(&open, &both);
-    let members = "yes (2: with an id 2, an address 2, an organisation 2; of another organisation 1)";
+    let members = "yes (2: with an id 2, an address 2, an organisation 2; of another organisation 1; you among them yes)";
     assert_eq!(
         lines[..lines.len() - 1],
         [

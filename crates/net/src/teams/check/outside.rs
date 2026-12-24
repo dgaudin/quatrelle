@@ -184,12 +184,15 @@ impl Outside<'_> {
             Some(_) => list.iter().filter(|m| text_of(m, "tenantId").and_then(|t| self.mine(&t)) == Some(false)).count().to_string(),
             None => "not known".into(),
         };
+        // A list of the user alone is how Graph may say that it keeps the others to itself.
+        let you = list.iter().any(|m| text_of(m, "userId").is_some_and(|i| i.eq_ignore_ascii_case(&self.ck.me.id)));
         format!(
-            "yes ({}: with an id {}, an address {}, an organisation {}; of another organisation {others})",
+            "yes ({}: with an id {}, an address {}, an organisation {}; of another organisation {others}; you among them {})",
             list.len(),
             with("userId"),
             with("email"),
-            with("tenantId")
+            with("tenantId"),
+            yes(you)
         )
     }
 
@@ -313,7 +316,15 @@ impl Outside<'_> {
         let list = read.ok().filter(Answer::ok)?;
         let me = self.ck.me.id.as_str();
         let other = list.body.get("value")?.as_array()?.iter().find(|m| !text_of(m, "userId").is_some_and(|i| i.eq_ignore_ascii_case(me)))?;
-        let same = text_of(other, "email").map_or("not known", |a| yes(a.eq_ignore_ascii_case(who.as_str())));
+        // Another one, and elsewhere: what a member shows isn't proven to be their organisation's.
+        let same = match text_of(other, "email") {
+            None => "not known".to_string(),
+            Some(a) if a.eq_ignore_ascii_case(who.as_str()) => "yes".into(),
+            Some(a) => {
+                let near = a.rsplit_once('@').is_some_and(|(_, d)| d.eq_ignore_ascii_case(who.domain()));
+                format!("no (at the same domain: {})", yes(near))
+            }
+        };
         self.say(format!("conversation, their address is the one typed: {same}"));
         let guid = |k: &str| text_of(other, k).filter(|i| is_object_id(i));
         let (id, tenant) = (guid("userId"), guid("tenantId"));
