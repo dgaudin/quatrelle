@@ -380,6 +380,8 @@ impl Window {
 
 /// How large a letter's badge is drawn.
 pub(crate) const SIZE: f32 = 11.5;
+/// Where a small button's name begins, past its picture.
+const PICTURE: f32 = 22.0;
 
 impl KeyTips {
     /// The letters over the buttons drawn, and in what a screen reader reads of them.
@@ -425,14 +427,20 @@ impl KeyTips {
             let color = if i.enabled { t.surface } else { t.surface.gamma_multiply(0.75) };
             let fill = if i.enabled { t.text } else { t.dim };
             let galley = painter.layout_no_wrap(left.to_string(), theme::bold(SIZE), color);
-            // Under a large button's picture and name; over a small one's picture.
-            let middle = if i.level == Level::Tabs || i.rect.height() > 44.0 {
-                egui::pos2(i.rect.center().x, i.rect.bottom() - 3.0)
+            // Under a tab's name, a large button's picture and name; over a small one's picture,
+            // its name left to be read.
+            let size = galley.size() + vec2(8.0, 1.0);
+            let middle = if i.level == Level::Tabs {
+                egui::pos2(i.rect.center().x, i.rect.bottom() + 5.0)
+            } else if i.rect.height() > 44.0 {
+                egui::pos2(i.rect.center().x, i.rect.bottom() + 1.0)
+            } else if i.rect.width() > 40.0 {
+                egui::pos2(i.rect.left() + PICTURE - size.x / 2.0, i.rect.center().y + 2.0)
             } else {
-                egui::pos2(i.rect.left() + 16.0_f32.min(i.rect.width() / 2.0), i.rect.bottom() - 5.0)
+                egui::pos2(i.rect.center().x, i.rect.bottom() - 5.0)
             };
             let screen = ctx.content_rect();
-            let badge = Align2::CENTER_CENTER.anchor_size(middle, galley.size() + vec2(8.0, 1.0));
+            let badge = Align2::CENTER_CENTER.anchor_size(middle, size);
             // Whole in the window, even at its edge.
             let into = vec2((screen.left() - badge.left()).max(0.0) - (badge.right() - screen.right()).max(0.0), 0.0);
             let badge = badge.translate(into);
