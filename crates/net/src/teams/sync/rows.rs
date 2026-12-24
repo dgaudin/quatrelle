@@ -129,6 +129,7 @@ fn row_of(r: &ChatRecord, me: &str, tenant: &str) -> ChatRow {
         members: u32::try_from(c.members.len()).unwrap_or(u32::MAX),
         person: if c.kind == ChatKind::OneOnOne { others().next().map(|m| m.user_id.clone()) } else { None },
         call: false,
+        unchecked: false,
         federated: false,
         source: None,
         favorite: false,

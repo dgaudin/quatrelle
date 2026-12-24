@@ -38,6 +38,8 @@ const QUERY_CHARS: usize = 200;
 /// The most photos remembered as asked: past it, the set starts again (the engine still asks
 /// each one once).
 const PHOTOS_ASKED_MAX: usize = 5_000;
+/// The most rows said to be on screen.
+const ROWS_SHOWN_MAX: usize = 100;
 
 /// What a row's picture is (a group's is always the group's, whatever its name).
 pub(crate) fn picture_of(r: &ChatRow) -> RowPicture {
@@ -117,6 +119,16 @@ fn no_one_shown(s: &Session, c: &mut ConversationsUi, acts: &mut Vec<Action>) {
 pub(crate) fn list_not_drawn(s: &Session, c: &mut ConversationsUi, acts: &mut Vec<Action>) {
     if !std::mem::take(&mut c.list_drawn) {
         no_one_shown(s, c, acts);
+    }
+    if !std::mem::take(&mut c.rows_drawn) {
+        rows_shown(s, Vec::new(), acts);
+    }
+}
+
+/// Webex's rows on screen, told to the worker when they are others: it reads who is in those nobody checked.
+fn rows_shown(s: &Session, chats: Vec<String>, acts: &mut Vec<Action>) {
+    if s.webex_rows_shown() != chats && s.webex_unavailable().is_none() {
+        acts.push(Action::Run("webex.visible", json!({"chats": chats})));
     }
 }
 
@@ -287,10 +299,12 @@ pub(crate) fn rows_pane(
     }
     ui.spacing_mut().item_spacing.y = 0.0;
     let mut people: Vec<String> = Vec::new();
+    let mut shown: Vec<String> = Vec::new();
     let menu_now = std::mem::take(&mut c.menu_on_open);
     let out = area.show_rows(ui, ROW_H, rows.len(), |ui, range| {
         for i in range {
             let Some(r) = rows.get(i) else { continue };
+            shown.push(r.id.clone());
             if let Some(p) = r.person.as_ref().filter(|_| r.kind == ChatKind::OneOnOne) {
                 people.push(p.clone());
             }
@@ -306,6 +320,11 @@ pub(crate) fn rows_pane(
         }
     });
     c.view = (out.state.clamped_offset().y, out.inner_rect.height());
+    if view.service == Service::Webex {
+        c.rows_drawn = true;
+        shown.truncate(ROWS_SHOWN_MAX);
+        rows_shown(s, shown, acts);
+    }
     people.sort();
     people.dedup();
     for user in people.iter().filter(|_| view.can.pictures) {
@@ -441,6 +460,14 @@ fn row(
         }
         x += w + 6.0;
         said.push(tl!("External").to_string());
+    } else if r.unchecked && r.kind == ChatKind::OneOnOne {
+        // The name is an address, or the one they chose.
+        let (w, tr) = tag(&p, t, tl!("Not checked"), x, line1);
+        if ui.rect_contains_pointer(tr) {
+            resp.clone().on_hover_text(tl!("This person may be outside your organisation: that isn't checked yet"));
+        }
+        x += w + 6.0;
+        said.push(tl!("Not checked").to_string());
     }
     let name = name_of(view.service, r);
     let font = if unread { theme::bold(14.0) } else { theme::regular(14.0) };
@@ -533,6 +560,7 @@ mod tests {
             members,
             person: None,
             call: false,
+            unchecked: false,
             federated: false,
             source: None,
             favorite: false,

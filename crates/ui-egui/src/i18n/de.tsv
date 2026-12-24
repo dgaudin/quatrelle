@@ -2458,6 +2458,8 @@ folder	Online Archive	Online-Archiv
 	No conversation found	Keine Unterhaltung gefunden
 	Members: {n}	Mitglieder: {n}
 	Someone in this conversation is outside your organisation	Jemand in dieser Unterhaltung gehört nicht zu Ihrer Organisation
+	Not checked	Nicht geprüft
+	This person may be outside your organisation: that isn't checked yet	Diese Person gehört vielleicht nicht zu Ihrer Organisation: Das ist noch nicht geprüft
 	Can't be read here	Hier nicht lesbar
 	You're no longer in this conversation	Sie gehören dieser Unterhaltung nicht mehr an
 # Teams: reading a conversation (its messages, pictures, files and cards).
@@ -3997,6 +3999,7 @@ kind	Home	Privat
 	Open an attached email	Eine angehängte E-Mail öffnen
 	Open or save a shared file	Eine freigegebene Datei öffnen oder speichern
 	People shown	Angezeigte Personen
+	Conversations shown	Angezeigte Unterhaltungen
 	People to mention	Personen zum Erwähnen
 	People's view	Personenansicht
 	Previous conversation	Vorherige Konversation

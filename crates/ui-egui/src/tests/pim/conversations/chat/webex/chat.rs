@@ -95,6 +95,36 @@ fn the_head_says_who_is_in_it() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// While nobody checked who the other person of two is, the head and the list say so before the name they
+/// chose; a group says nothing there, but where more are in it than were read, its members do.
+#[test]
+fn what_nobody_checked_is_said() {
+    let (mut a, dir, ctx) = with_karim("webex-head-unchecked", two());
+    a.session.webex_chats.members = Default::default();
+    (a.session.webex_chats.rows[0].external, a.session.webex_chats.rows[0].unchecked) = (false, true);
+    let all = texts(&ctx, &mut a);
+    let at = |text: &str| all.iter().filter(|(t, _)| t == text).map(|(_, r)| *r).collect::<Vec<_>>();
+    let (marks, names) = (at("Not checked"), at("Karim Exemple"));
+    assert_eq!((marks.len(), at("External").len()), (2, 0), "in the list and over the messages: {all:?}");
+    for mark in marks {
+        assert!(names.iter().any(|n| (n.center().y - mark.center().y).abs() < 6.0 && mark.right() <= n.left()), "{all:?}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+
+    let says = "Only 3 members are known: others may be outside your organisation";
+    for (unchecked, count) in [(true, "Members: 3+"), (false, "Members: 3")] {
+        let (mut a, dir, ctx) = roof("webex-head-more", two());
+        (a.session.webex_chats.rows[0].external, a.session.webex_chats.rows[0].unchecked) = (false, unchecked);
+        let seen = pane(&ctx, &mut a, vec![]);
+        let at = seen.text(count).center();
+        let beside = |text: &str| seen.texts.iter().any(|(t, r)| t == text && (r.center().y - at.y).abs() < 20.0);
+        assert!(!beside("Not checked") && !beside("External"), "{:?}", seen.texts);
+        click(&ctx, &mut a, at);
+        assert_eq!(pane(&ctx, &mut a, vec![]).has(says), unchecked);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
 /// ⋯ is the space's own menu: with one other person whose address is known, it opens the conversation, or
 /// calls them, in the Webex application; in a group it can't.
 #[test]

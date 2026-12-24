@@ -2456,6 +2456,8 @@ folder	Online Archive	Online-archief
 	No conversation found	Geen gesprek gevonden
 	Members: {n}	Leden: {n}
 	Someone in this conversation is outside your organisation	Iemand in dit gesprek hoort niet bij je organisatie
+	Not checked	Niet gecontroleerd
+	This person may be outside your organisation: that isn't checked yet	Deze persoon hoort misschien niet bij je organisatie: dat is nog niet gecontroleerd
 	Can't be read here	Hier niet leesbaar
 	You're no longer in this conversation	Je neemt niet meer deel aan dit gesprek
 # Teams: reading a conversation (its messages, pictures, files and cards).
@@ -3999,6 +4001,7 @@ kind	Home	Privé
 	Open an attached email	Een bijgevoegde e-mail openen
 	Open or save a shared file	Een gedeeld bestand openen of opslaan
 	People shown	Getoonde personen
+	Conversations shown	Getoonde gesprekken
 	People to mention	Te vermelden personen
 	People's view	Personenweergave
 	Previous conversation	Vorig gesprek

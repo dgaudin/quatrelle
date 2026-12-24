@@ -2456,6 +2456,8 @@ folder	Online Archive	在线存档
 	No conversation found	未找到会话
 	Members: {n}	成员：{n}
 	Someone in this conversation is outside your organisation	此会话中有组织外部的人员
+	Not checked	未核实
+	This person may be outside your organisation: that isn't checked yet	此人可能是组织外部人员：尚未核实
 	Can't be read here	无法在此阅读
 	You're no longer in this conversation	你已不在此会话中
 # Teams: reading a conversation (its messages, pictures, files and cards).
@@ -4009,6 +4011,7 @@ kind	Home	住宅
 	Open an attached email	打开附件邮件
 	Open or save a shared file	打开或保存共享文件
 	People shown	显示的人员
+	Conversations shown	显示的会话
 	People to mention	要提及的人员
 	People's view	人员视图
 	Previous conversation	上一個對話

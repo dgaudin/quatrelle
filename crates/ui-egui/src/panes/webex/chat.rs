@@ -4,9 +4,11 @@
 //! screen the other conversations use; a new conversation in its place while one is written
 //! (`conversations/new_chat/webex.rs`); asking to choose one when none is open.
 //!
-//! Its head: "External" first and whole when someone in it is of another organisation, its name, how many
-//! are in it and who, the bell of its notifications, and ⋯, which has the space's own menu: for a
-//! conversation of two, opening it or calling them in the Webex application.
+//! Its head: "External" first and whole when someone in it is of another organisation ("Not checked" while
+//! that isn't known of the other person of two), its name, how many are in it and who, the bell of its
+//! notifications, and ⋯, which has the space's own menu: for a conversation of two, opening it or calling
+//! them in the Webex application. Where there are more members than Quatrelle reads and none of those it
+//! read is from outside, the list of them says that the others weren't checked.
 //!
 //! What is hostile here: the space's title and its members' names are other people's: each on one line,
 //! cut to the room there is, after "External" for whoever isn't proven of the organisation.
@@ -63,6 +65,8 @@ fn head(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, acts: &mut Vec<Action
     ui.horizontal(|ui| {
         if row.external {
             tag(ui, t, tl!("External")).on_hover_text(tl!("Someone in this conversation is outside your organisation"));
+        } else if row.unchecked && row.kind == ChatKind::OneOnOne {
+            tag(ui, t, tl!("Not checked")).on_hover_text(tl!("This person may be outside your organisation: that isn't checked yet"));
         }
         let room = (ui.available_width() - BUTTONS).max(60.0);
         let name = widgets::one_line(ui, &conversations::name_of_row(p.view.service, row), theme::bold(17.0), t.text, room);
@@ -88,8 +92,16 @@ fn members(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow) {
         return;
     }
     let (t, org) = (&p.t, s.prefs.webex_chat.me.org.as_str());
-    ui.menu_button(tf!("Members: {n}", n = n), |ui| {
+    // More than are read: how many isn't known.
+    let more = row.unchecked && !list.is_empty();
+    let said = if more { format!("{n}+") } else { n.to_string() };
+    ui.menu_button(tf!("Members: {n}", n = said), |ui| {
         ui.set_min_width(MEMBERS_W);
+        if more {
+            let text = tf!("Only {n} members are known: others may be outside your organisation", n = n);
+            ui.add(egui::Label::new(RichText::new(text).size(12.5).color(t.dim)).wrap());
+            ui.add_space(4.0);
+        }
         egui::ScrollArea::vertical().max_height(MEMBERS_H).show_rows(ui, MEMBER_H, list.len(), |ui, range| {
             for m in list.get(range).unwrap_or_default() {
                 ui.horizontal(|ui| {

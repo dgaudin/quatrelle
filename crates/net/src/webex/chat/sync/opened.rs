@@ -5,11 +5,9 @@
 //! is Webex's; its members, when it is opened and once an hour at most.
 
 use quatrelle_model::pim::teams::OPEN_WINDOW;
-use quatrelle_model::pim::webex::MAX_SPACE_MEMBERS;
 use quatrelle_model::pim::webex::assumed::PAGE;
 
-use super::super::store::spaces::Named;
-use super::super::{people, read};
+use super::super::read;
 use super::*;
 
 /// Another space is open ([`Worker::open`], [`Worker::focused`]), or the window's focus changed: its
@@ -78,18 +76,12 @@ pub(in crate::webex::chat) fn open_turn(w: &mut Worker) -> Turn {
         }
         return Turn::Worked;
     }
-    if members_due(w, r) {
+    if members::due(w, r) {
         spent(w);
-        ask_members(w, &chat);
+        members::ask(w, &chat);
         return Turn::Worked;
     }
     Turn::Idle(w.focused.then(|| w.sync.open_due.saturating_sub(now)))
-}
-
-/// Whether the members of `r` were read too long ago.
-fn members_due(w: &Worker, r: &SpaceRecord) -> bool {
-    let hour = i64::try_from(w.d.timing.members.as_secs()).unwrap_or(i64::MAX);
-    r.known.asked == 0 || w.unix().saturating_sub(r.known.asked) >= hour || r.known.asked > w.unix()
 }
 
 fn older_turn(w: &mut Worker, chat: String, before: i64) -> Turn {
@@ -146,59 +138,4 @@ fn meet(w: &mut Worker, chat: &str) -> Turn {
         }
     }
     Turn::Worked
-}
-
-/// The members of `chat` asked for. Whatever comes of it, they aren't again before an hour, unless
-/// nothing could be asked at all.
-pub(super) fn ask_members(w: &mut Worker, chat: &str) {
-    w.sync.members_wanted.remove(chat);
-    let asked = w.ask(|api| api.members(chat));
-    let unix = w.unix().max(1);
-    match asked {
-        Ok(rows) => {
-            let mut seen = HashSet::new();
-            let mut members: Vec<Member> = rows.items.iter().filter_map(read::member_of).filter(|m| seen.insert(m.user_id.clone())).collect();
-            let more = rows.more || members.len() > MAX_SPACE_MEMBERS;
-            members.truncate(MAX_SPACE_MEMBERS);
-            members_read(w, chat, members, more, unix);
-        }
-        Err(_) if w.blocked().is_some() => {}
-        Err(_) => change(w, chat, |r| r.known.asked = unix),
-    }
-}
-
-fn members_read(w: &mut Worker, chat: &str, members: Vec<Member>, more: bool, asked: i64) {
-    let Some(mut r) = w.sync.spaces.get(chat).cloned() else { return };
-    if members.is_empty() {
-        // The user is one of them, so this is no answer: what was known stays.
-        return change(w, chat, |r| r.known.asked = asked);
-    }
-    let before = telling::members_of(w, chat);
-    people::met(w, members.iter().map(|m| (m.user_id.clone(), Named { name: m.name.clone(), address: m.address.clone() })));
-    r.know(&members, more, asked, &w.me.id, &w.me.org);
-    telling::reckon(w, &mut r, Some(&members));
-    written(w.copy.put_members(&r, &members));
-    // Who wrote and isn't one of them left, or isn't a person who joins: their name is the directory's.
-    let last = w.copy.last_pages(&r, OPEN_WINDOW);
-    let strangers = w.sync.strangers.entry(chat.to_string()).or_default();
-    strangers.clear();
-    for m in &last {
-        if let quatrelle_model::pim::teams::Sender::User { id, .. } = &m.sender
-            && !members.iter().any(|x| x.user_id == *id)
-        {
-            strangers.insert(id.clone());
-        }
-    }
-    let unnamed: Vec<String> = {
-        let names = telling::Names::of(w, &members);
-        last.iter().flat_map(|m| names.unnamed(m)).collect()
-    };
-    people::want(w, unnamed);
-    w.sync.spaces.insert(chat.to_string(), r);
-    telling::rows(w, [chat]);
-    telling::open_space(w);
-    if before != members {
-        // The names on screen may be others.
-        telling::changed(w, chat, last.into_iter().filter(|m| m.deleted.is_none()).collect());
-    }
 }

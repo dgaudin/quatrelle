@@ -530,6 +530,7 @@ fn row_of(account: &str, r: &TalkRoom) -> ChatRow {
         // The other person of a conversation of two: where a private reply to them goes.
         person: r.peer.clone().filter(|_| r.kind == ChatKind::OneOnOne),
         call: r.call,
+        unchecked: false,
         federated: r.federated,
         source: Some(account.to_string()),
         favorite: r.favorite,

@@ -1029,8 +1029,12 @@ asked for, within 60 requests in any minute, and 21 of those nobody asked for.
   at the end of that minute, and what shows by then is unread and announced; after that, what moved it was no
   message. A space new to the list is read up to a minute before the list was last read, no further: the
   first words of a conversation are never read in silence.
-- **The open space** is read every 5 seconds while the window has the focus, and only then; its members
-  as it opens, once an hour at most, and when someone writes who isn't one.
+- **The open space** is read every 5 seconds while the window has the focus, and only then.
+- **Members** (`sync/members.rs`) are read when a space opens, once an hour at most; before the messages of one
+  that moved; when someone writes who isn't one and may have joined since; and for the rows of the list on
+  screen (`webex.visible`), once. A reading that fails is made again after 30 seconds, then twice as long each
+  time, up to half an hour: it is that space's trouble alone. Until they are read, or when there are more than
+  the 500 read, the row says that not everyone was checked (`ChatRow::unchecked`).
 - **Pages** are 100 messages, as asked and as kept, 5,000 in all for a space. More than a page since the
   last reading leaves a hole that is known: it is filled, 2 pages at most (5 in the open space), or
   what is before it is let go, as Webex has it still. Nothing on screen skips over messages.

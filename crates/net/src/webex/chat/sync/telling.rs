@@ -118,7 +118,9 @@ pub(super) fn members_of(w: &Worker, chat: &str) -> Vec<Member> {
 /// `members`: its own, when the caller has them.
 pub(super) fn reckon(w: &Worker, r: &mut SpaceRecord, members: Option<&[Member]>) {
     r.unread = w.copy.unread(r, &w.me.id);
-    let last = w.copy.last_pages(r, 20).into_iter().rfind(|m| m.deleted.is_none());
+    let recent = w.copy.last_pages(r, 20);
+    r.meet(&w.me.id, recent.iter().rev().map(|m| &m.sender));
+    let last = recent.into_iter().rfind(|m| m.deleted.is_none());
     let read;
     let members = match members {
         Some(members) => members,
@@ -158,12 +160,15 @@ pub(super) fn may_write(w: &Worker, r: &SpaceRecord) -> MayWrite {
     }
 }
 
-/// What the list shows of a space. Its name is empty when Webex never gave its title.
+/// What the list shows of a space. Its name is empty when Webex never gave its title. The title of a
+/// one-to-one conversation is the name the other person chose: it stands only while nothing else is known,
+/// and the row then says that nobody checked.
 fn row_of(w: &Worker, r: &SpaceRecord) -> ChatRow {
     let direct = r.space.kind == ChatKind::OneOnOne;
     let other = r.known.other.as_ref();
     let title = r.space.title.clone().unwrap_or_default();
-    let name = other.map(|o| one_line(&o.name)).filter(|n| !n.is_empty()).unwrap_or(title);
+    let known = other.and_then(|o| [&o.name, &o.address].into_iter().map(|n| one_line(n)).find(|n| !n.is_empty()));
+    let name = known.unwrap_or(title);
     // The first name of who wrote last, in a group.
     let who = r.last.as_ref().filter(|_| !direct).and_then(|l| match &l.sender {
         Sender::User { id, .. } if *id == w.me.id => None,
@@ -187,6 +192,7 @@ fn row_of(w: &Worker, r: &SpaceRecord) -> ChatRow {
         left: false,
         unreadable: r.refused_until > w.unix(),
         external: r.known.external,
+        unchecked: r.unchecked(),
         members: r.known.count,
         person: other.map(|o| o.id.clone()),
         call: false,

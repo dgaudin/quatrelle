@@ -13,6 +13,9 @@ use crate::ChatService;
 /// Which spaces the list shows (`webex.filter`): none is archived nor hidden.
 const FILTERS: [ChatFilter; 3] = [ChatFilter::All, ChatFilter::Unread, ChatFilter::Favorites];
 
+/// The most rows said to be on screen at once.
+const ROWS: usize = 100;
+
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("webex.chat", "Use Webex messaging", OPTIONS, chat)
@@ -28,6 +31,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(ready),
         CommandSpec::new("webex.older", "Older messages", MODULE, older)
             .params(r#"{"chat": string (the open space)} → {"asked": bool}"#)
+            .when(ready),
+        CommandSpec::new("webex.visible", "Conversations shown", MODULE, visible)
+            .params(r#"{"chats": [string] (the ids of the listed spaces on screen, at most 100, none once the list isn't: who is in those nobody checked is read, to say who is from outside)} → {"asked": bool (they aren't the ones last told)}"#)
             .when(ready),
         CommandSpec::new("webex.filter", "Filter", MODULE, filter)
             .params(r#"{"filter": "all" | "unread" | "favorites"} (which spaces the list shows; the one open stays open)"#)
@@ -75,6 +81,17 @@ fn open(s: &mut Session, v: &Value) -> CmdResult {
 fn older(s: &mut Session, v: &Value) -> CmdResult {
     opened(s, v)?;
     Ok(json!({"asked": s.webex_older()?}))
+}
+
+fn visible(s: &mut Session, v: &Value) -> CmdResult {
+    let given = v.get("chats").and_then(Value::as_array).ok_or_else(|| CmdError::Params("`chats` (a list of ids) is required".into()))?;
+    if given.len() > ROWS {
+        return Err(CmdError::Params(format!("at most {ROWS} conversations at once")));
+    }
+    let id = |c: &Value| c.as_str().filter(|id| webex_id_ok(id)).map(str::to_string);
+    let chats: Option<Vec<String>> = given.iter().map(id).collect();
+    let chats = chats.ok_or_else(|| CmdError::Params("`chats` are ids of Webex's".into()))?;
+    Ok(json!({"asked": s.webex_show_rows(chats)}))
 }
 
 fn filter(s: &mut Session, v: &Value) -> CmdResult {

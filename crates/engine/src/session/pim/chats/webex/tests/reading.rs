@@ -97,6 +97,29 @@ fn only_a_whole_list_takes_spaces_away() {
     done(s);
 }
 
+/// The rows on screen are told to the worker when they change, and to the next one; ids that can't be are
+/// refused, and so are too many.
+#[test]
+fn the_rows_on_screen_are_told_once() {
+    let mut s = listed("webex-list-shown");
+    asked(&mut s);
+    let shows = |chats: &[&str]| Asked::Shown { chats: chats.iter().map(|c| c.to_string()).collect() };
+    for (chats, told) in [(vec![ROOF, GARDEN], true), (vec![ROOF, GARDEN], false), (vec![GARDEN], true)] {
+        assert_eq!(s.run("webex.visible", &json!({"chats": chats})).unwrap(), json!({"asked": told}));
+        assert_eq!(asked(&mut s), if told { vec![shows(&chats)] } else { vec![] });
+    }
+    for bad in [json!({}), json!({"chats": "x"}), json!({"chats": ["../x"]}), json!({"chats": [3]}), json!({"chats": vec![ROOF; 101]})] {
+        assert!(s.run("webex.visible", &bad).is_err(), "{bad}");
+    }
+    assert_eq!(s.webex_rows_shown(), [GARDEN]);
+    assert_eq!(asked(&mut s), []);
+    // Another integration: the worker that takes over is told.
+    s.prefs.webex_client_id = "C2".into();
+    s.webex_start();
+    assert!(asked(&mut s).contains(&shows(&[GARDEN])));
+    done(s);
+}
+
 /// A space the user is no longer in goes, with its settings; the open one is closed, another isn't.
 #[test]
 fn a_space_gone_is_closed() {

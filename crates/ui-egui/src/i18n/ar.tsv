@@ -2455,6 +2455,8 @@ folder	Online Archive	الأرشيف عبر الإنترنت
 	No conversation found	لم يُعثر على أي محادثة
 	Members: {n}	الأعضاء: {n}
 	Someone in this conversation is outside your organisation	يوجد في هذه المحادثة شخص من خارج مؤسستك
+	Not checked	لم يُتحقق منه
+	This person may be outside your organisation: that isn't checked yet	قد يكون هذا الشخص من خارج مؤسستك: لم يُتحقق من ذلك بعد
 	Can't be read here	لا يمكن قراءتها هنا
 	You're no longer in this conversation	لم تعد مشاركًا في هذه المحادثة
 # Teams: reading a conversation (its messages, pictures, files and cards).
@@ -4006,6 +4008,7 @@ kind	Home	المنزل
 	Open an attached email	فتح بريد مرفق
 	Open or save a shared file	فتح أو حفظ ملف مشترك
 	People shown	الأشخاص المعروضون
+	Conversations shown	المحادثات المعروضة
 	People to mention	الأشخاص للذكر
 	People's view	عرض الأشخاص
 	Previous conversation	المحادثة السابقة

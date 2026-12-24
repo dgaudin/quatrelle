@@ -105,6 +105,7 @@ fn open_in_teams_opens_the_chat_in_the_app_window() {
         members: 3,
         person: None,
         call: false,
+        unchecked: false,
         federated: false,
         source: None,
         favorite: false,

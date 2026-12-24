@@ -2458,6 +2458,8 @@ folder	Online Archive	Archive en ligne
 	No conversation found	Aucune conversation trouvée
 	Members: {n}	Membres : {n}
 	Someone in this conversation is outside your organisation	Une personne de cette conversation est extérieure à votre organisation
+	Not checked	Non vérifié
+	This person may be outside your organisation: that isn't checked yet	Cette personne est peut-être extérieure à votre organisation : ce n’est pas encore vérifié
 	Can't be read here	Lecture impossible ici
 	You're no longer in this conversation	Vous ne faites plus partie de cette conversation
 # Teams: reading a conversation (its messages, pictures, files and cards).
@@ -4001,6 +4003,7 @@ kind	Home	Domicile
 	Open an attached email	Ouvrir un e-mail joint
 	Open or save a shared file	Ouvrir ou enregistrer un fichier partagé
 	People shown	Personnes affichées
+	Conversations shown	Conversations affichées
 	People to mention	Personnes à mentionner
 	People's view	Vue des personnes
 	Previous conversation	Conversation précédente

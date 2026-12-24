@@ -5,7 +5,8 @@
 //!
 //! * [`listing`]: the list by activity every `Timing::list`, and whole every
 //!   `Timing::whole`.
-//! * [`opened`]: the space on screen, its older messages, its members.
+//! * [`opened`]: the space on screen, its older messages.
+//! * [`members`]: the members of a space: when they are read, and what is known by them.
 //! * [`catching_up`]: which space is read next ([`catching_up::next_to_read`], the one place that trusts
 //!   `lastActivity`, and as far as it does), and the first copy.
 //! * [`vanished`]: what is gone, and when a page or a list says so.
@@ -36,11 +37,13 @@ use super::worker::{Turn, Worker};
 mod catching_up;
 mod lagging;
 mod listing;
+mod members;
 mod opened;
 mod taking;
 mod telling;
 mod vanished;
 
+pub(super) use members::shown;
 pub(super) use opened::{known_soon, older, open_turn, opened};
 pub(super) use telling::named;
 
@@ -101,6 +104,11 @@ pub(super) struct Syncing {
     members_wanted: BTreeSet<String>,
     /// Those who wrote in a space and weren't of its members when they were read since.
     strangers: HashMap<String, HashSet<String>>,
+    /// The spaces whose members couldn't be read: how many times in a row, and until when they aren't asked
+    /// for.
+    members_failed: HashMap<String, (u32, Duration)>,
+    /// The rows of the list on screen, as they are there.
+    rows_shown: Vec<String>,
     /// Messages a page should have had, asked for one by one: the space's id, and theirs.
     doubts: VecDeque<(String, String)>,
     doubted: HashSet<String>,
@@ -220,6 +228,7 @@ pub(super) fn ask_at_once(w: &mut Worker) {
     s.listing = None;
     s.retry.clear();
     s.behind.clear();
+    s.members_failed.clear();
 }
 
 /// How far `chat` is read.

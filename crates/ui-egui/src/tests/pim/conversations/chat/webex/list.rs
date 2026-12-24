@@ -200,6 +200,31 @@ fn external_is_whole_whatever_the_name() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The rows on screen are told to the worker, which reads who is in them; no others, and none once another
+/// module is shown.
+#[test]
+fn the_rows_on_screen_are_told_to_the_worker() {
+    let (mut a, dir, jobs) = webex_app("webex-shown");
+    a.session.webex_chats.rows = (0..200).map(|n| space(&format!("Uk9PTT{n:03}"), &format!("Space {n}"), 0)).collect();
+    let ctx = egui::Context::default();
+    seen(&ctx, &mut a);
+    let told = |a: &mut MailApp| {
+        a.flush_jobs();
+        let said = jobs.borrow_mut().drain(..).collect::<Vec<_>>();
+        let shown = |j: Job| if let Job::WebexChat { job: webex::Job::Shown { chats } } = j { Some(chats) } else { None };
+        said.into_iter().filter_map(shown).collect::<Vec<_>>()
+    };
+    let first = told(&mut a);
+    let last = first.last().expect("told");
+    assert!((5..60).contains(&last.len()) && last[0] == "Uk9PTT000" && last.windows(2).all(|w| w[0] < w[1]), "{last:?}");
+    seen(&ctx, &mut a);
+    assert_eq!(told(&mut a), [[""; 0]; 0], "once");
+    a.session.module = quatrelle_engine::Module::Mail;
+    seen(&ctx, &mut a);
+    assert_eq!(told(&mut a), [[""; 0]]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The note comes with the first setting kept here, says where it stays, and "Got it" ends it for good.
 #[test]
 fn the_note_on_local_settings_is_shown_once() {

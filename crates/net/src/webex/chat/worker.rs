@@ -311,14 +311,14 @@ impl Worker {
         r
     }
 
-    /// [`Worker::ask`], for what writes: an answer lost, or a server's trouble (5xx), is that request's
-    /// alone. Whether Webex can be reached, the next reading says.
+    /// [`Worker::ask`], for what writes, or what one space alone may refuse (its members): an answer lost, or
+    /// a server's trouble (5xx), is that request's alone. Whether Webex can be reached, the next reading says.
     pub(super) fn tell<T>(&mut self, ask: impl FnOnce(&mut Api) -> Result<T, ApiError>) -> Result<T, ApiError> {
         let r = self.asking(ask);
         match &r {
             Ok(_) => self.answered(),
             Err(e @ (ApiError::Unconfirmed | ApiError::Damaged)) => log::warn!("webex: what was written got no answer: {}", e.kind()),
-            Err(e @ ApiError::Refused(_)) => log::warn!("webex: what was written failed: {}", e.kind()),
+            Err(e @ ApiError::Refused(_)) => log::warn!("webex: a request failed, and says nothing of the others: {}", e.kind()),
             Err(e) => self.trouble(e),
         }
         r
@@ -493,6 +493,7 @@ impl Worker {
                 (self.open, self.focused) = (chat, focused);
                 sync::opened(self);
             }
+            Job::Shown { chats } => sync::shown(self, chats),
             Job::Older { chat, before } => sync::older(self, &chat, before),
             Job::Mark { chat, mark } => sync::mark(self, &chat, mark),
             Job::Keep { chat, setting } => sync::keep(self, &chat, &setting),

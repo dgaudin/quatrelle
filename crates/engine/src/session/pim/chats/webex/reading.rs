@@ -30,6 +30,8 @@ pub(super) struct Reading {
     pub(super) asked_before: Option<i64>,
     /// The last message it was marked read up to from here.
     marked: Option<String>,
+    /// The rows of the list on screen, by their spaces' ids, as the worker was last told.
+    pub(super) rows_shown: Vec<String>,
     /// The space whose last messages were on screen when that was last noted: its news waiting are forgotten
     /// once, as it comes.
     pub(super) looked: Option<String>,
@@ -115,6 +117,28 @@ impl Session {
     pub(super) fn webex_tell_open(&mut self) {
         let (chat, focused) = (self.webex_chats.open.clone(), self.webex_chats.reading.told_looked);
         self.push_job(Job::WebexChat { job: webex::Job::Open { chat, focused } });
+    }
+
+    /// The rows of the list on screen, as the window last said: the worker reads who is in those nobody
+    /// checked.
+    pub fn webex_rows_shown(&self) -> &[String] {
+        &self.webex_chats.reading.rows_shown
+    }
+
+    /// The rows on screen are these now; the worker is told when they are others. Whether it was.
+    pub(crate) fn webex_show_rows(&mut self, chats: Vec<String>) -> bool {
+        if self.webex_chats.reading.rows_shown == chats {
+            return false;
+        }
+        self.webex_chats.reading.rows_shown = chats;
+        self.webex_tell_rows();
+        true
+    }
+
+    /// The worker told which rows are on screen.
+    pub(super) fn webex_tell_rows(&mut self) {
+        let chats = self.webex_chats.reading.rows_shown.clone();
+        self.push_job(Job::WebexChat { job: webex::Job::Shown { chats } });
     }
 
     /// The page before the open space's window asked for, unless it was asked already or there is none.

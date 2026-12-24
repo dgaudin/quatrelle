@@ -280,6 +280,11 @@ open them. Nothing of it is unread or announced.
 - **A conversation** shows its messages, whom they mention, what they answer (as a quote; Webex has one
   level of answers), its files, and **External** before anyone who isn't proven to be of your
   organisation. Scrolling up asks Webex for older messages.
+- **Who is from outside**: Webex says it by a space's members, which Quatrelle reads for the spaces your
+  list shows, a few a minute, and asks for again within the hour when Webex doesn't give them. Until then a
+  one-to-one conversation says **Not checked** and shows the person's address rather than the name they chose,
+  as soon as one of their messages gives it. A group says **External** once someone from outside is known.
+  Quatrelle reads 500 members at most: past them, the list of members says that the others weren't checked.
 - **Writing**: bold, italic, links, `@` for a member or for everyone in a group, emoji, several files (each
   a message of its own, the text with the last), up to 7,439 bytes of text. ↑ edits your last message.
   Edit and Delete your own; Webex takes ten edits of a message. A message without any look goes exactly as you

@@ -72,6 +72,7 @@ pub(crate) fn row(id: &str, name: &str) -> ChatRow {
         members: 0,
         person: None,
         call: false,
+        unchecked: false,
         federated: false,
         source: None,
         favorite: false,

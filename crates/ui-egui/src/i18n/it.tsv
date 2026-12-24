@@ -2457,6 +2457,8 @@ folder	Online Archive	Archivio online
 	No conversation found	Nessuna conversazione trovata
 	Members: {n}	Membri: {n}
 	Someone in this conversation is outside your organisation	Qualcuno in questa conversazione è esterno alla tua organizzazione
+	Not checked	Non verificato
+	This person may be outside your organisation: that isn't checked yet	Questa persona potrebbe essere esterna alla tua organizzazione: non è ancora stato verificato
 	Can't be read here	Non leggibile qui
 	You're no longer in this conversation	Non fai più parte di questa conversazione
 # Teams: reading a conversation (its messages, pictures, files and cards).
@@ -4000,6 +4002,7 @@ kind	Home	Casa
 	Open an attached email	Aprire un'email allegata
 	Open or save a shared file	Aprire o salvare un file condiviso
 	People shown	Persone mostrate
+	Conversations shown	Conversazioni mostrate
 	People to mention	Persone da menzionare
 	People's view	Visualizzazione persone
 	Previous conversation	Conversazione precedente

@@ -89,6 +89,7 @@ pub(super) fn row(id: &str, unread: u32) -> ChatRow {
         left: false,
         unreadable: false,
         external: false,
+        unchecked: false,
         members: 3,
         person: None,
         call: false,

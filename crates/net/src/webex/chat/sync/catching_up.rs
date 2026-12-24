@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! What moved while nobody looked: which space is read next, then the holes in the copy, the members of a
-//! space someone joined, the messages asked for one by one; and the first copy.
+//! space someone joined, the messages asked for one by one, the members of the rows on screen; and the first
+//! copy.
 //!
 //! **What is supposed of `lastActivity`** is in [`next_to_read`] alone. Webex doesn't say what moves it.
 //! If it moves with every message, the list says each time which spaces to read. If it doesn't always, a
@@ -87,7 +88,7 @@ pub(super) fn turn(w: &mut Worker) -> Turn {
             read_page(w, &chat, None);
         }
         Next::Fill(chat, before) => read_page(w, &chat, Some(before)),
-        Next::Members(chat) => opened::ask_members(w, &chat),
+        Next::Members(chat) => members::ask(w, &chat),
         Next::Doubt(chat, id) => doubt(w, &chat, &id),
         Next::Parent(chat, id) => parent(w, &chat, &id),
     }
@@ -124,7 +125,7 @@ fn next(w: &Worker, now: Duration, sweep: bool) -> Option<Next> {
     let read = |sweep: bool| {
         let id = next_to_read(&looks, unix, sweep)?;
         // Who writes there is known first: what is announced says their name.
-        let known = s.spaces.get(id).is_some_and(|r| r.known.asked > 0);
+        let known = s.spaces.get(id).is_some_and(|r| !members::lacks(w, r));
         Some(if known { Next::Read(id.to_string(), sweep) } else { Next::Members(id.to_string()) })
     };
     if let Some(next) = read(false) {
@@ -137,11 +138,11 @@ fn next(w: &Worker, now: Duration, sweep: bool) -> Option<Next> {
     if let Some((_, chat, before)) = holes.filter_map(|r| Some((r.space.activity, &r.space.id, r.gap.as_ref()?.above.at))).max() {
         return Some(Next::Fill(chat.clone(), before.saturating_add(1)));
     }
-    if let Some(chat) = s.members_wanted.first() {
-        return Some(Next::Members(chat.clone()));
-    }
     if let Some((chat, id)) = s.doubts.front() {
         return Some(Next::Doubt(chat.clone(), id.clone()));
+    }
+    if let Some(chat) = members::next(w) {
+        return Some(Next::Members(chat));
     }
     read(sweep)
 }
@@ -190,14 +191,14 @@ pub(super) fn first_turn(w: &mut Worker) -> Turn {
     while let Some(chat) = w.sync.first.front().cloned() {
         let left_alone = w.sync.left_alone(&chat, now);
         let of = w.sync.spaces.get(&chat).filter(|r| r.refused_until <= w.unix() && !left_alone);
-        match of.map(|r| (r.read_at == 0, r.known.asked == 0)) {
+        match of.map(|r| (r.read_at == 0, members::lacks(w, r))) {
             Some((true, _)) => {
                 spent(w);
                 read_page(w, &chat, None);
             }
             Some((_, true)) => {
                 spent(w);
-                opened::ask_members(w, &chat);
+                members::ask(w, &chat);
             }
             _ => {
                 w.sync.first.pop_front();

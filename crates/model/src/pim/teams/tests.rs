@@ -333,6 +333,7 @@ fn every_payload_round_trips_through_json() {
         members: 2,
         person: Some("u2".into()),
         call: false,
+        unchecked: false,
         federated: false,
         source: None,
         favorite: false,

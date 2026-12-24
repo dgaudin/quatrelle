@@ -2457,6 +2457,8 @@ folder	Online Archive	온라인 보관함
 	No conversation found	대화를 찾을 수 없음
 	Members: {n}	멤버: {n}
 	Someone in this conversation is outside your organisation	이 대화에 조직 외부 사람이 있습니다
+	Not checked	확인되지 않음
+	This person may be outside your organisation: that isn't checked yet	이 사람은 조직 외부 사람일 수 있습니다. 아직 확인되지 않았습니다
 	Can't be read here	여기서 읽을 수 없음
 	You're no longer in this conversation	더 이상 이 대화에 참여하고 있지 않습니다
 # Teams: reading a conversation (its messages, pictures, files and cards).
@@ -4000,6 +4002,7 @@ kind	Home	집
 	Open an attached email	첨부된 이메일 열기
 	Open or save a shared file	공유 파일 열기 또는 저장
 	People shown	표시되는 사람
+	Conversations shown	표시된 대화
 	People to mention	언급할 사람
 	People's view	사람 보기
 	Previous conversation	이전 대화

@@ -488,6 +488,10 @@ pub struct ChatRow {
     pub unreadable: bool,
     /// A member is from outside the organisation.
     pub external: bool,
+    /// None is known to be, and not everyone was checked: the members aren't read yet, or there are more
+    /// than are read (Webex).
+    #[serde(default)]
+    pub unchecked: bool,
     pub members: u32,
     /// The other person's user id, in a one-to-one chat.
     pub person: Option<String>,

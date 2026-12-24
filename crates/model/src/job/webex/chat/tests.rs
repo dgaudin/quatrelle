@@ -42,6 +42,7 @@ fn row(id: &str) -> ChatRow {
         members: 5,
         person: None,
         call: false,
+        unchecked: false,
         federated: false,
         source: None,
         favorite: true,

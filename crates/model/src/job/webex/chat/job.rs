@@ -23,6 +23,9 @@ pub enum Job {
     /// The space now open (none: the list only); `focused`: the window has the focus. Answered by
     /// [`Event::Messages`], from the copy then from Webex, and [`Event::Opened`].
     Open { chat: Option<String>, focused: bool },
+    /// The rows of the list on screen, by their spaces' ids: the members of those that have none yet are
+    /// read, which says who is from outside.
+    Shown { chats: Vec<String> },
     /// The space's messages created before `before`; answered by [`Event::Messages`], from the copy then
     /// from Webex.
     Older { chat: String, before: i64 },
@@ -76,7 +79,8 @@ pub enum Event {
     /// a one-to-one conversation gives the other person's id ([`ChatRow::person`]) and, once their
     /// address is known, the link that opens it in the Webex application ([`ChatRow::link`], by
     /// [`super::app_link`]), from which the address is read back ([`super::app_address`]). `members` is 0
-    /// until they are read.
+    /// until they are read: until then its name is that address, not the one they chose, when a message gave
+    /// it, and [`ChatRow::unchecked`] says so whatever its name is.
     Chats { rows: Vec<ChatRow>, whole: bool },
     /// The settings kept on this computer, of every space that has some: once the copy is open, and
     /// after each change.

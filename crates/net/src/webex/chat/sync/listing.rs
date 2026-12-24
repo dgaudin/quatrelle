@@ -233,7 +233,7 @@ fn over(w: &mut Worker, l: Listing) {
 fn begin_first_copy(w: &mut Worker) {
     let mut all: Vec<&SpaceRecord> = w.sync.spaces.values().collect();
     all.sort_by_key(|r| (std::cmp::Reverse(r.space.activity), r.space.id.clone()));
-    let missing = |r: &&&SpaceRecord| r.read_at == 0 || r.known.asked == 0;
+    let missing = |r: &&&SpaceRecord| r.read_at == 0 || members::lacks(w, r);
     let first = all.iter().take(FIRST_SPACES).filter(missing).map(|r| r.space.id.clone()).collect();
     w.sync.first = first;
     w.sync.list.copied = w.sync.first.is_empty();

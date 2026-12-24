@@ -438,6 +438,7 @@ pub(super) fn chat_of(id: &str, topic: Option<&str>, kind: ChatKind, people: &[&
         members: u32::try_from(people.len()).unwrap_or(0),
         person: other.map(|w| w.guid.into()),
         call: false,
+        unchecked: false,
         federated: false,
         source: None,
         favorite: false,

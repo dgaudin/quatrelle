@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use quatrelle_model::pim::teams::{LocalChat, Member, NotifyLevel, Sender, one_line};
+use quatrelle_model::pim::teams::{ChatKind, LocalChat, Member, NotifyLevel, Sender, one_line};
 use quatrelle_model::pim::webex::{MAX_NAMES, MAX_SPACE_MEMBERS, MAX_SPACES, Space, is_internal, webex_id_ok};
 use quatrelle_store::Result;
 use serde::{Deserialize, Serialize};
@@ -44,7 +44,8 @@ pub(in crate::webex::chat) struct Gap {
     pub(in crate::webex::chat) above: Key,
 }
 
-/// The other person of a one-to-one conversation.
+/// The other person of a one-to-one conversation; their name is empty while the members aren't read: a
+/// message gave their address.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub(in crate::webex::chat) struct Other {
@@ -57,7 +58,7 @@ pub(in crate::webex::chat) struct Other {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub(in crate::webex::chat) struct Known {
-    /// When they were last asked for, in Unix seconds (0: never).
+    /// When they were last read, in Unix seconds (0: never).
     pub(in crate::webex::chat) asked: i64,
     /// How many were read (0: none yet).
     pub(in crate::webex::chat) count: u32,
@@ -123,6 +124,28 @@ impl SpaceRecord {
         LocalChat { chat: self.space.id.clone(), favorite: self.favorite, level: self.level, muted_until: self.muted_until, ..LocalChat::default() }
     }
 
+    /// While the members of a one-to-one conversation aren't read, the first of `messages`' senders who isn't
+    /// `me` is the other person, by the address the message gives.
+    pub(in crate::webex::chat) fn meet<'a>(&mut self, me: &str, mut senders: impl Iterator<Item = &'a Sender>) {
+        if self.known.asked == 0 && self.direct() {
+            let other = |s: &Sender| match s {
+                Sender::User { id, name, .. } if id != me => Some(Other { id: id.clone(), name: String::new(), address: name.clone() }),
+                _ => None,
+            };
+            self.known.other = senders.find_map(other).or(self.known.other.take());
+        }
+    }
+
+    /// Whether someone in it may be from outside and isn't known to be: its members aren't read, or not all
+    /// of them, or the other person of two isn't among them any more.
+    pub(in crate::webex::chat) fn unchecked(&self) -> bool {
+        !self.known.external && (self.known.asked == 0 || self.known.more || (self.direct() && self.known.other.is_none()))
+    }
+
+    fn direct(&self) -> bool {
+        self.space.kind == ChatKind::OneOnOne
+    }
+
     /// The oldest message the copy has; none: it has none.
     pub(in crate::webex::chat) fn oldest(&self) -> Option<&Key> {
         self.pages.first().map(|p| &p.first)
@@ -131,7 +154,7 @@ impl SpaceRecord {
     /// What `members`, asked for at `asked`, come to for the user `me` of the organisation `org`.
     pub(in crate::webex::chat) fn know(&mut self, members: &[Member], more: bool, asked: i64, me: &str, org: &str) {
         let others = || members.iter().filter(|m| m.user_id != me);
-        let direct = self.space.kind == quatrelle_model::pim::teams::ChatKind::OneOnOne;
+        let direct = self.direct();
         self.known = Known {
             asked,
             count: u32::try_from(members.len()).unwrap_or(u32::MAX),

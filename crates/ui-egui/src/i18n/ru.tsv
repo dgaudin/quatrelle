@@ -2458,6 +2458,8 @@ folder	Online Archive	Онлайн-архив
 	No conversation found	Беседа не найдена
 	Members: {n}	Участники: {n}
 	Someone in this conversation is outside your organisation	Кто-то в этой беседе не из вашей организации
+	Not checked	Не проверено
+	This person may be outside your organisation: that isn't checked yet	Возможно, этот человек не из вашей организации: это ещё не проверено
 	Can't be read here	Здесь не прочитать
 	You're no longer in this conversation	Вы больше не участвуете в этой беседе
 # Teams: reading a conversation (its messages, pictures, files and cards).
@@ -4002,6 +4004,7 @@ kind	Home	Домашний
 	Open an attached email	Открыть вложенное письмо
 	Open or save a shared file	Открыть или сохранить общий файл
 	People shown	Показываемые люди
+	Conversations shown	Показанные беседы
 	People to mention	Кого упомянуть
 	People's view	Представление людей
 	Previous conversation	Предыдущая беседа

@@ -134,8 +134,9 @@ pub struct ConversationsUi {
     pub scroll_to_open: bool,
     /// Where the list was scrolled to and how tall it was, at the last frame.
     pub view: (f32, f32),
-    /// The list was drawn this frame (else the people it showed aren't shown any more).
+    /// The list was drawn this frame (else the people it showed aren't shown any more); and Webex's rows.
     pub list_drawn: bool,
+    pub rows_drawn: bool,
     /// What the conversation being drawn keeps of its own (its scroll, what is being done with its
     /// messages): the open one's.
     pub reading: Reading,

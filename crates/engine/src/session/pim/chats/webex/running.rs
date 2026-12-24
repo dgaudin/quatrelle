@@ -61,6 +61,9 @@ impl Session {
                     if self.webex_chats.open.is_some() {
                         self.webex_tell_open();
                     }
+                    if !self.webex_chats.reading.rows_shown.is_empty() {
+                        self.webex_tell_rows();
+                    }
                 }
                 (None, None) => {}
             }

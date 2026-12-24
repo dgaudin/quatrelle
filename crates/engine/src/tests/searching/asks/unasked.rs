@@ -359,6 +359,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "event.nextFree",
             "security.rules.audit",
             "teams.visible",
+            "webex.visible",
             "teams.people",
         ],
     ),

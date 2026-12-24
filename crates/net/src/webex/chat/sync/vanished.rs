@@ -79,6 +79,7 @@ pub(super) fn forget(w: &mut Worker, chat: &str) {
     s.filled.remove(chat);
     s.strangers.remove(chat);
     s.members_wanted.remove(chat);
+    s.members_failed.remove(chat);
     s.first.retain(|c| c != chat);
     s.doubts.retain(|(c, _)| c != chat);
     s.parents.retain(|(c, _)| c != chat);

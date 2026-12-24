@@ -18,6 +18,7 @@ mod lagging;
 mod listed;
 mod messages;
 mod order;
+mod outsiders;
 mod people;
 mod trusted;
 

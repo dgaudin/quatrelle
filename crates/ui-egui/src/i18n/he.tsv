@@ -2455,6 +2455,8 @@ folder	Online Archive	ארכיון מקוון
 	No conversation found	לא נמצאה שיחה
 	Members: {n}	חברים: {n}
 	Someone in this conversation is outside your organisation	מישהו בשיחה הזו אינו מהארגון שלך
+	Not checked	לא נבדק
+	This person may be outside your organisation: that isn't checked yet	ייתכן שהאדם הזה אינו מהארגון שלך: זה עדיין לא נבדק
 	Can't be read here	לא ניתן לקרוא כאן
 	You're no longer in this conversation	אינך משתתף עוד בשיחה הזו
 # Teams: reading a conversation (its messages, pictures, files and cards).
@@ -3998,6 +4000,7 @@ kind	Home	בית
 	Open an attached email	לפתוח דוא״ל מצורף
 	Open or save a shared file	לפתוח או לשמור קובץ משותף
 	People shown	האנשים המוצגים
+	Conversations shown	שיחות מוצגות
 	People to mention	האנשים להזכר
 	People's view	תצוגת אנשים
 	Previous conversation	השיחה הקודמת
