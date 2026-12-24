@@ -54,6 +54,10 @@ pub struct Msg {
     pub voting: Vec<u8>,
     /// The choice a vote carries (`PidLidVerbResponse`).
     pub vote: String,
+    /// Its categories by name (`categories`), and whether it's in Other
+    /// (`inferenceClassification`): given only when asked for (`$select`).
+    pub categories: Vec<String>,
+    pub other: bool,
 }
 
 #[derive(Default)]
@@ -106,6 +110,8 @@ pub struct Data {
     /// Calendars of `calendars` someone else owns, shared with the account: (id, owner's address).
     /// The others are the account's (`me@contoso.example`).
     pub calendar_owners: Vec<(String, String)>,
+    /// How the mailbox sorts its mail: its categories, Focused and Other (`sorting.rs`).
+    pub sorting: sorting::Sorting,
     /// `/me/calendarGroups` fails (HTTP 500).
     pub groups_refused: bool,
     pub events: Vec<Value>,
@@ -337,6 +343,8 @@ impl Data {
             received: received.into(),
             voting: Vec::new(),
             vote: String::new(),
+            categories: Vec::new(),
+            other: false,
         });
         id
     }
@@ -395,6 +403,7 @@ impl Data {
         if self.invitations.contains(&m.id) {
             v["@odata.type"] = json!("#microsoft.graph.eventMessage");
         }
+        self.sorting_json(m, &mut v);
         let mut props = Vec::new();
         if !m.voting.is_empty() {
             props.push(json!({"id": "Binary {00062008-0000-0000-c000-000000000046} Id 0x8520", "value": crate::imap::base64(&m.voting)}));
@@ -795,6 +804,7 @@ mod filing;
 mod route;
 mod rules;
 mod series;
+mod sorting;
 mod teams;
 mod work_hours;
 

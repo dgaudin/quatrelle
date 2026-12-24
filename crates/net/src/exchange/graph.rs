@@ -49,7 +49,7 @@ pub(crate) const MAX_PAGES: usize = 200;
 /// Folders listed at most.
 const MAX_FOLDERS: usize = 5000;
 const FOLDER_FIELDS: &str = "id,displayName,parentFolderId,childFolderCount,totalItemCount,unreadItemCount";
-const HEADER_FIELDS: &str = "id,isRead,isDraft,flag,subject,from,sender,toRecipients,ccRecipients,replyTo,receivedDateTime,sentDateTime,bodyPreview,hasAttachments,internetMessageId,internetMessageHeaders";
+const HEADER_FIELDS: &str = "id,isRead,isDraft,flag,subject,from,sender,toRecipients,ccRecipients,replyTo,receivedDateTime,sentDateTime,bodyPreview,hasAttachments,internetMessageId,internetMessageHeaders,categories,inferenceClassification";
 /// The voting buttons (`PidLidVerbStream`), asked for with a message's details, with the last
 /// thing done with it ([`VERB_EXPAND`]).
 const VOTING_EXPAND: &str = "$expand=singleValueExtendedProperties($filter=id%20eq%20'Binary%20%7B00062008-0000-0000-C000-000000000046%7D%20Id%200x8520'\
@@ -70,7 +70,7 @@ const VERB_RESPONSE_ID: &str = "String {00062008-0000-0000-C000-000000000046} Id
 /// `$select` for folder listings. `internetMessageHeaders` is left out on purpose: it is
 /// expensive for the server to produce per item, and listing pages that include it are slow
 /// enough to hit gateway timeouts. [`fill_from_source`] recovers threading later.
-const LIST_FIELDS: &str = "id,subject,from,sender,toRecipients,ccRecipients,replyTo,internetMessageId,receivedDateTime,importance,hasAttachments,bodyPreview,isRead,flag,isDraft";
+const LIST_FIELDS: &str = "id,subject,from,sender,toRecipients,ccRecipients,replyTo,internetMessageId,receivedDateTime,importance,hasAttachments,bodyPreview,isRead,flag,isDraft,categories,inferenceClassification";
 /// Sent on Exchange mail calls, including inside each `$batch` entry, where the outer header is
 /// ignored; Microsoft To Do rejects these preferences, so `/todo/` calls don't take them.
 const PREFER: &str = "IdType=\"ImmutableId\", outlook.timezone=\"UTC\"";
@@ -399,7 +399,16 @@ impl Client {
     fn still_in_of(&self, me: &str, folder: &str, ids: &[String]) -> Result<Vec<(String, Flags)>> {
         let reqs: Vec<(&str, String, Option<Value>)> = ids
             .iter()
-            .map(|id| ("GET", format!("{me}/messages/{}?$select=id,isRead,isDraft,flag,parentFolderId&{VERB_EXPAND}", seg(id)), None))
+            .map(|id| {
+                (
+                    "GET",
+                    format!(
+                        "{me}/messages/{}?$select=id,isRead,isDraft,flag,categories,inferenceClassification,parentFolderId&{VERB_EXPAND}",
+                        seg(id)
+                    ),
+                    None,
+                )
+            })
             .collect();
         Ok(self
             .batch(&reqs)?
@@ -635,6 +644,7 @@ mod flags;
 use flags::{flag_patch, flags};
 mod recoverable;
 mod requests;
+mod sorting;
 pub(crate) use requests::gone_on_404;
 mod rules;
 mod sync;
@@ -648,6 +658,7 @@ pub use delayed::{HELD_LOOKED_AT, found_on_server, held_listed, time_kept};
 pub(crate) use delayed::{recall, send_at, waits_there};
 pub(crate) use requests::backoff_secs;
 use requests::bearer_of;
+pub use sorting::{CATEGORIES_UNSAID, master_categories};
 pub use sync::{
     append, append_received, apply_remote, fetch_body, files_named, find_on_server, list_folders, marks, send, sync_folder, sync_folder_then, vote,
 };

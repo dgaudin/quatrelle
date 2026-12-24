@@ -89,6 +89,8 @@ pub(super) fn sync(
     // A list from before summaries knew when the server received its mail (received 0), with an
     // age kept, is listed whole once to learn them — a delta round says only what changed.
     let learned = opts.since_days == 0 || of == Some(LinkOf::Whole) || fs.messages.iter().all(|m| m.received != 0);
+    // (Nor does a link kept before categories and Other were asked for say them.)
+    let learned = learned && st.delta_sorts.contains(&id);
     let current =
         fs.validity == VALIDITY && fs.window >= opts.window && (every || fs.window != usize::MAX) && covers && learned && !st.lost_any(&fs.messages);
     drop(fs);
@@ -145,6 +147,7 @@ pub(super) fn keep_link(st: &mut State, id: &str, link: String, since_days: u32,
     st.deltas.retain(|folder, _| listed.contains(folder));
     st.delta_since.retain(|folder, _| listed.contains(folder));
     st.delta_of.retain(|folder, _| listed.contains(folder));
+    st.delta_sorts.retain(|folder| listed.contains(folder));
 }
 
 /// Apply what a delta round said to the folder's cache: those gone out, those new or changed in

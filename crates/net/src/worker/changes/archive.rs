@@ -240,7 +240,9 @@ pub(super) fn flag_list(flags: &quatrelle_model::Flags) -> String {
             out.push(name);
         }
     }
-    out.extend(flags.keywords.iter().map(String::as_str).filter(|k| quatrelle_model::is_keyword(k)));
+    out.extend(
+        flags.keywords.iter().map(String::as_str).filter(|k| quatrelle_model::is_keyword(k) && !k.eq_ignore_ascii_case(quatrelle_model::OTHER)),
+    );
     out.join(" ")
 }
 

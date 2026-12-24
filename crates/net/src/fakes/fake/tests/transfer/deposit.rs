@@ -109,7 +109,8 @@ fn same(kind: Kind, held: &Held, raw: &[u8]) -> bool {
     (a.subject, a.message_id, a.text.trim().to_string()) == (b.subject, b.message_id, b.text.trim().to_string())
 }
 
-/// Read, flagged, replied to, its category, when it came in; and the unread one unread.
+/// Read, flagged, replied to, its category, when it came in; and the unread one unread. (A Microsoft
+/// 365 mailbox lists the category under the name it was given.)
 #[test]
 fn each_target_files_with_its_marks() {
     for kind in ALL {
@@ -139,7 +140,9 @@ fn each_target_files_with_its_marks() {
                 assert_eq!(made["categories"], serde_json::json!(["work by name"]));
                 drop(d);
                 eventually("its category here", || {
-                    r.store.load_folder("a2", "Work").is_ok_and(|f| f.messages.iter().any(|m| m.flags.keywords == ["work"]))
+                    r.store
+                        .load_folder("a2", "Work")
+                        .is_ok_and(|f| f.messages.iter().any(|m| m.flags.keywords == [quatrelle_model::keyword_for("work by name")]))
                 });
             }
             _ => assert_eq!(m.flags.keywords, ["work"], "{kind:?}"),

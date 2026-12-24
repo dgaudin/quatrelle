@@ -64,6 +64,7 @@ pub(super) fn flags(m: &Value) -> Flags {
     if f.answered || f.forwarded {
         f.acted = prop("0x1082").map_or(0, crate::ews::verb_time);
     }
+    super::sorting::read(m, &mut f);
     f
 }
 
@@ -174,7 +175,7 @@ mod tests {
     use super::*;
 
     /// Mark Complete, its Undo and a flag set again reach Graph's one flag status in the order
-    /// the engine sends them; other keywords (categories) stay on this computer.
+    /// the engine sends them; categories go their own way ([`super::super::sorting`]).
     #[test]
     fn follow_up_changes_as_graph_keeps_them() {
         let keys = vec![MessageKey::default()];

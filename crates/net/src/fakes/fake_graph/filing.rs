@@ -365,6 +365,7 @@ impl Data {
             (m.start, m.due) = (day("startDateTime"), day("dueDateTime"));
             (m.verb, m.icon) = (said("Integer 0x1081"), said("Integer 0x1080"));
             m.class = said("String 0x001A");
+            m.categories = input["categories"].as_array().into_iter().flatten().filter_map(|c| c.as_str().map(str::to_string)).collect();
         }
         self.filing.made.push((new.clone(), input.clone()));
         if self.filing.made_503 > 0 {

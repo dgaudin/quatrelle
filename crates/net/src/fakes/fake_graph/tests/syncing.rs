@@ -6,6 +6,7 @@
 mod connections;
 mod delta;
 mod listing;
+mod sorting;
 mod todo;
 mod watching;
 mod whole;

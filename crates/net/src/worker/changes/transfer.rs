@@ -215,8 +215,8 @@ impl Worker {
             transfer::Job::File { from, lot, .. } => self.store.transfer_lot(from, *lot).ok().flatten().map(|l| l.to_folder),
             _ => None,
         };
-        // Their categories, which a mailbox of Microsoft 365 is given by name and its listing
-        // doesn't say: kept here on the copies, as those put on its other messages are.
+        // Their keywords that aren't categories, which a mailbox of Microsoft 365 has nowhere for:
+        // kept here on the copies. (Its categories are given by name, and its listing says them.)
         let named = match &job {
             transfer::Job::File { from, lot, .. } if self.acc.graph.is_some() => self.keywords_to_keep(from, *lot),
             _ => Vec::new(),
@@ -248,7 +248,9 @@ impl Worker {
     fn keywords_to_keep(&self, from: &str, lot: u64) -> Vec<(MessageKey, Vec<(String, String)>)> {
         let own = |k: &str| [quatrelle_model::FOLLOW_UP_COMPLETE, quatrelle_model::REPLIED_ALL].iter().any(|o| k.eq_ignore_ascii_case(o));
         let entries = self.store.transfer_lot(from, lot).ok().flatten().map(|l| l.entries).unwrap_or_default();
-        let kept = |marks: transfer::TransferMarks| marks.categories.into_iter().filter(|(k, _)| !k.is_empty() && !own(k)).collect::<Vec<_>>();
+        let kept = |marks: transfer::TransferMarks| {
+            marks.categories.into_iter().filter(|(k, n)| !k.is_empty() && n.is_empty() && !own(k)).collect::<Vec<_>>()
+        };
         entries.into_iter().map(|e| (e.key, kept(e.marks))).filter(|(_, k)| !k.is_empty()).collect()
     }
 

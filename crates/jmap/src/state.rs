@@ -60,6 +60,11 @@ pub struct State {
     /// What each delta link says the changes of, but for those of a folder's newest window.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub delta_of: BTreeMap<String, LinkOf>,
+    /// The folders whose delta link says each message's categories and whether it's in Other. One
+    /// kept by a version that asked for neither never does: its folder is listed once more. (Kept
+    /// apart, for that version to read the rest as it did.)
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub delta_sorts: std::collections::BTreeSet<String>,
     /// First delta rounds of whole folders that stopped on the way, by folder id: gone on with on
     /// this run, begun again on the next.
     #[serde(skip)]
@@ -235,7 +240,7 @@ impl State {
         // older one says what changed since then too). A folder whose messages were all numbered
         // before is asked what changed at the next start, not said whole again.
         for id in self.deltas.keys() {
-            (id, self.delta_since.get(id), self.delta_of.get(id)).hash(&mut h);
+            (id, self.delta_since.get(id), self.delta_of.get(id), self.delta_sorts.contains(id)).hash(&mut h);
         }
         h.finish()
     }
@@ -339,6 +344,7 @@ impl State {
             deltas: self.deltas.clone(),
             delta_since: self.delta_since.clone(),
             delta_of: self.delta_of.clone(),
+            delta_sorts: self.delta_sorts.clone(),
             rounds: self.rounds.clone(),
             delta_refused: self.delta_refused,
             delta_touched: std::collections::BTreeSet::new(),
@@ -424,6 +430,7 @@ impl State {
         self.left.remove(id);
         self.deltas.insert(id.to_string(), link);
         self.delta_since.insert(id.to_string(), since_days);
+        self.delta_sorts.insert(id.to_string());
         match of {
             Some(of) => self.delta_of.insert(id.to_string(), of),
             None => self.delta_of.remove(id),
@@ -437,6 +444,7 @@ impl State {
         self.deltas.remove(id);
         self.delta_since.remove(id);
         self.delta_of.remove(id);
+        self.delta_sorts.remove(id);
         self.touch_delta(id);
     }
 
@@ -480,6 +488,7 @@ impl State {
         self.deltas.clear();
         self.delta_since.clear();
         self.delta_of.clear();
+        self.delta_sorts.clear();
         self.rounds.clear();
     }
 

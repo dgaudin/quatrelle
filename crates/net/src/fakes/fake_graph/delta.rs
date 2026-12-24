@@ -17,6 +17,7 @@ pub(super) struct Seen {
     since: Option<String>,
     verbs: bool,
     kinds: bool,
+    sorts: bool,
     messages: HashMap<String, Value>,
 }
 
@@ -39,7 +40,7 @@ impl Data {
         let Some(folder) = self.resolve(id) else {
             return err(404, "ErrorItemNotFound", "Not found.");
         };
-        let (since, verbs, kinds, before) = match param("$deltatoken") {
+        let (since, verbs, kinds, sorts, before) = match param("$deltatoken") {
             Some(token) => {
                 if std::mem::take(&mut self.delta_gone) {
                     let status = self.delta_gone_status.unwrap_or(410);
@@ -51,7 +52,7 @@ impl Data {
                 if seen.folder != folder {
                     return err(400, "BadRequest", "The delta link is for another folder.");
                 }
-                (seen.since.clone(), seen.verbs, seen.kinds, Some(seen.messages.clone()))
+                (seen.since.clone(), seen.verbs, seen.kinds, seen.sorts, Some(seen.messages.clone()))
             }
             None => {
                 let since =
@@ -59,12 +60,13 @@ impl Data {
                 if param("$orderby").is_some() || param("$search").is_some() {
                     return err(400, "BadRequest", "A delta query in an order, or searched.");
                 }
-                (since, self.asked_verbs, self.asked_kinds, None)
+                (since, self.asked_verbs, self.asked_kinds, self.sorting.asked, None)
             }
         };
         // Its link asks the same properties: the pages of a round say them as its first did.
         self.asked_verbs = verbs;
         self.asked_kinds = kinds;
+        self.sorting.asked = sorts;
         let now: HashMap<String, Value> = self
             .messages
             .iter()
@@ -83,7 +85,7 @@ impl Data {
         for i in 0..flood {
             said.push(json!({"id": format!("flood{i}"), "@removed": {"reason": "deleted"}}));
         }
-        self.delta_seen.push(Seen { folder, since, verbs, kinds, messages: now });
+        self.delta_seen.push(Seen { folder, since, verbs, kinds, sorts, messages: now });
         let link = format!("{base}{path}?$deltatoken={}", self.delta_seen.len() - 1);
         self.delta_pages.push((said, link));
         self.delta_page(&format!("{}-0", self.delta_pages.len() - 1), path, base)

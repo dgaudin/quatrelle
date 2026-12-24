@@ -50,7 +50,9 @@ fuzz_target!(|data: &[u8]| {
     }
 
     // A message's marks, its header block and its list entry.
-    let _flags = graph::flags_of(&v);
+    let flags = graph::flags_of(&v);
+    let said = flags.server_categories.as_deref().unwrap_or_default();
+    assert!(said.len() <= 50 && said.iter().all(|k| quatrelle_model::is_keyword(k) && flags.has(k)), "{said:?}");
     let headers = graph::header_block_of(&v);
     assert!(headers.len() <= 1 << 20, "{} bytes of headers", headers.len());
     if let Some(parsed) = quatrelle_mime::parse(&headers) {

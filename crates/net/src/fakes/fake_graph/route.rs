@@ -20,6 +20,7 @@ impl Data {
         self.deferred.asked = query.contains("0x3FEF") || query.contains("0x3fef");
         self.asked_verbs = query.contains("$expand=singleValueExtendedProperties") && query.contains("0x1081");
         self.asked_kinds = query.contains("$expand=singleValueExtendedProperties") && query.contains("0x001A");
+        self.sorting.asked = query.contains("inferenceClassification") || query.contains("categories");
         if self.refuse_kinds && self.asked_kinds {
             let e = json!({"error": {"code": "BadRequest", "message": "The filter is too long."}});
             return (400, e.to_string().into_bytes(), "application/json");
@@ -69,6 +70,9 @@ impl Data {
             return not_found();
         }
         if let Some(answer) = self.series_route(method, parts.as_slice(), query, body) {
+            return answer;
+        }
+        if let Some(answer) = self.sorting_route(method, parts.as_slice(), &input) {
             return answer;
         }
         if let Some(answer) = self.rules_route(method, parts.as_slice(), &input) {

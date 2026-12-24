@@ -210,8 +210,8 @@ pub fn sync_folder_then(
     Ok(report)
 }
 
-/// The flags the server says of a message kept here; whether they changed. Categories stay as
-/// they are here; replied to (to all, or not) or forwarded, the last of them, once the server
+/// The flags the server says of a message kept here; whether they changed. Its categories as
+/// [`quatrelle_model::Flags::take_server_categories`] takes them; replied to (to all, or not) or forwarded, the last of them, once the server
 /// says one (as over EWS).
 fn take_flags(m: &mut Summary, f: &Flags) -> bool {
     let mut next = m.flags.clone();
@@ -227,6 +227,7 @@ fn take_flags(m: &mut Summary, f: &Flags) -> bool {
         (next.answered, next.forwarded, next.acted) = (f.answered, f.forwarded, f.acted);
         next.set_keyword(quatrelle_model::REPLIED_ALL, f.replied_all());
     }
+    super::sorting::take(&mut next, f);
     let changed = next != m.flags;
     m.flags = next;
     changed
@@ -480,10 +481,16 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
         flags::patch_all(c, reqs)
     };
     match op {
+        Op::SetKeyword { keys, keyword, on, name } if keyword.eq_ignore_ascii_case(quatrelle_model::OTHER) => {
+            super::sorting::set_other(c, ids(keys).into_iter().map(|(id, f)| (at(&f), id)).collect(), *on, name.as_deref())
+        }
+        Op::SetKeyword { keys, on, name: Some(name), .. } => {
+            super::sorting::set_category(c, ids(keys).into_iter().map(|(id, f)| (at(&f), id)).collect(), name, *on)
+        }
         Op::SetFlag { keys, .. } | Op::SetKeyword { keys, .. } | Op::SetFollowUp { keys, .. } => match flag_patch(op) {
             Some(patch) => patch_all(keys, patch),
-            // Answered and forwarded are Exchange's to set; categories stay on this computer;
-            // and a follow-up's reminder has nowhere to go (it stays here).
+            // Answered and forwarded are Exchange's to set; a pin stays on this computer; and a
+            // follow-up's reminder has nowhere to go (it stays here).
             None => Ok(()),
         },
         // Within one mailbox, Graph moves it; into another, the whole move is refused before
