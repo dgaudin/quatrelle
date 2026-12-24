@@ -742,6 +742,26 @@ fn a_message_read_in_the_unread_filter_stays_until_another_is_opened() {
     assert!(!s.list.iter().any(|m| m.key == unread[1]));
 }
 
+/// What a server adds to the categories is bounded, however many passes bring names, and one
+/// deleted here doesn't come back with the next, until it's made again.
+#[test]
+fn a_servers_categories_neither_pile_up_nor_come_back() {
+    let mut s = sample_session("categories-bounded");
+    let list = |names: Vec<String>| Event::Categories { account: "sample".into(), categories: names.into_iter().map(|n| (n, None)).collect() };
+    s.apply(list(vec!["Clients".into()]));
+    s.run("category.delete", &json!({"name": "Clients"})).unwrap();
+    s.apply(list(vec!["CLIENTS".into(), "Plans".into()]));
+    assert!(s.category("Clients").is_none() && s.category("Plans").is_some());
+    s.run("category.create", &json!({"name": "Clients"})).unwrap();
+    s.apply(list(vec!["Clients".into()]));
+    s.run("category.delete", &json!({"name": "Plans"})).unwrap();
+    assert!(s.category("Clients").is_some());
+    for pass in 0..3 {
+        s.apply(list((0..400).map(|n| format!("{pass}-{n}")).collect()));
+    }
+    assert_eq!(s.prefs.categories.len(), 500);
+}
+
 /// Categories as Exchange keeps them, by name: the server's list (Outlook's master list) gives
 /// each its colour and adds those not made here; a message carrying a category under its name's
 /// keyword (`work`, as Exchange's are read) counts as that category (Work is `$label2` here), is

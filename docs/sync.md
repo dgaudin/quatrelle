@@ -580,10 +580,12 @@ switched IMAP off.
   longer says goes; one it never said stays, and goes to the mailbox when the user next changes that
   message's categories, or moves it (`session/organize/microsoft365.rs`). One the mailbox refused
   (`OpFailed`) becomes again one it never said, so the next reading leaves it on
-  (`Flags::category_refused`).
+  (`Flags::category_refused`). Going back to a version before 1.15 and then here again, what the
+  mailbox said is forgotten: a category taken off in Outlook meanwhile stays on the message here as
+  one never said, and goes back to the mailbox with the next change of that message's categories.
 - **The category list** ([`masterCategories`](https://learn.microsoft.com/graph/api/outlookuser-list-mastercategories))
-  gives each category its colour (`preset0` to `preset24`) and adds those not made here, after each
-  PIM pass; `MailboxSettings.ReadWrite`, asked for already, covers it. Where it is refused, the names on
+  gives each category its colour (`preset0` to `preset24`) and adds those not made here (500 in all;
+  one deleted here isn't brought back until it's made again), after each PIM pass; `MailboxSettings.ReadWrite`, asked for already, covers it. Where it is refused, the names on
   the Inbox's newest 200 messages are taken, with colours from here.
 - **Focused and Other** ([Focused Inbox](https://learn.microsoft.com/graph/api/resources/manage-focused-inbox))
   come from `inferenceClassification`, kept as the keyword `$Other`, for the account's own Inbox. Graph

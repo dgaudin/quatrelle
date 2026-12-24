@@ -709,12 +709,15 @@ impl Session {
 impl Session {
     /// The categories an account's server keeps (Exchange's and Microsoft 365's master list, as Outlook made them):
     /// each takes the colour Outlook gives it, and one not made here joins the list (as
-    /// Outlook's Categorize lists the master list). Those made here only stay.
+    /// Outlook's Categorize lists the master list), unless it was deleted here or the list is full
+    /// ([`organize::MAX_CATEGORIES`]: a mailbox that refuses its list gives the names its mail carries, which
+    /// others choose). Those made here only stay.
     fn take_master_categories(&mut self, account: &str, categories: Vec<(String, Option<u8>)>) {
         let mut changed = 0usize;
-        for (name, color) in categories.into_iter().take(500) {
+        for (name, color) in categories.into_iter().take(organize::MAX_CATEGORIES) {
             let Some(name) = quatrelle_model::organize::category_name(&name).map(str::to_string) else { continue };
             let picked = self.category_color_of(&name);
+            let kept_out = self.prefs.categories.len() >= organize::MAX_CATEGORIES || self.prefs.deleted_categories.contains(&name.to_lowercase());
             match self.prefs.categories.iter_mut().find(|c| c.name.eq_ignore_ascii_case(&name)) {
                 Some(c) => {
                     if let Some(color) = color.filter(|col| *col != c.color) {
@@ -722,6 +725,7 @@ impl Session {
                         changed += 1;
                     }
                 }
+                None if kept_out => {}
                 None => {
                     self.prefs.categories.push(quatrelle_model::organize::Category::new(&name, color.unwrap_or(picked)));
                     changed += 1;

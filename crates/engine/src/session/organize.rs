@@ -9,6 +9,9 @@ use quatrelle_model::{Flags, PINNED, is_keyword};
 use super::*;
 use quatrelle_model::organize::ServerKind;
 
+/// The most categories a server's lists fill, and the most deleted ones remembered.
+pub(super) const MAX_CATEGORIES: usize = 500;
+
 pub mod junk;
 mod microsoft365;
 mod outlook_rules;
@@ -127,6 +130,7 @@ impl Session {
         let c = Category::new(name, color);
         let kw = c.keyword.clone();
         self.prefs.categories.push(c);
+        self.prefs.deleted_categories.remove(&name.to_lowercase());
         Ok(serde_json::json!({ "created": name, "keyword": kw }))
     }
 
@@ -136,6 +140,11 @@ impl Session {
         self.prefs.categories.retain(|c| !c.name.eq_ignore_ascii_case(name.trim()));
         if self.prefs.categories.len() == before {
             return Err(CmdError::Params(format!("no category called {name}")));
+        }
+        // An account's server may still list it: not taken from there again.
+        self.prefs.deleted_categories.insert(name.trim().to_lowercase());
+        while self.prefs.deleted_categories.len() > MAX_CATEGORIES {
+            self.prefs.deleted_categories.pop_first();
         }
         Ok(serde_json::json!({ "removed": name }))
     }

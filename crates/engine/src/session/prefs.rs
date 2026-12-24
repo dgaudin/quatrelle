@@ -209,6 +209,9 @@ pub struct Prefs {
     pub system_title_bar: bool,
     /// The categories offered, in order.
     pub categories: Vec<quatrelle_model::organize::Category>,
+    /// The categories deleted here (lower case): an account's server that still lists one doesn't
+    /// bring it back.
+    pub deleted_categories: BTreeSet<String>,
     /// Split the Inbox into Focused and Other.
     pub focused_inbox: bool,
     /// Senders the user moved: `true` always Focused, `false` always Other.
@@ -562,6 +565,7 @@ impl Default for Prefs {
             reminders_on_top: true,
             system_title_bar: false,
             categories: quatrelle_model::organize::default_categories(),
+            deleted_categories: BTreeSet::new(),
             focused_inbox: false,
             server_sorted: Default::default(),
             focus_overrides: std::collections::BTreeMap::new(),
