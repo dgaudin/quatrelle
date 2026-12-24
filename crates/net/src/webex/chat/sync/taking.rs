@@ -18,7 +18,7 @@ use super::super::store::short;
 use super::super::store::spaces::{Gap, Key, SpaceRecord};
 use super::super::worker::Worker;
 use super::super::{people, read};
-use super::{lagging, server_ms, telling, vanished};
+use super::{lagging, members, server_ms, telling, vanished};
 
 /// The most pages a hole is filled with, and of the open space: as many as its window holds.
 const FILLED: usize = 2;
@@ -157,8 +157,8 @@ fn settle(w: &mut Worker, mut r: SpaceRecord, done: Upserted) {
     telling::open_space(w);
 }
 
-/// Someone of `messages` who isn't a member as they were last read: the members are read again, once for
-/// each of them; then the directory is asked for their name.
+/// Someone of `messages` who isn't a member as they were last read, and wrote since: the members are read
+/// again, once for each of them. The directory is asked for the names of the others.
 fn who_are_they<'a>(w: &mut Worker, r: &SpaceRecord, members: &[Member], messages: impl Iterator<Item = &'a ChatMessage>) {
     if members.is_empty() {
         return;
@@ -168,18 +168,25 @@ fn who_are_they<'a>(w: &mut Worker, r: &SpaceRecord, members: &[Member], message
     let is_stranger = |id: &String| strangers.is_some_and(|s| s.contains(id));
     let (mut joined, mut unnamed) = (false, Vec::new());
     let names = telling::Names::of(w, members);
+    let since = members::may_have_joined(w, r);
     for m in messages {
-        if let Sender::User { id, .. } = &m.sender {
-            joined |= *id != w.me.id && !is_stranger(id) && !members.iter().any(|x| x.user_id == *id);
+        // A space with more members than are kept says nothing by who isn't among them.
+        let may = match &m.sender {
+            Sender::User { id, .. } => {
+                m.created >= since && !r.known.more && *id != w.me.id && !is_stranger(id) && !members.iter().any(|x| x.user_id == *id)
+            }
+            _ => false,
+        };
+        if may {
+            joined = true;
+        } else {
+            unnamed.extend(names.unnamed(m));
         }
-        unnamed.extend(names.unnamed(m));
     }
-    // A space with more members than are kept says nothing by who isn't among them.
-    if joined && !r.known.more {
+    if joined {
         w.sync.members_wanted.insert(chat.clone());
-    } else {
-        people::want(w, unnamed);
     }
+    people::want(w, unnamed);
 }
 
 /// The messages those of the open space `chat` quote and the copy hasn't are asked for, once each.

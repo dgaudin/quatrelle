@@ -152,3 +152,30 @@ fn a_space_with_more_members_than_are_read_says_so() {
         assert_eq!((r.members, r.external, r.unchecked), (500, outsider, !outsider));
     }
 }
+
+/// Scrolling up through what people who left wrote asks for the members no more than once; one who wrote
+/// since they were read may have joined.
+#[test]
+fn who_wrote_before_the_members_were_read_asks_for_them_no_more() {
+    let mut chat = account(1);
+    let at = chat.spaces[0].at;
+    chat.people.extend((0..500).map(|n| person(&format!("left{n}"), &format!("Left {n}"), "studio")));
+    chat.spaces[0].messages = (0..500).map(|n| message(&format!("m{n}"), &format!("left{n}"), at - n * 60_000, &format!("Text {n}"))).collect();
+    let mut h = harness(chat);
+    h.read_first();
+    h.open("s0", true);
+    h.during(60);
+    let before = h.asked().len();
+    h.told();
+    for page in 1..5 {
+        h.job(Job::Older { chat: space_id("s0"), before: at - page * 99 * 60_000 });
+        h.during(60);
+    }
+    assert_eq!(asks(&h, before), 0);
+    let named = changed(&h.told());
+    let left = |m: &ChatMessage| matches!(&m.sender, quatrelle_model::pim::teams::Sender::User { name, .. } if name.starts_with("Left "));
+    assert!(named.len() > 300 && named.iter().all(left), "the directory names them: {}", named.len());
+    h.write("s0", "new", "zoe", 0, true);
+    h.during(60);
+    assert_eq!(asks(&h, before), 1);
+}

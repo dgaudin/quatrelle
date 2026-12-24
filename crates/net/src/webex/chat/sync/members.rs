@@ -10,6 +10,7 @@
 
 use quatrelle_model::pim::teams::OPEN_WINDOW;
 use quatrelle_model::pim::webex::MAX_SPACE_MEMBERS;
+use quatrelle_model::pim::webex::assumed::LAG_MS;
 
 use super::super::store::spaces::Named;
 use super::super::{people, read};
@@ -53,6 +54,13 @@ pub(super) fn next(w: &Worker) -> Option<String> {
     // The first copy reads those of the most recent ones.
     let rows = w.sync.rows_shown.iter().filter(|_| !copying(w));
     rows.filter_map(|chat| w.sync.spaces.get(chat)).find(|r| lacks(w, r)).map(|r| r.space.id.clone())
+}
+
+/// Since when, by Webex's time in milliseconds, someone who wrote in the space of `r` and isn't one of its
+/// members may have joined: those who wrote before the members were read, and aren't among them, left.
+pub(super) fn may_have_joined(w: &Worker, r: &SpaceRecord) -> i64 {
+    let ago = w.unix().saturating_sub(r.known.asked).max(0).saturating_mul(1_000);
+    server_ms(w).saturating_sub(ago).saturating_sub(LAG_MS)
 }
 
 /// The members of `chat` asked for.
