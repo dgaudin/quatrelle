@@ -228,6 +228,58 @@ fn closing_says_what_becomes_of_the_update() {
     let _ = std::fs::remove_dir_all(dir2);
 }
 
+/// Emptying Deleted Items as Quatrelle quits is asked last, after what becomes of an update: put
+/// away at either question, nothing is deleted, and what was answered of the update is asked again.
+#[test]
+fn deleted_items_are_emptied_only_once_nothing_can_stop_the_close() {
+    let (mut a, dir) = app("update-close-empty");
+    let asked = updating(&mut a);
+    let two: Vec<String> = a.session.list.iter().take(2).map(|m| m.key.to_id()).collect();
+    a.run("mail.delete", json!({"keys": two}));
+    a.run("options.emptyDeletedOnQuit", json!({"on": true}));
+    let deleted = |a: &mut MailApp| a.session.folder_state("sample", "Trash").messages.len();
+    asked.borrow_mut().state = ready(false);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    close(&ctx, &mut a);
+    assert!(matches!(&a.ui.dialog, Some(Dialog::UpdateOnClose(_))), "the update first: {:?}", a.ui.dialog);
+    a.ui.dialog = None;
+    frame(&ctx, &mut a, vec![]);
+    assert!(deleted(&mut a) == 2 && !a.ui.close_now, "cancelled at the first");
+    close(&ctx, &mut a);
+    a.ui.dialog = None;
+    a.act(Action::UpdateOnClose(false));
+    let Some(Dialog::EmptyOnClose(_)) = a.ui.dialog.take() else { panic!("then what's deleted: {:?}", a.ui.dialog) };
+    frame(&ctx, &mut a, vec![]);
+    assert!(deleted(&mut a) == 2 && !a.ui.close_now, "cancelled at the last");
+    assert!(!asked.borrow().later, "nor is the update put off: it's asked again");
+    close(&ctx, &mut a);
+    a.ui.dialog = None;
+    a.act(Action::UpdateOnClose(true));
+    let Some(Dialog::EmptyOnClose(what)) = a.ui.dialog.take() else { panic!("asked again: {:?}", a.ui.dialog) };
+    a.act(Action::DeletedOnClose(what));
+    assert!(deleted(&mut a) == 0 && a.ui.close_now && a.ui.dialog.is_none() && !asked.borrow().later);
+    let _ = std::fs::remove_dir_all(dir);
+
+    // An update that came while the question was on screen: said before anything is deleted.
+    let (mut a, dir) = app("update-close-empty-late");
+    let asked = updating(&mut a);
+    a.run("mail.delete", json!({"keys": [a.session.list[0].key.to_id()]}));
+    a.run("options.emptyDeletedOnQuit", json!({"on": true}));
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    close(&ctx, &mut a);
+    asked.borrow_mut().state = ready(false);
+    frame(&ctx, &mut a, vec![]);
+    let Some(Dialog::EmptyOnClose(what)) = a.ui.dialog.take() else { panic!("{:?}", a.ui.dialog) };
+    a.act(Action::DeletedOnClose(what));
+    assert!(matches!(&a.ui.dialog, Some(Dialog::UpdateOnClose(_))) && deleted(&mut a) == 1);
+    a.ui.dialog = None;
+    a.act(Action::UpdateOnClose(true));
+    assert!(matches!(&a.ui.dialog, Some(Dialog::EmptyOnClose(_))) && deleted(&mut a) == 1);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Issue #304: a message shown in the reading pane is marked read after the wait chosen (File ›
 /// Options › Mail), at its time: the window wakes for it. It waited for the window's next look,
 /// up to 20 seconds on with nothing else going on.

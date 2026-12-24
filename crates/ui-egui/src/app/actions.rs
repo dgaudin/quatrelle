@@ -234,19 +234,8 @@ impl MailApp {
             Action::CloseAnyway => {
                 // A draft kept now that comes back unsaved stops the close (`frame/closing.rs`).
                 self.ui.returned_at_close.get_or_insert(self.session.drafts_returned);
-                // The question answered was of the messages being written: no draft keeps a voice
-                // message, so what closing would lose of them is still said.
-                if !self.ui.voices_told && self.ask_about_lost(true) {
-                    // Its answer comes back here.
-                } else if self.ask_about_deleted() {
-                    // So does this one's.
-                } else if self.ask_about_update() {
-                    // What becomes of an update is still said before Quatrelle goes; its answer closes
-                    // (and Cancel there leaves the next close asking everything again).
-                    self.ask_update_on_close();
-                } else {
-                    self.ui.closing_anyway = true;
-                    self.ui.close_now = true;
+                if !self.ask_before_closing() && !self.ask_about_deleted() {
+                    self.close_for_good();
                 }
             }
             // Committed only once nothing stops the close (`frame.rs`): a message being written can
@@ -255,21 +244,23 @@ impl MailApp {
                 if self.ui.update.ready().is_some() {
                     self.ui.restart_wanted = true;
                     self.ui.update_answered = true;
+                    self.ui.update_put_off = false;
                     self.ui.close_now = true;
                 }
             }
             Action::UpdateNow(page) => self.update_now(page),
+            // Something to ask came up meanwhile (an update ready, a voice message): asked first,
+            // then this again.
             Action::DeletedOnClose(what) => {
-                self.empty_on_close(&what);
-                self.act(Action::CloseAnyway);
+                if !self.ask_before_closing() {
+                    self.empty_on_close(&what);
+                    self.close_for_good();
+                }
             }
             Action::UpdateOnClose(install) => {
-                if !install {
-                    self.services.keep_update_for_later();
-                }
+                self.ui.update_put_off = !install;
                 self.ui.update_answered = true;
-                self.ui.closing_anyway = true;
-                self.ui.close_now = true;
+                self.act(Action::CloseAnyway);
             }
             Action::Run(id @ ("attachment.preview" | "message.headers"), p) => match self.session.run(id, &p) {
                 Ok(v) => self.ui.dialog = Some(Dialog::preview(&v, &self.session.clock)),

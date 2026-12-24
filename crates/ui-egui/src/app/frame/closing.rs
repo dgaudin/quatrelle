@@ -60,15 +60,14 @@ impl MailApp {
                 true
             } else if self.ask_about_lost(false) {
                 true
-            } else if self.ask_about_deleted() {
-                // Deleted Items emptied as Quatrelle quits, once it's said what goes.
-                true
             } else if self.ask_about_update() {
                 // An update about to be installed, or still downloading: said first.
                 self.ask_update_on_close();
                 true
             } else {
-                false
+                // Deleted Items emptied as Quatrelle quits, once it's said what goes: last, so
+                // nothing asked after it can call the close off.
+                self.ask_about_deleted()
             };
             if asked {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -102,8 +101,32 @@ impl MailApp {
         true
     }
 
+    /// Asks what's left to ask once the messages being written are seen to, but for Deleted Items:
+    /// no draft keeps a voice message, so what closing would lose of them is said; then what
+    /// becomes of an update (Cancel at either leaves the next close asking everything again).
+    /// Whether it asked: its answer comes back to [`Action::CloseAnyway`].
+    pub(crate) fn ask_before_closing(&mut self) -> bool {
+        if !self.ui.voices_told && self.ask_about_lost(true) {
+            return true;
+        }
+        let asked = self.ask_about_update();
+        if asked {
+            self.ask_update_on_close();
+        }
+        asked
+    }
+
+    /// Everything asked is answered: Quatrelle closes, an update put off kept for later.
+    pub(crate) fn close_for_good(&mut self) {
+        if self.ui.update_put_off {
+            self.services.keep_update_for_later();
+        }
+        self.ui.closing_anyway = true;
+        self.ui.close_now = true;
+    }
+
     /// Asks whether to delete for good what Deleted Items holds, when quitting is to offer it (File ›
-    /// Options › General) and it holds something; once for a close. Whether it asked. A close
+    /// Options › General) and it holds something; once for a close, after every other question. Whether it asked. A close
     /// nobody is asked about (the system ending the session, a graphics device lost) deletes
     /// nothing.
     pub(crate) fn ask_about_deleted(&mut self) -> bool {

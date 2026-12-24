@@ -224,6 +224,7 @@ impl MailApp {
                 update_later: None,
                 update_told: None,
                 update_answered: false,
+                update_put_off: false,
                 deleted_answered: false,
                 restart_wanted: false,
                 close_asked: false,
