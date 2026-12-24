@@ -60,8 +60,9 @@ pub(crate) fn forget(ctx: &egui::Context) {
     }
 }
 
-/// The switch of the messaging, and what is kept of it here. Shown once it is all written.
-fn messaging(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
+/// The switch of the messaging, and what is kept of it here; `first`: at the top of its card. Shown once it
+/// is all written.
+fn messaging(s: &Session, t: &Tokens, first: bool, ui: &mut Ui, acts: &mut Vec<Action>) {
     let settings = &s.prefs.webex_chat;
     if !(chat::WRITTEN || settings.on) {
         return;
@@ -70,7 +71,7 @@ fn messaging(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     let about = tl!(
         "Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own."
     );
-    setting_row(ui, t, false, name(t, label), Some(note(t, about)), |ui| {
+    setting_row(ui, t, first, name(t, label), Some(note(t, about)), |ui| {
         let mut on = settings.on;
         if !widgets::switch(ui, t, &mut on, label).changed() {
             return;
@@ -206,8 +207,25 @@ pub(super) fn webex(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Actio
     super::webex_rooms::webex_rooms(ui, s, &st.tokens, acts);
 }
 
+/// The site, and the integration as it is registered.
+fn registered(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
+    setting_row(ui, t, true, name(t, tl!("Site")), None, |ui| field(ui, acts, "site", &s.prefs.webex_site, "acme.webex.com", false));
+    setting_row(ui, t, false, name(t, tl!("Client ID")), None, |ui| field(ui, acts, "clientId", &s.prefs.webex_client_id, "", false));
+    setting_row(ui, t, false, name(t, tl!("Client secret")), Some(note(t, tl!("Kept in the system keychain, and never shown again"))), |ui| {
+        field(ui, acts, "secret", "", "", true)
+    });
+    setting_row(ui, t, false, name(t, tl!("Redirect URI")), Some(note(t, tl!("Paste it where the integration asks for its redirect URI"))), |ui| {
+        // Against the right edge, the button first.
+        if ui.button(tl!("Copy")).clicked() {
+            ui.ctx().copy_text(WEBEX_REDIRECT_URI.to_string());
+        }
+        ui.label(RichText::new(WEBEX_REDIRECT_URI).monospace().color(t.text));
+    });
+}
+
 /// Webex's site, the integration's client id and secret, the address to register, the messaging's switch,
-/// then the sign-in.
+/// then the sign-in. The sample's made-up Webex has no integration: the first four aren't shown until it is
+/// signed out of.
 fn integration(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = &st.tokens;
     card(
@@ -218,31 +236,10 @@ fn integration(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
             "Read and write your Webex messages, and schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here."
         )),
         |ui| {
-            setting_row(ui, t, true, name(t, tl!("Site")), None, |ui| field(ui, acts, "site", &s.prefs.webex_site, "acme.webex.com", false));
-            setting_row(ui, t, false, name(t, tl!("Client ID")), None, |ui| field(ui, acts, "clientId", &s.prefs.webex_client_id, "", false));
-            setting_row(
-                ui,
-                t,
-                false,
-                name(t, tl!("Client secret")),
-                Some(note(t, tl!("Kept in the system keychain, and never shown again"))),
-                |ui| field(ui, acts, "secret", "", "", true),
-            );
-            setting_row(
-                ui,
-                t,
-                false,
-                name(t, tl!("Redirect URI")),
-                Some(note(t, tl!("Paste it where the integration asks for its redirect URI"))),
-                |ui| {
-                    // Against the right edge, the button first.
-                    if ui.button(tl!("Copy")).clicked() {
-                        ui.ctx().copy_text(WEBEX_REDIRECT_URI.to_string());
-                    }
-                    ui.label(RichText::new(WEBEX_REDIRECT_URI).monospace().color(t.text));
-                },
-            );
-            messaging(s, t, ui, acts);
+            if !s.sample_webex() {
+                registered(s, t, ui, acts);
+            }
+            messaging(s, t, s.sample_webex(), ui, acts);
             account(s, t, ui, acts);
             if s.prefs.webex_chat.on {
                 super::notifications::link_row(t, ui, false, acts);

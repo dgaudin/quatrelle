@@ -69,7 +69,8 @@ fn stands(p: &Pane, m: &ChatMessage, id: &str, path: Option<&str>) -> Stands {
             let state = p.s.webex_file_state(&m.id, id);
             let busy = matches!(state, Some(TeamsFileState::Asked));
             let failed = if let Some(TeamsFileState::Failed { why, code }) = state { Some((why, code)) } else { None };
-            Stands { there: !id.is_empty(), busy, failed }
+            // The browser has no folder to put it in (the sample's Webex is the only one there).
+            Stands { there: !id.is_empty() && !cfg!(target_arch = "wasm32"), busy, failed }
         }
     }
 }

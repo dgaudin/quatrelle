@@ -358,7 +358,8 @@ pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<A
     // Talk with an account signed in to a Nextcloud server that chats.
     let talk = (s.talk_available() && (s.sample_talks() || !cfg!(target_arch = "wasm32"))).then_some((Module::Talk, Icon::Talk, "Talk", "talk"));
     // Webex's spaces once its messaging is switched on, allowed yet or not.
-    let webex = (s.prefs.webex_chat.on && !cfg!(target_arch = "wasm32")).then_some((Module::Webex, Icon::Webex, "Webex", "webex"));
+    let webex =
+        (s.prefs.webex_chat.on && (s.sample_webex() || !cfg!(target_arch = "wasm32"))).then_some((Module::Webex, Icon::Webex, "Webex", "webex"));
     for (m, icon, label, code) in [
         (Module::Mail, Icon::Unread, "Mail", "mail"),
         (Module::Calendar, Icon::Calendar, "Calendar", "calendar"),

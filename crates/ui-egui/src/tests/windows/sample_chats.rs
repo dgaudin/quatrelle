@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! UI tests: the sample's Talk and Teams in the window. Each conversation is drawn whole, light and
-//! dark, its pictures and polls with it; nothing of them reaches the network, nothing keeps waiting,
+//! UI tests: the sample's Talk, Teams and Webex in the window. Each conversation is drawn whole, light
+//! and dark, its pictures and polls with it; nothing of them reaches the network, nothing keeps waiting,
 //! and what only a server could do has no button. With `QUATRELLE_FRAME_PNG` set to a folder, the
-//! two modules are painted there.
+//! three modules are painted there.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -35,6 +35,21 @@ fn with_chats(name: &str) -> (MailApp, std::path::PathBuf, Rc<RefCell<Vec<Job>>>
     a.backend = Box::new(Network(asked.clone()));
     a.restore_state(&serde_json::Value::Null);
     (a, dir, asked)
+}
+
+/// Whether `j` is of a chat, or of Webex's sign-in and meetings.
+fn of_the_chats(j: &Job) -> bool {
+    let webex = matches!(
+        j,
+        Job::WebexChat { .. }
+            | Job::WebexSignIn { .. }
+            | Job::WebexSignOut
+            | Job::SetWebexSecret { .. }
+            | Job::WebexCreate { .. }
+            | Job::WebexUpdate { .. }
+            | Job::WebexDelete { .. }
+    );
+    webex || matches!(j, Job::Talk { .. } | Job::Teams { .. })
 }
 
 /// The window drawn until nothing asks for another frame but its own clock (it looks every fifteen
@@ -75,9 +90,12 @@ fn has(shown: &[String], part: &str) -> bool {
 /// in the ribbon alone, where it is greyed.
 fn nothing_missing(shown: &[String], chat: &str, never: &[&str]) {
     let times = |label: &str| shown.iter().filter(|t| *t == label).count();
-    for label in ["Loading…", "Downloading…", "Picture", "Picture not available", "Open in browser", "External"] {
+    for label in ["Loading…", "Downloading…", "Picture", "Picture not available", "Open in browser", "Not checked", "Title unavailable"] {
         assert_eq!(times(label), 0, "{label:?} in {chat}: {shown:?}");
     }
+    // Webex's alone say who is from outside.
+    let outside = chat.starts_with("sample-");
+    assert!(outside || times("External") == 0, "{chat}: {shown:?}");
     for label in never {
         assert!(times(label) <= 1, "{label:?} in {chat}: {shown:?}");
     }
@@ -89,7 +107,7 @@ fn the_sample_s_chats_are_drawn_whole_and_ask_nothing_of_the_network() {
     let (ctx, mut tex) = (egui::Context::default(), Textures::default());
     a.ui.dark = Some(false);
     let shown = settled(&ctx, &mut a, &mut tex);
-    assert!(has(&shown, "Teams") && has(&shown, "NC Talk"), "both in the rail: {shown:?}");
+    assert!(has(&shown, "Teams") && has(&shown, "NC Talk") && has(&shown, "Webex"), "all three in the rail: {shown:?}");
     let film = "shortfilm@sample";
     for dark in [false, true] {
         a.ui.dark = Some(dark);
@@ -115,9 +133,23 @@ fn the_sample_s_chats_are_drawn_whole_and_ask_nothing_of_the_network() {
         }
         let shown = settled(&ctx, &mut a, &mut tex);
         assert!(has(&shown, "Festival submission") && has(&shown, "square poster") && has(&shown, "Members: 4"), "{shown:?}");
+        a.run("view.module", json!({"name": "webex"}));
+        for chat in a.session.webex_chats.rows.iter().map(|r| r.id.clone()).rev().collect::<Vec<_>>() {
+            a.run("webex.open", json!({"chat": chat}));
+            let shown = settled(&ctx, &mut a, &mut tex);
+            nothing_missing(&shown, &chat, &["Open in Webex", "Call in Webex"]);
+            if chat == "sample-booth" {
+                assert!(has(&shown, "1.8 seconds") && shown.iter().filter(|t| *t == "External").count() > 1, "{shown:?}");
+            }
+        }
+        let shown = settled(&ctx, &mut a, &mut tex);
+        for part in ["Old bakery", "room-schedule.csv", "It slides", "(edited)", "Members: 4", "Save as…"] {
+            assert!(has(&shown, part), "{part:?} in {shown:?}");
+        }
+        assert!(a.session.webex_badge().is_none(), "each was opened, and is read");
     }
     let asked = asked.borrow();
-    assert!(!asked.iter().any(|j| matches!(j, Job::Talk { .. } | Job::Teams { .. })), "{asked:?}");
+    assert!(!asked.iter().any(of_the_chats), "{asked:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -129,9 +161,32 @@ fn closed_and_opened_again_the_sample_has_its_chats() {
     settled(&ctx, &mut a, &mut tex);
     let kept = a.saved_state();
     assert!(!kept["prefs"]["teams"].to_string().contains("riley@studio.example"), "{}", kept["prefs"]["teams"]);
+    for (setting, kept) in kept["prefs"].as_object().unwrap().iter().filter(|(setting, _)| setting.starts_with("webex")) {
+        assert!(!kept.to_string().contains("studio.example") && !kept.to_string().contains("sample"), "{setting}: {kept}");
+    }
     a.restore_state(&kept);
     let shown = settled(&ctx, &mut a, &mut tex);
-    assert!(has(&shown, "Teams") && has(&shown, "NC Talk") && a.session.sample_teams());
-    assert!(!a.session.teams.rows.is_empty() && !a.session.talk_chats.rows.is_empty());
+    assert!(has(&shown, "Teams") && has(&shown, "NC Talk") && has(&shown, "Webex") && a.session.sample_teams() && a.session.sample_webex());
+    assert!(!a.session.teams.rows.is_empty() && !a.session.talk_chats.rows.is_empty() && !a.session.webex_chats.rows.is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// File › Options › Webex says who is signed in, and shows no integration to fill in: there is none. An
+/// appointment's Webex meeting says that there is no server.
+#[test]
+fn the_sample_s_webex_has_no_integration_to_register() {
+    let (mut a, dir, asked) = with_chats("sample-chats-options");
+    let (ctx, mut tex) = (egui::Context::default(), Textures::default());
+    a.act(crate::Action::WebexOptions);
+    let shown = settled(&ctx, &mut a, &mut tex);
+    assert!(has(&shown, "Use Webex messaging") && has(&shown, "Signed in as riley@studio.example"), "{shown:?}");
+    for label in ["Client ID", "Client secret", "Redirect URI", "Site"] {
+        assert!(!shown.iter().any(|t| t == label), "{label:?} in {shown:?}");
+    }
+    // Signed out of, the user's own can be typed.
+    a.run("webex.signOut", json!({}));
+    let shown = settled(&ctx, &mut a, &mut tex);
+    assert!(has(&shown, "Client secret") && !has(&shown, "Signed in as") && !a.session.sample_webex(), "{shown:?}");
+    assert!(!asked.borrow().iter().any(of_the_chats));
     let _ = std::fs::remove_dir_all(dir);
 }
