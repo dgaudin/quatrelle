@@ -4628,6 +4628,8 @@ stranger	Ignore	Negeren
 	Someone outside your organization wants to chat	Iemand buiten je organisatie wil een gesprek beginnen
 	Teams doesn't say who else is here	Teams zegt niet wie hier nog meer is
 	Accept someone outside your organization	Iemand buiten je organisatie accepteren
+	Waiting for Teams to say who this is	Wachten tot Teams zegt wie dit is
+	Their address is at your organization's domain, but they aren't in your organization	Het adres hoort bij het domein van je organisatie, maar deze persoon hoort er niet bij
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	Externe personen
 	What my organization decides	Wat mijn organisatie bepaalt

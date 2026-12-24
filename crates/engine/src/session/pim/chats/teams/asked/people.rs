@@ -41,6 +41,9 @@ impl<'a> Asking<'a> {
         if o.colleagues_name {
             self.does(Does::ColleaguesName);
         }
+        if o.own_domain {
+            self.does(Does::OwnDomain);
+        }
         if let Some(w) = o.warning {
             self.say(Said::Careful(w));
         }

@@ -139,7 +139,7 @@ fn a_strangers_links_files_and_pictures_are_off_until_accepted() {
 }
 
 /// A colleague's name at another address is said, and a name never stands alone: without a sound address
-/// the barrier gives none, and says no more than that they are outside.
+/// the barrier says that there is none.
 #[test]
 fn the_barrier_says_what_is_wrong_and_never_an_unsound_address() {
     let ctx = egui::Context::default();
@@ -154,7 +154,65 @@ fn the_barrier_says_what_is_wrong_and_never_an_unsound_address() {
     let texts = drawn(&ctx, &mut a, SIZE);
     assert!(!texts_with(&texts, BARRIER).is_empty(), "{texts:?}");
     assert!(texts_with(&texts, "contoso.example").is_empty(), "{texts:?}");
+    assert!(!texts_with(&texts, "Teams gives no address for Support informatique").is_empty(), "{texts:?}");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A guest of the organisation's directory is outside it too: their address is said, not their name alone. So is
+/// an address at the user's own domain that isn't one of its people's.
+#[test]
+fn a_guest_and_an_address_of_ones_own_domain_are_said() {
+    let ctx = egui::Context::default();
+    let guest = Member { roles: vec!["guest".into()], ..member("u-zoe", "Support informatique", TENANT_ID) };
+    let guest = Member { address: "desk@quillhelp.example".into(), ..guest };
+    let (mut a, dir, _) = opened("teams-stranger-guest", with_zoe(true), vec![both("").remove(0), guest], vec![bait()]);
+    let texts = drawn(&ctx, &mut a, SIZE);
+    assert!(!texts_with(&texts, "desk@quillhelp.example").is_empty(), "{texts:?}");
+    let _ = std::fs::remove_dir_all(dir);
+
+    const OWN: &str = "Their address is at your organization's domain, but they aren't in your organization";
+    let (mut a, dir, _) = opened("teams-stranger-own", with_zoe(true), both("paul@studio.example"), vec![bait()]);
+    a.session.prefs.teams.address = "riley@studio.example".into();
+    assert!(!texts_with(&drawn(&ctx, &mut a, SIZE), OWN).is_empty());
+    a.session.prefs.teams.address = "riley@other.example".into();
+    assert!(texts_with(&drawn(&ctx, &mut a, SIZE), OWN).is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Who is there isn't known yet: it is said, and nobody can be accepted until it is. Ignore needs no one named.
+#[test]
+fn accepting_waits_for_who_it_is() {
+    let ctx = egui::Context::default();
+    let (mut a, dir, _) = opened("teams-stranger-early", with_zoe(true), vec![], vec![bait()]);
+    let texts = drawn(&ctx, &mut a, SIZE);
+    assert!(!texts_with(&texts, "Waiting for Teams to say who this is").is_empty(), "{texts:?}");
+    let runs = |acts: Vec<Action>, id: &str| acts.iter().any(|x| matches!(x, Action::Run(i, _) if *i == id));
+    assert!(!runs(click_pane(&ctx, &mut a, at(&texts, "Accept"), SIZE), "teams.accept"));
+    assert!(runs(click_pane(&ctx, &mut a, at(&texts, "Ignore"), SIZE), "teams.hide"));
+    a.session.teams_apply(teams::Event::Members { chat: CHAT.into(), members: both("zoe@other.example"), web_url: None, first: true });
+    let texts = drawn(&ctx, &mut a, SIZE);
+    assert!(texts_with(&texts, "Waiting for Teams").is_empty() && !texts_with(&texts, "zoe@other.example").is_empty(), "{texts:?}");
+    assert!(runs(click_pane(&ctx, &mut a, at(&texts, "Accept"), SIZE), "teams.accept"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A group with seven people outside: five are named, the others counted; and that Teams names only some is said.
+#[test]
+fn those_past_the_first_five_are_counted() {
+    let ctx = egui::Context::default();
+    let row = ChatRow { kind: ChatKind::Group, name: "Help".into(), members: 8, ..with_zoe(true) };
+    let many = |me: bool| {
+        let people = (0..7).map(|i| Member { address: format!("desk{i}@quillhelp.example"), ..member(&format!("d{i}"), "Desk", THEIRS) });
+        me.then(|| member(ME, "Riley Moreno", TENANT_ID)).into_iter().chain(people).collect::<Vec<_>>()
+    };
+    for whole in [true, false] {
+        let (mut a, dir, _) = opened(&format!("teams-stranger-many-{whole}"), row.clone(), many(whole), vec![]);
+        let texts = drawn(&ctx, &mut a, (1280, 1400));
+        assert!(!texts_with(&texts, "desk4@quillhelp.example").is_empty() && texts_with(&texts, "desk5@").is_empty(), "{texts:?}");
+        assert!(!texts_with(&texts, "and 2 more").is_empty(), "{texts:?}");
+        assert_eq!(!texts_with(&texts, "Teams doesn't say who else is here").is_empty(), !whole, "{texts:?}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
 
 /// A conversation Teams won't let be read has the barrier too: it's accepted or ignored there all the same.

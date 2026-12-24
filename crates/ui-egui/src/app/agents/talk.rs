@@ -186,6 +186,7 @@ fn does(what: Does) -> String {
         Does::GuestMustSwitch => tl!("They must switch to your organization in Teams to see this conversation"),
         Does::NoDomain => tl!("Their organization has no domain of its own"),
         Does::ColleaguesName => tl!("They have the name of someone you know, at another address"),
+        Does::OwnDomain => tl!("Their address is at your organization's domain, but they aren't in your organization"),
         Does::OpensMail => tl!("An e-mail opens for you to look over: nothing is sent"),
         Does::UseTeams(on) => return labelled(tl!("Use Teams in Quatrelle"), either(on, tl!("On"), tl!("Off"))),
         Does::FilesOutside(on) => return labelled(tl!("Send files to people outside my organization"), either(on, tl!("On"), tl!("Off"))),

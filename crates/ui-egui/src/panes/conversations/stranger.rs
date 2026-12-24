@@ -4,9 +4,12 @@
 //! address and the domain Teams vouches for, and Accept or Ignore in place of the box.
 //!
 //! What is hostile here: their name and their organisation's are theirs to choose. The name is never said
-//! alone: their address is under it, the one Graph gives, when it's a sound one, and what doesn't add up
+//! alone: their address is under it, the one Graph gives, when it's a sound one, or that Teams gives none; and
+//! what doesn't add up
 //! (an address that looks like a known one, the name of a colleague, an organisation without a domain of
-//! its own) is said in words. What it protects: nothing is sent to them by looking, by accepting or by
+//! its own, an address at the user's own) is said in words. Past the first ones, how many more there are is said;
+//! until who is there is known, nobody can be accepted. What it protects: nothing is sent to them by looking, by
+//! accepting or by
 //! ignoring; blocking and reporting are done in Teams, opened on a click. However many they are and however
 //! long what is said of them, the buttons stay in the pane: the people scroll.
 
@@ -37,7 +40,9 @@ pub(super) fn barrier(s: &Session, t: &Tokens, ui: &mut Ui, row: &ChatRow, in_te
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
                 let accept = RichText::new(i18n::tc("stranger", "Accept")).color(t.on_accent).strong();
-                if ui.add(egui::Button::new(accept).fill(t.accent)).clicked() {
+                // Whom they would accept isn't known yet.
+                let known = !s.teams.members().is_empty();
+                if ui.add_enabled(known, egui::Button::new(accept).fill(t.accent)).clicked() {
                     acts.push(Action::Run("teams.accept", json!({"chat": row.id})));
                 }
                 if ui.button(i18n::tc("stranger", "Ignore")).clicked() {
@@ -62,27 +67,39 @@ fn who(s: &Session, t: &Tokens, ui: &mut Ui, row: &ChatRow) {
                 _ => tl!("Someone in this conversation is outside your organisation"),
             };
             ui.label(RichText::new(title).font(theme::bold(14.0)).color(t.text));
-            for o in s.teams_outsiders() {
-                person(t, ui, &o, row.kind != ChatKind::OneOnOne);
+            if s.teams.members().is_empty() {
+                said(ui, tl!("Waiting for Teams to say who this is"), t.warn);
+            } else {
+                let group = row.kind != ChatKind::OneOnOne;
+                let there = s.teams_outsiders();
+                there.people.iter().for_each(|o| person(t, ui, o, group));
+                if there.more > 0 {
+                    said(ui, &tf!("and {n} more", n = there.more), t.warn);
+                }
+                if group && !there.whole {
+                    said(ui, tl!("Teams doesn't say who else is here"), t.warn);
+                }
             }
             said(ui, tl!("Links and files stay off until you accept"), t.dim);
         });
     });
 }
 
-/// One person outside: their address (after their name where the conversation's isn't theirs), then what
-/// doesn't add up.
+/// One person outside: their address (after their name where the conversation's isn't theirs), or that there is
+/// none, then what doesn't add up.
 fn person(t: &Tokens, ui: &mut Ui, o: &TeamsOutsider, named: bool) {
-    let line = match (named, o.address.is_empty()) {
-        (true, false) => format!("{} \u{b7} {}", widgets::shorten(&o.name, 40), o.address),
-        (true, true) => widgets::shorten(&o.name, 40),
-        (false, _) => o.address.clone(),
-    };
-    if !line.is_empty() {
+    let name = widgets::shorten(&o.name, 40);
+    if o.address.is_empty() {
+        said(ui, &tf!("Teams gives no address for {name}", name = name), t.danger);
+    } else {
+        let line = if named { format!("{name} \u{b7} {}", o.address) } else { o.address.clone() };
         ui.add(egui::Label::new(RichText::new(line).size(13.0).color(t.text)).wrap());
     }
     if o.no_domain {
         said(ui, tl!("Their organization has no domain of its own"), t.dim);
+    }
+    if o.own_domain {
+        said(ui, tl!("Their address is at your organization's domain, but they aren't in your organization"), t.danger);
     }
     if o.colleagues_name {
         said(ui, tl!("They have the name of someone you know, at another address"), t.danger);

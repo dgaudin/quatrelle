@@ -288,9 +288,11 @@ pub enum AgentTalkDoes {
     SendsRequest,
     /// Teams: a guest sees what is written to them in the user's organisation only.
     GuestMustSwitch,
-    /// Someone outside: their organisation has no domain of its own; they have a colleague's name.
+    /// Someone outside: their organisation has no domain of its own; they have a colleague's name; their address
+    /// is at the user's organisation's own domain.
     NoDomain,
     ColleaguesName,
+    OwnDomain,
     /// A new mail opens, and nothing is sent.
     OpensMail,
     UseTeams(bool),

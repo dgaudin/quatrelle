@@ -7,14 +7,18 @@
 //! What is protected here, whatever the window draws: until the user accepts them, nothing goes to a
 //! stranger (a message, a reaction, a call, a pin, a name: each would tell them that somebody is there), and
 //! nothing they sent is opened (a file, a picture from elsewhere). What of them is read is read on this
-//! computer alone: the worker, which marks it, keeps it from Teams.
+//! computer alone: the worker, which marks it, keeps it from Teams. Leaving their group is the one thing that
+//! tells them all the same, as Teams says it to everyone there: it is the user's choice, always allowed them.
 //!
-//! What is hostile here: a stranger's name is theirs to choose, their organisation's too. So they are said
-//! with the address Graph gives them ([`Session::teams_outsiders`]), and what is wrong with it: a name or a
-//! domain that imitates one the user knows, a domain nobody had to register.
+//! What is hostile here: a stranger's name is theirs to choose, their organisation's too, and maybe the address
+//! Graph gives them ([`assumed::ADDRESS_PROVEN`]). So they are said
+//! with that address ([`Session::teams_outsiders`]), or that there is none, and what is wrong with it: a name or a
+//! domain that imitates one the user knows, a domain nobody had to register, the user's organisation's own. Who
+//! is outside is what the worker says of a stranger, by the same rule ([`is_internal`]): a guest is.
 
 use quatrelle_model::lookalike::SenderWarning;
-use quatrelle_model::pim::teams::{ChatKind, mentionable, one_line, outside_address_ok};
+use quatrelle_model::pim::teams::outside::assumed;
+use quatrelle_model::pim::teams::{Member, is_internal, one_line, outside_address_ok, own_domains};
 
 use super::*;
 
@@ -22,7 +26,7 @@ use super::*;
 pub const TEAMS_STRANGER: &str = "someone outside your organization began this conversation: accept them first";
 /// The refusal to accept where nobody waits for it.
 const NOBODY_WAITS: &str = "nobody in that conversation waits to be accepted";
-/// The most people of a conversation looked at.
+/// The most people of a conversation said one by one: how many more there are is said.
 const LOOKED_AT: usize = 5;
 /// The domain Microsoft gives an organisation that has none of its own.
 const NOT_THEIR_OWN: &str = ".onmicrosoft.com";
@@ -40,6 +44,19 @@ pub struct TeamsOutsider {
     pub warning: Option<SenderWarning>,
     /// Their name is that of a colleague the user has a conversation with.
     pub colleagues_name: bool,
+    /// The address is at the user's organisation's own domain, which they aren't of.
+    pub own_domain: bool,
+}
+
+/// The people of other organisations in the open conversation, as they are said before they are accepted.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TeamsOutsiders {
+    /// The first of them.
+    pub people: Vec<TeamsOutsider>,
+    /// How many more there are.
+    pub more: usize,
+    /// Who is in the conversation is all known, the user among them.
+    pub whole: bool,
 }
 
 impl TeamsState {
@@ -58,8 +75,7 @@ impl TeamsState {
 
     /// Whether `name` is that of a colleague in a conversation of two of the list.
     fn colleagues_name(&self, name: &str) -> bool {
-        let name = name.to_lowercase();
-        !name.is_empty() && self.rows.iter().any(|r| r.kind == ChatKind::OneOnOne && !r.external && r.name.to_lowercase() == name)
+        self.colleagues.contains_key(&name.to_lowercase())
     }
 }
 
@@ -74,23 +90,32 @@ impl Session {
         Ok(())
     }
 
-    /// The people of other organisations in the open conversation, the first [`LOOKED_AT`]: each with the
-    /// address Graph gives them, and what is wrong with them as the sender check last gathered knows it.
-    pub fn teams_outsiders(&self) -> Vec<TeamsOutsider> {
+    /// The people of other organisations in the open conversation, the guests of the user's among them, the first
+    /// [`LOOKED_AT`]: each with the address Graph gives them, and what is wrong with them as the sender check last
+    /// gathered knows it. Nobody while its members aren't here yet.
+    pub fn teams_outsiders(&self) -> TeamsOutsiders {
         let (me, tenant) = (self.prefs.teams.object_id.as_str(), self.prefs.teams.tenant_id.as_str());
-        let outside = self.teams.members.iter().filter(|m| !m.user_id.eq_ignore_ascii_case(me) && !mentionable(m, tenant));
-        outside.take(LOOKED_AT).map(|m| self.teams_outsider(&m.name, if outside_address_ok(&m.address) { &m.address } else { "" })).collect()
+        let mine = |m: &Member| m.user_id.eq_ignore_ascii_case(me);
+        let outside: Vec<&Member> = self.teams.members.iter().filter(|m| !mine(m) && !is_internal(m, tenant)).collect();
+        let said = |m: &&Member| self.teams_outsider(&m.name, if outside_address_ok(&m.address) { &m.address } else { "" });
+        TeamsOutsiders {
+            people: outside.iter().take(LOOKED_AT).map(said).collect(),
+            more: outside.len().saturating_sub(LOOKED_AT),
+            whole: self.teams.members.iter().any(mine),
+        }
     }
 
     /// Someone of another organisation, by their name and the address Graph gives them (empty: none), with what
     /// is wrong with them as the sender check last gathered knows it.
-    pub(super) fn teams_outsider(&self, name: &str, address: &str) -> TeamsOutsider {
+    pub(crate) fn teams_outsider(&self, name: &str, address: &str) -> TeamsOutsider {
         let (name, address) = (one_line(name), address.to_string());
         let from = quatrelle_model::EmailAddress::new(name.clone(), address.clone());
+        let domain = address.rsplit_once('@').map(|(_, d)| d).unwrap_or_default();
         TeamsOutsider {
             no_domain: address.to_ascii_lowercase().ends_with(NOT_THEIR_OWN),
             warning: self.senders.as_ref().and_then(|s| s.check.check(&from)),
             colleagues_name: self.teams.colleagues_name(&name),
+            own_domain: !assumed::ADDRESS_PROVEN && own_domains(&self.prefs.teams).iter().any(|own| own.eq_ignore_ascii_case(domain)),
             name,
             address,
         }

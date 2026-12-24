@@ -4629,6 +4629,8 @@ stranger	Ignore	무시
 	Someone outside your organization wants to chat	조직 외부의 사람이 대화를 원합니다
 	Teams doesn't say who else is here	Teams에서 여기에 또 누가 있는지 알려 주지 않습니다
 	Accept someone outside your organization	조직 외부의 사람 수락
+	Waiting for Teams to say who this is	누구인지 Teams에서 알려 주기를 기다리는 중
+	Their address is at your organization's domain, but they aren't in your organization	주소는 내 조직의 도메인이지만 이 사람은 조직에 속해 있지 않습니다
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	외부 사람
 	What my organization decides	조직에서 정한 대로

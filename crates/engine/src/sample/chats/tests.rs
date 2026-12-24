@@ -219,7 +219,7 @@ fn someone_outside_is_in_teams_and_what_wants_a_server_says_so() {
     let made = s.take_teams_created().unwrap();
     let row = s.teams.row(&made).unwrap();
     assert!(row.external && !row.stranger && row.people.len() == 1 && row.people[0].outside && row.people[0].known_by == ana.address);
-    assert_eq!(s.teams_outsiders().iter().map(|o| o.address.as_str()).collect::<Vec<_>>(), [cast::ANA.email]);
+    assert_eq!(s.teams_outsiders().people.iter().map(|o| o.address.as_str()).collect::<Vec<_>>(), [cast::ANA.email]);
     assert!(s.teams_callable().is_none() && s.run("teams.call", &json!({})).is_err());
 
     let nina = found(&mut s, "nina@closed.example");

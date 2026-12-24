@@ -162,7 +162,8 @@ impl Session {
 
     /// The listed group `chat` left: asked now or never. Refused for a chat that isn't a group
     /// the user is still in and can read, while its permission is missing, and offline (nothing
-    /// moves); nothing is said done before Teams' answer.
+    /// moves); nothing is said done before Teams' answer. A stranger's group too, not accepted yet, though Teams
+    /// tells everyone in it: going out of it is the user's to choose.
     pub fn teams_leave(&mut self, chat: &str) -> Result<(), CmdError> {
         let row = self.teams.row(chat).ok_or_else(|| CmdError::Params("that conversation isn't listed".into()))?;
         if row.kind != ChatKind::Group || row.left || row.unreadable {

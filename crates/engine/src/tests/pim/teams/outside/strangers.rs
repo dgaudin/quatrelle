@@ -151,27 +151,33 @@ fn a_strangers_conversation_on_screen_is_marked_read() {
     assert_eq!(teams_jobs(&mut s), [teams::Job::Op { op: Op::MarkRead { chat } }]);
 }
 
+/// A member of the open conversation, as Graph describes someone of an organisation.
+fn member(id: &str, name: &str, address: &str, tenant: &str) -> Member {
+    Member {
+        user_id: id.into(),
+        name: name.into(),
+        address: address.into(),
+        kind: "aadUserConversationMember".into(),
+        tenant_id: Some(tenant.into()),
+        ..Member::default()
+    }
+}
+
 /// Who they are: the address Graph gives them, never one that isn't; an organisation without a domain; a name
-/// that is a colleague's, or that of someone in the contacts; a domain that imitates one.
+/// that is a colleague's, or that of someone in the contacts; a domain that imitates one, or is the user's.
 #[test]
 fn a_stranger_is_said_with_what_is_wrong_with_them() {
     let (mut s, chat) = with_desk(true);
     let colleague = ChatRow { name: "Zoe Exemple".into(), kind: ChatKind::OneOnOne, ..row(2, 5) };
     s.apply(teams_event(teams::Event::Chats { rows: vec![colleague] }));
+    s.prefs.teams.address = "quixote@contoso.example".into();
     let mut one = |name: &str, address: &str| {
-        let member = |id: &str, name: &str, address: &str| Member {
-            user_id: id.into(),
-            name: name.into(),
-            address: address.into(),
-            kind: "aadUserConversationMember".into(),
-            tenant_id: Some("away".into()),
-            ..Member::default()
-        };
-        s.apply(teams_event(teams::Event::Members { chat: chat.clone(), members: vec![member(DESK, name, address)], web_url: None, first: true }));
+        let members = vec![member(DESK, name, address, "away")];
+        s.apply(teams_event(teams::Event::Members { chat: chat.clone(), members, web_url: None, first: true }));
         s.module = Module::Conversations;
         s.teams_focus(false);
         s.teams_focus(true);
-        s.teams_outsiders().pop().unwrap()
+        s.teams_outsiders().people.pop().unwrap()
     };
     let desk = one("Support informatique", "support@quillhelp.onmicrosoft.com");
     assert!(desk.no_domain && !desk.colleagues_name && desk.address == "support@quillhelp.onmicrosoft.com", "{desk:?}");
@@ -181,4 +187,59 @@ fn a_stranger_is_said_with_what_is_wrong_with_them() {
     assert_eq!((bad.name.as_str(), bad.address.as_str()), ("Otto Quill", ""));
     let shows = one("boss@contoso.example", "otto@quillworks.example");
     assert!(matches!(shows.warning, Some(SenderWarning::NameShowsOther { .. })), "{shows:?}");
+    assert!(!shows.own_domain);
+    let ours = one("Paul Exemple", "paul@Contoso.example");
+    assert!(ours.own_domain && ours.address == "paul@Contoso.example", "{ours:?}");
+}
+
+/// Outside is whoever the worker says is, by the same rule: a guest of the organisation's directory, whose name
+/// is as free as anyone's, is said with their address too. The user and their colleagues aren't.
+#[test]
+fn a_guest_who_writes_first_is_said_with_their_address() {
+    let (mut s, chat) = with_desk(true);
+    let (me, ours) = ("00000000-0000-4000-8000-0000000000e1", "00000000-0000-4000-8000-00000000c0c0");
+    (s.prefs.teams.object_id, s.prefs.teams.tenant_id) = (me.into(), ours.into());
+    let guest = Member { roles: vec!["guest".into()], ..member(DESK, "Support informatique", "desk@quillhelp.example", ours) };
+    let members = vec![member(me, "Quixote", "quixote@contoso.example", ours), member("z", "Zoe", "zoe@contoso.example", ours), guest];
+    s.apply(teams_event(teams::Event::Members { chat, members, web_url: None, first: true }));
+    let there = s.teams_outsiders();
+    assert_eq!(there.people.iter().map(|o| o.address.as_str()).collect::<Vec<_>>(), ["desk@quillhelp.example"]);
+    assert_eq!((there.more, there.whole), (0, true));
+}
+
+/// Past the first five, how many more there are; and whether anyone else may be.
+#[test]
+fn those_past_the_first_are_counted() {
+    let (mut s, chat) = with_desk(true);
+    let many: Vec<Member> = (0..7).map(|i| member(&format!("d{i}"), "Help", &format!("d{i}@quillhelp.example"), "away")).collect();
+    s.apply(teams_event(teams::Event::Members { chat, members: many, web_url: None, first: true }));
+    let there = s.teams_outsiders();
+    assert_eq!((there.people.len(), there.more, there.whole), (5, 2, false));
+}
+
+/// The names of the colleagues the user talks with are kept as the rows change: renamed, no longer a
+/// colleague's, given by two rows.
+#[test]
+fn a_colleagues_name_is_known_by_the_rows_there_are() {
+    let (mut s, _) = with_desk(true);
+    let zoe = |i: usize, name: &str, external: bool| ChatRow { name: name.into(), kind: ChatKind::OneOnOne, external, ..row(i, 5) };
+    let mut rows = |rows: Vec<ChatRow>| {
+        s.apply(teams_event(teams::Event::Chats { rows }));
+        s.teams_outsider("zoe exemple", "zoe@quillworks.example").colleagues_name
+    };
+    assert!(!rows(vec![]));
+    assert!(rows(vec![zoe(2, "Zoe Exemple", false), zoe(3, "Zoe Exemple", false)]));
+    assert!(rows(vec![zoe(2, "Zoe Marzipan", false)]), "the other one");
+    assert!(!rows(vec![zoe(3, "Zoe Exemple", true)]), "outside by now");
+    assert!(rows(vec![zoe(3, "Zoe Exemple", false)]));
+}
+
+/// Leaving their group stays the user's to choose, though Teams tells everyone in it.
+#[test]
+fn a_strangers_group_can_be_left() {
+    let (mut s, _) = with_desk(true);
+    let group = ChatRow { kind: ChatKind::Group, external: true, stranger: true, ..row(4, 20) };
+    s.apply(teams_event(teams::Event::Chats { rows: vec![group.clone()] }));
+    s.run("teams.leave", &json!({"chat": group.id})).unwrap();
+    assert!(matches!(&teams_jobs(&mut s)[..], [teams::Job::Remove { .. }]));
 }

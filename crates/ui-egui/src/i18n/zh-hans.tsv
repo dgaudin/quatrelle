@@ -4638,6 +4638,8 @@ stranger	Ignore	忽略
 	Someone outside your organization wants to chat	组织外部的人员想与你对话
 	Teams doesn't say who else is here	Teams 未说明这里还有谁
 	Accept someone outside your organization	接受组织外部的人员
+	Waiting for Teams to say who this is	正在等待 Teams 说明对方是谁
+	Their address is at your organization's domain, but they aren't in your organization	对方的地址属于你组织的域名，但此人不是你组织的成员
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	外部人员
 	What my organization decides	由我的组织决定

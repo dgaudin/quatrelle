@@ -4627,6 +4627,8 @@ stranger	Ignore	להתעלם
 	Someone outside your organization wants to chat	מישהו מחוץ לארגון שלכם רוצה לשוחח
 	Teams doesn't say who else is here	Teams לא אומר מי עוד נמצא כאן
 	Accept someone outside your organization	לאשר מישהו מחוץ לארגון שלכם
+	Waiting for Teams to say who this is	ממתינים ש-Teams יאמר מי זה
+	Their address is at your organization's domain, but they aren't in your organization	הכתובת היא בדומיין של הארגון שלכם, אבל האדם הזה אינו שייך אליו
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	אנשים מבחוץ
 	What my organization decides	מה שהארגון שלי קובע

@@ -4631,6 +4631,8 @@ stranger	Ignore	Игнорировать
 	Someone outside your organization wants to chat	Кто-то не из вашей организации хочет начать беседу
 	Teams doesn't say who else is here	Teams не сообщает, кто ещё здесь
 	Accept someone outside your organization	Принять человека не из вашей организации
+	Waiting for Teams to say who this is	Ожидание: Teams ещё не сообщил, кто это
+	Their address is at your organization's domain, but they aren't in your organization	Адрес находится в домене вашей организации, но этот человек к ней не относится
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	Люди не из организации
 	What my organization decides	Как решит моя организация

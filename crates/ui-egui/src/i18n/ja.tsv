@@ -4627,6 +4627,8 @@ stranger	Ignore	無視
 	Someone outside your organization wants to chat	組織外の人が会話を希望しています
 	Teams doesn't say who else is here	Teams は他に誰がいるかを示しません
 	Accept someone outside your organization	組織外の人を承諾する
+	Waiting for Teams to say who this is	相手が誰か、Teams からの情報を待っています
+	Their address is at your organization's domain, but they aren't in your organization	アドレスはあなたの組織のドメインですが、この人は組織に属していません
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	組織外の人
 	What my organization decides	組織の設定に従う

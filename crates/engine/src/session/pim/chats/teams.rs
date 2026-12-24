@@ -58,7 +58,7 @@ pub use outbox::{
     TEAMS_ATTACH_AGAIN, TEAMS_LEFT, TEAMS_MAY_BE_IN_TEAMS, TEAMS_NOTHING_LEFT, TEAMS_RANGES_MAX, TEAMS_TOO_LONG, TEAMS_TOO_MANY,
     TEAMS_TOO_MANY_DOWNLOADS,
 };
-pub use outside::{TEAMS_STRANGER, TeamsOutsider};
+pub use outside::{TEAMS_STRANGER, TeamsOutsider, TeamsOutsiders};
 pub(crate) use people::Created;
 pub use people::{TEAMS_FILES_STAY, TEAMS_NEEDS_NETWORK, TEAMS_NO_CALL, TEAMS_PEOPLE_KEPT, TeamsCreating, TeamsPeople};
 pub use settings::{TEAMS_LEAVE_MISSING, TEAMS_LEAVE_NEEDS, TeamsSettling};
@@ -118,6 +118,9 @@ pub struct TeamsState {
     pub filter: ChatFilter,
     /// Each row's place in `rows`, by chat id.
     index: HashMap<String, usize>,
+    /// The names, in small letters, of the colleagues the user has a conversation of two with, and how many
+    /// rows give each.
+    colleagues: HashMap<String, usize>,
     /// The chat on screen.
     pub open: Option<String>,
     /// Its messages, in creation order, at most [`teams::WINDOW_MAX`].

@@ -4626,6 +4626,8 @@ stranger	Ignore	Ignorieren
 	Someone outside your organization wants to chat	Jemand außerhalb Ihrer Organisation möchte chatten
 	Teams doesn't say who else is here	Teams sagt nicht, wer sonst noch hier ist
 	Accept someone outside your organization	Jemanden außerhalb Ihrer Organisation annehmen
+	Waiting for Teams to say who this is	Teams hat noch nicht mitgeteilt, wer das ist
+	Their address is at your organization's domain, but they aren't in your organization	Die Adresse liegt in der Domäne Ihrer Organisation, aber diese Person gehört nicht dazu
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	Externe Personen
 	What my organization decides	Was meine Organisation festlegt

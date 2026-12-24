@@ -4635,6 +4635,8 @@ stranger	Ignore	تجاهل
 	Someone outside your organization wants to chat	شخص من خارج مؤسستك يريد التحدث
 	Teams doesn't say who else is here	لا يذكر Teams من أيضًا هنا
 	Accept someone outside your organization	قبول شخص من خارج مؤسستك
+	Waiting for Teams to say who this is	في انتظار أن يوضح Teams من هذا الشخص
+	Their address is at your organization's domain, but they aren't in your organization	العنوان تابع لنطاق مؤسستك، لكن هذا الشخص ليس منها
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	أشخاص من خارج المؤسسة
 	What my organization decides	ما تقرره مؤسستي

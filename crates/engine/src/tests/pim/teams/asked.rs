@@ -388,14 +388,14 @@ fn the_people_past_those_said_are_counted() {
 }
 
 /// What doesn't add up about someone outside is said beside them: a colleague's name, an address like a known
-/// one, an organisation without a domain of its own.
+/// one, an organisation without a domain of its own, an address at the user's.
 #[test]
 fn what_doesnt_add_up_is_said() {
     let mut s = crate::tests::sample_session("teams-asked-doubts");
     s.keep_senders();
     let rows = asked_session().teams.rows;
     let t = &mut s.prefs.teams;
-    (t.on, t.signed_in) = (true, true);
+    (t.on, t.signed_in, t.address) = (true, true, MINE.into());
     s.apply(teams_event(teams::Event::Chats { rows }));
     let zoe = ChatRow { external: false, ..chat("19:zoe@unq.gbl.spaces", "Zoe Exemple", ChatKind::OneOnOne, 2, vec![]) };
     s.apply(teams_event(teams::Event::Chats { rows: vec![zoe] }));
@@ -406,6 +406,9 @@ fn what_doesnt_add_up_is_said() {
     assert_eq!(all[1..3], [outside("Zoe Exemple", HERS), does(Does::ColleaguesName)]);
     let all = said(&s, "teams.send", json!({"chat": TWO, "text": "Hello"}));
     assert!(all.iter().any(|x| matches!(x, Says::Careful(SenderWarning::NameShowsOther { .. }))), "{all:?}");
+    assert!(!all.contains(&does(Does::OwnDomain)));
+    s.teams.rows.iter_mut().filter(|r| r.id == TWO).for_each(|r| r.people[0].known_by = "paul@contoso.example".into());
+    assert!(said(&s, "teams.send", json!({"chat": TWO, "text": "Hello"})).contains(&does(Does::OwnDomain)));
     crate::tests::done(s);
 }
 

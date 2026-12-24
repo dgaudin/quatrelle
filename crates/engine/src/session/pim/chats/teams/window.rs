@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The rows of the list and the open chat's window. A row is found by its id in an index kept
-//! beside the rows, never by going through them: an event of 50 rows touches 50 entries, and the
+//! beside the rows, and a colleague's name in another, never by going through them: an event of 50 rows touches 50 entries, and the
 //! list is gone through (sorted and indexed again) once for an event whose rows move. The window
 //! holds at most [`WINDOW_MAX`] messages of the open chat; past that its far end goes. A chat
 //! opened at a search's hit holds what the worker found of it ([`TeamsState::placed`]).
 
 use std::cmp::Reverse;
 
-use quatrelle_model::pim::teams::{ChatMessage, ChatRow, MAX_CHATS, MAX_ID, WINDOW_MAX};
+use quatrelle_model::pim::teams::{ChatKind, ChatMessage, ChatRow, MAX_CHATS, MAX_ID, WINDOW_MAX};
 
 use super::*;
 
@@ -39,6 +39,22 @@ fn usable(id: &str) -> bool {
     !id.is_empty() && id.len() <= MAX_ID
 }
 
+/// The name of the colleague a row is the conversation of two with, in small letters.
+fn colleague(r: &ChatRow) -> Option<String> {
+    (r.kind == ChatKind::OneOnOne && !r.external && !r.name.is_empty()).then(|| r.name.to_lowercase())
+}
+
+/// A row's colleague known by it no more.
+fn forget(colleagues: &mut HashMap<String, usize>, r: &ChatRow) {
+    let Some(name) = colleague(r) else { return };
+    if let Some(n) = colleagues.get_mut(&name) {
+        *n = n.saturating_sub(1);
+        if *n == 0 {
+            colleagues.remove(&name);
+        }
+    }
+}
+
 impl TeamsState {
     /// Rows new or changed. Each is found by its id and changed where it is while it keeps its
     /// place; when some move (new activity) or come in among the others, the list is sorted and
@@ -53,6 +69,10 @@ impl TeamsState {
             match self.index.get(&row.id).copied() {
                 Some(i) => {
                     let Some(slot) = self.rows.get_mut(i) else { continue };
+                    forget(&mut self.colleagues, slot);
+                    if let Some(name) = colleague(&row) {
+                        *self.colleagues.entry(name).or_default() += 1;
+                    }
                     *slot = row;
                     moved |= !self.in_place(i);
                 }
@@ -61,6 +81,9 @@ impl TeamsState {
                         continue;
                     }
                     let i = self.rows.len();
+                    if let Some(name) = colleague(&row) {
+                        *self.colleagues.entry(name).or_default() += 1;
+                    }
                     self.index.insert(row.id.clone(), i);
                     self.rows.push(row);
                     moved |= !self.in_place(i);
@@ -84,10 +107,11 @@ impl TeamsState {
     pub(super) fn reorder(&mut self) {
         #[cfg(test)]
         SCANS.with(|s| s.set(s.get().saturating_add(1)));
-        let Self { rows, index, .. } = self;
+        let Self { rows, index, colleagues, .. } = self;
         rows.sort_by(|a, b| order(a).cmp(&order(b)));
         for gone in rows.drain(MAX_CHATS.min(rows.len())..) {
             index.remove(&gone.id);
+            forget(colleagues, &gone);
         }
         for (i, r) in rows.iter().enumerate() {
             if let Some(slot) = index.get_mut(&r.id) {
