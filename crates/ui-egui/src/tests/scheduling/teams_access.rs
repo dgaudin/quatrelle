@@ -285,6 +285,39 @@ fn a_mailboxs_meeting_is_found_by_its_link() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A link the appointment had before Exchange Online made its meeting isn't that meeting's.
+#[test]
+fn a_link_there_before_the_mailboxs_meeting_isnt_asked_about() {
+    let (mut a, dir, ctx, jobs) = appointment("teams-access-older-link", "Budget");
+    a.ui.event_windows.clear();
+    served(&mut a, "sample", true);
+    calendar(&mut a, "sample", MAILBOX, false);
+    a.session.prefs.teams.address = a.session.account("sample").unwrap().config.email.clone();
+    open_new(&ctx, &mut a);
+    choose(&mut a, "sample", MAILBOX);
+    let f = form(&mut a);
+    (f.teams_online, f.teams_online_saved, f.join) = (true, false, Some(LINK.into()));
+    open_menu(&ctx, &mut a);
+    assert!(shown(&ctx, &mut a, AT_SAVE));
+    assert!(asks(&jobs).is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// One ask at a time for a window; and what Teams said of a meeting isn't shown of the next.
+#[test]
+fn an_answer_is_of_the_meeting_it_was_asked_for() {
+    let (mut a, dir, ctx, jobs) = there("teams-access-another");
+    let w = a.ui.event_windows[0].0;
+    a.act(crate::Action::ForTeamsMeeting(w, json!({"access": {"meeting": ID, "lobby": "everyone"}})));
+    let asked = asks(&jobs);
+    assert_eq!(asked.len(), 1, "the first isn't answered yet");
+    told(&ctx, &mut a, asked[0].0, Some(DECIDED), None);
+    assert_eq!(lit(&ctx, &mut a), [WAITING, "Everyone"]);
+    form(&mut a).teams_meeting_id = Some("MSpvdGhlcg==".into());
+    assert!(lit(&ctx, &mut a).is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Made without what was chosen: the window says so before any invitation goes; a second press sends it.
 #[test]
 fn an_invitation_waits_when_the_choice_wasnt_taken() {
@@ -350,6 +383,14 @@ fn guests_outside_are_said_to_wait_when_nothing_is_set() {
     a.session.prefs.teams.tenant = "organizations".into();
     a.session.prefs.teams.address = String::new();
     assert!(!may_wait(&form(&mut a).clone(), &a.session));
+    // Exchange Online's: the mailbox's organisation; a personal mailbox has none.
+    let mut f = form(&mut a).clone();
+    (f.teams_online, f.teams_online_saved, f.join) = (true, false, None);
+    let account = f.account_id();
+    for (email, waits) in [("me@contoso.example", true), ("me@outlook.com", false)] {
+        a.session.accounts.iter_mut().find(|x| x.config.id == account).unwrap().config.email = email.into();
+        assert_eq!(may_wait(&f, &a.session), waits, "{email}");
+    }
     let _ = std::fs::remove_dir_all(dir);
 }
 
