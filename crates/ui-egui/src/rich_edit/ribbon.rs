@@ -569,6 +569,12 @@ fn options(ui: &mut Ui, t: Tokens, c: &mut Compose, input: &RibbonInput<'_>, gro
     {
         c.read_receipt = !c.read_receipt;
     }
+    if widgets::big_toggle(ui, Icon::Delivered, "Delivery receipt", &t, c.options.send.delivery_receipt)
+        .on_hover_text(tl!("Ask the recipients' servers to confirm the message arrived"))
+        .clicked()
+    {
+        c.options.send.delivery_receipt = !c.options.send.delivery_receipt;
+    }
     // Outlook's Use Voting Buttons (Exchange carries them).
     if input.can_vote {
         let label = if c.voting.is_empty() { tl!("Voting buttons").to_string() } else { c.voting.replace(';', " · ") };
@@ -595,6 +601,7 @@ fn options(ui: &mut Ui, t: Tokens, c: &mut Compose, input: &RibbonInput<'_>, gro
     {
         c.show_reply_to = !c.show_reply_to;
     }
+    crate::dialogs::properties_button(ui, &t, c, input.clock, acts);
     groups.end(ui, &t, "More Options");
     format_choice(ui, c);
     groups.last(ui, &t, "Format");

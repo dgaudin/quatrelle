@@ -4738,6 +4738,8 @@ sensitivity	Private	Privé
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	Le serveur de ce compte ne propose pas d’accusé de remise. Le message peut partir sans en demander.
 	The message will have expired before it's sent.	Le message aura expiré avant d’être envoyé.
 	Expired	Expiré
+	Delivery receipt	Accusé de remise
+	Ask the recipients' servers to confirm the message arrived	Demander aux serveurs des destinataires de confirmer l’arrivée du message
 	Message sent. No copy was kept, as you chose	Message envoyé. Aucune copie n’a été gardée, comme vous l’avez choisi
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	Non envoyé : le serveur de ce compte ne propose pas d’accusé de remise. Envoyez à nouveau pour vous en passer
 	this account's server keeps a copy of everything sent by itself	le serveur de ce compte garde de lui-même une copie de tout ce qui est envoyé

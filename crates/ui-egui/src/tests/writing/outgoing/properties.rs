@@ -33,6 +33,37 @@ fn click(ctx: &egui::Context, a: &mut MailApp, label: &str) {
     click_at(ctx, a, at, 1, SIZE);
 }
 
+/// The Options tab leads to them; Cancel changes nothing, OK all of it at once, and the button
+/// then says what's set.
+#[test]
+fn options_open_the_properties_and_ok_keeps_them() {
+    let (mut a, dir, ctx) = writing("properties");
+    click(&ctx, &mut a, "Options");
+    click(&ctx, &mut a, "Properties");
+    assert!(a.ui.dialog.as_ref().is_some_and(crate::Dialog::for_compose), "shown with the message");
+    click(&ctx, &mut a, "Ask for a receipt when it's delivered");
+    click(&ctx, &mut a, "Cancel");
+    assert!(a.ui.dialog.is_none() && compose(&a).options.is_plain(), "Cancel keeps nothing");
+    click(&ctx, &mut a, "Properties");
+    click(&ctx, &mut a, "Ask for a receipt when it's delivered");
+    click(&ctx, &mut a, "Ask for a receipt when it's read");
+    click(&ctx, &mut a, "Keep none");
+    click(&ctx, &mut a, "Expires after");
+    if let Some(crate::Dialog::Properties(f)) = &mut a.ui.dialog {
+        f.options.sensitivity = Sensitivity::Private;
+        f.importance = 1;
+    }
+    click(&ctx, &mut a, "OK");
+    let c = compose(&a);
+    assert!(a.ui.dialog.is_none());
+    assert_eq!((c.importance, c.read_receipt, c.options.sensitivity), (1, true, Sensitivity::Private));
+    assert_eq!((c.options.send.delivery_receipt, &c.options.send.copy), (true, &SentCopy::None));
+    assert!(c.options.expires > a.session.clock.now && c.send_after.is_none());
+    let said = crate::dialogs::options_said(Some(&a.session), &c, &a.session.clock);
+    assert_eq!(said.len(), 4, "{said:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A time already passed, or an address that isn't one, holds OK back and says why.
 #[test]
 fn what_cant_be_kept_holds_ok_back() {

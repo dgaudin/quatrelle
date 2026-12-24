@@ -4739,6 +4739,8 @@ sensitivity	Private	Частное
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	Сервер этой учётной записи не поддерживает уведомления о доставке. Письмо можно отправить без запроса.
 	The message will have expired before it's sent.	Срок письма истечёт до его отправки.
 	Expired	Срок истёк
+	Delivery receipt	Уведомление о доставке
+	Ask the recipients' servers to confirm the message arrived	Попросить серверы получателей подтвердить, что письмо дошло
 	Message sent. No copy was kept, as you chose	Письмо отправлено. Копия не сохранена, как вы и выбрали
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	Не отправлено: сервер этой учётной записи не поддерживает уведомления о доставке. Отправьте ещё раз, чтобы обойтись без него
 	this account's server keeps a copy of everything sent by itself	сервер этой учётной записи сам хранит копию всего отправленного

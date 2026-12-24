@@ -4736,6 +4736,8 @@ sensitivity	Private	Privé
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	De server van dit account biedt geen ontvangstbevestigingen. Het bericht kan weg zonder erom te vragen.
 	The message will have expired before it's sent.	Het bericht is verlopen voordat het wordt verzonden.
 	Expired	Verlopen
+	Delivery receipt	Ontvangstbevestiging
+	Ask the recipients' servers to confirm the message arrived	De servers van de ontvangers vragen te bevestigen dat het bericht is aangekomen
 	Message sent. No copy was kept, as you chose	Bericht verzonden. Er is geen kopie bewaard, zoals u koos
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	Niet verzonden: de server van dit account biedt geen ontvangstbevestigingen. Verzend opnieuw om het zonder te doen
 	this account's server keeps a copy of everything sent by itself	de server van dit account bewaart uit zichzelf een kopie van alles wat wordt verzonden

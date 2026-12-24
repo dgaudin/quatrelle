@@ -4735,6 +4735,8 @@ sensitivity	Private	פרטי
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	השרת של חשבון זה אינו מציע אישורי מסירה. אפשר לשלוח את ההודעה בלי לבקש אישור.
 	The message will have expired before it's sent.	תוקף ההודעה יפוג לפני שתישלח.
 	Expired	פג תוקף
+	Delivery receipt	אישור מסירה
+	Ask the recipients' servers to confirm the message arrived	בקש משרתי הנמענים לאשר שההודעה הגיעה
 	Message sent. No copy was kept, as you chose	ההודעה נשלחה. לא נשמר עותק, כפי שבחרת
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	לא נשלחה: השרת של חשבון זה אינו מציע אישורי מסירה. שלח שוב כדי לשלוח בלי אישור
 	this account's server keeps a copy of everything sent by itself	השרת של חשבון זה שומר מעצמו עותק של כל מה שנשלח

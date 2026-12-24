@@ -33,7 +33,7 @@ pub use recovering::RecoverForm;
 pub(crate) use recovering::{link as recover_link, open as open_recovery, recover_blocked};
 pub(crate) mod pim_dialogs;
 mod writing;
-pub(crate) use writing::options_said;
+pub(crate) use writing::{options_said, properties_button};
 
 pub use accounts::*;
 pub(crate) use calendars::CalendarGroupForm;

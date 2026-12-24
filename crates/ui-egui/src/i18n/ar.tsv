@@ -4743,6 +4743,8 @@ sensitivity	Private	خاص
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	لا يوفّر خادم هذا الحساب إيصالات التسليم. يمكن إرسال الرسالة دون طلب إيصال.
 	The message will have expired before it's sent.	ستنتهي صلاحية الرسالة قبل إرسالها.
 	Expired	منتهية الصلاحية
+	Delivery receipt	إيصال التسليم
+	Ask the recipients' servers to confirm the message arrived	اطلب من خوادم المستلمين تأكيد وصول الرسالة
 	Message sent. No copy was kept, as you chose	أُرسلت الرسالة. لم يُحتفظ بأي نسخة، كما اخترت
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	لم تُرسل: لا يوفّر خادم هذا الحساب إيصالات التسليم. أرسلها مجددًا لإرسالها دون إيصال
 	this account's server keeps a copy of everything sent by itself	يحتفظ خادم هذا الحساب من تلقاء نفسه بنسخة من كل ما يُرسل

@@ -4734,6 +4734,8 @@ sensitivity	Private	Privat
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	Der Server dieses Kontos bietet keine Zustellbestätigungen an. Die Nachricht kann ohne diese Bitte gesendet werden.
 	The message will have expired before it's sent.	Die Nachricht ist abgelaufen, bevor sie gesendet wird.
 	Expired	Abgelaufen
+	Delivery receipt	Zustellbestätigung
+	Ask the recipients' servers to confirm the message arrived	Die Server der Empfänger bitten, die Ankunft der Nachricht zu bestätigen
 	Message sent. No copy was kept, as you chose	Nachricht gesendet. Wie gewählt, wurde keine Kopie behalten
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	Nicht gesendet: Der Server dieses Kontos bietet keine Zustellbestätigungen an. Senden Sie erneut, um darauf zu verzichten
 	this account's server keeps a copy of everything sent by itself	der Server dieses Kontos behält von sich aus eine Kopie von allem Gesendeten

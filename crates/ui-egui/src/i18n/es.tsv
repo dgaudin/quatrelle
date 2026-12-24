@@ -4738,6 +4738,8 @@ sensitivity	Private	Privado
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	El servidor de esta cuenta no ofrece confirmaciones de entrega. El mensaje puede salir sin pedirla.
 	The message will have expired before it's sent.	El mensaje habrá caducado antes de enviarse.
 	Expired	Caducado
+	Delivery receipt	Confirmación de entrega
+	Ask the recipients' servers to confirm the message arrived	Pedir a los servidores de los destinatarios que confirmen la llegada del mensaje
 	Message sent. No copy was kept, as you chose	Mensaje enviado. No se guardó ninguna copia, como eligió
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	No enviado: el servidor de esta cuenta no ofrece confirmaciones de entrega. Vuelva a enviarlo para prescindir de ella
 	this account's server keeps a copy of everything sent by itself	el servidor de esta cuenta guarda por sí mismo una copia de todo lo enviado

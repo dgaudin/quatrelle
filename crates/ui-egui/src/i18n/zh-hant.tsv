@@ -4749,6 +4749,8 @@ sensitivity	Private	私人
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	此帳戶的伺服器不提供送達回條。可以不要求回條而傳送郵件。
 	The message will have expired before it's sent.	郵件在傳送之前就會到期。
 	Expired	已到期
+	Delivery receipt	送達回條
+	Ask the recipients' servers to confirm the message arrived	請收件者的伺服器確認郵件已送達
 	Message sent. No copy was kept, as you chose	已傳送郵件。依您的選擇，未保留副本
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	未傳送：此帳戶的伺服器不提供送達回條。再次傳送即可不帶回條傳送
 	this account's server keeps a copy of everything sent by itself	此帳戶的伺服器會自行保留所有已傳送內容的副本

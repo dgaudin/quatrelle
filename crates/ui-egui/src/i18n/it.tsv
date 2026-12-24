@@ -4737,6 +4737,8 @@ sensitivity	Private	Privato
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	Il server di questo account non offre conferme di recapito. Il messaggio può partire senza chiederla.
 	The message will have expired before it's sent.	Il messaggio sarà scaduto prima dell’invio.
 	Expired	Scaduto
+	Delivery receipt	Conferma di recapito
+	Ask the recipients' servers to confirm the message arrived	Chiedi ai server dei destinatari di confermare l’arrivo del messaggio
 	Message sent. No copy was kept, as you chose	Messaggio inviato. Come scelto, non ne è stata conservata alcuna copia
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	Non inviato: il server di questo account non offre conferme di recapito. Invia di nuovo per farne a meno
 	this account's server keeps a copy of everything sent by itself	il server di questo account conserva da sé una copia di tutto ciò che viene inviato

@@ -281,3 +281,16 @@ fn copy_choice(ui: &mut Ui, f: &mut PropertiesForm, s: &Session, t: &Tokens) {
         note(ui, t, tl!("Once it's sent, it won't be in any of your folders."));
     }
 }
+
+/// The ribbon's way to them, lit while the message has some its form doesn't show.
+pub(crate) fn properties_button(ui: &mut Ui, t: &Tokens, c: &Compose, clock: &dates::Clock, acts: &mut Vec<Action>) {
+    let set = options_said(None, c, clock);
+    let about = if set.is_empty() {
+        tl!("Its sensitivity, its receipts, when it goes and expires, and where its copy is kept").to_string()
+    } else {
+        set.join("\n")
+    };
+    if widgets::big_toggle(ui, crate::icons::Icon::MailRules, "Properties", t, !set.is_empty()).on_hover_text(about).clicked() {
+        acts.push(Action::Dialog(Dialog::Properties(Box::new(PropertiesForm::new(c, clock)))));
+    }
+}

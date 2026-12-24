@@ -16,7 +16,7 @@ pub(crate) use again::menu_item as again_item;
 pub(crate) use cloud::CloudStep;
 pub use cloud::{BigFileForm, CloudForm, RightsForm};
 pub use properties::PropertiesForm;
-pub(crate) use properties::options_said;
+pub(crate) use properties::{options_said, properties_button};
 pub use templates::TemplatesForm;
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut people_field::PeopleFields, t: &Tokens, acts: &mut Vec<Action>) -> bool {
