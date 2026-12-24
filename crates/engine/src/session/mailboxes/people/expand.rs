@@ -178,6 +178,7 @@ impl Session {
     pub(crate) fn forget_expansions(&mut self, account: &str) {
         self.people.expansions.retain(|(a, _), _| a != account);
         self.people.expansions_out.retain(|(a, _), _| a != account);
+        self.people.seen_groups.remove(account);
     }
 }
 

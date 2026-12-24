@@ -62,6 +62,9 @@ pub(crate) struct People {
     /// and when each ask still out went.
     pub(crate) expansions: HashMap<(String, String), Fetched<Expansion>>,
     pub(crate) expansions_out: HashMap<(String, String), i64>,
+    /// Who each contact group held when its people were last shown, by account, read when first
+    /// needed (`pim/people/groups/seen.rs`).
+    pub(crate) seen_groups: HashMap<String, crate::session::pim::people::groups::SeenGroups>,
     /// Each field's last suggestions, worked out again only when its text or the book changes.
     suggest_cache: HashMap<FieldId, Cached>,
     /// Suggestion passes run, and the entries they looked at.

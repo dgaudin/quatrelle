@@ -221,8 +221,19 @@ impl MailApp {
             },
             Some(Dialog::Group(f)) => {
                 let people = self.ui.people.addressees(dialog_field(0, "group-members"));
+                // The people of a group added go in as it's saved: they weren't on screen.
+                let shown = f.everyone(&people).filter(|_| !self.ui.people.opened_a_group(dialog_field(0, "group-members")));
+                let uid = f.uid.clone();
                 match done.and_then(|_| f.command(&self.session, &people)) {
-                    Ok((id, p)) => self.act(Action::Submit(id, p)),
+                    Ok((id, p)) => {
+                        self.act(Action::Submit(id, p));
+                        // Saved with everyone in its window: a message to it needn't show them.
+                        if self.ui.dialog.is_none()
+                            && let (Some(uid), Some(shown)) = (uid.or_else(|| self.ui.person.clone()), shown)
+                        {
+                            self.session.group_shown_with(&uid, &shown);
+                        }
+                    }
                     Err(why) => f.error = Some(why),
                 }
             }

@@ -35,7 +35,7 @@ use field::{Field, same_list};
 use send::SendWait;
 pub(crate) use send::left_out_stop;
 #[cfg(test)]
-pub(crate) use send::opened_stop;
+pub(crate) use send::news_stop;
 
 /// How long Send waits for the directory: a request's own timeout (`IO_TIMEOUT`, `net/src/stream.rs`).
 pub const SEND_WAIT_SECS: f64 = 60.0;
@@ -457,6 +457,11 @@ impl PeopleFields {
                 _ => None,
             })
             .collect()
+    }
+
+    /// Whether a contact group of the field was replaced by its people since it was last empty.
+    pub(crate) fn opened_a_group(&self, field: FieldId) -> bool {
+        self.fields.get(&field).is_some_and(|f| !f.opened.is_empty())
     }
 
     /// Whether something in the field stops it: a chip its place refuses, or text with an error.

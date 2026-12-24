@@ -20,10 +20,13 @@ use super::*;
 
 mod editing;
 mod members;
+mod seen;
 
 pub use editing::{GroupChange, MAX_GROUP_NAME, MAX_GROUP_NOTE};
 pub(crate) use members::plain_member;
 pub use members::{GroupPeople, GroupRow};
+pub use seen::GroupNews;
+pub(crate) use seen::SeenGroups;
 
 /// Most groups offered for one name.
 const MAX_FITTING: usize = 20;

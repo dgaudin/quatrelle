@@ -894,9 +894,13 @@ servers that don't offer IMAP. Every call is SOAP over HTTPS.
 
   Opened here, a group inside a group is opened once, wherever it stands, and at most 20,000
   members are looked at; names lose control and direction characters, and an address that isn't one
-  is no member to write to. A message, a meeting or a forwarded meeting to a group never goes in
-  one step: sending puts its people in the field and stops, and sending again goes to them. A copy
-  or a move to another account is refused when a member would be left out.
+  is no member to write to. A message, a meeting or a forwarded meeting to a group goes to its
+  people, put in the field in its place: at once while they are those the group's window, the "+"
+  before it or a sending showed last (or fewer), else it stops once and says why, the group never
+  shown or who came in it since, named by address. What was shown is kept with the account as
+  fingerprints of the addresses (`groups-seen.json`, at most 200 groups and 20,000 people); lost
+  or damaged, the people are shown again. A copy or a move to another account is refused when a
+  member would be left out.
 - **Notes** (`ews_pim/contacts.rs`, `note_of`, `note_xml`) are Outlook's sticky notes
   (`IPM.StickyNote` in the Notes folder), made again at each change as contacts are, from the
   note's `dirty` mark like the rest (no journal). Each goes with its colour and its window's size

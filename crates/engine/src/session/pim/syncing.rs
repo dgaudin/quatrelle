@@ -406,6 +406,7 @@ impl Session {
         }
         if contacts_changed {
             self.forget_changed_groups(account, &groups_were);
+            self.seen_groups_follow(account);
             self.forget_gone_photos();
         }
         let buried_all = buried.len() + buried_notes.len() + buried_tasks + buried_cards.len();

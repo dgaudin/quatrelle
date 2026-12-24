@@ -4785,6 +4785,9 @@ signature	New	Nuova
 	No address	Nessun indirizzo
 	Remove {name}	Rimuovi {name}
 	The contact group is replaced by its people: look them over, then send	Il gruppo di contatti è sostituito dai suoi membri: controllali, poi invia
+	You haven't seen the people of {groups} yet: they're in the field now.	Non hai ancora visto i membri di {groups}: ora sono nel campo.
+	{group} has changed since its people were last shown. Added: {people}.	{group} è cambiato da quando sono stati mostrati i suoi membri. Aggiunto: {people}.
+	Look them over, then send again.	Controllali, poi invia di nuovo.
 	Without an address, not added: {names}	Senza indirizzo, non aggiunti: {names}
 	and others, that stay in the group	e altri, che restano nel gruppo
 	and {n} more, that stay in the group	e altri {n}, che restano nel gruppo

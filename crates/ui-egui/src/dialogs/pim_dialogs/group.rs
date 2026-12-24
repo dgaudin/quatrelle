@@ -116,7 +116,23 @@ impl GroupForm {
         if let Ok(known) = s.group_people(&uid) {
             self.known = known;
             self.list();
+            // Every member is on screen: a message to the group needn't stop to show them.
+            if let Some(shown) = self.everyone(&[]) {
+                s.group_shown_with(&uid, &shown);
+            }
         }
+    }
+
+    /// The address of each member still in and of `added`, when the window lists everyone it goes
+    /// to: not with one it can't list, nor with a group inside, whose people it doesn't show.
+    pub(crate) fn everyone(&self, added: &[Addressee]) -> Option<Vec<String>> {
+        let k = &self.known;
+        let hides = |r: &GroupRow| r.group || (r.name.trim().is_empty() && r.address.trim().is_empty());
+        if k.loading || k.failed.is_some() || k.more || k.hidden > 0 || k.rows.iter().any(hides) {
+            return None;
+        }
+        let here = self.shown.iter().filter_map(|&i| k.rows.get(i)).map(|r| r.address.trim().to_string());
+        Some(here.chain(added.iter().map(|a| a.address.trim().to_string())).filter(|a| !a.is_empty()).collect())
     }
 
     /// The members still in, worked out when they or those taken out change.

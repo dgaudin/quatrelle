@@ -4784,6 +4784,9 @@ signature	New	Nieuw
 	No address	Geen adres
 	Remove {name}	{name} verwijderen
 	The contact group is replaced by its people: look them over, then send	De contactgroep is vervangen door de leden: kijk ze na en verzend dan
+	You haven't seen the people of {groups} yet: they're in the field now.	U hebt de leden van {groups} nog niet gezien: ze staan nu in het veld.
+	{group} has changed since its people were last shown. Added: {people}.	{group} is gewijzigd sinds de leden voor het laatst zijn getoond. Toegevoegd: {people}.
+	Look them over, then send again.	Kijk ze na en verzend dan opnieuw.
 	Without an address, not added: {names}	Zonder adres, niet toegevoegd: {names}
 	and others, that stay in the group	en anderen, die in de groep blijven
 	and {n} more, that stay in the group	en nog {n}, die in de groep blijven

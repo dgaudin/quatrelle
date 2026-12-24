@@ -165,7 +165,10 @@ fn a_contact_group_is_expanded_before_the_meeting_is_sent() {
     });
     frames(&ctx, &mut a, 3);
     assert!(made(&a, "Foley review").is_none(), "the members are shown first");
-    assert_eq!(form(&a).error, Some(crate::dialogs::people_field::opened_stop()));
+    assert_eq!(
+        form(&a).error.as_deref(),
+        Some("You haven't seen the people of Team yet: they're in the field now. Look them over, then send again.")
+    );
     press(&ctx, &mut a, "Send");
     let made = made(&a, "Foley review").expect("sent once the members were shown");
     assert_eq!(guests_of(&made), ["anne@contoso.example", "marc@contoso.example"]);

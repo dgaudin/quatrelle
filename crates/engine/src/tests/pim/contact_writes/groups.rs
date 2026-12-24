@@ -12,6 +12,8 @@ use quatrelle_model::{Addressee, AddresseeKind};
 use super::*;
 use crate::{Fetched, FieldId, GROUPS_BOOK};
 
+mod seen;
+
 fn session(name: &str, account: Value) -> (Session, String) {
     let mut s = Session::open(Some(temp(name)), quatrelle_model::dates::Clock::new(NOW, 0));
     let id = s.run("account.add", &account).unwrap()["account"].as_str().unwrap().to_string();

@@ -14,7 +14,7 @@ mod moving;
 pub(crate) mod photos;
 
 pub use books::{BookRefusal, BookServer};
-pub use groups::{GROUPS_BOOK, GroupChange, GroupPeople, GroupRow, KeptGroup, MAX_GROUP_NAME, MAX_GROUP_NOTE};
+pub use groups::{GROUPS_BOOK, GroupChange, GroupNews, GroupPeople, GroupRow, KeptGroup, MAX_GROUP_NAME, MAX_GROUP_NOTE};
 pub use marks::{FlagChange, MAX_CONTACT_FLAGS};
 
 /// A person in an address book.

@@ -13,7 +13,7 @@ use quatrelle_engine::model::addr::Accepts;
 use quatrelle_engine::model::{AccountConfig, Addressee, AddresseeKind, Job};
 use serde_json::Value;
 
-use super::message::{SIZE, Taken, chip_named, directory_fails, field, focus_field, frame_at, handed, has_send, new_message_on, text_with, to};
+use super::message::{SIZE, Taken, directory_fails, field, focus_field, frame_at, handed, has_send, new_message_on, text_with, to};
 use super::*;
 use crate::dialogs::people_field::{MEETING_WINDOWS, accepts_of, meeting_field};
 
@@ -130,93 +130,6 @@ fn sending_gives_up_after_the_directorys_timeout() {
     assert!(!a.session.compose.as_ref().unwrap().sending);
     let f = field(&a, "to");
     assert!(a.ui.people.pieces(f).iter().any(|p| text_with(p, "dupont", Some(PieceError::Unreached))), "{:?}", a.ui.people.pieces(f));
-    let _ = std::fs::remove_dir_all(dir);
-}
-
-/// A contact group has no address: Send asks the server for its members first, and stops once
-/// they're in the field; the message goes to them when it's sent again, whoever they are now
-/// seen by the person writing.
-#[test]
-fn a_contact_group_is_expanded_before_the_message_goes() {
-    let (mut a, dir) = app("send-group");
-    let taken = Taken::default();
-    let jobs = taken.0.clone();
-    a.backend = Box::new(taken);
-    let gal = with_exchange(&mut a);
-    let ctx = egui::Context::default();
-    frame(&ctx, &mut a, vec![]);
-    new_message_on(&mut a, &gal, "Dupont family <group:AAMk=>");
-    frame(&ctx, &mut a, vec![]);
-    handed(&jobs);
-    a.run("compose.send", json!({}));
-    frame(&ctx, &mut a, vec![]);
-    let out = handed(&jobs);
-    assert!(out.iter().any(|j| matches!(j, Job::ExpandList { item_id: Some(id), .. } if id == "AAMk=")), "{out:?}");
-    assert!(!has_send(&out));
-    let members = vec![
-        Addressee::new("Anne Dupont", "anne@contoso.example", AddresseeKind::Person),
-        Addressee::new("Marc Dupont", "marc@contoso.example", AddresseeKind::Person),
-    ];
-    a.session.apply(MailEvent::ListExpanded {
-        account: gal.clone(),
-        address: String::new(),
-        item_id: Some("AAMk=".into()),
-        members,
-        more: false,
-        total: 2,
-        error: None,
-    });
-    frame(&ctx, &mut a, vec![]);
-    let f = field(&a, "to");
-    let p = a.ui.people.pieces(f).to_vec();
-    assert!(p.len() == 2 && chip_named(&p[0], "Anne Dupont") && chip_named(&p[1], "Marc Dupont"), "{p:?}");
-    assert!(!has_send(&handed(&jobs)), "the members are shown first");
-    assert_eq!(a.ui.compose_alert.take(), Some(crate::dialogs::people_field::opened_stop()));
-    a.run("compose.send", json!({}));
-    frame(&ctx, &mut a, vec![]);
-    let out = handed(&jobs);
-    let sent = out.iter().find_map(|j| match j {
-        Job::Send { recipients, .. } => Some(recipients.clone()),
-        _ => None,
-    });
-    assert_eq!(sent, Some(vec!["anne@contoso.example".to_string(), "marc@contoso.example".to_string()]));
-    assert_eq!(to(&a), "Anne Dupont <anne@contoso.example>; Marc Dupont <marc@contoso.example>; ");
-    let _ = std::fs::remove_dir_all(dir);
-}
-
-/// Two contact groups of a server that hold each other: each sending opens one more, and never
-/// one already opened, so the message can go; everyone it goes to has been in the field.
-#[test]
-fn groups_that_hold_each_other_are_opened_once_each() {
-    let (mut a, dir) = app("send-group-loop");
-    let taken = Taken::default();
-    let jobs = taken.0.clone();
-    a.backend = Box::new(taken);
-    let gal = with_exchange(&mut a);
-    let ctx = egui::Context::default();
-    frame(&ctx, &mut a, vec![]);
-    new_message_on(&mut a, &gal, "One <group:AAA1=>");
-    let group = |name: &str, id: &str| Addressee { item_id: id.into(), ..Addressee::new(name, "", AddresseeKind::ContactGroup) };
-    for (id, inside, who) in [("AAA1=", group("Two", "AAA2="), "ann@contoso.example"), ("AAA2=", group("One", "AAA1="), "bob@contoso.example")] {
-        frame(&ctx, &mut a, vec![]);
-        a.run("compose.send", json!({}));
-        a.session.apply(MailEvent::ListExpanded {
-            account: gal.clone(),
-            address: String::new(),
-            item_id: Some(id.into()),
-            members: vec![inside, Addressee::new("", who, AddresseeKind::Person)],
-            more: false,
-            total: 2,
-            error: None,
-        });
-        frame(&ctx, &mut a, vec![]);
-        assert!(!has_send(&handed(&jobs)), "{id}: shown first");
-        assert_eq!(a.ui.compose_alert.take(), Some(crate::dialogs::people_field::opened_stop()), "{id}: said");
-    }
-    assert_eq!(to(&a), "bob@contoso.example; ann@contoso.example; ");
-    a.run("compose.send", json!({}));
-    frame(&ctx, &mut a, vec![]);
-    assert!(has_send(&handed(&jobs)), "{:?}", a.ui.compose_alert);
     let _ = std::fs::remove_dir_all(dir);
 }
 

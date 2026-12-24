@@ -8,7 +8,7 @@ use super::*;
 use crate::pim_dialogs::GroupForm;
 
 const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
-const LOOK: &str = "The contact group is replaced by its people: look them over, then send";
+const LOOK: &str = "You haven't seen the people of Team yet: they're in the field now. Look them over, then send again.";
 
 fn uid(who: &str) -> String {
     format!("{who}@sample.quatrelle")

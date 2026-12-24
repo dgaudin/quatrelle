@@ -6,8 +6,9 @@
 
 use quatrelle_engine::model::addr::{Accepts, MAX_ENTRIES, group_ref, parse_one, split_entries};
 use quatrelle_engine::model::{Addressee, AddresseeKind};
-use quatrelle_engine::{Fetched, FieldId, Outcome, Session, Suggestion, group_entry};
+use quatrelle_engine::{Fetched, FieldId, GroupNews, Outcome, Session, Suggestion, group_entry};
 
+use super::DIALOG_FIELDS;
 use crate::look::people_field::{FieldState, Piece, PieceError};
 
 /// One field: the widget's state, and what the glue keeps beside it.
@@ -22,6 +23,13 @@ pub(super) struct Field {
     pub(super) expanding: Vec<Addressee>,
     /// The contact groups replaced by their members, until the field is emptied.
     pub(super) opened: Vec<Addressee>,
+    /// The contact groups whose people took their place since the last frame's sends were looked
+    /// at: whose account's, the group, who it has, and what of it the person hadn't seen
+    /// ([`Session::group_news`]).
+    pub(super) shown: Vec<Shown>,
+    /// What the groups opened since Send was asked have that's new to the person: it stops, and
+    /// says so.
+    pub(super) news: Vec<(String, GroupNews)>,
     /// A word under the field (how many members more, a list that couldn't be expanded), until
     /// the pieces next change.
     pub(super) note: Option<String>,
@@ -41,6 +49,13 @@ pub(super) struct Field {
     /// The rooms and equipment entered among a meeting's guests, taken out of the pieces for its
     /// Rooms to book (`PeopleFields::take_moved`).
     pub(super) moved: Vec<Addressee>,
+}
+
+/// A contact group replaced by its people in a field.
+pub(super) struct Shown {
+    pub(super) account: String,
+    pub(super) who: Addressee,
+    pub(super) members: Vec<Addressee>,
 }
 
 /// Whether two entries are the same list: by item id for a contact group (no address), by address
@@ -261,7 +276,10 @@ impl Field {
             }
         }
         if !self.expanding.is_empty() {
-            self.settle_expansions(s, account, accepts);
+            // A field that hands its people on without a stop (a calendar's, a group's own) shows
+            // no one: nothing goes to them from it.
+            let shows = !DIALOG_FIELDS.contains(&field.name) || field.name == "forward";
+            self.settle_expansions(s, account, accepts, shows);
         }
         let (revision, reading) = (s.contacts_revision(), s.contacts_pending());
         if !reading && self.kinds_at != Some((revision, reading)) {
@@ -274,8 +292,10 @@ impl Field {
     /// The lists whose members came: each chip replaced by them (the field's cap kept), with how
     /// many more the list has; an empty list, or one that couldn't be expanded, is said and its
     /// chip stays. A member is an entry like any other: refused when the place doesn't take its
-    /// kind, a room among a meeting's guests moved.
-    fn settle_expansions(&mut self, s: &Session, account: Option<&str>, accepts: &Accepts) {
+    /// kind, a room among a meeting's guests moved. Of a contact group whose every member is in
+    /// the field (`shows`: a field people are looked over in), what's new to the person is kept
+    /// for the send, and who it has to be noted as shown.
+    fn settle_expansions(&mut self, s: &mut Session, account: Option<&str>, accepts: &Accepts, shows: bool) {
         let mut i = 0;
         while let Some(who) = self.expanding.get(i) {
             // Whoever answers for it: the directory, a contact group's own address books.
@@ -323,6 +343,16 @@ impl Field {
                 self.st.card = None;
                 self.dirty = true;
                 self.move_rooms(accepts);
+                if shows
+                    && is_group(&who)
+                    && let Some(home) = home
+                {
+                    self.news.extend(s.group_news(&home, &who, &x.members).map(|n| (who.name.clone(), n)));
+                    // Shown in part, it isn't shown: nothing goes until it's undone either.
+                    if !x.more && over == 0 {
+                        self.shown.push(Shown { account: home, who: who.clone(), members: x.members.clone() });
+                    }
+                }
             }
             let more = x.total.saturating_sub(x.members.len());
             self.partial |= x.more || more > 0;
