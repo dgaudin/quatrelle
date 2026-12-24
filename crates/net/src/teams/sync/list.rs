@@ -266,11 +266,11 @@ fn take_chat(w: &Worker, listed: Chat, whole: bool) -> (String, Option<ChatRecor
         && s.chat.last_read != r.chat.last_read
     {
         // Read elsewhere (or marked unread): what came before it no longer counts.
-        let after = r.chat.last_read.unwrap_or(i64::MIN);
+        let after = r.last_read().unwrap_or(i64::MIN);
         r.unread.retain(|(_, created)| *created > after);
     }
     if r.vetted == Some(false) && strangers::first_word(w, &r.chat) == Some(true) {
-        r.vetted = Some(true);
+        r.known();
     }
     let before = stored.as_ref().map(|s| &s.chat);
     let moved = before.is_none_or(|s| s.updated != updated);
@@ -296,6 +296,8 @@ fn take_chat(w: &Worker, listed: Chat, whole: bool) -> (String, Option<ChatRecor
         preview: new && stranger,
     });
     let said = if new && !stranger { news::of_preview(w, &r) } else { None };
+    // A stranger is announced once (`strangers::once`).
+    let said = said.filter(|n| !(n.stranger && std::mem::replace(&mut r.announced, true)));
     let write = (stored.as_ref() != Some(&r)).then(|| r.clone());
     (r.chat.id, write, task, refresh, said)
 }

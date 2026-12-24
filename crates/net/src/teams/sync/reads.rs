@@ -393,7 +393,7 @@ pub(crate) fn count_unread(w: &mut Worker, chat: &str, changed: &[ChatMessage]) 
     let Some(copy) = &w.copy else { return };
     let Some(mut r) = copy.chat(chat) else { return };
     let before = r.unread.clone();
-    let after = r.chat.last_read.unwrap_or(i64::MIN);
+    let after = r.last_read().unwrap_or(i64::MIN);
     for m in changed {
         r.unread.retain(|(id, _)| *id != m.id);
         let counts = theirs(&m.sender, &w.settings.object_id) && m.deleted.is_none() && m.kind == MessageKind::Message && m.created > after;
@@ -403,7 +403,7 @@ pub(crate) fn count_unread(w: &mut Worker, chat: &str, changed: &[ChatMessage]) 
     }
     let written = r.vetted == Some(false) && users_word(changed, &w.settings.object_id);
     if written {
-        r.vetted = Some(true);
+        r.known();
     }
     let mut moved = written;
     if w.sync.members_unsaid.contains(&w.key_of(chat)) {

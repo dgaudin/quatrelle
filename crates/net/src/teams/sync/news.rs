@@ -25,7 +25,7 @@
 //! whatever the message says), and an application is never a person.
 
 use super::reads::theirs;
-use super::strangers::{address_of, is_strangers};
+use super::strangers::{address_of, is_strangers, once};
 use super::*;
 use quatrelle_model::pim::teams::{
     ChatKind, ChatMessage, EVENT_ITEMS, Event, MessageKind, NEWS_CHARS, News, first_line, one_line, row_name, sender_internal,
@@ -50,7 +50,7 @@ pub(crate) fn say_news(w: &Worker, chat: &str, messages: &[ChatMessage], since: 
             ..about(&r, &m.sender, me, tenant)
         })
         .collect();
-    say(w, news);
+    say(w, once(w, &r, news));
 }
 
 /// Whether a message a read brought is news: made after `since`, someone else's than the user's
@@ -129,8 +129,9 @@ pub(super) fn after_members(w: &Worker, task: &Task) {
     if !task.preview {
         return;
     }
-    let news = w.copy.as_ref().and_then(|c| c.chat(&task.chat)).and_then(|r| of_preview(w, &r));
-    say(w, news.into_iter().collect());
+    let Some(r) = w.copy.as_ref().and_then(|c| c.chat(&task.chat)) else { return };
+    let news = of_preview(w, &r).into_iter().collect();
+    say(w, once(w, &r, news));
 }
 
 /// News said, in events of at most [`EVENT_ITEMS`].

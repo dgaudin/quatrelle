@@ -12,12 +12,15 @@
 //!
 //! What is hostile here: all of it is a stranger's doing. What it protects: only the user's own id, as
 //! Graph gives it on a message, or their gesture, makes them known; who is outside is what the members
-//! prove ([`is_internal`]), so a chat whose members Graph refuses is a stranger's too; and accepting is
-//! this computer's alone: nothing is asked of Teams.
+//! prove ([`is_internal`]), so a chat whose members Graph refuses is a stranger's too. Until then nothing
+//! tells them that somebody is there: what is read is read here alone ([`unseen`]), and accepting asks
+//! nothing of Teams but to mark read what was.
 //!
 //! [`ChatRow::stranger`]: quatrelle_model::pim::teams::ChatRow::stranger
 
-use quatrelle_model::pim::teams::{ChatKind, ChatMessage, MAX_MEMBERS, Member, MessageKind, is_internal, one_line, outside_address_ok};
+use quatrelle_model::pim::teams::{
+    ChatKind, ChatMessage, ChatSetting, Job, MAX_MEMBERS, Member, MessageKind, News, Op, Outcome, is_internal, one_line, outside_address_ok,
+};
 
 use super::*;
 
@@ -80,17 +83,82 @@ pub(super) fn add_writers(people: &mut Vec<Member>, last: Option<&Sender>, messa
 }
 
 /// [`Job::Vet`]: the user accepts whoever wrote to them from outside in `chat`. Kept in the copy, and its
-/// row said, online or not; nothing is asked of Teams. Nothing for a chat that waits for no such word.
+/// row said, online or not. When all of it was read here, it is marked read in Teams then: they may know
+/// now. Nothing for a chat that waits for no such word.
 ///
 /// [`Job::Vet`]: quatrelle_model::pim::teams::Job::Vet
 pub(crate) fn vet(w: &mut Worker, chat: &str) {
     let Some(copy) = &w.copy else { return };
-    let Some(r) = copy.chat(chat).filter(|r| r.vetted == Some(false)) else { return };
-    if let Err(e) = copy.put_chat(&ChatRecord { vetted: Some(true), ..r }) {
+    let Some(mut r) = copy.chat(chat).filter(|r| r.vetted == Some(false)) else { return };
+    let read = r.read_here.is_some() && r.unread.is_empty();
+    r.known();
+    if let Err(e) = copy.put_chat(&r) {
         log::warn!("teams: that someone outside was accepted couldn't be kept: {}", kind(&NetError::Store(e)));
         return;
     }
     log::info!("teams: conversation {}: accepted", w.hashed(chat));
+    if read {
+        crate::teams::outbox::queue(w, Op::MarkRead { chat: chat.to_string() });
+    }
     dirty(w, chat);
     flush(w);
+}
+
+/// A job of the engine's about a stranger's chat that would let them know something of the user, done here
+/// alone, or refused; any other is given back. Read or unread, it is so on this computer
+/// (`ChatRecord::read_here`): Teams would show them that it was read. A name and a pin, which everyone in
+/// the chat sees, are refused.
+pub(crate) fn unseen(w: &mut Worker, job: Job) -> Option<Job> {
+    let chat = match &job {
+        Job::Op { op: Op::MarkRead { chat } } => chat,
+        Job::Setting { chat, setting } if !matches!(setting, ChatSetting::Hidden(_)) => chat,
+        _ => return Some(job),
+    };
+    let Some(mut r) = w.copy.as_ref().and_then(|c| c.chat(chat)) else { return Some(job) };
+    if !is_strangers(&r, &w.settings.object_id, &w.settings.tenant_id) {
+        return Some(job);
+    }
+    let taken = match &job {
+        Job::Setting { setting: ChatSetting::Unread | ChatSetting::ReadUpTo { .. }, .. } => {
+            r.read_here = None;
+            true
+        }
+        Job::Op { .. } | Job::Setting { setting: ChatSetting::Read | ChatSetting::ReadTo { .. }, .. } => {
+            let last = r.chat.preview.iter().map(|p| p.at).chain(r.unread.iter().map(|(_, at)| *at)).max();
+            r.read_here = r.read_here.max(last);
+            r.unread.clear();
+            true
+        }
+        _ => false,
+    };
+    if taken
+        && let Some(copy) = &w.copy
+        && let Err(e) = copy.put_chat(&r)
+    {
+        log::warn!("teams: that a conversation was read here couldn't be kept: {}", kind(&NetError::Store(e)));
+    }
+    dirty(w, &r.chat.id);
+    flush(w);
+    if let Job::Setting { chat, setting } = job {
+        let outcome = if taken { Outcome::Done } else { Outcome::Refused { code: 0 } };
+        w.say(Event::SettingDone { chat, setting, outcome });
+    }
+    None
+}
+
+/// Of what is news in a chat, what is to be said: a stranger is announced once, whatever they write next
+/// and whenever Quatrelle starts again.
+pub(super) fn once(w: &Worker, r: &ChatRecord, mut news: Vec<News>) -> Vec<News> {
+    if !news.iter().any(|n| n.stranger) {
+        return news;
+    }
+    let mut said = r.announced;
+    news.retain(|n| !n.stranger || !std::mem::replace(&mut said, true));
+    if !r.announced
+        && let Some(copy) = &w.copy
+        && let Err(e) = copy.put_chat(&ChatRecord { announced: true, ..r.clone() })
+    {
+        log::warn!("teams: that someone outside was announced couldn't be kept: {}", kind(&NetError::Store(e)));
+    }
+    news
 }

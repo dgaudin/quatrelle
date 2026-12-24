@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Tests: the chats another organisation made, and who writes for the first time from outside.
 
+use quatrelle_model::pim::teams::ChatSetting;
+
 use super::*;
 use crate::fake_graph::outside::{DESK, DESK_ID, HOME, OTTO, THEIR_GROUP, ZOE_ID, with_clients};
 
@@ -278,4 +280,63 @@ fn members_refused_come_with_the_chat_or_from_its_messages() {
     r.turns(Duration::from_secs(11));
     assert_eq!((r.hits("members"), r.hits("chat")), (members + 1, whole + 1));
     assert_eq!(desk(&r).address, DESK);
+}
+
+/// What a stranger wrote, read here, is read here alone: Teams would tell them. So is what is marked read
+/// or unread from the list; and a pin or a name, which they'd see, isn't sent. Accepted, it is read in
+/// Teams.
+#[test]
+fn a_strangers_messages_are_read_here_alone_until_accepted() {
+    let marks = |r: &Run| r.hits("markChatReadForUser") + r.hits("markChatUnreadForUser");
+    let (mut r, chat, _) = a_stranger_writes(with_clients());
+    assert_eq!(r.row(&chat).unread, 1);
+    let read = Job::Op { op: model::Op::MarkRead { chat: chat.clone() } };
+    r.w.job(read.clone());
+    assert_eq!(r.row(&chat).unread, 0, "here");
+    writes(&r, DESK, NOW + 2 * MINUTE, "<p>Hurry</p>");
+    r.turns(Duration::from_secs(70));
+    assert_eq!(r.row(&chat).unread, 1, "the next one is unread");
+    let set = |s: ChatSetting| Job::Setting { chat: chat.clone(), setting: s };
+    for (s, unread) in [(ChatSetting::Read, 0), (ChatSetting::Unread, 1), (ChatSetting::Read, 0)] {
+        r.w.job(set(s));
+        assert_eq!(r.row(&chat).unread, unread);
+    }
+    let from = r.events().len();
+    r.w.job(set(ChatSetting::Name("Mine".into())));
+    r.w.job(set(ChatSetting::Pin { message: "1".into(), on: true }));
+    let refused = |e: &model::Event| matches!(e, model::Event::SettingDone { outcome: model::Outcome::Refused { .. }, .. });
+    assert_eq!(r.events().iter().skip(from).filter(|e| refused(e)).count(), 2);
+    r.turns(Duration::from_secs(10));
+    assert_eq!((marks(&r), r.row(&chat).unread), (0, 0), "nothing said to Teams");
+    // Kept with the copy, as anything read.
+    let kept = serde_json::to_value(r.record(&chat)).unwrap();
+    assert!(serde_json::from_value::<ChatRecord>(kept).unwrap().read_here.is_some());
+
+    // Ignored: hidden in Teams as any chat is, which doesn't tell them; not marked read either.
+    r.w.job(set(ChatSetting::Hidden(true)));
+    r.turns(Duration::from_secs(5));
+    assert!(r.row(&chat).hidden && marks(&r) == 0);
+
+    r.w.job(Job::Vet { chat: chat.clone() });
+    r.turns(Duration::from_secs(5));
+    assert_eq!((marks(&r), r.row(&chat).unread), (1, 0), "accepted: read in Teams too");
+    // Accepted with something not read yet: it stays unread, there and here.
+    let (mut r, chat, _) = a_stranger_writes(with_clients());
+    r.w.job(Job::Vet { chat: chat.clone() });
+    r.turns(Duration::from_secs(5));
+    assert_eq!((marks(&r), r.row(&chat).unread), (0, 1));
+}
+
+/// A stranger is announced once: neither their next messages nor another start of Quatrelle does it again.
+#[test]
+fn a_stranger_is_news_once() {
+    let (mut r, chat, from) = a_stranger_writes(with_clients());
+    for i in 2..5 {
+        writes(&r, DESK, NOW + i * MINUTE, "<p>Hurry</p>");
+        r.turns(Duration::from_secs(11));
+    }
+    assert_eq!(news(&r, from).len(), 1, "{:?}", news(&r, from));
+    assert_eq!(r.row(&chat).unread, 4);
+    // It is in the copy that they were.
+    assert!(r.record(&chat).announced);
 }

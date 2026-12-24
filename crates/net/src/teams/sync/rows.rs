@@ -116,7 +116,7 @@ pub(crate) fn say_messages(w: &Worker, chat: &str, messages: &[ChatMessage], fre
 fn row_of(r: &ChatRecord, me: &str, tenant: &str) -> ChatRow {
     let c = &r.chat;
     let others = || c.members.iter().filter(|m| !m.user_id.eq_ignore_ascii_case(me));
-    let preview_unread = c.preview.as_ref().is_some_and(|p| theirs(&p.sender, me) && c.last_read.is_none_or(|t| p.at > t));
+    let preview_unread = c.preview.as_ref().is_some_and(|p| theirs(&p.sender, me) && r.last_read().is_none_or(|t| p.at > t));
     let unread = if r.unread.is_empty() { u32::from(preview_unread) } else { u32::try_from(r.unread.len()).unwrap_or(u32::MAX) };
     ChatRow {
         id: c.id.clone(),

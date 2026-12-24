@@ -130,6 +130,26 @@ pub(crate) struct ChatRecord {
     /// this was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) vetted: Option<bool>,
+    /// A stranger's: read up to then on this computer alone, which Teams isn't told (they would be).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) read_here: Option<i64>,
+    /// A stranger's: said to be announced, which is done once.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) announced: bool,
+}
+
+impl ChatRecord {
+    /// When the user last read the chat, in Teams or here: what came after is unread.
+    pub(crate) fn last_read(&self) -> Option<i64> {
+        self.chat.last_read.max(self.read_here)
+    }
+
+    /// Nobody in it is a stranger any more; what was read here alone counts as read.
+    pub(crate) fn known(&mut self) {
+        self.vetted = Some(true);
+        self.chat.last_read = self.last_read();
+        self.read_here = None;
+    }
 }
 
 impl ChatRecord {
@@ -150,6 +170,8 @@ impl ChatRecord {
             unread: Vec::new(),
             read_at: None,
             vetted: None,
+            read_here: None,
+            announced: false,
         }
     }
 
