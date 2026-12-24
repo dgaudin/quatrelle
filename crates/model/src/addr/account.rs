@@ -62,6 +62,13 @@ pub struct AccountConfig {
     /// The signature isn't added to replies and forwards (Outlook's Replies/forwards: none).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub signature_not_replies: bool,
+    /// Which of the named signatures (`signatures.json`) the account's is: the fields above are
+    /// its copy, which a version that knows one signature per account reads and writes.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub signature_id: String,
+    /// The one its replies and forwards get, when it's another.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub signature_replies_id: String,
     /// Its new messages, replies and forwards start asking for a read receipt (issue #418),
     /// which each can still turn off.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
