@@ -144,7 +144,8 @@ pub(crate) fn with_bcc(raw: &[u8], recipients: &[String]) -> Result<Vec<u8>, Net
     if bcc.is_empty() {
         return Ok(raw.to_vec());
     }
-    let mut with = format!("Bcc: {}\r\n", bcc.join(", ")).into_bytes();
+    // An address a line: many on one would make it longer than a server takes.
+    let mut with = format!("Bcc: {}\r\n", bcc.join(",\r\n ")).into_bytes();
     with.extend_from_slice(raw);
     Ok(with)
 }
@@ -188,6 +189,18 @@ mod tests {
             let e = with_bcc(raw, &[hostile.into(), "d@x.example".into()]);
             assert!(matches!(&e, Err(NetError::No(m)) if m == UNREADABLE_RECIPIENT), "{hostile:?}: {e:?}");
         }
+    }
+
+    /// Many of them: no line past what a server takes (RFC 5322 2.1.1), and each read back.
+    #[test]
+    fn a_long_bcc_is_folded() {
+        let raw = b"From: a@x.example\r\nTo: B <b@x.example>\r\nSubject: s\r\n\r\nhi\r\n";
+        let many: Vec<String> = (0..100).map(|n| format!("person.number.{n}@department.x.example")).collect();
+        let with = with_bcc(raw, &many).unwrap_or_default();
+        assert!(with.split(|b| *b == b'\n').all(|l| l.len() < 998), "{}", String::from_utf8_lossy(&with));
+        let back = quatrelle_mime::parse(&with).unwrap_or_default();
+        assert_eq!(back.bcc.iter().map(|a| a.email.clone()).collect::<Vec<_>>(), many);
+        assert_eq!((back.to.len(), back.subject.as_str()), (1, "s"));
     }
 
     #[test]
