@@ -20,6 +20,7 @@
 //! they replaced.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use quatrelle_model::WebexError;
 use quatrelle_model::pim::webex::MAX_RETRY_AFTER;
@@ -29,6 +30,10 @@ use super::{REFRESH_KEY, SECRET_KEY, SignIn, TOKEN_URL, keyring, provider};
 use crate::NetError;
 use crate::oauth::{self, Tokens};
 use crate::worker::Credentials;
+
+/// How long the keychain is taken for unchanged while the token held is good: it may be slow, or ask to be
+/// opened, and the chat asks for the token every few seconds. What signs in or out here is heard at once.
+const READ_AGAIN: Duration = Duration::from_secs(30);
 
 /// The sign-in, as its threads hold it.
 pub type SharedAccess = Arc<Mutex<Access>>;
@@ -42,6 +47,9 @@ pub struct Access {
     pub(super) held: Option<Tokens>,
     /// The keychain's refresh token, as it was last read or written here: the access token goes with it.
     pub(super) kept: Option<Sealed>,
+    /// When the keychain was last read, and how long that holds: [`READ_AGAIN`], or a test's.
+    read_at: Option<Instant>,
+    pub(super) read_again: Duration,
     /// A new refresh token the keychain refused, and the value there that it replaces.
     pub(super) unsaved: Option<(Sealed, Sealed)>,
     /// How many tokens were held before this one: which one a request went with.
@@ -81,6 +89,8 @@ impl Access {
             creds,
             held: None,
             kept: None,
+            read_at: None,
+            read_again: READ_AGAIN,
             unsaved: None,
             renewals: 0,
             sign_in: 0,
@@ -166,10 +176,14 @@ impl Access {
     }
 
     /// The `Authorization` header's value, for `person` ([`Access::serves`]): with the token held, while
-    /// it hasn't run out and the keychain's refresh token is still the one it goes with (else the person
-    /// signed out, or in as someone else), or a fresh one.
+    /// it hasn't run out and the keychain's refresh token, read now and then, is still the one it goes with
+    /// (else the person signed out, or in as someone else), or a fresh one.
     fn bearer(&mut self, person: Option<&str>) -> Result<Zeroizing<String>, WebexError> {
         self.serves(person)?;
+        let read_lately = self.read_at.is_some_and(|at| at.elapsed() < self.read_again);
+        if let Some(t) = self.held.as_ref().filter(|t| read_lately && !t.expired()) {
+            return t.bearer().map_err(failed);
+        }
         let keyring = keyring();
         let kept = self.creds.get_secret(&keyring, REFRESH_KEY);
         // A token the keychain refused stands in for the value it replaces and no other: if
@@ -185,6 +199,7 @@ impl Access {
         }
         self.serves(person)?;
         let secret = self.creds.get_secret(&keyring, SECRET_KEY).ok_or(WebexError::SignIn)?;
+        self.read_at = Some(Instant::now());
         if let Some(t) = self.held.as_ref().filter(|t| !t.expired()) {
             return t.bearer().map_err(failed);
         }

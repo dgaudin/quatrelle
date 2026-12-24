@@ -3,6 +3,7 @@
 //! Tests of the meetings' client, over the fake server.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use quatrelle_model::AccountConfig;
 use serde_json::json;
@@ -52,10 +53,11 @@ impl Webex {
     }
 }
 
-/// A client of the fake.
+/// A client of the fake, which sees at once what changes in its keychain.
 fn pointed_at(server: &Server, creds: Arc<dyn Credentials>) -> Webex {
     let mut w = Webex::new("C1", creds);
     w.api = server.base.clone();
+    w.access().read_again = Duration::ZERO;
     w.access().token_url = format!("{}/access_token", server.base);
     w
 }

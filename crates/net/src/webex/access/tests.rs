@@ -3,8 +3,9 @@
 //! Tests of the sign-in the meetings and the chat share, over the fake server.
 
 use std::sync::Barrier;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
-use quatrelle_model::WebexFields;
+use quatrelle_model::{AccountConfig, WebexFields};
 use serde_json::json;
 
 use super::*;
@@ -118,6 +119,58 @@ fn signing_out_and_in_again_leave_nothing_of_the_one_before() {
     assert_eq!((refreshes(&server), kept(&creds).as_deref()), (2, Some("rotated-2")));
 }
 
+/// A keychain that counts how many times it is read.
+#[derive(Default)]
+struct Read(MemoryCredentials, AtomicUsize);
+
+impl Credentials for Read {
+    fn get(&self, _: &AccountConfig) -> Option<Zeroizing<String>> {
+        None
+    }
+    fn set(&self, _: &AccountConfig, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+    fn delete(&self, _: &AccountConfig) {}
+    fn get_smtp(&self, _: &AccountConfig) -> Option<Zeroizing<String>> {
+        None
+    }
+    fn set_smtp(&self, _: &AccountConfig, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+    fn delete_smtp(&self, _: &AccountConfig) {}
+    fn get_secret(&self, account: &AccountConfig, what: &str) -> Option<Zeroizing<String>> {
+        self.1.fetch_add(1, Ordering::SeqCst);
+        self.0.get_secret(account, what)
+    }
+    fn set_secret(&self, account: &AccountConfig, what: &str, secret: &str) -> Result<(), String> {
+        self.0.set_secret(account, what, secret)
+    }
+    fn delete_secret(&self, account: &AccountConfig, what: &str) {
+        self.0.delete_secret(account, what);
+    }
+}
+
+/// A keychain may be slow, or ask to be opened: the requests of the chat, one every few seconds, don't each
+/// read it. A token refused has it read at once.
+#[test]
+fn the_keychain_isnt_read_at_each_request() {
+    let server = fake_webex::serve(Data::default());
+    let creds = Arc::new(Read::default());
+    creds.set_secret(&keyring(), SECRET_KEY, SECRET).unwrap();
+    creds.set_secret(&keyring(), REFRESH_KEY, "r1").unwrap();
+    let access = Access::shared("C1", creds.clone());
+    locked(&access).token_url = format!("{}/access_token", server.base);
+    let mut chat = Shared::new(access);
+    for _ in 0..20 {
+        chat.bearer().unwrap();
+    }
+    let read = creds.1.load(Ordering::SeqCst);
+    assert_eq!((read, refreshes(&server)), (2, 1), "the sign-in and the integration's secret, once each");
+    chat.refused();
+    chat.bearer().unwrap();
+    assert_eq!((creds.1.load(Ordering::SeqCst), refreshes(&server)), (4, 2));
+}
+
 /// Webex's answer about whose the sign-in is counts for the one it was asked with alone: not once someone
 /// signed in or out since, nor once the keychain has another.
 #[test]
@@ -128,6 +181,8 @@ fn an_answer_says_nothing_of_a_later_sign_in() {
         |a| a.sign_out(),
         |a| {
             a.creds.set_secret(&keyring(), REFRESH_KEY, "s1").unwrap();
+            // The token of the one before ran out.
+            a.held = None;
             assert!(a.bearer(None).is_ok() && a.replaced(), "whoever is signed in is served");
         },
     ];
