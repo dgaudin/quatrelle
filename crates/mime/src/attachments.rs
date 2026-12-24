@@ -636,7 +636,8 @@ pub fn attachment_text(raw: &[u8], index: usize) -> Option<String> {
 /// Attachment `index` to send again (a forward, an Outbox message taken back to change): its
 /// bytes as they came ([`attachment_data`]'s), and a text file's type with the charset it names
 /// (`text/plain; charset=windows-1252`), so the copy is read as the original was; without it, a
-/// file in Latin-1 went out as bare `text/plain` and was read as UTF-8.
+/// file in Latin-1 went out as bare `text/plain` and was read as UTF-8. A message among them goes
+/// without what was its writer's alone ([`crate::given_on`]).
 pub fn attachment_out(raw: &[u8], index: usize) -> Option<crate::OutAttachment> {
     let m = MessageParser::default().parse(raw)?;
     let a = attached(&m).0.into_iter().find(|a| a.info.index == index)?;
@@ -648,6 +649,7 @@ pub fn attachment_out(raw: &[u8], index: usize) -> Option<crate::OutAttachment> 
         None => a.info.mime.clone(),
     };
     let data = sent.unwrap_or_else(|| a.data.into_owned());
+    let data = if crate::outgoing::is_message(&mime) { crate::given_on(data) } else { data };
     Some(crate::OutAttachment { name: a.info.name, mime, data, ..Default::default() })
 }
 

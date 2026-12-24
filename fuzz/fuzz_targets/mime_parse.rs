@@ -5,8 +5,8 @@
 //! list and for search, and its attachments taken out; told signed or encrypted from its header
 //! alone, never wrongly told it isn't; its protected header fields and the sender named inside
 //! taken from an entity; told a report, meeting mail or automatic reply from its
-//! source; given a new subject, and told the copy of another or not (issue #392); and as an
-//! export to a data file takes it.
+//! source; given a new subject, and told the copy of another or not (issue #392); attached to
+//! another, without who had it in blind copy; and as an export to a data file takes it.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -47,6 +47,9 @@ fuzz_target!(|raw: &[u8]| {
     let _ = mime::is_copy_of(&changed, raw, "Paid");
     let _ = mime::is_copy_of(raw, &changed, "Paid");
     let _ = mime::is_copy_of(outer, entity, "Paid");
+    // Attached to another message, nobody in blind copy is read in it.
+    let given = mime::given_on(raw.to_vec());
+    assert!(mime::parse(&given).is_none_or(|p| p.bcc.is_empty()), "blind copies given on");
     // As an export to a data file reads it: S/MIME, a report's status, attached messages.
     let _ = quatrelle_net::pst_export::message_class(raw);
 });

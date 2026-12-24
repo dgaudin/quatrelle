@@ -105,7 +105,7 @@ impl Session {
         }
     }
 
-    /// An item as a file to attach: a message's source, as it came (`message/rfc822`); a
+    /// An item as a file to attach: a message's source (`message/rfc822`, [`mime::given_on`]); a
     /// contact as a vCard; an appointment, with its changed occurrences, as a calendar file.
     pub fn item_attachment(&self, kind: ItemKind, id: &str) -> Result<OutAttachment, CmdError> {
         let file = |title: &str, empty: &str, ext: &str| {
@@ -119,7 +119,7 @@ impl Session {
                     .kept_or_held(&key)
                     .ok_or_else(|| CmdError::Failed("this message isn't on this computer yet: open it, then attach it".into()))?;
                 let subject = self.summary(&key).map(|m| m.subject.clone()).unwrap_or_default();
-                Ok(OutAttachment { name: file(&subject, "message", "eml"), mime: "message/rfc822".into(), data: raw, ..Default::default() })
+                Ok(OutAttachment::message(file(&subject, "message", "eml"), raw))
             }
             ItemKind::Contact => {
                 let p = self.find_person(id).ok_or_else(|| CmdError::Params(format!("no contact `{id}`")))?;

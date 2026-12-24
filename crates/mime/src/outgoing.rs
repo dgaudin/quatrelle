@@ -3,10 +3,14 @@
 // Copyright (c) 2026 Didier Gaudin
 //! An outgoing message: the draft being written ([`Draft`], with its files, its formatted text
 //! and its pictures) and the RFC 5322 bytes it's built into ([`build`]); what's changed in a
-//! built one before it goes (its date, the voting header taken out); and photos, which leave
-//! without saying where they were taken ([`without_location`]).
+//! built one before it goes (its date, the voting header taken out); photos, which leave
+//! without saying where they were taken ([`without_location`]); and messages attached, which leave without
+//! what was their writer's alone ([`given_on`]).
 
+mod given;
 mod photos;
+pub use given::given_on;
+pub(crate) use given::is_message;
 pub use photos::without_location;
 
 use super::*;

@@ -445,7 +445,7 @@ impl Session {
             c.set_text(if sig.is_empty() { String::new() } else { format!("\n\n{sig}") });
             c.signature = sig;
             c.quote = None;
-            c.attachments = vec![OutAttachment { name, mime: "message/rfc822".into(), data: raw, ..Default::default() }];
+            c.attachments = vec![OutAttachment::message(name, raw)];
         }
         self.style_signature();
         Ok(out)

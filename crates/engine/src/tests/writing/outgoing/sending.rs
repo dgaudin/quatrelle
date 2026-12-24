@@ -577,3 +577,52 @@ fn compose_reply_and_send_locally() {
     assert!(part.contains("Subject: Character turnarounds") && !part[..300.min(part.len())].contains("base64"));
     done(s);
 }
+
+/// A message given on in another's file says nobody who had it in blind copy, nor what Quatrelle notes in one kept
+/// (the copy of a message sent through Exchange has them, and so has a draft): forwarded as an attachment, attached
+/// by its key or as an item, and among the files of one forwarded or opened again to be written.
+#[test]
+fn a_message_attached_names_nobody_in_blind_copy() {
+    let mut s = sample_session("attached-no-bcc");
+    let account = sample::SAMPLE_ACCOUNT;
+    let copy = "Bcc: Kai <kai@studio.example>,\r\n Lou <lou@studio.example>\r\nFrom: me@studio.example\r\nTo: ana@studio.example\r\n\
+                Subject: The plan\r\nX-Quatrelle-Voting: Yes;No\r\nMessage-ID: <p1@studio.example>\r\nMIME-Version: 1.0\r\n\
+                Content-Type: text/plain\r\n\r\nBcc: is only a word here\r\n";
+    let left = "From: me@studio.example\r\nTo: ana@studio.example\r\nSubject: The plan\r\nMessage-ID: <p1@studio.example>\r\n\
+                MIME-Version: 1.0\r\nContent-Type: text/plain\r\n\r\nBcc: is only a word here\r\n";
+    let carries = format!(
+        "From: ana@studio.example\r\nTo: me@studio.example\r\nSubject: Carried\r\nMessage-ID: <p2@studio.example>\r\nMIME-Version: 1.0\r\n\
+         Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nSee this\r\n--b\r\n\
+         Content-Type: message/rfc822\r\nContent-Disposition: attachment; filename=\"plan.eml\"\r\n\r\n{copy}\r\n--b--\r\n"
+    );
+    put_in_inbox(&mut s, account, 9_001, carries.as_bytes());
+    put_in_inbox(&mut s, account, 9_000, copy.as_bytes());
+    let key = s.reading.as_ref().unwrap().key.clone();
+    let attached = |s: &Session| -> Vec<String> {
+        let files = &s.compose.as_ref().unwrap().attachments;
+        files.iter().map(|a| String::from_utf8(a.data.clone()).unwrap().trim_end().to_string()).collect()
+    };
+    let left = left.trim_end().to_string();
+    s.run("mail.forwardAsAttachment", &json!({})).unwrap();
+    assert_eq!(attached(&s), std::slice::from_ref(&left));
+    s.run("compose.attachMessages", &json!({"keys": [key.to_id()]})).unwrap();
+    s.run("compose.attachItem", &json!({"kind": "message", "id": key.to_id()})).unwrap();
+    assert_eq!(attached(&s), [left.clone(), left.clone(), left.clone()]);
+    s.run("compose.discard", &json!({})).unwrap();
+    // The one kept here is as it was.
+    assert_eq!(s.store.as_ref().unwrap().read_body(&key), Some(copy.as_bytes().to_vec()));
+    let carried = quatrelle_model::MessageKey { uid: 9_001, ..key };
+    s.run("list.open", &json!({"key": carried.to_id()})).unwrap();
+    s.run("mail.forward", &json!({})).unwrap();
+    assert_eq!(attached(&s), std::slice::from_ref(&left));
+    s.run("compose.discard", &json!({})).unwrap();
+    // As a draft of an earlier version, which attached it whole.
+    let store = s.store.clone().unwrap();
+    let mut inbox = store.load_folder(account, "INBOX").unwrap();
+    inbox.messages.iter_mut().filter(|m| m.key == carried).for_each(|m| m.flags.draft = true);
+    store.save_folder(account, "INBOX", &inbox).unwrap();
+    s.apply(Event::FolderChanged { account: account.into(), folder: "INBOX".into() });
+    s.edit_draft(&carried).unwrap();
+    assert_eq!(attached(&s), [left]);
+    done(s);
+}

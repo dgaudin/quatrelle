@@ -404,7 +404,7 @@ pub(super) fn attach_messages(s: &mut Session, v: &Value) -> CmdResult {
             return Err(CmdError::Failed("attachments are limited to 25 MB in total".into()));
         }
         let name = title_filename(&format!("{}.eml", if subject.is_empty() { "message" } else { subject.as_str() }));
-        found.push(OutAttachment { name, mime: "message/rfc822".into(), data, ..Default::default() });
+        found.push(OutAttachment::message(name, data));
     }
     let names: Vec<String> = found.iter().map(|a| a.name.clone()).collect();
     let c = s.compose.as_mut().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
