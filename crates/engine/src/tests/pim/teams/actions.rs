@@ -477,16 +477,22 @@ fn forwarding_and_replying_privately_prepare_a_box() {
     let mut s = opened(GROUP);
     window(&mut s, GROUP, vec![said(GROUP, 6, from(ANA, "Ana\u{202E} Lima"), "Hello")]);
     let v = s.run("teams.replyPrivately", &json!({"chat": GROUP, "message": "m6"})).unwrap();
-    assert_eq!(v["newChat"], json!({"person": ANA, "name": "Ana Lima"}));
+    assert_eq!(v["newChat"], json!({"person": ANA, "name": "Ana Lima", "address": "", "guest": false, "tenant": null}));
     assert!(v["text"].as_str().is_some_and(|t| t.contains("> Hello")));
     assert!(teams_jobs(&mut s).is_empty(), "nothing made");
     s.run("teams.create", &json!({"people": [ANA], "text": "hi"})).unwrap();
     assert!(matches!(&teams_jobs(&mut s)[..], [teams::Job::Create { people, .. }] if people.len() == 1 && people[0].id == ANA));
-    // Not one's own, a system line, a deleted message, someone of another organisation.
+    // Not one's own, a system line, a deleted message, someone who isn't a member and is of another
+    // organisation, or of none said.
     let mut s = opened(GROUP);
-    let stranger = Sender::User { id: BOB.into(), name: "Zoe".into(), identity_type: Some("aadUser".into()), tenant_id: Some("other".into()) };
-    window(&mut s, GROUP, vec![said(GROUP, 7, stranger, "Hi")]);
-    for m in ["m2", "m3", "m4", "m7"] {
+    let of = |tenant: Option<&str>| Sender::User {
+        id: BOB.into(),
+        name: "Zoe".into(),
+        identity_type: Some("aadUser".into()),
+        tenant_id: tenant.map(Into::into),
+    };
+    window(&mut s, GROUP, vec![said(GROUP, 7, of(Some("other")), "Hi"), said(GROUP, 8, of(None), "Hi")]);
+    for m in ["m2", "m3", "m4", "m7", "m8"] {
         assert!(matches!(s.run("teams.replyPrivately", &json!({"chat": GROUP, "message": m})), Err(CmdError::Disabled(_))), "{m}");
     }
 }

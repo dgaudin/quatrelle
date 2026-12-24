@@ -47,7 +47,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"chat": string (the open conversation), "message": string (one of its messages, a text without files), "to": string (a listed conversation the user is still in and can write in)} → {"chat": string (`to`, now open), "text": string (its author, its date and its text quoted, for the box)} (nothing is sent: the user sends it)"#)
             .when(ready),
         CommandSpec::new("teams.replyPrivately", "Reply privately", MODULE, reply_privately)
-            .params(r#"{"chat": string (the open conversation, a group or a meeting's), "message": string (a message of another user of the organisation in it)} → {"chat": string (the conversation of two with them, now open), "text": string (the quote, for the box)} | {"newChat": {"person": string (their user id, now one teams.create takes), "name": string}, "text": string} (nothing is sent nor made)"#)
+            .params(r#"{"chat": string (the open conversation, a group or a meeting's), "message": string (a message of another in it, who can be written to)} → {"chat": string (the conversation of two with them, now open), "text": string (the quote, for the box)} | {"newChat": {"person": string (their user id, now one teams.create takes), "name": string, "address": string, "guest": bool, "tenant": string | null (the other organization they are of)}, "text": string} (nothing is sent nor made)"#)
             .when(ready),
         CommandSpec::new("teams.pin", "Pin or unpin a message", MODULE, pin)
             .params(r#"{"chat": string (the open conversation, the user still in it), "message": string (one of its messages; to unpin, one pinned), "on": bool} (shown at once in its band; Teams' refusal takes it out and says so)"#)
@@ -150,7 +150,9 @@ fn forward(s: &mut Session, v: &Value) -> CmdResult {
 fn reply_privately(s: &mut Session, v: &Value) -> CmdResult {
     Ok(match s.teams_reply_privately(id_param(v, "chat")?, id_param(v, "message")?)? {
         TeamsPrivately::Chat { chat, text } => json!({"chat": chat, "text": text}),
-        TeamsPrivately::NewChat { person, name, text } => json!({"newChat": {"person": person, "name": name}, "text": text}),
+        TeamsPrivately::NewChat { person: p, text } => {
+            json!({"newChat": {"person": p.id, "name": p.name, "address": p.address, "guest": p.guest, "tenant": p.tenant}, "text": text})
+        }
     })
 }
 
