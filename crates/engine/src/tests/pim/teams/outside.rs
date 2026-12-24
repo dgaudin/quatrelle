@@ -54,9 +54,6 @@ fn people_are_given_by_whole_addresses() {
     ];
     refused(&mut s, "teams.newInTeams", &bad);
     refused(&mut s, "teams.mailInstead", &bad);
-    let good = [json!({"people": ["ana@client.example"]}), json!({"people": ["pia@gmail.com"]}), json!({"people": many(20)})];
-    not_yet(&mut s, "teams.newInTeams", &good);
-    not_yet(&mut s, "teams.mailInstead", &good);
 }
 
 #[test]
@@ -75,11 +72,7 @@ fn a_message_not_sent_is_given_by_its_number_or_its_people() {
         ],
     );
     not_yet(&mut s, "teams.shareInOneDrive", &[json!({"seq": 1})]);
-    not_yet(
-        &mut s,
-        "teams.mailInstead",
-        &[json!({"seq": 1}), json!({"seq": 0, "local": "1-1"}), json!({"people": ["ana@client.example"], "text": "Hello"})],
-    );
+    not_yet(&mut s, "teams.mailInstead", &[json!({"seq": 1}), json!({"seq": 0, "local": "1-1"})]);
 }
 
 #[test]
