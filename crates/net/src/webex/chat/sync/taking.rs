@@ -36,8 +36,8 @@ fn unkept(e: &quatrelle_store::StoreError) -> ApiError {
 /// told: the page as the copy has it now, the oldest first. A space the copy hasn't is only read.
 pub(super) fn take(w: &mut Worker, chat: &str, rows: Rows, before: Option<i64>) -> Result<Vec<ChatMessage>, ApiError> {
     let now = server_ms(w);
-    let (page, whole) = read::page_of(&rows.items, chat, now);
-    w.sync.unsound |= !whole;
+    let (page, proof) = read::page_of(&rows.items, chat, now);
+    w.sync.unsound |= !proof.whole;
     let Some(known) = w.sync.spaces.get(chat) else { return Ok(page) };
     let mut r = known.clone();
     let (low, high) = (page.first().map(key_of), page.last().map(key_of));
@@ -67,7 +67,7 @@ pub(super) fn take(w: &mut Worker, chat: &str, rows: Rows, before: Option<i64>) 
     if r.gap.is_none() {
         w.sync.filled.remove(chat);
     }
-    let gone = vanished::from_page(w, &r, &page, whole, before.is_none(), now);
+    let gone = vanished::from_page(w, &r, &page, proof, before.is_none(), now);
     done.changed.extend(w.copy.delete_messages(&mut r, &gone, now).map_err(|e| unkept(&e))?);
     w.sync.retry.remove(chat);
     // As the copy has them: with what it knows better than a page.

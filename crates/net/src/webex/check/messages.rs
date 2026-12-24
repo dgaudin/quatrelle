@@ -45,12 +45,51 @@ pub(super) struct Tally {
     mentions: ByName,
     file_hosts: ByName,
     file: Option<String>,
+    order: Order,
+}
+
+/// In which order the longest page came.
+#[derive(Default)]
+struct Order {
+    /// How many messages it had, and how many of them say no time.
+    n: usize,
+    untimed: usize,
+    /// How many came with a time: newer than the one before them, or of the same moment.
+    timed: usize,
+    newer: usize,
+    same: usize,
+}
+
+impl Order {
+    fn of(items: &[Value]) -> Order {
+        let mut order = Order { n: items.len(), ..Order::default() };
+        let mut before: Option<i64> = None;
+        for m in items {
+            let Some(at) = time_at(m, "created") else {
+                order.untimed += 1;
+                continue;
+            };
+            order.timed += 1;
+            order.newer += usize::from(before.is_some_and(|b| at > b));
+            order.same += usize::from(before == Some(at));
+            before = Some(at);
+        }
+        order
+    }
 }
 
 /// The fields counted.
 const FIELDS: [&str; 9] = ["text", "html", "markdown", "parentId", "files", "attachments", "updated", "mentionedPeople", "mentionedGroups"];
 
 impl Tally {
+    /// Count a page's messages, and note its order when it is the longest.
+    fn page(&mut self, items: &[Value], is_file: impl Fn(&str) -> bool) {
+        items.iter().for_each(|m| self.add(m, &is_file));
+        if items.len() > self.order.n {
+            self.order = Order::of(items);
+        }
+    }
+
     /// Count a message, once.
     fn add(&mut self, m: &Value, is_file: impl Fn(&str) -> bool) {
         let id = id_at(m, "id");
@@ -111,7 +150,7 @@ impl<S: SignIn> Check<'_, S> {
             match self.message_page(&id, first) {
                 Err(e) => failed = Some(e),
                 Ok(page) => {
-                    page.items.iter().for_each(|m| tally.add(m, |a| self.client.is_file(a)));
+                    tally.page(&page.items, |a| self.client.is_file(a));
                     self.checked.read.push(listed.place(&id));
                     if best.as_ref().is_none_or(|(_, n, _, _)| page.items.len() > *n) {
                         best = Some((id, page.items.len(), page.more, page.took));
@@ -148,7 +187,7 @@ impl<S: SignIn> Check<'_, S> {
             let line = match self.message_page(id, max) {
                 Err(e) => format!("no ({})", why(&e)),
                 Ok(page) => {
-                    page.items.iter().for_each(|m| tally.add(m, |a| self.client.is_file(a)));
+                    tally.page(&page.items, |a| self.client.is_file(a));
                     format!("{} given in {} (more {})", page.items.len(), ms(page.took), yes(page.more))
                 }
             };
@@ -157,6 +196,11 @@ impl<S: SignIn> Check<'_, S> {
     }
 
     fn what_they_hold(&mut self, t: &Tally) {
+        let Order { untimed, timed, newer, same, .. } = t.order;
+        if timed > 1 {
+            let in_order = if newer == 0 { "yes (".to_string() } else { format!("no ({newer} of {} out of order; ", timed - 1) };
+            self.say(format!("messages, the newest first: {in_order}of the same moment {same}, without a time {untimed})"));
+        }
         let with: Vec<String> = FIELDS.iter().zip(t.with).map(|(field, n)| format!("{field} {n}")).collect();
         self.say(format!("messages looked at: {}, with {}", t.answers.len(), with.join(", ")));
         self.say(format!("messages with text alone, neither html nor markdown: {}; damaged: {}", t.plain, t.damaged));

@@ -17,6 +17,7 @@ mod hostile;
 mod lagging;
 mod listed;
 mod messages;
+mod order;
 mod people;
 mod trusted;
 

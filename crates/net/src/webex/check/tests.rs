@@ -86,6 +86,7 @@ fn it_says_what_the_account_allows() {
         "messages, 100 asked for: 100 given in N ms (more yes)",
         "messages, 200 asked for: 130 given in N ms (more no)",
         "messages, 1000 asked for: 130 given in N ms (more no)",
+        "messages, the newest first: yes (of the same moment 0, without a time 0)",
         "messages looked at: 130, with text 130, html 65, markdown 13, parentId 7, files 4, attachments 0, updated 1, mentionedPeople 13, mentionedGroups 0",
         "messages with text alone, neither html nor markdown: 65; damaged: 0",
         "tags of the html of those that mention someone: p 13, spark-mention[data-object-id data-object-type] 13",
@@ -176,8 +177,14 @@ fn a_smaller_cap_and_a_wrong_order_show() {
         chat.messages_cap = 100;
         chat.rooms_cap = 3;
         chat.unsorted = true;
+        // An answer under what it answers, two of a moment, and one that says no time.
+        let guild = &mut chat.spaces[2].messages;
+        guild.swap(3, 60);
+        guild[10]["created"] = guild[11]["created"].clone();
+        guild[20]["created"] = json!("soon");
     });
     let (lines, _) = run(&server, &asked());
+    assert_eq!(line(&lines, "messages, the newest"), "messages, the newest first: no (2 of 98 out of order; of the same moment 1, without a time 1)");
     assert_eq!(line(&lines, "messages, 1000 asked"), "messages, 1000 asked for: 100 given in N ms (more yes)");
     assert_eq!(
         line(&lines, "spaces, the 100"),

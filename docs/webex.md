@@ -226,6 +226,7 @@ stops it, the messages deleted first; what couldn't be deleted is said.
 | `spaces, all` | Asked by the thousand, five pages at most. |
 | `spaces damaged` | Rows Webex itself couldn't read in full (its key server didn't answer). |
 | `messages, N asked for: M given (more …)` | The most a page holds: M stays under N though there are more. |
+| `messages, the newest first` | Whether a page comes in the order its messages were made. Quatrelle takes a message for deleted when it is missing from the middle of a page: only of a page in that order. |
 | `messages looked at` | How many carry each field. |
 | `tags of the html of those that mention someone` | The names of the tags and attributes, no value; `?` stands for a word that isn't HTML's or Webex's. |
 | `replies` | Whether a reply can answer a reply, and what Webex says of a message that was answered and isn't among those read (HTTP 404: deleted). |
@@ -384,8 +385,11 @@ place in the code (`crates/model/src/job/webex/chat/assumed.rs`), to be put righ
    of an administrator's refusal.
 2. Whether reading through the API leaves a space unread in the Webex application.
 3. What moves a space's `lastActivity`: a message, an edit, a deletion, someone joining. If it doesn't
-   follow messages, new ones are found all the same, later (`docs/sync.md`).
-4. The most messages in a page, and what Webex says at 20 requests a minute.
+   follow messages, new ones are found all the same, later (`docs/sync.md`). And whether a message shows in
+   its space as soon as it moves it: `webex check --say` says after how long each does. Quatrelle allows a
+   minute.
+4. The most messages in a page, that they come the newest first, and what Webex says at 20 requests a
+   minute.
 5. How a mention is written in a message's HTML, and whether a text comes back as it was sent.
 6. What an answer to an answer becomes, and a thread whose first message is deleted.
 7. That what you type stays text (`*`, `_`, `<@all>`), and what the 7,439 bytes count.

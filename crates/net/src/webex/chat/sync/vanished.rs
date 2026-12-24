@@ -7,9 +7,9 @@
 //!   from two in a row when it came in several pages (a space that moves between two of them may be
 //!   skipped) or when half of them would go at once; and never one just made, or just heard of, which the
 //!   list may not have yet;
-//! * a message, when it is strictly between the first and the last of a page whose every row says which
-//!   message it is, and older than Webex's listings may be behind. One missing at the page's end is asked
-//!   for on its own, once.
+//! * a message, when it is of a moment strictly between those of the first and the last of a page whose
+//!   every row says which message it is and is older than the one before it ([`Proof::strict`]), and older
+//!   than Webex's listings may be behind. One missing at the page's end is asked for on its own, once.
 
 use std::collections::HashSet;
 
@@ -17,6 +17,7 @@ use quatrelle_model::pim::teams::ChatMessage;
 use quatrelle_model::pim::webex::Event;
 use quatrelle_model::pim::webex::assumed::LAG_MS;
 
+use super::super::read::Proof;
 use super::super::store::pages::key_of;
 use super::super::store::spaces::{Key, SpaceRecord};
 use super::super::worker::Worker;
@@ -29,14 +30,16 @@ const DOUBTS: usize = 5;
 const FEW: usize = 3;
 
 /// The messages the copy of `r` has and `page` (of its newest: `fresh`) should have, and hasn't.
-pub(super) fn from_page(w: &mut Worker, r: &SpaceRecord, page: &[ChatMessage], whole: bool, fresh: bool, now: i64) -> Vec<String> {
+pub(super) fn from_page(w: &mut Worker, r: &SpaceRecord, page: &[ChatMessage], proof: Proof, fresh: bool, now: i64) -> Vec<String> {
     let there: HashSet<&str> = page.iter().map(|m| m.id.as_str()).collect();
     w.sync.doubted.retain(|id| !there.contains(id.as_str()));
     let old = |m: &ChatMessage| m.deleted.is_none() && m.created < now.saturating_sub(LAG_MS);
     let mut gone = Vec::new();
-    if let (Some(low), Some(high), true) = (page.first(), page.last(), whole) {
+    if let (Some(low), Some(high), true) = (page.first(), page.last(), proof.strict) {
         let kept = w.copy.between(r, &key_of(low), &key_of(high));
-        gone = kept.into_iter().filter(|m| old(m) && !there.contains(m.id.as_str())).map(|m| m.id).collect();
+        // Of the moment the page ends at, some may be past its end.
+        let within = |m: &ChatMessage| m.created > low.created && m.created < high.created;
+        gone = kept.into_iter().filter(|m| old(m) && within(m) && !there.contains(m.id.as_str())).map(|m| m.id).collect();
     }
     if fresh {
         let last = page.last().map(key_of).unwrap_or_else(|| Key { at: 0, id: String::new() });

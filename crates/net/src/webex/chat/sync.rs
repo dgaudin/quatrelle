@@ -113,7 +113,8 @@ pub(super) struct Syncing {
     filled: HashMap<String, usize>,
     /// When requests nobody asked for were made, besides the list and the open space's page.
     extras: VecDeque<Duration>,
-    /// A page last read for the outbox had a row that doesn't say which message it is.
+    /// A page last read for the outbox had a row that doesn't say which message it is, or that wasn't in its
+    /// place.
     unsound: bool,
     /// When a mute ends next, in Unix seconds.
     mute_ends: Option<i64>,
@@ -339,8 +340,8 @@ pub(super) fn fresh_page(w: &mut Worker, chat: &str, pages: usize) -> Result<Vec
     Ok(out)
 }
 
-/// Whether every row of the pages [`fresh_page`] last read said which message it is: what isn't in them
-/// isn't there.
+/// Whether every row of the pages [`fresh_page`] last read said which message it is, in the order they were
+/// made: what isn't in them isn't there.
 pub(super) fn sound(w: &Worker) -> bool {
     !w.sync.unsound
 }

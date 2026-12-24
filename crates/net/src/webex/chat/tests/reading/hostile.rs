@@ -18,14 +18,14 @@ fn an_id_that_isnt_one_is_let_go() {
         assert_eq!(message_of(&json!({"id": bad, "text": "x"})), None);
         assert_eq!(member_of(&json!({"personId": bad})), None);
         assert_eq!(person_of(&json!({"id": bad, "displayName": "x"}), "o"), None);
-        let (page, whole) = page_of(&[json!({"id": bad}), message("ok", "karim", NOW, "Hello")], "R", NOW);
-        assert_eq!((page.len(), whole), (1, false));
+        let (page, proof) = page_of(&[json!({"id": bad}), message("ok", "karim", NOW, "Hello")], "R", NOW);
+        assert_eq!((page.len(), proof.whole, proof.strict), (1, false, false));
         let m = message_of(&json!({"id": "M", "personId": bad, "parentId": bad, "mentionedPeople": [bad]})).unwrap();
         assert_eq!((m.sender, m.quoted, m.mentions), (Sender::Nobody, None, vec![]));
     }
     // Of another space than the one asked for.
-    let (page, whole) = page_of(&[json!({"id": "M", "roomId": "OTHER"})], "R", NOW);
-    assert_eq!((page, whole), (vec![], false));
+    let (page, proof) = page_of(&[json!({"id": "M", "roomId": "OTHER"})], "R", NOW);
+    assert_eq!((page, proof.whole), (vec![], false));
 }
 
 /// Titles, names and addresses are one line that reads as it is written.
@@ -59,7 +59,8 @@ fn a_date_that_cant_be_is_none() {
         json!({"id": "e", "text": "x"}),
         dated("f", &rfc3339(NOW - 9_000)),
     ];
-    let (page, _) = page_of(&items, "R", NOW);
+    let (page, proof) = page_of(&items, "R", NOW);
+    assert!(proof.whole && !proof.strict, "without its time, where it is proves nothing");
     let places: Vec<(&str, i64)> = page.iter().map(|m| (m.id.as_str(), NOW - m.created)).collect();
     assert_eq!(places, [("f", 9_000), ("b", 5_000), ("c", 5_000), ("d", 5_000), ("e", 5_000), ("a", 0)]);
     assert!(page.iter().all(|m| m.edited.is_none()));

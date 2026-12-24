@@ -1037,7 +1037,7 @@ asked for, within 60 requests in any minute, and 21 of those nobody asked for.
 - **What is gone** (`sync/vanished.rs`) is told by an absence, only where it can be nothing else: a
   space, from a whole list read to its end, from two in a row when it came in pages or when half would
   go, and never one made or first heard of within the minute; a message, from between the first and the last
-  of a page, a minute after it was written. The
+  of a page whose messages came each older than the one before, a minute after it was written. The
   newest one, which no page is on both sides of, is asked for by its id.
 - **What can't be read** is its own trouble: a damaged row keeps the title it had, a space Webex
   refuses is tried again the next day, one that fails is left alone from 30 seconds to an hour.

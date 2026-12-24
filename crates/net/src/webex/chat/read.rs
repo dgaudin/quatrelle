@@ -217,18 +217,33 @@ fn file_of(address: &str) -> (String, Option<String>) {
     (named.map_or_else(|| hashed(address), str::to_string), plain.then(|| address.to_string()))
 }
 
+/// What a page of messages proves of those that aren't in it, by how Webex gave it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Proof {
+    /// Each row says which message it is, and none is newer than the one before it: one that isn't there
+    /// isn't of its time.
+    pub(super) whole: bool,
+    /// Besides, each is older than the one before it: one that isn't there is gone.
+    pub(super) strict: bool,
+}
+
 /// A page of `chat`'s messages as Webex lists them, the newest first, read at `now` (Webex's time): the
-/// oldest first; and whether each of its rows could be read enough to say which message it is. One of
-/// another space is let go.
-pub(super) fn page_of(items: &[Value], chat: &str, now: i64) -> (Vec<ChatMessage>, bool) {
-    let (mut out, mut whole, mut after, mut seen) = (Vec::with_capacity(items.len()), true, now, HashSet::new());
+/// oldest first; and what it proves. One of another space is let go.
+pub(super) fn page_of(items: &[Value], chat: &str, now: i64) -> (Vec<ChatMessage>, Proof) {
+    let (mut out, mut after, mut seen) = (Vec::with_capacity(items.len()), now, HashSet::new());
+    let (mut whole, mut strict, mut before) = (true, true, i64::MAX);
     for v in items {
         let Some(mut m) = message_of(v).filter(|m| m.chat.is_empty() || m.chat == chat) else {
             whole = false;
             continue;
         };
         m.chat = chat.to_string();
-        if !is_time(m.created, now) {
+        if is_time(m.created, now) {
+            whole &= m.created <= before;
+            strict &= m.created < before;
+            before = m.created;
+        } else {
+            strict = false;
             // No later than the message listed before it.
             m.created = after;
         }
@@ -240,7 +255,7 @@ pub(super) fn page_of(items: &[Value], chat: &str, now: i64) -> (Vec<ChatMessage
         }
     }
     out.sort_by(|a, b| (a.created, &a.id).cmp(&(b.created, &b.id)));
-    (out, whole)
+    (out, Proof { whole, strict: whole && strict })
 }
 
 /// A member of a space; none without an id fit for use.
