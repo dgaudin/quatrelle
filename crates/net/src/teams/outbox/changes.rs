@@ -287,7 +287,7 @@ fn applied(mut m: ChatMessage, op: &OpRecord, at: i64, me: &str) -> ChatMessage 
 
 /// A reaction not made: it leaves the outbox and is said once, "Not sent" for `reason` (`seq` 0),
 /// after its chat's others.
-fn let_go(w: &mut Worker, op: OpRecord, reason: Unsent, code: Option<String>) {
+pub(super) fn let_go(w: &mut Worker, op: OpRecord, reason: Unsent, code: Option<String>) {
     let mut ops = Vec::new();
     if let Some(copy) = &w.copy {
         if let Err(e) = copy.remove_op(op.seq) {

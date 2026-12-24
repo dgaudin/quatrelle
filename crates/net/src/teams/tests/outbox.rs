@@ -98,13 +98,18 @@ impl Run {
 /// Quatrelle started again: a new worker on `r`'s cache and keychain, going on from the sign-in
 /// kept (the one before gone); `offline`: the network isn't there yet.
 pub(super) fn restart(r: Run, offline: bool) -> (Run, Arc<Desk>) {
+    restart_as(r, settings(ME), offline)
+}
+
+/// [`restart`], the account being `who`.
+pub(super) fn restart_as(r: Run, who: model::TeamsSettings, offline: bool) -> (Run, Arc<Desk>) {
     let Run { w, server, creds, .. } = r;
     let store = w.store.clone();
     drop(w);
-    let (d, seen) = (desk(grant(Some(TENANT))), Seen::default());
+    let (d, seen) = (desk(grant(Some(&who.tenant_id))), Seen::default());
     d.offline.store(offline, Ordering::SeqCst);
     let mut w = Worker::new(store, creds.clone(), emit_into(&seen), server.base.clone(), Box::new(AtDesk(d.clone()))).unwrap();
-    w.job(Job::Start { settings: settings(ME) });
+    w.job(Job::Start { settings: who });
     (Run { w, server, seen, t0: Instant::now(), at: Duration::ZERO, creds }, d)
 }
 

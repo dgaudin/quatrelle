@@ -17,6 +17,7 @@
 //! nothing of Teams but to mark read what was.
 //!
 //! [`ChatRow::stranger`]: quatrelle_model::pim::teams::ChatRow::stranger
+//! [`read_members`]: reads::read_members
 
 use quatrelle_model::pim::teams::{
     ChatKind, ChatMessage, ChatSetting, Job, MAX_MEMBERS, Member, MessageKind, News, Op, Outcome, Picture, is_internal, one_line, outside_address_ok,
@@ -43,6 +44,17 @@ pub(super) fn first_word(w: &Worker, listed: &Chat) -> Option<bool> {
 /// whose members aren't known), and the user (`me`) neither wrote in it nor accepted.
 pub(crate) fn is_strangers(r: &ChatRecord, me: &str, tenant: &str) -> bool {
     r.vetted == Some(false) && matches!(r.chat.kind, ChatKind::OneOnOne | ChatKind::Group) && with_outsiders(&r.chat, me, tenant)
+}
+
+/// Who is in `chat` read from Graph now, kept, and its row said: a chat no stranger is in, as the copy has it, may
+/// have one by now. Whether it is over (as [`read_members`]): else called again.
+pub(crate) fn who_is_there(w: &mut Worker, chat: &str, now: Instant) -> crate::Result<bool> {
+    let over = reads::read_members(w, chat, None, now)?;
+    if over {
+        dirty(w, chat);
+        flush(w);
+    }
+    Ok(over)
 }
 
 /// Whether someone in a chat besides the user isn't proven of the organisation; so while its members aren't

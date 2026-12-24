@@ -27,6 +27,8 @@
 //!   same text are two. A message "Not sent" goes again only when the user asks.
 //! * Graph asking to wait (429, 503) holds every request for its `Retry-After`
 //!   ([`Worker::busy_wait`]): a 429 is a post Graph didn't take, a 503 one it may have.
+//! * What waits for a chat the user hasn't written in, nor accepted anyone of, may find someone from outside there by
+//!   its turn: who is there is asked first (`withheld.rs`), and nothing goes to a stranger.
 //! * Marking a chat read is kept in memory, once a chat, tried three times while Graph is busy or
 //!   the network away; its row goes at once.
 //!
@@ -43,7 +45,7 @@ use std::time::{Duration, Instant};
 
 use quatrelle_mime::{TEAMS_RUNS, teams_html, teams_write_mentions};
 use quatrelle_model::pim::teams::{
-    CLOCK_TOLERANCE_MS, ChatMessage, ChatText, Event, Mention, OUTBOX_CHAT_MAX, OUTBOX_MAX, Op, OutKind, Outgoing, Part, Sender, Unsent,
+    CLOCK_TOLERANCE_MS, ChatKind, ChatMessage, ChatText, Event, Mention, OUTBOX_CHAT_MAX, OUTBOX_MAX, Op, OutKind, Outgoing, Part, Sender, Unsent,
 };
 
 use super::graph::{Range, message_of};
@@ -109,6 +111,8 @@ pub(crate) struct Outbox {
     /// What this run knows of the messages whose files go to people outside the organisation, by number
     /// (`parts/share.rs`): never in the copy.
     outside: HashMap<u64, parts::Outside>,
+    /// The chats whose members were just read for what waits to go there (`withheld.rs`), by their keyed hashes.
+    asked: HashMap<u64, Instant>,
     /// The chats' settings waiting, the chats to leave and those whose pins to read (`settings.rs`).
     settings: settings::Settings,
 }
@@ -507,11 +511,15 @@ fn current(w: &mut Worker, head: &Head) -> Option<OpRecord> {
     op
 }
 
-/// A message posted, or a change made ([`changes::make`]): written "Sending" first; then sent,
+/// A message posted, or a change made ([`changes::make`]), unless someone it isn't for is there by now
+/// ([`withheld::may_go`]): written "Sending" first; then sent,
 /// waiting again (Graph didn't take it), "Unknown" (it may have gone: checked after a wait), or
 /// "Not sent" (refused, too long).
 fn post(w: &mut Worker, head: &Head, now: Instant) {
     let Some(mut op) = current(w, head) else { return };
+    if !withheld::may_go(w, &op, now) {
+        return;
+    }
     let send = op.what == OutKind::Send;
     // Its files made ready first, a step each ([`parts::ready`]).
     if send && !op.parts.is_empty() && !matches!(parts::ready(w, head, &mut op, now), parts::Ready::Post) {

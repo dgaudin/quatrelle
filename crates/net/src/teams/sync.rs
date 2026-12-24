@@ -48,7 +48,7 @@ pub(crate) use reads::incremental;
 use reads::{Read, ReadStep, read_members, read_step};
 pub(crate) use reads::{count_unread, http_code, refusal, refused, rfc3339};
 pub(crate) use rows::{dirty, flush, say_members, say_messages};
-pub(crate) use strangers::{is_strangers, is_whole, lone, others_word, someone_wrote, unseen, users_word, vet, with_outsiders};
+pub(crate) use strangers::{is_strangers, is_whole, lone, others_word, someone_wrote, unseen, users_word, vet, who_is_there, with_outsiders};
 
 const DAY_MS: i64 = 86_400_000;
 /// The chats read every minute: active in the last 7 days.

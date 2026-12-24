@@ -7,6 +7,9 @@ use quatrelle_model::pim::teams::{ChatKind, ChatSetting, FileOutcome, Member, Ou
 use super::*;
 use crate::fake_graph::outside::{DESK, DESK_ID, HOME, OTTO, THEIR_GROUP, ZOE_ID, with_clients};
 
+/// What waits to go where someone outside comes in meanwhile.
+mod waiting;
+
 const ZOE: &str = "19:zoe-and-me@unq.gbl.spaces";
 
 /// A row says that another organisation made the chat, and the link its meeting is joined by: one of

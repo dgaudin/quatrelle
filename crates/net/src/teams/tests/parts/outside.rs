@@ -411,6 +411,48 @@ fn a_file_kept_from_a_stranger_stays_in_its_message() {
     }
 }
 
+/// A file written for colleagues, in a group one of them began, where someone outside is by the time it goes: before
+/// it went up, or while it did. It is given to nobody, and stays in its message; once they are accepted, who it goes
+/// to is said first, as they weren't there when it was written.
+#[test]
+fn a_file_waiting_is_given_to_nobody_once_someone_outside_came_in() {
+    const PLAN: &str = "19:plan@thread.v2";
+    for going_up in [false, true] {
+        let mut r = clients(|t| {
+            let zoe = t.directory.iter().find(|u| u.id == ZOE_ID).unwrap().clone();
+            t.chats.push(FakeChat::new(PLAN, "group", Some("Plan"), vec![t.me.clone(), zoe]));
+        });
+        assert!(r.turns_until(Duration::from_secs(30), |r| r.record(PLAN).chat.members.len() == 2));
+        let copy = r.w.copy.as_ref().unwrap();
+        copy.put_chat(&ChatRecord { vetted: Some(false), ..r.record(PLAN) }).unwrap();
+        r.w.work_offline(!going_up);
+        r.send_with(PLAN, "1-1", "Between us", offer());
+        if going_up {
+            assert!(until(&mut r, |r| r.hits("uploadSession") == 1), "{:?}", r.ops());
+        }
+        r.fake(|t| {
+            let vera = t.outside.people.iter().find(|o| o.user.mail == VERA).unwrap().user.clone();
+            let c = t.chat_mut(PLAN).unwrap();
+            c.members.push(vera);
+            c.updated = Some(rfc3339(NOW + MINUTE));
+        });
+        r.w.work_offline(false);
+        // Past what was read before the file went up.
+        r.turns_every(Duration::from_secs(12), Duration::from_secs(12));
+        let o = unsent(&mut r, PLAN);
+        assert_eq!((why(&o), o.parts.len()), ((Unsent::NotAccepted, None), 1), "going up: {going_up}");
+        assert_eq!((r.hits("uploadSession"), shares(&r).len()), (u32::from(going_up), 0));
+        r.w.job(Job::Vet { chat: PLAN.into() });
+        r.w.job(Job::Retry { seq: o.seq });
+        let o = unsent(&mut r, PLAN);
+        assert_eq!((why(&o).0, &o.refused[..]), (Unsent::OutsideChanged, &[VERA.to_string()][..]));
+        assert!(shares(&r).is_empty());
+        r.w.job(Job::Retry { seq: o.seq });
+        assert!(until(&mut r, |r| r.ops().is_empty()), "{:?}", r.ops());
+        assert_eq!((r.hits("post"), r.held(PLAN, "Between us")), (1, 1));
+    }
+}
+
 /// Someone outside put in the chat since the message was taken, whom the user wasn't told of: nobody is given
 /// anything, and all those outside are said, the new one first. Sent again, it goes to them. A guest is one too;
 /// a colleague isn't.
