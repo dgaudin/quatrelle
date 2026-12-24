@@ -483,6 +483,12 @@ fn undo(ed: &mut Editor, c: &mut Compose, ctx: &egui::Context, redo: bool) {
     set_selection(ctx, body_id(c), at..at);
 }
 
+/// Undo, as Ctrl+Z does.
+#[cfg(test)]
+pub(crate) fn undo_for_test(ed: &mut Editor, c: &mut Compose, ctx: &egui::Context) {
+    undo(ed, c, ctx, false);
+}
+
 /// Outlook's shortcuts in the text, taken before the text box sees them.
 fn keys(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
     let ctx = ui.ctx().clone();

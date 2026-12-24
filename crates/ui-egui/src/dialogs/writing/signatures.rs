@@ -99,6 +99,11 @@ impl Entry {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn id_for_test(&self) -> String {
+        self.id.clone()
+    }
+
     /// Whether nothing is written in it.
     fn is_blank(&self) -> bool {
         if self.code { self.html_code.trim().is_empty() } else { self.compose.body.trim().is_empty() }

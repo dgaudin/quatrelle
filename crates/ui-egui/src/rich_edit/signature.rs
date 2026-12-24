@@ -9,6 +9,9 @@ use quatrelle_engine::Session;
 use super::*;
 use crate::UiState;
 
+mod menu;
+pub(super) use menu::menu;
+
 /// The signature's room among the pictures' ([`layout::rooms`]).
 pub(super) const ROOM: &str = "\u{E002}";
 

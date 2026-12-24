@@ -195,7 +195,8 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     let written = s.has_written_text();
     let recent_emoji = s.prefs.recent_emoji.clone();
     let templates = s.templates();
-    let signature = s.compose.as_ref().and_then(|c| s.account(&c.account)).map(|a| a.config.signature.clone()).unwrap_or_default();
+    let signatures = s.signatures();
+    let quote_words = s.quote_words.clone();
     let cloud = s.compose.as_ref().is_some_and(|c| !s.cloud_accounts(&c.account).is_empty());
     // Out of the session while its form is drawn, so that the original under a reply can be
     // drawn from the session as the reading pane draws a message; put back after, on every way
@@ -330,7 +331,8 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
             // Pop in and Discard) small at their right; where windows can't open (the browser),
             // messages stay in the reading pane.
             let input = rich_edit::RibbonInput {
-                signature: &signature,
+                signatures: &signatures,
+                quote_words: &quote_words,
                 clock: &clock,
                 can_delay,
                 can_vote,

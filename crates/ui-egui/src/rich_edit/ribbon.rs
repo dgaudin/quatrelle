@@ -34,8 +34,10 @@ impl ComposeTab {
 
 /// What the ribbon needs to know of the message's account and window.
 pub(crate) struct RibbonInput<'a> {
-    /// The sending account's signature (Insert signature is offered when there is one).
-    pub signature: &'a str,
+    /// The named signatures; the words over an original quoted, which the message's own signature
+    /// stands above.
+    pub signatures: &'a [quatrelle_engine::NamedSignature],
+    pub quote_words: &'a quatrelle_engine::mime::QuoteWords,
     pub clock: &'a Clock,
     /// Delay Delivery (a server account), Voting Buttons (Exchange).
     pub can_delay: bool,
@@ -429,19 +431,11 @@ fn include(ui: &mut Ui, t: Tokens, ed: &mut Editor, c: &mut Compose, sel: &Range
         apply(ed, c, Op::Insert(e.clone()));
         acts.push(Action::Run("emoji.used", json!({ "emoji": e })));
     }
-    // The account's signature at the cursor, or making and changing it, from the message
-    // (Outlook's Signature menu).
+    // The named signatures: another in place of the message's, none, or the list to edit.
     let r = widgets::big_button(ui, Icon::Signature, "Signature", &t, !c.sending);
-    egui::Popup::menu(&r).show(|ui| {
-        if ui.add_enabled(!input.signature.trim().is_empty(), egui::Button::new(tl!("Insert signature"))).clicked() {
-            acts.push(Action::InsertSignature);
-            ui.close();
-        }
-        if ui.button(tl!("Signatures…")).clicked() {
-            acts.push(Action::EditSignature { account: c.account.clone(), insert: true });
-            ui.close();
-        }
-    });
+    egui::Popup::menu(&r)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| super::signature::menu(ui, c, input.signatures, input.quote_words, acts));
     // My templates (upstream issue #327): one put in at the cursor, a new one (from the
     // selection), the templates to edit; beside Signature, as the other pieces put in.
     let r = widgets::big_button(ui, Icon::Template, "My templates", &t, !c.sending);

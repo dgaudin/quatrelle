@@ -713,7 +713,6 @@ impl MailApp {
                 self.ui.dialog = Some(Dialog::Templates(Box::new(dialogs::TemplatesForm::new(&self.session, new, text.map(|t| *t)))));
             }
             Action::SaveTemplate { params, then } => self.save_template(&params, then),
-            Action::InsertSignature => self.run("compose.insertSignature", json!({"at": self.picture_at()})),
             Action::ChooseSignature(name) => self.choose_signature(name.as_deref()),
             Action::SaveSignatures { insert } => self.save_signatures(insert),
             Action::SignaturePicture => {

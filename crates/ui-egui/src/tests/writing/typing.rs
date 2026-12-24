@@ -9,6 +9,7 @@ use super::*;
 
 mod find;
 mod mentions;
+mod signatures;
 mod spelling;
 mod templates;
 mod text_menu;

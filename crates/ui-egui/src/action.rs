@@ -207,8 +207,6 @@ pub enum Action {
     /// The named signature in the message being written (`None`: none), in place of its own or
     /// at the cursor.
     ChooseSignature(Option<String>),
-    /// The account's signature at the cursor of the message being written.
-    InsertSignature,
     /// Keep what the signatures' dialog holds; then (`insert`) the one it shows goes into the
     /// message. Refused, the dialog stays on what was written, saying why.
     SaveSignatures {
