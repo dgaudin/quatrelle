@@ -72,6 +72,30 @@ fn a_restart_neither_loses_nor_doubles() {
     }
 }
 
+/// Written offline, and Quatrelle closed for two days: the next start says that it didn't go and since when,
+/// and leaves it to its writer. Said once.
+#[test]
+fn what_waited_for_days_is_said_and_left() {
+    let mut w = Whole::begun("days", true);
+    w.open("s0");
+    w.offline(true);
+    let made = w.ms();
+    w.say("s0", "See you tomorrow");
+    w.settle();
+    w.clock.advance(Duration::from_secs(2 * 86_400));
+    let said = |w: &Whole| w.s.notices.iter().filter(|n| n.text == "A message to Space s0 wasn't sent").count();
+    for told in [1, 0] {
+        w = w.restarted();
+        w.during(300);
+        assert_eq!((w.posted_by("ana").len(), w.s.webex_unsent(), said(&w)), (0, 1, told), "{:?}", w.s.notices);
+    }
+    w.open("s0");
+    assert_eq!(w.on_screen().1, [("See you tomorrow".to_string(), not_sent(Unsent::Old { made }))]);
+    w.run("webex.retry", json!({"local": w.s.webex_chats.outgoing[0].local}));
+    w.during(60);
+    assert_eq!((w.posted_by("ana"), w.s.webex_unsent()), (vec!["See you tomorrow".to_string()], 0));
+}
+
 /// The first message of a conversation, its answer lost as Quatrelle ends. There: found, and its conversation
 /// listed. Not there: shown over the list as not confirmed, for whom it is, and sent once more on the user's
 /// word alone.

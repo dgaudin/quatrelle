@@ -1612,6 +1612,8 @@ month	May	mei
 	This message is too long for Webex	Dit bericht is te lang voor Webex
 	Webex refused it	Webex heeft het geweigerd
 	Not confirmed: it may be in Webex	Niet bevestigd: misschien staat het in Webex
+	Written on {date} and not gone yet: send it again?	Geschreven op {date} en nog niet weg: opnieuw verzenden?
+	Asked for on {date} and not done yet: ask again?	Gevraagd op {date} en nog niet gedaan: opnieuw vragen?
 	Webex takes at most ten edits of a message	Webex staat hooguit tien wijzigingen van een bericht toe
 	Webex didn't create the conversation	Webex heeft het gesprek niet gemaakt
 	Your organization's antivirus is checking this file: try again in a moment	De antivirus van uw organisatie controleert dit bestand: probeer het zo opnieuw

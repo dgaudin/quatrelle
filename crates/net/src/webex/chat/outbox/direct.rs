@@ -6,7 +6,7 @@
 //! It has no space yet, so one whose answer was lost is looked for among the conversations of two that
 //! were active since. Found, with the right person, it went. Not found, it is never sent again unasked: it
 //! would make itself twice. The window is told so; and if Quatrelle ended meanwhile, when no window waits
-//! for it any more, it stays in the outbox, not confirmed.
+//! for it any more, it stays in the outbox, not confirmed. So does one the copy says never went.
 
 use std::collections::VecDeque;
 
@@ -110,6 +110,7 @@ pub(super) fn put_off(w: &mut Worker, seq: u64, e: &ApiError) {
 
 /// `r`, which may have gone, is looked for.
 pub(super) fn look(w: &mut Worker, r: &OutRecord) -> Turn {
+    let r = &OutRecord { since: first_sent(w, r), ..r.clone() };
     let mut seek = w.outbox.seeking.remove(&r.seq).unwrap_or_default();
     let Some(to) = &r.to else { return Turn::Idle(None) };
     let from = r.since.saturating_sub(MARGIN);

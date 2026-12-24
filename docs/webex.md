@@ -308,7 +308,10 @@ Nothing is lost, and nothing goes twice, without a word:
 - What isn't sent stays under its conversation, with why. Over the list, Quatrelle names the
   conversations where that is so, and shows what no conversation leads to: the first message of one that
   was never made, or what you wrote in one you are no longer in. Each can be copied whole.
-- A file that waited as Quatrelle closed is sent only once you say **Retry**.
+- What waited as Quatrelle closed goes when it starts again, once it was looked for in the space. Written
+  a day ago or more (a message, an edit, a deletion, the first message of a conversation), it doesn't: it
+  says since when it waits, and you choose. Nor does a file, whatever its age, nor a message where so much
+  was written since that Quatrelle can't tell whether it is there.
 - A message Quatrelle couldn't take (its disk is full, too many wait already) is held in memory alone.
   Switching the messaging off says how many there are, apart from those its copy keeps: they are lost. If
   Webex no longer allows the messaging when you sign in again, a notice says how many would be lost on
@@ -347,6 +350,13 @@ aimed at a conversation whose members aren't known yet: open it once first.
 | The client secret and the sign-in | Your system's keychain, never in a file |
 | A file you open | A folder of files handed to other applications, readable by you alone, cleared as Quatrelle closes (one opened a moment before stays until the next time). It isn't write-protected, as Talk's aren't and Teams' are: what you change in it goes with it, so save the file elsewhere to keep it. |
 | Logs | Counts, statuses and durations. Never a name, an address, a title or a text. |
+
+**A copy put back from a backup, or taken to another computer**, holds what waited to be sent when it was
+made, which may have gone since. Quatrelle doesn't trust it alone: what was written less than a day before
+is looked for in its space first, and goes only if it isn't found there; anything older asks you (section
+8). A message that went, and that you deleted in Webex since, isn't found and goes again. The copy isn't
+sealed either: a program that can write in your files could add a message to it, which would go in your
+name.
 
 **What goes out**: requests to `webexapis.com`, and, for a file you fetch, to the address Webex sends
 Quatrelle to, without your sign-in when it isn't Webex's API. Nothing goes anywhere else: not to

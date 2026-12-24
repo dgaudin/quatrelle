@@ -10,6 +10,8 @@
 //! * Webex has nothing to tell a message sent twice. So one is written down as going, with what the copy
 //!   had of its writer's then, before it is posted; and one whose answer was lost, or that was going when
 //!   Quatrelle ended, is looked for before anything else is done of it ([`checking`]).
+//! * The copy may come from a backup, or from another computer: what waited in it may have gone since. So
+//!   what is read back is looked for too before it goes, and what is a day old doesn't go by itself.
 //! * A change or a deletion does no harm twice: it is asked again ([`changes`]).
 //! * The first message of a new conversation has no space to be looked for in: [`direct`].
 //! * All of it is one person's, and goes with nobody else's sign-in: the copy it is kept in is theirs, each
@@ -45,6 +47,8 @@ const TRIES: u32 = 3;
 const NOT_TAKEN: [u16; 2] = [400, 415];
 /// The most messages remembered as not being the one looked for: more than a look reads.
 pub(super) const KNOWN: usize = 200;
+/// How long what waits goes by itself when Quatrelle starts again, in milliseconds: older, it asks first.
+const FRESH_MS: i64 = 24 * 3_600 * 1_000;
 /// The most of what wasn't taken that is told, the last ones.
 const TURNED_AWAY: usize = 100;
 
@@ -57,6 +61,8 @@ pub(super) struct Outbox {
     loaded: bool,
     /// What wasn't taken: it has no place.
     turned_away: Vec<OutRecord>,
+    /// The messages read back from the disk and not sent since: they are looked for first.
+    read_back: HashSet<u64>,
     /// What holds one back, by its place.
     holds: HashMap<u64, Hold>,
     /// The one going up with its file.
@@ -164,20 +170,52 @@ impl OutRecord {
 
 /// The worker starts, or starts again: what waits is told, and what was going as it ended is looked for.
 pub(super) fn begin(w: &mut Worker) {
-    if !w.outbox.loaded {
-        w.outbox.loaded = true;
+    let loading = !std::mem::replace(&mut w.outbox.loaded, true);
+    if loading {
         (w.outbox.records, w.outbox.next) = w.copy.outbox(&w.me.id);
-        // A file is sent because its writer chose it; read back from the disk, a path says nothing of who
-        // wrote it there. They say it again.
-        let waiting = |r: &&OutRecord| r.file.is_some() && r.state == OutState::Waiting;
-        let files: Vec<u64> = w.outbox.records.iter().filter(waiting).map(|r| r.seq).collect();
-        for seq in files {
-            not_sent(w, seq, Unsent::Interrupted, None);
-        }
     }
     w.outbox.holds.clear();
-    // Though there is nothing: what the copy has still to send is counted from here.
+    // Though there is nothing: what the copy has still to send is counted from here. As it was left at
+    // first, so that what becomes of it is news.
     told(w);
+    if loading {
+        read_back(w);
+    }
+}
+
+/// What the copy had going: what goes by itself still, once looked for, and what its writer is asked about.
+fn read_back(w: &mut Worker) {
+    let all = w.outbox.records.clone();
+    for r in all {
+        let (send, waiting, old) = (r.what == OutKind::Send, r.state == OutState::Waiting, !fresh(w, &r));
+        if send {
+            w.outbox.read_back.insert(r.seq);
+            // One that never went, as this copy says, is none of those the copy has.
+            let known = if r.since == 0 { theirs(w, &r) } else { r.known.clone() };
+            if let Some(r) = w.outbox.records.iter_mut().find(|o| o.seq == r.seq) {
+                (r.known, r.again) = (known, r.again && !old);
+            }
+        }
+        if waiting && r.file.is_some() {
+            // A file is sent because its writer chose it; read back from the disk, a path says nothing of
+            // who wrote it there. They say it again.
+            not_sent(w, r.seq, Unsent::Interrupted, None);
+        } else if old && r.going() && (!send || waiting && r.tries == 0) {
+            not_sent(w, r.seq, Unsent::Old { made: r.made }, None);
+        }
+    }
+}
+
+/// Whether `r` was written less than a day ago, and not at a time that hasn't come.
+fn fresh(w: &Worker, r: &OutRecord) -> bool {
+    let age = w.unix().saturating_mul(1_000).saturating_sub(r.made);
+    (-checking::MARGIN..FRESH_MS).contains(&age)
+}
+
+/// When `r` was first sent, by Webex's time; one that never was, as the copy says: when it was written, as
+/// it may have gone from another copy since.
+fn first_sent(w: &Worker, r: &OutRecord) -> i64 {
+    if r.since > 0 { r.since } else { w.webex_ms(r.made) }
 }
 
 /// A send, a change, a deletion, a new conversation; one sent again, or taken out.
@@ -331,11 +369,12 @@ fn retry(w: &mut Worker, local: &str) {
     }
     w.outbox.holds.remove(&seq);
     w.outbox.seeking.remove(&seq);
+    let read_back = w.outbox.read_back.contains(&seq);
     change(w, seq, |r| {
         if let Some(Ok(now)) = r.file.as_ref().map(seen) {
             r.file = Some(now);
         }
-        let look = r.what == OutKind::Send && r.tries > 0;
+        let look = r.what == OutKind::Send && (r.tries > 0 || read_back);
         (r.state, r.again) = if look { (OutState::Sending, true) } else { (OutState::Waiting, false) };
         if !look {
             r.tries = 0;
@@ -382,6 +421,7 @@ fn remove(w: &mut Worker, seq: u64) {
     o.holds.remove(&seq);
     o.seeking.remove(&seq);
     o.awaited.remove(&seq);
+    o.read_back.remove(&seq);
     match w.copy.remove_out(seq) {
         Ok(()) => w.wrote(true),
         Err(e) => log::error!("webex: what went couldn't be taken out of the copy: {}", short(&e)),
@@ -465,9 +505,10 @@ pub(super) fn turn(w: &mut Worker) -> Turn {
 /// One thing done of the one at `seq`: a request at most, but for a look, which reads two pages.
 fn step(w: &mut Worker, seq: u64) -> Turn {
     let Some(r) = at(w, seq).cloned() else { return Turn::Idle(None) };
+    let looked_for = r.may_be_there() || w.outbox.read_back.contains(&seq);
     match &r.what {
-        OutKind::Send if r.may_be_there() && r.to.is_some() => direct::look(w, &r),
-        OutKind::Send if r.may_be_there() => checking::look(w, &r),
+        OutKind::Send if looked_for && r.to.is_some() => direct::look(w, &r),
+        OutKind::Send if looked_for => checking::look(w, &r),
         OutKind::Send => post(w, r),
         _ => changes::make(w, &r),
     }
@@ -620,7 +661,9 @@ pub(super) fn sent(w: &mut Worker, out: &OutRecord, m: ChatMessage) {
     // In the copy first: ended between the two, it is looked for, and found.
     sync::mine(w, &chat, m);
     // None of the others that may have gone there is this one.
-    let others: Vec<u64> = w.outbox.records.iter().filter(|r| r.seq != out.seq && r.chat == chat && r.since > 0).map(|r| r.seq).collect();
+    let o = &w.outbox;
+    let sought = |r: &&OutRecord| r.seq != out.seq && r.chat == chat && (r.since > 0 || o.read_back.contains(&r.seq));
+    let others: Vec<u64> = o.records.iter().filter(sought).map(|r| r.seq).collect();
     for seq in others {
         change(w, seq, |r| {
             r.known.push(id.clone());

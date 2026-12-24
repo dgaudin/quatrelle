@@ -1612,6 +1612,8 @@ month	May	5月
 	This message is too long for Webex	このメッセージは Webex には長すぎます
 	Webex refused it	Webex に拒否されました
 	Not confirmed: it may be in Webex	未確認: Webex に届いている可能性があります
+	Written on {date} and not gone yet: send it again?	{date} に作成され、まだ送信されていません: もう一度送信しますか?
+	Asked for on {date} and not done yet: ask again?	{date} に依頼され、まだ実行されていません: もう一度依頼しますか?
 	Webex takes at most ten edits of a message	Webex で 1 件のメッセージを編集できるのは 10 回までです
 	Webex didn't create the conversation	Webex で会話を作成できませんでした
 	Your organization's antivirus is checking this file: try again in a moment	組織のウイルス対策ソフトがこのファイルを検査しています: 少し待ってからもう一度お試しください

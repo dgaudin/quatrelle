@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! A message that may have gone: its answer was lost, or Quatrelle ended before it came. Its space is read
-//! again, two pages of it at most, for it.
+//! A message that may have gone: its answer was lost, or Quatrelle ended before it came; or the copy it was
+//! read back from says that it waits, and may be older than what became of it. Its space is read again, two
+//! pages of it at most, for it.
 //!
 //! * Found: a message of the user's that isn't one of those known before, nor another one sent since;
 //!   created once this one was sent, by Webex's clock; an answer to the same message, with as many files
@@ -9,7 +10,8 @@
 //! * Not there, in a time read whole, Webex's own: a listing may be behind what was just done ([`LAG_MS`]),
 //!   so it is looked for once more after that long. Then its writer decides; it is sent again by itself,
 //!   [`TRIES`] times in all, only once a real Webex showed that this proves it isn't there
-//!   ([`ABSENCE_IS_PROOF`](quatrelle_model::pim::webex::assumed::ABSENCE_IS_PROOF)).
+//!   ([`ABSENCE_IS_PROOF`](quatrelle_model::pim::webex::assumed::ABSENCE_IS_PROOF)). One that never went,
+//!   as the copy says as well, goes.
 //! * Anything else is a doubt, and its writer decides whatever is proven: more came since than was read; a
 //!   message that is nearly this one (other words, or created just before by a clock that may differ); a
 //!   file.
@@ -41,6 +43,7 @@ pub(super) enum Look {
 
 /// The message `r`, which may have gone, is looked for.
 pub(super) fn look(w: &mut Worker, r: &OutRecord) -> Turn {
+    let r = &OutRecord { since: first_sent(w, r), ..r.clone() };
     let page = match sync::fresh_page(w, &r.chat, PAGES) {
         Ok(page) => page,
         Err(e) => {
@@ -61,13 +64,17 @@ pub(super) fn look(w: &mut Worker, r: &OutRecord) -> Turn {
     match judged(r, &w.me.id, &there) {
         Look::Found(m) => sent(w, r, *m),
         _ if r.again => afresh(w, r.seq),
+        Look::Absent if whole && r.tries == 0 => {
+            w.outbox.read_back.remove(&r.seq);
+        }
         // Else its times are of no use: it was sent at a time that hasn't come, by a clock that moved since,
         // or the copy lies. What is there may seem to be from before it.
         Look::Absent if whole && since >= 0 => match LAG_MS.saturating_sub(since) {
             left @ 1.. => hold(w, r.seq, Duration::from_millis(u64::try_from(left).unwrap_or(0))),
-            _ if !w.d.absence_proves || r.file.is_some() || r.tries >= TRIES => not_sent(w, r.seq, Unsent::Unconfirmed, None),
+            _ if !w.d.absence_proves || r.file.is_some() || r.tries >= TRIES || !fresh(w, r) => not_sent(w, r.seq, Unsent::Unconfirmed, None),
             _ => {
                 log::info!("webex: a message to {} didn't go: it is sent again", hashed(&r.chat));
+                w.outbox.read_back.remove(&r.seq);
                 change(w, r.seq, |r| r.state = OutState::Waiting);
                 told(w);
             }
@@ -85,6 +92,8 @@ fn failed(w: &mut Worker, r: &OutRecord, e: &ApiError) {
     let fails = w.outbox.holds.get(&r.seq).map_or(0, |h| h.fails).saturating_add(1);
     if r.again {
         afresh(w, r.seq);
+    } else if *e == ApiError::Gone && r.tries == 0 {
+        not_sent(w, r.seq, Unsent::Left, Some(404));
     } else if matches!(e, ApiError::Forbidden | ApiError::Gone) || fails >= FAILS {
         not_sent(w, r.seq, Unsent::Unconfirmed, None);
     } else {
@@ -96,6 +105,7 @@ fn failed(w: &mut Worker, r: &OutRecord, e: &ApiError) {
 
 /// Its writer said to send it whatever became of it: as one never sent.
 pub(super) fn afresh(w: &mut Worker, seq: u64) {
+    w.outbox.read_back.remove(&seq);
     change(w, seq, |r| {
         (r.tries, r.again, r.state) = (1, false, OutState::Waiting);
         r.unsent_once();

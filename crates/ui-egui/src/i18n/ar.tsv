@@ -1612,6 +1612,8 @@ month	May	مايو
 	This message is too long for Webex	هذه الرسالة طويلة جدًا على Webex
 	Webex refused it	رفضه Webex
 	Not confirmed: it may be in Webex	غير مؤكَّد: ربما وصل إلى Webex
+	Written on {date} and not gone yet: send it again?	كُتبت في {date} ولم تُرسل بعد: هل تعيد إرسالها؟
+	Asked for on {date} and not done yet: ask again?	طُلب ذلك في {date} ولم يُنفَّذ بعد: هل تعيد الطلب؟
 	Webex takes at most ten edits of a message	يقبل Webex عشرة تعديلات على الرسالة كحد أقصى
 	Webex didn't create the conversation	لم يُنشئ Webex المحادثة
 	Your organization's antivirus is checking this file: try again in a moment	يفحص برنامج مكافحة الفيروسات في مؤسستك هذا الملف: أعد المحاولة بعد لحظات

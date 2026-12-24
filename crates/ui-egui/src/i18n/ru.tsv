@@ -1614,6 +1614,8 @@ month	May	Май
 	This message is too long for Webex	Это сообщение слишком длинное для Webex
 	Webex refused it	Webex отклонил запрос
 	Not confirmed: it may be in Webex	Не подтверждено: возможно, оно уже в Webex
+	Written on {date} and not gone yet: send it again?	Написано {date} и ещё не отправлено: отправить снова?
+	Asked for on {date} and not done yet: ask again?	Запрошено {date} и ещё не сделано: запросить снова?
 	Webex takes at most ten edits of a message	Webex принимает не более десяти изменений одного сообщения
 	Webex didn't create the conversation	Webex не создал беседу
 	Your organization's antivirus is checking this file: try again in a moment	Антивирус вашей организации проверяет этот файл: повторите попытку чуть позже

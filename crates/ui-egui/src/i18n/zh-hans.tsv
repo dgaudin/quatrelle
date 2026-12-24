@@ -1612,6 +1612,8 @@ month	May	5月
 	This message is too long for Webex	此消息对 Webex 来说太长
 	Webex refused it	Webex 拒绝了请求
 	Not confirmed: it may be in Webex	未确认：它可能已在 Webex 中
+	Written on {date} and not gone yet: send it again?	撰写于 {date}，尚未发出：要重新发送吗？
+	Asked for on {date} and not done yet: ask again?	请求于 {date}，尚未完成：要重新请求吗？
 	Webex takes at most ten edits of a message	Webex 最多接受对一条消息进行十次编辑
 	Webex didn't create the conversation	Webex 未创建对话
 	Your organization's antivirus is checking this file: try again in a moment	您组织的防病毒软件正在检查此文件：请稍后重试

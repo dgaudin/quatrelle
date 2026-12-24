@@ -1614,6 +1614,8 @@ month	May	5월
 	This message is too long for Webex	이 메시지는 Webex에 보내기에 너무 깁니다
 	Webex refused it	Webex가 거부했습니다
 	Not confirmed: it may be in Webex	확인되지 않음: Webex에 있을 수 있습니다
+	Written on {date} and not gone yet: send it again?	{date}에 작성했지만 아직 보내지 않음: 다시 보낼까요?
+	Asked for on {date} and not done yet: ask again?	{date}에 요청했지만 아직 실행되지 않음: 다시 요청할까요?
 	Webex takes at most ten edits of a message	Webex는 메시지 하나에 편집을 최대 10번까지 받습니다
 	Webex didn't create the conversation	Webex에서 대화를 만들지 못했습니다
 	Your organization's antivirus is checking this file: try again in a moment	조직의 백신이 이 파일을 검사하고 있습니다: 잠시 후 다시 시도하세요

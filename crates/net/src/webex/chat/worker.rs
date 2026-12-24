@@ -342,6 +342,12 @@ impl Worker {
         self.unix().saturating_add(self.ahead.unwrap_or(0)).saturating_mul(1_000)
     }
 
+    /// Webex's time at `ms`, a time of this computer's (both in milliseconds since 1970), by how far apart
+    /// they are now.
+    pub(super) fn webex_ms(&self, ms: i64) -> i64 {
+        ms.saturating_add(self.ahead.unwrap_or(0).saturating_mul(1_000))
+    }
+
     /// Whether Webex ever said its time: else [`Worker::server_ms`] may be far from it.
     pub(super) fn timed(&self) -> bool {
         self.ahead.is_some()

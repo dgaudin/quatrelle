@@ -1614,6 +1614,8 @@ month	May	mayo
 	This message is too long for Webex	Este mensaje es demasiado largo para Webex
 	Webex refused it	Webex lo rechazó
 	Not confirmed: it may be in Webex	Sin confirmar: puede que esté en Webex
+	Written on {date} and not gone yet: send it again?	Escrito el {date} y aún sin enviar: ¿enviarlo de nuevo?
+	Asked for on {date} and not done yet: ask again?	Solicitado el {date} y aún sin hacer: ¿solicitarlo de nuevo?
 	Webex takes at most ten edits of a message	Webex admite como máximo diez modificaciones de un mensaje
 	Webex didn't create the conversation	Webex no creó la conversación
 	Your organization's antivirus is checking this file: try again in a moment	El antivirus de su organización está analizando este archivo: inténtelo de nuevo en un momento

@@ -177,6 +177,9 @@ pub enum Unsent {
     NotKept,
     /// Quatrelle closed before it went, with its file: its writer says it again.
     Interrupted,
+    /// It was written at this time (milliseconds since 1970), a day or more before Quatrelle started and
+    /// found it waiting still: its writer says whether it goes.
+    Old { made: i64 },
 }
 
 /// A new message to announce, as the worker (which holds every chat's members) tells of it; the

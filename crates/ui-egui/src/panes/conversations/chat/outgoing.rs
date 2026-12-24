@@ -18,6 +18,8 @@
 //! messages, a refusal kept for the chat) still counts in the chat's share: it is drawn here,
 //! after the messages, so it can be seen and let go. A reaction going out shows on its chip only.
 //!
+//! What waited for a day or more as Quatrelle started says when it was written, and asks.
+//!
 //! One that Webex may have, its answer lost, isn't said to be "Not sent": only that it isn't confirmed,
 //! and the user decides, Retry or Delete.
 //!
@@ -26,7 +28,10 @@
 //! names (the user's files', as the worker keeps them) are drawn on one line, without bidi
 //! characters, at most [`PARTS_MAX`] of them.
 
+use std::borrow::Cow;
+
 use egui::{Align, Layout, RichText, Sense, Ui, vec2};
+use quatrelle_engine::model::dates::{self, Clock};
 use quatrelle_engine::model::pim::teams::{MessageKind, OutKind, OutPart, OutState, Outgoing, PARTS_MAX, Unsent, is_bidi, one_line};
 use serde_json::json;
 
@@ -50,7 +55,7 @@ pub(super) fn outgoing(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
             if let Some(root) = o.thread.as_deref().and_then(|t| t.parse().ok()).filter(|_| p.view.thread.is_none()) {
                 ui.add(egui::Label::new(RichText::new(within(p.s, chat, root)).size(11.5).color(t.dim)).wrap());
             }
-            state(ui, t, &p.view, o, acts);
+            state(p, ui, o, acts);
             edit_waiting(p, c, ui, o);
         });
     }
@@ -118,9 +123,14 @@ fn parts(ui: &mut Ui, t: &Tokens, parts: &[OutPart], width: f32) {
     }
 }
 
+/// The day of a time in milliseconds since 1970, in the interface's words.
+fn day(clock: &Clock, ms: i64) -> String {
+    crate::i18n::date(&dates::day_label(clock.local_day(ms.div_euclid(1_000))))
+}
+
 /// Why a message wasn't sent, in the window's words.
-fn why(service: Service, reason: Unsent) -> &'static str {
-    match reason {
+fn why(service: Service, clock: &Clock, reason: Unsent) -> Cow<'static, str> {
+    let said = match reason {
         Unsent::Refused => match service {
             Service::Teams => tl!("Teams refused this message"),
             Service::Talk => tl!("The server refused this message"),
@@ -146,12 +156,14 @@ fn why(service: Service, reason: Unsent) -> &'static str {
         Unsent::ThreadGone => tl!("This thread is no longer there"),
         Unsent::NotKept => tl!("It couldn't be kept on this computer"),
         Unsent::Interrupted => tl!("Quatrelle closed before it went"),
-    }
+        Unsent::Old { made } => return tf!("Written on {date} and not gone yet: send it again?", date = day(clock, made)).into(),
+    };
+    said.into()
 }
 
 /// Where something going out stands, in one sentence, for where it is drawn apart from its conversation;
 /// and whether it wasn't made, or may not have been.
-pub(crate) fn where_it_stands(service: Service, o: &Outgoing) -> (String, bool) {
+pub(crate) fn where_it_stands(service: Service, clock: &Clock, o: &Outgoing) -> (String, bool) {
     let going = match o.what {
         OutKind::Edit { .. } => tl!("Editing…"),
         OutKind::Delete { .. } => tl!("Deleting…"),
@@ -159,27 +171,29 @@ pub(crate) fn where_it_stands(service: Service, o: &Outgoing) -> (String, bool) 
     };
     let OutState::NotSent { reason, code } = &o.state else { return (going.to_string(), false) };
     let why = match o.what {
-        OutKind::Send => why(service, *reason),
-        _ => change_why(service, *reason),
+        OutKind::Send => why(service, clock, *reason),
+        _ => change_why(service, clock, *reason),
     };
     let why = match code.as_deref().map(one_line).filter(|c| !c.is_empty()) {
         Some(code) => format!("{why} ({code})"),
-        None => why.to_string(),
+        None => why.into_owned(),
     };
     (why, true)
 }
 
 /// Why an edit or a deletion wasn't made: as a message's, but of a change.
-fn change_why(service: Service, reason: Unsent) -> &'static str {
-    match reason {
+fn change_why(service: Service, clock: &Clock, reason: Unsent) -> Cow<'static, str> {
+    let said = match reason {
         Unsent::Refused => match service {
             Service::Teams => tl!("Teams refused this change"),
             Service::Talk => tl!("Talk refused this change"),
             Service::Webex => tl!("Webex refused it"),
         },
         Unsent::Unconfirmed => tl!("Quatrelle couldn't confirm the change was made"),
-        other => why(service, other),
-    }
+        Unsent::Old { made } => return tf!("Asked for on {date} and not done yet: ask again?", date = day(clock, made)).into(),
+        other => return why(service, clock, other),
+    };
+    said.into()
 }
 
 /// How Retry and Delete (or Cancel) name it: by its number, or by its local id for one the outbox
@@ -203,11 +217,12 @@ fn uploading(parts: &[OutPart]) -> String {
 
 /// Under the message: "Sending…", and Delete while the outbox holds it waiting its turn;
 /// "Uploading… 42 %" and Cancel while its files go up; or "Not sent", why, and Retry and Delete.
-fn state(ui: &mut Ui, t: &Tokens, view: &ChatView, o: &Outgoing, acts: &mut Vec<Action>) {
+fn state(p: &Pane, ui: &mut Ui, o: &Outgoing, acts: &mut Vec<Action>) {
+    let (t, view) = (&p.t, &p.view);
     match &o.state {
         OutState::NotSent { reason, code } => {
             let headline = if view.service == Service::Webex && *reason == Unsent::Unconfirmed { "" } else { tl!("Not sent") };
-            not_made(ui, t, view, o, (headline, why(view.service, *reason), code.as_deref()), tl!("Delete"), acts)
+            not_made(ui, t, view, o, (headline, &why(view.service, &p.s.clock, *reason), code.as_deref()), tl!("Delete"), acts)
         }
         OutState::Uploading => going(ui, t, view, o, &uploading(&o.parts), tl!("Cancel"), acts),
         OutState::Waiting | OutState::Sending => going(ui, t, view, o, tl!("Sending…"), tl!("Delete"), acts),
@@ -223,7 +238,7 @@ pub(super) fn change_state(p: &Pane, ui: &mut Ui, o: &Outgoing, acts: &mut Vec<A
         return;
     };
     let headline = if edit { tl!("Not edited") } else { tl!("Not deleted") };
-    not_made(ui, &p.t, &p.view, o, (headline, change_why(p.view.service, *reason), code.as_deref()), tl!("Cancel"), acts);
+    not_made(ui, &p.t, &p.view, o, (headline, &change_why(p.view.service, &p.s.clock, *reason), code.as_deref()), tl!("Cancel"), acts);
 }
 
 /// `said` ("Sending…"), and `let_go` (Delete, Cancel) while the outbox holds it waiting its turn

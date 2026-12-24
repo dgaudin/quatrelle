@@ -1058,6 +1058,12 @@ asked for, within 60 requests in any minute, and 21 of those nobody asked for.
   Webex showed that such an absence proves that it isn't there (`assumed::ABSENCE_IS_PROOF`, `false` until
   then), it is sent again by itself, three times in all, but for a file, or for any doubt (Webex never
   saying its time is one). The same is done of what was going as Quatrelle ended.
+- **What is read back waiting** (`outbox.rs`, `read_back`) may be older than what became of it: the copy
+  may come from a backup or from another computer. Written a day ago or more, a message, an edit, a
+  deletion or a first message is "not sent", with its date, and its writer decides; so is a file, whatever
+  its age. A message written since is looked for as above, from when it was written, before it goes: it goes
+  once it isn't found, as the copy too says it never went; in doubt, it is "not confirmed". A first message
+  isn't sent by itself either; an edit or a deletion is asked for.
 - **Edits and deletions** (`outbox/changes.rs`) do no harm twice: they are asked again, three times when
   Webex fails on them; the old words stay until Webex has the new ones.
 - **A new conversation** (`outbox/direct.rs`) goes now or the window is told that it didn't. Its answer

@@ -11,7 +11,7 @@
 use std::path::Path;
 
 use quatrelle_mime::rich::webex::webex_write;
-use quatrelle_model::pim::teams::{LOCAL_MAX, MAX_MENTIONS, OUTBOX_MAX, OutKind, OutState, one_line};
+use quatrelle_model::pim::teams::{LOCAL_MAX, MAX_MENTIONS, OUTBOX_MAX, OutKind, OutState, Unsent, one_line};
 use quatrelle_model::pim::webex::{DirectTo, NewText, webex_address_ok, webex_id_ok};
 use quatrelle_store::{Result, StoreError};
 
@@ -76,15 +76,18 @@ fn sound(r: &OutRecord, me: &str) -> bool {
         OutKind::React { .. } | OutKind::Undelete { .. } => false,
     };
     let file = r.file.as_ref().is_none_or(|f| f.path.len() <= MAX_PATH && time(f.modified));
-    let code = match &r.state {
-        OutState::NotSent { code: Some(code), .. } => code.len() <= MAX_CODE && one_line(code) == *code,
+    let state = match &r.state {
+        OutState::NotSent { reason, code } => {
+            let dated = !matches!(reason, Unsent::Old { made } if !time(*made));
+            dated && code.as_ref().is_none_or(|code| code.len() <= MAX_CODE && one_line(code) == *code)
+        }
         _ => true,
     };
     r.by == me
         && place
         && what
         && file
-        && code
+        && state
         && local_ok(&r.local)
         && r.reply_to.as_deref().is_none_or(webex_id_ok)
         && [r.made, r.since, r.posted].into_iter().all(time)

@@ -46,7 +46,7 @@ pub(super) fn unsent(s: &Session, ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action
         return;
     }
     for o in w.adrift.iter().take(SHOWN) {
-        one(ui, t, o, w.first(&o.local), acts);
+        one(s, ui, t, o, w.first(&o.local), acts);
         ui.add_space(4.0);
     }
     more(ui, t, w.adrift.len());
@@ -72,7 +72,7 @@ fn more(ui: &mut Ui, t: &Tokens, n: usize) {
 }
 
 /// One that no row leads to. `first`: it is a conversation's first message, and for whom.
-fn one(ui: &mut Ui, t: &Tokens, o: &Outgoing, first: Option<&First>, acts: &mut Vec<Action>) {
+fn one(s: &Session, ui: &mut Ui, t: &Tokens, o: &Outgoing, first: Option<&First>, acts: &mut Vec<Action>) {
     egui::Frame::new().fill(t.accent_soft).corner_radius(6).inner_margin(egui::Margin::symmetric(8, 6)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         let head = match first {
@@ -86,7 +86,7 @@ fn one(ui: &mut Ui, t: &Tokens, o: &Outgoing, first: Option<&First>, acts: &mut 
         if !words.is_empty() {
             ui.add(Label::new(RichText::new(widgets::shorten(&one_line(&words), WORDS)).color(t.dim).size(12.5)).wrap());
         }
-        let (stands, wrong) = conversations::where_it_stands(Service::Webex, o);
+        let (stands, wrong) = conversations::where_it_stands(Service::Webex, &s.clock, o);
         ui.add(Label::new(RichText::new(stands).color(if wrong { t.danger } else { t.dim }).size(12.5)).wrap());
         ui.horizontal_wrapped(|ui| {
             let which = || json!({"local": o.local});

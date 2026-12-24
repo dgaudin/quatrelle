@@ -24,6 +24,113 @@ fn what_waits_goes_after_a_restart() {
     assert_eq!((h.posted("s0"), keys(&h), stand(&h.told())), (vec!["one".to_string(), "two".to_string()], vec![], vec![]));
 }
 
+const DAY: u64 = 86_400;
+
+fn old(local: &str, made: i64) -> (String, OutState) {
+    not_sent(local, Unsent::Old { made }, None)
+}
+
+/// What waited a day or more doesn't go by itself as Quatrelle starts: a message, an edit, a deletion, the
+/// first message of a conversation; it is said since when, and each goes once its writer says so.
+#[test]
+fn what_waited_a_day_asks_first() {
+    for (age, asks) in [(DAY - 60, false), (DAY + 1, true), (30 * DAY, true)] {
+        let mut h = ready();
+        h.w.hear(Msg::Offline(true));
+        let made = h.ms();
+        h.send("s0", "webex-1", "one");
+        h.job(Job::Edit { chat: space_id("s1"), local: "webex-2".into(), message: message_id("s1-2"), created: 1, text: text("Thanks") });
+        h.job(Job::Delete { chat: space_id("s2"), local: "webex-3".into(), message: message_id("s2-2"), created: 1 });
+        h.clock.advance(Duration::from_secs(age));
+        h.on_time();
+        let mut h = h.again();
+        h.told();
+        let changes = |h: &Harness| (h.posts(), h.count("PUT"), h.count("DELETE"));
+        h.during(300);
+        if asks {
+            assert_eq!(changes(&h), (0, 0, 0), "{age}");
+            // Said once: started again, it is as it was left.
+            let mut h = h.again();
+            assert_eq!(stand(&h.told()), ["webex-1", "webex-2", "webex-3"].map(|l| old(l, made)), "{age}");
+            h.during(60);
+            for local in ["webex-1", "webex-2", "webex-3"] {
+                h.job(Job::Retry { local: local.into() });
+            }
+            h.during(60);
+            assert_eq!((changes(&h), stand(&h.told())), ((1, 1, 1), vec![]), "{age}");
+        } else {
+            assert_eq!((changes(&h), stand(&h.told())), ((1, 1, 1), vec![]), "{age}");
+        }
+    }
+}
+
+/// Written a day before, or at a time that hasn't come, the first message of a conversation isn't sent
+/// either; written since, it is looked for, and its writer asked when it isn't found.
+#[test]
+fn a_first_message_read_back_asks_first() {
+    for (age, left) in [(2 * DAY, None), (60, Some(Unsent::Unconfirmed))] {
+        let mut h = ready();
+        h.w.hear(Msg::Offline(true));
+        let made = h.ms();
+        h.send("s0", "webex-1", "Hello");
+        let (account, key) = (account_name(&me()), "outbox/00000000000000000001.json");
+        let mut r: Value = serde_json::from_slice(&h.store.account_file(&account, key).unwrap().unwrap()).unwrap();
+        (r["chat"], r["to"]) = (json!(""), json!({"person": id("PEOPLE", "karim")}));
+        h.store.write_account_files(&account, &[(key.into(), r.to_string().into_bytes())]).unwrap();
+        h.clock.advance(Duration::from_secs(age));
+        let mut h = h.again();
+        h.during(300);
+        let left = left.map_or(old("webex-1", made), |why| not_sent("webex-1", why, None));
+        assert_eq!((h.posts(), stand(&h.told())), (0, vec![left]), "{age}");
+        h.on_time();
+        h.job(Job::Retry { local: "webex-1".into() });
+        h.during(60);
+        assert_eq!((h.posts(), stand(&h.told())), (1, vec![]), "{age}");
+    }
+}
+
+/// Everything in `from`, copied to `to`.
+fn copied(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap().map(Result::unwrap) {
+        let (from, to) = (e.path(), to.join(e.file_name()));
+        if from.is_dir() {
+            copied(&from, &to);
+        } else {
+            std::fs::copy(&from, &to).unwrap();
+        }
+    }
+}
+
+/// A copy put back from a backup, or taken to another computer: what waited in it went since. It is looked
+/// for before it goes, and found; two alike are two.
+#[test]
+fn a_copy_put_back_doubles_nothing() {
+    let dir = std::env::temp_dir().join(format!("quatrelle-webex-put-back-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut h = ready_on(Store::open(dir.join("now")).unwrap());
+    h.send("s0", "webex-0", "ok");
+    h.settle();
+    h.w.hear(Msg::Offline(true));
+    for (local, words) in [("webex-1", "one"), ("webex-2", "ok"), ("webex-3", "ok")] {
+        h.send("s0", local, words);
+    }
+    copied(&dir.join("now"), &dir.join("backup"));
+    h.clock.advance(Duration::from_secs(5));
+    h.on_time();
+    h.w.hear(Msg::Offline(false));
+    h.during(3_600);
+    assert_eq!((h.posted("s0").len(), h.posts()), (4, 4));
+    let Harness { w, server, clock, .. } = h;
+    drop(w);
+    let mut h = harness_on(Store::open(dir.join("backup")).unwrap(), server, clock);
+    assert_eq!(stand(&h.told()).len(), 3);
+    h.during(300);
+    assert_eq!((h.posted("s0").len(), h.posts(), stand(&h.told())), (4, 4, vec![]));
+    drop(h);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Quatrelle ends while it goes: it is looked for before it is sent again.
 #[test]
 fn what_was_going_is_looked_for_before_it_is_sent_again() {
@@ -162,6 +269,7 @@ fn a_record_of_someone_elses_is_never_sent() {
         with("local", json!("")),
         with("since", json!(-1)),
         with("known", json!(["a/b"])),
+        with("state", json!({"state": "notSent", "reason": {"unsent": "old", "made": -1}, "code": null})),
         with("replyTo", json!(1)),
         with("reply_to", json!("../x")),
         with("what", json!({"what": "react", "message": "TQ", "created": 1, "emoji": "x", "on": true})),

@@ -84,6 +84,30 @@ fn what_no_conversation_leads_to_is_over_the_list() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// What waited for a day or more says when it was written, or asked for, and leaves it to its writer: over
+/// the list, and in its conversation.
+#[test]
+fn what_waited_for_days_says_since_when() {
+    let old = || why(Unsent::Old { made: (NOW - 3 * 86_400) * 1_000 });
+    let (mut a, dir, jobs) = app_with("webex-unsent-old", old());
+    let ctx = egui::Context::default();
+    let written = "Written on Sun 2026-10-11 and not gone yet: send it again?";
+    let texts = seen(&ctx, &mut a);
+    assert!(shown(&texts, written), "{texts:?}");
+    let edit = Outgoing { what: OutKind::Edit { message: "TQ".into(), created: 0 }, ..out(7, "webex-7", ROOF, "New words", old()) };
+    let outgoing = vec![out(6, "webex-6", ROOF, "On my way", old()), edit];
+    says(&mut a, &jobs, webex::Event::Outbox { outgoing, firsts: vec![] });
+    a.run("webex.open", json!({"chat": ROOF}));
+    let texts = seen(&ctx, &mut a);
+    for wanted in ["Not sent", written, "Not edited", "Asked for on Sun 2026-10-11 and not done yet: ask again?"] {
+        assert!(shown(&texts, wanted), "{wanted}: {texts:?}");
+    }
+    asked_of(&jobs, &mut a);
+    click(&ctx, &mut a, "Retry");
+    assert_eq!(asked_of(&jobs, &mut a), [webex::Job::Retry { local: "webex-7".into() }], "the last one's");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A conversation where something isn't sent is named over the list, and opens on a click, where it says what
 /// and why; then it says it itself.
 #[test]

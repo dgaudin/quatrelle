@@ -1612,6 +1612,8 @@ month	May	מאי
 	This message is too long for Webex	הודעה זו ארוכה מדי עבור Webex
 	Webex refused it	Webex סירב לו
 	Not confirmed: it may be in Webex	לא אושר: ייתכן שהוא כבר ב-Webex
+	Written on {date} and not gone yet: send it again?	נכתבה ב-{date} ועדיין לא נשלחה: לשלוח שוב?
+	Asked for on {date} and not done yet: ask again?	התבקש ב-{date} ועדיין לא בוצע: לבקש שוב?
 	Webex takes at most ten edits of a message	Webex מקבל עשר עריכות של הודעה לכל היותר
 	Webex didn't create the conversation	Webex לא יצר את השיחה
 	Your organization's antivirus is checking this file: try again in a moment	האנטי-וירוס של הארגון שלכם בודק את הקובץ הזה: נסו שוב בעוד רגע
