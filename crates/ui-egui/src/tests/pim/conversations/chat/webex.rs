@@ -237,15 +237,17 @@ impl Looks {
         texts_of(&shapes)
     }
 
-    /// `name` in light, in dark, then in Arabic; each time what is on screen is checked by its texts.
+    /// `name` in light, in dark, what is on screen checked by its texts; then in Arabic and in French.
     pub(super) fn all(&mut self, ctx: &egui::Context, a: &mut MailApp, name: &str, check: impl Fn(&[(String, egui::Rect)])) {
         for (dark, theme) in [(false, "light"), (true, "dark")] {
             a.ui.dark = Some(dark);
             check(&self.paint(ctx, a, &format!("{name}-{theme}")));
         }
         a.ui.dark = Some(false);
-        a.ui.language = "ar".into();
-        self.paint(ctx, a, &format!("{name}-arabic"));
+        for (code, language) in [("ar", "arabic"), ("fr", "french")] {
+            a.ui.language = code.into();
+            self.paint(ctx, a, &format!("{name}-{language}"));
+        }
         a.ui.language = "en".into();
         texts(ctx, a);
         crate::i18n::set_current(crate::i18n::Lang::EN);

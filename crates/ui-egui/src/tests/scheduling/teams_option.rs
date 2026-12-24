@@ -137,7 +137,7 @@ fn switch(ctx: &egui::Context, a: &mut MailApp, size: egui::Vec2) -> Option<(egu
 }
 
 /// File › Options › Calendar: the option's row, off at first, with its words under it, after the
-/// invitations' and before the Webex card; a click switches it on.
+/// invitations' and before how the weeks are shown; a click switches it on.
 #[test]
 fn the_option_draws_off_and_switches() {
     let (mut a, dir) = app("teams-option-switch");
@@ -147,8 +147,8 @@ fn the_option_draws_off_and_switches() {
     let tidy = settled_text_at(&ctx, &mut a, "Move meeting invitations to Deleted Items once answered", size).expect("the Calendar card");
     let option = settled_text_at(&ctx, &mut a, OPTION, size).expect("the option's row");
     let about = settled_text_at(&ctx, &mut a, ABOUT, size).expect("its words");
-    let webex = settled_text_at(&ctx, &mut a, "Webex", size).expect("the Webex card after");
-    assert!(tidy.y < option.y && option.y < about.y && about.y < webex.y, "{tidy:?} {option:?} {about:?} {webex:?}");
+    let weeks = settled_text_at(&ctx, &mut a, "Show week numbers", size).expect("the weeks' row after");
+    assert!(tidy.y < option.y && option.y < about.y && about.y < weeks.y, "{tidy:?} {option:?} {about:?} {weeks:?}");
     let (at, on) = switch(&ctx, &mut a, size).expect("its switch");
     assert!(!on && !a.session.prefs.teams_meeting_for_guests, "off at first");
     click_at(&ctx, &mut a, at, 1, size);

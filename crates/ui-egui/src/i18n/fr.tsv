@@ -1590,7 +1590,7 @@ month	May	mai
 	Quatrelle closed before it went	Quatrelle s’est fermé avant son départ
 	Webex asks to wait: try again in a moment	Webex demande d’attendre : réessayez dans un moment
 	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	Messages Webex non envoyés, gardés en mémoire seulement : {n}. Fermer Quatrelle les perd : annulez et copiez-les depuis leur conversation, ou fermez quand même.
-	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	Quelqu’un d’autre s’est connecté à Webex : {n} messages que {address} n’avait pas encore envoyés sont supprimés
+	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	Quelqu’un d’autre s’est connecté à Webex : {n} messages pas encore envoyés par {address} sont supprimés
 	A message to {chat} isn't confirmed: it may be in Webex	Un message à {chat} n’est pas confirmé : il est peut-être dans Webex
 	Webex: sign in again to go on	Webex : reconnectez-vous pour continuer
 	Allow messaging again: Webex refuses to list your spaces	Autorisez de nouveau la messagerie : Webex refuse de donner vos espaces

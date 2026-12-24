@@ -303,8 +303,8 @@ Nothing is lost, and nothing goes twice, without a word:
   sent again only when it surely isn't there; otherwise it says **Not confirmed: it may be in Webex**, and
   you choose **Retry** or **Delete**.
 - What isn't sent stays under its conversation, with why. Over the list, Quatrelle names the
-  conversations where that is so, and shows whole what no conversation leads to: the first message of one
-  that was never made, or what you wrote in one you are no longer in.
+  conversations where that is so, and shows what no conversation leads to: the first message of one that
+  was never made, or what you wrote in one you are no longer in. Each can be copied whole.
 - A file that waited as Quatrelle closed is sent only once you say **Retry**.
 - Signing out, or in as someone else, deletes the copy and what waited in it: the first asks and says how
   many messages that is; the second says it as soon as it is known. Nothing one person wrote ever goes in
