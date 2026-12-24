@@ -43,7 +43,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     all.extend(vec![
         // Accounts
         // Calendar and People
-        CommandSpec::new("view.module", "Mail, Calendar, People, Tasks, Notes, Conversations or Talk", "Navigation", |s, v| {
+        CommandSpec::new("view.module", "Mail, Calendar, People, Tasks, Notes, Conversations, Talk or Webex", "Navigation", |s, v| {
             s.module = match p::req_str(v, "name")? {
                 "mail" => crate::Module::Mail,
                 "calendar" => crate::Module::Calendar,
