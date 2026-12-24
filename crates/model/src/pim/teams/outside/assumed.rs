@@ -44,13 +44,11 @@ pub fn refused_outside(status: u16) -> bool {
 /// at a time.
 pub const IN_GROUPS: bool = true;
 
-/// Whether the first message can go before the other person has accepted. Said by nobody. The check, with
-/// `--say`: `message sent`. `false`: it waits in the box until they have.
-pub const MESSAGE_AT_ONCE: bool = true;
-
 /// Whether someone outside may have to accept before they can answer, which is then said under the
 /// conversation's name. Microsoft's help says so of Teams. To be tried: a first message, and what the
-/// other person sees.
+/// other person sees. (Whether that message is taken before they accept, nobody says, and nothing here goes
+/// by it: it is sent at once, and Teams refusing it, it is "Not sent", with Retry for once they have. The
+/// check, with `--say`: `message sent`.)
 pub const MAY_HAVE_TO_ACCEPT: bool = true;
 
 /// Whether an address of `domain` is a personal one: Graph documents no way to begin a conversation with
