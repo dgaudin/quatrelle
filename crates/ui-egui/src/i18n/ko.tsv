@@ -1616,6 +1616,7 @@ month	May	5월
 	Webex didn't create the conversation	Webex에서 대화를 만들지 못했습니다
 	Your organization's antivirus is checking this file: try again in a moment	조직의 백신이 이 파일을 검사하고 있습니다: 잠시 후 다시 시도하세요
 	Your organization's antivirus refused this file	조직의 백신이 이 파일을 거부했습니다
+	Your organization's antivirus couldn't check this file	조직의 백신이 이 파일을 검사하지 못했습니다
 	Webex couldn't check this file. Open it anyway?	Webex에서 이 파일을 검사하지 못했습니다. 그래도 열까요?
 	Webex doesn't know this setting: it only holds in Quatrelle, on this computer.	Webex는 이 설정을 알지 못합니다. Quatrelle 안에서, 이 컴퓨터에서만 적용됩니다.
 	This setting stays on this computer: the Webex app and your other devices don't see it.	이 설정은 이 컴퓨터에만 남습니다. Webex 앱과 다른 기기에서는 보이지 않습니다.

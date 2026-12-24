@@ -141,7 +141,7 @@ fn does(what: Does) -> String {
         Does::OutsidersHere => tl!("Someone in this conversation is outside your organisation"),
         Does::MoreMembers(n) => return tf!("Only {n} members are known: others may be outside your organisation", n = n),
         Does::MayBeInWebex => tl!("Not confirmed: it may be in Webex"),
-        Does::Unchecked => tl!("Webex couldn't check this file. Open it anyway?"),
+        Does::Unchecked => tl!("Your organization's antivirus couldn't check this file"),
         Does::OpensInWebex => tl!("Open in Webex"),
         Does::CallsInWebex => tl!("Call in Webex"),
         Does::UseWebex(on) => either(on, tl!("Use Webex messaging"), tl!("Stop using Webex messaging")),

@@ -135,7 +135,7 @@ fn every_question(local: &str) -> Vec<(&'static str, serde_json::Value, Vec<&'st
         (
             "webex.download",
             json!({"message": "TTQ", "attachment": "RklMRQ", "unscanned": true}),
-            vec![SPACE, "File: plan.pdf", "Open with the system's app", "Webex couldn't check this file. Open it anyway?"],
+            vec![SPACE, "File: plan.pdf", "Open with the system's app", "Your organization's antivirus couldn't check this file"],
         ),
         ("webex.openInWebex", json!({"chat": DIRECT}), vec![TWO, OUTSIDE, "Open in Webex"]),
         ("webex.call", json!({"chat": DIRECT}), vec![TWO, OUTSIDE, "Call in Webex"]),

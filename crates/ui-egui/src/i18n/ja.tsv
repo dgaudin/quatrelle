@@ -1614,6 +1614,7 @@ month	May	5月
 	Webex didn't create the conversation	Webex で会話を作成できませんでした
 	Your organization's antivirus is checking this file: try again in a moment	組織のウイルス対策ソフトがこのファイルを検査しています: 少し待ってからもう一度お試しください
 	Your organization's antivirus refused this file	組織のウイルス対策ソフトがこのファイルを拒否しました
+	Your organization's antivirus couldn't check this file	組織のウイルス対策ソフトはこのファイルを検査できませんでした
 	Webex couldn't check this file. Open it anyway?	Webex はこのファイルを検査できませんでした。それでも開きますか?
 	Webex doesn't know this setting: it only holds in Quatrelle, on this computer.	Webex はこの設定を知りません。Quatrelle の中の、このコンピューターでのみ有効です。
 	This setting stays on this computer: the Webex app and your other devices don't see it.	この設定はこのコンピューターに残ります。Webex アプリやほかのデバイスからは見えません。

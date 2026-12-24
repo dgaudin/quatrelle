@@ -1616,6 +1616,7 @@ month	May	Май
 	Webex didn't create the conversation	Webex не создал беседу
 	Your organization's antivirus is checking this file: try again in a moment	Антивирус вашей организации проверяет этот файл: повторите попытку чуть позже
 	Your organization's antivirus refused this file	Антивирус вашей организации отклонил этот файл
+	Your organization's antivirus couldn't check this file	Антивирусу вашей организации не удалось проверить этот файл
 	Webex couldn't check this file. Open it anyway?	Webex не удалось проверить этот файл. Всё равно открыть?
 	Webex doesn't know this setting: it only holds in Quatrelle, on this computer.	Webex не знает об этой настройке: она действует только в Quatrelle, на этом компьютере.
 	This setting stays on this computer: the Webex app and your other devices don't see it.	Эта настройка остаётся на этом компьютере: приложение Webex и другие ваши устройства её не видят.
