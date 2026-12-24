@@ -507,14 +507,23 @@ pub(crate) fn unanswered(job: &Job) -> Option<Event> {
 /// A worker's thread and its hold: the work to run on a thread named `webex-chat` (so that the pool
 /// starts it where it counts its threads), and the handle that feeds it. `lock` is held for the worker's
 /// life: another one waits for it to end. `offline`: nothing is asked until told otherwise, the first
-/// question of all included.
-pub(crate) fn start(d: Deps, run: u64, me: WebexMe, lock: Arc<Mutex<()>>, offline: bool) -> (Handle, impl FnOnce() + Send + 'static) {
+/// question of all included. The sign-in is left to that thread: whoever renews it holds it, for minutes
+/// when Webex doesn't answer, and this is called on the window's.
+pub(crate) fn start(
+    d: Deps,
+    run: u64,
+    client_id: String,
+    me: WebexMe,
+    lock: Arc<Mutex<()>>,
+    offline: bool,
+) -> (Handle, impl FnOnce() + Send + 'static) {
     let (tx, rx) = mpsc::channel();
     let handle = Handle { tx: tx.clone(), me: me.clone() };
     let work = move || {
         let _own = lock.lock().unwrap_or_else(PoisonError::into_inner);
-        let (mut run, mut offline) = (run, offline);
+        let (mut run, mut client_id, mut offline) = (run, client_id, offline);
         loop {
+            locked(&d.access).integration(&client_id);
             match Worker::new(d.clone(), run, &me, tx.clone()) {
                 Ok((mut w, _)) => {
                     if offline {
@@ -525,7 +534,7 @@ pub(crate) fn start(d: Deps, run: u64, me: WebexMe, lock: Arc<Mutex<()>>, offlin
                 Err(why) => (d.emit)(run, Event::Status { status: Status::Failed { why }, again: None }),
             }
             match without_a_copy(&d, run, &me, &mut offline, &rx) {
-                Some(next) => run = next,
+                Some(next) => (run, client_id) = next,
                 None => return,
             }
         }
@@ -534,11 +543,11 @@ pub(crate) fn start(d: Deps, run: u64, me: WebexMe, lock: Arc<Mutex<()>>, offlin
 }
 
 /// The copy can't be opened: nothing is asked of Webex nor kept, and whoever hands something over is told
-/// so, until a new start (its number), which tries again; none: the worker is to end.
-fn without_a_copy(d: &Deps, run: u64, me: &WebexMe, offline: &mut bool, rx: &Receiver<Msg>) -> Option<u64> {
+/// so, until a new start (its number, and its integration), which tries again; none: the worker is to end.
+fn without_a_copy(d: &Deps, run: u64, me: &WebexMe, offline: &mut bool, rx: &Receiver<Msg>) -> Option<(u64, String)> {
     loop {
         match rx.recv().ok()? {
-            Msg::Job(Job::Start { run, .. }) => return Some(run),
+            Msg::Job(Job::Start { run, client_id, .. }) => return Some((run, client_id)),
             Msg::Job(Job::Stop { forget, .. }) => {
                 if forget {
                     delete_copy(&d.store, me);

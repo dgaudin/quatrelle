@@ -7,6 +7,7 @@ use quatrelle_model::pim::webex::{DirectTo, NewText};
 
 use super::*;
 use crate::fake_webex::Chat;
+use crate::webex::access::locked;
 use crate::webex::chat::store_name;
 use crate::webex::chat::tests::{account, me, packed, serving, signed_in};
 
@@ -79,6 +80,26 @@ fn a_worker_goes_on_for_the_same_person_and_says_each_start() {
     }
     pool.submit(stop(me(), false));
     assert!(kept(&mut pool, &me()), "switched off, the copy stays");
+}
+
+/// The sign-in is held by whoever renews it, for as long as Webex takes to answer: the window's thread,
+/// which starts the chat, doesn't wait for that.
+#[test]
+fn a_start_waits_for_no_renewal() {
+    let (mut pool, _server) = pool("webex-chat-renewal");
+    let access = pool.webex_access.clone();
+    let ((held, is_held), (started, is_started)) = (mpsc::channel(), mpsc::channel());
+    let renewal = std::thread::spawn(move || {
+        let _held = locked(&access);
+        held.send(()).unwrap();
+        is_started.recv_timeout(Duration::from_secs(60)).is_ok()
+    });
+    is_held.recv().unwrap();
+    pool.submit(start(1, me()));
+    let _ = started.send(());
+    assert!(renewal.join().unwrap(), "it started before the renewal ended");
+    pool.submit(Job::WebexChat { job: Asked::People { ask: 7, query: "an".into() } });
+    assert_eq!(answer(&pool), (1, Said::People { ask: 7, people: vec![], failed: false }));
 }
 
 /// Working offline as it starts: not even whose sign-in it is is asked.

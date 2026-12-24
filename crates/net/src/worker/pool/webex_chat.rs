@@ -13,7 +13,6 @@ use quatrelle_model::pim::webex::{Event as Said, Job as Asked, WebexMe};
 use quatrelle_model::valid_oauth_client_id;
 
 use super::*;
-use crate::webex::access::locked;
 use crate::webex::chat::worker::{self as chat, Deps, Emit, Handle, System, Timing};
 
 /// The chat's worker, as the pool holds it.
@@ -80,7 +79,6 @@ impl Pool {
             let before = h.me.clone();
             self.webex_chat_stop(before, false);
         }
-        locked(&self.webex_access).integration(&client_id);
         let sink = self.sink.clone();
         let emit: Emit = Arc::new(move |run, event| sink.emit(Event::WebexChat { run, event }));
         let deps = Deps {
@@ -93,7 +91,7 @@ impl Pool {
             files_dir: None,
         };
         let lock = self.webex_chat.lock(&me);
-        let (handle, work) = chat::start(deps, run, me, lock, self.offline);
+        let (handle, work) = chat::start(deps, run, client_id, me, lock, self.offline);
         if let Err(e) = self.own_thread("webex-chat", work) {
             log::warn!("webex: the worker didn't start: {e}");
             let status = Status::Failed { why: "Conversations couldn't start; try again".into() };
