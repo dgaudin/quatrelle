@@ -137,6 +137,9 @@ pub struct EventForm {
     pub teams_wait: Option<u64>,
     /// The user took the Teams meeting out in this window: none comes back by itself.
     pub teams_removed: bool,
+    /// Who comes in to its Teams meeting without waiting, and who presents.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) teams_access: super::teams_meeting::access::TeamsAccess,
     /// What the window asks of the user before a Teams meeting can be made, with its button.
     pub teams_prompt: Option<TeamsPrompt>,
     /// Its Talk meeting: the one it holds, or the one on its way.
