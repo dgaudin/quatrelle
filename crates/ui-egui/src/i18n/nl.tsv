@@ -1581,7 +1581,8 @@ month	May	mei
 	Webex can't be reached: next try at {time}	Webex is niet bereikbaar: volgende poging om {time}
 	Webex can't be reached	Webex is niet bereikbaar
 	Webex can't be reached: a conversation is created online	Webex is niet bereikbaar: een gesprek wordt online gemaakt
-	{chat}: messages not sent: {n}	{chat}: niet-verzonden berichten: {n}
+	{chat}: {n} messages not sent	{chat}: {n} niet-verzonden berichten
+	{chat}: 1 message not sent	{chat}: 1 niet-verzonden bericht
 	First message to {name}	Eerste bericht aan {name}
 	In a conversation that is no longer listed	In een gesprek dat niet meer in de lijst staat
 	It couldn't be kept on this computer	Het kon niet op deze computer worden bewaard
@@ -1589,6 +1590,7 @@ month	May	mei
 	Webex asks to wait: try again in a moment	Webex vraagt om te wachten: probeer het zo opnieuw
 	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	Niet-verzonden Webex-berichten, alleen in het geheugen: {n}. Quatrelle sluiten betekent dat u ze kwijtraakt: annuleer en kopieer ze vanuit hun gesprek, of sluit toch.
 	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	Iemand anders heeft zich bij Webex aangemeld: {n} berichten die {address} nog niet had verzonden, zijn verwijderd
+	Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted	Iemand anders heeft zich bij Webex aangemeld: 1 bericht dat {address} nog niet had verzonden, is verwijderd
 	A message to {chat} isn't confirmed: it may be in Webex	Een bericht aan {chat} is niet bevestigd: misschien staat het in Webex
 	Webex: sign in again to go on	Webex: meld u opnieuw aan om verder te gaan
 	Allow messaging again: Webex refuses to list your spaces	Sta berichten opnieuw toe: Webex weigert uw ruimten te geven
@@ -2474,6 +2476,7 @@ folder	Online Archive	Online-archief
 	Quatrelle couldn't confirm it was sent	Quatrelle kon niet bevestigen dat het is verzonden
 	Retry	Opnieuw proberen
 	{n} messages not sent yet will be lost	{n} nog niet verzonden berichten gaan verloren
+	1 message not sent yet will be lost	1 nog niet verzonden bericht gaat verloren
 	Editing message	Bericht wordt bewerkt
 	To remove a message, delete it	Verwijder een bericht om het weg te halen
 	This message couldn't be edited	Dit bericht kon niet worden bewerkt

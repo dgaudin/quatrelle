@@ -1582,8 +1582,9 @@ month	May	maio
 	Webex asks to wait: next try at {time}	O Webex pede para aguardar: próxima tentativa às {time}
 	Webex can't be reached: next try at {time}	Não foi possível acessar o Webex: próxima tentativa às {time}
 	Webex can't be reached	Não foi possível acessar o Webex
-	Webex can't be reached: a conversation is created online	Não é possível acessar o Webex: uma conversa é criada on-line
-	{chat}: messages not sent: {n}	{chat}: mensagens não enviadas: {n}
+	Webex can't be reached: a conversation is created online	Não foi possível acessar o Webex: uma conversa é criada on-line
+	{chat}: {n} messages not sent	{chat}: {n} mensagens não enviadas
+	{chat}: 1 message not sent	{chat}: 1 mensagem não enviada
 	First message to {name}	Primeira mensagem para {name}
 	In a conversation that is no longer listed	Em uma conversa que não está mais na lista
 	It couldn't be kept on this computer	Não foi possível guardá-la neste computador
@@ -1591,6 +1592,7 @@ month	May	maio
 	Webex asks to wait: try again in a moment	O Webex pede para aguardar: tente novamente em instantes
 	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	Mensagens do Webex não enviadas, apenas na memória: {n}. Fechar o Quatrelle as perde: cancele e copie-as pela conversa delas, ou feche mesmo assim.
 	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	Outra pessoa entrou no Webex: {n} mensagens que {address} ainda não tinha enviado foram excluídas
+	Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted	Outra pessoa entrou no Webex: 1 mensagem que {address} ainda não tinha enviado foi excluída
 	A message to {chat} isn't confirmed: it may be in Webex	Uma mensagem para {chat} não foi confirmada: pode estar no Webex
 	Webex: sign in again to go on	Webex: entre de novo para continuar
 	Allow messaging again: Webex refuses to list your spaces	Permita as mensagens de novo: o Webex se recusa a listar seus espaços
@@ -2475,6 +2477,7 @@ folder	Online Archive	Arquivo online
 	Quatrelle couldn't confirm it was sent	O Quatrelle não conseguiu confirmar o envio
 	Retry	Tentar novamente
 	{n} messages not sent yet will be lost	{n} mensagens ainda não enviadas serão perdidas
+	1 message not sent yet will be lost	1 mensagem ainda não enviada será perdida
 	Editing message	Editando a mensagem
 	To remove a message, delete it	Para tirar uma mensagem, exclua-a
 	This message couldn't be edited	Não foi possível editar esta mensagem

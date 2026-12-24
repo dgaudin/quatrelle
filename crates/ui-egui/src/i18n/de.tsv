@@ -1583,7 +1583,8 @@ month	May	Mai
 	Webex can't be reached: next try at {time}	Webex ist nicht erreichbar: nächster Versuch um {time}
 	Webex can't be reached	Webex ist nicht erreichbar
 	Webex can't be reached: a conversation is created online	Webex ist nicht erreichbar: Eine Unterhaltung wird online erstellt
-	{chat}: messages not sent: {n}	{chat}: nicht gesendete Nachrichten: {n}
+	{chat}: {n} messages not sent	{chat}: {n} nicht gesendete Nachrichten
+	{chat}: 1 message not sent	{chat}: 1 nicht gesendete Nachricht
 	First message to {name}	Erste Nachricht an {name}
 	In a conversation that is no longer listed	In einer Unterhaltung, die nicht mehr in der Liste steht
 	It couldn't be kept on this computer	Sie konnte auf diesem Computer nicht aufbewahrt werden
@@ -1591,6 +1592,7 @@ month	May	Mai
 	Webex asks to wait: try again in a moment	Webex bittet zu warten: Versuchen Sie es gleich noch einmal
 	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	Nicht gesendete Webex-Nachrichten, nur im Arbeitsspeicher: {n}. Beim Schließen von Quatrelle gehen sie verloren: abbrechen und aus ihrer Unterhaltung kopieren oder trotzdem schließen.
 	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	Jemand anderes hat sich bei Webex angemeldet: {n} Nachrichten, die {address} noch nicht gesendet hatte, sind gelöscht
+	Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted	Jemand anderes hat sich bei Webex angemeldet: 1 Nachricht, die {address} noch nicht gesendet hatte, ist gelöscht
 	A message to {chat} isn't confirmed: it may be in Webex	Eine Nachricht an {chat} ist nicht bestätigt: Sie ist vielleicht in Webex
 	Webex: sign in again to go on	Webex: Melden Sie sich erneut an, um fortzufahren
 	Allow messaging again: Webex refuses to list your spaces	Erlauben Sie die Nachrichten erneut: Webex gibt Ihre Bereiche nicht heraus
@@ -2476,6 +2478,7 @@ folder	Online Archive	Online-Archiv
 	Quatrelle couldn't confirm it was sent	Quatrelle konnte nicht bestätigen, dass sie gesendet wurde
 	Retry	Erneut versuchen
 	{n} messages not sent yet will be lost	{n} noch nicht gesendete Nachrichten gehen verloren
+	1 message not sent yet will be lost	1 noch nicht gesendete Nachricht geht verloren
 	Editing message	Nachricht wird bearbeitet
 	To remove a message, delete it	Um eine Nachricht zu entfernen, löschen Sie sie
 	This message couldn't be edited	Diese Nachricht konnte nicht bearbeitet werden

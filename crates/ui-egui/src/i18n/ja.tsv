@@ -1581,7 +1581,8 @@ month	May	5月
 	Webex can't be reached: next try at {time}	Webex に接続できません: 次の試行は {time}
 	Webex can't be reached	Webex に接続できません
 	Webex can't be reached: a conversation is created online	Webex に接続できません。会話の作成にはオンライン接続が必要です
-	{chat}: messages not sent: {n}	{chat}: 未送信のメッセージ: {n}
+	{chat}: {n} messages not sent	{chat}: 未送信のメッセージ {n} 件
+	{chat}: 1 message not sent	{chat}: 未送信のメッセージ 1 件
 	First message to {name}	{name} への最初のメッセージ
 	In a conversation that is no longer listed	一覧にもうない会話
 	It couldn't be kept on this computer	このコンピューターに保存できませんでした
@@ -1589,6 +1590,7 @@ month	May	5月
 	Webex asks to wait: try again in a moment	Webex から待つように求められています: しばらくしてからもう一度お試しください
 	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	未送信の Webex メッセージ (メモリ内のみ): {n}。Quatrelle を閉じると失われます。キャンセルして会話からコピーするか、そのまま閉じてください。
 	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	別のユーザーが Webex にサインインしました: {address} がまだ送信していなかった {n} 件のメッセージは削除されました
+	Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted	別のユーザーが Webex にサインインしました: {address} がまだ送信していなかった 1 件のメッセージは削除されました
 	A message to {chat} isn't confirmed: it may be in Webex	{chat} へのメッセージは未確認です: Webex に届いている可能性があります
 	Webex: sign in again to go on	Webex: 続けるにはサインインし直してください
 	Allow messaging again: Webex refuses to list your spaces	メッセージをもう一度許可してください: Webex がスペースの一覧を拒否しています
@@ -2473,6 +2475,7 @@ folder	Online Archive	オンライン アーカイブ
 	Quatrelle couldn't confirm it was sent	Quatrelle は送信を確認できませんでした
 	Retry	再試行
 	{n} messages not sent yet will be lost	まだ送信されていない {n} 件のメッセージは失われます
+	1 message not sent yet will be lost	まだ送信されていない 1 件のメッセージは失われます
 	Editing message	メッセージを編集中
 	To remove a message, delete it	メッセージを取り除くには、削除してください
 	This message couldn't be edited	このメッセージを編集できませんでした

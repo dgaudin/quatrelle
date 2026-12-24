@@ -1583,7 +1583,8 @@ month	May	Май
 	Webex can't be reached: next try at {time}	Webex недоступен: следующая попытка в {time}
 	Webex can't be reached	Webex недоступен
 	Webex can't be reached: a conversation is created online	Webex недоступен: беседа создаётся в сети
-	{chat}: messages not sent: {n}	{chat}: неотправленные сообщения: {n}
+	{chat}: {n} messages not sent	{chat}: неотправленные сообщения: {n}
+	{chat}: 1 message not sent	{chat}: 1 неотправленное сообщение
 	First message to {name}	Первое сообщение: {name}
 	In a conversation that is no longer listed	В беседе, которой больше нет в списке
 	It couldn't be kept on this computer	Его не удалось сохранить на этом компьютере
@@ -1591,6 +1592,7 @@ month	May	Май
 	Webex asks to wait: try again in a moment	Webex просит подождать: повторите попытку чуть позже
 	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	Неотправленные сообщения Webex, только в памяти: {n}. При закрытии Quatrelle они будут потеряны: отмените и скопируйте их из их беседы или всё равно закройте.
 	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	В Webex вошёл другой человек: удалены сообщения, которые {address} ещё не отправил: {n}
+	Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted	В Webex вошёл другой человек: удалено 1 сообщение, которое {address} ещё не отправил
 	A message to {chat} isn't confirmed: it may be in Webex	Сообщение не подтверждено, возможно, оно уже в Webex: {chat}
 	Webex: sign in again to go on	Webex: войдите снова, чтобы продолжить
 	Allow messaging again: Webex refuses to list your spaces	Разрешите сообщения ещё раз: Webex отказывается показать ваши пространства
@@ -2476,6 +2478,7 @@ folder	Online Archive	Онлайн-архив
 	Quatrelle couldn't confirm it was sent	Quatrelle не удалось подтвердить отправку
 	Retry	Повторить
 	{n} messages not sent yet will be lost	Неотправленные сообщения будут потеряны: {n}
+	1 message not sent yet will be lost	1 неотправленное сообщение будет потеряно
 	Editing message	Изменение сообщения
 	To remove a message, delete it	Чтобы убрать сообщение, удалите его
 	This message couldn't be edited	Не удалось изменить это сообщение

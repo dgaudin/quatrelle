@@ -52,7 +52,10 @@ pub(super) fn unsent(s: &Session, ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action
     more(ui, t, w.adrift.len());
     for (row, n) in elsewhere.iter().take(SHOWN) {
         let name = widgets::shorten(&conversations::name_of_row(Service::Webex, row), NAME);
-        let said = tf!("{chat}: messages not sent: {n}", chat = name, n = n);
+        let said = match n {
+            1 => tf!("{chat}: 1 message not sent", chat = name),
+            n => tf!("{chat}: {n} messages not sent", chat = name, n = n),
+        };
         let button = egui::Button::new(RichText::new(said).color(t.danger).size(12.5)).frame(false).truncate();
         if ui.add(button).clicked() {
             acts.extend(Service::Webex.act("open", json!({"chat": row.id})));

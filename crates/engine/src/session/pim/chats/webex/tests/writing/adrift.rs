@@ -121,7 +121,7 @@ fn what_someone_else_signing_in_loses_is_said() {
         matches!(&jobs[..], [Asked::Stop { forget: true, me: who }, Asked::Start { me: now, .. }] if *who == me() && *now == karim()),
         "{jobs:?}"
     );
-    assert_eq!(notices(&s).last().unwrap(), "Someone else signed in to Webex: 1 messages ana@studio.example hadn't sent yet are deleted");
+    assert_eq!(notices(&s).last().unwrap(), "Someone else signed in to Webex: 1 message ana@studio.example hadn't sent yet is deleted");
     let c = &s.webex_chats;
     assert_eq!((s.webex_unsent(), c.rows.len(), c.outgoing.len(), c.adrift.len()), (0, 0, 0, 0));
     done(s);

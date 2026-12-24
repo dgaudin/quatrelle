@@ -1581,7 +1581,8 @@ month	May	5月
 	Webex can't be reached: next try at {time}	无法连接到 Webex：下次尝试时间为 {time}
 	Webex can't be reached	无法连接到 Webex
 	Webex can't be reached: a conversation is created online	无法连接到 Webex：需联网才能创建会话
-	{chat}: messages not sent: {n}	{chat}：未发送的消息：{n}
+	{chat}: {n} messages not sent	{chat}：{n} 条未发送的消息
+	{chat}: 1 message not sent	{chat}：1 条未发送的消息
 	First message to {name}	发给 {name} 的第一条消息
 	In a conversation that is no longer listed	在已不在列表中的对话中
 	It couldn't be kept on this computer	无法将其保存在此计算机上
@@ -1589,6 +1590,7 @@ month	May	5月
 	Webex asks to wait: try again in a moment	Webex 要求等待：请稍后再试
 	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	未发送的 Webex 消息（仅在内存中）：{n}。关闭 Quatrelle 会丢失它们：请取消并从其对话中复制，或仍然关闭。
 	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	其他人登录了 Webex：{address} 尚未发送的 {n} 条消息已删除
+	Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted	其他人登录了 Webex：{address} 尚未发送的 1 条消息已删除
 	A message to {chat} isn't confirmed: it may be in Webex	发给 {chat} 的一条消息未确认：它可能已在 Webex 中
 	Webex: sign in again to go on	Webex：请重新登录以继续
 	Allow messaging again: Webex refuses to list your spaces	请重新允许消息：Webex 拒绝列出您的空间
@@ -2474,6 +2476,7 @@ folder	Online Archive	在线存档
 	Quatrelle couldn't confirm it was sent	Quatrelle 无法确认是否已发送
 	Retry	重试
 	{n} messages not sent yet will be lost	尚未发送的 {n} 条消息将会丢失
+	1 message not sent yet will be lost	尚未发送的 1 条消息将会丢失
 	Editing message	正在编辑消息
 	To remove a message, delete it	要移除消息，请将其删除
 	This message couldn't be edited	无法编辑此消息

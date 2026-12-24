@@ -430,7 +430,7 @@
 	Show a line of each message in the list	Afficher une ligne de chaque message dans la liste
 	Sort new mail as it arrives: move it, flag it, categorize it.	Triez le nouveau courrier à son arrivée : déplacez-le, marquez-le, classez-le.
 	Report a problem…	Signaler un problème…
-	A form opens in your browser, with this version and your system filled in. Nothing is sent before you send it there.	Un formulaire s’ouvre dans votre navigateur, avec cette version et votre système déjà remplis. Rien n’est envoyé avant que vous ne l’envoyiez là-bas.
+	A form opens in your browser, with this version and your system filled in. Nothing is sent before you send it there.	Un formulaire s’ouvre dans votre navigateur, avec cette version et votre système déjà remplis. Rien n’est envoyé tant que vous n’avez pas validé le formulaire.
 	Source code and issues	Code source et signalements
 	Subject (optional)	Objet (facultatif)
 	Tell people you're away: each sender gets one reply while they're on, even when this computer is off.	Prévenez que vous êtes absent : chaque expéditeur reçoit une réponse tant qu’elles sont activées, même si cet ordinateur est éteint.
@@ -1580,17 +1580,19 @@ month	May	mai
 	Keep	Garder
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	Votre organisation n’autorise pas cette intégration ({code}). Demandez à votre administrateur Webex : Management › Apps › Integrations.
 	Webex asks to wait: next try at {time}	Webex demande d’attendre : prochain essai à {time}
-	Webex can't be reached: next try at {time}	Webex ne répond pas : prochain essai à {time}
+	Webex can't be reached: next try at {time}	Webex est injoignable : prochain essai à {time}
 	Webex can't be reached	Webex est injoignable
 	Webex can't be reached: a conversation is created online	Webex est injoignable : il faut être en ligne pour créer une conversation
-	{chat}: messages not sent: {n}	{chat} : messages non envoyés : {n}
+	{chat}: {n} messages not sent	{chat} : {n} messages non envoyés
+	{chat}: 1 message not sent	{chat} : 1 message non envoyé
 	First message to {name}	Premier message à {name}
 	In a conversation that is no longer listed	Dans une conversation qui n’est plus dans la liste
 	It couldn't be kept on this computer	Il n’a pas pu être gardé sur cet ordinateur
 	Quatrelle closed before it went	Quatrelle s’est fermé avant son départ
 	Webex asks to wait: try again in a moment	Webex demande d’attendre : réessayez dans un moment
-	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	Messages Webex non envoyés, gardés en mémoire seulement : {n}. Fermer Quatrelle les perd : annulez et copiez-les depuis leur conversation, ou fermez quand même.
+	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	Messages Webex non envoyés, gardés en mémoire seulement : {n}. Si vous fermez Quatrelle, ils sont perdus : annulez et copiez-les depuis leur conversation, ou fermez quand même.
 	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	Quelqu’un d’autre s’est connecté à Webex : {n} messages pas encore envoyés par {address} sont supprimés
+	Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted	Quelqu’un d’autre s’est connecté à Webex : 1 message pas encore envoyé par {address} est supprimé
 	A message to {chat} isn't confirmed: it may be in Webex	Un message à {chat} n’est pas confirmé : il est peut-être dans Webex
 	Webex: sign in again to go on	Webex : reconnectez-vous pour continuer
 	Allow messaging again: Webex refuses to list your spaces	Autorisez de nouveau la messagerie : Webex refuse de donner vos espaces
@@ -1613,7 +1615,7 @@ month	May	mai
 	Webex doesn't know this setting: it only holds in Quatrelle, on this computer.	Webex ne connaît pas ce réglage : il ne vaut que dans Quatrelle, sur cet ordinateur.
 	This setting stays on this computer: the Webex app and your other devices don't see it.	Ce réglage reste sur cet ordinateur : l’application Webex et vos autres appareils ne le voient pas.
 	Everyone in this space is notified	Tout le monde est notifié dans cet espace
-	This person is outside your organization	Cette personne est hors de votre organisation
+	This person is outside your organization	Cette personne est extérieure à votre organisation
 	A file is bigger than a conversation takes (100 MB)	Un fichier dépasse ce qu’une conversation accepte (100 Mo)
 	Tasks	Tâches
 	New task	Nouvelle tâche
@@ -2476,6 +2478,7 @@ folder	Online Archive	Archive en ligne
 	Quatrelle couldn't confirm it was sent	Quatrelle n’a pas pu confirmer son envoi
 	Retry	Réessayer
 	{n} messages not sent yet will be lost	{n} messages pas encore envoyés seront perdus
+	1 message not sent yet will be lost	1 message pas encore envoyé sera perdu
 	Editing message	Modification du message
 	To remove a message, delete it	Pour retirer un message, supprimez-le
 	This message couldn't be edited	Ce message n’a pas pu être modifié

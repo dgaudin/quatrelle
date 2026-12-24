@@ -89,7 +89,7 @@ const OUTSIDE: &str = "This person is outside your organization";
 const MINE: &str = "Message from “Ana Exemple” (ana@studio.example): “Who comes?”";
 const UNCONFIRMED: &str = "Not confirmed: it may be in Webex";
 const COPY: &str = "The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.";
-const LOST: &str = "1 messages not sent yet will be lost";
+const LOST: &str = "1 message not sent yet will be lost";
 
 /// Every command of Webex's that asks: params that name what is there, and what the question says.
 fn every_question(local: &str) -> Vec<(&'static str, serde_json::Value, Vec<&'static str>)> {

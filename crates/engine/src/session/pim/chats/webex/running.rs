@@ -121,7 +121,11 @@ impl Session {
             if lost > 0 {
                 // Who would be picked in the browser couldn't be known: it is said as soon as it is.
                 let named = [("n", n.as_str()), ("address", whose.as_str())];
-                self.notice_with("Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted", &named, true);
+                if lost == 1 {
+                    self.notice_with("Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted", &named[1..], true);
+                } else {
+                    self.notice_with("Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted", &named, true);
+                }
             }
         }
         self.prefs.webex_chat.allowed = me.is_some();

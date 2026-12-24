@@ -1582,8 +1582,9 @@ month	May	mayo
 	Webex asks to wait: next try at {time}	Webex pide que se espere: próximo intento a las {time}
 	Webex can't be reached: next try at {time}	No se puede contactar con Webex: próximo intento a las {time}
 	Webex can't be reached	No se puede contactar con Webex
-	Webex can't be reached: a conversation is created online	No se puede acceder a Webex: una conversación se crea en línea
-	{chat}: messages not sent: {n}	{chat}: mensajes sin enviar: {n}
+	Webex can't be reached: a conversation is created online	No se puede contactar con Webex: una conversación se crea en línea
+	{chat}: {n} messages not sent	{chat}: {n} mensajes sin enviar
+	{chat}: 1 message not sent	{chat}: 1 mensaje sin enviar
 	First message to {name}	Primer mensaje a {name}
 	In a conversation that is no longer listed	En una conversación que ya no está en la lista
 	It couldn't be kept on this computer	No se pudo guardar en este equipo
@@ -1591,6 +1592,7 @@ month	May	mayo
 	Webex asks to wait: try again in a moment	Webex pide que se espere: vuelva a intentarlo en un momento
 	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	Mensajes de Webex sin enviar, guardados solo en memoria: {n}. Al cerrar Quatrelle se pierden: cancele y cópielos desde su conversación, o ciérrelo de todos modos.
 	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	Otra persona inició sesión en Webex: se eliminaron {n} mensajes que {address} aún no había enviado
+	Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted	Otra persona inició sesión en Webex: se eliminó 1 mensaje que {address} aún no había enviado
 	A message to {chat} isn't confirmed: it may be in Webex	Un mensaje a {chat} está sin confirmar: puede que esté en Webex
 	Webex: sign in again to go on	Webex: vuelva a iniciar sesión para continuar
 	Allow messaging again: Webex refuses to list your spaces	Permita de nuevo la mensajería: Webex se niega a mostrar sus espacios
@@ -2476,6 +2478,7 @@ folder	Online Archive	Archivo en línea
 	Quatrelle couldn't confirm it was sent	Quatrelle no pudo confirmar que se envió
 	Retry	Reintentar
 	{n} messages not sent yet will be lost	Se perderán {n} mensajes aún no enviados
+	1 message not sent yet will be lost	Se perderá 1 mensaje aún no enviado
 	Editing message	Editando el mensaje
 	To remove a message, delete it	Para quitar un mensaje, elimínalo
 	This message couldn't be edited	No se pudo editar este mensaje

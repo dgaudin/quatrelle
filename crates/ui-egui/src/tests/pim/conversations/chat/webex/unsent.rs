@@ -91,12 +91,12 @@ fn a_conversation_where_something_isnt_sent_is_named() {
     let (mut a, dir, jobs) = app_with("webex-unsent-there", OutState::Sending);
     let ctx = egui::Context::default();
     let texts = seen(&ctx, &mut a);
-    assert!(shown(&texts, "Garden: messages not sent: 1"), "{texts:?}");
+    assert!(shown(&texts, "Garden: 1 message not sent"), "{texts:?}");
     asked_of(&jobs, &mut a);
-    click(&ctx, &mut a, "Garden: messages not sent: 1");
+    click(&ctx, &mut a, "Garden: 1 message not sent");
     assert_eq!(a.session.webex_chats.open.as_deref(), Some(GARDEN));
     let texts = seen(&ctx, &mut a);
-    assert!(texts_with(&texts, "messages not sent").is_empty() && shown(&texts, "Thirty-five percent") && shown(&texts, "Not sent"), "{texts:?}");
+    assert!(texts_with(&texts, "message not sent").is_empty() && shown(&texts, "Thirty-five percent") && shown(&texts, "Not sent"), "{texts:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 

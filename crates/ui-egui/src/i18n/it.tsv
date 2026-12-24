@@ -1583,7 +1583,8 @@ month	May	maggio
 	Webex can't be reached: next try at {time}	Webex non è raggiungibile: prossimo tentativo alle {time}
 	Webex can't be reached	Webex non è raggiungibile
 	Webex can't be reached: a conversation is created online	Webex non è raggiungibile: una conversazione si crea online
-	{chat}: messages not sent: {n}	{chat}: messaggi non inviati: {n}
+	{chat}: {n} messages not sent	{chat}: {n} messaggi non inviati
+	{chat}: 1 message not sent	{chat}: 1 messaggio non inviato
 	First message to {name}	Primo messaggio a {name}
 	In a conversation that is no longer listed	In una conversazione non più in elenco
 	It couldn't be kept on this computer	Non è stato possibile conservarlo su questo computer
@@ -1591,6 +1592,7 @@ month	May	maggio
 	Webex asks to wait: try again in a moment	Webex chiede di attendere: riprova tra poco
 	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	Messaggi Webex non inviati, solo in memoria: {n}. Chiudendo Quatrelle vanno persi: annulla e copiali dalla loro conversazione, o chiudi comunque.
 	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	Qualcun altro ha effettuato l’accesso a Webex: {n} messaggi che {address} non aveva ancora inviato sono eliminati
+	Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted	Qualcun altro ha effettuato l’accesso a Webex: 1 messaggio che {address} non aveva ancora inviato è eliminato
 	A message to {chat} isn't confirmed: it may be in Webex	Un messaggio a {chat} non è confermato: potrebbe essere in Webex
 	Webex: sign in again to go on	Webex: accedi di nuovo per continuare
 	Allow messaging again: Webex refuses to list your spaces	Consenti di nuovo la messaggistica: Webex rifiuta di elencare i tuoi spazi
@@ -2475,6 +2477,7 @@ folder	Online Archive	Archivio online
 	Quatrelle couldn't confirm it was sent	Quatrelle non ha potuto confermare che sia stato inviato
 	Retry	Riprova
 	{n} messages not sent yet will be lost	{n} messaggi non ancora inviati andranno persi
+	1 message not sent yet will be lost	1 messaggio non ancora inviato andrà perso
 	Editing message	Modifica del messaggio
 	To remove a message, delete it	Per togliere un messaggio, eliminalo
 	This message couldn't be edited	Impossibile modificare questo messaggio
