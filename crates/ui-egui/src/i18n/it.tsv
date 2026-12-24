@@ -1621,6 +1621,9 @@ month	May	maggio
 	This setting stays on this computer: the Webex app and your other devices don't see it.	Questa impostazione resta su questo computer: l’app Webex e gli altri tuoi dispositivi non la vedono.
 	Everyone in this space is notified	Tutti in questo spazio ricevono una notifica
 	This person is outside your organization	Questa persona è esterna alla tua organizzazione
+	The members of this conversation aren't known yet, so this can't be allowed: open it once in Quatrelle, then let the agent ask again	I membri di questa conversazione non sono ancora noti, quindi non si può consentire: aprila una volta in Quatrelle, poi lascia che l’agente lo chieda di nuovo
+	The members of this conversation aren't known yet: some may be outside your organisation	I membri di questa conversazione non sono ancora noti: qualcuno potrebbe essere esterno alla tua organizzazione
+	Only {n} members are known: others may be outside your organisation	Sono noti solo {n} membri: altri potrebbero essere esterni alla tua organizzazione
 	A file is bigger than a conversation takes (100 MB)	Un file supera ciò che una conversazione accetta (100 MB)
 	Tasks	Attività
 	New task	Nuova attività

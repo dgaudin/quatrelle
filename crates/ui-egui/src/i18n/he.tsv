@@ -1619,6 +1619,9 @@ month	May	מאי
 	This setting stays on this computer: the Webex app and your other devices don't see it.	הגדרה זו נשארת במחשב הזה: אפליקציית Webex והמכשירים האחרים שלכם לא רואים אותה.
 	Everyone in this space is notified	כולם במרחב הזה יקבלו התראה
 	This person is outside your organization	האדם הזה נמצא מחוץ לארגון שלכם
+	The members of this conversation aren't known yet, so this can't be allowed: open it once in Quatrelle, then let the agent ask again	חברי השיחה הזו עדיין אינם ידועים, ולכן אי אפשר לאשר זאת: פתחו אותה פעם אחת ב-Quatrelle ואז תנו לסוכן לבקש שוב
+	The members of this conversation aren't known yet: some may be outside your organisation	חברי השיחה הזו עדיין אינם ידועים: ייתכן שיש בה אנשים מחוץ לארגון שלכם
+	Only {n} members are known: others may be outside your organisation	ידועים רק {n} חברים: ייתכן שאחרים הם מחוץ לארגון שלכם
 	A file is bigger than a conversation takes (100 MB)	קובץ גדול ממה ששיחה מקבלת (100 מ״ב)
 	Tasks	משימות
 	New task	משימה חדשה

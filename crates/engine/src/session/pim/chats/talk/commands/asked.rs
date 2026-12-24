@@ -109,6 +109,12 @@ pub enum AgentTalkSaid {
     /// A text that goes, whole (at most [`talk::MAX_TEXT`] characters).
     Text(String),
     Does(AgentTalkDoes),
+    /// Webex: who is in the space was never read, so that nothing says who would read what is written
+    /// there, nor whether they are of the organisation. `allowed`: what is asked for is still named, and
+    /// may be allowed (opening the space is what reads them).
+    MembersUnread {
+        allowed: bool,
+    },
     /// What the params name isn't here: this much of what they say.
     Unknown(String),
 }
@@ -201,6 +207,8 @@ pub enum AgentTalkDoes {
     /// Webex: the person is of another organisation; someone in the space is.
     Outsider,
     OutsidersHere,
+    /// Webex: only this many of the space's members are known, all of the organisation; others may not be.
+    MoreMembers(usize),
     /// Webex: what is sent again, or let go, may have arrived.
     MayBeInWebex,
     /// Webex: the organisation's antivirus couldn't check the file.
@@ -226,7 +234,7 @@ use AgentTalkSaid as Said;
 impl AgentTalk {
     /// Whether everything it acts on could be named.
     pub fn named(&self) -> bool {
-        !self.said.iter().any(|s| matches!(s, Said::Unknown(_)))
+        !self.said.iter().any(|s| matches!(s, Said::Unknown(_) | Said::MembersUnread { allowed: false }))
     }
 }
 

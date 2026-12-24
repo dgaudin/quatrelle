@@ -1619,6 +1619,9 @@ month	May	مايو
 	This setting stays on this computer: the Webex app and your other devices don't see it.	يبقى هذا الإعداد على هذا الكمبيوتر: لا يراه تطبيق Webex ولا أجهزتك الأخرى.
 	Everyone in this space is notified	سيُشعَر الجميع في هذه المساحة
 	This person is outside your organization	هذا الشخص من خارج مؤسستك
+	The members of this conversation aren't known yet, so this can't be allowed: open it once in Quatrelle, then let the agent ask again	أعضاء هذه المحادثة غير معروفين بعد، لذا لا يمكن السماح بهذا: افتحها مرة واحدة في Quatrelle ثم دع الوكيل يطلب مجددًا
+	The members of this conversation aren't known yet: some may be outside your organisation	أعضاء هذه المحادثة غير معروفين بعد: قد يكون بينهم أشخاص من خارج مؤسستك
+	Only {n} members are known: others may be outside your organisation	لا يُعرف سوى {n} من الأعضاء: قد يكون آخرون من خارج مؤسستك
 	A file is bigger than a conversation takes (100 MB)	أحد الملفات أكبر مما تقبله المحادثة (100 ميغابايت)
 	Tasks	المهام
 	New task	مهمة جديدة

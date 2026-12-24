@@ -99,19 +99,23 @@ fn a_message_is_said_whole() {
         json!({"chat": ROOF, "text": words, "mentions": [[0, 5, karim().id], [9, 13, "all"]], "replyTo": THEIRS, "files": ["/tmp/plan.pdf"]});
     let expected = [
         roof(),
+        // The open space's own members say it, before its row does.
+        does(Does::OutsidersHere),
         from("karim@fabrikam.example", "Karim Exemple", "Moi", true),
-        field(Field::File, "/tmp/plan.pdf"),
         // Whoever the words name, the address says who is told.
         text("@Bruno (karim@fabrikam.example) et @tous, venez"),
         does(Does::TellsEveryone),
         account(),
+        // Last: ten long paths would push what matters more out of sight.
+        field(Field::File, "/tmp/plan.pdf"),
     ];
     assert_eq!(about(&s, "webex.send", params.clone()).said, expected);
     // Its looks aren't said: the params stay in sight.
     let bold = about(&s, "webex.send", json!({"chat": ROOF, "text": "Oui", "bold": [[0, 3]]}));
     assert!(bold.named() && !bold.params.contains(&"bold"));
+    s.webex_show(None);
     s.webex_chats.rows.iter_mut().for_each(|r| r.external = true);
-    assert_eq!(about(&s, "webex.send", params).said[1], does(Does::OutsidersHere));
+    assert_eq!(about(&s, "webex.send", json!({"chat": ROOF, "text": "Oui"})).said[1], does(Does::OutsidersHere));
     assert_eq!(about(&s, "webex.send", json!({"chat": DIRECT, "text": "Oui"})).said, [direct(), does(Does::Outsider), text("Oui"), account()]);
     done(s);
 }
@@ -124,7 +128,7 @@ fn who_wrote_is_said_by_the_members() {
         *name = "Ana Exemple".into();
     }
     let read = |s: &Session| about(s, "webex.setRead", json!({"chat": ROOF, "read": true, "message": THEIRS})).said;
-    assert_eq!(read(&s), [roof(), does(Does::Read(true)), from("karim@fabrikam.example", "Karim Exemple", "Moi", false)]);
+    assert_eq!(read(&s), [roof(), does(Does::OutsidersHere), does(Does::Read(true)), from("karim@fabrikam.example", "Karim Exemple", "Moi", false)]);
     s.webex_chats.members = Default::default();
     assert_eq!(read(&s)[2], from(&karim().id, "", "Moi", false));
     done(s);
@@ -136,9 +140,9 @@ fn the_others_are_said() {
     let mut s = writing("webex-write-asked-others");
     let mine = || from("ana@studio.example", "Ana Exemple", "Qui vient ?", false);
     let edit = json!({"chat": ROOF, "message": MINE, "text": "Oui"});
-    assert_eq!(about(&s, "webex.edit", edit).said, [roof(), mine(), text("Oui"), account()]);
+    assert_eq!(about(&s, "webex.edit", edit).said, [roof(), does(Does::OutsidersHere), mine(), text("Oui"), account()]);
     let delete = json!({"chat": ROOF, "message": MINE});
-    assert_eq!(about(&s, "webex.delete", delete).said, [roof(), mine(), does(Does::DeletesMessage), account()]);
+    assert_eq!(about(&s, "webex.delete", delete).said, [roof(), does(Does::OutsidersHere), mine(), does(Does::DeletesMessage), account()]);
     let get = |more: Value| {
         let mut p = json!({"message": SHARED, "attachment": FILE});
         p.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
@@ -146,18 +150,26 @@ fn the_others_are_said() {
     };
     let plan = || from("ana@studio.example", "Ana Exemple", "Le plan", false);
     let file = || field(Field::File, "plan.pdf");
-    assert_eq!(about(&s, "webex.download", get(json!({}))).said, [roof(), plan(), file(), does(Does::OpensFile)]);
+    assert_eq!(about(&s, "webex.download", get(json!({}))).said, [roof(), does(Does::OutsidersHere), plan(), file(), does(Does::OpensFile)]);
     let to = get(json!({"to": "/tmp/p.pdf", "unscanned": true}));
-    assert_eq!(about(&s, "webex.download", to).said, [roof(), plan(), file(), field(Field::SaveTo, "/tmp/p.pdf"), does(Does::Unchecked)]);
+    assert_eq!(
+        about(&s, "webex.download", to).said,
+        [roof(), does(Does::OutsidersHere), plan(), file(), field(Field::SaveTo, "/tmp/p.pdf"), does(Does::Unchecked)]
+    );
     assert_eq!(about(&s, "webex.call", json!({"chat": DIRECT})).said, [direct(), does(Does::Outsider), does(Does::CallsInWebex)]);
 
     run(&mut s, "webex.send", json!({"chat": ROOF, "text": "tous", "mentions": [[0, 4, "all"]]})).unwrap();
     let o = s.webex_chats.outgoing[0].clone();
     outbox(&mut s, vec![listed(&o, not_sent(Unsent::Unconfirmed))]);
     let local = json!({"local": o.local});
-    let again = [roof(), text("tous"), does(Does::TellsEveryone), does(Does::MayBeInWebex), account()];
+    let again = [roof(), does(Does::OutsidersHere), text("tous"), does(Does::TellsEveryone), does(Does::MayBeInWebex), account()];
     assert_eq!(about(&s, "webex.retry", local.clone()).said, again);
-    assert_eq!(about(&s, "webex.discard", local).said, [roof(), text("tous"), does(Does::MayBeInWebex), account()]);
+    assert_eq!(about(&s, "webex.discard", local).said, [roof(), does(Does::OutsidersHere), text("tous"), does(Does::MayBeInWebex), account()]);
+
+    let file = quatrelle_model::pim::teams::OutPart { name: "plan.pdf".into(), size: 0, picture: false, sent: 0 };
+    outbox(&mut s, vec![Outgoing { parts: vec![file], ..listed(&o, not_sent(Unsent::Unconfirmed)) }]);
+    let with_file = about(&s, "webex.retry", json!({"local": o.local})).said;
+    assert_eq!(with_file.last(), Some(&field(Field::File, "plan.pdf")), "after what matters more");
 
     let who = |source, name: &str, id: &str| Says::Who { source, name: name.into(), id: id.into() };
     let start = |s: &Session, to: Value| {
@@ -173,8 +185,14 @@ fn the_others_are_said() {
     assert_eq!((start(&s, bruno()), start(&s, json!({"person": BRUNO}))), (known.to_vec(), known.to_vec()));
     assert_eq!(start(&s, json!({"person": karim().id})), [direct(), does(Does::Outsider), text("Bonjour"), account()]);
 
-    assert_eq!(about(&s, "webex.setNotify", json!({"chat": ROOF, "level": "never"})).said, [roof(), does(Does::Notify(NotifyLevel::Never))]);
-    assert_eq!(about(&s, "webex.mute", json!({"chat": ROOF, "until": 1_793_000_000})).said, [roof(), Says::MutedUntil(1_793_000_000)]);
+    assert_eq!(
+        about(&s, "webex.setNotify", json!({"chat": ROOF, "level": "never"})).said,
+        [roof(), does(Does::OutsidersHere), does(Does::Notify(NotifyLevel::Never))]
+    );
+    assert_eq!(
+        about(&s, "webex.mute", json!({"chat": ROOF, "until": 1_793_000_000})).said,
+        [roof(), does(Does::OutsidersHere), Says::MutedUntil(1_793_000_000)]
+    );
     let out = [account(), does(Does::SignsOut), does(Does::CopyDeleted), does(Does::Loses(1))];
     assert_eq!(about(&s, "webex.signOut", json!({})).said, out);
     let off = [does(Does::UseWebex(false)), account(), does(Does::CopyDeleted), does(Does::Loses(1))];
@@ -217,6 +235,79 @@ fn what_isnt_found_cant_be_allowed() {
     }
     s.webex_show(None);
     assert!(!about(&s, "webex.download", json!({"message": SHARED, "attachment": FILE})).named());
+    done(s);
+}
+
+/// A space whose members were never read says nothing of who is in it: whatever an agent would do there
+/// can't be allowed, and that is said; of someone alone, their address is known or it can't be either.
+#[test]
+fn a_space_whose_members_arent_known_cant_be_allowed() {
+    let mut s = writing("webex-write-asked-members");
+    let old = ChatRow { kind: ChatKind::OneOnOne, ..row("Uk9PTTQ", "Ana Exemple") };
+    says(&mut s, Said::Chats { rows: vec![old], whole: false });
+    for (command, params) in [
+        ("webex.send", json!({"chat": "Uk9PTTQ", "text": "Oui"})),
+        ("webex.send", json!({"chat": GARDEN, "text": "Oui"})),
+        ("webex.setRead", json!({"chat": GARDEN, "read": true})),
+        ("webex.setFavorite", json!({"chat": "Uk9PTTQ", "on": true})),
+        ("webex.mute", json!({"chat": GARDEN, "until": 0})),
+    ] {
+        let said = about(&s, command, params.clone());
+        assert!(!said.named() && said.said.contains(&Says::MembersUnread { allowed: false }), "{command} {params}: {said:?}");
+    }
+    // Opened once, they are: the space itself is as its members say, before its row does.
+    s.webex_show(Some("Uk9PTTQ".into()));
+    let member = |who: &WebexMe| Member {
+        user_id: who.id.clone(),
+        name: who.name.clone(),
+        address: who.address.clone(),
+        tenant_id: Some(who.org.clone()),
+        ..Member::default()
+    };
+    says(&mut s, Said::Opened { chat: "Uk9PTTQ".into(), members: vec![member(&me()), member(&karim())], may_write: MayWrite::Yes });
+    let said = about(&s, "webex.send", json!({"chat": "Uk9PTTQ", "text": "Oui"}));
+    let named = Says::Room { name: "Ana Exemple".into(), id: "karim@fabrikam.example".into(), people: None };
+    assert_eq!((said.named(), said.said), (true, vec![named, does(Does::Outsider), text("Oui"), account()]));
+    // Its members read without an address: never by the name alone.
+    s.webex_show(None);
+    s.webex_chats.rows.iter_mut().filter(|r| r.id == "Uk9PTTQ").for_each(|r| r.members = 2);
+    assert!(!about(&s, "webex.send", json!({"chat": "Uk9PTTQ", "text": "Oui"})).named());
+    done(s);
+}
+
+/// Past the members a space is asked for, nobody knows who else is there: it is said.
+#[test]
+fn the_members_past_those_read_are_said() {
+    let mut s = writing("webex-write-asked-many");
+    let most = quatrelle_model::pim::webex::MAX_SPACE_MEMBERS;
+    s.webex_chats.rows.iter_mut().filter(|r| r.id == ROOF).for_each(|r| r.members = u32::try_from(most).unwrap());
+    let said = |s: &Session| about(s, "webex.send", json!({"chat": ROOF, "text": "Oui"})).said;
+    // Someone from outside is among those read: that says more.
+    assert_eq!(said(&s)[1], does(Does::OutsidersHere));
+    s.webex_show(None);
+    assert_eq!(said(&s)[1], does(Does::MoreMembers(most)), "{:?}", said(&s));
+    done(s);
+}
+
+/// An agent allowed to open a space, or its older messages, is asked about it the first time: it is
+/// named, and may be allowed before its members are known, since opening it is what reads them.
+#[test]
+fn a_space_opened_is_named() {
+    let s = writing("webex-write-asked-open");
+    for command in ["webex.open", "webex.older", "webex.actions"] {
+        let said = about(&s, command, json!({"chat": ROOF}));
+        assert_eq!(
+            (said.said.clone(), said.named(), said.params.clone()),
+            (vec![roof(), does(Does::OutsidersHere)], true, vec!["chat"]),
+            "{command}"
+        );
+        let garden = about(&s, command, json!({"chat": GARDEN}));
+        let named = Says::Room { name: "Garden".into(), id: GARDEN.into(), people: None };
+        assert_eq!((garden.said.clone(), garden.named()), (vec![named, Says::MembersUnread { allowed: true }], true), "{command}");
+        assert!(s.registry().get(command).unwrap().asks.is_none(), "{command}: not always asked");
+    }
+    assert_eq!(s.agent_talk("webex.open", &json!({"chat": null})), None);
+    assert!(s.registry().get("view.module").unwrap().label.contains("Webex"));
     done(s);
 }
 

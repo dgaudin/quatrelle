@@ -1619,6 +1619,9 @@ month	May	5月
 	This setting stays on this computer: the Webex app and your other devices don't see it.	この設定はこのコンピューターに残ります。Webex アプリやほかのデバイスからは見えません。
 	Everyone in this space is notified	このスペースの全員に通知されます
 	This person is outside your organization	この人は組織外の人です
+	The members of this conversation aren't known yet, so this can't be allowed: open it once in Quatrelle, then let the agent ask again	この会話のメンバーはまだわからないため、許可できません。Quatrelle で一度開いてから、エージェントにもう一度要求させてください
+	The members of this conversation aren't known yet: some may be outside your organisation	この会話のメンバーはまだわかりません。組織外の人がいる可能性があります
+	Only {n} members are known: others may be outside your organisation	わかっているメンバーは {n} 人だけです。ほかに組織外の人がいる可能性があります
 	A file is bigger than a conversation takes (100 MB)	ファイルが、会話が受け付ける大きさ (100 MB) を超えています
 	Tasks	タスク
 	New task	新しいタスク

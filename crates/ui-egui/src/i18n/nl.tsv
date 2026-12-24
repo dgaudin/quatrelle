@@ -1619,6 +1619,9 @@ month	May	mei
 	This setting stays on this computer: the Webex app and your other devices don't see it.	Deze instelling blijft op deze computer: de Webex-app en uw andere apparaten zien haar niet.
 	Everyone in this space is notified	Iedereen in deze ruimte krijgt een melding
 	This person is outside your organization	Deze persoon hoort niet bij uw organisatie
+	The members of this conversation aren't known yet, so this can't be allowed: open it once in Quatrelle, then let the agent ask again	De leden van dit gesprek zijn nog niet bekend, dus dit kan niet worden toegestaan: open het één keer in Quatrelle en laat de agent het dan opnieuw vragen
+	The members of this conversation aren't known yet: some may be outside your organisation	De leden van dit gesprek zijn nog niet bekend: sommigen horen misschien niet bij uw organisatie
+	Only {n} members are known: others may be outside your organisation	Er zijn maar {n} leden bekend: anderen horen misschien niet bij uw organisatie
 	A file is bigger than a conversation takes (100 MB)	Een bestand is groter dan een gesprek aanneemt (100 MB)
 	Tasks	Taken
 	New task	Nieuwe taak

@@ -1619,6 +1619,9 @@ month	May	5月
 	This setting stays on this computer: the Webex app and your other devices don't see it.	这项设置只保留在这台电脑上：Webex 应用和您的其他设备都看不到它。
 	Everyone in this space is notified	此空间中的所有人都会收到通知
 	This person is outside your organization	此人不属于您的组织
+	The members of this conversation aren't known yet, so this can't be allowed: open it once in Quatrelle, then let the agent ask again	尚不知道此对话的成员，因此无法允许：请先在 Quatrelle 中打开一次，然后让代理重新请求
+	The members of this conversation aren't known yet: some may be outside your organisation	尚不知道此对话的成员：其中可能有组织外部的人员
+	Only {n} members are known: others may be outside your organisation	仅知道 {n} 名成员：其他人可能不属于您的组织
 	A file is bigger than a conversation takes (100 MB)	有文件超过了会话接受的大小（100 MB）
 	Tasks	任务
 	New task	新建任务

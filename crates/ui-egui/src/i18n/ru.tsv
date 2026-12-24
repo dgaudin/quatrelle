@@ -1621,6 +1621,9 @@ month	May	Май
 	This setting stays on this computer: the Webex app and your other devices don't see it.	Эта настройка остаётся на этом компьютере: приложение Webex и другие ваши устройства её не видят.
 	Everyone in this space is notified	Все в этом пространстве получат уведомление
 	This person is outside your organization	Этот человек не из вашей организации
+	The members of this conversation aren't known yet, so this can't be allowed: open it once in Quatrelle, then let the agent ask again	Участники этой беседы ещё неизвестны, поэтому разрешить это нельзя: откройте её один раз в Quatrelle, затем пусть агент спросит снова
+	The members of this conversation aren't known yet: some may be outside your organisation	Участники этой беседы ещё неизвестны: некоторые могут быть не из вашей организации
+	Only {n} members are known: others may be outside your organisation	Известны не все участники, а только первые {n}: остальные могут быть не из вашей организации
 	A file is bigger than a conversation takes (100 MB)	Файл больше, чем принимает беседа (100 МБ)
 	Tasks	Задачи
 	New task	Новая задача

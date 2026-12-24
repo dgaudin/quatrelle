@@ -1621,6 +1621,9 @@ month	May	5월
 	This setting stays on this computer: the Webex app and your other devices don't see it.	이 설정은 이 컴퓨터에만 남습니다. Webex 앱과 다른 기기에서는 보이지 않습니다.
 	Everyone in this space is notified	이 스페이스의 모든 사람에게 알림이 갑니다
 	This person is outside your organization	이 사람은 조직 외부에 있습니다
+	The members of this conversation aren't known yet, so this can't be allowed: open it once in Quatrelle, then let the agent ask again	이 대화의 구성원을 아직 알 수 없어 허용할 수 없습니다. Quatrelle에서 한 번 연 다음 에이전트가 다시 요청하게 하세요
+	The members of this conversation aren't known yet: some may be outside your organisation	이 대화의 구성원을 아직 알 수 없습니다. 조직 외부 사람이 있을 수 있습니다
+	Only {n} members are known: others may be outside your organisation	알려진 구성원은 {n}명뿐입니다. 그 밖에 조직 외부 사람이 있을 수 있습니다
 	A file is bigger than a conversation takes (100 MB)	파일이 대화가 받는 크기(100MB)를 넘습니다
 	Tasks	작업
 	New task	새 작업

@@ -139,6 +139,7 @@ fn does(what: Does) -> String {
         Does::TellsEveryone => tl!("Everyone in this space is notified"),
         Does::Outsider => tl!("This person is outside your organization"),
         Does::OutsidersHere => tl!("Someone in this conversation is outside your organisation"),
+        Does::MoreMembers(n) => return tf!("Only {n} members are known: others may be outside your organisation", n = n),
         Does::MayBeInWebex => tl!("Not confirmed: it may be in Webex"),
         Does::Unchecked => tl!("Webex couldn't check this file. Open it anyway?"),
         Does::OpensInWebex => tl!("Open in Webex"),
@@ -200,6 +201,13 @@ pub(super) fn in_words(asked: &AgentTalk, held: Option<&Held>, when: impl Fn(i64
                 continue;
             }
             Said::Does(what) => does(*what),
+            Said::MembersUnread { allowed: false } => tl!(
+                "The members of this conversation aren't known yet, so this can't be allowed: open it once in Quatrelle, then let the agent ask again"
+            )
+            .to_string(),
+            Said::MembersUnread { allowed: true } => {
+                tl!("The members of this conversation aren't known yet: some may be outside your organisation").to_string()
+            }
             Said::Unknown(what) => tf!("Not found: {name}", name = what),
         };
         about.lines.push(line);

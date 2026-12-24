@@ -92,7 +92,10 @@ command that may no longer run by the time you answer (agents not let ask any mo
 kept meanwhile) isn't run, nor one the agent took back. One whose target changed before you
 answered (the draft sent elsewhere, other messages selected or another one open) asks again, as
 things are now, and says it changed. For Talk and Webex, the question names the account, the conversation
-and each person with their id or address, and what it can't name can't be allowed. **Always allow every command** lets agents run almost every
+and each person with their id or address, and what it can't name can't be allowed. In a Webex conversation
+whose members Quatrelle hasn't read yet, nobody can say who is there or whether someone is from outside
+your organisation: the question says so, and can't be allowed until you have opened that conversation
+once. Opening it is what reads them, so an agent may ask for that. **Always allow every command** lets agents run almost every
 command without asking — but these are *always* asked about, and can never be put in "always
 allow" on their own either: sending mail or invitations to other people (a message, automatic
 replies, a meeting's invitations, changes or cancellation, an answer to one, a Teams or Webex

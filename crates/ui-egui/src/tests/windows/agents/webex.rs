@@ -51,7 +51,15 @@ fn webex(name: &str) -> (MailApp, String) {
     let direct = ChatRow { kind: ChatKind::OneOnOne, person: Some(KARIM.into()), external: true, ..row(DIRECT, "Karim Exemple") };
     c.rows = vec![ChatRow { members: 3, ..row(ROOF, "Roof\u{202E}") }, ChatRow { link: app_link(AppLink::Im, "karim@fabrikam.example"), ..direct }];
     c.open = Some(ROOF.into());
-    let member = |id: &str, name: &str, address: &str| Member { user_id: id.into(), name: name.into(), address: address.into(), ..Member::default() };
+    // Of the user's organisation, in the open space.
+    let org = Some(me().org);
+    let member = |id: &str, name: &str, address: &str| Member {
+        user_id: id.into(),
+        name: name.into(),
+        address: address.into(),
+        tenant_id: org.clone(),
+        ..Member::default()
+    };
     c.members = [member(&me().id, "Ana Exemple", &me().address), member(KARIM, "Karim Exemple", "karim@fabrikam.example")].into_iter().collect();
     let plan = Attachment::Shared {
         id: "RklMRQ".into(),
@@ -210,4 +218,40 @@ fn what_changed_in_webex_is_asked_again() {
         assert!(matches!(a.agent_decisions().as_slice(), [(_, Ok(_))]), "{command}: as it is now");
         assert_eq!(webex_jobs(&mut a).len(), 1, "{command}");
     }
+}
+
+/// A space whose members were never read: the question says so and what to do, and has nothing to allow.
+/// What only opens it may be allowed. Past the members a space is asked for, that is said too.
+#[test]
+fn unknown_members_are_said_in_words() {
+    let (mut a, _) = webex("agents-webex-members");
+    let garden = "Uk9PTTI";
+    a.session.webex_chats.rows.push(row(garden, "Garden"));
+    let (said, can) = question(&mut a, "webex.send", &json!({"chat": garden, "text": "Hello"}));
+    let first =
+        "The members of this conversation aren't known yet, so this can't be allowed: open it once in Quatrelle, then let the agent ask again";
+    assert!(!can && said.iter().any(|l| l == first), "{said:?}");
+    let (said, can) = question(&mut a, "webex.open", &json!({"chat": garden}));
+    let maybe = "The members of this conversation aren't known yet: some may be outside your organisation";
+    assert!(can && said.iter().any(|l| l == maybe), "{said:?}");
+    a.session.webex_chats.rows[0].members = 500;
+    a.session.webex_chats.open = None;
+    let (said, can) = question(&mut a, "webex.send", &json!({"chat": ROOF, "text": "Hello"}));
+    assert!(can && said.iter().any(|l| l == "Only 500 members are known: others may be outside your organisation"), "{said:?}");
+}
+
+/// The messaging switched off and its copy kept: what isn't in it is lost all the same.
+#[test]
+fn what_isnt_in_the_copy_is_said_to_be_lost() {
+    let (mut a, _) = webex("agents-webex-not-kept");
+    let refused = OutState::NotSent { reason: Unsent::Refused, code: None };
+    let outgoing = vec![quatrelle_engine::model::pim::teams::Outgoing { seq: 0, state: refused, ..a.session.webex_chats.outgoing[0].clone() }];
+    // Started again, to know what its worker is called.
+    a.session.run("webex.chat", &json!({"on": false})).unwrap();
+    a.session.run("webex.chat", &json!({"on": true})).unwrap();
+    let start = |j| if let Job::WebexChat { job: Asked::Start { run, .. } } = j { Some(run) } else { None };
+    let run = a.session.take_jobs().into_iter().find_map(start).unwrap();
+    a.session.apply(MailEvent::WebexChat { run, event: quatrelle_engine::model::pim::webex::Event::Outbox { outgoing, firsts: vec![] } });
+    let (said, _) = question(&mut a, "webex.chat", &json!({"on": false}));
+    assert!(said.iter().any(|l| l.starts_with("1 message not sent isn't in the copy: ")), "{said:?}");
 }

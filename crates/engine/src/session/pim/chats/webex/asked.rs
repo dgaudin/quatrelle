@@ -8,12 +8,15 @@
 //! What is hostile here: the params (an agent's: anything) and the names (a stranger's: each on one line,
 //! cut, with the address beside it). Someone is named as the space's members say, never as a message
 //! does. What can't be named is said as such ([`AgentTalkSaid::Unknown`]): the window then lets nobody
-//! allow it. Nothing here asks Webex or reads a file: a file is said by its path.
+//! allow it. Who is in a space is known once its members were read: until then its name is Webex's or a
+//! stranger's word, and nothing says that someone there is of another organisation, so that nothing an
+//! agent would do there can be allowed ([`AgentTalkSaid::MembersUnread`]). Nothing here asks Webex or
+//! reads a file: a file is said by its path.
 
 use quatrelle_mime::Typed;
 use quatrelle_model::pim::talk::{MAX_NAME, MAX_TEXT, TalkSource};
-use quatrelle_model::pim::teams::{Attachment, ChatKind, NotifyLevel, OutKind, OutState, Part, Sender, Unsent, one_line, short_line};
-use quatrelle_model::pim::webex::{AppLink, DirectTo, app_link, assumed, webex_address_ok};
+use quatrelle_model::pim::teams::{Attachment, ChatKind, Member, NotifyLevel, OutKind, OutState, Part, Sender, Unsent, one_line, short_line};
+use quatrelle_model::pim::webex::{AppLink, DirectTo, MAX_SPACE_MEMBERS, app_link, assumed, is_internal, webex_address_ok};
 use serde_json::Value;
 
 use super::super::{AgentTalk, AgentTalkDoes as Does, AgentTalkField as Field, AgentTalkSaid as Said};
@@ -89,19 +92,37 @@ impl<'a> Asking<'a> {
         }
     }
 
-    /// The space `chat`: its name, the other person's address (else its id), how many are in it, and
-    /// whether someone there is of another organisation.
+    /// The space `chat`, which something is done in: its name, the other person's address, how many are in
+    /// it, and whether someone there is of another organisation. That is known of its members alone: not
+    /// read yet, or read without the other person's address, nothing can be allowed there.
     fn room_of(&mut self, chat: &str) -> Option<&'a ChatRow> {
-        let Some(row) = self.s.webex_chats.row(chat) else {
+        self.space(chat, false)
+    }
+
+    /// The same; `opened`: it is only shown, which is what reads its members, and may be allowed without.
+    fn space(&mut self, chat: &str, opened: bool) -> Option<&'a ChatRow> {
+        let s = self.s;
+        let Some(row) = s.webex_chats.row(chat) else {
             self.unknown(chat);
             return None;
         };
         let direct = row.kind == ChatKind::OneOnOne;
-        let id = self.s.webex_address_of(chat).unwrap_or_else(|| row.id.clone());
-        let people = usize::try_from(row.members).ok().filter(|n| *n > 0 && !direct);
-        self.say(Said::Room { name: one_line(&row.name), id: short_line(&id, MAX_NAME), people });
-        if row.external {
+        let address = s.webex_address_of(chat);
+        let id = address.as_deref().unwrap_or(&row.id);
+        // The open one's come before its row says how many they are.
+        let here = (s.webex_chats.open.as_deref() == Some(chat)).then_some(&s.webex_chats.members);
+        let count = usize::try_from(row.members).unwrap_or(usize::MAX).max(here.map_or(0, ChatMembers::len));
+        self.say(Said::Room { name: one_line(&row.name), id: short_line(id, MAX_NAME), people: Some(count).filter(|n| *n > 0 && !direct) });
+        let me = &s.prefs.webex_chat.me;
+        let outside = |m: &Member| m.user_id != me.id && !is_internal(m, &me.org);
+        if row.external || here.is_some_and(|m| m.iter().any(outside)) {
             self.does(if direct { Does::Outsider } else { Does::OutsidersHere });
+        } else if !direct && count >= MAX_SPACE_MEMBERS {
+            self.does(Does::MoreMembers(MAX_SPACE_MEMBERS));
+        }
+        let unread = if direct { address.is_none() } else { count == 0 };
+        if unread {
+            self.say(Said::MembersUnread { allowed: opened });
         }
         self.stamp.push(row.id.clone());
         Some(row)
@@ -222,15 +243,22 @@ impl<'a> Asking<'a> {
     /// What `verb` does; none for a command nothing is said of here.
     fn of(&mut self, verb: &str) -> Option<()> {
         match verb {
+            // Nothing goes out: neither always asks, and what it shows is named all the same.
+            "open" | "older" | "actions" => {
+                let chat = p::str(self.v, "chat").filter(|c| !c.is_empty())?;
+                self.params.push("chat");
+                self.space(chat, true);
+            }
             "send" => {
                 let row = self.room();
                 if self.v.get("replyTo").is_some_and(|r| !r.is_null()) {
                     self.message(row, "replyTo", true);
                 }
                 self.params.push("replyTo");
-                self.files();
                 self.written(row, &[]);
                 self.account();
+                // Last: their paths can be long, and nothing else is to be pushed out of sight by them.
+                self.files();
             }
             "edit" => {
                 let row = self.open_room();
@@ -331,9 +359,6 @@ impl<'a> Asking<'a> {
             Some(None) => self.unknown(local),
             None => {}
         }
-        for part in &o.parts {
-            self.say(Said::Field(Field::File, short_line(&part.name, MAX_NAME)));
-        }
         let words = o.body.plain();
         if !words.trim().is_empty() {
             self.say(Said::Text(words));
@@ -358,6 +383,9 @@ impl<'a> Asking<'a> {
             self.does(Does::MayBeInWebex);
         }
         self.account();
+        for part in &o.parts {
+            self.say(Said::Field(Field::File, short_line(&part.name, MAX_NAME)));
+        }
     }
 
     fn start_with(&mut self) {
