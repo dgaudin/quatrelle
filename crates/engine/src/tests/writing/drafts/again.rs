@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::{AgainAsk, Compose};
+use quatrelle_model::Sensitivity;
 
 mod hostile;
 mod refused;
@@ -89,6 +90,28 @@ fn ones_own_message_opens_as_it_was() {
     assert!(!raw.contains("<first@studio.example>") && raw.contains("Message-ID: "), "an id of its own");
     assert!(!raw.contains("Tue, 01 Dec 2026"), "a date of its own");
     assert!(raw.contains("Reply-To:") && raw.contains("Disposition-Notification-To:") && !raw.contains("boss@studio.example"), "{raw}");
+    done(s);
+}
+
+/// Its sensitivity goes with one's own message, and its expiry while it is still to come; not those
+/// of someone else's.
+#[test]
+fn a_confidential_message_stays_so_sent_again() {
+    let mut s = sample_session("again-confidential");
+    let (to_come, gone) = ("Mon, 01 Jan 2035 00:00:00 +0000", "Tue, 01 Dec 2020 00:00:00 +0000");
+    for (uid, from, expires, expected) in [
+        (9502, "riley@studio.example", to_come, (Sensitivity::Confidential, 2_051_222_400)),
+        (9503, "riley@studio.example", gone, (Sensitivity::Confidential, 0)),
+        (9504, "morgan@mill.example", to_come, (Sensitivity::Normal, 0)),
+    ] {
+        let raw = MINE
+            .replace("riley@studio.example>\r\nTo:", &format!("{from}>\r\nTo:"))
+            .replace("Importance: high", &format!("Sensitivity: Company-Confidential\r\nExpires: {expires}"));
+        put(&mut s, "Sent", uid, raw.as_bytes());
+        let c = taken(&mut s, "mail.resend");
+        assert_eq!((c.options.sensitivity, c.options.expires), expected, "{uid}");
+        s.run("compose.discard", &json!({})).unwrap();
+    }
     done(s);
 }
 

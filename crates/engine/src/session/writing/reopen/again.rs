@@ -209,6 +209,10 @@ impl Session {
             (c.bcc, c.show_cc) = (addr::format_field(&p.bcc), !p.bcc.is_empty());
             (c.reply_to, c.show_reply_to) = (addr::format_field(&p.reply_to), !p.reply_to.is_empty());
             c.voting = self.summary(&t.key).map(|m| m.voting.join(";")).unwrap_or_default();
+            // What it says of itself; when it stopped being worth reading isn't said of this one.
+            let (sensitivity, expires) = mime::written_properties(&t.raw);
+            c.options.sensitivity = sensitivity;
+            c.options.expires = if expires > self.clock.now { expires } else { 0 };
             if !as_new {
                 // The same message again: in its conversation, where it was.
                 (c.in_reply_to, c.references) = (p.in_reply_to.clone(), p.references.clone());
