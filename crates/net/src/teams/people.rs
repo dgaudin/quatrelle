@@ -6,8 +6,11 @@
 //!
 //! * One search is kept: the last thing typed (an earlier one is forgotten, an empty one
 //!   forgets all). It is asked a second after the last one, and answered with the people found,
-//!   never the user, at most [`PEOPLE_FOUND`] and each already cleaned by the client. Nothing
-//!   to ask (signed out, working offline) is answered at once: failed, no one.
+//!   never the user, at most [`PEOPLE_FOUND`] and each already cleaned by the client. With them come
+//!   the people of other organisations, whom no request is made for (`outside.rs`): those met in a
+//!   conversation, and whoever a whole address names. Nothing to ask (signed out, working offline), or
+//!   the directory not answering, is said failed, with them alone. A personal address, which Graph
+//!   reaches nobody by ([`personal_address`]), isn't asked of the directory.
 //! * One creation is kept, waiting or under way. The people are looked for in the copy first
 //!   (Review Focus 5): a one-to-one chat with the person, or a group (never a meeting's) whose
 //!   members are exactly the people and the user, not left, the most recently active, is the
@@ -16,35 +19,41 @@
 //!   the engine. A chat of the copy that Graph gives back (a one-to-one already there that was
 //!   left) keeps its record and is no longer left.
 //! * `POST /chats` isn't idempotent for a group: a creation is never made twice on its own. One
-//!   that got no answer is said "offline" and left; the user sends again.
+//!   that got no answer is said "offline" and left; the user sends again. Neither is one with someone
+//!   outside, even empty: it sends them a request. It goes when the user sends, never to see whether
+//!   they can be written to; refused because of them ([`assumed::refused_outside`]), it is said so.
 //!
 //! What is hostile here: the directory's answers (read and bounded by the client), the engine's
-//! people (ids that aren't object ids, too many, the user, a person twice: dropped with a warning,
-//! no request), and Graph's answer to the creation. What it protects: the user's conversations
-//! (no second chat, no group made twice) and Graph's limits. The log says counts and keyed
-//! hashes: never a name, an address, what was typed or a topic.
+//! people (ids that aren't object ids, addresses that aren't one, too many, the user, a person twice:
+//! dropped with a warning, no request), and Graph's answer to the creation. What it protects: the
+//! user's conversations (no second chat, no group made twice), the people outside (one request, and only
+//! when asked for) and Graph's limits. The log says counts and keyed hashes: never a name, an address,
+//! what was typed or a topic.
 
-use std::collections::BTreeSet;
 use std::time::Instant;
 
-use quatrelle_model::pim::teams::{Chat, ChatKind, Event, MAX_MEMBERS, NEW_CHAT_PEOPLE, NotCreated, PEOPLE_FOUND, Person, person_ok};
+use quatrelle_model::pim::teams::outside::assumed;
+use quatrelle_model::pim::teams::{
+    Chat, ChatKind, Event, MAX_MEMBERS, NEW_CHAT_PEOPLE, NotCreated, PEOPLE_FOUND, Person, once_each, person_ok, personal_address,
+};
 
 use super::files::code_of;
 use super::graph::{chat_of, member_of, search_term};
 use super::limits::Route;
 use super::store::{ChatRecord, local_ok};
-use super::sync::{dirty, flush};
+use super::sync::{dirty, flush, http_code};
 use super::worker::{Worker, busy, kind, of_the_network};
 use crate::NetError;
 
 mod outside;
 
-/// What the worker keeps of the people: the last search asked and not answered, and the creation
-/// waiting or under way (one of each).
+/// What the worker keeps of the people: the last search asked and not answered, the creation waiting or
+/// under way (one of each), and the people of other organisations the copy has.
 #[derive(Default)]
 pub(crate) struct People {
     search: Option<String>,
     create: Option<Creation>,
+    met: outside::Met,
 }
 
 /// A creation: what the engine asked for, and the chat once Graph has made it (its members not
@@ -62,7 +71,8 @@ fn online(w: &Worker) -> bool {
 }
 
 /// [`Job::Directory`]: `query` is the last thing typed; the search waits for [`step`]. An empty
-/// one forgets the one waiting.
+/// one forgets the one waiting. Teams not to be asked: answered at once, with the people outside
+/// known already.
 ///
 /// [`Job::Directory`]: quatrelle_model::pim::teams::Job::Directory
 pub(crate) fn directory(w: &mut Worker, query: String) {
@@ -72,8 +82,14 @@ pub(crate) fn directory(w: &mut Worker, query: String) {
         w.people.search = Some(query);
     } else {
         w.people.search = None;
-        w.say(Event::People { query, people: Vec::new(), failed: true });
+        found_people(w, query, Vec::new(), true);
     }
+}
+
+/// The people found for `query` said: the `directory`'s, and those of other organisations.
+fn found_people(w: &Worker, query: String, directory: Vec<Person>, failed: bool) {
+    let people = outside::with_others(w, &query, directory);
+    w.say(Event::People { query, people, failed });
 }
 
 /// [`Job::Create`]: the conversation `local` with `people` (a topic for a group). People who
@@ -90,10 +106,6 @@ pub(crate) fn create(w: &mut Worker, local: String, people: Vec<Person>, topic: 
     if !online(w) {
         return not_created(w, local, NotCreated::Offline, None);
     }
-    if people.iter().any(Person::outside) {
-        log::warn!("teams: a conversation with someone outside the organisation isn't created yet");
-        return not_created(w, local, NotCreated::Outside, None);
-    }
     if w.people.create.is_some() {
         return not_created(w, local, NotCreated::TooMany, None);
     }
@@ -101,23 +113,29 @@ pub(crate) fn create(w: &mut Worker, local: String, people: Vec<Person>, topic: 
         log::info!("teams: a conversation with those people was found in the copy: {}", w.hashed(&chat));
         return w.say(Event::Created { local, chat });
     }
+    if !assumed::IN_GROUPS && people.len() > 1 && people.iter().any(Person::outside) {
+        return not_created(w, local, NotCreated::Refused, None);
+    }
     w.people.create = Some(Creation { local, people, topic, made: None });
 }
 
 /// Why people can't be created a conversation with, if they can't: 1 to [`NEW_CHAT_PEOPLE`], each
-/// one a person once and never the user, and a local id as the outbox's.
+/// one a person once (by their id, and outside by their address too) and never the user, and a local id
+/// as the outbox's.
 fn unusable(w: &Worker, local: &str, people: &[Person]) -> Option<&'static str> {
-    let me = w.settings.object_id.to_ascii_lowercase();
-    let mut ids = BTreeSet::new();
+    let me = |p: &Person| {
+        let same = |a: &str, mine: &str| !a.is_empty() && a.eq_ignore_ascii_case(mine);
+        same(&p.id, &w.settings.object_id) || (p.outside() && same(&p.address, &w.settings.address))
+    };
     if !local_ok(local) {
         Some("not a local id")
     } else if people.is_empty() || people.len() > NEW_CHAT_PEOPLE {
         Some("not 1 to 20 people")
     } else if !people.iter().all(person_ok) {
         Some("someone who isn't a person")
-    } else if people.iter().any(|p| p.id.eq_ignore_ascii_case(&me)) {
+    } else if people.iter().any(me) {
         Some("the user among the people")
-    } else if !people.iter().all(|p| ids.insert(p.id.to_ascii_lowercase())) {
+    } else if !once_each(people) {
         Some("someone twice")
     } else {
         None
@@ -126,16 +144,15 @@ fn unusable(w: &Worker, local: &str, people: &[Person]) -> Option<&'static str> 
 
 /// The chat of the copy these people are the other members of, if there's one: a one-to-one chat
 /// for one person, a group (not a meeting's, not left) for several, whose members are exactly
-/// them and the user; the most recently active.
+/// them and the user (`outside::of_these`); the most recently active.
 fn found(w: &Worker, people: &[Person]) -> Option<String> {
     let copy = w.copy.as_ref()?;
-    let mut wanted: BTreeSet<String> = people.iter().map(|p| p.id.to_ascii_lowercase()).collect();
-    wanted.insert(w.settings.object_id.to_ascii_lowercase());
+    let (me, ours) = (&w.settings.object_id, &w.settings.tenant_id);
     let kind = if people.len() == 1 { ChatKind::OneOnOne } else { ChatKind::Group };
     copy.chats()
         .into_iter()
         .map(|r| r.chat)
-        .filter(|c| !c.left && c.kind == kind && c.members.iter().map(|m| m.user_id.to_ascii_lowercase()).collect::<BTreeSet<_>>() == wanted)
+        .filter(|c| !c.left && c.kind == kind && outside::of_these(c, people, me, ours))
         .max_by(|a, b| (a.last_activity, &a.id).cmp(&(b.last_activity, &b.id)))
         .map(|c| c.id)
 }
@@ -147,10 +164,14 @@ pub(crate) fn waiting(w: &Worker) -> bool {
 
 /// Nothing more is asked of Teams: what waits is given up and said, so that the window doesn't
 /// wait for it (a creation already made, its members not read, is found by the list's next pass).
+/// Switched off or signed out, the people met are forgotten too.
 pub(crate) fn stop(w: &mut Worker) {
-    let People { search, create } = std::mem::take(&mut w.people);
+    let (search, create) = (w.people.search.take(), w.people.create.take());
+    if !w.polling() {
+        w.people.met = outside::Met::default();
+    }
     if let Some(query) = search {
-        w.say(Event::People { query, people: Vec::new(), failed: true });
+        found_people(w, query, Vec::new(), true);
     }
     if let Some(c) = create {
         not_created(w, c.local, NotCreated::Offline, None);
@@ -200,7 +221,7 @@ fn make(w: &mut Worker, now: Instant) -> bool {
         },
         Err(e) => {
             log::warn!("teams: a conversation wasn't created: {}", kind(&e));
-            let (why, code) = failure(w, &e, now);
+            let (why, code) = failure(w, &e, people.iter().any(Person::outside), now);
             give_up(w, why, code);
         }
     }
@@ -209,8 +230,9 @@ fn make(w: &mut Worker, now: Instant) -> bool {
 
 /// How a creation that failed is said. Graph busy: waited for, and refused all the same (never
 /// made again on its own). No answer (the network, a connection closed) or the sign-in refused:
-/// offline. Anything else, a server's error too, is Graph's answer: refused, with its code.
-fn failure(w: &mut Worker, e: &NetError, now: Instant) -> (NotCreated, Option<String>) {
+/// offline. A refusal that is about them, with someone `outside`: said so ([`assumed::refused_outside`]).
+/// Anything else, a server's error too, is Graph's answer: refused, with its code.
+fn failure(w: &mut Worker, e: &NetError, outside: bool, now: Instant) -> (NotCreated, Option<String>) {
     if busy(e) {
         w.busy_wait(now);
         return (NotCreated::Refused, code_of(e));
@@ -222,7 +244,8 @@ fn failure(w: &mut Worker, e: &NetError, now: Instant) -> (NotCreated, Option<St
     if matches!(e, NetError::Auth(_)) {
         return (NotCreated::Offline, None);
     }
-    (NotCreated::Refused, code_of(e))
+    let theirs = outside && http_code(e).is_some_and(assumed::refused_outside);
+    (if theirs { NotCreated::Outside } else { NotCreated::Refused }, code_of(e))
 }
 
 /// The made chat's members, read; then it is kept in the copy, its row said, and it is created.
@@ -274,17 +297,27 @@ fn keep(w: &mut Worker, local: String, made: Chat, members: Option<Vec<quatrelle
         return not_created(w, local, NotCreated::Refused, None);
     }
     log::info!("teams: a conversation created: {}", w.hashed(&id));
+    outside::learn(w, &record.chat);
     dirty(w, &id);
     flush(w);
     w.say(Event::Created { local, chat: id });
 }
 
-/// The directory searched for the last thing typed, once.
+/// The directory searched for the last thing typed, once, after the people met are read from the copy (a
+/// slice each turn, no request).
 fn search(w: &mut Worker, now: Instant) -> bool {
     let Some(query) = w.people.search.clone() else { return false };
     if search_term(&query).is_empty() {
         w.people.search = None;
         w.say(Event::People { query, people: Vec::new(), failed: false });
+        return false;
+    }
+    if !outside::read(w, now) {
+        return false;
+    }
+    if personal_address(&query).is_some() {
+        w.people.search = None;
+        found_people(w, query, Vec::new(), false);
         return false;
     }
     if !w.may(Route::Directory, now) {
@@ -298,7 +331,7 @@ fn search(w: &mut Worker, now: Instant) -> bool {
             let me = w.settings.object_id.clone();
             let people: Vec<Person> = found.into_iter().filter(|p| !p.id.eq_ignore_ascii_case(&me)).take(PEOPLE_FOUND).collect();
             log::info!("teams: a directory search found {} people", people.len());
-            w.say(Event::People { query, people, failed: false });
+            found_people(w, query, people, false);
         }
         Err(e) => {
             log::warn!("teams: a directory search failed: {}", kind(&e));
@@ -307,7 +340,7 @@ fn search(w: &mut Worker, now: Instant) -> bool {
             } else if of_the_network(&e) {
                 w.pause(&e, now);
             }
-            w.say(Event::People { query, people: Vec::new(), failed: true });
+            found_people(w, query, Vec::new(), true);
         }
     }
     true

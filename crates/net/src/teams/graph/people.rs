@@ -6,11 +6,12 @@
 //! What is typed reaches the directory as one quoted term ([`search_term`]); what the directory
 //! answers is a server's: its people are kept by [`person_of`] only (an object id, a name on one
 //! line, an address without white space), [`PEOPLE_FOUND`] at most. A member is bound into a
-//! creation's request only by an object id, which can't change the address it names. Someone of
-//! another organisation isn't created a conversation with yet: refused before any request.
+//! creation's request only as [`Person::reached`] says: by an object id, which can't change the address
+//! it names, or by a checked address encoded whole ([`OutsideAddress::bound`]). Someone of another
+//! organisation goes with it, always: without it, Graph would take them for someone else.
 
 use quatrelle_model::pim::teams::{
-    ADDRESS_MAX, NEW_CHAT_PEOPLE, PEOPLE_FOUND, Person, TEAMS_QUERY_CHARS, is_bidi, is_object_id, one_line, person_ok,
+    ADDRESS_MAX, NEW_CHAT_PEOPLE, PEOPLE_FOUND, Person, Reached, TEAMS_QUERY_CHARS, is_bidi, is_object_id, once_each, one_line, person_ok,
 };
 
 use super::*;
@@ -82,19 +83,33 @@ impl TeamsClient {
 
     /// Create a conversation of the signed-in user (`me`) with these people, as Graph documents
     /// it: one person a one-to-one chat (Graph gives the one already there), more a group chat
-    /// named `topic` when it says something; each member bound by their object id, the user and
-    /// the organisation's people as owners, its guests as guests. Refused before any request
-    /// unless `me` and every person's id are object ids, the people 1 to [`NEW_CHAT_PEOPLE`],
-    /// each once and none the user. A creation isn't repeated on a 503: a group made twice is two.
+    /// named `topic` when it says something; the user and the organisation's people bound by their object
+    /// id as owners, its guests as guests, and someone of another organisation as an owner with their
+    /// organisation (`tenantId`): by their id, or by their address with what
+    /// [`TeamsClient::organisation_of`] says it is. Refused before any request unless `me` is an
+    /// object id, every person can be reached ([`Person::reached`]), the people 1 to
+    /// [`NEW_CHAT_PEOPLE`], each once and none the user. A creation isn't repeated on a 503: a group made
+    /// twice is two, and each sends someone outside a request.
     pub fn create_chat(&self, me: &str, people: &[Person], topic: Option<&str>) -> Result<Value> {
-        let mut ids = HashSet::from([me.to_ascii_lowercase()]);
-        let distinct = people.iter().all(|p| is_object_id(&p.id) && !p.outside() && ids.insert(p.id.to_ascii_lowercase()));
-        if !is_object_id(me) || people.is_empty() || people.len() > NEW_CHAT_PEOPLE || !distinct {
-            return Err(NetError::Refused("not people a conversation can be created with".into()));
+        let refused = || NetError::Refused("not people a conversation can be created with".into());
+        let mine = people.iter().any(|p| p.id.eq_ignore_ascii_case(me));
+        if !is_object_id(me) || people.is_empty() || people.len() > NEW_CHAT_PEOPLE || mine || !once_each(people) {
+            return Err(refused());
         }
-        let member = |id: &str, role: &str| json!({"@odata.type": "#microsoft.graph.aadUserConversationMember", "roles": [role], "user@odata.bind": format!("{}/users('{id}')", self.base)});
+        let member = |named: &str, role: &str| json!({"@odata.type": "#microsoft.graph.aadUserConversationMember", "roles": [role], "user@odata.bind": format!("{}/users('{named}')", self.base)});
+        let theirs = |named: &str, organisation: &str| {
+            let mut m = member(named, "owner");
+            m["tenantId"] = json!(organisation);
+            m
+        };
         let mut members = vec![member(me, "owner")];
-        members.extend(people.iter().map(|p| member(&p.id, if p.guest { "guest" } else { "owner" })));
+        for p in people {
+            members.push(match p.reached().ok_or_else(refused)? {
+                Reached::Directory { id, guest } => member(id, if guest { "guest" } else { "owner" }),
+                Reached::Met { id, organisation } => theirs(id, organisation),
+                Reached::Typed { address } => theirs(&address.bound(), &self.organisation_of(&address)?),
+            });
+        }
         let mut body = json!({"chatType": if people.len() == 1 { "oneOnOne" } else { "group" }, "members": members});
         if people.len() > 1
             && let Some(topic) = topic.filter(|t| !t.trim().is_empty())
