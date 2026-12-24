@@ -20,6 +20,10 @@
 //!   token not saying it carries it) is let go ([`Worker::meetings_lost`]): the renewals ask for
 //!   the chats' permissions alone, and the chats go on. While it's missing, an ask is answered so
 //!   without a request, those waiting as those that come: Graph would only say it again.
+//! * Who comes in to a meeting directly and who presents are read, or changed, for the meeting's id;
+//!   one known by its link alone (Exchange Online's) is looked for first, then changed: a request
+//!   each. What is answered is what Graph says it is after, never what was asked. A meeting whose
+//!   choice Graph refuses as it's made is made without it, once, and that is said before it is.
 //! * Graph's answer is read while its ask is still the one under way: a bug met reading it is
 //!   given up with an answer ([`given_up`]), never without one.
 //!
@@ -34,10 +38,12 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use quatrelle_model::pim::teams::{Event, MeetingAccess, MeetingRef, TeamsMeeting, TeamsMeetingError, TeamsMeetingFields, valid_teams_meeting_id};
+use quatrelle_model::pim::teams::{
+    Event, MeetingAccess, MeetingRef, TeamsMeeting, TeamsMeetingError, TeamsMeetingFields, teams_meeting_url, valid_teams_meeting_id,
+};
 use serde_json::Value;
 
-use super::graph::{meeting_id_of, meeting_of, meeting_patch};
+use super::graph::{access_of, access_patch, found_meeting, meeting_id_of, meeting_of, meeting_patch};
 use super::limits::Route;
 use super::worker::{Worker, busy, kind, meetings_granted, of_the_network};
 use crate::{NetError, Result};
@@ -72,6 +78,9 @@ enum What {
     Create {
         ask: u64,
         fields: TeamsMeetingFields,
+        /// Why Graph refused it with who comes in and who presents as chosen: it is asked again
+        /// without (`fields` no longer says them).
+        refused: Option<TeamsMeetingError>,
     },
     /// `patch`: what changed ([`meeting_patch`]); none, nothing to ask.
     Update {
@@ -85,6 +94,12 @@ enum What {
     Discard {
         id: String,
     },
+    /// Who comes in and who presents: read, or changed to `set` (never one that says nothing).
+    Access {
+        ask: u64,
+        meeting: MeetingRef,
+        set: Option<MeetingAccess>,
+    },
 }
 
 /// The request an ask makes, its own copy: the ask waits aside while it goes.
@@ -92,6 +107,9 @@ enum Request {
     Create(TeamsMeetingFields),
     Update(String, Value),
     Delete(String),
+    Read(String),
+    /// By its link.
+    Find(String),
 }
 
 impl What {
@@ -101,6 +119,11 @@ impl What {
             What::Create { fields, .. } => Some(Request::Create(fields.clone())),
             What::Update { id, patch } => patch.clone().map(|p| Request::Update(id.clone(), p)),
             What::Delete { id } | What::Discard { id } => Some(Request::Delete(id.clone())),
+            What::Access { meeting: MeetingRef::Link { url }, .. } => Some(Request::Find(url.clone())),
+            What::Access { meeting: MeetingRef::Id { id }, set, .. } => Some(match set.as_ref().and_then(access_patch) {
+                Some(patch) => Request::Update(id.clone(), patch),
+                None => Request::Read(id.clone()),
+            }),
         }
     }
 
@@ -111,6 +134,8 @@ impl What {
             What::Update { .. } => "changing a meeting",
             What::Delete { .. } => "deleting a meeting",
             What::Discard { .. } => "deleting a meeting whose answer was refused",
+            What::Access { set: None, .. } => "reading who comes in to a meeting",
+            What::Access { .. } => "changing who comes in to a meeting",
         }
     }
 }
@@ -119,7 +144,7 @@ impl What {
 ///
 /// [`Job::MeetingCreate`]: quatrelle_model::pim::teams::Job::MeetingCreate
 pub(crate) fn create(w: &mut Worker, ask: u64, fields: TeamsMeetingFields, now: Instant) {
-    queue(w, What::Create { ask, fields }, now);
+    queue(w, What::Create { ask, fields, refused: None }, now);
 }
 
 /// [`Job::MeetingUpdate`]: the meeting `id` changed from `before` (what was sent last) to
@@ -139,22 +164,16 @@ pub(crate) fn delete(w: &mut Worker, id: String, now: Instant) {
 }
 
 /// [`Job::MeetingAccess`]: who comes in to `meeting` directly and who presents, read or changed to
-/// `set`, for the window that asked (`ask`). Not written yet: said so at once, nothing asked of Teams.
+/// `set` (what it says nothing of stays as it is), for the window that asked (`ask`).
 ///
 /// [`Job::MeetingAccess`]: quatrelle_model::pim::teams::Job::MeetingAccess
-pub(crate) fn access(w: &mut Worker, ask: u64, _meeting: MeetingRef, _set: Option<MeetingAccess>, _now: Instant) {
-    let error = if w.polling() { not_written() } else { TeamsMeetingError::NotSignedIn };
-    w.say(Event::MeetingAccess { ask, access: None, error: Some(error) });
-}
-
-/// What an ask this version doesn't know how to make is answered: HTTP's own words for it.
-fn not_written() -> TeamsMeetingError {
-    TeamsMeetingError::Refused { status: 501, code: "NotImplemented".into() }
+pub(crate) fn access(w: &mut Worker, ask: u64, meeting: MeetingRef, set: Option<MeetingAccess>, now: Instant) {
+    queue(w, What::Access { ask, meeting, set: set.filter(|s| !s.is_unset()) }, now);
 }
 
 /// An ask in the queue, or answered at once: nothing can be asked of Teams (signed out or
-/// switched off; working offline), the meeting's id can't be one (no request could name it), or
-/// the queue is full.
+/// switched off; working offline), the meeting's id or link can't be one (no request could name
+/// it), or the queue is full.
 fn queue(w: &mut Worker, what: What, now: Instant) {
     let unasked = if !w.polling() {
         Some(TeamsMeetingError::NotSignedIn)
@@ -168,10 +187,13 @@ fn queue(w: &mut Worker, what: What, now: Instant) {
     if let Some(error) = unasked {
         return answer(w, what, error);
     }
-    if let What::Update { id, .. } | What::Delete { id } = &what
-        && !valid_teams_meeting_id(id)
-    {
-        log::warn!("teams: a meeting's id that can't be one was refused");
+    let named = match &what {
+        What::Update { id, .. } | What::Delete { id } | What::Access { meeting: MeetingRef::Id { id }, .. } => valid_teams_meeting_id(id),
+        What::Access { meeting: MeetingRef::Link { url }, .. } => teams_meeting_url(url),
+        What::Create { .. } | What::Discard { .. } => true,
+    };
+    if !named {
+        log::warn!("teams: a meeting's id or link that can't be one was refused");
         return answer(w, what, TeamsMeetingError::Untrusted);
     }
     if w.meetings.queue.len() >= MEETING_QUEUE {
@@ -247,6 +269,8 @@ fn send(w: &mut Worker, request: &Request, now: Instant) -> Result<Value> {
         Request::Create(fields) => w.request(Route::Meeting, now, |c| c.create_meeting(fields)),
         Request::Update(id, patch) => w.request(Route::Meeting, now, |c| c.update_meeting(id, patch)),
         Request::Delete(id) => w.request(Route::Meeting, now, |c| c.delete_meeting(id)).map(|()| Value::Null),
+        Request::Read(id) => w.request(Route::Meeting, now, |c| c.read_meeting(id)),
+        Request::Find(url) => w.request(Route::Meeting, now, |c| c.find_meeting(url)),
     }
 }
 
@@ -259,6 +283,10 @@ struct Answer {
     made: Option<String>,
     /// The answer is empty (a change made, said so).
     empty: bool,
+    /// Who comes in and who presents, of the meeting asked about (made, read, changed or found).
+    access: Option<MeetingAccess>,
+    /// The id of the meeting looked for by its link.
+    found: Option<String>,
 }
 
 /// Graph's answer to the request of `what`, read: the hostile part, done while its ask is still
@@ -268,9 +296,17 @@ fn read(what: &What, v: &Value) -> Answer {
         What::Create { .. } => {
             let meeting = meeting_of(v);
             let made = if meeting.is_none() { meeting_id_of(v) } else { None };
-            Answer { meeting, made, empty: false }
+            Answer { meeting, made, access: Some(access_of(v)), ..Answer::default() }
         }
-        What::Update { id, .. } => Answer { meeting: meeting_of(v).filter(|meeting| meeting.id == *id), made: None, empty: v.is_null() },
+        What::Update { id, .. } => Answer { meeting: meeting_of(v).filter(|meeting| meeting.id == *id), empty: v.is_null(), ..Answer::default() },
+        What::Access { meeting: MeetingRef::Id { id }, .. } => {
+            let access = meeting_id_of(v).filter(|given| given == id).map(|_| access_of(v));
+            Answer { access, empty: v.is_null(), ..Answer::default() }
+        }
+        What::Access { meeting: MeetingRef::Link { url }, .. } => {
+            let found = found_meeting(v, url);
+            Answer { access: found.map(access_of), found: found.and_then(meeting_id_of), ..Answer::default() }
+        }
         What::Delete { .. } | What::Discard { .. } => Answer::default(),
     }
 }
@@ -281,8 +317,16 @@ fn read(what: &What, v: &Value) -> Answer {
 /// empty one says the change was made.
 fn done(w: &mut Worker, m: Waiting, a: Answer, now: Instant) {
     match m.what {
-        What::Create { ask, .. } => {
+        What::Create { ask, fields, refused } => {
             if let Some(meeting) = a.meeting {
+                // Said first: the window has it when the meeting comes.
+                let got = a.access.unwrap_or_default();
+                if refused.is_some() {
+                    w.say(Event::MeetingAccess { ask, access: None, error: refused });
+                } else if !as_chosen(&fields.access, &got) {
+                    log::warn!("teams: a meeting was made with other people let in than chosen");
+                    w.say(Event::MeetingAccess { ask, access: Some(got), error: None });
+                }
                 log::info!("teams: a meeting was made: {}", w.hashed(&meeting.id));
                 return w.say(Event::MeetingCreated { ask, meeting: Some(meeting), error: None });
             }
@@ -308,14 +352,43 @@ fn done(w: &mut Worker, m: Waiting, a: Answer, now: Instant) {
             w.say(Event::MeetingDeleted { id, error: None });
         }
         What::Discard { id } => log::info!("teams: meeting {}, whose answer was refused, was deleted", w.hashed(&id)),
+        What::Access { ask, meeting, set } => {
+            let next = |meeting, set| Waiting { what: What::Access { ask, meeting, set }, asked: m.asked, sends: 0 };
+            match (meeting, a.found, a.access) {
+                // Found by its link: changed now, by its id.
+                (MeetingRef::Link { .. }, Some(id), _) if set.is_some() => w.meetings.queue.push_front(next(MeetingRef::Id { id }, set)),
+                (MeetingRef::Link { .. }, None, _) => {
+                    log::warn!("teams: no meeting of the user's is joined by that link");
+                    let error = TeamsMeetingError::Refused { status: 404, code: "NotFound".into() };
+                    w.say(Event::MeetingAccess { ask, access: None, error: Some(error) });
+                }
+                // Changed, and not said to what: read, rather than what was asked taken for it.
+                (meeting @ MeetingRef::Id { .. }, _, None) if a.empty && set.is_some() => w.meetings.queue.push_front(next(meeting, None)),
+                (_, _, Some(access)) => {
+                    log::info!("teams: who comes in to a meeting was {}", if set.is_some() { "changed" } else { "read" });
+                    w.say(Event::MeetingAccess { ask, access: Some(access), error: None });
+                }
+                (_, _, None) => {
+                    log::warn!("teams: who comes in to a meeting was asked, but Graph's answer was refused");
+                    w.say(Event::MeetingAccess { ask, access: None, error: Some(TeamsMeetingError::Untrusted) });
+                }
+            }
+        }
     }
+}
+
+/// Whether a meeting is as `chosen`: what wasn't chosen may be anything.
+fn as_chosen(chosen: &MeetingAccess, got: &MeetingAccess) -> bool {
+    (chosen.lobby.is_none() || chosen.lobby == got.lobby) && (chosen.presenters.is_none() || chosen.presenters == got.presenters)
 }
 
 /// A request that failed. Graph asking to wait (a 429; a 503 but to a creation): waited out, and
 /// sent again then, [`MEETING_SENDS`] sends in all. The network away: it waits for it, within its
 /// two minutes ([`expire`]). Anything else is the answer ([`error_of`]); the meetings' permission
-/// missing is let go, and the chats go on.
-fn failed(w: &mut Worker, m: Waiting, e: &NetError, now: Instant) {
+/// missing is let go, and the chats go on. A creation refused (400, 403: nothing was made) with
+/// who comes in or who presents chosen is asked once more without: the organisation may not allow
+/// the choice, and the meeting is wanted all the same.
+fn failed(w: &mut Worker, mut m: Waiting, e: &NetError, now: Instant) {
     log::warn!("teams: {} failed: {}", m.what.name(), kind(e));
     // Teams stopped on the way (the renewed token refused too): what waited was answered, and
     // this one is told why.
@@ -336,6 +409,16 @@ fn failed(w: &mut Worker, m: Waiting, e: &NetError, now: Instant) {
     if error == TeamsMeetingError::Consent {
         log::warn!("teams: the meetings' permission is missing; the chats go on without it");
         w.meetings_lost();
+    } else if going
+        && matches!(status_of(e), Some((400 | 403, _)))
+        && let What::Create { fields, refused, .. } = &mut m.what
+        && !fields.access.is_unset()
+    {
+        fields.access = MeetingAccess::default();
+        *refused = Some(error);
+        m.sends = 0;
+        w.meetings.queue.push_front(m);
+        return;
     }
     answer(w, m.what, error);
 }
@@ -383,6 +466,7 @@ fn answer(w: &Worker, what: What, error: TeamsMeetingError) {
         What::Update { id, .. } => w.say(Event::MeetingUpdated { id, meeting: None, error: Some(error) }),
         What::Delete { id } => w.say(Event::MeetingDeleted { id, error: Some(error) }),
         What::Discard { .. } => log::warn!("teams: a meeting whose answer was refused is left in Teams"),
+        What::Access { ask, .. } => w.say(Event::MeetingAccess { ask, access: None, error: Some(error) }),
     }
 }
 

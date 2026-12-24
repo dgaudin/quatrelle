@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Teams meetings through Graph's `/me/onlineMeetings`: made, changed and deleted, and the
-//! meeting Graph answers with read and checked.
+//! Teams meetings through Graph's `/me/onlineMeetings`: made, changed, read, looked for by their
+//! link and deleted, and the meeting Graph answers with read and checked.
+//!
+//! Who comes in directly (`lobbyBypassSettings.scope`) and who presents (`allowedPresenters`) are
+//! sent only when chosen, each alone: what isn't is left to the organisation. They are read back in
+//! Graph's own words ([`access_of`]), one that isn't offered here being none.
 //!
 //! What is sent is the user's: a meeting's subject (the appointment's title on one line, at most
 //! [`MEETING_SUBJECT_MAX`] characters) and its start and end, in UTC. What comes back is a
@@ -14,24 +18,73 @@
 //! code, never a title, a link, a passcode or an id.
 
 use quatrelle_model::job::Secret;
-use quatrelle_model::pim::teams::{TeamsMeeting, TeamsMeetingFields, is_bidi, teams_meeting_url, teams_meeting_value, valid_teams_meeting_id};
+use quatrelle_model::pim::teams::{
+    Lobby, MeetingAccess, Presenters, TeamsMeeting, TeamsMeetingFields, is_bidi, same_meeting, teams_meeting_url, teams_meeting_value,
+    valid_teams_meeting_id,
+};
 
 use super::*;
 
 /// The longest subject sent, in characters.
 pub const MEETING_SUBJECT_MAX: usize = 255;
+/// The most meetings looked at in the answer to a search by a link: one is joined by it.
+const FOUND_MAX: usize = 16;
 
 /// What `/me/onlineMeetings` makes a meeting from: its subject (the title on one line, at most
-/// [`MEETING_SUBJECT_MAX`] characters), and its start and end as UTC times
-/// (`2026-11-20T09:00:00Z`).
+/// [`MEETING_SUBJECT_MAX`] characters), its start and end as UTC times
+/// (`2026-11-20T09:00:00Z`), and who comes in and who presents when chosen.
 pub fn meeting_body(f: &TeamsMeetingFields) -> Value {
-    json!({"subject": subject(&f.title), "startDateTime": utc(f.start), "endDateTime": utc(f.end)})
+    let mut body = access_fields(&f.access);
+    body.insert("subject".into(), Value::String(subject(&f.title)));
+    body.insert("startDateTime".into(), Value::String(utc(f.start)));
+    body.insert("endDateTime".into(), Value::String(utc(f.end)));
+    Value::Object(body)
+}
+
+/// Who comes in and who presents, as Graph writes them; what isn't chosen isn't there.
+fn access_fields(a: &MeetingAccess) -> serde_json::Map<String, Value> {
+    let mut out = serde_json::Map::new();
+    if let Some(lobby) = a.lobby {
+        out.insert("lobbyBypassSettings".into(), json!({"scope": lobby.graph()}));
+    }
+    if let Some(presenters) = a.presenters {
+        out.insert("allowedPresenters".into(), Value::String(presenters.graph().into()));
+    }
+    out
+}
+
+/// Who comes in and who presents, as a meeting's `PATCH` says them; `None` when nothing is chosen.
+pub fn access_patch(a: &MeetingAccess) -> Option<Value> {
+    let patch = access_fields(a);
+    (!patch.is_empty()).then_some(Value::Object(patch))
+}
+
+/// Who comes in to a meeting directly and who presents in it, from Graph's answer about it. One it
+/// doesn't say, or says in a word that isn't offered here, is none: never taken for another.
+pub fn access_of(v: &Value) -> MeetingAccess {
+    let word = |at: &str| v.pointer(at).and_then(Value::as_str);
+    MeetingAccess {
+        lobby: word("/lobbyBypassSettings/scope").and_then(Lobby::of_graph),
+        presenters: word("/allowedPresenters").and_then(Presenters::of_graph),
+    }
+}
+
+/// The meeting `url` joins in the answer to a search by that link ([`TeamsClient::find_meeting`]):
+/// one whose own link joins the same meeting, whatever the server listed.
+pub fn found_meeting<'a>(v: &'a Value, url: &str) -> Option<&'a Value> {
+    let joined = |m: &Value| m.get("joinWebUrl").and_then(Value::as_str).is_some_and(|u| teams_meeting_url(u) && (u == url || same_meeting(u, url)));
+    v.get("value").and_then(Value::as_array)?.iter().take(FOUND_MAX).find(|m| joined(m) && meeting_id_of(m).is_some())
 }
 
 /// What changed between the fields last sent and these, as a meeting's `PATCH` says it: the
-/// subject when it is another, a start or an end that moved; `None` when nothing changed.
+/// subject when it is another, a start or an end that moved, who comes in or presents when another
+/// is chosen; `None` when nothing changed.
 pub fn meeting_patch(before: &TeamsMeetingFields, after: &TeamsMeetingFields) -> Option<Value> {
-    let mut patch = serde_json::Map::new();
+    let (was, is) = (before.access, after.access);
+    let mut patch = access_fields(&MeetingAccess {
+        lobby: is.lobby.filter(|_| is.lobby != was.lobby),
+        presenters: is.presenters.filter(|_| is.presenters != was.presenters),
+    });
     let title = subject(&after.title);
     if title != subject(&before.title) {
         patch.insert("subject".into(), Value::String(title));
@@ -116,6 +169,21 @@ impl TeamsClient {
     /// An id that isn't plausible is refused before any request.
     pub fn update_meeting(&self, id: &str, patch: &Value) -> Result<Value> {
         self.request("PATCH", &self.meeting_at(id)?, Some(patch), false, true)
+    }
+
+    /// A meeting as it is now. An id that isn't plausible is refused before any request.
+    pub fn read_meeting(&self, id: &str) -> Result<Value> {
+        self.request("GET", &self.meeting_at(id)?, None, false, true)
+    }
+
+    /// The user's meetings `url` joins, for [`found_meeting`]. A link that isn't Teams' own is refused
+    /// before any request; its quotes are doubled, then all of the filter is encoded.
+    pub fn find_meeting(&self, url: &str) -> Result<Value> {
+        if !teams_meeting_url(url) {
+            return Err(NetError::Refused("not a meeting's link".into()));
+        }
+        let filter = seg(&format!("JoinWebUrl eq '{}'", url.replace('\'', "''")));
+        self.request("GET", &self.at(&format!("/me/onlineMeetings?$filter={filter}")), None, false, true)
     }
 
     /// Delete a meeting; one already gone (404) counts as deleted. An id that isn't plausible is
@@ -220,6 +288,54 @@ mod tests {
             meeting_patch(&before, &all),
             Some(json!({"subject": "B", "startDateTime": "1970-01-01T00:00:00Z", "endDateTime": "1970-01-01T00:01:00Z"}))
         );
+    }
+
+    #[test]
+    fn who_comes_in_is_sent_only_when_chosen() {
+        let with = |lobby, presenters| TeamsMeetingFields { access: MeetingAccess { lobby, presenters }, ..budget() };
+        let keys = |v: Value| v.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()).unwrap_or_default();
+        assert_eq!(keys(meeting_body(&budget())), ["endDateTime", "startDateTime", "subject"], "nothing chosen, nothing said");
+        let body = meeting_body(&with(Some(Lobby::Trusted), None));
+        assert_eq!(body["lobbyBypassSettings"], json!({"scope": "organizationAndFederated"}));
+        assert_eq!(body.get("allowedPresenters"), None);
+        let body = meeting_body(&with(None, Some(Presenters::OnlyMe)));
+        assert_eq!((body.get("lobbyBypassSettings"), &body["allowedPresenters"]), (None, &json!("organizer")));
+        assert_eq!(access_patch(&MeetingAccess::default()), None);
+        // A change says the one that changed; the choice taken back says nothing: Graph has no word for it.
+        let (trusted, everyone) = (with(Some(Lobby::Trusted), Some(Presenters::OnlyMe)), with(Some(Lobby::Everyone), Some(Presenters::OnlyMe)));
+        assert_eq!(meeting_patch(&trusted, &everyone), Some(json!({"lobbyBypassSettings": {"scope": "everyone"}})));
+        assert_eq!(meeting_patch(&everyone, &everyone), None);
+        assert_eq!(meeting_patch(&everyone, &budget()), None);
+    }
+
+    #[test]
+    fn who_comes_in_is_read_in_graphs_own_words() {
+        for lobby in Lobby::ALL {
+            assert_eq!(access_of(&json!({"lobbyBypassSettings": {"scope": lobby.graph()}})).lobby, Some(lobby));
+        }
+        for presenters in Presenters::ALL {
+            assert_eq!(access_of(&json!({"allowedPresenters": presenters.graph()})).presenters, Some(presenters));
+        }
+        for other in [json!("invited"), json!("EVERYONE"), json!(""), json!(3), json!(null), json!({"scope": "everyone"})] {
+            let v = json!({"lobbyBypassSettings": {"scope": other}, "allowedPresenters": other});
+            assert_eq!(access_of(&v), MeetingAccess::default(), "{other}");
+        }
+        assert_eq!(access_of(&json!({"lobbyBypassSettings": "everyone"})), MeetingAccess::default());
+    }
+
+    #[test]
+    fn a_search_gives_the_meeting_of_that_link_only() {
+        let link = answer()["joinWebUrl"].as_str().unwrap().to_string();
+        let other = with("joinWebUrl", Some(json!("https://teams.microsoft.com/l/meetup-join/19%3ameeting_2%40thread.v2/0")));
+        let list = json!({"value": [other, with("id", Some(json!("a?b"))), answer()]});
+        assert_eq!(found_meeting(&list, &link), Some(&answer()));
+        // The link as another program writes it.
+        assert!(found_meeting(&list, "https://teams.microsoft.com/l/meetup-join/19%3Ameeting_1%40thread.v2/0").is_some());
+        for v in [json!({"value": [other]}), json!({"value": []}), json!({"value": answer()}), json!([answer()]), Value::Null] {
+            assert_eq!(found_meeting(&v, &link), None, "{v}");
+        }
+        let flood: Vec<Value> = (0..FOUND_MAX).map(|_| other.clone()).chain([answer()]).collect();
+        assert_eq!(found_meeting(&json!({"value": flood}), &link), None, "so many aren't looked through");
     }
 
     #[test]

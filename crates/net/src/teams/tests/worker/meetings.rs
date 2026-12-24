@@ -23,7 +23,7 @@ const NINE: i64 = 1_795_165_200;
 /// A meeting's id as Graph writes them (base64, with `/`, `+` and `=`), not one of the fake's.
 const SOMEONE: &str = "MSpkYzE3/NzRj+LTgx=";
 
-fn budget() -> TeamsMeetingFields {
+pub(super) fn budget() -> TeamsMeetingFields {
     TeamsMeetingFields { title: "Budget".into(), start: NINE, end: NINE + 3600, ..Default::default() }
 }
 
@@ -74,12 +74,12 @@ fn per_ask(said: &[model::Event]) -> BTreeMap<u64, usize> {
 
 /// A worker signed in by hand with the meetings' permission, its first pass over ([`Run`]), and
 /// the sign-in service of the test.
-struct Meet {
-    r: Run,
+pub(super) struct Meet {
+    pub(super) r: Run,
     desk: Arc<Desk>,
 }
 
-fn signed(teams: FakeTeams) -> Meet {
+pub(super) fn signed(teams: FakeTeams) -> Meet {
     let server = serve_teams(teams);
     let (mut w, desk, seen, creds) = by_hand(&server, grant(Some(TENANT)));
     let t0 = Instant::now();
@@ -93,11 +93,11 @@ fn signed(teams: FakeTeams) -> Meet {
 
 impl Meet {
     /// The test's clock.
-    fn now(&self) -> Instant {
+    pub(super) fn now(&self) -> Instant {
         self.r.t0 + self.r.at
     }
 
-    fn create(&mut self, ask: u64, fields: TeamsMeetingFields) {
+    pub(super) fn create(&mut self, ask: u64, fields: TeamsMeetingFields) {
         let now = self.now();
         meetings::create(&mut self.r.w, ask, fields, now);
     }
@@ -124,12 +124,12 @@ impl Meet {
     }
 
     /// Each meeting request the fake had: its route, the id it named, its body.
-    fn writes(&self) -> Vec<(String, String, Value)> {
+    pub(super) fn writes(&self) -> Vec<(String, String, Value)> {
         self.r.fake(|t| t.meeting_writes.clone())
     }
 
     /// A meeting of `fields` made for `ask`, as the worker answered it.
-    fn made(&mut self, ask: u64, fields: TeamsMeetingFields) -> TeamsMeeting {
+    pub(super) fn made(&mut self, ask: u64, fields: TeamsMeetingFields) -> TeamsMeeting {
         self.create(ask, fields);
         self.r.turns(Duration::from_secs(1));
         let said = self.answers();
