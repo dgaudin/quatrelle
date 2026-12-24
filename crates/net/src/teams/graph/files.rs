@@ -15,6 +15,7 @@ use std::io::Read;
 use std::net::IpAddr;
 
 use quatrelle_mime::sanitize_filename;
+use quatrelle_model::pim::teams::outside::assumed;
 use quatrelle_model::pim::teams::{ADDRESS_MAX, FILE_NAME_MAX, PARTS_MAX, PICTURE_INLINE_MAX, SHARE_PEOPLE, is_bidi, is_object_id};
 
 use super::*;
@@ -172,6 +173,9 @@ pub struct DriveItem {
     pub file: bool,
     /// Whether it is right in [`UPLOAD_FOLDER`], at its drive's root ([`in_upload_folder`]).
     pub in_upload_folder: bool,
+    /// The address of its page, where it can be shared by hand ([`assumed::FILE_PAGE`]), as Graph
+    /// gave it: whose drive it is on is the caller's to check.
+    pub page: Option<String>,
 }
 
 /// What a share did: the recipients granted, and those it failed for.
@@ -245,7 +249,7 @@ impl TeamsClient {
         if !own_segment(id) {
             return Err(NetError::Refused("not a file's id".into()));
         }
-        let select = "id,eTag,webDavUrl,webUrl,name,size,file,parentReference";
+        let select = format!("id,eTag,webDavUrl,{},name,size,file,parentReference", assumed::FILE_PAGE);
         let v = self.json("GET", &self.at(&format!("/me/drive/items/{}?$select={select}", seg(id))), None, false)?;
         drive_item_of(&v).ok_or_else(|| NetError::Protocol("Graph: a file's item without what a message needs".into()))
     }
@@ -273,6 +277,17 @@ impl TeamsClient {
         let req = self.prepared("POST", &self.at(&format!("/me/drive/items/{}/invite", seg(item))), Some(&body), false)?;
         let (status, v) = self.answered(&req, true)?;
         Ok(if status == 207 { shared_of(&v, to.len()) } else { Shared { granted: to.len(), failed: 0 } })
+    }
+
+    /// A chat's members as the chat itself says them (`$expand=members`): for one another organisation
+    /// made, whose list `/members` refuses. Cut short by Graph (it gives a link to the rest), they aren't
+    /// all there: an error, as a chat without any list is. The id must be one segment of the address.
+    pub fn members_with_chat(&self, chat: &str) -> Result<Vec<Value>> {
+        if !own_segment(chat) {
+            return Err(NetError::Refused("not a chat's id".into()));
+        }
+        let v = self.json("GET", &self.at(&format!("/chats/{}?$expand=members", seg(chat))), None, false)?;
+        expanded_members_of(&v).ok_or_else(|| NetError::Protocol("Graph: a chat without all of its members".into()))
     }
 
     /// Delete a file of the user's OneDrive (a check's own test file): the id must be one segment
@@ -575,7 +590,7 @@ pub fn etag_guid(etag: &str) -> Option<String> {
 /// A file's item (Graph's `driveItem`) as a message needs it: an id that is one segment of an
 /// address, a name (made a [`drive_name`]), its eTag's GUID and an `https` WebDAV address; its
 /// size, 0 when not said; whether it has the `file` facet, and is right in [`UPLOAD_FOLDER`]
-/// ([`in_upload_folder`]).
+/// ([`in_upload_folder`]); its page, when it has an `https` one.
 pub fn drive_item_of(v: &Value) -> Option<DriveItem> {
     let text = |k: &str| v.get(k).and_then(Value::as_str);
     Some(DriveItem {
@@ -586,6 +601,7 @@ pub fn drive_item_of(v: &Value) -> Option<DriveItem> {
         web_dav_url: text("webDavUrl").filter(|u| web_address(u))?.to_string(),
         file: v.get("file").is_some_and(Value::is_object),
         in_upload_folder: v.get("parentReference").is_some_and(in_upload_folder),
+        page: text(assumed::FILE_PAGE).filter(|u| web_address(u)).map(str::to_string),
     })
 }
 
@@ -601,6 +617,13 @@ pub fn in_upload_folder(parent: &Value) -> bool {
         Some(_) => false,
         None => parent.get("name").and_then(Value::as_str).is_some_and(|n| n.eq_ignore_ascii_case(UPLOAD_FOLDER)),
     }
+}
+
+/// The members a chat's own description holds, at most [`MAX_MEMBERS`]: `None` when it holds no list, or
+/// says that there are more.
+pub fn expanded_members_of(v: &Value) -> Option<Vec<Value>> {
+    let all = v.get("members")?.as_array()?;
+    (v.get("members@odata.nextLink").is_none() && all.len() <= MAX_MEMBERS).then(|| all.clone())
 }
 
 /// A share's answer when some of the `asked` recipients failed (207): those it lists as granted

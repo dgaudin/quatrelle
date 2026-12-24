@@ -6,16 +6,17 @@
 //! * At the take, a file is looked at (a regular file of 1 byte to [`FILE_MAX`]) and kept by its
 //!   path, size and modification time; a picture is read (a PNG or a JPEG by its first bytes, at
 //!   most [`PICTURE_INLINE_MAX`]) and its bytes kept beside the record until the message goes. A
-//!   file is taken only for a chat whose other members are known, at most [`SHARE_PEOPLE`], each
-//!   of the organisation with an object id or with an address: nothing goes half shared, nor to
-//!   no one. Else the message is "Not sent" at once.
+//!   file is taken only for a chat whose other members are known, each with a way to be given it
+//!   (`parts/share.rs`): nothing goes half shared, nor to no one. Else the message is "Not sent" at
+//!   once.
 //! * When the message's turn comes, its files are made ready one after the other, a request a
 //!   step on [`Route::Drive`]: the file looked at again (as it was attached, else "Not sent"), an
 //!   upload session asked for and handed to the upload lane, which sends the bytes without the
 //!   token while the worker goes on with the rest; then the item OneDrive made, which must be that
 //!   file (a file, of its size, in Teams' folder) on the user's own OneDrive; then the chat's
 //!   members read again from Graph, and the share with the other members as Graph gives them
-//!   then (not as the copy knew them), to read, signed in, no mail sent. What OneDrive made is
+//!   then (not as the copy knew them), to read, signed in, no mail sent: the organisation's
+//!   together, each person outside apart (`parts/share.rs`). What OneDrive made is
 //!   kept in the record at once: a retry or a check never uploads a file twice. Every file ready,
 //!   the message is posted with its pictures inside it and its files by reference.
 //! * A request answered 429 or 503 waits its `Retry-After`; one without an answer, or a server's
@@ -46,28 +47,25 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use quatrelle_mime::teams_write_parts;
-use quatrelle_model::pim::teams::{
-    Attachment, FILE_MAX, MAX_MEMBERS, Member, OutState, PARTS_MAX, PICTURE_INLINE_MAX, Part, SHARE_PEOPLE, is_internal, is_object_id,
-};
+use quatrelle_model::pim::teams::{Attachment, FILE_MAX, MAX_MEMBERS, Member, OutState, PARTS_MAX, PICTURE_INLINE_MAX, Part};
 use serde_json::Value;
 
 use super::*;
 use crate::http::Url;
 use crate::teams::files::{Done, Source, UploadFail, code_of, modified_of};
-use crate::teams::graph::{FileRef, Hosted, Recipient, address_ok, drive_name, host_tail, member_of, transfer_url};
+use crate::teams::graph::{FileRef, Hosted, drive_name, host_tail, transfer_url};
 use crate::teams::store::{PartRecord, Uploaded, path_ok};
 
 mod share;
 
+pub(super) use share::{Outside, unshared_with};
+
 /// The upload sessions a file's upload is begun in, in all, when OneDrive says them gone.
 const SESSIONS: u32 = 2;
-/// Members read for a share are read again when it goes later than this after them.
-const MEMBERS_FRESH: Duration = Duration::from_secs(60);
 
 /// A message's files being made ready, in memory only: the part in hand, its bytes gone up so
 /// far, its sessions gone and its uploads stopped on the lane, the item OneDrive made of it until
-/// the record keeps it, and the chat's members as Graph gave them for its share and when (read the
-/// step before, used once, within [`MEMBERS_FRESH`]).
+/// the record keeps it, and how far its share is.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Upload {
     part: usize,
@@ -75,7 +73,7 @@ pub(super) struct Upload {
     gone: u32,
     failed: u32,
     item: Option<String>,
-    members: Option<(Instant, Vec<Member>)>,
+    share: share::Sharing,
 }
 
 /// Where a message with parts stands when its turn comes.
@@ -92,7 +90,8 @@ pub(super) enum Ready {
 /// bytes apart, in order, for [`keep`]). Else why the message is "Not sent": a part that isn't a
 /// file or is empty ([`Unsent::FileGone`]), a file past [`FILE_MAX`] ([`Unsent::FileTooBig`]), a
 /// picture that isn't a PNG or a JPEG of at most [`PICTURE_INLINE_MAX`] or a path that can't be
-/// one ([`Unsent::Refused`]), a file for a chat it can't be shared in ([`Unsent::NotShared`]).
+/// one ([`Unsent::Refused`]), a file for a chat it can't be shared in ([`Unsent::NotShared`],
+/// [`Unsent::MembersUnknown`]).
 pub(super) fn taken(w: &Worker, chat: &str, parts: Vec<Part>) -> Result<(Vec<PartRecord>, Vec<Vec<u8>>), Unsent> {
     if parts.len() > PARTS_MAX {
         return Err(Unsent::Refused);
@@ -108,10 +107,8 @@ pub(super) fn taken(w: &Worker, chat: &str, parts: Vec<Part>) -> Result<(Vec<Par
             }
         }
     }
-    let members = w.copy.as_ref().and_then(|c| c.chat(chat)).map(|r| r.chat.members).unwrap_or_default();
-    let files = records.iter().any(|p| matches!(p, PartRecord::File { .. }));
-    if files && recipients(&members, &w.settings.object_id, &w.settings.tenant_id).is_none() {
-        return Err(Unsent::NotShared);
+    if records.iter().any(|p| matches!(p, PartRecord::File { .. })) {
+        share::shareable(w, chat)?;
     }
     Ok((records, pictures))
 }
@@ -179,24 +176,6 @@ pub(super) fn keep(copy: &Copy, op: &OpRecord, pictures: Vec<Vec<u8>>) -> quatre
     kept
 }
 
-/// Who a file goes to: the chat's `members` but the user `me`, people of the organisation
-/// `tenant` by their object id, the others by their address. `None` when one has neither, when
-/// no other member is known, or past [`SHARE_PEOPLE`].
-fn recipients<'a>(members: &'a [Member], me: &str, tenant: &str) -> Option<Vec<Recipient<'a>>> {
-    let others: Vec<&Member> = members.iter().filter(|m| !m.user_id.eq_ignore_ascii_case(me)).collect();
-    if me.is_empty() || others.is_empty() || others.len() > SHARE_PEOPLE {
-        return None;
-    }
-    others
-        .into_iter()
-        .map(|m| match () {
-            _ if is_internal(m, tenant) && is_object_id(&m.user_id) => Some(Recipient::Id(&m.user_id)),
-            _ if address_ok(&m.address) => Some(Recipient::Address(&m.address)),
-            _ => None,
-        })
-        .collect()
-}
-
 /// The copy opened: each message of `ops` it read back that carries what this run didn't take
 /// itself ([`unproven`]) is refused for the run, nothing of it read, uploaded or shared: its
 /// number kept apart ([`Outbox::refused`]), and itself made "Not sent" in `ops` and in the copy
@@ -234,10 +213,10 @@ fn unsent_read_back() -> OpState {
 /// A message of the outbox as the conversation shows it: one refused at the copy's opening
 /// ([`opened`]) "Not sent" without its number (the window asks for its files to be attached
 /// again, and deletes it by its local id), whatever the copy says of its state; any other as
-/// [`shown`] says it.
+/// [`shown`] says it, with whom its file couldn't be shared with ([`unshared_with`]).
 pub(super) fn said_as(w: &Worker, op: &OpRecord) -> Outgoing {
     if !w.outbox.refused.contains(&op.seq) {
-        return shown(w, op.outgoing());
+        return unshared_with(w, shown(w, op.outgoing()));
     }
     let state = if matches!(op.state, OpState::NotSent { .. }) { op.state.clone() } else { unsent_read_back() };
     OpRecord { seq: 0, state, ..op.clone() }.outgoing()
@@ -255,7 +234,7 @@ fn unproven(op: &OpRecord) -> bool {
 /// A message whose files aren't all ready (gone up and shared): a step for the first of them, a
 /// request at most. Its upload running, or the limiter not letting it go: it waits. Else, by
 /// where that file stands: its upload begun ([`begin`]), the item OneDrive made asked for
-/// ([`described`]), or its share ([`share`]). Every file ready: [`Ready::Post`].
+/// ([`described`]), or its share ([`share::share`]). Every file ready: [`Ready::Post`].
 pub(super) fn ready(w: &mut Worker, head: &Head, op: &mut OpRecord, now: Instant) -> Ready {
     // Never for a message refused at the copy's opening, whatever the copy says of it.
     if w.outbox.refused.contains(&op.seq) {
@@ -279,7 +258,7 @@ pub(super) fn ready(w: &mut Worker, head: &Head, op: &mut OpRecord, now: Instant
         _ => return Ready::Busy,
     };
     match (up, item) {
-        (Some(up), _) => share(w, op, at, &up.item, now),
+        (Some(up), _) => share::share(w, op, at, &up.item, now),
         (None, Some(item)) => described(w, op, at, &item, now),
         (None, None) => begin(w, head, op, at, now),
     }
@@ -332,57 +311,11 @@ fn described(w: &mut Worker, op: &mut OpRecord, at: usize, item: &str, now: Inst
         log::warn!("teams: a file gone up for conversation {} isn't on the user's own OneDrive: not sent", w.hashed(&op.chat));
         return not_sent(w, op, Unsent::Refused, None);
     }
+    share::page_known(w, op.seq, at, made.page);
     if let Some(PartRecord::File { up, .. }) = op.parts.get_mut(at) {
         *up = Some(Uploaded { item: made.id, guid: made.guid, url: made.web_dav_url, name: made.name, shared: false });
     }
     kept(w, op, now)
-}
-
-/// Part `at`'s file, the item `item`, shared with the chat's other members as they are now: as
-/// Graph gave them the step before ([`members_now`], read first, and again when the share goes
-/// more than [`MEMBERS_FRESH`] after), never as the copy knows them (someone removed since would
-/// get the file); with every one of them, or the message is "Not sent".
-fn share(w: &mut Worker, op: &mut OpRecord, at: usize, item: &str, now: Instant) -> Ready {
-    let hash = w.hashed(&op.chat);
-    let read = w.outbox.uploads.get_mut(&op.seq).and_then(|u| u.members.take());
-    let Some((_, members)) = read.filter(|(at, _)| now.saturating_duration_since(*at) <= MEMBERS_FRESH) else { return members_now(w, op, now) };
-    let Some(to) = recipients(&members, &w.settings.object_id, &w.settings.tenant_id) else {
-        log::warn!("teams: a file for conversation {hash} can't be shared with everyone in it: not sent");
-        return not_sent(w, op, Unsent::NotShared, None);
-    };
-    let shared = match w.request(Route::Drive, now, |c| c.invite(item, &to)) {
-        Ok(shared) => shared,
-        Err(e) => return failed(w, op, &e, Unsent::NotShared, now),
-    };
-    answered(w, op);
-    if shared.failed > 0 {
-        log::warn!("teams: a file for conversation {hash} was shared with {} of {}: not sent", shared.granted, to.len());
-        return not_sent(w, op, Unsent::NotShared, None);
-    }
-    log::info!("teams: a file for conversation {hash} shared with {} people", to.len());
-    if let Some(PartRecord::File { up: Some(up), .. }) = op.parts.get_mut(at) {
-        up.shared = true;
-    }
-    kept(w, op, now)
-}
-
-/// The chat's members read from Graph for the share that comes next, a request on its own step: a
-/// chat Graph doesn't know (404) or refuses is "Not sent", nothing shared; no answer is held back
-/// as any request of a file's is ([`failed`]).
-fn members_now(w: &mut Worker, op: &mut OpRecord, now: Instant) -> Ready {
-    if !w.may(Route::Members, now) {
-        return Ready::Busy;
-    }
-    let chat = op.chat.clone();
-    let members: Vec<Member> = match w.request(Route::Members, now, |c| c.members_all(&chat)) {
-        Ok(values) => values.iter().filter_map(member_of).take(MAX_MEMBERS).collect(),
-        Err(e) => return failed(w, op, &e, Unsent::NotShared, now),
-    };
-    answered(w, op);
-    if let Some(upload) = w.outbox.uploads.get_mut(&op.seq) {
-        upload.members = Some((now, members));
-    }
-    Ready::Busy
 }
 
 /// Whether a file's address is on the user's own OneDrive: its host, when known (read at the
@@ -436,10 +369,7 @@ fn failed(w: &mut Worker, op: &mut OpRecord, e: &NetError, why: Unsent, now: Ins
         }
         return Ready::Busy;
     }
-    let status = match e {
-        NetError::Closed(m) => http_code(&NetError::Protocol(m.clone())),
-        e => http_code(e),
-    };
+    let status = status_of(e);
     if !of_the_network(e) && !matches!(status, Some(500 | 502 | 504)) {
         log::warn!("teams: a file of a message to conversation {hash} was refused ({}): not sent", kind(e));
         return not_sent(w, op, why, code_of(e));
@@ -451,6 +381,14 @@ fn failed(w: &mut Worker, op: &mut OpRecord, e: &NetError, why: Unsent, now: Ins
     } else {
         w.pause(e, now);
         Ready::Busy
+    }
+}
+
+/// The status Graph answered a file's request with, when it answered.
+fn status_of(e: &NetError) -> Option<u16> {
+    match e {
+        NetError::Closed(m) => http_code(&NetError::Protocol(m.clone())),
+        e => http_code(e),
     }
 }
 

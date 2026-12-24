@@ -104,6 +104,9 @@ pub(crate) struct Outbox {
     /// ([`parts::opened`]), by number: never a head, never sent again, said without their number,
     /// whatever the copy holds of them. At most the outbox's records ([`OUTBOX_MAX`]).
     refused: HashSet<u64>,
+    /// What this run knows of the messages whose files go to people outside the organisation, by number
+    /// (`parts/share.rs`): never in the copy.
+    outside: HashMap<u64, parts::Outside>,
     /// The chats' settings waiting, the chats to leave and those whose pins to read (`settings.rs`).
     settings: settings::Settings,
 }
@@ -751,5 +754,7 @@ fn keep(w: &mut Worker, ops: &[OpRecord]) {
     w.outbox.checks.retain(|seq, _| heads.iter().any(|h| h.check && h.seq == *seq));
     w.outbox.held.retain(|seq| heads.iter().any(|h| h.seq == seq));
     w.outbox.uploads.retain(|seq, _| heads.iter().any(|h| h.seq == *seq));
+    // A number comes again: what was known of the message that had it goes with it.
+    w.outbox.outside.retain(|seq, _| ops.iter().any(|o| o.seq == *seq));
     w.outbox.heads = heads;
 }

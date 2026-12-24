@@ -616,8 +616,8 @@ fn a_chat_of_too_many_people_takes_no_file() {
     assert_eq!(r.hits("uploadSession"), 0);
 }
 
-/// P-17: a file no one could open (no other member known), or not everyone (someone from outside
-/// without an address), isn't taken; a picture alone needs no one.
+/// P-17: a file no one could open (no member known), or not everyone (someone from outside without an
+/// address), isn't taken; a picture alone needs no one.
 #[test]
 fn a_file_for_people_it_cant_be_shared_with_isnt_taken() {
     let mut stranger = FakeUser::new(BRUNO, "Bruno Reis");
@@ -631,9 +631,9 @@ fn a_file_for_people_it_cant_be_shared_with_isnt_taken() {
     alone.chat.members.clear();
     r.w.copy.as_ref().unwrap().put_chat(&alone).unwrap();
     let path = file("report.pdf", &[7u8; 4_000]);
-    for (chat, local) in [(CHAT, "1-1"), (GROUP, "1-2")] {
+    for (chat, local, reason) in [(CHAT, "1-1", Unsent::MembersUnknown), (GROUP, "1-2", Unsent::NotShared)] {
         r.send_with(chat, local, "For whom?", vec![Part::File { path: path.clone() }]);
-        assert_eq!(r.answered(chat), (0, local.to_string(), OutState::NotSent { reason: Unsent::NotShared, code: None }), "{chat}");
+        assert_eq!(r.answered(chat), (0, local.to_string(), OutState::NotSent { reason, code: None }), "{chat}");
     }
     let picture = file("paste.png", &png(100));
     r.send_with(CHAT, "1-3", "", vec![Part::Picture { path: picture }]);
