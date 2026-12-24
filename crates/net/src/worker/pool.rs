@@ -9,6 +9,8 @@ use credentials::typed_password;
 mod attempts;
 pub(super) use attempts::{AllAsked, Asked};
 pub(super) use signing_out::give_back;
+mod behind;
+use behind::hand;
 mod checking;
 pub(super) mod credentials;
 mod data_file;
@@ -36,6 +38,9 @@ pub(super) enum Edit {
     Archive(Box<AccountConfig>, Vec<MessageKey>, String, Option<String>),
     /// A step of a transfer between accounts done on this computer alone.
     Transfer(quatrelle_model::job::transfer::Job),
+    /// What names a folder, for the account's thread: handed to it once it was told of the changes
+    /// made before ([`Pool::after_edits`]).
+    Hand(Box<Job>, Sender<Job>),
     /// Answered once every change handed over before it is in the cache ([`edits_written`]).
     Flush(Sender<()>),
 }
@@ -112,6 +117,7 @@ fn edit_writer(store: Store, sink: Sink, rx: Receiver<Edit>) {
                 }
             }
             Edit::Transfer(job) => changes::transfer_here(&store, &sink, job),
+            Edit::Hand(job, worker) => hand(&sink, *job, &worker),
             Edit::Flush(done) => {
                 let _ = done.send(());
             }
@@ -682,14 +688,10 @@ impl Pool {
                             },
                             None => other,
                         };
-                        if let Err(mpsc::SendError(unsent)) = h.tx.send(other) {
-                            if let Some(change) = unsent.rule_change() {
-                                self.sink.emit(changes::rules::rules_failed(&id, change, "the account is offline".into(), false, None));
-                            }
-                            self.sink.emit(Event::Notice {
-                                account: id,
-                                message: "the account's connection stopped; restart it from the account menu".into(),
-                            });
+                        if matches!(other, Job::FileMessages { .. }) {
+                            self.after_edits(other, &h.tx);
+                        } else {
+                            hand(&self.sink, other, &h.tx);
                         }
                     }
                     None => self.sink.emit(Event::Notice { account: id, message: "the account is not connected".into() }),
