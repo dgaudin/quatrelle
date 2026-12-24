@@ -64,14 +64,15 @@ fn a_file_said_elsewhere_isnt_taken() {
     assert_eq!((state(&s), s.take_webex_saved()), (None, None), "not asked for");
     let deeper = open_folder("a/plan.pdf");
     let up = open_folder("../plan.pdf");
-    for (to, path) in [(None, "/etc/passwd"), (None, deeper.as_str()), (None, up.as_str()), (Some("/tmp/plan.pdf"), "/tmp/other.pdf")] {
+    let (wanted, other) = (at("plan.pdf"), at("other.pdf"));
+    for (to, path) in [(None, "/etc/passwd"), (None, deeper.as_str()), (None, up.as_str()), (Some(&wanted), other.as_str())] {
         get(&mut s, to.map_or(json!({}), |to| json!({"to": to}))).unwrap();
         ended(&mut s, saved(path));
         assert_eq!(state(&s), Some(TeamsFileState::Failed { why: FileWhy::Refused, code: None }), "{path}");
         assert_eq!(s.take_webex_saved(), None);
     }
-    get(&mut s, json!({"to": "/tmp/plan.pdf"})).unwrap();
-    ended(&mut s, saved("/tmp/plan.pdf"));
+    get(&mut s, json!({"to": at("plan.pdf")})).unwrap();
+    ended(&mut s, saved(&at("plan.pdf")));
     assert_eq!(s.take_webex_saved().map(|f| f.how), Some(TalkSavedHow::SavedAs));
     done(s);
 }
@@ -101,7 +102,7 @@ fn only_a_file_shown_is_fetched() {
     for (message, attachment) in [(MINE, FILE), (SHARED, "T3RoZXI"), ("TTk", FILE)] {
         assert!(run(&mut s, "webex.download", json!({"message": message, "attachment": attachment})).is_err(), "{message} {attachment}");
     }
-    assert!(get(&mut s, json!({"to": "/tmp/a\nb"})).is_err());
+    assert!(get(&mut s, json!({"to": at("a\nb")})).is_err());
     let file = |n: usize| ChatMessage { id: format!("Rk{n}"), ..s.webex_chats.message(SHARED).unwrap().clone() };
     let more: Vec<ChatMessage> = (0..9).map(file).collect();
     s.webex_chats.window.extend(more);

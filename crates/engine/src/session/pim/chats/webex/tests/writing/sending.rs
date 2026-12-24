@@ -12,9 +12,9 @@ use crate::{TEAMS_LEFT, TEAMS_TOO_MANY, WEBEX_MAY_BE_THERE, WEBEX_MODERATORS, WE
 #[test]
 fn files_go_one_by_one_and_the_text_with_the_last() {
     let mut s = writing("webex-write-send-files");
-    let files = json!(["/tmp/a.pdf", "/tmp/b.pdf"]);
+    let files = json!([at("a.pdf"), at("b.pdf")]);
     let said =
-        run(&mut s, "webex.send", json!({"chat": ROOF, "text": "Voici", "files": files, "pictures": ["/tmp/c.png"], "replyTo": THEIRS})).unwrap();
+        run(&mut s, "webex.send", json!({"chat": ROOF, "text": "Voici", "files": files, "pictures": [at("c.png")], "replyTo": THEIRS})).unwrap();
     let jobs = asked(&mut s);
     let sent: Vec<_> = jobs
         .iter()
@@ -28,7 +28,7 @@ fn files_go_one_by_one_and_the_text_with_the_last() {
         .collect();
     let locals: Vec<String> = serde_json::from_value(said["locals"].clone()).unwrap();
     let file = |p: &str| Some(Part::File { path: p.into() });
-    let expected = [("", file("/tmp/a.pdf")), ("", file("/tmp/b.pdf")), ("Voici", Some(Part::Picture { path: "/tmp/c.png".into() }))];
+    let expected = [("", file(&at("a.pdf"))), ("", file(&at("b.pdf"))), ("Voici", Some(Part::Picture { path: at("c.png") }))];
     assert_eq!(sent.len(), 3);
     for ((local, text, part), ((wanted, wanted_part), given)) in sent.iter().zip(expected.iter().zip(&locals)) {
         assert_eq!((text.as_str(), part, local), (*wanted, wanted_part, given));
@@ -113,8 +113,8 @@ fn what_cant_go_changes_nothing() {
     let mut s = writing("webex-write-send-caps");
     let long = "é".repeat(assumed::LONGEST);
     assert_eq!(run(&mut s, "webex.send", json!({"chat": ROOF, "text": long})), refused(WEBEX_TOO_LONG));
-    let many: Vec<String> = (0..11).map(|n| format!("/tmp/{n}")).collect();
-    for files in [json!(many), json!(["plan.pdf"]), json!(["/tmp/a\nb"]), json!(["/tmp/a", ".."])] {
+    let many: Vec<String> = (0..11).map(|n| at(&n.to_string())).collect();
+    for files in [json!(many), json!(["plan.pdf"]), json!([at("a\nb")]), json!([at("a"), ".."])] {
         assert!(matches!(run(&mut s, "webex.send", json!({"chat": ROOF, "text": "x", "files": files})), Err(CmdError::Params(_))), "{files}");
     }
     assert_eq!((asked(&mut s), s.webex_chats.outgoing.len()), (vec![], 0));
@@ -122,7 +122,7 @@ fn what_cant_go_changes_nothing() {
         run(&mut s, "webex.send", json!({"chat": ROOF, "text": "x"})).unwrap();
     }
     asked(&mut s);
-    assert_eq!(run(&mut s, "webex.send", json!({"chat": ROOF, "text": "x", "files": ["/tmp/a", "/tmp/b"]})), disabled(TEAMS_TOO_MANY));
+    assert_eq!(run(&mut s, "webex.send", json!({"chat": ROOF, "text": "x", "files": [at("a"), at("b")]})), disabled(TEAMS_TOO_MANY));
     assert_eq!(asked(&mut s), [], "not even the first");
     run(&mut s, "webex.send", json!({"chat": GARDEN, "text": "x"})).unwrap();
     assert_eq!((s.webex_chats.outgoing.len(), s.webex_chats.unsent), (OUTBOX_CHAT_MAX - 1, 50));
@@ -173,7 +173,7 @@ fn sent_again_or_let_go() {
 #[test]
 fn a_message_refused_at_the_door_is_kept() {
     let mut s = writing("webex-write-send-door");
-    run(&mut s, "webex.send", json!({"chat": ROOF, "text": "Le plan", "files": ["/tmp/plan.pdf"]})).unwrap();
+    run(&mut s, "webex.send", json!({"chat": ROOF, "text": "Le plan", "files": [at("plan.pdf")]})).unwrap();
     let job = asked(&mut s);
     let o = s.webex_chats.outgoing[0].clone();
     outbox(&mut s, vec![Outgoing { state: not_sent(Unsent::TooMany), parts: vec![], ..o.clone() }]);

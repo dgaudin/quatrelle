@@ -95,8 +95,7 @@ fn every_command_that_asks_is_said() {
 fn a_message_is_said_whole() {
     let mut s = writing("webex-write-asked-send");
     let words = "Bruno et tous, venez";
-    let params =
-        json!({"chat": ROOF, "text": words, "mentions": [[0, 5, karim().id], [9, 13, "all"]], "replyTo": THEIRS, "files": ["/tmp/plan.pdf"]});
+    let params = json!({"chat": ROOF, "text": words, "mentions": [[0, 5, karim().id], [9, 13, "all"]], "replyTo": THEIRS, "files": [at("plan.pdf")]});
     let expected = [
         roof(),
         // The open space's own members say it, before its row does.
@@ -107,7 +106,7 @@ fn a_message_is_said_whole() {
         does(Does::TellsEveryone),
         account(),
         // Last: ten long paths would push what matters more out of sight.
-        field(Field::File, "/tmp/plan.pdf"),
+        field(Field::File, &at("plan.pdf")),
     ];
     assert_eq!(about(&s, "webex.send", params.clone()).said, expected);
     // Its looks aren't said: the params stay in sight.
@@ -151,10 +150,10 @@ fn the_others_are_said() {
     let plan = || from("ana@studio.example", "Ana Exemple", "Le plan", false);
     let file = || field(Field::File, "plan.pdf");
     assert_eq!(about(&s, "webex.download", get(json!({}))).said, [roof(), does(Does::OutsidersHere), plan(), file(), does(Does::OpensFile)]);
-    let to = get(json!({"to": "/tmp/p.pdf", "unscanned": true}));
+    let to = get(json!({"to": at("p.pdf"), "unscanned": true}));
     assert_eq!(
         about(&s, "webex.download", to).said,
-        [roof(), does(Does::OutsidersHere), plan(), file(), field(Field::SaveTo, "/tmp/p.pdf"), does(Does::Unchecked)]
+        [roof(), does(Does::OutsidersHere), plan(), file(), field(Field::SaveTo, &at("p.pdf")), does(Does::Unchecked)]
     );
     assert_eq!(about(&s, "webex.call", json!({"chat": DIRECT})).said, [direct(), does(Does::Outsider), does(Does::CallsInWebex)]);
 
@@ -210,7 +209,7 @@ fn what_isnt_found_cant_be_allowed() {
         ("webex.send", json!({"chat": GARDEN, "text": "x", "replyTo": THEIRS})),
         ("webex.send", json!({"chat": ROOF, "text": "Bruno", "mentions": [[0, 5, "S29tZW9uZQ"]]})),
         ("webex.send", json!({"chat": ROOF, "text": "x".repeat(8_000)})),
-        ("webex.send", json!({"chat": ROOF, "text": "x", "files": "/tmp/a"})),
+        ("webex.send", json!({"chat": ROOF, "text": "x", "files": at("a")})),
         ("webex.edit", json!({"chat": GARDEN, "message": MINE, "text": "x"})),
         ("webex.edit", json!({"chat": ROOF, "message": "TTk", "text": "x"})),
         ("webex.delete", json!({"chat": ROOF, "message": "TTk"})),

@@ -24,6 +24,12 @@ pub(crate) fn karim() -> WebexMe {
     WebexMe { id: "UEVPUExFL2thcmlt".into(), name: "Karim Exemple".into(), address: "karim@fabrikam.example".into(), org: "T1JHL2ZhYnJpa2Ft".into() }
 }
 
+/// The full path of a file called `name`, on whichever system the tests run: `/tmp/…` isn't one on
+/// Windows.
+pub(crate) fn at(name: &str) -> String {
+    if cfg!(windows) { format!(r"C:\tmp\{name}") } else { format!("/tmp/{name}") }
+}
+
 /// What was asked of the Webex worker, and of the meetings' thread.
 pub(crate) fn asked(s: &mut Session) -> Vec<Asked> {
     s.take_jobs().into_iter().filter_map(|j| if let Job::WebexChat { job } = j { Some(job) } else { None }).collect()
@@ -261,7 +267,7 @@ fn a_commands_params_are_checked_first() {
         ("webex.send", json!({"chat": "Uk9PTTM", "text": "x"})),
         ("webex.send", json!({"chat": "Uk9PTTE", "text": "é", "bold": [[0, 1]]})),
         ("webex.send", json!({"chat": "Uk9PTTE", "text": "x", "replyTo": "a/b"})),
-        ("webex.send", json!({"chat": "Uk9PTTE", "text": "x", "files": "/tmp/a"})),
+        ("webex.send", json!({"chat": "Uk9PTTE", "text": "x", "files": at("a")})),
         ("webex.edit", json!({"chat": "Uk9PTTI", "message": "TQ", "text": "x"})),
         ("webex.edit", json!({"chat": "Uk9PTTE", "message": "TQ", "text": ""})),
         ("webex.delete", json!({"chat": "Uk9PTTE", "message": ".."})),
@@ -308,12 +314,12 @@ fn a_commands_params_are_checked_first() {
     assert_eq!(asked(&mut s), asked_for, "nothing older is asked of an empty window");
     let right = [
         ("webex.send", json!({"chat": "Uk9PTTE", "text": "x", "mentions": [[0, 1, "all"]]})),
-        ("webex.send", json!({"chat": "Uk9PTTE", "text": "", "files": ["/tmp/plan.pdf"]})),
+        ("webex.send", json!({"chat": "Uk9PTTE", "text": "", "files": [at("plan.pdf")]})),
         ("webex.edit", json!({"chat": "Uk9PTTE", "message": "TQ", "text": "x"})),
         ("webex.delete", json!({"chat": "Uk9PTTE", "message": "TQ"})),
         ("webex.people", json!({"query": "an"})),
         ("webex.startWith", json!({"address": " bruno@studio.example ", "text": "x"})),
-        ("webex.download", json!({"message": "TQ", "attachment": "Rg", "to": "/tmp/plan.pdf", "unscanned": true})),
+        ("webex.download", json!({"message": "TQ", "attachment": "Rg", "to": at("plan.pdf"), "unscanned": true})),
         ("webex.openInWebex", json!({"chat": "Uk9PTTE"})),
         ("webex.call", json!({"chat": "Uk9PTTE"})),
     ];
