@@ -876,6 +876,27 @@ servers that don't offer IMAP. Every call is SOAP over HTTPS.
   `pim.json` is saved with them, and the worker reads both. One changed here and not yet sent stays. On a large
   mailbox, 25,390 of 25,761 appointments: the session holds 49 MB rather than 105 away from
   the calendar, and a save of the calendar and contacts writes 1.6 MB rather than 35.
+- **Contact groups** are cards like a contact's (`model/src/vcard/groups.rs`), and what's known of
+  their members depends on where they are:
+  - *On Exchange* (`ews_pim/contacts/update/group.rs`) a group is a `DistributionList`, and its
+    members are the server's (`ExpandDL`). The card holds only what changed here since the server
+    last had it (`Pim::card_bases`). The next sync adds those members (`AppendToItemField`) and
+    takes the others out one by one (`DeleteItemField`, by the member's key), against the change
+    key just read, and reads the group back. `Members` is never written whole: what this client
+    can't read (a public folder, a MAPI member) stays. A name or a note changed on both sides
+    stays the server's, and it's said; a change the server refuses, or doesn't keep, goes to Sync
+    Issues with a copy of the card, and the server's group is shown again.
+  - *In a CardDAV address book* it's a card with `KIND:group` and a `MEMBER` each (RFC 6350) when
+    the book says it takes vCard 4 (`supported-address-data`, RFC 6352 §6.2.2), else the form
+    written by vCard 3's clients; both are read. It's written under its etag, as a contact.
+  - *On this computer* it's the same card, and that's where a Microsoft 365 account's are
+    (`local:groups`): Graph has no contact groups.
+
+  Opened here, a group inside a group is opened once, wherever it stands, and at most 20,000
+  members are looked at; names lose control and direction characters, and an address that isn't one
+  is no member to write to. A message, a meeting or a forwarded meeting to a group never goes in
+  one step: sending puts its people in the field and stops, and sending again goes to them. A copy
+  or a move to another account is refused when a member would be left out.
 - **Notes** (`ews_pim/contacts.rs`, `note_of`, `note_xml`) are Outlook's sticky notes
   (`IPM.StickyNote` in the Notes folder), made again at each change as contacts are, from the
   note's `dirty` mark like the rest (no journal). Each goes with its colour and its window's size

@@ -125,7 +125,8 @@ and signing out of Webex, which deletes the copy of its messages and those not s
 letting someone in (someone outside who wrote to you first in Teams accepted, who comes in to Teams
 meetings without waiting, files allowed out of the organisation);
 lowering a protection or trusting a sender (mail taken out of Junk, a sender or domain never
-blocked, the safe senders, a sender saved in Contacts with their address, a message said not to be
+blocked, the safe senders, a sender saved in Contacts with their address, a contact group made, changed or copied (it says who a
+message to it goes to), a message said not to be
 a scam or the scam check's settings, deleting without confirming, links left as they came, the
 external tag off or its domains changed, less of a sender's address shown, photos' places shown,
 associated rules turned off, a retention tag); certificates, keys and how mail is encrypted

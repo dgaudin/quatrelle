@@ -730,3 +730,9 @@ local-first, media-aware v1); the fuller request is
   permission more. What isn't written by Microsoft is supposed in one file
   (`crates/model/src/pim/teams/outside/assumed.rs`), each with the line of `teams check --outside` that tells;
   tried against a fake Graph only.
+- **2026-12-24** — **Contact groups** (`docs/sync.md`): made in People from the contacts picked, an address book
+  or addresses typed, then renamed, changed, copied to another address book, deleted and written to, on
+  Exchange, in CardDAV and on this computer (where a Microsoft 365 account's stay: Graph has none). Only what
+  changed is written, so members that can't be read here stay, and a change made elsewhere isn't written over.
+  A message to a group stops once its people are in the field, and goes when it's sent again. Tried against the
+  fake servers only: `gaps.md` #8.
