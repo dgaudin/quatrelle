@@ -23,7 +23,7 @@ use std::time::Duration;
 
 use quatrelle_engine::model::Event;
 use quatrelle_engine::model::pim::teams;
-use quatrelle_engine::{ChatService, Session, TeamsAnnouncement};
+use quatrelle_engine::{Announced, ChatService, Session, TeamsAnnouncement};
 
 use super::ConversationsUi;
 use super::pictures::TeamsPictures;
@@ -285,15 +285,19 @@ pub(crate) fn announce(s: &mut Session, services: &mut dyn Services, ctx: &egui:
     for a in s.take_teams_announcements() {
         let a = if own.text { a } else { without_words(a) };
         let about = ChatSpot { service: ChatService::Teams, chat: a.chat.clone(), message: a.message.clone(), thread: None };
-        services.notify_chat(&title_of(&a), &body_of(&a), &about, buttons(&about).as_ref(), own.sound);
+        services.notify_chat(&title_of(&a), &body_of(&a), &about, buttons_of(&a).as_ref(), own.sound);
     }
     if let Some(due) = s.teams_next_announcement() {
         ctx.request_repaint_after(repaint_in(due, s.clock.now));
     }
 }
 
-/// The announcement without what was written: only who wrote, and where.
+/// The announcement without what was written: only who wrote, and where. A stranger's has none of their
+/// words: it's their address, without which their name would stand alone.
 pub(crate) fn without_words(a: TeamsAnnouncement) -> TeamsAnnouncement {
+    if a.kind == Announced::Stranger {
+        return a;
+    }
     TeamsAnnouncement { text: String::new(), ..a }
 }
 
@@ -302,6 +306,13 @@ pub(crate) fn without_words(a: TeamsAnnouncement) -> TeamsAnnouncement {
 pub(crate) fn buttons(about: &ChatSpot) -> Option<ChatButtons> {
     let read = about.names_message().then(|| tl!("Mark as read").to_string());
     (!about.chat.is_empty()).then(|| ChatButtons { reply: tl!("Reply").to_string(), read })
+}
+
+/// The buttons of a Teams notification: none of a stranger's, who isn't answered nor told that they were
+/// read before they are accepted.
+pub(crate) fn buttons_of(a: &TeamsAnnouncement) -> Option<ChatButtons> {
+    let about = ChatSpot { service: ChatService::Teams, chat: a.chat.clone(), message: a.message.clone(), thread: None };
+    (a.kind != Announced::Stranger).then(|| buttons(&about)).flatten()
 }
 
 /// Whether the window is looked at: it has the focus, and isn't minimized, covered whole or
@@ -322,6 +333,9 @@ pub(crate) fn repaint_in(due: i64, now: i64) -> Duration {
 pub(crate) fn title_of(a: &TeamsAnnouncement) -> String {
     if a.chats > 1 {
         return tl!("Teams").to_string();
+    }
+    if a.kind == Announced::Stranger {
+        return tl!("Someone outside your organization wants to chat").to_string();
     }
     let name = widgets::shorten(&a.sender, SENDER_CHARS);
     let who = if a.external {
@@ -350,6 +364,12 @@ pub(crate) fn title_of(a: &TeamsAnnouncement) -> String {
 pub(crate) fn body_of(a: &TeamsAnnouncement) -> String {
     if a.chats > 1 {
         return tf!("{n} new messages in {chats} conversations", n = a.count, chats = a.chats);
+    }
+    // Their name is theirs to choose: cut, so that their address is always read after it.
+    if a.kind == Announced::Stranger {
+        let name = widgets::shorten(&a.sender, SENDER_CHARS);
+        let both: Vec<&str> = [name.trim(), a.text.as_str()].into_iter().filter(|x| !x.is_empty()).collect();
+        return both.join(" \u{b7} ");
     }
     if a.count > 1 {
         return i18n::fmt(i18n::tc("teams", "{n} new messages"), &[("n", &a.count.to_string())]);

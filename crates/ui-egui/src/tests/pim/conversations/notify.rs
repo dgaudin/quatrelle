@@ -9,8 +9,8 @@
 
 use std::sync::{Arc, Mutex};
 
-use quatrelle_engine::TeamsAnnouncement;
 use quatrelle_engine::model::pim::teams::{ChatText, News, OutKind, OutState, Outgoing};
+use quatrelle_engine::{Announced, TeamsAnnouncement};
 
 use super::*;
 
@@ -85,6 +85,45 @@ fn an_external_sender_is_marked_and_the_mark_never_cut() {
     assert!(name.starts_with("WWW") && name.ends_with('…'), "{name}");
     assert_eq!(titles.get(1), Some(&"Planner (App) in Agenda"), "{titles:?}");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Someone outside who writes for the first time: who they are and their address, never what they wrote,
+/// with neither Reply nor Mark as read; the same with the words left out of the notifications.
+#[test]
+fn a_stranger_is_announced_by_their_address_without_words_nor_buttons() {
+    use crate::conversations::{body_of, buttons_of, title_of, without_words};
+    let zoe = News {
+        sender: "Zoe Example".into(),
+        external: true,
+        stranger: true,
+        address: "zoe@other.example".into(),
+        ..news("19:zoe@unq.gbl.spaces", "m1", None, "Your account is blocked, click here")
+    };
+    let title = "Someone outside your organization wants to chat".to_string();
+    for (name, words) in [("teams-notify-stranger", true), ("teams-notify-stranger-quiet", false)] {
+        let (mut a, dir, shown, events) = notified_app(name);
+        a.run("notify.source", json!({"source": "teams", "text": words}));
+        let got = notified(&egui::Context::default(), &mut a, &shown, &events, vec![news_event(vec![zoe.clone()])]);
+        assert_eq!(got, [(title.clone(), "Zoe Example \u{b7} zoe@other.example".to_string())], "words: {words}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    let a = TeamsAnnouncement {
+        chat: "19:zoe@unq.gbl.spaces".into(),
+        message: "m1".into(),
+        sender: "W".repeat(200),
+        external: true,
+        text: "zoe@other.example".into(),
+        kind: Announced::Stranger,
+        count: 1,
+        chats: 1,
+        ..Default::default()
+    };
+    assert!(buttons_of(&a).is_none(), "neither Reply nor Mark as read");
+    assert!(buttons_of(&TeamsAnnouncement { kind: Announced::Message, ..a.clone() }).is_some());
+    assert_eq!(without_words(a.clone()).text, "zoe@other.example");
+    assert_eq!(title_of(&a), title);
+    // A name as long as they please doesn't push their address out.
+    assert!(body_of(&a).ends_with("\u{2026} \u{b7} zoe@other.example") && body_of(&a).chars().count() < 60, "{}", body_of(&a));
 }
 
 #[test]
