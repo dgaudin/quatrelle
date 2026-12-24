@@ -192,6 +192,9 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         // A sender made safe: their mail skips Junk and the scam check, and its web pictures load
         // (which tells them). A blocked one let through again.
         ("mail.notJunk", json!({"always": true})),
+        // A Microsoft 365 mailbox keeps the rule for the sender's mail to come.
+        ("mail.alwaysFocused", json!({})),
+        ("mail.alwaysOther", json!({})),
         ("junk.neverBlockSender", json!({})),
         ("junk.neverBlockDomain", json!({})),
         ("junk.edit", json!({"list": "safe", "entry": "a@example.org"})),

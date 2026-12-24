@@ -207,6 +207,9 @@ pub struct Prefs {
     pub focused_inbox: bool,
     /// Senders the user moved: `true` always Focused, `false` always Other.
     pub focus_overrides: std::collections::BTreeMap<String, bool>,
+    /// The Microsoft 365 accounts whose mailbox was seen to put mail in Other: Focused and Other
+    /// are the mailbox's there.
+    pub server_sorted: std::collections::BTreeSet<String>,
     /// Show HTML mail formatted (`false`: as plain text).
     pub show_html: bool,
     /// The message read shown bigger or smaller (Ctrl+wheel over it, or the status bar's zoom,
@@ -551,6 +554,7 @@ impl Default for Prefs {
             system_title_bar: false,
             categories: quatrelle_model::organize::default_categories(),
             focused_inbox: false,
+            server_sorted: Default::default(),
             focus_overrides: std::collections::BTreeMap::new(),
             show_html: true,
             reading_zoom: 100,

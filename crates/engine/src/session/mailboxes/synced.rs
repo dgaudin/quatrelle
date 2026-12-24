@@ -89,6 +89,8 @@ impl Session {
     /// (taking `change` as it is when there's one, built again otherwise), the conversation of
     /// the message read.
     fn after_folder_change(&mut self, account: &str, folder: &str, change: Option<(u32, &[Arc<Summary>], &HashSet<u32>)>) {
+        // The mailbox turns out to sort its mail: the list on screen is worked out again.
+        let change = if self.note_server_sorts(account, folder) { None } else { change };
         self.note_new_mail(account, folder);
         // A reply saved in Drafts (or gone from there): the list's marks follow.
         if self.folder(account, folder).is_some_and(|f| f.role == FolderRole::Drafts) {

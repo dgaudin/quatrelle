@@ -6,6 +6,7 @@
 
 use super::*;
 
+mod microsoft365;
 mod named;
 mod quick_steps;
 mod root_folder;

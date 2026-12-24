@@ -37,6 +37,8 @@ impl Session {
                 *flag == Flag::Seen,
             ),
             Op::SetKeyword { keyword, .. } if keyword.to_ascii_lowercase().contains("junk") => return false,
+            // From Focused to Other, or back.
+            Op::SetKeyword { keyword, .. } if keyword.eq_ignore_ascii_case(quatrelle_model::OTHER) => return false,
             Op::SetKeyword { keys, keyword, .. } => (
                 keys,
                 filter == ListFilter::Categorized,

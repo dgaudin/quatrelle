@@ -82,6 +82,16 @@ impl Session {
     /// [`Session::apply_op`], saying when a local move didn't happen (the mail stays where it
     /// was) rather than putting it in a notice: a move command fails with it.
     pub(super) fn apply_op_checked(&mut self, account: &str, op: Op) -> Result<(), quatrelle_store::StoreError> {
+        // In Microsoft 365, with the categories kept here only that go with it (`microsoft365.rs`).
+        let mut done = Ok(());
+        for op in self.with_categories_kept_here(account, op) {
+            done = done.and(self.apply_op_alone(account, op));
+        }
+        done
+    }
+
+    /// One change made here, and sent to the account's server when it has one.
+    fn apply_op_alone(&mut self, account: &str, op: Op) -> Result<(), quatrelle_store::StoreError> {
         // Outbox entries aren't on a server: mail commands leave them alone.
         let op = match op {
             Op::SetFlag { keys, flag, on, all } => Op::SetFlag { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect(), flag, on, all },

@@ -10,6 +10,7 @@ use super::*;
 use quatrelle_model::organize::ServerKind;
 
 pub mod junk;
+mod microsoft365;
 mod outlook_rules;
 pub mod quick_steps;
 mod rules;
@@ -613,9 +614,13 @@ impl Session {
 
     // ----- Focused / Other -----
 
-    /// Whether a message belongs in Focused: the user's choice for its sender, else anything not
+    /// Whether a message belongs in Focused: where its mailbox sorts its mail, as it says
+    /// ([`Session::sorted_by_server`]); else the user's choice for its sender, else anything not
     /// sent in bulk, and bulk mail from people the user writes to.
     pub fn is_focused(&self, m: &Summary) -> bool {
+        if self.sorted_by_server(&m.key) {
+            return !m.flags.has(quatrelle_model::OTHER);
+        }
         let sender = m.from.email.trim().to_ascii_lowercase();
         if let Some(&f) = self.prefs.focus_overrides.get(&sender) {
             return f;
@@ -628,13 +633,16 @@ impl Session {
         self.prefs.focused_inbox && self.search.is_none() && self.view_role() == Some(FolderRole::Inbox)
     }
 
-    /// Always put the selection's senders in Focused (or Other).
-    pub fn set_focus_for_selection(&mut self, focused: bool) -> CmdResult {
+    /// Put the selection in Focused (or Other). `always`: all mail from its senders. Where the
+    /// mailbox sorts its mail, it is told; elsewhere it's always the senders' mail, kept here.
+    pub fn set_focus_for_selection(&mut self, focused: bool, always: bool) -> CmdResult {
         let sel = self.selected();
         if sel.is_empty() {
             return Err(CmdError::Disabled("no message selected".into()));
         }
-        for m in &sel {
+        let (there, here): (Vec<Arc<Summary>>, Vec<Arc<Summary>>) = sel.iter().cloned().partition(|m| self.sorted_by_server(&m.key));
+        self.sort_on_server(&there, focused, always)?;
+        for m in &here {
             let sender = m.from.email.trim().to_ascii_lowercase();
             if !sender.is_empty() && self.prefs.focus_overrides.len() < 10_000 {
                 self.prefs.focus_overrides.insert(sender, focused);

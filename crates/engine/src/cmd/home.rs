@@ -157,8 +157,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"preset": "later"|"tomorrow"|"weekend"|"nextWeek"} | {"at": "YYYY-MM-DDTHH:MM" (local; a day alone: 8:00)} | {"until": unix seconds}"#)
             .on_selection(can_change_mail),
         CommandSpec::new("mail.unsnooze", "Unsnooze", "Home › Tags", |s, _| s.unsnooze_selection()).on_selection(has_selection),
-        CommandSpec::new("mail.moveToFocused", "Move to Focused", "Home › Move", |s, _| s.set_focus_for_selection(true)).on_selection(has_selection),
-        CommandSpec::new("mail.moveToOther", "Move to Other", "Home › Move", |s, _| s.set_focus_for_selection(false)).on_selection(has_selection),
+        CommandSpec::new("mail.moveToFocused", "Move to Focused", "Home › Move", |s, _| s.set_focus_for_selection(true, false)).on_selection(has_selection),
+        CommandSpec::new("mail.moveToOther", "Move to Other", "Home › Move", |s, _| s.set_focus_for_selection(false, false)).on_selection(has_selection),
+        // (In Microsoft 365, these leave the mailbox a rule for the sender's mail to come.)
+        CommandSpec::new("mail.alwaysFocused", "Always move to Focused", "Home › Move", |s, _| s.set_focus_for_selection(true, true)).on_selection(has_selection).asks(),
+        CommandSpec::new("mail.alwaysOther", "Always move to Other", "Home › Move", |s, _| s.set_focus_for_selection(false, true)).on_selection(has_selection).asks(),
         // Categories
         CommandSpec::new("category.list", "Categories", "Home › Tags › Categorize", |s, _| {
             Ok(json!(s.prefs.categories.iter().map(|c| json!({"name": c.name, "keyword": c.keyword, "color": c.color})).collect::<Vec<_>>()))
