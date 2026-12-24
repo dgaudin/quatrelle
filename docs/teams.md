@@ -968,7 +968,8 @@ people of two organizations. What Microsoft doesn't write was taken from what ot
 may prove otherwise: that an address and its domain are enough to begin a conversation; a group begun
 with someone outside; a message taken before they accept; what they see; whether the address Teams shows
 of someone outside is one their organization has proven to be its own (until then it is taken for their
-word); the members of a group another organization made, whether Teams refuses them or gives you alone;
+word); whether a conversation is of the organization of whoever began it; the members of a group another
+organization made, whether Teams refuses them or gives you alone;
 the presence of someone outside; OneDrive refusing them the first time and not after it was shared on its
 page, and what that page offers; a file of theirs through Graph; the lobby and the presenters changed on
 a real meeting, one Exchange Online made included; Teams' page to begin a conversation, and a call, with
@@ -1082,7 +1083,7 @@ is: yes, no, HTTP statuses with Graph's codes, and counts. Add `> result.txt` to
 | Line | Meaning |
 |---|---|
 | `outside file, its description` / `its content` | Whether Graph gives you their file's description, and its bytes (counted, none kept), by its link. `on your own OneDrive: yes`: not a file of theirs, the two lines prove nothing. |
-| `outside chat: yes (kind …, made in another organisation …, onlineMeetingInfo …, its joinWebUrl …)` | Whether the chat is read, is really another organisation's, and says its meeting. |
+| `outside chat: yes (kind …, made in another organisation …, onlineMeetingInfo …, its joinWebUrl …)` | Whether the chat is read, is really another organisation's, and says its meeting. Run on one they began with you, then on one you began with them: `yes` then `no` says that a chat is of the organisation of whoever began it, which Quatrelle goes by. |
 | `outside chat, members by /members` / `by $expand` | The two ways to read its members, and how many come with an id, an address, an organisation. `yes (1: …; you among them yes)`: Graph gives you alone, which Quatrelle takes for a refusal. |
 | `directory, this address before` / `after` | Whether your directory has the address, before the share and after it. It can be late: `no` after isn't a proof. |
 | `conversation, by address and domain` | Whether the address and its domain are enough. `HTTP 403`: one of the two organisations refuses the other, or the person has no Teams. After a `HTTP 400`, it is asked once more with the address written another way. |

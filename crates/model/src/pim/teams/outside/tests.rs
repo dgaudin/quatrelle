@@ -431,3 +431,14 @@ fn what_was_kept_before_still_reads() {
     assert_eq!(serde_json::to_value(NotCreated::Outside).unwrap(), serde_json::json!({"notCreated": "outside"}));
     assert_eq!(serde_json::to_value(Unsent::OutsideNotShared).unwrap(), serde_json::json!({"unsent": "outsideNotShared"}));
 }
+
+/// A conversation is of the user's own organisation when it says so, whatever its capitals; never while one of the
+/// two isn't known.
+#[test]
+fn a_conversation_is_made_here_only_when_it_says_so() {
+    const OURS: &str = "00000000-0000-4000-8000-00000000c0c0";
+    assert!(assumed::made_here(Some(OURS), OURS) && assumed::made_here(Some(&OURS.to_uppercase()), OURS));
+    for (tenant, ours) in [(None, OURS), (Some(""), ""), (None, ""), (Some("00000000-0000-4000-8000-00000000fafa"), OURS), (Some(OURS), "")] {
+        assert!(!assumed::made_here(tenant, ours), "{tenant:?} {ours:?}");
+    }
+}

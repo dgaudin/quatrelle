@@ -13,14 +13,17 @@
 //! who an address typed names, though they show it, nor the other way round.
 //!
 //! What is hostile here: the address a member shows, their organisation's word. It counts only here, for a chat
-//! made in the user's own organisation, where nobody outside makes one, just after the user asked for it with
-//! that address: a chat someone outside begins under it is made in theirs. While Graph hasn't said the time, no
-//! chat is known to be made after, and it counts for nothing: none listed is taken for the one asked for, and one
-//! with an address typed isn't looked for.
+//! made in the user's own organisation, where nobody outside makes one ([`MADE_BY_ITS_TENANT`]), just after the
+//! user asked for it with that address: a chat someone outside begins under it is made in theirs. While Graph hasn't
+//! said the time, no chat is known to be made after, and it counts for nothing: none listed is taken for the one
+//! asked for, and one with an address typed isn't looked for.
+//!
+//! [`MADE_BY_ITS_TENANT`]: quatrelle_model::pim::teams::outside::assumed::MADE_BY_ITS_TENANT
 
 use std::collections::HashSet;
 use std::time::Instant;
 
+use quatrelle_model::pim::teams::outside::assumed::made_here;
 use quatrelle_model::pim::teams::{CHAT_PAGES, Chat, ChatKind, MAX_MEMBERS, Member, NotCreated, Person, is_internal, person_key};
 
 use super::{CLOCK_TOLERANCE_MS, Made, Stage, created, give_up, goes_on};
@@ -112,7 +115,7 @@ fn are(kind: &ChatKind, members: &[Member], people: &[Person], me: &str, ours: &
 
 /// Whether a chat made at `at` in the organisation `tenant` may be one asked for from `since` on.
 fn made_since(at: Option<i64>, since: Option<i64>, tenant: Option<&str>, ours: &str) -> bool {
-    !ours.is_empty() && tenant.is_some_and(|t| t.eq_ignore_ascii_case(ours)) && since.is_none_or(|s| at.is_some_and(|at| at >= s))
+    made_here(tenant, ours) && since.is_none_or(|s| at.is_some_and(|at| at >= s))
 }
 
 /// Whether `r`, a chat new to the copy whose members were just read, is one the user asked for, its answer

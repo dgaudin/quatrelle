@@ -19,6 +19,7 @@
 //! [`ChatRow::stranger`]: quatrelle_model::pim::teams::ChatRow::stranger
 //! [`read_members`]: reads::read_members
 
+use quatrelle_model::pim::teams::outside::assumed::made_here;
 use quatrelle_model::pim::teams::{
     ChatKind, ChatMessage, ChatSetting, Job, MAX_MEMBERS, Member, MessageKind, News, Op, Outcome, Picture, is_internal, one_line, outside_address_ok,
 };
@@ -91,7 +92,7 @@ pub(crate) fn with_outsiders(c: &Chat, me: &str, tenant: &str) -> bool {
 ///
 /// [`assumed::MEMBERS_BY_EXPAND`]: quatrelle_model::pim::teams::outside::assumed::MEMBERS_BY_EXPAND
 pub(crate) fn lone(c: &Chat, members: &[Member], me: &str, tenant: &str) -> bool {
-    let ours = !tenant.is_empty() && c.tenant_id.as_deref().is_some_and(|t| t.eq_ignore_ascii_case(tenant));
+    let ours = made_here(c.tenant_id.as_deref(), tenant);
     (c.kind == ChatKind::OneOnOne || !ours) && members.iter().all(|m| m.user_id.eq_ignore_ascii_case(me))
 }
 

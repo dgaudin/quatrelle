@@ -78,6 +78,21 @@ pub const ADDRESS_PROVEN: bool = false;
 /// list), then `outside chat, members by $expand`. `false`: they are known by their messages alone.
 pub const MEMBERS_BY_EXPAND: bool = true;
 
+/// Whether the organisation a conversation carries (`tenantId`) is that of whoever began it. Microsoft's reference
+/// says only that it was created there, and nothing of one between two organisations. Gone by where it is the user's
+/// own ([`made_here`]): only such a one is taken for one they asked for, its answer lost, and accepted; and a list of
+/// the user alone is all of its members. Were it wrong, a conversation someone outside began could carry the user's
+/// organisation: it would come in without its barrier after such a loss, or not be marked External. The check, on two
+/// conversations: `outside chat: yes (…, made in another organisation yes, …)` for one they began, `no` for one the
+/// user began with them; `no` for both makes this `false`: nothing is then proven by it.
+pub const MADE_BY_ITS_TENANT: bool = true;
+
+/// Whether a conversation that carries the organisation `tenant` was begun in the user's, `ours`
+/// ([`MADE_BY_ITS_TENANT`]); never while either isn't known.
+pub fn made_here(tenant: Option<&str>, ours: &str) -> bool {
+    MADE_BY_ITS_TENANT && !ours.is_empty() && tenant.is_some_and(|t| t.eq_ignore_ascii_case(ours))
+}
+
 /// How the presence of people outside is asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PresenceOutside {

@@ -285,8 +285,7 @@ fn make(w: &mut Worker, now: Instant) -> bool {
             Some(chat) => {
                 // Graph gives back the chat of two there is; a group is always another. One made just before by
                 // whoever is at the other end is made in their organisation.
-                let ours = &w.settings.tenant_id;
-                let here = !ours.is_empty() && chat.tenant_id.as_deref().is_some_and(|t| t.eq_ignore_ascii_case(ours));
+                let here = assumed::made_here(chat.tenant_id.as_deref(), &w.settings.tenant_id);
                 let new = people.len() > 1 || (here && created(&value).zip(since).is_some_and(|(at, since)| at >= since));
                 if new {
                     w.people.lost.remember(&people, since, Some(chat.id.clone()));
