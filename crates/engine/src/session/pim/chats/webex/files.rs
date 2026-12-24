@@ -21,6 +21,7 @@ use quatrelle_model::pim::webex::{AppLink, app_address, app_link};
 use super::super::teams::{code_ok, in_open_folder};
 use super::super::{TalkSaved, TalkSavedHow, TeamsFileState, TeamsOpen, teams_open};
 use super::*;
+use crate::sample::SAMPLE_NO_SERVER;
 
 /// The most files whose state is kept.
 const KEPT: usize = 64;
@@ -174,6 +175,10 @@ impl Session {
     /// The conversation with the other person of the one-to-one `chat`, or a call to them, handed to the
     /// window for the Webex application: its link.
     pub(crate) fn webex_app(&mut self, to: AppLink, chat: &str) -> Result<String, CmdError> {
+        if self.sample_webex() {
+            // Its people are nobody's in the real one.
+            return Err(CmdError::Disabled(SAMPLE_NO_SERVER.into()));
+        }
         let link = self.webex_address_of(chat).and_then(|a| app_link(to, &a));
         let link = link.ok_or_else(|| CmdError::Disabled("only a conversation with one person whose address is known opens in Webex".into()))?;
         self.webex_chats.files.link = Some(link.clone());

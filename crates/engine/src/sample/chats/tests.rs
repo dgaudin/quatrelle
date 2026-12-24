@@ -13,6 +13,8 @@ use serde_json::{Value, json};
 use super::*;
 use crate::{ChatActionId, ChatService};
 
+mod spaces;
+
 /// A Tuesday, in the afternoon.
 const NOW: i64 = 1_791_902_000;
 
@@ -45,11 +47,15 @@ fn film() -> String {
     row_id(SAMPLE_ACCOUNT, talk::story::FILM)
 }
 
+fn of_the_chats(j: &Job) -> bool {
+    matches!(j, Job::Talk { .. } | Job::Teams { .. }) || webex::is_webex(j)
+}
+
 /// Run `id`, and what it asked answered: nothing of the chats is left for the network.
 fn run(s: &mut Session, id: &str, params: Value) -> Value {
     let said = s.run(id, &params).unwrap_or_else(|e| panic!("{id} {params}: {e}"));
     let left = s.take_jobs();
-    assert!(!left.iter().any(|j| matches!(j, Job::Talk { .. } | Job::Teams { .. })), "{id}: {left:?}");
+    assert!(!left.iter().any(of_the_chats), "{id}: {left:?}");
     said
 }
 
@@ -73,7 +79,7 @@ fn the_sample_has_its_talk_and_its_teams_at_once() {
     let chats = s.teams_listed(false);
     assert_eq!(chats.first().map(|r| (r.name.as_str(), r.favorite)), Some(("Festival submission", true)));
     assert!(chats.iter().any(|r| r.kind == ChatKind::Meeting) && chats.iter().any(|r| r.kind == ChatKind::OneOnOne));
-    assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::Talk { .. } | Job::Teams { .. })), "the network is asked nothing");
+    assert!(!s.take_jobs().iter().any(of_the_chats), "the network is asked nothing");
 }
 
 #[test]
@@ -260,7 +266,8 @@ fn everything_that_waits_for_talk_is_answered() {
 #[test]
 fn every_command_survives_junk_params_in_the_chats() {
     let mut s = sample();
-    let ids: Vec<&str> = s.registry().all().iter().map(|c| c.id).filter(|id| id.starts_with("talk.") || id.starts_with("teams.")).collect();
+    let ours = |id: &&str| ["talk.", "teams.", "webex."].iter().any(|of| id.starts_with(of));
+    let ids: Vec<&str> = s.registry().all().iter().map(|c| c.id).filter(ours).collect();
     let film = film();
     let junk = [
         json!(null),
@@ -268,17 +275,21 @@ fn every_command_survives_junk_params_in_the_chats() {
         json!({"chat": film, "message": "20110", "text": "\u{0}", "emoji": "", "account": "sample", "name": "", "on": 3}),
         json!({"chat": teams::story::FESTIVAL, "message": "1", "text": "@", "users": [1, null], "people": ["x"], "query": "\"("}),
         json!({"account": "nobody", "id": 9, "ask": -2, "file": "../../x", "kind": "hosted", "attachment": "", "picture": {}}),
+        json!({"chat": webex::story::BAKERY, "message": "sample-1", "text": "*<@all>*", "address": "x@y.example", "mentions": [[0, 9, "all"]], "level": "all"}),
+        json!({"chat": webex::story::BAKERY, "read": false, "on": true, "until": NOW + 60, "local": "webex-0-0", "summary": "x", "start": "2026-12-24T10:00"}),
     ];
     for id in ids {
         for open in [json!({"chat": null}), json!({"chat": film})] {
             let _ = s.run("talk.open", &open);
+            let _ = s.run("webex.open", &json!({"chat": webex::story::BAKERY}));
             for p in &junk {
                 let said = s.run(id, p);
                 assert!(!matches!(&said, Err(crate::CmdError::Failed(why)) if why.contains("failed unexpectedly")), "{id} {p}: it panicked");
-                assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::Talk { .. })), "{id} {p}");
+                let left = s.take_jobs();
+                assert!(!left.iter().any(|j| matches!(j, Job::Talk { .. }) || (s.sample_webex() && webex::is_webex(j))), "{id} {p}: {left:?}");
             }
         }
-        if s.talk_chats.room(&film).is_none() || !s.sample_teams() {
+        if s.talk_chats.room(&film).is_none() || !s.sample_teams() || !s.sample_webex() || !s.prefs.webex_chat.on {
             s = sample();
         }
     }
@@ -360,11 +371,12 @@ fn a_shared_file_is_handed_over_and_a_sound_is_heard() {
 #[test]
 fn an_account_of_ones_own_sees_nothing_of_it() {
     let mut s = own_account();
-    let before = (s.prefs.teams.clone(), s.take_jobs());
+    let before = (s.prefs.teams.clone(), s.take_jobs(), (s.prefs.webex_chat.clone(), s.prefs.webex_client_id.clone()));
     assert!(before.1.iter().any(|j| matches!(j, Job::Start { .. })), "its own work goes to the network");
     give_chats(&mut s);
     assert!(s.sample_chats.is_none() && s.take_jobs().is_empty());
-    assert_eq!(s.prefs.teams, before.0);
+    assert_eq!((&s.prefs.teams, (s.prefs.webex_chat.clone(), s.prefs.webex_client_id.clone())), (&before.0, before.2));
+    assert!(!s.sample_webex() && !s.prefs.webex_signed_in && s.webex_chats.rows.is_empty());
     assert!(!s.talk_available() && !s.sample_teams() && s.talk_chats.rows.is_empty() && s.teams.rows.is_empty());
     assert!(s.nextcloud_of("a1").is_none());
 }
@@ -424,8 +436,12 @@ fn nothing_of_it_is_saved() {
 #[test]
 fn the_chats_go_with_the_sample_s_account() {
     let mut s = sample();
+    s.module = crate::Module::Webex;
+    s.run("webex.open", &json!({"chat": webex::story::BAKERY})).unwrap();
     s.run("account.remove", &json!({"account": SAMPLE_ACCOUNT})).unwrap();
-    s.take_jobs();
+    assert!(!s.take_jobs().iter().any(webex::is_webex));
     assert!(s.sample_chats.is_none() && !s.talk_available() && !s.prefs.teams.signed_in);
-    assert!(s.talk_chats.rows.is_empty() && s.teams.rows.is_empty());
+    assert!(s.talk_chats.rows.is_empty() && s.teams.rows.is_empty() && s.webex_chats.rows.is_empty());
+    assert!(!s.prefs.webex_signed_in && s.prefs.webex_client_id.is_empty() && s.webex_unavailable().is_some());
+    assert_eq!(s.module, crate::Module::Mail);
 }

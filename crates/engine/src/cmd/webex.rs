@@ -14,6 +14,7 @@ use quatrelle_model::{Job, WebexFields};
 use super::pim::event_from;
 use super::*;
 use crate::WebexAsk;
+use crate::sample::SAMPLE_NO_SERVER;
 
 mod reading;
 mod writing;
@@ -26,6 +27,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = vec![
         CommandSpec::new("webex.settings", "Webex settings", OPTIONS, settings)
             .params(r#"{"site"?: string (the Webex site, `acme.webex.com` or its address; "" for none), "clientId"?: string (the integration's client ID; "" for none), "secret"?: string (the integration's client secret, kept in the keychain; "" forgets it)}"#)
+            .when(|s| s.sample_webex().then_some(SAMPLE_NO_SERVER))
             // The integration Webex signs in to.
             .asks_when(|_, v| v.get("clientId").is_some() || v.get("secret").is_some()),
         CommandSpec::new("webex.signIn", "Sign in to Webex", OPTIONS, sign_in)

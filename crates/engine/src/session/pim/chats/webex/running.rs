@@ -25,7 +25,7 @@ impl Session {
     /// Why Webex's chat can't be used now, for a command to say.
     pub fn webex_unavailable(&self) -> Option<&'static str> {
         match &self.prefs.webex_chat {
-            _ if cfg!(target_arch = "wasm32") => Some(NOT_IN_A_BROWSER),
+            _ if cfg!(target_arch = "wasm32") && !self.sample_webex() => Some(NOT_IN_A_BROWSER),
             c if !c.on => Some(if webex::WRITTEN { OFF } else { NOT_OFFERED }),
             c if !(c.allowed && c.me.usable()) => Some(NOT_ALLOWED),
             _ => None,
@@ -35,6 +35,7 @@ impl Session {
     /// Webex's chat at start, and once the settings kept are read (the session opened before they came): the
     /// worker goes on with the sign-in kept. Off, its module isn't shown.
     pub fn webex_start(&mut self) {
+        self.sample_webex_on();
         self.webex_reconcile();
     }
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! The sample's chats: a made-up Nextcloud Talk (`chats/talk.rs`) and Microsoft Teams
-//! (`chats/teams.rs`) for the sample mailbox's account, so that both can be explored,
-//! screenshotted and tested without a server.
+//! The sample's chats: a made-up Nextcloud Talk (`chats/talk.rs`), Microsoft Teams
+//! (`chats/teams.rs`) and Webex (`chats/webex.rs`) for the sample mailbox's account, so that all
+//! three can be explored, screenshotted and tested without a server.
 //!
 //! They stand where the network's workers do: [`give_chats`] puts them in the session, which then
 //! hands them the jobs of its chats as it gives the others to the network layer
@@ -11,8 +11,9 @@
 //!
 //! **Only the sample's account has them.** A job that names another account goes on to the network
 //! layer untouched; a session without the sample's account is given nothing; and nothing of them is
-//! kept on the disk (the settings are saved without the made-up sign-in:
-//! [`Session::settings_to_save`]).
+//! kept on the disk (the settings are saved without the made-up sign-ins:
+//! [`Session::settings_to_save`]). A real sign-in to Teams or Webex takes the place of the made-up one,
+//! whose conversations go.
 //!
 //! **It says what it is.** What is written stays in this session, as the sample's mail does. What
 //! only a server could do is either not offered (no link, no call, no page to open) or answered
@@ -30,6 +31,7 @@ mod art;
 mod cast;
 mod talk;
 mod teams;
+mod webex;
 
 /// Why something asked in the sample's chats isn't done.
 pub const SAMPLE_NO_SERVER: &str = "Not available: the sample mailbox has no server.";
@@ -48,12 +50,15 @@ pub(crate) struct SampleChats {
     teams: Option<teams::Teams>,
     /// The settings of Teams without it, which are the ones saved.
     teams_before: TeamsSettings,
+    /// The same of Webex, its meetings' sign-in with it.
+    webex: Option<webex::Webex>,
+    webex_before: webex::Before,
     /// Something was answered since the window last asked.
     answered: bool,
 }
 
 /// The sample's chats given to the session, as its servers would have answered: the rail then has
-/// Teams and Talk. Nothing for a session without the sample's account.
+/// Teams, Talk and Webex. Nothing for a session without the sample's account.
 pub fn give_chats(s: &mut Session) {
     if !s.account(SAMPLE_ACCOUNT).is_some_and(|a| a.is_local() && !a.is_data_file()) {
         return;
@@ -64,10 +69,13 @@ pub fn give_chats(s: &mut Session) {
         talking: false,
         teams: Some(teams::Teams::new(now)),
         teams_before: s.prefs.teams.clone(),
+        webex: Some(webex::Webex::new(now)),
+        webex_before: webex::Before::default(),
         answered: false,
     }));
     s.apply(Event::NextcloudChecked { account: SAMPLE_ACCOUNT.into(), caps: Some(offers()), error: None, token_user: None });
     s.teams_start();
+    s.webex_start();
     // Shown at once: the first frame has them.
     let jobs = s.take_jobs();
     jobs.into_iter().for_each(|j| s.push_job(j));
@@ -173,11 +181,38 @@ impl Session {
         self.prefs.teams_local_noted = true;
     }
 
-    /// The settings to save: without the sign-in of the sample's made-up Teams.
+    /// Whether the Webex shown is the sample's made-up one: nothing of it is handed to the Webex
+    /// application, and its integration isn't one to change.
+    pub fn sample_webex(&self) -> bool {
+        self.sample_chats.as_ref().is_some_and(|c| c.webex.is_some()) && webex::is_ours(&self.prefs)
+    }
+
+    /// Webex signed in to the sample's, as [`Session::sample_teams_on`] does of Teams: a real sign-in,
+    /// were it the meetings' alone or one that lapsed, is left as it is, and the made-up one given up.
+    pub(crate) fn sample_webex_on(&mut self) {
+        let Some(chats) = self.sample_chats.as_mut().filter(|c| c.webex.is_some()) else { return };
+        if webex::is_ours(&self.prefs) {
+            return;
+        }
+        let Some(before) = webex::Before::of(&self.prefs) else {
+            chats.webex = None;
+            // Nothing of it stays among the real conversations, nor goes to the real Webex.
+            self.webex_chats = crate::WebexChats::default();
+            self.jobs_asked().into_iter().filter(|j| !webex::is_webex(j)).for_each(|j| self.push_job(j));
+            return;
+        };
+        chats.webex_before = before;
+        webex::sign_in(&mut self.prefs);
+    }
+
+    /// The settings to save: without the sign-ins of the sample's made-up Teams and Webex.
     pub fn settings_to_save(&self) -> Prefs {
         let mut prefs = self.prefs.clone();
-        if let Some(chats) = self.sample_chats.as_ref().filter(|_| teams::Teams::is_ours(&prefs.teams)) {
-            prefs.teams = chats.teams_before.clone();
+        if let Some(chats) = self.sample_chats.as_ref() {
+            if teams::Teams::is_ours(&prefs.teams) {
+                prefs.teams = chats.teams_before.clone();
+            }
+            chats.webex_put_back(&mut prefs);
         }
         prefs
     }
@@ -194,7 +229,13 @@ impl Session {
             // Its account removed, they go with it.
             if teams::Teams::is_ours(&self.prefs.teams) {
                 self.teams_signed_out();
-                self.prefs.teams = chats.teams_before;
+                self.prefs.teams = chats.teams_before.clone();
+            }
+            if webex::is_ours(&self.prefs) {
+                chats.webex_put_back(&mut self.prefs);
+                self.webex_chats = crate::WebexChats::default();
+                self.webex_fallback();
+                return jobs.into_iter().filter(|j| !webex::is_webex(j)).collect();
             }
             return jobs;
         }
@@ -218,6 +259,10 @@ impl Session {
                 Ok(told) => events = told,
                 Err(job) => rest.push(*job),
             }
+            if chats.webex.is_none() {
+                // Signed out of: a sign-in from now on is the user's own, with their own integration.
+                chats.webex_put_back(&mut self.prefs);
+            }
         }
         self.sample_chats = Some(chats);
         // More than is answered in a row: the rest at the next call, never to the network.
@@ -240,7 +285,25 @@ impl SampleChats {
                 }
                 Ok(told.into_iter().map(|event| Event::Teams { event }).collect())
             }
+            job if webex::is_webex(&job) => {
+                let Some(webex) = self.webex.as_mut() else {
+                    return if webex::ends_ours(&job) { Ok(Vec::new()) } else { Err(Box::new(job)) };
+                };
+                let leaves = matches!(job, Job::WebexSignOut);
+                let told = webex.answer(job, now);
+                if leaves {
+                    self.webex = None;
+                }
+                Ok(told)
+            }
             other => Err(Box::new(other)),
+        }
+    }
+
+    /// The settings of Webex in `prefs` as they were before the sample's, if they are the sample's.
+    fn webex_put_back(&self, prefs: &mut Prefs) {
+        if webex::is_ours(prefs) {
+            self.webex_before.put_back(prefs);
         }
     }
 

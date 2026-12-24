@@ -33,7 +33,8 @@ impl Session {
         };
         let level = kept.map_or(NotifyLevel::Default, |c| c.level);
         let muted = kept.is_some_and(|c| c.muted_until > self.clock.now);
-        let reached = row.is_some_and(|r| r.kind == ChatKind::OneOnOne && r.link.as_deref().and_then(app_address).is_some());
+        // Nothing of the sample's is handed to the real application.
+        let reached = !self.sample_webex() && row.is_some_and(|r| r.kind == ChatKind::OneOnOne && r.link.as_deref().and_then(app_address).is_some());
         vec![
             ChatAction::new(A::NewChat, None, json!({}), G::New, ready),
             if row.is_none_or(|r| r.unread > 0) {
