@@ -195,6 +195,29 @@ fn the_users_own_keys_come_before_the_forms() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The keys are listed as they're written on the keyboard, in the window's language; the list's
+/// search has the keyboard as it opens.
+#[test]
+fn the_list_of_keys_speaks_the_language() {
+    let (mut a, dir, ctx) = started("keys-named");
+    a.ui.language = "fr".into();
+    frames(&ctx, &mut a, 2);
+    let list = crate::dialogs::ShortcutList::new(&a.session, &a.ui.keymap);
+    let text = format!("{list:?}");
+    for keys in ["Maj+Suppr", "Retour arrière", "Inser", "Ctrl+Maj+L", "Ctrl+-", "Alt+Haut", "Maj+Page suiv."] {
+        assert!(text.contains(&format!("{keys}\"")) || text.contains(&format!("{keys} /")), "{keys}: {text}");
+    }
+    assert!(!text.contains("Shift") && !text.contains("PageDown") && !text.contains("Escape"), "{text}");
+    a.ui.dialog = Some(Dialog::Shortcuts(Box::new(list)));
+    frames(&ctx, &mut a, 3);
+    frame(&ctx, &mut a, vec![Event::Text("suppr".into())]);
+    let shapes = frame_shapes(&ctx, &mut a, vec![], egui::vec2(1280.0, 800.0));
+    assert!(text_at(&shapes, "Maj+Suppr").is_some() && text_at(&shapes, "Ctrl+R").is_none(), "what's typed looks in it");
+    a.ui.language = "en".into();
+    frames(&ctx, &mut a, 2);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The live words a screen reader is told in a frame with `events`.
 fn said(ctx: &egui::Context, a: &mut MailApp, events: Vec<Event>) -> Vec<String> {
     let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, 800.0)));

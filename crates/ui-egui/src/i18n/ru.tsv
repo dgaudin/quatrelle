@@ -4814,3 +4814,21 @@ signature	New	Создать
 	Side pane	Боковая область
 	Go to folder	Перейти к папке
 	No folder matches.	Папки не найдены.
+
+# The keyboard's keys, as they're written on it.
+key	Ctrl	Ctrl
+key	Shift	Shift
+key	Delete	Delete
+key	Backspace	Backspace
+key	Insert	Insert
+key	Enter	Enter
+key	Escape	Esc
+key	Space	Пробел
+key	Home	Home
+key	End	End
+key	PageUp	Page Up
+key	PageDown	Page Down
+key	Up	Вверх
+key	Down	Вниз
+key	Left	Влево
+key	Right	Вправо

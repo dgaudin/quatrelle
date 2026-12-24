@@ -4813,3 +4813,21 @@ signature	New	Nouvelle
 	Side pane	Volet latéral
 	Go to folder	Aller à un dossier
 	No folder matches.	Aucun dossier ne correspond.
+
+# The keyboard's keys, as they're written on it.
+key	Ctrl	Ctrl
+key	Shift	Maj
+key	Delete	Suppr
+key	Backspace	Retour arrière
+key	Insert	Inser
+key	Enter	Entrée
+key	Escape	Échap
+key	Space	Espace
+key	Home	Début
+key	End	Fin
+key	PageUp	Page préc.
+key	PageDown	Page suiv.
+key	Up	Haut
+key	Down	Bas
+key	Left	Gauche
+key	Right	Droite

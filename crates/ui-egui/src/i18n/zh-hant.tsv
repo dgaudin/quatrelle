@@ -4824,3 +4824,21 @@ signature	New	新增
 	Side pane	側窗格
 	Go to folder	前往資料夾
 	No folder matches.	沒有符合的資料夾。
+
+# The keyboard's keys, as they're written on it.
+key	Ctrl	Ctrl
+key	Shift	Shift
+key	Delete	Delete
+key	Backspace	Backspace
+key	Insert	Insert
+key	Enter	Enter
+key	Escape	Esc
+key	Space	空白鍵
+key	Home	Home
+key	End	End
+key	PageUp	Page Up
+key	PageDown	Page Down
+key	Up	向上鍵
+key	Down	向下鍵
+key	Left	向左鍵
+key	Right	向右鍵

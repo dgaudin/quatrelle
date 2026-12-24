@@ -4812,3 +4812,21 @@ signature	New	새로 만들기
 	Side pane	측면 창
 	Go to folder	폴더로 가기
 	No folder matches.	일치하는 폴더가 없습니다.
+
+# The keyboard's keys, as they're written on it.
+key	Ctrl	Ctrl
+key	Shift	Shift
+key	Delete	Delete
+key	Backspace	Backspace
+key	Insert	Insert
+key	Enter	Enter
+key	Escape	Esc
+key	Space	스페이스바
+key	Home	Home
+key	End	End
+key	PageUp	Page Up
+key	PageDown	Page Down
+key	Up	위쪽 화살표
+key	Down	아래쪽 화살표
+key	Left	왼쪽 화살표
+key	Right	오른쪽 화살표

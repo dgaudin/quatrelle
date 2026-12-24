@@ -4813,3 +4813,21 @@ signature	New	Nueva
 	Side pane	Panel lateral
 	Go to folder	Ir a una carpeta
 	No folder matches.	Ninguna carpeta coincide.
+
+# The keyboard's keys, as they're written on it.
+key	Ctrl	Ctrl
+key	Shift	Mayús
+key	Delete	Supr
+key	Backspace	Retroceso
+key	Insert	Insert
+key	Enter	Entrar
+key	Escape	Esc
+key	Space	Espacio
+key	Home	Inicio
+key	End	Fin
+key	PageUp	Re Pág
+key	PageDown	Av Pág
+key	Up	Arriba
+key	Down	Abajo
+key	Left	Izquierda
+key	Right	Derecha

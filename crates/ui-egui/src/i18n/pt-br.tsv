@@ -4812,3 +4812,21 @@ signature	New	Nova
 	Side pane	Painel lateral
 	Go to folder	Ir para uma pasta
 	No folder matches.	Nenhuma pasta corresponde.
+
+# The keyboard's keys, as they're written on it.
+key	Ctrl	Ctrl
+key	Shift	Shift
+key	Delete	Delete
+key	Backspace	Backspace
+key	Insert	Insert
+key	Enter	Enter
+key	Escape	Esc
+key	Space	Espaço
+key	Home	Home
+key	End	End
+key	PageUp	Page Up
+key	PageDown	Page Down
+key	Up	Para cima
+key	Down	Para baixo
+key	Left	Esquerda
+key	Right	Direita

@@ -4810,3 +4810,21 @@ signature	New	新規作成
 	Side pane	サイド ウィンドウ
 	Go to folder	フォルダーを選んで開く
 	No folder matches.	一致するフォルダーはありません。
+
+# The keyboard's keys, as they're written on it.
+key	Ctrl	Ctrl
+key	Shift	Shift
+key	Delete	Delete
+key	Backspace	Backspace
+key	Insert	Insert
+key	Enter	Enter
+key	Escape	Esc
+key	Space	スペース
+key	Home	Home
+key	End	End
+key	PageUp	Page Up
+key	PageDown	Page Down
+key	Up	↑
+key	Down	↓
+key	Left	←
+key	Right	→

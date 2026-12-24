@@ -4812,3 +4812,21 @@ signature	New	Nuova
 	Side pane	Riquadro laterale
 	Go to folder	Vai a una cartella
 	No folder matches.	Nessuna cartella corrisponde.
+
+# The keyboard's keys, as they're written on it.
+key	Ctrl	Ctrl
+key	Shift	Maiusc
+key	Delete	Canc
+key	Backspace	Backspace
+key	Insert	Ins
+key	Enter	Invio
+key	Escape	Esc
+key	Space	Spazio
+key	Home	Home
+key	End	Fine
+key	PageUp	Pag su
+key	PageDown	Pag giù
+key	Up	Su
+key	Down	Giù
+key	Left	Sinistra
+key	Right	Destra

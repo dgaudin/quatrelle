@@ -4809,3 +4809,21 @@ signature	New	Neu
 	Side pane	Seitenbereich
 	Go to folder	Zu Ordner wechseln
 	No folder matches.	Kein Ordner gefunden.
+
+# The keyboard's keys, as they're written on it.
+key	Ctrl	Strg
+key	Shift	Umschalt
+key	Delete	Entf
+key	Backspace	Rücktaste
+key	Insert	Einfg
+key	Enter	Eingabe
+key	Escape	Esc
+key	Space	Leertaste
+key	Home	Pos1
+key	End	Ende
+key	PageUp	Bild auf
+key	PageDown	Bild ab
+key	Up	Auf
+key	Down	Ab
+key	Left	Links
+key	Right	Rechts

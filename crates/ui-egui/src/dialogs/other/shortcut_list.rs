@@ -12,6 +12,8 @@ use super::*;
 pub struct ShortcutList {
     filter: String,
     rows: Vec<Row>,
+    /// Drawn already: its search had the keyboard as it opened.
+    drawn: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,10 +28,39 @@ struct Row {
 /// The keys the window sees to itself, that no command has.
 const WINDOWS_OWN: [(&str, &str); 3] = [("Mod+F1", "Collapse the ribbon (Ctrl+F1)"), ("Mod+P", "Print"), ("Alt", "Show the ribbon's letters")];
 
-/// A key as the user reads it: `Mod+Shift+A` is Ctrl+Shift+A, or Cmd+Shift+A on a Mac.
+/// A key as the user reads it, in their language and as it's written on it: `Mod+Shift+Delete` is
+/// Ctrl+Shift+Delete, Ctrl+Maj+Suppr in French, and Cmd for Ctrl on a Mac. Two keys pressed one
+/// after the other stay apart (`G I`).
 pub(crate) fn spelled(combo: &str) -> String {
-    let command = if cfg!(target_os = "macos") { "Cmd+" } else { "Ctrl+" };
-    combo.replace("Mod+", command)
+    let one = |keys: &str| keys.split('+').map(key_name).collect::<Vec<_>>().join("+");
+    combo.split(' ').map(one).collect::<Vec<_>>().join(" ")
+}
+
+fn key_name(key: &str) -> &str {
+    use crate::i18n::tc;
+    match key {
+        "Mod" if cfg!(target_os = "macos") => "Cmd",
+        "Mod" | "Ctrl" => tc("key", "Ctrl"),
+        "Shift" => tc("key", "Shift"),
+        "Delete" => tc("key", "Delete"),
+        "Backspace" => tc("key", "Backspace"),
+        "Insert" => tc("key", "Insert"),
+        "Enter" => tc("key", "Enter"),
+        "Escape" => tc("key", "Escape"),
+        "Space" => tc("key", "Space"),
+        "Home" => tc("key", "Home"),
+        "End" => tc("key", "End"),
+        "PageUp" => tc("key", "PageUp"),
+        "PageDown" => tc("key", "PageDown"),
+        "Up" => tc("key", "Up"),
+        "Down" => tc("key", "Down"),
+        "Left" => tc("key", "Left"),
+        "Right" => tc("key", "Right"),
+        "Plus" => "+",
+        "Minus" => "-",
+        "Equals" => "=",
+        other => other,
+    }
 }
 
 impl ShortcutList {
@@ -57,7 +88,7 @@ impl ShortcutList {
                 rows.push(Row { keys: spelled(keys), does: crate::key_tips::letters::bare(tl!(does)).to_string(), own: false });
             }
         }
-        ShortcutList { filter: String::new(), rows }
+        ShortcutList { filter: String::new(), rows, drawn: false }
     }
 }
 
@@ -67,6 +98,9 @@ pub(super) fn draw(ui: &mut Ui, list: &mut ShortcutList, t: &Tokens) -> bool {
     title(ui, t, "Keyboard shortcuts");
     let r = ui.add(egui::TextEdit::singleline(&mut list.filter).hint_text(tl!("Search")).desired_width(f32::INFINITY));
     r.ctx.accesskit_node_builder(r.id, |n| n.set_label(tl!("Search")));
+    if !std::mem::replace(&mut list.drawn, true) {
+        r.request_focus();
+    }
     let needle = list.filter.trim().to_lowercase();
     let found = |r: &&Row| needle.is_empty() || r.does.to_lowercase().contains(&needle) || r.keys.to_lowercase().contains(&needle);
     ui.add_space(6.0);

@@ -4818,3 +4818,21 @@ signature	New	جديد
 	Side pane	الجزء الجانبي
 	Go to folder	الانتقال إلى مجلد
 	No folder matches.	لا يوجد مجلد مطابق.
+
+# The keyboard's keys, as they're written on it.
+key	Ctrl	Ctrl
+key	Shift	Shift
+key	Delete	Delete
+key	Backspace	Backspace
+key	Insert	Insert
+key	Enter	Enter
+key	Escape	Esc
+key	Space	مسافة
+key	Home	Home
+key	End	End
+key	PageUp	Page Up
+key	PageDown	Page Down
+key	Up	سهم لأعلى
+key	Down	سهم لأسفل
+key	Left	سهم لليسار
+key	Right	سهم لليمين
