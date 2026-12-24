@@ -80,7 +80,7 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
                     group = None;
                     day_heading(p, ui, d);
                 }
-                let key = sender_key(m);
+                let key = sender_key(p.view.service, m);
                 let first = group.as_ref() != Some(&key);
                 group = Some(key.clone());
                 // The hit's message: its tint painted behind it once its place is known.

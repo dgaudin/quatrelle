@@ -305,6 +305,44 @@ fn a_card_shows_its_words_and_where_it_is_used() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Two of Webex's ids may differ by their capitals alone: each is someone else. Whoever has the user's in
+/// other capitals isn't them, nor is a member's name given to another.
+#[test]
+fn ids_that_differ_by_their_capitals_are_two_people() {
+    let (other_me, other_bruno) = (me().id.to_lowercase(), BRUNO.to_lowercase());
+    let mention = |id: u32, text: &str, user: &str| Mention { id, text: text.into(), user_id: Some(user.into()) };
+    let to = |id: u32, text: &str| Run { text: text.into(), mention: Some(id), ..Default::default() };
+    let asks = ChatMessage {
+        mentions: vec![mention(0, "Dana", &other_me), mention(1, "Elia", &other_bruno)],
+        ..of("TTQ", KARIM, "Karim Exemple", 4, para(vec![to(0, "Dana"), words(" and "), to(1, "Elia")]))
+    };
+    let messages = vec![
+        from("TTE", BRUNO, "Bruno Lemaire", 1, "From Bruno"),
+        from("TTI", &other_bruno, "Elia Exemple", 2, "From someone else"),
+        from("TTM", &other_me, "Dana Exemple", 3, "Not from the user"),
+        asks,
+    ];
+    let (mut a, dir, ctx) = roof("webex-capitals", messages);
+    let seen = pane(&ctx, &mut a, vec![]);
+    for wanted in ["Bruno Lemaire", "Elia Exemple", "Dana Exemple", "Dana and Elia"] {
+        assert!(seen.has(wanted), "{wanted}: {:?}", seen.texts);
+    }
+    assert!((seen.text("Not from the user").left() - seen.text("From Bruno").left()).abs() < 1.0, "not on the user's side");
+    // Once they're members, by their own names, wherever they come in the list.
+    let two = [member(&other_bruno, "Elia Membre", None), member(&other_me, "Dana Membre", None)];
+    let all: Vec<Member> = a.session.webex_chats.members.iter().cloned().chain(two).collect();
+    a.session.webex_chats.members = all.into_iter().collect();
+    let seen = pane(&ctx, &mut a, vec![]);
+    for wanted in ["Bruno Lemaire", "Elia Membre", "Dana Membre", "Dana Membre and Elia Membre"] {
+        assert!(seen.has(wanted), "{wanted}: {:?}", seen.texts);
+    }
+    focus(&ctx, &mut a);
+    typed(&ctx, &mut a, vec![text("@dana")]);
+    let acts = typed(&ctx, &mut a, vec![enter(), text("hello"), enter()]);
+    assert_eq!(asked(&acts, "webex.send")[0]["mentions"], json!([[0, 11, other_me]]), "offered: it isn't the user");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A mention of the user, or of everyone, which is for them too, is lit as theirs; a colleague's isn't.
 #[test]
 fn a_mention_of_everyone_is_the_users_too() {

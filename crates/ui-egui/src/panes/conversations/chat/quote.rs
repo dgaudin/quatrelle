@@ -33,7 +33,7 @@ pub(in crate::panes::conversations) fn name_of(service: Service, members: &ChatM
     let guests = service.has_guests();
     match sender {
         Sender::User { id, name, .. } => {
-            let member = members.get(id).map(|m| one_line(&m.name)).filter(|n| !n.is_empty());
+            let member = service.member(members, id).map(|m| one_line(&m.name)).filter(|n| !n.is_empty());
             member.unwrap_or_else(|| one_line(name))
         }
         Sender::Guest { name, .. } if guests => {

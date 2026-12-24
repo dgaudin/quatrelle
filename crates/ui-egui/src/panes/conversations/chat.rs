@@ -147,11 +147,18 @@ impl<'a> Pane<'a> {
             Service::Teams | Service::Talk => None,
             Service::Webex => Some(webex::assumed::EVERYONE),
         };
-        text::Context { me: self.me, everyone, members: self.members, color: self.t.text, clean_links: self.s.prefs.clean_links }
+        text::Context {
+            service: self.view.service,
+            me: self.me,
+            everyone,
+            members: self.members,
+            color: self.t.text,
+            clean_links: self.s.prefs.clean_links,
+        }
     }
 
     pub(super) fn is_own(&self, m: &ChatMessage) -> bool {
-        matches!(&m.sender, Sender::User { id, .. } if !self.me.is_empty() && id.eq_ignore_ascii_case(self.me))
+        matches!(&m.sender, Sender::User { id, .. } if !self.me.is_empty() && self.view.service.same_id(id, self.me))
     }
 }
 
@@ -323,9 +330,11 @@ fn secs(ms: i64) -> i64 {
 /// Who sent it, to group one sender's messages in a row: none for a system line. A user, a
 /// guest and a user of another server are three senders even with the same id: a guest's
 /// message after a user's gets its own name line, marked as a guest's.
-fn sender_key(m: &ChatMessage) -> Option<String> {
+fn sender_key(service: Service, m: &ChatMessage) -> Option<String> {
     match &m.sender {
         _ if m.kind == MessageKind::System => None,
+        // Told apart by its capitals ([`Service::same_id`]).
+        Sender::User { id, .. } if service == Service::Webex => Some(format!("u:{id}")),
         Sender::User { id, .. } => Some(format!("u:{}", id.to_ascii_lowercase())),
         Sender::Guest { id, .. } => Some(format!("g:{}", id.to_ascii_lowercase())),
         Sender::Federated { id, server, .. } => Some(format!("f:{}@{}", id.to_ascii_lowercase(), server.to_ascii_lowercase())),

@@ -687,7 +687,8 @@ impl Foot<'_> {
                     // With one other person, there is no one to call for.
                     let group = self.view.row_of(s, self.chat).is_some_and(|r| r.kind != ChatKind::OneOnOne);
                     let everyone = Some((webex::assumed::EVERYONE, tl!("Everyone")));
-                    mentions::refresh(d, members, |_| true, |m| !webex::is_internal(m, &me.org), &me.id, everyone, focused && group);
+                    // The user is left out here, by their exact id: two of Webex's may differ by their capitals.
+                    mentions::refresh(d, members, |m| m.user_id != me.id, |m| !webex::is_internal(m, &me.org), "", everyone, focused && group);
                 }
             }
         }

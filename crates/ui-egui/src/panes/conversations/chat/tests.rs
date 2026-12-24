@@ -17,11 +17,11 @@ fn senders_of_different_kinds_never_share_a_group() {
     let user = from(Sender::User { id: id.clone(), name: "Ana".into(), identity_type: None, tenant_id: None });
     let guest = from(Sender::Guest { id: id.clone(), name: "Ana".into() });
     let federated = from(Sender::Federated { id: id.clone(), name: "Ana".into(), server: "https://x.example".into() });
-    let keys = [sender_key(&user), sender_key(&guest), sender_key(&federated)];
+    let keys = [sender_key(Service::Talk, &user), sender_key(Service::Talk, &guest), sender_key(Service::Talk, &federated)];
     assert_ne!(keys[0], keys[1], "user and guest");
     assert_ne!(keys[0], keys[2], "user and federated user");
     assert_ne!(keys[1], keys[2], "guest and federated user");
     // The same user is one sender, whatever the case its id comes in.
     let again = from(Sender::User { id: "A@X.example".into(), name: "Ana".into(), identity_type: None, tenant_id: None });
-    assert_eq!(sender_key(&user), sender_key(&again));
+    assert_eq!(sender_key(Service::Talk, &user), sender_key(Service::Talk, &again));
 }

@@ -11,9 +11,9 @@ use std::collections::{HashMap, VecDeque};
 
 use quatrelle_engine::mime::Typed;
 use quatrelle_engine::model::NextcloudCaps;
-use quatrelle_engine::model::pim::teams::{ChatKind, ChatMessage, ChatRow, Outgoing, Presence, Status, ThreadSummary};
+use quatrelle_engine::model::pim::teams::{ChatKind, ChatMessage, ChatRow, Member, Outgoing, Presence, Status, ThreadSummary};
 use quatrelle_engine::model::pim::webex::{self, MayWrite};
-use quatrelle_engine::{ChatService, Session, chat_change_in};
+use quatrelle_engine::{ChatMembers, ChatService, Session, chat_change_in};
 use serde_json::{Value, json};
 
 use crate::Action;
@@ -148,6 +148,25 @@ impl Service {
             Service::Talk => ChatService::Talk,
             Service::Webex => ChatService::Webex,
         }
+    }
+
+    /// Whether `a` and `b` are the same person's id: Graph writes one in either case, Talk takes a user's
+    /// whatever its capitals, and Webex's are told apart by them.
+    pub(crate) fn same_id(self, a: &str, b: &str) -> bool {
+        match self {
+            Service::Teams | Service::Talk => a.eq_ignore_ascii_case(b),
+            Service::Webex => a == b,
+        }
+    }
+
+    /// The member with the id `id` ([`Service::same_id`]).
+    pub(crate) fn member<'m>(self, members: &'m ChatMembers, id: &str) -> Option<&'m Member> {
+        let found = members.get(id)?;
+        if self.same_id(&found.user_id, id) {
+            return Some(found);
+        }
+        // Another's, found whatever its capitals: theirs may be further on.
+        members.iter().find(|m| self.same_id(&m.user_id, id))
     }
 
     /// Whether people without an account write in its conversations, under a name of their own

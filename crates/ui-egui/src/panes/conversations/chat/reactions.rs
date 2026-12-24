@@ -103,8 +103,8 @@ fn chip(ui: &mut Ui, t: &Tokens, text: String, mine: bool, clickable: bool) -> e
 /// Who reacted, as the chat's members name them: Teams' list, the user put in when the chip counts
 /// them (`mine`, their reaction maybe still going out) and left out when it doesn't (taken back).
 fn names(p: &Pane, users: &[String], mine: bool) -> Vec<String> {
-    let me = |u: &str| !p.me.is_empty() && u.eq_ignore_ascii_case(p.me);
-    let name = |u: &str| p.members.get(u).map(|x| one_line(&x.name)).filter(|n| !n.is_empty());
+    let me = |u: &str| !p.me.is_empty() && p.view.service.same_id(u, p.me);
+    let name = |u: &str| p.view.service.member(p.members, u).map(|x| one_line(&x.name)).filter(|n| !n.is_empty());
     let own = mine.then(|| name(p.me).unwrap_or_else(|| one_line(&p.s.prefs.teams.name))).filter(|n| !n.is_empty());
     own.into_iter().chain(users.iter().filter(|u| !me(u)).filter_map(|u| name(u))).take(NAMES_MAX).collect()
 }
