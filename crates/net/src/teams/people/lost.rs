@@ -9,9 +9,14 @@
 //!   step, then the members of each group made since. Graph gives a one-to-one chat back by itself. Not found,
 //!   it wasn't made, and is asked for.
 //!
+//! Asked for again is with the same people, each known the same way: whoever was chosen by who they are is not
+//! who an address typed names, though they show it, nor the other way round.
+//!
 //! What is hostile here: the address a member shows, their organisation's word. It counts only here, for a chat
 //! made in the user's own organisation, where nobody outside makes one, just after the user asked for it with
-//! that address: a chat someone outside begins under it is made in theirs.
+//! that address: a chat someone outside begins under it is made in theirs. While Graph hasn't said the time, no
+//! chat is known to be made after, and it counts for nothing: none listed is taken for the one asked for, and one
+//! with an address typed isn't looked for.
 
 use std::collections::HashSet;
 use std::time::Instant;
@@ -45,15 +50,10 @@ struct Lost {
 #[derive(Default)]
 pub(super) struct Asked(Vec<Lost>);
 
-/// Whether two people asked for are one: by who they are, or outside by their address, all that is known of
-/// some.
-fn one(a: &Person, b: &Person) -> bool {
-    person_key(a) == person_key(b) || (a.outside() && b.outside() && a.address.eq_ignore_ascii_case(&b.address))
-}
-
 impl Lost {
+    /// Whether it was for these people: each by who they are, or by the address typed, never one for the other.
     fn is_for(&self, people: &[Person]) -> bool {
-        self.people.len() == people.len() && people.iter().all(|p| self.people.iter().any(|q| one(p, q)))
+        self.people.len() == people.len() && people.iter().all(|p| self.people.iter().any(|q| person_key(p) == person_key(q)))
     }
 }
 
@@ -72,9 +72,13 @@ impl Asked {
         self.0.retain(|l| !l.is_for(people));
     }
 
-    /// What to look for before a group with these people is made, when one may have been already.
+    /// What to look for before a group with these people is made, when one may have been already: not by an
+    /// address typed when it isn't known from when on it was made.
     pub(super) fn look_for(&self, people: &[Person]) -> Option<Look> {
         let lost = self.0.iter().find(|l| people.len() > 1 && l.is_for(people))?;
+        if lost.since.is_none() && people.iter().any(|p| p.id.is_empty()) {
+            return None;
+        }
         Some(Look { since: lost.since, ..Look::default() })
     }
 
@@ -125,6 +129,7 @@ pub(crate) fn asked_for(w: &mut Worker, r: &ChatRecord) -> bool {
         // Without a message, a chat was last active when it was made.
         None => {
             !written
+                && l.since.is_some()
                 && made_since(r.chat.last_activity, l.since, r.chat.tenant_id.as_deref(), ours)
                 && matches!((&r.chat.kind, l.people.len()), (ChatKind::OneOnOne, 1) | (ChatKind::Group, 2..))
                 && are(&r.chat.kind, &r.chat.members, &l.people, me, ours)

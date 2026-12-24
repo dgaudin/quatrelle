@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Tests: a conversation asked for when there may be one already. One a stranger began is given back as
 //! theirs, not accepted by being asked for; one nobody else wrote in is the user's. And one asked for whose
-//! answer was lost: known for the user's when it is listed, and a group never made twice.
+//! answer was lost: known for the user's when it is listed, a group never made twice, and an address typed never
+//! answered by someone else who shows it.
 
 use quatrelle_model::pim::teams::Event;
 
@@ -203,6 +204,92 @@ fn a_lost_answer_accepts_only_what_was_asked_for() {
     assert_eq!(chat.unwrap(), "19:said-in@thread.v2");
     assert!(r.row("19:said-in@thread.v2").stranger);
     assert!(r.events().iter().skip(from).any(|e| matches!(e, Event::Created { .. })));
+}
+
+/// Someone the user accepted, met in a group, whom their organisation shows with the client's address.
+fn shown_as_the_client() -> (Run, Person) {
+    const OFFERS: &str = "19:offers@thread.v2";
+    let mut r = clients(|o| o.people.iter_mut().filter(|p| p.user.id == DESK_ID).for_each(|p| p.user.mail = OTTO.into()));
+    r.fake(|t| {
+        t.clock = Some(NOW + 60_000);
+        let of = |id: &str| t.outside.people.iter().find(|o| o.user.id == id).unwrap().user.clone();
+        let made = Some(rfc3339(NOW + 30_000));
+        let members = vec![t.me.clone(), of(VERA_ID), of(DESK_ID)];
+        t.chats.push(FakeChat { made: made.clone(), updated: made, ..FakeChat::new(OFFERS, "group", Some("Offers"), members) });
+    });
+    r.turns(Duration::from_secs(20));
+    r.w.job(Job::Vet { chat: OFFERS.into() });
+    let who = r.typed(OTTO).0.into_iter().find(|p| p.id == DESK_ID).unwrap();
+    assert_eq!(who.address, OTTO);
+    (r, who)
+}
+
+/// Someone chosen as they were met, the answer lost: the client's address, typed after, is still for Graph to say
+/// whose it is, alone or in a group, listed since or not. Whom was chosen stays who they are.
+#[test]
+fn an_address_typed_isnt_answered_by_whoever_was_asked_for_under_it() {
+    for (group, listed) in [(false, true), (false, false), (true, true), (true, false)] {
+        let (mut r, who) = shown_as_the_client();
+        let with = |p: &Person| if group { vec![zoe(), p.clone()] } else { vec![p.clone()] };
+        r.fake(|t| t.cut_after.insert("createChat".into(), 1));
+        assert_eq!(r.begun("1-1", with(&who)), Err((NotCreated::Offline, None)));
+        let theirs = r.fake(|t| t.chats.last().unwrap().id.clone());
+        if listed {
+            r.turns(Duration::from_secs(40));
+            assert!(!r.row(&theirs).stranger, "the user's own, with whom they chose: {:?}", r.row(&theirs));
+        }
+        let asked = r.hits("createChat");
+        r.create("1-2", with(&typed(OTTO)), None);
+        r.turns(Duration::from_secs(40));
+        let (local, chat) = r.made().pop().unwrap();
+        let chat = chat.unwrap();
+        assert_eq!((local.as_str(), r.hits("createChat")), ("1-2", asked + 1), "group: {group}, listed: {listed}");
+        let there = r.record(&chat).chat.members;
+        assert!(chat != theirs && there.iter().any(|m| m.user_id == OTTO_ID) && !there.iter().any(|m| m.user_id == DESK_ID), "{there:?}");
+        assert_eq!(r.begun("1-3", with(&who)).unwrap(), theirs);
+        assert_eq!(r.hits("createChat"), asked + 1);
+    }
+}
+
+/// Graph never said the time: when a conversation was made can't be told from when it was asked for. None listed
+/// is taken for the user's, and none is looked for by an address; by who they are, a group is still not made twice.
+#[test]
+fn without_graphs_clock_nobody_is_known_by_an_address() {
+    const OLD: &str = "19:old@thread.v2";
+    let dateless = || {
+        let mut t = with_clients();
+        t.dateless = true;
+        let r = run_as(t, HOME, |_| {});
+        // Listed by the run before: what comes is new.
+        r.w.copy.as_ref().unwrap().set_listed().unwrap();
+        r
+    };
+    let mut r = dateless();
+    r.fake(|t| t.fail_next.insert("createChat".into(), 1));
+    assert!(r.begun("1-1", vec![zoe(), typed(OTTO)]).is_err());
+    // Of old, with someone who shows the client's address.
+    r.fake(|t| {
+        let desk = t.outside.people.iter().find(|o| o.user.id == DESK_ID).map(|o| FakeUser { mail: OTTO.into(), ..o.user.clone() }).unwrap();
+        let zoe = t.directory.iter().find(|u| u.id == ZOE_ID).cloned().unwrap();
+        let made = Some(rfc3339(NOW - 86_400_000));
+        t.chats.push(FakeChat { made: made.clone(), updated: made, ..FakeChat::new(OLD, "group", None, vec![t.me.clone(), zoe, desk]) });
+    });
+    r.turns(Duration::from_secs(40));
+    assert!(r.row(OLD).stranger, "nobody accepted them: {:?}", r.row(OLD));
+    r.create("1-2", vec![zoe(), typed(OTTO)], None);
+    r.turns(Duration::from_secs(40));
+    let chat = r.made().pop().unwrap().1.unwrap();
+    assert_eq!((chat != OLD, r.hits("createChat")), (true, 2));
+    assert!(r.record(&chat).chat.members.iter().any(|m| m.user_id == OTTO_ID) && r.row(OLD).stranger);
+
+    let mut r = dateless();
+    r.fake(|t| t.cut_after.insert("createChat".into(), 1));
+    assert!(r.begun("1-1", vec![zoe(), met()]).is_err());
+    let made = r.fake(|t| t.chats.last().unwrap().id.clone());
+    r.create("1-2", vec![zoe(), met()], None);
+    r.turns(Duration::from_secs(40));
+    assert_eq!(r.made().pop(), Some(("1-2".to_string(), Ok(made))));
+    assert_eq!(r.hits("createChat"), 1);
 }
 
 /// The people of a lost creation are the account's: signed out, they are forgotten.

@@ -312,6 +312,8 @@ pub(crate) struct FakeTeams {
     pub(crate) missing_scope: Option<&'static str>,
     /// The people of other organisations, and what is allowed with them.
     pub(crate) outside: outside::FakeOutside,
+    /// No answer says its time (`Date`).
+    pub(crate) dateless: bool,
 }
 
 impl FakeTeams {
@@ -734,7 +736,7 @@ impl Data {
                 }
             }
         };
-        reply.date = Some(t.date().div_euclid(1000));
+        reply.date = (!t.dateless).then(|| t.date().div_euclid(1000));
         reply.trickle = t.trickle.take_if(|(route, _)| *route == name).map(|(_, every)| u16::try_from(every.as_millis()).unwrap_or(u16::MAX));
         Some(reply)
     }
