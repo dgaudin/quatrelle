@@ -107,7 +107,7 @@ fn subject_field(subject: &str) -> Vec<u8> {
 }
 
 /// Standard base64 with padding (RFC 4648 §4), as an encoded word's `B` takes it.
-fn base64(bytes: &[u8]) -> String {
+pub(crate) fn base64(bytes: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let letter = |n: u32| char::from(ALPHABET.get(usize::try_from(n & 63).unwrap_or(0)).copied().unwrap_or(b'A'));
     let mut out = String::with_capacity(bytes.len().div_ceil(3).saturating_mul(4));

@@ -646,6 +646,8 @@ pub mod talk;
 pub mod webex;
 // My templates (upstream issue #327): what one holds, read from its file as hostile.
 pub mod template;
+// Named signatures: what one holds, read from its file as hostile, and where it stands in a message.
+pub mod signatures;
 pub use rewrite::{MARKER, RewritePicture, base_style, inbound, outbound};
 
 #[cfg(test)]
