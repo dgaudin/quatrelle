@@ -12,6 +12,12 @@ use super::*;
 use crate::key_tips;
 use crate::widgets::{self, Groups};
 
+mod options;
+mod text;
+pub(crate) use options::scheme_name;
+use options::{format_choice, options};
+use text::{font, paragraph};
+
 /// The ribbon's tabs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum ComposeTab {
@@ -292,100 +298,6 @@ fn editing(ui: &mut Ui, t: Tokens, c: &Compose) {
     });
 }
 
-/// Font, on two rows: typeface, size, bigger, smaller, clear; bold, italic, underline,
-/// strikethrough, highlight, colour, and (`with_paragraph`, the Message tab) lists, indents
-/// and alignment after them.
-fn font(ui: &mut Ui, t: Tokens, ed: &Editor, c: &Compose, sel: &Range<usize>, ops: &mut Vec<Op>, with_paragraph: bool) {
-    let cur =
-        ed.typing.clone().unwrap_or_else(|| if sel.is_empty() { typing_style(&c.body, &c.styles, sel.start) } else { c.styles.style(sel.start) });
-    let letter = |bold: bool, italic: bool, under: bool, strike: bool| {
-        let line = Stroke::new(1.2, t.text);
-        TextFormat {
-            font_id: if bold { theme::bold(15.0) } else { theme::regular(15.0) },
-            color: t.text,
-            italics: italic,
-            underline: if under { line } else { Stroke::NONE },
-            strikethrough: if strike { line } else { Stroke::NONE },
-            ..Default::default()
-        }
-    };
-    ui.add_enabled_ui(!c.plain && !c.sending, |ui| {
-        ui.allocate_ui_with_layout(vec2(0.0, widgets::RIBBON_BUTTON_H), egui::Layout::top_down(egui::Align::Min), |ui| {
-            ui.spacing_mut().item_spacing = vec2(2.0, 4.0);
-            ui.horizontal(|ui| {
-                let shown = cur.font.clone().unwrap_or_else(|| FONTS[0].to_string());
-                let r = egui::ComboBox::from_id_salt(("font-name", c.id)).width(118.0).selected_text(shown.as_str()).show_ui(ui, |ui| {
-                    for (i, f) in FONTS.iter().enumerate() {
-                        if ui.selectable_label(shown == *f, *f).clicked() {
-                            ops.push(Op::Font((i > 0).then(|| f.to_string())));
-                        }
-                    }
-                });
-                key_tips::name(ui, &r.response, tl!("Font"));
-                // Text with no size of its own is in the message's (issue #267).
-                let shown = cur.size.unwrap_or(c.base_size());
-                let r = egui::ComboBox::from_id_salt(("font-size", c.id)).width(48.0).selected_text(shown.to_string()).show_ui(ui, |ui| {
-                    for z in rich::SIZES {
-                        if ui.selectable_label(shown == z, z.to_string()).clicked() {
-                            ops.push(Op::Size(z));
-                        }
-                    }
-                });
-                key_tips::name(ui, &r.response, tl!("Size"));
-                for (ic, tip, op) in [
-                    (Icon::FontGrow, "Increase font size (Ctrl+])", Op::Grow),
-                    (Icon::FontShrink, "Decrease font size (Ctrl+[)", Op::Shrink),
-                    (Icon::ClearFormat, "Clear all formatting (Ctrl+Space)", Op::Clear),
-                ] {
-                    if fmt_button(ui, &t, Face::Icon(ic), false, tip).clicked() {
-                        ops.push(op);
-                    }
-                }
-            });
-            ui.horizontal(|ui| {
-                for (s, face, on, tip, op) in [
-                    ("B", letter(true, false, false, false), cur.bold, "Bold (Ctrl+B)", Op::Bold),
-                    ("I", letter(false, true, false, false), cur.italic, "Italic (Ctrl+I)", Op::Italic),
-                    ("U", letter(false, false, true, false), cur.underline, "Underline (Ctrl+U)", Op::Underline),
-                    ("ab", letter(false, false, false, true), cur.strike, "Strikethrough", Op::Strike),
-                ] {
-                    if fmt_button(ui, &t, Face::Letter(s, face), on, tip).clicked() {
-                        ops.push(op);
-                    }
-                }
-                if let Some(h) = color_button(ui, &t, "ab", cur.highlight, &HIGHLIGHTS, "No color", "Text highlight color") {
-                    ops.push(Op::Highlight(h));
-                }
-                if let Some(col) = color_button(ui, &t, "A", cur.color, &COLORS, "Automatic", "Font color") {
-                    ops.push(Op::Color(col));
-                }
-                if with_paragraph {
-                    ui.add_space(4.0);
-                    paragraph(ui, t, c, sel, ops);
-                }
-            });
-        });
-    });
-}
-
-/// Lists, indents and alignment.
-fn paragraph(ui: &mut Ui, t: Tokens, c: &Compose, sel: &Range<usize>, ops: &mut Vec<Op>) {
-    let para = c.styles.para(rich::lines_of(&c.body, sel.start..sel.start).0);
-    for (ic, on, tip, op) in [
-        (Icon::ListBullet, para.list == List::Bullet, "Bullets (Ctrl+Shift+L)", Op::Bullets),
-        (Icon::ListNumber, para.list == List::Number, "Numbering", Op::Numbers),
-        (Icon::IndentLess, false, "Decrease indent (Ctrl+Shift+T)", Op::Outdent),
-        (Icon::IndentMore, false, "Increase indent (Ctrl+T)", Op::Indent),
-        (Icon::AlignLeft, para.align == Align::Left, "Align left (Ctrl+L)", Op::Align(Align::Left)),
-        (Icon::AlignCenter, para.align == Align::Center, "Center (Ctrl+E)", Op::Align(Align::Center)),
-        (Icon::AlignRight, para.align == Align::Right, "Align right (Ctrl+R)", Op::Align(Align::Right)),
-    ] {
-        if fmt_button(ui, &t, Face::Icon(ic), on, tip).clicked() {
-            ops.push(op);
-        }
-    }
-}
-
 /// Names: the address book, and the names typed checked against it.
 fn names(ui: &mut Ui, t: Tokens, c: &Compose, acts: &mut Vec<Action>) {
     if widgets::big_button(ui, Icon::AddressBook, "Address Book", &t, !c.sending).on_hover_text(tl!("Ctrl+Shift+B")).clicked() {
@@ -528,106 +440,6 @@ fn tags(ui: &mut Ui, t: Tokens, c: &mut Compose, input: &RibbonInput<'_>, acts: 
     }
 }
 
-/// Options: Bcc, encrypting and signing (S/MIME or OpenPGP), a read receipt, voting buttons,
-/// delay delivery, where replies go, the format.
-fn options(ui: &mut Ui, t: Tokens, c: &mut Compose, input: &RibbonInput<'_>, groups: &mut Groups, acts: &mut Vec<Action>) {
-    if widgets::big_toggle(ui, Icon::Bcc, "Bcc", &t, c.show_cc).on_hover_text(tl!("Hidden from the other recipients")).clicked() {
-        c.show_cc = !c.show_cc;
-    }
-    groups.end(ui, &t, "Show Fields");
-    // Outlook's Encrypt group, for an account with a certificate or an OpenPGP key; with both,
-    // which of the two.
-    if input.has_cert || input.has_pgp {
-        let (encrypt_about, sign_about) = match (input.has_cert, input.has_pgp) {
-            (true, false) => (
-                tl!("Only the recipients can read it: each needs to have sent you a signed message"),
-                tl!("Signed with your certificate: the recipients can tell it's from you and unchanged"),
-            ),
-            (false, _) => (
-                tl!("Only the recipients can read it: each needs an OpenPGP key Quatrelle has (it comes with their mail)"),
-                tl!("Signed with your OpenPGP key: the recipients can tell it's from you and unchanged"),
-            ),
-            (true, true) => (
-                tl!("Only the recipients can read it: each needs a certificate or an OpenPGP key Quatrelle has"),
-                tl!("Signed with your certificate or your OpenPGP key: the recipients can tell it's from you and unchanged"),
-            ),
-        };
-        if widgets::big_toggle(ui, Icon::Lock, "Encrypt", &t, c.encrypt).on_hover_text(encrypt_about).clicked() {
-            c.encrypt = !c.encrypt;
-            // Chosen: it no longer follows the recipients.
-            c.encrypt_auto = false;
-        }
-        if widgets::big_toggle(ui, Icon::Seal, "Sign", &t, c.sign).on_hover_text(sign_about).clicked() {
-            c.sign = !c.sign;
-        }
-        if input.has_cert && input.has_pgp {
-            scheme_choice(ui, t, c, input.scheme_now);
-        }
-        if input.has_pgp
-            && widgets::big_button(ui, Icon::Attach, "Attach my public key", &t, true)
-                .on_hover_text(tl!("Your OpenPGP public key goes with the message as a file, for the recipients to import"))
-                .clicked()
-        {
-            acts.push(Action::Run("compose.attachPublicKey", json!({})));
-        }
-        groups.end(ui, &t, "Encrypt");
-    }
-    if widgets::big_toggle(ui, Icon::Read, "Read receipt", &t, c.read_receipt)
-        .on_hover_text(tl!("Ask the recipients to confirm they've read it (their mail app may not, or may ask them)"))
-        .clicked()
-    {
-        c.read_receipt = !c.read_receipt;
-    }
-    if widgets::big_toggle(ui, Icon::Delivered, "Delivery receipt", &t, c.options.send.delivery_receipt)
-        .on_hover_text(tl!("Ask the recipients' servers to confirm the message arrived"))
-        .clicked()
-    {
-        c.options.send.delivery_receipt = !c.options.send.delivery_receipt;
-    }
-    // Outlook's Use Voting Buttons (Exchange carries them).
-    if input.can_vote {
-        let label = if c.voting.is_empty() { tl!("Voting buttons").to_string() } else { c.voting.replace(';', " · ") };
-        let r = widgets::big_toggle(ui, Icon::Vote, &label, &t, !c.voting.is_empty()).on_hover_text(tl!("Let the recipients answer with a button"));
-        egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| crate::reading::voting_menu(ui, &t, c));
-    }
-    groups.end(ui, &t, "Tracking");
-    // Outlook's Delay Delivery and Direct Replies To.
-    if input.can_delay {
-        let label = match c.send_after {
-            Some(at) => tf!("Sends {when}", when = crate::i18n::date(&quatrelle_engine::model::dates::full_time(at, input.clock))),
-            None => tl!("Delay delivery").to_string(),
-        };
-        let r = widgets::big_toggle(ui, Icon::DelayDelivery, &label, &t, c.send_after.is_some()).on_hover_text(tl!(
-            "Keep it in the Outbox and send it later. If the account's server doesn't keep it until then, Quatrelle has to be running at that time."
-        ));
-        egui::Popup::menu(&r)
-            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-            .show(|ui| crate::reading::delay_menu(ui, &t, c, input.clock));
-    }
-    if widgets::big_toggle(ui, Icon::Reply, "Replies to", &t, c.show_reply_to || !c.reply_to.is_empty())
-        .on_hover_text(tl!("Have replies sent to another address"))
-        .clicked()
-    {
-        c.show_reply_to = !c.show_reply_to;
-    }
-    crate::dialogs::properties_button(ui, &t, c, input.clock, acts);
-    groups.end(ui, &t, "More Options");
-    format_choice(ui, c);
-    groups.last(ui, &t, "Format");
-}
-
-/// HTML or plain text, as Outlook's Format group.
-fn format_choice(ui: &mut Ui, c: &mut Compose) {
-    widgets::stack(ui, |ui| {
-        if widgets::ribbon_radio(ui, !c.plain, tl!("HTML")).clicked() {
-            c.plain = false;
-        }
-        if widgets::ribbon_radio(ui, c.plain, tl!("Plain text")).on_hover_text(tl!("Send without formatting")).clicked() {
-            c.plain = true;
-        }
-    });
-}
-
 /// The selection onto the clipboard: as text, and with its look as HTML where the app can put
 /// both (Outlook and Word then paste it formatted).
 pub(super) fn copy_selection(ui: &Ui, c: &Compose, sel: &Range<usize>) {
@@ -713,35 +525,4 @@ pub(crate) fn language_name(code: &str) -> String {
         other => return other.to_uppercase(),
     }
     .to_string()
-}
-
-/// A protection's name, as the message window offers it.
-pub(crate) fn scheme_name(s: Scheme) -> &'static str {
-    match s {
-        Scheme::Auto => tl!("Automatic"),
-        Scheme::Smime => tl!("S/MIME"),
-        Scheme::Pgp => tl!("OpenPGP"),
-    }
-}
-
-/// With both a certificate and an OpenPGP key: which one signs and encrypts the message
-/// (Automatic, as it starts: the one every recipient can receive, or a reply's), and, under
-/// Automatic, the one it would take now.
-fn scheme_choice(ui: &mut Ui, t: Tokens, c: &mut Compose, now: Option<Scheme>) {
-    let r = widgets::big_toggle(ui, Icon::Gear, scheme_name(c.scheme), &t, !c.scheme.is_auto()).on_hover_text(tl!(
-        "Sign and encrypt with S/MIME or OpenPGP: Automatic takes the one every recipient can receive, or the one of the message answered"
-    ));
-    egui::Popup::menu(&r).show(|ui| {
-        ui.set_min_width(220.0);
-        for s in [Scheme::Auto, Scheme::Smime, Scheme::Pgp] {
-            if ui.radio(c.scheme == s, scheme_name(s)).clicked() {
-                c.scheme = s;
-                ui.close();
-            }
-        }
-        if let Some(now) = now.filter(|_| c.scheme.is_auto()) {
-            ui.separator();
-            ui.label(RichText::new(tf!("Automatic takes {scheme} for this message", scheme = scheme_name(now))).color(t.dim).small());
-        }
-    });
 }
