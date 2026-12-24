@@ -1,0 +1,18 @@
+SIP/2.0 401 Unauthorized
+Via: $v
+From: $f
+To: $t;tag=a1
+Call-ID: $i
+CSeq: $c
+WWW-Authenticate: Digest realm="ccmsipline", nonce="n1", algorithm=MD5, qop="auth"
+Content-Length: 0
+
+~SIP/2.0 503 Service Unavailable
+Via: $v
+From: $f
+To: $t;tag=a1
+Call-ID: $i
+CSeq: $c
+Warning: 399 cucm "Unable to find a device handler"
+Content-Length: 0
+

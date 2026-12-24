@@ -1,0 +1,55 @@
+SIP/2.0 401 Unauthorized
+Via: $v
+From: $f
+To: $t;tag=a1
+Call-ID: $i
+CSeq: $c
+WWW-Authenticate: Digest realm="ccmsipline", nonce="n1", algorithm=MD5
+Content-Length: 0
+
+~SIP/2.0 200 OK
+Via: $v
+From: $f
+To: $t;tag=a1
+Call-ID: $i
+CSeq: $c
+Contact: $m;expires=120
+Content-Length: 0
+
+NOTIFY sip:2001@192.0.2.7 SIP/2.0
+v: SIP/2.0/TLS 192.0.2.1:5061;branch=z9hG4bKn
+f: <sip:2001@cucm.example>;tag=b
+t: <sip:2001@192.0.2.7>
+i: n1
+CSeq: 101 NOTIFY
+o: message-summary
+c: application/simple-message-summary
+l: 22
+
+Messages-Waiting: no
+~INVITE sip:2001@192.0.2.7 SIP/2.0
+Via: SIP/2.0/TLS 192.0.2.1:5061;branch=z9hG4bKi
+From: <sip:2002@cucm.example>;tag=c
+To: <sip:2001@cucm.example>
+Call-ID: i1
+CSeq: 101 INVITE
+Content-Length: 0
+
+~SIP/2.0 401 Unauthorized
+Via: $v
+From: $f
+To: $t;tag=a1
+Call-ID: $i
+CSeq: $c
+WWW-Authenticate: Digest realm="ccmsipline", nonce="n2", algorithm=MD5, stale=true
+Content-Length: 0
+
+~SIP/2.0 200 OK
+Via: $v
+From: $f
+To: $t;tag=a1
+Call-ID: $i
+CSeq: $c
+Contact: $m;expires=120
+Content-Length: 0
+
