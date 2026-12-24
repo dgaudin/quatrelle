@@ -14,8 +14,10 @@ use crate::exchange::file_names::Checked;
 mod ahead;
 mod delta;
 mod named;
+mod places;
 mod whole;
 pub use named::files_named;
+pub(crate) use places::whereabouts;
 
 /// Refresh the folder list (and the folder ids behind it), with the mailboxes of `shared` that
 /// couldn't be listed this time ([`Listed::missed`]) and why ([`Listed::refused`]).
@@ -408,23 +410,13 @@ pub fn marks(c: &Client, ids: &[String], owner: Option<&str>) -> Result<(quatrel
     let key = MessageKey { account: String::new(), folder: String::new(), validity: VALIDITY, uid: 0 };
     let (mut said, mut unsaid) = (quatrelle_jmap::Said::new(), None);
     for (id, (status, body)) in ids.iter().zip(c.headers_each(ids, owner)?) {
-        let code = body.pointer("/error/code").and_then(Value::as_str).unwrap_or_default();
-        let e = match status {
-            200 if body.get("id").is_some_and(Value::is_string) => {
-                said.push((id.clone(), Some(jmap::mark_of(&message_summary(&body, key.clone())))));
-                continue;
-            }
-            // The message, not its mailbox or its folder.
-            404 | 410 if code.eq_ignore_ascii_case("ErrorItemNotFound") || code.eq_ignore_ascii_case("itemNotFound") => {
-                said.push((id.clone(), None));
-                continue;
-            }
-            // Busy, or its own trouble: this message's alone, the connection has nothing to do
-            // with it.
-            429 | 500..=599 => NetError::Later(format!("HTTP {status}")),
-            _ => status_error_of(status, Some(&body)).err().unwrap_or_else(|| NetError::Later(jmap::UNSAID.into())),
-        };
-        unsaid.get_or_insert(e);
+        if status == 200 && body.get("id").is_some_and(Value::is_string) {
+            said.push((id.clone(), Some(jmap::mark_of(&message_summary(&body, key.clone())))));
+        } else if places::not_there(status, &body) {
+            said.push((id.clone(), None));
+        } else {
+            unsaid.get_or_insert(places::untold(status, &body));
+        }
     }
     Ok((said, unsaid))
 }

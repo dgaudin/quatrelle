@@ -93,39 +93,157 @@ fn a_reminder_answer_graph_refuses_is_kept() {
     assert_eq!(sync.answered, gone.reminder_answers, "gone: let go");
 }
 
-/// Mail deleted for good from Deleted Items while offline, and put back in the Inbox on another
-/// device in the meantime: Graph keeps its id wherever it is (they're asked for immutable), so
-/// deleting by it took out what was put back. It stays; the rest goes.
+/// An account read here once, its worker stopped: what happens next is made offline.
+struct Away {
+    server: Server,
+    dir: std::path::PathBuf,
+    store: Store,
+    account: AccountConfig,
+}
+
+impl Away {
+    /// Mail read once in the folder `path`, `count` messages of it.
+    fn after_reading(name: &str, d: Data, path: &str, count: usize) -> Away {
+        let shared_mailboxes = d.shared.clone();
+        let server = serve(d);
+        let dir = std::env::temp_dir().join(format!("quatrelle-graph-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = Store::open(&dir).unwrap();
+        let account = AccountConfig {
+            id: "a1".into(),
+            email: "me@contoso.example".into(),
+            graph: Some(server.base.clone()),
+            shared_mailboxes,
+            ..Default::default()
+        };
+        let away = Away { server, dir, store, account };
+        let mut pool = away.online();
+        eventually("the folder listed", || away.listed(path).len() == count);
+        pool.shutdown();
+        away
+    }
+
+    fn online(&self) -> crate::worker::Pool {
+        let mut pool = crate::worker::Pool::new(self.store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+        pool.submit(Job::Start { account: self.account.clone(), password: Some(Secret::from(TOKEN)) });
+        pool
+    }
+
+    fn listed(&self, path: &str) -> Vec<quatrelle_model::MessageKey> {
+        self.store.load_folder("a1", path).map(|f| f.messages.into_iter().map(|m| m.key).collect()).unwrap_or_default()
+    }
+
+    /// All of a folder's mail deleted for good here; the server learns of it later.
+    fn deletes_all_of(&self, path: &str) {
+        let op = Op::Expunge { keys: self.listed(path), tidy: false };
+        self.store.apply_op("a1", &op).unwrap();
+        self.store.add_op("a1", op).unwrap();
+    }
+
+    fn waiting(&self) -> usize {
+        self.store.load_ops("a1").unwrap().len()
+    }
+
+    fn there(&self, id: &str) -> bool {
+        self.server.data.lock().unwrap().messages.iter().any(|m| m.id == id)
+    }
+
+    /// What was asked with a word in it (`DELETE`…), requests in a `$batch` as well.
+    fn asked(&self, what: &str) -> usize {
+        self.server.data.lock().unwrap().calls.iter().filter(|c| c.contains(what)).count()
+    }
+}
+
+impl Drop for Away {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// Mail deleted for good while offline, and put back in the Inbox on another device in the
+/// meantime: Graph keeps its id wherever it is (they're asked for immutable), so deleting by it
+/// took out what was put back. It stays; the rest goes. From Deleted Items, from any other
+/// folder, and from a mailbox shared with the account, where a colleague put it back.
 #[test]
-fn mail_put_back_from_deleted_items_outlives_a_delete_made_offline() {
+fn mail_moved_elsewhere_outlives_a_delete_made_offline() {
+    let desk = "desk@contoso.example";
+    for (name, path) in [("trash", "Deleted Items"), ("junk", "Junk Email"), ("shared", "desk@contoso.example/Deleted Items")] {
+        let mut d = Data::default();
+        let mut inbox = d.folder("Inbox", None, Some("inbox"));
+        let trash = d.folder("Deleted Items", None, Some("deleteditems"));
+        let mut from = trash;
+        if name == "junk" {
+            from = d.folder("Junk Email", None, Some("junkemail"));
+        } else if name == "shared" {
+            d.shared = vec![desk.into()];
+            inbox = d.shared_folder(desk, "Inbox", None, Some("inbox"));
+            from = d.shared_folder(desk, "Deleted Items", None, Some("deleteditems"));
+        }
+        let old = d.deliver(&from, &mail("Old", "t1"), true, "2024-05-06T09:00:00Z");
+        let wanted = d.deliver(&from, &mail("Wanted after all", "t2"), true, "2024-05-07T09:00:00Z");
+        let away = Away::after_reading(&format!("put-back-{name}"), d, path, 2);
+        away.deletes_all_of(path);
+        away.server.data.lock().unwrap().messages.iter_mut().filter(|m| m.id == wanted).for_each(|m| m.folder = inbox.clone());
+
+        let mut pool = away.online();
+        eventually("the other deleted", || !away.there(&old));
+        eventually("the change done with", || away.waiting() == 0);
+        assert!(away.there(&wanted), "{name}: put back, it stays");
+        pool.shutdown();
+    }
+}
+
+/// Graph not saying where one of them is (busy, its own trouble): none goes, and the deletion
+/// waits. It went without that one, which came back, and nothing said so. Once Graph says, all
+/// go; one deleted elsewhere meanwhile is passed over.
+#[test]
+fn a_delete_waits_while_graph_doesnt_say_where_a_message_is() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    let trash = d.folder("Deleted Items", None, Some("deleteditems"));
+    let ids: Vec<String> = (1..=3).map(|n| d.deliver(&trash, &mail(&format!("Old {n}"), &format!("t{n}")), true, "2024-05-06T09:00:00Z")).collect();
+    let away = Away::after_reading("untold", d, "Deleted Items", 3);
+    away.deletes_all_of("Deleted Items");
+    away.server.data.lock().unwrap().unsaid.push((ids[1].clone(), 503));
+
+    let mut pool = away.online();
+    until(&pool, "a whole sync", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    assert!(ids.iter().all(|id| away.there(id)), "none deleted");
+    assert_eq!((away.asked("DELETE"), away.waiting()), (0, 1), "nothing sent, and it waits");
+
+    {
+        let mut d = away.server.data.lock().unwrap();
+        d.unsaid.clear();
+        d.messages.retain(|m| m.id != ids[0]);
+    }
+    pool.submit(Job::SyncAll { account: "a1".into() });
+    eventually("the others deleted", || !ids.iter().any(|id| away.there(id)));
+    eventually("the change done with", || away.waiting() == 0);
+    pool.shutdown();
+}
+
+/// Where a folder's messages are is read from its list when they are many, a page for a
+/// thousand: asked for one by one, the deletion took twice its time. Those the list hasn't are
+/// asked for.
+#[test]
+fn many_messages_are_looked_for_in_their_folders_list() {
     let mut d = Data::default();
     let inbox = d.folder("Inbox", None, Some("inbox"));
     let trash = d.folder("Deleted Items", None, Some("deleteditems"));
-    let old = d.deliver(&trash, &mail("Old", "t1"), true, "2024-05-06T09:00:00Z");
-    let wanted = d.deliver(&trash, &mail("Wanted after all", "t2"), true, "2024-05-07T09:00:00Z");
+    let mut ids: Vec<String> = (0..250).map(|n| d.deliver(&trash, &mail("Old", &format!("t{n}")), true, "2024-05-06T09:00:00Z")).collect();
+    let moved = d.deliver(&inbox, &mail("Wanted after all", "t-moved"), true, "2024-05-07T09:00:00Z");
+    ids.extend([moved.clone(), "M-gone".into()]);
     let server = serve(d);
-    let data = server.data.clone();
-    let dir = std::env::temp_dir().join(format!("quatrelle-graph-put-back-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    let store = Store::open(&dir).unwrap();
-    let account = AccountConfig { id: "a1".into(), email: "me@contoso.example".into(), graph: Some(server.base.clone()), ..Default::default() };
-    let listed = |folder: &str| store.load_folder("a1", folder).map(|f| f.messages).unwrap_or_default();
-
-    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from(TOKEN)) });
-    eventually("Deleted Items listed", || listed("Deleted Items").len() == 2);
-    pool.shutdown();
-    let op = Op::Expunge { keys: listed("Deleted Items").into_iter().map(|m| m.key).collect(), tidy: false };
-    store.apply_op("a1", &op).unwrap();
-    store.add_op("a1", op).unwrap();
-    data.lock().unwrap().messages.iter_mut().filter(|m| m.id == wanted).for_each(|m| m.folder = inbox.clone());
-
-    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
-    pool.submit(Job::Start { account, password: Some(Secret::from(TOKEN)) });
-    let there = |id: &str| data.lock().unwrap().messages.iter().any(|m| m.id == id);
-    eventually("the other deleted", || !there(&old));
-    eventually("the change done with", || store.load_ops("a1").is_ok_and(|ops| ops.is_empty()));
-    assert!(there(&wanted), "put back, it stays");
-    pool.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    server.data.lock().unwrap().calls.clear();
+    let said = crate::graph::whereabouts(&c, &trash, &ids, None).unwrap();
+    assert_eq!(said.len(), ids.len(), "each one said");
+    assert!(said.iter().all(|(id, at)| match at.as_deref() {
+        None => id == "M-gone",
+        Some(at) => at == if *id == moved { &inbox } else { &trash },
+    }));
+    let calls = server.data.lock().unwrap().calls.clone();
+    assert_eq!(calls.iter().filter(|c| c.starts_with("GET /me/messages/")).count(), 2, "{calls:?}");
+    // The folder gone: each is asked for.
+    assert_eq!(crate::graph::whereabouts(&c, "F-gone", &ids, None).unwrap().len(), ids.len());
 }

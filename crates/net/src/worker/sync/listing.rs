@@ -236,8 +236,9 @@ impl Worker {
         if began.elapsed() > crate::stream::SLOW_CONNECT {
             log::info!("{}: the folders listed in {:.1} s", self.acc.id, began.elapsed().as_secs_f32());
         }
-        // A change the server refused for now gets its try at every full sync at the latest.
-        if self.waiting.is_some() {
+        // A change the server refused for now, or one it didn't answer clearly about (busy over
+        // Exchange, Microsoft Graph or JMAP), gets its try at every full sync at the latest.
+        if self.waiting.is_some() || matches!(self.store.first_op(&self.acc.id), Ok(Some(_))) {
             self.replay();
         }
         self.read_followed();

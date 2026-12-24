@@ -180,6 +180,11 @@ pub fn marks(c: &Client, ids: &[String]) -> Result<Said> {
     block_on(quatrelle_jmap::marks(&c.0, ids)).map_err(|e| if e.is_passing() { NetError::Later(e.to_string()) } else { e.into() })
 }
 
+/// Where each of these messages is now ([`quatrelle_jmap::whereabouts`]).
+pub fn whereabouts(c: &Client, ids: &[String]) -> Result<Vec<(String, Option<Vec<String>>)>> {
+    block_on(quatrelle_jmap::whereabouts(&c.0, ids)).map_err(|e| if e.is_passing() { NetError::Later(e.to_string()) } else { e.into() })
+}
+
 /// Of `ids`, those still in `folder`, with their flags.
 pub fn still_in(c: &Client, st: &State, folder: &str, ids: &[String]) -> Result<Vec<(String, Flags)>> {
     let mailbox = st.mailbox(folder)?.to_string();

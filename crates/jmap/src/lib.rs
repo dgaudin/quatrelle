@@ -51,7 +51,7 @@ use session::*;
 pub use session::{Client, Credential, Http, Request, Response, session_url};
 use state::*;
 pub use state::*;
-pub use syncing::{bring_still_in, download_ahead, fetch_body, find_on_server, marks, still_in, sync_folder};
+pub use syncing::{bring_still_in, download_ahead, fetch_body, find_on_server, marks, still_in, sync_folder, whereabouts};
 
 /// The messages copied by one request.
 const COPIED_AT_ONCE: usize = 20;

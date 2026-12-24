@@ -199,6 +199,24 @@ pub async fn marks<H: Http>(c: &Client<H>, ids: &[String]) -> Result<Said> {
     Ok(is.chain(gone.into_iter().map(|id| (id, None))).collect())
 }
 
+/// Where each of these messages is now: the mailboxes it's in, `None` for one the server says it
+/// no longer has (`notFound`). One its answer leaves out, or gives with no mailbox, is left out
+/// here too: nothing is known of it.
+pub async fn whereabouts<H: Http>(c: &Client<H>, ids: &[String]) -> Result<Vec<(String, Option<Vec<String>>)>> {
+    let mut out = Vec::new();
+    for chunk in ids.chunks(c.max_get.clamp(1, 200)) {
+        let r = c.mail(vec![("Email/get", json!({"accountId": c.account, "ids": chunk, "properties": ["id", "mailboxIds"]}))]).await?;
+        out.extend(list(r.first(), "list").iter().filter_map(|e| {
+            let boxes = e.get("mailboxIds")?.as_object()?.iter().filter(|(_, v)| **v == Value::Bool(true));
+            let boxes: Vec<String> = boxes.map(|(k, _)| k.clone()).collect();
+            let id = e.get("id")?.as_str()?.to_string();
+            (!boxes.is_empty()).then_some((id, Some(boxes)))
+        }));
+        out.extend(list(r.first(), "notFound").iter().filter_map(|id| Some((id.as_str()?.to_string(), None))));
+    }
+    Ok(out)
+}
+
 /// Of `ids`, those still in the mailbox `mailbox` (its id), with their flags.
 pub async fn still_in<H: Http>(c: &Client<H>, mailbox: &str, ids: &[String]) -> Result<Vec<(String, Flags)>> {
     c.still_in(mailbox, ids).await
