@@ -83,7 +83,8 @@ Done by an administrator of the Microsoft 365 tenant, in the
 
    Then give admin consent (step 4) to all six: three need it, and the other three do too when
    the tenant doesn't let users consent. Today only the channel check (section 10) asks for them:
-   all six, to see which are granted.
+   all six, to see which are granted. It asks for the six together, so one that is missing here, or
+   not consented to, makes Microsoft refuse its sign-in; the conversations go on without them.
 4. Optional: **Grant admin consent for \<your organisation\>** on the same page, then **Yes**.
    Microsoft documents `Chat.ReadWrite` as not needing admin consent; the others normally don't
    either, so without this step each person approves them once on Microsoft's consent page. If
@@ -999,9 +1000,18 @@ It says what Graph answers about your teams and channels, before Quatrelle reads
 alone: `--write`, `--files`, `--hour` and `--call` are refused with it, and the chats aren't
 checked. Besides the chats' permissions, the sign-in asks for the six channel permissions of
 section 1, step 3; Microsoft's page lists them. The two that write are asked for only to learn
-whether they are granted: the check writes nothing, here or in Teams. If one of the six is missing
-from the registration or waits for the administrator's consent, the sign-in stops with
-`Microsoft asks for consent to these permissions: see docs/teams.md, step 4`.
+whether they are granted: the check writes nothing, here or in Teams.
+
+**If one of the six is missing** from the registration, or waits for the administrator's consent,
+Microsoft refuses the whole sign-in, not that permission alone. Often its page only says so in the
+browser (*Need admin approval*) and nothing comes back: stop the check with Ctrl+C, or wait for it to
+end by itself after 5 minutes. When the page does come back, the check ends at once with
+`Microsoft refused the sign-in (…)`, Microsoft's codes in the brackets. Both endings name the six
+permissions and what the administrator does, all of it on one page of the
+[Microsoft Entra admin center](https://entra.microsoft.com), **App registrations › Quatrelle › API
+permissions**: **Add a permission** for each one missing (section 1, step 3), then **Grant admin
+consent** (step 4). Nothing was read by then. The conversations don't need these six: in Quatrelle
+and in the check without `--channels`, they go on without them.
 
 It reads, and at most: your teams (10 pages), the channels of 200 of them; for 20 channels taken
 in turn from your teams, a page of 50 threads with their replies and the channel's members (25

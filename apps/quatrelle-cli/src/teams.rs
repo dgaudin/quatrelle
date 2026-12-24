@@ -5,8 +5,9 @@
 //! [`quatrelle_net::teams::run_check`] on the account, and prints what it finds: counts, yes or
 //! no, HTTP status numbers and durations only, to be pasted back. With `--channels`, alone, it
 //! checks Teams' teams and channels instead ([`quatrelle_net::teams::run_channel_check`]), reading
-//! only: the sign-in asks for the channels' permissions too, to learn which are granted. With
-//! `--outside`, it checks what Graph allows with someone of another organisation (`outside`).
+//! only: the sign-in asks for the channels' permissions too, to learn which are granted, and says
+//! what to do when it is refused for them (`channels`). With `--outside`, it checks what Graph
+//! allows with someone of another organisation (`outside`).
 //!
 //! ```text
 //! quatrelle-cli teams check [--client ID] [--tenant ID-OR-DOMAIN] [--write CHAT] [--files CHAT] [--hour] [--call CHAT]
@@ -30,6 +31,8 @@ use serde_json::Value;
 
 use crate::checks::{errln, launch, outln};
 
+/// The sign-in with the channels' permissions, refused.
+mod channels;
 /// Someone of another organisation, a file or a chat of theirs.
 mod outside;
 
@@ -125,8 +128,10 @@ fn run_with(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<(),
     }
     if asked.channels {
         provider.scope = channels_scope(&provider.scope);
+        errln(channels::BEFORE);
     }
-    let tokens = oauth::authorize(&provider, "", &mut sign_in_page, SIGN_IN).map_err(|e| sign_in_error(&e))?;
+    let refused = if asked.channels { channels::refused } else { sign_in_error };
+    let tokens = oauth::authorize(&provider, "", &mut sign_in_page, SIGN_IN).map_err(|e| refused(&e))?;
     if asked.channels {
         errln("signed in; the channel check starts: a few minutes, reading only (Ctrl+C stops it, nothing is left behind)");
         let check = ChannelCheck {
@@ -281,19 +286,23 @@ fn sign_in_error(e: &NetError) -> String {
     if text.contains("wasn't finished in time") {
         return "the sign-in wasn't finished within 5 minutes".into();
     }
-    // `AADSTS50011`-like codes, and OAuth's error codes (`access_denied`).
-    let codes: Vec<&str> = text
-        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-        .filter(|w| {
-            (w.len() > 6 && w.len() <= 12 && w.strip_prefix("AADSTS").is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit())))
-                || OAUTH_ERRORS.contains(w)
-        })
-        .collect();
+    let codes = codes(text);
     if codes.is_empty() {
         "the sign-in was refused (see docs/teams.md)".into()
     } else {
         format!("the sign-in was refused: {} (see docs/teams.md)", codes.join(", "))
     }
+}
+
+/// The codes in the words of a refused sign-in: `AADSTS50011`-like ones, and OAuth's
+/// (`access_denied`).
+fn codes(text: &str) -> Vec<&str> {
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .filter(|w| {
+            (w.len() > 6 && w.len() <= 12 && w.strip_prefix("AADSTS").is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit())))
+                || OAUTH_ERRORS.contains(w)
+        })
+        .collect()
 }
 
 /// The check against Graph at `base` with `token`, then the call, if asked: every line said
