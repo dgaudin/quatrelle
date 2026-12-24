@@ -5,7 +5,8 @@
 //! the item stays — its files, its picture while it isn't changed here ([`photo`]), the numbers and addresses it has no place for, the
 //! fields it doesn't know, its notes' formatting while they don't change. Its book changed, the
 //! item is then moved (`MoveItem`), which keeps all of it. A contact group (`DistributionList`,
-//! or any item of its class) is only ever moved, never written as a person. A new contact is made (`CreateItem`), as is one
+//! or any item of its class) is never written as a person: it has its own way ([`group`]). A new
+//! contact is made (`CreateItem`), as is one
 //! deleted on the server meanwhile (as before: what's here isn't lost).
 //!
 //! The item is read first: the entries it keeps tell where each address and number goes, and its
@@ -16,9 +17,15 @@ use quatrelle_model::vcard::card_categories;
 
 use super::*;
 
+mod group;
+
 /// The contacts changed here, sent: each changed in place, moved, or made.
 pub(in crate::exchange::ews_pim) fn push_cards(c: &Client, pim: &Pim, out: &mut DavSync) {
     for k in pim.cards.iter().filter(|k| k.dirty) {
+        if k.card.is_group() && !k.href.is_empty() {
+            push_group(c, pim, k, out);
+            continue;
+        }
         let result = match k.href.strip_prefix("contact:").filter(|id| !id.is_empty()) {
             Some(id) => match write(c, pim, k, id, &mut out.errors) {
                 // Deleted on the server meanwhile (in Outlook): made again with what's here.
@@ -37,6 +44,26 @@ pub(in crate::exchange::ews_pim) fn push_cards(c: &Client, pim: &Pim, out: &mut 
             }
             Err(e) => out.errors.push(format!("{}: {e}", k.card.display())),
         }
+    }
+}
+
+/// A contact group changed here, sent: changed in place, or moved. Gone from the server
+/// meanwhile, it goes here too, a copy kept: only its server knew its members, and made again it
+/// would lose them. Refused, the server's comes back, a copy of the change kept.
+fn push_group(c: &Client, pim: &Pim, k: &StoredCard, out: &mut DavSync) {
+    let id = k.href.trim_start_matches("contact:");
+    match group::write(c, pim, k, id, &mut out.errors) {
+        Ok(group::Written::Done(stored)) => out.pushed_cards.push(stored),
+        Ok(group::Written::Refused(theirs, why)) => {
+            out.errors.push(format!("{}: {why}", k.card.display()));
+            out.cards_set_aside.push(k.card.uid.clone());
+            out.cards.push(*theirs);
+        }
+        Err(NetError::Gone(why)) => {
+            log::info!("{}: a contact group not on the server any more ({why})", k.card.display());
+            out.gone_cards.push(k.href.clone());
+        }
+        Err(e) => out.errors.push(format!("{}: {e}", k.card.display())),
     }
 }
 
@@ -68,17 +95,19 @@ fn kept_ims(c: &Client, stored: &mut StoredCard, out: &mut DavSync) {
 /// A new contact, made in its own address book, then given its picture. One the server refuses is
 /// said in `errors`, and the contact handed back without it: the picture alone is left to send.
 fn create(c: &Client, k: &StoredCard, errors: &mut Vec<String>) -> Result<StoredCard> {
-    if k.card.is_group() {
-        return Err(NetError::No("a contact group isn't made from Quatrelle".into()));
-    }
     let (folder, book) = super::super::contact_folders::folder_of(&k.book);
     let m = c.call_one(&format!(
         "<m:CreateItem><m:SavedItemFolderId>{folder}</m:SavedItemFolderId><m:Items>{}</m:Items></m:CreateItem>",
-        contact_xml(&k.card)
+        if k.card.is_group() { group::group_xml(&k.card) } else { contact_xml(&k.card) }
     ))?;
     let (mut id, mut etag) = new_id(&m);
     let mut card = k.card.clone();
-    if card.photo.is_some() && !id.is_empty() {
+    if card.is_group() {
+        let (people, _) = quatrelle_model::vcard::member_changes(&Card::default(), &card);
+        if !people.is_empty() && !id.is_empty() && !group::kept(c, &id, &people, &[]) {
+            errors.push(format!("{}: made on the server, which didn't keep all its members", card.display()));
+        }
+    } else if card.photo.is_some() && !id.is_empty() {
         match photo::put(c, &id, card.photo.as_ref()) {
             Ok(Some(now)) => (id, etag) = now,
             Ok(None) => {}
@@ -105,7 +134,7 @@ fn write(c: &Client, pim: &Pim, k: &StoredCard, id: &str, errors: &mut Vec<Strin
     // group was given here is let go, and the card goes back to what the server has.
     let refused = (it.name != "Contact" || is_group_item(&it)) && (picture || !changes.is_empty());
     if refused {
-        errors.push(format!("{}: a contact group is changed in Outlook, not here", k.card.display()));
+        errors.push(format!("{}: a contact group isn't changed as a person", k.card.display()));
         changes.clear();
     }
     let (mut id, mut etag) = (id.to_string(), k.etag.clone());

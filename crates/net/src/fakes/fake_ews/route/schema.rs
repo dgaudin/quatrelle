@@ -95,6 +95,22 @@ const CONTACT_ORDER: &[&str] = &[
     "WeddingAnniversary",
 ];
 
+/// A contact group's fields as EWS's schema orders them (`DistributionListType`, after the
+/// item's).
+const GROUP_ORDER: &[&str] = &[
+    "ItemClass",
+    "Subject",
+    "Sensitivity",
+    "Body",
+    "Categories",
+    "Importance",
+    "ExtendedProperty",
+    "DisplayName",
+    "FileAs",
+    "ContactSource",
+    "Members",
+];
+
 /// The keys an IM address entry may have (`ImAddressDictionaryEntryType`).
 const IM_KEYS: [&str; 3] = ["ImAddress1", "ImAddress2", "ImAddress3"];
 
@@ -104,6 +120,7 @@ pub(crate) fn in_schema_order(item: &El) -> bool {
     let order = match item.name.as_str() {
         "Task" => TASK_ORDER,
         "Contact" => CONTACT_ORDER,
+        "DistributionList" => GROUP_ORDER,
         _ => CALENDAR_ITEM_ORDER,
     };
     let places: Vec<usize> = item.kids.iter().filter_map(|k| order.iter().position(|n| *n == k.name)).collect();

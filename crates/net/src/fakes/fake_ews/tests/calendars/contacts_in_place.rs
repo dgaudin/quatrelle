@@ -11,6 +11,8 @@ use quatrelle_model::vcard::{ContactFlag, Typed};
 
 use super::*;
 
+mod groups;
+
 /// The contact as Outlook keeps it.
 const ANA: &str = "<t:Contact><t:Attachments>\
      <t:FileAttachment><t:AttachmentId Id=\"A1\"/><t:Name>ContactPicture.jpg</t:Name><t:ContentType>image/jpeg</t:ContentType><t:IsContactPhoto>true</t:IsContactPhoto><t:Content>/9j/AA==</t:Content></t:FileAttachment>\
@@ -158,13 +160,24 @@ fn a_contact_marked_changed_and_moved_keeps_what_quatrelle_doesnt_read() {
     }
     assert!(fourth.cards.iter().any(|k| k.href == moved.href && k.book == clients_book), "read in its new book");
 
-    // The group: moved as it is, never written as a person.
+    // The group: its name changed alone, never a person's marks put on it; moved as it is.
     let group = first.cards.iter().find(|k| k.href == "contact:G1").expect("read").clone();
     let mut renamed = group.card.clone();
     renamed.name = "Équipe 2".into();
     renamed.private = true;
     let fifth = crate::ews_pim::sync(&c, &changed(&group, renamed, crate::ews_pim::CONTACTS), 1_792_000_400).unwrap();
-    assert_eq!(fifth.errors.len(), 1, "said: {:?}", fifth.errors);
+    assert!(fifth.errors.is_empty(), "{:?}", fifth.errors);
+    let renamed_back = crate::ews_pim::sync(
+        &c,
+        &{
+            let theirs = fifth.cards.iter().find(|k| k.href == "contact:G1").expect("read back");
+            assert_eq!(theirs.card.name, "Équipe 2");
+            changed(theirs, group.card.clone(), crate::ews_pim::CONTACTS)
+        },
+        1_792_000_450,
+    )
+    .unwrap();
+    assert!(renamed_back.errors.is_empty(), "{:?}", renamed_back.errors);
     let moved_group = crate::ews_pim::sync(&c, &changed(&group, group.card.clone(), &clients_book), 1_792_000_500).unwrap();
     assert!(moved_group.errors.is_empty(), "{:?}", moved_group.errors);
     let data = server.data.lock().unwrap();

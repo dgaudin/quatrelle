@@ -23,6 +23,8 @@ pub struct Item {
     pub kinds: Vec<String>,
     /// `supported-calendar-component-set` (`VEVENT`, `VTODO`…).
     pub comps: Vec<String>,
+    /// The vCard versions an address book takes (`supported-address-data`: `3.0`, `4.0`).
+    pub card_versions: Vec<String>,
     /// The user may write to it (a `write` privilege, or `all`); `None` when not said.
     pub writable: Option<bool>,
 }
@@ -67,6 +69,13 @@ pub fn multistatus(xml: &str) -> Vec<Item> {
                     for a in e.attributes().flatten() {
                         if local(a.key.as_ref()) == "name" {
                             pending.comps.push(a.value.to_ascii_uppercase());
+                        }
+                    }
+                }
+                if name == "address-data-type" && parent == "supported-address-data" {
+                    for a in e.attributes().flatten() {
+                        if local(a.key.as_ref()) == "version" && pending.card_versions.len() < 100 {
+                            pending.card_versions.push(a.value.trim().to_string());
                         }
                     }
                 }
@@ -172,6 +181,7 @@ fn end_tag(
                 }
                 c.kinds.extend(p.kinds);
                 c.comps.extend(p.comps);
+                c.card_versions.extend(p.card_versions);
                 c.writable = c.writable.or(p.writable);
             }
         }

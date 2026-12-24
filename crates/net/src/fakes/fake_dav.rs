@@ -45,6 +45,8 @@ pub struct Data {
     pub collections_at: String,
     /// The address books besides [`BOOK`] (made by `MKCOL`), by path, with their names.
     pub books: BTreeMap<String, String>,
+    /// The vCard versions its address books say they take (none: it doesn't say).
+    pub card_versions: Vec<String>,
     /// [`BOOK`]'s name when a `PROPPATCH` changed it.
     pub book_name: Option<String>,
     /// What `MKCOL`, `PROPPATCH` and a collection's `DELETE` answer instead (a status line).
@@ -366,6 +368,12 @@ pub fn serve() -> Server {
                     d.ctag += 1;
                     respond(&mut s, "204 No Content", &[], "");
                 }
+                ("PROPFIND", p) if (p == BOOK || d.books.contains_key(p)) && body.contains("supported-address-data") => {
+                    let each: String =
+                        d.card_versions.iter().map(|v| format!("<card:address-data-type content-type=\"text/vcard\" version=\"{v}\"/>")).collect();
+                    let said = format!("<card:supported-address-data>{each}</card:supported-address-data>");
+                    respond(&mut s, "207 Multi-Status", &[], &multistatus(&[response(p, if each.is_empty() { "" } else { &said })]));
+                }
                 // A collection's tag, asked of it alone.
                 ("PROPFIND", p) if (p == CAL || p == BOOK || (p == HOME && d.home) || d.books.contains_key(p)) && body.contains("getctag") => {
                     respond(&mut s, "207 Multi-Status", &[], &multistatus(&[response(p, &format!("<cs:getctag>{}</cs:getctag>", d.ctag))]));
@@ -460,6 +468,8 @@ mod scheduling;
 
 #[cfg(test)]
 mod awkward;
+#[cfg(test)]
+mod groups;
 
 #[cfg(test)]
 mod tests;

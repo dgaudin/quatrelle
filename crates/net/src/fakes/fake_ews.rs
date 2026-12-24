@@ -310,6 +310,11 @@ pub struct Data {
     pub mailbox_types: Vec<(String, String)>,
     /// The account's contact groups (`PrivateDL`, no address of their own): (name, item id).
     pub contact_groups: Vec<(String, String)>,
+    /// Items someone else changes just before the next change asked of each: by id, as they are
+    /// then.
+    pub changed_since: Vec<(String, El)>,
+    /// A contact's or group's change is answered as made, and isn't.
+    pub drops_members: bool,
     /// The members of each list, by the list's address or a contact group's item id: (name, address).
     pub list_members: Vec<(String, Vec<(String, String)>)>,
     /// The `SearchScope` of each `ResolveNames` asked.
@@ -571,6 +576,8 @@ impl Default for Data {
             people: Vec::new(),
             mailbox_types: Vec::new(),
             contact_groups: Vec::new(),
+            changed_since: Vec::new(),
+            drops_members: false,
             list_members: Vec::new(),
             scopes: Vec::new(),
             agents: Vec::new(),

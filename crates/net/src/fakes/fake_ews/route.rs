@@ -353,7 +353,7 @@ impl Data {
                     }
                     // Exchange checks a new appointment's, task's or contact's fields against the
                     // schema's order.
-                    if matches!(m.name.as_str(), "CalendarItem" | "Task" | "Contact") && !in_schema_order(&m) {
+                    if matches!(m.name.as_str(), "CalendarItem" | "Task" | "Contact" | "DistributionList") && !in_schema_order(&m) {
                         out.push(err("ErrorSchemaValidation"));
                         continue;
                     }
@@ -361,7 +361,7 @@ impl Data {
                         out.push(refused);
                         continue;
                     }
-                    if m.name == "CalendarItem" || m.name == "Contact" || m.name == "Task" || sticky {
+                    if m.name == "CalendarItem" || matches!(m.name.as_str(), "Contact" | "DistributionList" | "Task") || sticky {
                         if m.name == "Task" {
                             super::tasks::after_create(&mut m);
                             if self.grommunio.ignores_reminder_due_by_on_create {
@@ -370,6 +370,9 @@ impl Data {
                         }
                         if m.name == "Contact" {
                             self.grommunio.kept_ims(&mut m);
+                        }
+                        if m.name == "DistributionList" {
+                            updating::key_members(&mut m);
                         }
                         let id = self.id("P");
                         out.push(ok(format!("<m:Items><t:{0}><t:ItemId Id=\"{id}\" ChangeKey=\"ck\"/></t:{0}></m:Items>", m.name)));

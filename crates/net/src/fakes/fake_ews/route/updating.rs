@@ -78,6 +78,17 @@ impl Data {
             if let Some(how) = op.attr("SendMeetingInvitationsOrCancellations").filter(|_| self.pim.iter().any(|(i, _, _)| *i == id)) {
                 self.meeting_sends.push(how.to_string());
             }
+            // Changed by someone else since it was last read: refused, but to who overwrites.
+            if let Some(at) = self.changed_since.iter().position(|(i, _)| *i == id) {
+                let (_, theirs) = self.changed_since.remove(at);
+                if let Some(slot) = self.pim.iter_mut().find(|(i, _, _)| *i == id) {
+                    slot.2 = theirs;
+                }
+                if op.attr("ConflictResolution") != Some("AlwaysOverwrite") {
+                    out.push(err("ErrorIrresolvableConflict"));
+                    continue;
+                }
+            }
             // Changed on a copy: a change the server refuses leaves the item as it was.
             if let Some(pos) = self.pim.iter().position(|(i, _, _)| *i == id) {
                 let Some(mut item) = self.pim.get(pos).map(|(_, _, el)| el.clone()) else { continue };
@@ -103,6 +114,9 @@ impl Data {
                     match contact_updates(el, &updates) {
                         Ok(()) => {
                             self.grommunio.kept_ims(el);
+                            if self.drops_members {
+                                item = self.pim.get(pos).map(|(_, _, el)| el.clone()).unwrap_or_default();
+                            }
                             if let Some(slot) = self.pim.get_mut(pos) {
                                 slot.2 = item;
                             }
@@ -191,6 +205,16 @@ impl Data {
     }
 }
 
+/// Each of a contact group's members given a key of its own, as Exchange gives them.
+pub(super) fn key_members(group: &mut El) {
+    let Some(l) = group.kids.iter_mut().find(|k| k.name == "Members") else { return };
+    let mut next = l.kids.iter().filter_map(|m| m.attr("Key")?.strip_prefix('m')?.parse::<usize>().ok()).max().map_or(0, |n| n + 1);
+    for m in l.kids.iter_mut().filter(|m| m.attr("Key").is_none()) {
+        m.attrs.push(("Key".into(), format!("m{next}")));
+        next += 1;
+    }
+}
+
 /// A contact's changes, as Exchange makes them: each field set or taken off, an entry of its lists
 /// (an address, a number) on its own, a property by what names it. A change written as another
 /// kind of item than the one it is (a person's fields on a contact group) is refused, as is an
@@ -203,6 +227,31 @@ fn contact_updates(el: &mut El, updates: &[El]) -> Result<(), &'static str> {
             return Err("ErrorInvalidPropertySet");
         }
         let value = given.and_then(|g| g.kids.first());
+        // A contact group's members: more of them, or one off by its key.
+        if u.name == "AppendToItemField" {
+            let members = given.filter(|g| g.name == el.name && g.name == "DistributionList").and_then(|g| g.child("Members"));
+            let named = u.child("FieldURI").and_then(|f| f.attr("FieldURI")) == Some("distributionlist:Members");
+            let Some(members) = members.filter(|_| named) else { return Err("ErrorInvalidPropertyAppend") };
+            if !el.kids.iter().any(|k| k.name == "Members") {
+                el.kids.push(El { name: "Members".into(), ..Default::default() });
+            }
+            if let Some(l) = el.kids.iter_mut().find(|k| k.name == "Members") {
+                l.kids.extend(members.kids.iter().cloned());
+            }
+            key_members(el);
+            continue;
+        }
+        if let Some(key) =
+            u.child("IndexedFieldURI").filter(|f| f.attr("FieldURI") == Some("distributionlist:Members:Member")).and_then(|f| f.attr("FieldIndex"))
+        {
+            let Some(l) = el.kids.iter_mut().find(|k| k.name == "Members").filter(|_| !set) else { return Err("ErrorInvalidPropertySet") };
+            let had = l.kids.len();
+            l.kids.retain(|m| m.attr("Key") != Some(key));
+            if l.kids.len() == had {
+                return Err("ErrorItemNotFound");
+            }
+            continue;
+        }
         if let Some(f) = u.child("IndexedFieldURI") {
             let (uri, key) = (f.attr("FieldURI").unwrap_or(""), f.attr("FieldIndex").unwrap_or(""));
             let (list, part) = match uri.strip_prefix("contacts:") {

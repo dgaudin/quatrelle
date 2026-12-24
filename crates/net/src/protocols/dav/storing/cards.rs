@@ -8,11 +8,13 @@
 //! set aside (the engine keeps a copy); or tried again next time. A card changed on both sides
 //! was refused (412) at every sync, said each time, and neither change ever went the other way.
 
+use std::collections::HashMap;
+
 use quatrelle_model::pim::notices::warnings;
 use quatrelle_model::pim::{DavSync, Pim, StoredCard, is_local_book};
 use quatrelle_model::vcard;
 
-use super::super::Kind;
+use super::super::{CARDDAV, Kind};
 use super::*;
 
 /// A contact's type, as it's stored.
@@ -36,6 +38,7 @@ enum Again {
 /// versions say: the server's copy comes back in their place.
 pub(in super::super) fn store_cards(dav: &Dav, pim: &Pim, out: &mut DavSync) -> Result<Vec<(String, String)>> {
     let mut reread = Vec::new();
+    let mut versions = HashMap::new();
     for c in pim.cards.iter().filter(|c| c.dirty && !is_local_book(&c.book)) {
         // Moved here to another of the account's books: made there first, as a card of its own;
         // the copy where it was is deleted once the engine knows it's made (CardDAV keeps no
@@ -54,6 +57,18 @@ pub(in super::super) fn store_cards(dav: &Dav, pim: &Pim, out: &mut DavSync) -> 
             let book = pim.card_bases.get(&c.href).map_or(c.book.as_str(), |b| b.book.as_str());
             match dav.multiget(Kind::Contacts, book, std::slice::from_ref(&c.href)) {
                 Ok(got) => card.to_mut().extra.extend(got.iter().find_map(|(_, _, data)| vcard::photo_line(data))),
+                Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
+                Err(e) => {
+                    out.errors.push(format!("{}: {e}", c.card.display()));
+                    continue;
+                }
+            }
+        }
+        // A contact group as its server's vCards name one.
+        if c.card.is_group() {
+            match older_groups(dav, c, &mut versions) {
+                Ok(true) => card = std::borrow::Cow::Owned(card.as_older_group(|address| member_uid(pim, &c.book, address))),
+                Ok(false) => {}
                 Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
                 Err(e) => {
                     out.errors.push(format!("{}: {e}", c.card.display()));
@@ -83,6 +98,50 @@ pub(in super::super) fn store_cards(dav: &Dav, pim: &Pim, out: &mut DavSync) -> 
         }
     }
     Ok(reread)
+}
+
+/// Whether group `c` is stored the way vCard 3's clients write one: its server's copy is a vCard 3,
+/// or its address book takes no vCard 4 (`versions`: the books asked) and the server's copy, if
+/// there's one, isn't one all the same.
+fn older_groups(dav: &Dav, c: &StoredCard, versions: &mut HashMap<String, bool>) -> Result<bool> {
+    if c.card.version == "3.0" {
+        return Ok(true);
+    }
+    let four = match versions.get(&c.book) {
+        Some(four) => *four,
+        None => {
+            let four = dav.takes_vcard_4(&c.book)?;
+            versions.insert(c.book.clone(), four);
+            four
+        }
+    };
+    if four || c.href.is_empty() {
+        return Ok(!four);
+    }
+    let theirs = dav.multiget(Kind::Contacts, &c.book, std::slice::from_ref(&c.href))?;
+    Ok(!theirs.iter().any(|(_, _, data)| data.lines().take(20).any(|l| l.trim().eq_ignore_ascii_case("VERSION:4.0"))))
+}
+
+/// The UID of the contact of `book` with this address, for a group that names its members so.
+fn member_uid(pim: &Pim, book: &str, address: &str) -> Option<String> {
+    let has = |c: &&StoredCard| c.book == book && !c.card.is_group() && c.card.emails.iter().any(|e| e.value.trim().eq_ignore_ascii_case(address));
+    pim.cards.iter().find(has).map(|c| c.card.uid.clone())
+}
+
+impl Dav {
+    /// Whether address book `book` takes vCard 4 (RFC 6352 §6.2.2: one that doesn't say takes
+    /// vCard 3 alone).
+    fn takes_vcard_4(&self, book: &str) -> Result<bool> {
+        let body = format!(
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\" xmlns:card=\"{CARDDAV}\"><d:prop><card:supported-address-data/></d:prop></d:propfind>"
+        );
+        let (resp, _) = self.answered("PROPFIND", book, Some("0"), &body, &[])?;
+        // Not understood: nothing said.
+        if resp.status != 207 {
+            return Ok(false);
+        }
+        Ok(multistatus(&String::from_utf8_lossy(&resp.body)).iter().any(|i| i.card_versions.iter().any(|v| v == "4.0")))
+    }
 }
 
 /// A card whose server's copy won: no longer sent (a copy of the version here kept by the
