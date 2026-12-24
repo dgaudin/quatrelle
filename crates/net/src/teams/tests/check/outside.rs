@@ -252,12 +252,11 @@ fn a_file_and_a_chat_of_theirs_are_only_read() {
     );
     let shut = server(|t| {
         t.outside.no_shares = true;
-        t.shares.clear();
         t.forbid_members.push(THEIR_GROUP.into());
     });
     let lines = run(&shut, &both);
     assert_eq!(line(&lines, "outside file, its description"), "outside file, its description: no (HTTP 403 accessDenied)");
-    assert_eq!(line(&lines, "outside file, its content"), "outside file, its content: no (HTTP 404 NotFound)");
+    assert_eq!(line(&lines, "outside file, its content"), "outside file, its content: no (HTTP 403 accessDenied)");
     assert_eq!(line(&lines, "outside chat, members by /members"), "outside chat, members by /members: no (HTTP 403 Forbidden)");
     assert_eq!(line(&lines, "outside chat, members by $expand"), format!("outside chat, members by $expand: {members}"));
     for s in [&open, &shut] {

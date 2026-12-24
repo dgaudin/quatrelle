@@ -177,7 +177,8 @@ impl FakeTeams {
             "id": c.id, "topic": c.topic, "createdDateTime": created, "lastUpdatedDateTime": updated, "chatType": c.kind,
             "webUrl": c.link.clone().unwrap_or_else(|| Some(format!("https://teams.microsoft.com/l/chat/{}/0?tenantId={}", c.id, self.tenant))),
             "tenantId": c.tenant.as_deref().unwrap_or(&self.tenant),
-            "onlineMeetingInfo": null, "viewpoint": {"isHidden": c.hidden, "lastMessageReadDateTime": c.read_time},
+            "onlineMeetingInfo": self.outside.meetings.get(&c.id).map(|join| json!({"calendarEventId": null, "joinWebUrl": join, "organizer": null})),
+            "viewpoint": {"isHidden": c.hidden, "lastMessageReadDateTime": c.read_time},
         });
         if preview {
             v["lastMessagePreview"] = Self::newest(c).map_or(Value::Null, |m| {
@@ -241,9 +242,16 @@ impl FakeTeams {
         page(list.into_iter().map(|m| self.message_json(chat, m)).collect(), top, q, path, query, base, self.paging("messages"))
     }
 
-    /// A chat's members, each with their organisation (the user's but for the people of `outside`).
+    /// A chat's members, each with their organisation (the user's but for the people of `outside`); a
+    /// personal account's has neither one nor an address.
     pub(super) fn members_json(&self, chat: &FakeChat) -> Vec<Value> {
         let member = |u: &FakeUser| {
+            if self.outside.of(&u.id).is_some_and(|o| o.personal) {
+                return json!({
+                    "@odata.type": "#microsoft.graph.microsoftAccountUserConversationMember", "id": membership_id(&chat.id, &u.id),
+                    "roles": [], "displayName": u.display_name, "userId": u.id, "visibleHistoryStartDateTime": "0001-01-01T00:00:00Z",
+                });
+            }
             json!({
                 "@odata.type": "#microsoft.graph.aadUserConversationMember", "id": membership_id(&chat.id, &u.id),
                 "roles": if self.guests.contains(&u.id) { json!(["guest"]) } else { json!(["owner"]) },

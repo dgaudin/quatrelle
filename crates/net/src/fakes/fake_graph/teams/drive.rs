@@ -138,7 +138,7 @@ fn expecting(status: u16, next: u64) -> Reply {
 
 impl FakeTeams {
     /// A file's `webDavUrl`: in Teams' folder of the user's OneDrive (or on `item_elsewhere`).
-    pub(super) fn web_dav_url(&self, item: &FakeItem) -> String {
+    pub(crate) fn web_dav_url(&self, item: &FakeItem) -> String {
         let drive = match &self.drive_files.item_elsewhere {
             Some(host) => format!("https://{host}/personal/me_contoso_example/Documents"),
             None => self.drive.clone().unwrap_or_else(|| DRIVE.to_string()),

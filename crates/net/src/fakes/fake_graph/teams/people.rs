@@ -5,7 +5,8 @@
 //! else 400; its `$search` kept in `last_search`), and `POST /chats` (`createChat`), which gives
 //! the one-to-one chat already there or makes the chat (201), once its members are bound as Graph
 //! documents: each an `aadUserConversationMember` at `{API}/users('{id}')`, a guest as `guest`,
-//! anyone else as `owner`, the signed-in user among them.
+//! anyone else as `owner`, the signed-in user among them. A member with a `tenantId` is of another
+//! organisation (`outside.rs`).
 
 use super::*;
 
@@ -64,8 +65,21 @@ impl FakeTeams {
         };
         let bind = format!("{base}/users('");
         let mut ids: Vec<String> = Vec::new();
+        let mut outsiders: Vec<FakeUser> = Vec::new();
         for m in input.get("members").and_then(Value::as_array).into_iter().flatten() {
             let typed = m.get("@odata.type").and_then(Value::as_str) == Some("#microsoft.graph.aadUserConversationMember");
+            if typed && m.get("tenantId").is_some() {
+                let user = match self.outsider_named(m, kind == "group", base) {
+                    Ok(user) => user,
+                    Err(refused) => return refused,
+                };
+                if ids.contains(&user.id) {
+                    return bad("A member is there twice.");
+                }
+                ids.push(user.id.clone());
+                outsiders.push(user);
+                continue;
+            }
             let roles: Vec<&str> = m.get("roles").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
             let id = m.get("user@odata.bind").and_then(Value::as_str).and_then(|b| b.strip_prefix(&bind)?.strip_suffix("')"));
             let Some(id) = id.filter(|_| typed) else { return bad("A member isn't bound as Graph documents.") };
@@ -95,17 +109,25 @@ impl FakeTeams {
         if kind == "oneOnOne"
             && let Some(c) = self.chats.iter().find(|c| same(c))
         {
-            return Reply::json(201, &self.chat_json(c, false));
+            let mut v = self.chat_json(c, false);
+            // A chat where nothing was said yet: made when it was last changed.
+            if let Some(made) = c.updated.as_ref().filter(|_| !outsiders.is_empty() && c.messages.is_empty()) {
+                v["createdDateTime"] = json!(made);
+            }
+            return Reply::json(201, &v);
         }
-        let members: Vec<FakeUser> = ids
-            .iter()
-            .map(|id| self.directory.iter().find(|u| u.id == *id).or_else(|| self.user(id)).cloned().unwrap_or_else(|| FakeUser::new(id, id)))
-            .collect();
+        let known = |id: &String| outsiders.iter().chain(&self.directory).find(|u| u.id == *id).or_else(|| self.user(id));
+        let members: Vec<FakeUser> = ids.iter().map(|id| known(id).cloned().unwrap_or_else(|| FakeUser::new(id, id))).collect();
         let id =
             if kind == "oneOnOne" { format!("19:{}@unq.gbl.spaces", ids.join("_")) } else { format!("19:{:032x}@thread.v2", self.chats.len() + 1) };
         let topic = input.get("topic").and_then(Value::as_str).filter(|t| kind == "group" && !t.is_empty());
-        let chat = FakeChat::new(&id, kind, topic, members);
-        let made = self.chat_json(&chat, false);
+        let mut chat = FakeChat::new(&id, kind, topic, members);
+        let mut made = self.chat_json(&chat, false);
+        if !outsiders.is_empty() {
+            let now = rfc3339(self.now());
+            (made["createdDateTime"], made["lastUpdatedDateTime"]) = (json!(now), json!(now));
+            chat.updated = Some(now);
+        }
         self.chats.push(chat);
         Reply::json(201, &made)
     }

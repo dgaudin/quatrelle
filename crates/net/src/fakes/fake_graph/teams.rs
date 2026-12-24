@@ -14,7 +14,8 @@
 //! `markChatReadForUser`, `markChatUnreadForUser`, `hideForUser`, `unhideForUser`, `updateChat`, `removeMember`, `pins`, `pin`, `unpin` (`settings.rs`),
 //! `shares`, `download`, `hosted`, `photo`, `presence`, `drive`, `uploadSession`, `upload`,
 //! `item`, `deleteItem`, `invite`, `users`, `createChat`, `createMeeting`, `updateMeeting`,
-//! `deleteMeeting`, `chat`, `createLink`, `itemByName`, `sharedItem` (`outside.rs`), the teams and channels read (`channels.rs`): `joinedTeams`, `channels`,
+//! `deleteMeeting`, `readMeeting`, `findMeeting` (by its link: `meetings.rs`), `chat`, `createLink`,
+//! `itemByName`, `sharedItem` (`outside.rs`), the teams and channels read (`channels.rs`): `joinedTeams`, `channels`,
 //! `channelMessages`, `channelReplies`, `channelMembers`, `channelDelta`; and `unknown` for a
 //! Teams path no route answers (404). Each is counted by its method too, in
 //! [`FakeTeams::methods`].
@@ -60,6 +61,10 @@ pub(crate) struct FakeMeeting {
     pub(crate) start: String,
     pub(crate) end: String,
     pub(crate) join_url: String,
+    /// Who comes in directly (`lobbyBypassSettings.scope`) and who presents (`allowedPresenters`), as asked;
+    /// `None`: the organisation's policy ([`outside::FakeOutside::lobby`]).
+    pub(crate) lobby: Option<String>,
+    pub(crate) presenters: Option<String>,
 }
 
 /// A chat: `kind` is Graph's `chatType` (`oneOnOne`, `group` or `meeting`).
@@ -426,6 +431,8 @@ fn route_name(method: &str, p: &[&str]) -> Option<&'static str> {
         ("GET", ["users"]) => "users",
         ("POST", ["chats"]) => "createChat",
         ("POST", ["me", "onlineMeetings"]) => "createMeeting",
+        ("GET", ["me", "onlineMeetings"]) => "findMeeting",
+        ("GET", ["me", "onlineMeetings", _]) => "readMeeting",
         ("PATCH", ["me", "onlineMeetings", _]) => "updateMeeting",
         ("DELETE", ["me", "onlineMeetings", _]) => "deleteMeeting",
         (
@@ -517,7 +524,8 @@ impl FakeTeams {
     fn identity(&self, id: &str) -> Value {
         json!({"application": null, "device": null, "user": {
             "@odata.type": "#microsoft.graph.teamworkUserIdentity", "id": id,
-            "displayName": self.user(id).map(|u| u.display_name.clone()), "userIdentityType": "aadUser", "tenantId": self.tenant,
+            "displayName": self.user(id).map(|u| u.display_name.clone()), "userIdentityType": "aadUser",
+            "tenantId": self.outside.tenant_of(id).unwrap_or(&self.tenant),
         }})
     }
 
@@ -566,7 +574,7 @@ impl FakeTeams {
             }
             return self.chats(&q, raw_path, query, base);
         }
-        if let Some(r) = self.outside_route(name, p, &q, input, base) {
+        if let Some(r) = self.outside_route(name, p, &q, input) {
             return r;
         }
         if let Some(r) = self.people(name, p, &q, input) {
@@ -578,7 +586,7 @@ impl FakeTeams {
         if name == "createChat" {
             return self.create_chat(input, base);
         }
-        if let Some(r) = self.meeting_route(name, p, input) {
+        if let Some(r) = self.meeting_route(name, p, &q, input) {
             return r;
         }
         if let Some(r) = self.share_route(name, p, base) {
@@ -753,7 +761,8 @@ impl FakeTeams {
         if !authorized {
             return Some(Reply::error(401, "InvalidAuthenticationToken", "Access token is empty."));
         }
-        if let Some((status, code)) = self.meeting_refusal.filter(|_| matches!(name, "createMeeting" | "updateMeeting" | "deleteMeeting")) {
+        let meeting = matches!(name, "createMeeting" | "updateMeeting" | "deleteMeeting" | "readMeeting" | "findMeeting");
+        if let Some((status, code)) = self.meeting_refusal.filter(|_| meeting) {
             return Some(Reply::error(status, code, "Refused, as the test asked."));
         }
         if someone_else {
