@@ -6,8 +6,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
-    ChatMessage, ChatRow, ChatSetting, FileOutcome, LocalChat, Member, News, NotCreated, Op, Outcome, Outgoing, Person, Picture, PinnedMessage,
-    Presence, Removal, Status, TeamsMeeting, TeamsMeetingError, TeamsMeetingFields, TeamsSettings,
+    ChatMessage, ChatRow, ChatSetting, FileOutcome, LocalChat, MeetingAccess, MeetingRef, Member, News, NotCreated, Op, Outcome, Outgoing, Person,
+    Picture, PinnedMessage, Presence, Removal, Status, TeamsMeeting, TeamsMeetingError, TeamsMeetingFields, TeamsSettings,
 };
 
 /// A job for the Teams worker.
@@ -61,10 +61,12 @@ pub enum Job {
     /// Save the file `attachment` of the message `message` (created at `created`) of `chat`;
     /// answered by [`Event::File`].
     File { chat: String, message: String, created: i64, attachment: String },
-    /// Look `query` up in the directory; answered by [`Event::People`].
+    /// Look `query` up in the directory, among the people of other organisations the copy has, and as an
+    /// address typed; answered by [`Event::People`].
     Directory { query: String },
     /// Create the conversation `local` with `people` (and `topic` for a group); answered by
-    /// [`Event::Created`] or [`Event::NotCreated`].
+    /// [`Event::Created`] or [`Event::NotCreated`]. Someone outside the organisation gets a request to
+    /// talk even if nothing is ever said: only what the user sends asks this, once, never on its own.
     Create { local: String, people: Vec<Person>, topic: Option<String> },
     /// Make a Teams meeting of `fields` for the appointment's window that asked (`ask`); answered
     /// by [`Event::MeetingCreated`].
@@ -88,6 +90,14 @@ pub enum Job {
     /// notifications, a mute, archived, a message's reminder): at once, with no network; answered
     /// by [`Event::LocalSettings`], or [`Event::LocalRefused`]. The others are refused.
     Local { chat: String, setting: ChatSetting },
+    /// The user accepts whoever wrote to them from outside the organisation in `chat`: kept in the copy
+    /// at once, with no network and nothing said to anyone; answered by the chat's row, no longer a
+    /// stranger's ([`ChatRow::stranger`]). Nothing for a chat that isn't one.
+    Vet { chat: String },
+    /// Who comes in to `meeting` directly and who may present: read (`set` none), or changed to `set`,
+    /// where only what is chosen is sent; for the window that asked (`ask`), answered by
+    /// [`Event::MeetingAccess`].
+    MeetingAccess { ask: u64, meeting: MeetingRef, set: Option<MeetingAccess> },
 }
 
 /// What the Teams worker reports.
@@ -193,7 +203,8 @@ pub enum Event {
         attachment: String,
         outcome: FileOutcome,
     },
-    /// What [`Job::Directory`] found; `failed`: the directory couldn't be asked.
+    /// What [`Job::Directory`] found; `failed`: the directory couldn't be asked. There may be people all
+    /// the same: those the copy knew, and the address typed, need no network.
     People {
         query: String,
         people: Vec<Person>,
@@ -267,5 +278,12 @@ pub enum Event {
     LocalRefused {
         chat: String,
         why: String,
+    },
+    /// How [`Job::MeetingAccess`] `ask` ended: who comes in and who presents now, or why it isn't known or
+    /// wasn't changed. A value none there is one Quatrelle doesn't offer, set elsewhere.
+    MeetingAccess {
+        ask: u64,
+        access: Option<MeetingAccess>,
+        error: Option<TeamsMeetingError>,
     },
 }

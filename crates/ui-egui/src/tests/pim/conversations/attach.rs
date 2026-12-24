@@ -138,6 +138,7 @@ fn going(seq: u64, text: &str, state: OutState, parts: Vec<OutPart>) -> Outgoing
         parts,
         thread: None,
         title: None,
+        ..Default::default()
     }
 }
 

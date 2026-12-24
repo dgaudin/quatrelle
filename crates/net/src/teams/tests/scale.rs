@@ -97,6 +97,7 @@ impl Shape {
             updated: Some(first),
             web_url: None,
             tenant_id: Some(TENANT.into()),
+            join_url: None,
         };
         ChatRecord { watermark: Some(last), history_from: Some(first), history_oldest: Some(first), done: true, ..ChatRecord::new(chat) }
     }

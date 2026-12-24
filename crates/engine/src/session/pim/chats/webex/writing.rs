@@ -292,7 +292,20 @@ impl Session {
         let n = self.fresh_id();
         let (body, mentions): (ChatText, Vec<Mention>) = (text.body.clone(), text.mentions.clone());
         let local = self.webex_local(n);
-        Outgoing { seq: 0, local, chat: chat.into(), body, mentions, what, parts: vec![], state: OutState::Waiting, thread: None, title: None }
+        Outgoing {
+            seq: 0,
+            local,
+            chat: chat.into(),
+            body,
+            mentions,
+            what,
+            parts: vec![],
+            state: OutState::Waiting,
+            thread: None,
+            title: None,
+            page: None,
+            refused: Vec::new(),
+        }
     }
 
     /// The id something is known by until Webex gives it one: two runs that write in the same second

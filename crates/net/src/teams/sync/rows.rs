@@ -13,7 +13,9 @@
 //! ([`built_chat_link`]); Graph's `webUrl` only for a chat it can't be built for. Every row carries
 //! that link too, Graph's only when it is a link to Teams of at most [`MAX_MESSAGE_LINK`] bytes
 //! ([`is_teams_chat_link`]): "Copy link" and "Open in Teams" of a row not open take it. A row
-//! shows the settings waiting to go as wanted ([`overlay`](crate::teams::outbox::overlay)).
+//! shows the settings waiting to go as wanted ([`overlay`](crate::teams::outbox::overlay)). It says
+//! too whether another organisation made the chat (never while the user's own isn't known), and the
+//! link its meeting is joined by.
 
 use super::links::built_chat_link;
 use super::reads::theirs;
@@ -135,6 +137,9 @@ fn row_of(r: &ChatRecord, me: &str, tenant: &str) -> ChatRow {
         favorite: false,
         archived: false,
         muted: false,
+        stranger: false,
+        foreign: !tenant.is_empty() && c.tenant_id.as_deref().is_some_and(|t| !t.eq_ignore_ascii_case(tenant)),
+        join_url: c.join_url.clone(),
         link: built_chat_link(&c.id, tenant).or_else(|| c.web_url.clone().filter(|u| u.len() <= MAX_MESSAGE_LINK && is_teams_chat_link(u))),
     }
 }

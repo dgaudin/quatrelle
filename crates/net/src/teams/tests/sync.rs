@@ -30,6 +30,8 @@ mod news;
 mod offline;
 /// The chats, their reads and the Active pass.
 mod passes;
+/// The chats another organisation made, and who writes for the first time from outside.
+mod strangers;
 
 const DAY: i64 = 24 * 60 * MINUTE;
 /// The fake's clock: 40 days after the fixtures' messages (none of them recent).

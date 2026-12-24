@@ -126,6 +126,29 @@ fn a_page_that_isnt_a_call_link_opens_nowhere() {
     assert!(line.starts_with("teams: a page that isn't Teams' own was not opened (a call)"), "{line}");
 }
 
+/// A file's page opens only on the user's own OneDrive, known at the sign-in; its line in the log says
+/// nothing of the address, which names them and the file.
+#[test]
+fn a_files_page_opens_on_the_users_own_drive_only() {
+    use crate::app::{PageOutcome, page_line};
+    const PAGE: &str = "https://contoso-my.sharepoint.com/personal/ana_contoso_example/offer.pdf";
+    let (mut a, dir, o) = calling("teams-file-page", &[("Google Chrome", "/opt/chrome")]);
+    let page = TeamsPage::File(PAGE.into());
+    (a.session.teams.drive_host, a.session.prefs.teams.drive_host) = (None, None);
+    a.open_teams_page(&page);
+    assert!(opened(&o).is_empty(), "whose drive it is isn't known: {:?}", opened(&o));
+    a.session.teams.drive_host = Some("contoso-my.sharepoint.com".into());
+    a.open_teams_page(&TeamsPage::File("https://contoso-my.sharepoint.com.evil.example/offer.pdf".into()));
+    assert!(opened(&o).is_empty());
+    a.open_teams_page(&page);
+    assert_eq!(opened(&o), [format!("app /opt/chrome {PAGE}")]);
+    let _ = std::fs::remove_dir_all(dir);
+    for outcome in [PageOutcome::DefaultBrowser, PageOutcome::Refused, PageOutcome::Failed { error: "boom" }] {
+        let line = page_line(&page, &outcome);
+        assert!(!["contoso", "ana", "offer", "personal"].iter().any(|s| line.contains(s)), "{line}");
+    }
+}
+
 #[test]
 fn the_calls_line_in_the_log_names_no_one() {
     use crate::app::{PageOutcome, ProfileKind, page_line};

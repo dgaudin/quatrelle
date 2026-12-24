@@ -24,7 +24,7 @@ const NINE: i64 = 1_795_165_200;
 const SOMEONE: &str = "MSpkYzE3/NzRj+LTgx=";
 
 fn budget() -> TeamsMeetingFields {
-    TeamsMeetingFields { title: "Budget".into(), start: NINE, end: NINE + 3600 }
+    TeamsMeetingFields { title: "Budget".into(), start: NINE, end: NINE + 3600, ..Default::default() }
 }
 
 /// [`budget`], begun half an hour later.

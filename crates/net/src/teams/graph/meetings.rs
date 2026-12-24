@@ -175,12 +175,12 @@ mod tests {
     }
 
     fn budget() -> TeamsMeetingFields {
-        TeamsMeetingFields { title: "Budget".into(), start: 1_795_165_200, end: 1_795_168_800 }
+        TeamsMeetingFields { title: "Budget".into(), start: 1_795_165_200, end: 1_795_168_800, access: Default::default() }
     }
 
     #[test]
     fn the_body_says_the_title_and_utc_times() {
-        let f = TeamsMeetingFields { title: "Budget".into(), start: 1_795_165_200, end: 1_795_168_800 };
+        let f = TeamsMeetingFields { title: "Budget".into(), start: 1_795_165_200, end: 1_795_168_800, access: Default::default() };
         assert_eq!(meeting_body(&f), json!({"subject": "Budget", "startDateTime": "2026-11-20T09:00:00Z", "endDateTime": "2026-11-20T10:00:00Z"}));
     }
 
@@ -215,7 +215,7 @@ mod tests {
         // A title that sends the same subject sends nothing.
         let spaced = TeamsMeetingFields { title: " Budget\n".into(), ..before.clone() };
         assert_eq!(meeting_patch(&before, &spaced), None);
-        let all = TeamsMeetingFields { title: "B".into(), start: 0, end: 60 };
+        let all = TeamsMeetingFields { title: "B".into(), start: 0, end: 60, access: Default::default() };
         assert_eq!(
             meeting_patch(&before, &all),
             Some(json!({"subject": "B", "startDateTime": "1970-01-01T00:00:00Z", "endDateTime": "1970-01-01T00:01:00Z"}))

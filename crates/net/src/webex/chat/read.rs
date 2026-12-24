@@ -276,7 +276,7 @@ pub(super) fn person_of(v: &Value, org: &str) -> Option<Person> {
     let address = list_at(v, "emails").find_map(Value::as_str).map(one_line).unwrap_or_default();
     let name = Some(name_at(v, "displayName")).filter(|n| !n.is_empty()).unwrap_or_else(|| address.clone());
     let guest = org.is_empty() || text_at(v, "orgId") != Some(org);
-    Some(Person { id: id_at(v, "id")?, name, address, guest }).filter(|p| !p.name.is_empty())
+    Some(Person { id: id_at(v, "id")?, name, address, guest, tenant: None }).filter(|p| !p.name.is_empty())
 }
 
 /// An answer of Webex's as hostile JSON (the `webex_chat` fuzz target): what of it passes for an id

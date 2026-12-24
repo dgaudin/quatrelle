@@ -155,6 +155,7 @@ fn a_hit_opens_as_any_chat_does() {
         hidden: false,
         text: "Lunch at noon?".into(),
         at: t * 1_000,
+        ..Default::default()
     };
     s.apply(teams_event(teams::Event::News { news: vec![news("m1")] }));
     assert_eq!(s.take_teams_announcements().len(), 1);
@@ -179,6 +180,7 @@ fn a_hit_opens_as_any_chat_does() {
         parts: Vec::new(),
         thread: None,
         title: None,
+        ..Default::default()
     };
     s.apply(teams_event(teams::Event::Outbox { chat: CHAT.into(), items: vec![refusal.clone()], took: Some("100-1".into()) }));
     assert_eq!(s.teams.outgoing, std::slice::from_ref(&refusal));

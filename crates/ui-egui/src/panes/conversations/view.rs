@@ -605,6 +605,9 @@ mod tests {
             archived: false,
             muted: false,
             link: None,
+            foreign: false,
+            join_url: None,
+            stranger: false,
         };
         s.teams.rows.push(row);
         let v = ChatView::of_teams(&s);

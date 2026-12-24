@@ -6,19 +6,20 @@
 //! What is typed reaches the directory as one quoted term ([`search_term`]); what the directory
 //! answers is a server's: its people are kept by [`person_of`] only (an object id, a name on one
 //! line, an address without white space), [`PEOPLE_FOUND`] at most. A member is bound into a
-//! creation's request only by an object id, which can't change the address it names.
+//! creation's request only by an object id, which can't change the address it names. Someone of
+//! another organisation isn't created a conversation with yet: refused before any request.
 
 use quatrelle_model::pim::teams::{
-    ADDRESS_MAX, NEW_CHAT_PEOPLE, PEOPLE_FOUND, PEOPLE_QUERY_CHARS, Person, is_bidi, is_object_id, one_line, person_ok,
+    ADDRESS_MAX, NEW_CHAT_PEOPLE, PEOPLE_FOUND, Person, TEAMS_QUERY_CHARS, is_bidi, is_object_id, one_line, person_ok,
 };
 
 use super::*;
 
 /// The most characters of what was typed looked at for a search.
-const QUERY_READ: usize = PEOPLE_QUERY_CHARS * 16;
+const QUERY_READ: usize = TEAMS_QUERY_CHARS * 16;
 
 /// What a directory search sends of what was typed: its words on one line, without quotes,
-/// backslashes, control or bidi characters, at most [`PEOPLE_QUERY_CHARS`] characters of them;
+/// backslashes, control or bidi characters, at most [`TEAMS_QUERY_CHARS`] characters of them;
 /// empty when nothing is left.
 pub fn search_term(q: &str) -> String {
     let kept: String = q
@@ -32,7 +33,7 @@ pub fn search_term(q: &str) -> String {
         })
         .collect();
     let words = kept.split_whitespace().collect::<Vec<_>>().join(" ");
-    words.chars().take(PEOPLE_QUERY_CHARS).collect::<String>().trim_end().to_string()
+    words.chars().take(TEAMS_QUERY_CHARS).collect::<String>().trim_end().to_string()
 }
 
 /// A person of the directory (Graph's `user`): an object id; a name on one line ([`one_line`] of
@@ -50,7 +51,7 @@ pub fn person_of(v: &Value) -> Option<Person> {
         n if n.is_empty() => one_line(&address),
         n => n,
     };
-    let p = Person { id: id.to_string(), name, address, guest: text("userType").eq_ignore_ascii_case("guest") };
+    let p = Person { id: id.to_string(), name, address, guest: text("userType").eq_ignore_ascii_case("guest"), tenant: None };
     person_ok(&p).then_some(p)
 }
 
@@ -87,7 +88,7 @@ impl TeamsClient {
     /// each once and none the user. A creation isn't repeated on a 503: a group made twice is two.
     pub fn create_chat(&self, me: &str, people: &[Person], topic: Option<&str>) -> Result<Value> {
         let mut ids = HashSet::from([me.to_ascii_lowercase()]);
-        let distinct = people.iter().all(|p| is_object_id(&p.id) && ids.insert(p.id.to_ascii_lowercase()));
+        let distinct = people.iter().all(|p| is_object_id(&p.id) && !p.outside() && ids.insert(p.id.to_ascii_lowercase()));
         if !is_object_id(me) || people.is_empty() || people.len() > NEW_CHAT_PEOPLE || !distinct {
             return Err(NetError::Refused("not people a conversation can be created with".into()));
         }

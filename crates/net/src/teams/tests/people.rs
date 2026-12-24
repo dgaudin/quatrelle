@@ -15,6 +15,9 @@ use super::sync::{Run, STEP, run};
 use super::{CHAT, T0, TENANT};
 use crate::fake_graph::{FakeChat, FakeMessage, FakeTeams, FakeUser, rfc3339};
 
+/// Conversations with people of other organisations.
+mod outside;
+
 /// The user and the people of the directory, by object ids.
 const MORGAN: &str = "00000000-0000-0000-0000-0000000000ee";
 const ANA: &str = "00000000-0000-0000-0000-0000000000a1";
@@ -33,7 +36,7 @@ fn user(id: &str, name: &str) -> FakeUser {
 
 fn person(id: &str, name: &str, guest: bool) -> Person {
     let first = name.split_whitespace().next().unwrap().to_lowercase();
-    Person { id: id.into(), name: name.into(), address: format!("{first}@contoso.example"), guest }
+    Person { id: id.into(), name: name.into(), address: format!("{first}@contoso.example"), guest, ..Default::default() }
 }
 
 fn ana() -> Person {

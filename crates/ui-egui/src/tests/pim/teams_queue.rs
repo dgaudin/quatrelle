@@ -68,6 +68,7 @@ fn a_meeting_answer_skips_the_teams_queue() {
             teams::Event::MeetingCreated { ask: 7, meeting: None, error: Some(teams::TeamsMeetingError::Offline) },
             teams::Event::MeetingUpdated { id: "MSpkYzE3Njc0Yy04MWQ5".into(), meeting: None, error: None },
             teams::Event::MeetingDeleted { id: "MSpkYzE3Njc0Yy04MWQ5".into(), error: None },
+            teams::Event::MeetingAccess { ask: 8, access: None, error: None },
             teams::Event::Meetings { allowed: true },
         ]
         .into_iter()
@@ -75,15 +76,22 @@ fn a_meeting_answer_skips_the_teams_queue() {
     );
     events.push(MailEvent::Quota { account: "sample".into(), used: 1, limit: 2 });
     q.take(&mut events);
-    assert_eq!(events.len(), 4, "the three answers and the mail's event stay to be applied");
+    assert_eq!(events.len(), 5, "the four answers and the mail's event stay to be applied");
     assert!(matches!(&events[0], MailEvent::Teams { event: teams::Event::MeetingCreated { ask: 7, .. } }));
     assert!(matches!(&events[1], MailEvent::Teams { event: teams::Event::MeetingUpdated { .. } }));
     assert!(matches!(&events[2], MailEvent::Teams { event: teams::Event::MeetingDeleted { .. } }));
-    assert!(matches!(&events[3], MailEvent::Quota { .. }));
+    assert!(matches!(&events[3], MailEvent::Teams { event: teams::Event::MeetingAccess { ask: 8, .. } }));
+    assert!(matches!(&events[4], MailEvent::Quota { .. }));
     assert_eq!(q.len(), 10_000);
     assert!(q.holds(|e| matches!(e, teams::Event::Meetings { allowed: true })), "whether meetings are allowed is kept");
     let answer = |e: &teams::Event| {
-        matches!(e, teams::Event::MeetingCreated { .. } | teams::Event::MeetingUpdated { .. } | teams::Event::MeetingDeleted { .. })
+        matches!(
+            e,
+            teams::Event::MeetingCreated { .. }
+                | teams::Event::MeetingUpdated { .. }
+                | teams::Event::MeetingDeleted { .. }
+                | teams::Event::MeetingAccess { .. }
+        )
     };
     assert!(!q.holds(answer));
 }

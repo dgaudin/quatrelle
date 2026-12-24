@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Commands: Teams (File › Options › Teams, the Conversations module, and the appointment's
-//! Teams meeting). The engine only asks: the Teams worker talks to Graph and keeps the copy, and
+//! Teams meeting; what is done with people of other organisations is in `teams/outside.rs`). The engine only asks: the Teams worker talks to Graph and keeps the copy, and
 //! what it reports is applied by [`Session::teams_apply`]. Every param is checked before anything
 //! changes.
 
@@ -11,9 +11,7 @@ use std::ops::Range;
 use quatrelle_model::Job;
 use quatrelle_model::addr::trust::url_host;
 use quatrelle_model::ical::CalEvent;
-use quatrelle_model::pim::teams::{
-    self, LOCAL_MAX, MAX_ID, MAX_MENTIONS, PARTS_MAX, PATH_MAX, PRESENCE_IDS, Part, Picture, Status, TeamsMeetingFields,
-};
+use quatrelle_model::pim::teams::{self, LOCAL_MAX, MAX_ID, MAX_MENTIONS, PARTS_MAX, PATH_MAX, PRESENCE_IDS, Part, Picture, Status};
 use quatrelle_model::{valid_oauth_client_id, valid_oauth_tenant};
 
 use super::pim::event_from;
@@ -31,14 +29,15 @@ const PICTURE_URL_MAX: usize = 2048;
 
 mod chats;
 mod local;
+mod outside;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = vec![
         CommandSpec::new("teams.settings", "Teams settings", OPTIONS, settings).params(
-            r#"{"on"?: bool (use Teams in Quatrelle), "clientId"?: string (the application (client) ID; "" for none), "tenant"?: string (the directory (tenant) ID or domain; "" for none), "notify"?: bool, "notifyOnlyDirect"?: bool, "showUnreadable"?: bool (list the conversations whose messages Teams refuses)}"#,
+            r#"{"on"?: bool (use Teams in Quatrelle), "clientId"?: string (the application (client) ID; "" for none), "tenant"?: string (the directory (tenant) ID or domain; "" for none), "notify"?: bool, "notifyOnlyDirect"?: bool, "showUnreadable"?: bool (list the conversations whose messages Teams refuses), "filesOutside"?: bool (files may be sent to people outside the organization)}"#,
         )
-        // The app Teams signs in to, and whose directory.
-        .asks_when(|_, v| v.get("clientId").is_some() || v.get("tenant").is_some()),
+        // The app Teams signs in to, and whose directory; and whether files may leave the organization.
+        .asks_when(|_, v| ["clientId", "tenant", "filesOutside"].iter().any(|k| v.get(k).is_some())),
         CommandSpec::new("teams.signIn", "Sign in to Teams", OPTIONS, sign_in)
             .params(r#"{"meetings"?: bool (ask for the permission to make Teams meetings too; asked anyway once it was given), "leave"?: bool (the same for the permission to leave a conversation)} (opens the browser to sign in)"#)
             .when(on).asks(),
@@ -66,10 +65,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"chat": string (a listed conversation's id), "text": string ("" with files or pictures), "bold"?: [[from, to]] (byte ranges of the text, at most 1,000), "italic"?: [[from, to]] (the same), "mentions"?: [[from, to, "user id"]] (at most 50 byte ranges of the text, each a name on one line, apart: the open conversation's members of the organisation), "files"?: [string] (the full paths of files to send with it), "pictures"?: [string] (the full paths of pictures pasted, PNG or JPEG; at most 10 files and pictures together)}"#)
             .when(ready).asks(),
         CommandSpec::new("teams.people", "Search the directory", MODULE, people)
-            .params(r#"{"query": string (a name or an address, at most 64 characters; "" forgets the people found)}"#)
+            .params(r#"{"query": string (a name or an address, at most 254 characters; "" forgets the people found)} (the people of the directory; and, once written, those of other organizations met in a conversation, and the address itself when it is a whole one of another organization: nothing is said to anyone)"#)
             .when(ready),
         CommandSpec::new("teams.create", "Start a conversation", MODULE, create)
-            .params(r#"{"people": [string] (1 to 20 user ids the directory gave, once each), "topic"?: string (a group's name), "text": string, "bold"?: [[from, to]], "italic"?: [[from, to]], "files"?: [string], "pictures"?: [string] (as teams.send's, no mentions)} (a one-to-one chat there already is opened and the message sent to it; else the conversation is created online and the message sent once it exists)"#)
+            .params(r#"{"people": [string] (1 to 20 user ids teams.people gave, once each; and, once written, the addresses it gave for people without one), "topic"?: string (a group's name), "text": string, "bold"?: [[from, to]], "italic"?: [[from, to]], "files"?: [string], "pictures"?: [string] (as teams.send's, no mentions)} (a one-to-one chat there already is opened and the message sent to it; else the conversation is created online and the message sent once it exists)"#)
             .when(ready).asks(),
         CommandSpec::new("teams.call", "Call", MODULE, call)
             .params(r#"{"video"?: bool} (the open one-to-one or group conversation's other members, in Teams: its link handed to the window)"#)
@@ -99,7 +98,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"chat"?: string (a listed conversation's id; without it, the open one)} → {"url": string} (the conversation in Teams, in the meetings browser's window, when its link is one of Teams' own chat links)"#)
             .when(ready).asks(),
         CommandSpec::new("event.teamsMeeting", "Teams meeting", "Appointment › Meeting", meeting)
-            .params(r#"{"add": {"summary": string, "start": "YYYY-MM-DD[THH:MM]", "end"?: …, "allDay"?: bool, "account": string, "calendar": string} → {"ask": number}, answered later: see teams_meeting_take_answer; or, in a Microsoft 365 mailbox's calendar, {"path": "mailbox"} at once, nothing asked of Teams, signed in or not, nor its permission: the appointment saved with "teamsOnline": true is made a Teams meeting by Exchange Online} | {"remove": {"id": string (a meeting made in this session and never saved)} | {"ask": number (its window closed before the answer was taken)}}"#)
+            .params(r#"{"add": {"summary": string, "start": "YYYY-MM-DD[THH:MM]", "end"?: …, "allDay"?: bool, "account": string, "calendar": string} → {"ask": number}, answered later: see teams_meeting_take_answer; or, in a Microsoft 365 mailbox's calendar, {"path": "mailbox"} at once, nothing asked of Teams, signed in or not, nor its permission: the appointment saved with "teamsOnline": true is made a Teams meeting by Exchange Online} | {"remove": {"id": string (a meeting made in this session and never saved)} | {"ask": number (its window closed before the answer was taken)}} | {"access": {"meeting": string (its id) | "joinUrl": string (the link that joins it, for one Exchange Online made), "lobby"?: "onlyMe" | "organization" | "trusted" | "everyone" (who comes in without waiting), "presenters"?: "onlyMe" | "organization" | "everyone"}} → {"ask": number} (neither given: read, nothing changed); "add" takes the same "access": {"lobby"?, "presenters"?} (none: what the organization decides)"#)
             // A meeting made at Microsoft, with the appointment's title and times; what a window
             // leaves is taken away unasked.
             .asks_when(|_, v| v.get("add").is_some() || v.get("remove").is_none()),
@@ -108,6 +107,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     ];
     all.extend(chats::commands());
     all.extend(local::commands());
+    all.extend(outside::commands());
     all
 }
 
@@ -179,6 +179,9 @@ fn settings(s: &mut Session, v: &Value) -> CmdResult {
     if let Some(x) = p::bool(v, "showUnreadable") {
         t.show_unreadable = x;
     }
+    if let Some(x) = p::bool(v, "filesOutside") {
+        t.files_outside = x;
+    }
     match p::bool(v, "on") {
         Some(true) if !s.prefs.teams.on => {
             s.prefs.teams.on = true;
@@ -189,7 +192,7 @@ fn settings(s: &mut Session, v: &Value) -> CmdResult {
     }
     let t = &s.prefs.teams;
     Ok(
-        json!({"on": t.on, "clientId": t.client_id, "tenant": t.tenant, "notify": t.notify, "notifyOnlyDirect": t.notify_only_direct, "showUnreadable": t.show_unreadable, "signedIn": t.signed_in, "meetings": t.meetings, "leave": t.leave}),
+        json!({"on": t.on, "clientId": t.client_id, "tenant": t.tenant, "notify": t.notify, "notifyOnlyDirect": t.notify_only_direct, "showUnreadable": t.show_unreadable, "filesOutside": t.files_outside, "signedIn": t.signed_in, "meetings": t.meetings, "leave": t.leave}),
     )
 }
 
@@ -508,13 +511,14 @@ fn picture(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({"asked": true}))
 }
 
-/// A Teams meeting for an appointment: asked of Teams (`add`), or left by its window (`remove`).
-/// Everything is checked before anything is asked.
+/// A Teams meeting for an appointment: asked of Teams (`add`), left by its window (`remove`), or who
+/// comes in to it and who presents (`access`). Everything is checked before anything is asked.
 fn meeting(s: &mut Session, v: &Value) -> CmdResult {
-    match (v.get("add"), v.get("remove")) {
-        (Some(add), None) => meeting_add(s, add),
-        (None, Some(remove)) => meeting_remove(s, remove),
-        _ => Err(CmdError::Params("`add` or `remove` is required".into())),
+    match (v.get("add"), v.get("remove"), v.get("access")) {
+        (Some(add), None, None) => meeting_add(s, add),
+        (None, Some(remove), None) => meeting_remove(s, remove),
+        (None, None, Some(access)) => outside::meeting_access(s, access),
+        _ => Err(CmdError::Params("one of `add`, `remove` and `access` is required".into())),
     }
 }
 
@@ -533,7 +537,8 @@ fn meeting_add(s: &mut Session, v: &Value) -> CmdResult {
     // The times an appointment may have, as its save checks them.
     let e = event_from(s, v, CalEvent::default())?;
     check_event(&e)?;
-    let fields = TeamsMeetingFields::of(&e);
+    let access = outside::access(v.get("access").unwrap_or(&Value::Null))?;
+    let fields = s.teams_meeting_fields(&e, access)?;
     match s.teams_meeting_path(account, calendar) {
         TeamsMeetingPath::Standalone => {}
         TeamsMeetingPath::Mailbox => return Ok(json!({"path": "mailbox"})),

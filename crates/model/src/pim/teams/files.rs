@@ -21,6 +21,9 @@ pub const FILE_NAME_MAX: usize = 255;
 pub const PEOPLE_FOUND: usize = 25;
 /// The most characters of a directory search.
 pub const PEOPLE_QUERY_CHARS: usize = 64;
+/// The most characters of a search of people in Teams: as many as the longest address has, for one typed
+/// whole to be looked for.
+pub const TEAMS_QUERY_CHARS: usize = super::OUTSIDE_MAX;
 /// The most people a new conversation names.
 pub const NEW_CHAT_PEOPLE: usize = 20;
 /// The most people a file is shared with.
@@ -48,14 +51,21 @@ pub struct OutPart {
     pub sent: u64,
 }
 
-/// A person the directory names.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// Someone a conversation can be made with: whom the directory names, whom of another organisation a
+/// conversation has, or an address typed ([`Person::reached`] tells which; [`super::person_ok`] whether
+/// it is any).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Person {
+    /// Their object id; empty for an address typed, whose id nobody knows yet.
     pub id: String,
     pub name: String,
     pub address: String,
     /// A guest of the organisation.
     pub guest: bool,
+    /// The other organisation they are in: its id (a GUID) when a conversation said it, or the domain of
+    /// the address typed. `None`: the user's own directory names them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tenant: Option<String>,
 }
 
 /// Whether `id` is an object id: 8-4-4-4-12 hexadecimal digits.
@@ -64,14 +74,16 @@ pub fn is_object_id(id: &str) -> bool {
     groups.len() == 5 && groups.iter().zip([8, 4, 4, 4, 12]).all(|(g, n)| g.len() == n && g.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
-/// Whether a person can be used: an object id, a name that is its own [`one_line`] and not empty,
-/// an address of at most [`ADDRESS_MAX`] characters with no white space, control or bidi character.
-pub fn person_ok(p: &Person) -> bool {
-    is_object_id(&p.id)
-        && !p.name.is_empty()
-        && one_line(&p.name) == p.name
-        && p.address.chars().count() <= ADDRESS_MAX
-        && !p.address.chars().any(|c| c.is_whitespace() || c.is_control() || is_bidi(c))
+/// Whether a name is one a person is shown by: its own [`one_line`], and not empty.
+pub(super) fn person_name_ok(name: &str) -> bool {
+    !name.is_empty() && one_line(name) == name
+}
+
+/// Whether an address of the directory's can go with a person: at most [`ADDRESS_MAX`] characters, no
+/// white space, control or bidi character. It is shown and shared with, never put in a request's
+/// address.
+pub(super) fn plain_address(address: &str) -> bool {
+    address.chars().count() <= ADDRESS_MAX && !address.chars().any(|c| c.is_whitespace() || c.is_control() || is_bidi(c))
 }
 
 /// How a file asked for ended.
@@ -112,4 +124,7 @@ pub enum NotCreated {
     TooMany,
     /// No answer came: it may be there (Webex).
     Unconfirmed,
+    /// Teams refused it with someone outside the organisation: one of the two organisations doesn't allow
+    /// it, or nobody uses Teams at that address. It doesn't say which.
+    Outside,
 }

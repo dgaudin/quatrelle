@@ -22,7 +22,7 @@
 //! may carry any id: it is never acted on (T3); only the ids kept on the user's own appointments,
 //! or made here, are sent (T6).
 
-use quatrelle_model::pim::teams::{TeamsMeeting, TeamsMeetingError, TeamsMeetingFields, teams_meeting_url};
+use quatrelle_model::pim::teams::{MeetingAccess, MeetingRef, TeamsMeeting, TeamsMeetingError, TeamsMeetingFields, teams_meeting_url};
 
 use super::*;
 
@@ -215,7 +215,8 @@ impl Session {
                 None => return,
             },
         };
-        let now = TeamsMeetingFields::of(after);
+        // The appointment says nothing of who comes in and who presents: that stays as it was last sent.
+        let now = TeamsMeetingFields { access: last.access, ..TeamsMeetingFields::of(after) };
         if now == last {
             return;
         }
@@ -392,6 +393,30 @@ impl Session {
         })?;
         self.tell_guests(&account, &uid, None, true, false)?;
         Ok(())
+    }
+
+    /// What a new Teams meeting is made from: the appointment's title and times, and who comes in directly
+    /// and who presents as chosen in its window. Only nothing chosen is written yet: a choice is refused,
+    /// never let go unsaid.
+    pub(crate) fn teams_meeting_fields(&self, e: &CalEvent, access: MeetingAccess) -> Result<TeamsMeetingFields, CmdError> {
+        if access.is_unset() { Ok(TeamsMeetingFields::of(e)) } else { Err(CmdError::Disabled(TEAMS_NOT_YET.into())) }
+    }
+
+    /// Who comes in to `meeting` directly and who presents asked of Teams ([`teams::Job::MeetingAccess`]):
+    /// read, or changed to `set`. The ask, whose answer the window takes. Not written yet.
+    pub(crate) fn teams_ask_meeting_access(&mut self, _meeting: MeetingRef, _set: Option<MeetingAccess>) -> Result<u64, CmdError> {
+        Err(CmdError::Disabled(TEAMS_NOT_YET.into()))
+    }
+
+    /// The listed conversation of the meeting `link` joins, if there is one
+    /// ([`chat_of_meeting`](quatrelle_model::pim::teams::chat_of_meeting)). Not written yet.
+    pub(crate) fn teams_meeting_chat(&self, _link: &str) -> Result<Option<String>, CmdError> {
+        Err(CmdError::Disabled(TEAMS_NOT_YET.into()))
+    }
+
+    /// [`teams::Event::MeetingAccess`]: nobody asks for it yet, so nobody takes it.
+    pub(super) fn teams_meeting_access(&mut self, _ask: u64, _access: Option<MeetingAccess>, _error: Option<TeamsMeetingError>) {
+        log::info!("teams: who comes in to a meeting was said, and nobody had asked");
     }
 
     pub(super) fn teams_meeting_deleted(&mut self, error: Option<TeamsMeetingError>) {

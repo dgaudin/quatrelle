@@ -306,6 +306,7 @@ fn merged(stored: &Chat, listed: Chat) -> Chat {
         last_activity: listed.last_activity.or(stored.last_activity),
         web_url: listed.web_url.or_else(|| stored.web_url.clone()),
         tenant_id: listed.tenant_id.or_else(|| stored.tenant_id.clone()),
+        join_url: listed.join_url.or_else(|| stored.join_url.clone()),
         ..listed
     }
 }

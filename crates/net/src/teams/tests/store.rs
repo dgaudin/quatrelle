@@ -37,6 +37,7 @@ fn chat(id: &str) -> Chat {
         updated: None,
         web_url: None,
         tenant_id: None,
+        join_url: None,
     }
 }
 

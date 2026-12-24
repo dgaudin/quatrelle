@@ -456,6 +456,7 @@ fn sending_creating_and_answering() {
         state: OutState::Waiting,
         thread: None,
         title: None,
+        ..Default::default()
     };
     s.apply(event(talk::Event::Outbox { account: "sample".into(), outgoing: vec![out.clone()] }));
     assert_eq!(s.talk_chats.outgoing.len(), 1);

@@ -317,6 +317,7 @@ fn why_not(why: NotCreated, code: Option<&str>) -> String {
             None => tl!("Teams refused it").to_string(),
         },
         NotCreated::TooMany => tl!("Another conversation is being created").to_string(),
+        NotCreated::Outside => tl!("Either no one uses Teams at this address, or one of the two organizations doesn't allow it.").to_string(),
         // Teams' is made or isn't: only Webex loses an answer.
         NotCreated::Unconfirmed => tl!("Teams can't be reached: try again").to_string(),
     }

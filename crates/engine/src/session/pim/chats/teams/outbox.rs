@@ -352,6 +352,8 @@ impl Session {
                 state: OutState::Waiting,
                 thread: None,
                 title: None,
+                page: None,
+                refused: Vec::new(),
             });
         }
         let l = local.clone();
@@ -364,6 +366,20 @@ impl Session {
         };
         self.push_job(Job::Teams { job: teams::Job::Op { op } });
         Ok(local)
+    }
+
+    /// The page of the file that couldn't be shared with someone outside ([`Outgoing::page`]: only on the
+    /// user's own OneDrive), of a message of the open chat that wasn't sent, for the browser: shared there
+    /// once, [`Session::teams_retry`] sends it. Not written yet.
+    pub(crate) fn teams_share_in_onedrive(&mut self, _seq: u64, _local: Option<&str>) -> Result<String, CmdError> {
+        Err(CmdError::Disabled(TEAMS_NOT_YET.into()))
+    }
+
+    /// A new mail with what a message of the open chat that wasn't sent says, to the people it couldn't be
+    /// shared with, for the user to look over: nothing is sent. Its files by the paths they were attached
+    /// by here, never by what the copy says of them. What `mail.new` gives. Not written yet.
+    pub(crate) fn teams_mail_unsent(&mut self, _seq: u64, _local: Option<&str>) -> Result<Value, CmdError> {
+        Err(CmdError::Disabled(TEAMS_NOT_YET.into()))
     }
 
     /// A message (or a change) of the open chat that wasn't sent, sent again: one the worker keeps

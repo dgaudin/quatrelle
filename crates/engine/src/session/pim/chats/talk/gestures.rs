@@ -189,6 +189,8 @@ impl Session {
             state: OutState::Waiting,
             thread: None,
             title: None,
+            page: None,
+            refused: Vec::new(),
         };
         self.talk_chats.drawn.push(shown);
         let extra = self.talk_chats.drawn.len().saturating_sub(OUTBOX_MAX);

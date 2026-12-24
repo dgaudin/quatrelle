@@ -537,6 +537,9 @@ fn row_of(account: &str, r: &TalkRoom) -> ChatRow {
         archived: r.archived,
         muted: r.notification_level == 3,
         link: None,
+        foreign: false,
+        join_url: None,
+        stranger: false,
     }
 }
 

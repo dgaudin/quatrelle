@@ -178,7 +178,7 @@ fn the_others_are_said() {
     };
     let bruno = || json!({"address": "bruno@studio.example"});
     assert_eq!(start(&s, bruno()), [who(TalkSource::Email, "", "bruno@studio.example"), text("Bonjour"), account()]);
-    let guest = Person { id: BRUNO.into(), name: "Bruno Exemple".into(), address: "bruno@studio.example".into(), guest: true };
+    let guest = Person { id: BRUNO.into(), name: "Bruno Exemple".into(), address: "bruno@studio.example".into(), guest: true, ..Default::default() };
     s.webex_chats.starts.remember(&[guest]);
     let known = [who(TalkSource::User, "Bruno Exemple", "bruno@studio.example"), does(Does::Outsider), text("Bonjour"), account()];
     assert_eq!((start(&s, bruno()), start(&s, json!({"person": BRUNO}))), (known.to_vec(), known.to_vec()));

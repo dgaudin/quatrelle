@@ -111,7 +111,7 @@ pub(crate) fn begin_private_chat(s: &Session, c: &mut ConversationsUi, result: &
     let Some(n) = c.new_chat.as_mut() else { return };
     let known = n.picked.iter().any(|p| p.id.eq_ignore_ascii_case(id));
     if !known && n.picked.len() < quatrelle_engine::model::pim::teams::NEW_CHAT_PEOPLE {
-        n.picked.push(Person { id: id.to_string(), name: short_line(name, NAME_SHOWN), address: String::new(), guest: false });
+        n.picked.push(Person { id: id.to_string(), name: short_line(name, NAME_SHOWN), address: String::new(), guest: false, tenant: None });
     }
     if let Some(text) = result.get("text").and_then(Value::as_str) {
         writing::prepare(c, super::super::new_chat::NEW, text);

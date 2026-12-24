@@ -118,6 +118,7 @@ fn up_edits_the_last_message() {
         parts: vec![],
         thread: None,
         title: None,
+        ..Default::default()
     };
     a.session.webex_chats.outgoing = vec![going];
     typed(&ctx, &mut a, vec![alone(Key::ArrowUp)]);

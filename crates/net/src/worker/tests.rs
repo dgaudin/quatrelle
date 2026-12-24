@@ -784,10 +784,11 @@ fn a_teams_worker_that_cant_start_still_answers_the_meetings() {
     use quatrelle_model::pim::teams::{self, Status, TeamsMeetingError, TeamsMeetingFields};
     let mut p = Pool::new(Store::memory(), Arc::new(MemoryCredentials::default()));
     p.teams_test.no_thread = true;
-    let fields = TeamsMeetingFields { title: "Budget".into(), start: 1_795_165_200, end: 1_795_168_800 };
+    let fields = TeamsMeetingFields { title: "Budget".into(), start: 1_795_165_200, end: 1_795_168_800, ..Default::default() };
     p.submit(Job::Teams { job: teams::Job::MeetingCreate { ask: 7, fields: fields.clone() } });
     p.submit(Job::Teams { job: teams::Job::MeetingUpdate { id: "m1".into(), before: fields.clone(), after: fields } });
     p.submit(Job::Teams { job: teams::Job::MeetingDelete { id: "m1".into() } });
+    p.submit(Job::Teams { job: teams::Job::MeetingAccess { ask: 8, meeting: teams::MeetingRef::Id { id: "m1".into() }, set: None } });
     let until = Instant::now() + Duration::from_secs(10);
     let mut seen = Vec::new();
     let answered = |seen: &[Event]| {
@@ -796,24 +797,28 @@ fn a_teams_worker_that_cant_start_still_answers_the_meetings() {
                 matches!(
                     e,
                     Event::Teams {
-                        event: teams::Event::MeetingCreated { .. } | teams::Event::MeetingUpdated { .. } | teams::Event::MeetingDeleted { .. }
+                        event: teams::Event::MeetingCreated { .. }
+                            | teams::Event::MeetingUpdated { .. }
+                            | teams::Event::MeetingDeleted { .. }
+                            | teams::Event::MeetingAccess { .. }
                     }
                 )
             })
             .count()
     };
-    while Instant::now() < until && answered(&seen) < 3 {
+    while Instant::now() < until && answered(&seen) < 4 {
         seen.extend(p.wait(Duration::from_millis(50)));
     }
     let offline = Some(TeamsMeetingError::Offline);
     for event in [
         teams::Event::MeetingCreated { ask: 7, meeting: None, error: offline.clone() },
         teams::Event::MeetingUpdated { id: "m1".into(), meeting: None, error: offline.clone() },
-        teams::Event::MeetingDeleted { id: "m1".into(), error: offline },
+        teams::Event::MeetingDeleted { id: "m1".into(), error: offline.clone() },
+        teams::Event::MeetingAccess { ask: 8, access: None, error: offline },
     ] {
         assert!(seen.contains(&Event::Teams { event: event.clone() }), "{event:?}: {seen:?}");
     }
-    assert_eq!(answered(&seen), 3, "each once");
+    assert_eq!(answered(&seen), 4, "each once");
     assert!(seen.iter().any(|e| matches!(e, Event::Teams { event: teams::Event::Status { status: Status::Failed { .. } } })), "{seen:?}");
     assert!(p.teams.is_none());
 }

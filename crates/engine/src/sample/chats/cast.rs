@@ -113,7 +113,7 @@ impl Who {
 
     /// As Webex's directory gives them: from outside, for whoever isn't of the studio.
     pub(super) fn in_directory(&self) -> Person {
-        Person { id: self.webex.into(), name: self.name.into(), address: self.email.into(), guest: self.org != STUDIO }
+        Person { id: self.webex.into(), name: self.name.into(), address: self.email.into(), guest: self.org != STUDIO, tenant: None }
     }
 
     /// As a chat of Teams has them. Without an address: nobody can be called from the sample.
@@ -129,7 +129,7 @@ impl Who {
     }
 
     pub(super) fn person(&self) -> Person {
-        Person { id: self.guid.into(), name: self.name.into(), address: self.email.into(), guest: false }
+        Person { id: self.guid.into(), name: self.name.into(), address: self.email.into(), guest: false, tenant: None }
     }
 
     pub(super) fn pick(&self) -> TalkPick {

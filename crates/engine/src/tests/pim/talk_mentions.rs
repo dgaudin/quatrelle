@@ -135,6 +135,7 @@ fn a_pending_mention_shows_the_name() {
         state: OutState::Waiting,
         thread: None,
         title: None,
+        ..Default::default()
     };
     s.apply(event(talk::Event::Outbox { account: "sample".into(), outgoing: vec![out(&local, "@alice hi"), out("other", "@bob yo")] }));
     let shown: Vec<String> = s.talk_chats.outgoing.iter().map(|o| o.body.plain()).collect();

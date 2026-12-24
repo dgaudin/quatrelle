@@ -204,7 +204,13 @@ fn what_goes_out_is_the_open_spaces() {
 #[test]
 fn only_what_was_asked_is_answered() {
     let mut s = running("webex-answers");
-    let person = |id: &str| Person { id: id.into(), name: "Bruno\nLemaire".into(), address: "bruno@studio.example".into(), guest: false };
+    let person = |id: &str| Person {
+        id: id.into(),
+        name: "Bruno\nLemaire".into(),
+        address: "bruno@studio.example".into(),
+        guest: false,
+        ..Default::default()
+    };
     let found = |ask| Said::People { ask, people: vec![person("UEI"), person("a/b"), person(&me().id)], failed: false };
     says(&mut s, found(7));
     assert_eq!(s.webex_chats.found, None);

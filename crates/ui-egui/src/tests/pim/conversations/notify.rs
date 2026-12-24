@@ -41,6 +41,7 @@ fn news(chat: &str, message: &str, chat_name: Option<&str>, text: &str) -> News 
         hidden: false,
         text: text.into(),
         at: NOW * 1_000,
+        ..Default::default()
     }
 }
 
@@ -211,6 +212,7 @@ fn outgoing(chat: &str, seq: u64) -> Outgoing {
         parts: Vec::new(),
         thread: None,
         title: None,
+        ..Default::default()
     }
 }
 

@@ -60,6 +60,7 @@ fn a_new_message_is_news_with_who_said_it() {
         hidden: false,
         text: "Lunch?".into(),
         at,
+        ..Default::default()
     };
     assert_eq!(news(&r, from), [want]);
     assert_eq!(r.row(GROUP).unread, unread + 1, "its row in the same turn");
@@ -224,6 +225,7 @@ fn an_unreadable_chats_new_preview_is_news_once() {
         hidden: false,
         text: "Are you there?".into(),
         at,
+        ..Default::default()
     };
     assert_eq!(news(&r, from), std::slice::from_ref(&want));
     r.turns(Duration::from_secs(31));

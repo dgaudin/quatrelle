@@ -25,6 +25,8 @@ pub use talk::{
     TalkUnsent, TalkVoiceSent, bounded_status,
 };
 pub(crate) use teams::Created;
+#[cfg(test)]
+pub(crate) use teams::TEAMS_NOT_YET;
 pub(crate) use teams::TeamsPrivately;
 pub(crate) use teams::default_settings;
 #[cfg(test)]

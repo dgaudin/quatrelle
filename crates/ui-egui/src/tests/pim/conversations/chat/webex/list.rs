@@ -492,6 +492,7 @@ fn news_are_announced_whatever_the_module() {
         hidden: false,
         text: "Plan attached".into(),
         at: (NOW + secs) * 1_000,
+        ..Default::default()
     };
     says(&mut a, &jobs, webex::Event::News { news: vec![news("TT1", 0)] });
     settle(&ctx, &mut a);

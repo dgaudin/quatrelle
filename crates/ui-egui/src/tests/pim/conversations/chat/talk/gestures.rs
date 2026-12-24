@@ -361,6 +361,7 @@ fn a_message_going_out_offers_edit_and_delete() {
         parts: Vec::new(),
         thread: None,
         title: None,
+        ..Default::default()
     };
     a.session.apply(talk_event(talk::Event::Outbox { account: "sample".into(), outgoing: vec![going] }));
     let s = settle(&ctx, &mut a);

@@ -104,7 +104,19 @@ pub struct Outgoing {
     pub thread: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    /// The people outside the organisation its file couldn't be shared with, by their addresses, at most
+    /// [`REFUSED_MAX`] ([`Unsent::OutsideNotShared`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refused: Vec<String>,
+    /// The page of that file on the user's own OneDrive, where it can be shared by hand: only an address
+    /// on the host of their drive.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<String>,
 }
+
+/// The most people outside the organisation a file is shared with, and so the most named in
+/// [`Outgoing::refused`]: each takes a request of their own, so that who was refused is known.
+pub const REFUSED_MAX: usize = 20;
 
 /// What an item of the outbox does.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -171,6 +183,12 @@ pub enum Unsent {
     FileTooBig,
     /// The file couldn't be shared with everyone in the chat.
     NotShared,
+    /// The file couldn't be shared with someone outside the organisation ([`Outgoing::refused`]), and
+    /// nothing was sent.
+    OutsideNotShared,
+    /// Teams doesn't say who is in the chat (another organisation made it), so nobody can be given the
+    /// file.
+    MembersUnknown,
     /// The thread it was written in is no longer there (Talk): it is never put anywhere else.
     ThreadGone,
     /// It couldn't be kept on this computer, and nothing goes that isn't: its writer has it still.
@@ -184,7 +202,7 @@ pub enum Unsent {
 
 /// A new message to announce, as the worker (which holds every chat's members) tells of it; the
 /// engine decides whether and how it's announced.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct News {
     pub chat: String,
     /// Its id; empty for the new last message of a chat whose messages can't be read (known
@@ -208,4 +226,12 @@ pub struct News {
     pub text: String,
     /// When it was sent, in milliseconds since 1970.
     pub at: i64,
+    /// It is from someone outside the organisation the user has never written to nor accepted
+    /// ([`super::ChatRow::stranger`]): announced once, by who they are, never by what they wrote.
+    #[serde(default, skip_serializing_if = "super::is_false")]
+    pub stranger: bool,
+    /// The address of a sender outside the organisation, as the chat's members have it; empty when they
+    /// don't, or for anyone else.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub address: String,
 }

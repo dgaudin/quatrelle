@@ -34,7 +34,7 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use quatrelle_model::pim::teams::{Event, TeamsMeeting, TeamsMeetingError, TeamsMeetingFields, valid_teams_meeting_id};
+use quatrelle_model::pim::teams::{Event, MeetingAccess, MeetingRef, TeamsMeeting, TeamsMeetingError, TeamsMeetingFields, valid_teams_meeting_id};
 use serde_json::Value;
 
 use super::graph::{meeting_id_of, meeting_of, meeting_patch};
@@ -136,6 +136,20 @@ pub(crate) fn update(w: &mut Worker, id: String, before: TeamsMeetingFields, aft
 /// [`Job::MeetingDelete`]: quatrelle_model::pim::teams::Job::MeetingDelete
 pub(crate) fn delete(w: &mut Worker, id: String, now: Instant) {
     queue(w, What::Delete { id }, now);
+}
+
+/// [`Job::MeetingAccess`]: who comes in to `meeting` directly and who presents, read or changed to
+/// `set`, for the window that asked (`ask`). Not written yet: said so at once, nothing asked of Teams.
+///
+/// [`Job::MeetingAccess`]: quatrelle_model::pim::teams::Job::MeetingAccess
+pub(crate) fn access(w: &mut Worker, ask: u64, _meeting: MeetingRef, _set: Option<MeetingAccess>, _now: Instant) {
+    let error = if w.polling() { not_written() } else { TeamsMeetingError::NotSignedIn };
+    w.say(Event::MeetingAccess { ask, access: None, error: Some(error) });
+}
+
+/// What an ask this version doesn't know how to make is answered: HTTP's own words for it.
+fn not_written() -> TeamsMeetingError {
+    TeamsMeetingError::Refused { status: 501, code: "NotImplemented".into() }
 }
 
 /// An ask in the queue, or answered at once: nothing can be asked of Teams (signed out or

@@ -317,7 +317,7 @@ fn state(s: &Session, n: &NewWebex, ui: &mut Ui, t: &Tokens) {
 fn why_not(why: NotCreated) -> &'static str {
     match why {
         NotCreated::Offline => tl!("Webex can't be reached: a conversation is created online"),
-        NotCreated::Refused => tl!("Webex refused it"),
+        NotCreated::Refused | NotCreated::Outside => tl!("Webex refused it"),
         NotCreated::TooMany => tl!("Another conversation is being created"),
         NotCreated::Unconfirmed => tl!("The conversation may have been created: look at the list before trying again"),
     }

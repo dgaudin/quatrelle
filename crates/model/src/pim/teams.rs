@@ -11,6 +11,7 @@ mod files;
 mod job;
 mod meeting;
 mod op;
+pub mod outside;
 mod settings;
 mod text;
 mod threads;
@@ -19,6 +20,10 @@ pub use files::*;
 pub use job::{Event, Job};
 pub use meeting::*;
 pub use op::*;
+pub use outside::{
+    OUTSIDE_MAX, OutsideAddress, Reached, chat_of_meeting, foreign_drive, outside_address, outside_address_ok, own_domains, own_drive,
+    own_drive_page, person_key, person_ok, personal_address, plain_domain, same_meeting, teams_new_chat_link, typed_person,
+};
 pub use settings::*;
 pub use text::{Block, BlockKind, ChatText, Run};
 pub use threads::*;
@@ -104,6 +109,9 @@ pub struct TeamsSettings {
     pub meetings: bool,
     /// Leaving a group chat is allowed: the permission to ([`LEAVE_SCOPE`]) was given.
     pub leave: bool,
+    /// Files may be sent to people outside the organisation: off, nothing can be attached where there is
+    /// one (an organisation may not allow it, and Graph doesn't say so).
+    pub files_outside: bool,
 }
 
 impl Default for TeamsSettings {
@@ -123,6 +131,7 @@ impl Default for TeamsSettings {
             show_unreadable: false,
             meetings: false,
             leave: false,
+            files_outside: true,
         }
     }
 }
@@ -249,6 +258,10 @@ pub struct Chat {
     pub updated: Option<i64>,
     pub web_url: Option<String>,
     pub tenant_id: Option<String>,
+    /// The link its meeting is joined by, when it is a meeting's and Graph says so
+    /// ([`outside::assumed::JOIN_URL`]): one of Teams' own ([`teams_meeting_url`]), or none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub join_url: Option<String>,
 }
 
 /// A message, or an event of the chat (someone added, the topic changed).
@@ -473,7 +486,7 @@ impl ChatMessage {
 }
 
 /// What the list shows of a chat.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatRow {
     pub id: String,
     pub name: String,
@@ -517,6 +530,16 @@ pub struct ChatRow {
     /// "Copy link" and "Open in Teams" take for a row that isn't open.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link: Option<String>,
+    /// Someone outside the organisation wrote in it, whom the user has neither written to nor accepted
+    /// ([`Job::Vet`]) (Teams): its links and files stay off, and nothing is answered, until they do.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub stranger: bool,
+    /// Another organisation made it (Teams): its members may not be given.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub foreign: bool,
+    /// The link its meeting is joined by, as [`Chat::join_url`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub join_url: Option<String>,
 }
 
 /// Whether someone is there.

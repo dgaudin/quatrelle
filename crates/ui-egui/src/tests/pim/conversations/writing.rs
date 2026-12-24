@@ -81,6 +81,7 @@ fn outgoing(seq: u64, local: &str, text: &str, state: OutState) -> Outgoing {
         parts: Vec::new(),
         thread: None,
         title: None,
+        ..Default::default()
     }
 }
 

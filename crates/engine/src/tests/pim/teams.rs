@@ -20,6 +20,8 @@ mod find;
 /// The settings kept on this computer: favourites, notifications, mute, archive, reminders.
 mod local;
 mod outbox;
+/// People of other organisations: the commands, and what is done with them.
+mod outside;
 /// The pages the window opens: the sign-in, a chat in Teams.
 mod pages;
 /// People searched, a conversation created, a call.
@@ -53,6 +55,7 @@ pub(super) fn row(i: usize, at: i64) -> ChatRow {
         archived: false,
         muted: false,
         link: None,
+        ..Default::default()
     }
 }
 
@@ -571,7 +574,7 @@ fn teams_commands_survive_junk_params_while_on() {
     let mut s = signed_in((0..5).map(|i| row(i, 100 - i as i64)).collect());
     s.module = Module::Conversations;
     let ids: Vec<&str> = s.registry().all().iter().map(|c| c.id).filter(|id| id.starts_with("teams.")).collect();
-    assert_eq!(ids.len(), 43, "{ids:?}");
+    assert_eq!(ids.len(), 48, "{ids:?}");
     let junk = [
         json!(null),
         json!({}),
@@ -619,6 +622,7 @@ fn teams_commands_survive_junk_params_while_on() {
             parts: Vec::new(),
             thread: None,
             title: None,
+            ..Default::default()
         }];
         s.apply(teams_event(teams::Event::Outbox { chat: "19:chat1@thread.v2".into(), items, took: None }));
     }

@@ -285,6 +285,7 @@ fn undelete_only_for_ones_own_deleted_message() {
         parts: Vec::new(),
         thread: None,
         title: None,
+        ..Default::default()
     };
     s.apply(teams_event(teams::Event::Outbox { chat: ONE.into(), items: vec![not_made], took: None }));
     assert_eq!(notices(&s, "Your restore in {chat} wasn't made"), ["Your restore in Bob Stone wasn't made"]);

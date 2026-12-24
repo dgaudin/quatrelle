@@ -41,6 +41,7 @@ fn news(chat: &str, message: &str, mentions_me: bool) -> News {
         hidden: false,
         text: "Lunch at noon?".into(),
         at: T * 1_000,
+        ..Default::default()
     }
 }
 

@@ -573,6 +573,7 @@ fn a_message_that_cant_be_taken_is_answered_not_sent() {
             parts: Vec::new(),
             thread: None,
             title: None,
+            ..Default::default()
         };
         assert_eq!(items, [item]);
     }

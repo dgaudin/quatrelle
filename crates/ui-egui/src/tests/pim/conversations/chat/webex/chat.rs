@@ -53,6 +53,7 @@ fn going(local: &str, words_of: &str, state: OutState) -> Outgoing {
         parts: Vec::new(),
         thread: None,
         title: None,
+        ..Default::default()
     }
 }
 

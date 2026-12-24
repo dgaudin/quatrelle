@@ -3,6 +3,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The settings the user changes (View tab, File › Options), saved by the app.
 
+use quatrelle_model::pim::teams::MeetingAccess;
+
 use super::*;
 
 mod calendar_look;
@@ -350,6 +352,10 @@ pub struct Prefs {
     /// (File › Options › Calendar). Off unless chosen.
     #[serde(default)]
     pub teams_meeting_for_guests: bool,
+    /// Who comes in to a new Teams meeting directly, and who presents in it (File › Options › Calendar):
+    /// nothing chosen, the organization decides.
+    #[serde(default, skip_serializing_if = "MeetingAccess::is_unset", deserialize_with = "choices::checked_access")]
+    pub teams_meeting_access: MeetingAccess,
     /// The note that a Teams setting kept only on this computer isn't seen by Teams was read
     /// ("Got it"): it isn't shown again.
     #[serde(default)]
@@ -621,6 +627,7 @@ impl Default for Prefs {
             tidy_answered_invites: true,
             process_meetings: true,
             teams_meeting_for_guests: false,
+            teams_meeting_access: MeetingAccess::default(),
             teams_local_noted: false,
             pane_order: Vec::new(),
         }

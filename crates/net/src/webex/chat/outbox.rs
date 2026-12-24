@@ -162,6 +162,8 @@ impl OutRecord {
             state: self.state.clone(),
             thread: self.reply_to.clone(),
             title: None,
+            page: None,
+            refused: Vec::new(),
         }
     }
 }

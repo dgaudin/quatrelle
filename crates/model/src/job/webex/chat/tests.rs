@@ -49,6 +49,7 @@ fn row(id: &str) -> ChatRow {
         archived: false,
         muted: false,
         link: None,
+        ..Default::default()
     }
 }
 
@@ -108,6 +109,7 @@ fn every_event_is_read_back_as_it_was_written() {
         hidden: false,
         text: "The plan".into(),
         at: 5,
+        ..Default::default()
     };
     let out = Outgoing {
         seq: 3,
@@ -116,7 +118,8 @@ fn every_event_is_read_back_as_it_was_written() {
         what: OutKind::Edit { message: message.id.clone(), created: 5 },
         ..Outgoing::default()
     };
-    let person = Person { id: "UEVPUExF".into(), name: "Ana Exemple".into(), address: "ana@studio.example".into(), guest: false };
+    let person =
+        Person { id: "UEVPUExF".into(), name: "Ana Exemple".into(), address: "ana@studio.example".into(), guest: false, ..Default::default() };
     let file = |outcome| Event::File { chat: chat(), message: "TUVTU0FHRQ".into(), attachment: "Q09OVEVOVA".into(), outcome };
     let mut events = vec![
         Event::Status { status: Status::Offline, again: Some(1_793_000_000) },

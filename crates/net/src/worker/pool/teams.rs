@@ -85,6 +85,7 @@ fn unanswered(job: &teams::Job) -> Option<teams::Event> {
         teams::Job::MeetingCreate { ask, .. } => Some(teams::Event::MeetingCreated { ask: *ask, meeting: None, error: offline }),
         teams::Job::MeetingUpdate { id, .. } => Some(teams::Event::MeetingUpdated { id: id.clone(), meeting: None, error: offline }),
         teams::Job::MeetingDelete { id } => Some(teams::Event::MeetingDeleted { id: id.clone(), error: offline }),
+        teams::Job::MeetingAccess { ask, .. } => Some(teams::Event::MeetingAccess { ask: *ask, access: None, error: offline }),
         _ => None,
     }
 }

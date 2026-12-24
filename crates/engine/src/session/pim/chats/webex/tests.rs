@@ -79,6 +79,7 @@ pub(crate) fn row(id: &str, name: &str) -> ChatRow {
         archived: false,
         muted: false,
         link: None,
+        ..Default::default()
     }
 }
 

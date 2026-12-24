@@ -89,7 +89,7 @@ fn people_teams() -> FakeTeams {
 
 fn person(id: &str, name: &str, guest: bool) -> Person {
     let first = name.split_whitespace().next().unwrap().to_lowercase();
-    Person { id: id.into(), name: name.into(), address: format!("{first}@contoso.example"), guest }
+    Person { id: id.into(), name: name.into(), address: format!("{first}@contoso.example"), guest, ..Default::default() }
 }
 
 #[test]
@@ -478,8 +478,9 @@ fn a_search_is_one_quoted_term() {
     assert_eq!(found, [person(ANA, "Ana Exemple", false)]);
     assert_eq!(search_term("  a\u{7}b\u{202E}  c "), "ab c");
     assert_eq!(search_term("a\tb\\c\"d"), "a bcd");
-    assert_eq!(search_term(&"a".repeat(80)).chars().count(), 64);
-    assert_eq!(search_term(&format!("{} b", "a".repeat(63))), "a".repeat(63));
+    // As long as the longest address, no more, and never ending on a space.
+    assert_eq!(search_term(&"a".repeat(300)).chars().count(), 254);
+    assert_eq!(search_term(&format!("{} b", "a".repeat(253))), "a".repeat(253));
     let before = hits(&server, "users");
     assert!(c.users_search("  \"\\ ").unwrap().is_empty());
     assert_eq!(hits(&server, "users"), before);
@@ -530,7 +531,7 @@ fn people_come_clean_and_few() {
 
     // One read alone: an id that is a GUID, a name on one line, a guest by its type.
     let p = person_of(&json!({"id": ANA, "displayName": " Ana\n Exemple ", "mail": " ana@contoso.example ", "userType": "guest"})).unwrap();
-    assert_eq!(p, Person { id: ANA.into(), name: "Ana Exemple".into(), address: "ana@contoso.example".into(), guest: true });
+    assert_eq!(p, Person { id: ANA.into(), name: "Ana Exemple".into(), address: "ana@contoso.example".into(), guest: true, ..Default::default() });
     assert_eq!(person_of(&json!({"id": ANA, "mail": "ana@contoso.example"})).unwrap().name, "ana@contoso.example");
     for odd in
         [json!({"id": "x')/../me", "displayName": "Eve"}), json!({"id": ANA}), json!({"id": ANA, "displayName": "Eve", "mail": "e v@x"}), json!("x")]

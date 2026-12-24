@@ -33,6 +33,8 @@ const REFRESH: &str = "kept-in-the-keychain-only-0001";
 const SIGN_IN_PAGE: &str = "https://login.contoso.example/authorize";
 const NO_ORGANISATION: &str = "Teams couldn't tell which organisation this account belongs to";
 
+/// Who comes in to a Teams meeting, and who presents.
+mod access;
 /// The permission to make Teams meetings, asked for apart, and losing it.
 mod consent;
 /// Teams meetings made, changed and deleted, one request at a time.

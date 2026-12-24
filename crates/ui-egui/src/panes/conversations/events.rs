@@ -64,7 +64,13 @@ fn is_status(e: &Event) -> bool {
 /// at once with the mail's.
 fn queued(e: &Event) -> bool {
     teams_event(e).is_some_and(|t| {
-        !matches!(t, teams::Event::MeetingCreated { .. } | teams::Event::MeetingUpdated { .. } | teams::Event::MeetingDeleted { .. })
+        !matches!(
+            t,
+            teams::Event::MeetingCreated { .. }
+                | teams::Event::MeetingUpdated { .. }
+                | teams::Event::MeetingDeleted { .. }
+                | teams::Event::MeetingAccess { .. }
+        )
     })
 }
 
@@ -111,6 +117,7 @@ fn class(e: &Event) -> Class {
             | teams::Event::MeetingCreated { .. }
             | teams::Event::MeetingUpdated { .. }
             | teams::Event::MeetingDeleted { .. }
+            | teams::Event::MeetingAccess { .. }
             | teams::Event::Meetings { .. }
             | teams::Event::Leaving { .. }
             // A setting's or a leave's answer is said once.

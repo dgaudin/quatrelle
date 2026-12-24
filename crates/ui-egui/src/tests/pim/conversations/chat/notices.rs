@@ -303,6 +303,7 @@ fn teams_news_carry_their_message_and_their_buttons() {
         hidden: false,
         text: "Lunch at noon?".into(),
         at: NOW * 1_000,
+        ..Default::default()
     };
     a.session.teams_apply(teams::Event::News { news: vec![news("m1")] });
     settle(&ctx, &mut a);

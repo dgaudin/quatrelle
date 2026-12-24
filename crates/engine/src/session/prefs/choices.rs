@@ -5,6 +5,8 @@
 //! reading pane is, when pictures load, when a sender's address shows, how the list and the
 //! notes are laid out, when a message read in the pane is marked read.
 
+use quatrelle_model::pim::teams::{Lobby, MeetingAccess, Presenters};
+
 use super::*;
 
 /// What Ctrl+Enter does in a message being written: it sent at once, and a slip of the keys
@@ -173,4 +175,12 @@ pub enum ReadInPane {
     Shown,
     /// When another message is chosen (or the folder left).
     Left,
+}
+
+/// Who comes in to a new Teams meeting and who presents, read back: what isn't one of the choices is none
+/// made, so that a file a hand or a later version wrote never opens a meeting to everyone.
+pub(super) fn checked_access<'de, D: serde::Deserializer<'de>>(d: D) -> Result<MeetingAccess, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    let word = |k: &str| v.get(k).and_then(serde_json::Value::as_str);
+    Ok(MeetingAccess { lobby: word("lobby").and_then(Lobby::of_id), presenters: word("presenters").and_then(Presenters::of_id) })
 }

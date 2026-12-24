@@ -36,6 +36,7 @@ mod list;
 mod news;
 mod reads;
 mod rows;
+mod strangers;
 
 // The cadences go through `read_step` (the tests through `incremental`). The history
 // (`backfill.rs`) keeps what it reads as the reads do.
@@ -47,6 +48,7 @@ pub(crate) use reads::incremental;
 use reads::{Read, ReadStep, read_members, read_step};
 pub(crate) use reads::{count_unread, http_code, refusal, refused, rfc3339};
 pub(crate) use rows::{dirty, flush, say_members, say_messages};
+pub(crate) use strangers::vet;
 
 const DAY_MS: i64 = 86_400_000;
 /// The chats read every minute: active in the last 7 days.

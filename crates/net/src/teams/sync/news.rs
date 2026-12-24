@@ -89,6 +89,8 @@ fn about(c: &Chat, sender: &Sender, me: &str, tenant: &str) -> News {
         hidden: c.hidden,
         text: String::new(),
         at: 0,
+        address: String::new(),
+        stranger: false,
     }
 }
 

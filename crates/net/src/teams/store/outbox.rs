@@ -91,6 +91,8 @@ impl OpRecord {
             state,
             thread: None,
             title: None,
+            page: None,
+            refused: Vec::new(),
         }
     }
 

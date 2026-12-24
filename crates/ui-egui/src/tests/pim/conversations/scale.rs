@@ -270,6 +270,7 @@ impl Scaled {
                 hidden: false,
                 text: "Lunch at noon?".into(),
                 at: Made::newest(1 + round) + 60_000,
+                ..Default::default()
             };
             {
                 let mut out = self.out.borrow_mut();
@@ -386,6 +387,7 @@ fn a_window_with_full_reactions_and_50_changes_going_out_draws_in_time() {
                 parts: Vec::new(),
                 thread: None,
                 title: None,
+                ..Default::default()
             }
         })
         .collect();

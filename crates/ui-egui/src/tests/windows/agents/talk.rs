@@ -69,6 +69,7 @@ fn going_out(local: &str, what: OutKind, words: &str) -> Outgoing {
         state: OutState::Waiting,
         thread: None,
         title: None,
+        ..Default::default()
     }
 }
 

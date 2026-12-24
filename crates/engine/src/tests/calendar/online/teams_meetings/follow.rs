@@ -135,7 +135,8 @@ fn adding_asks_teams_with_the_appointments_fields() {
         assert_eq!(s.teams_meeting_path("sample", calendar), TeamsMeetingPath::Standalone, "{kind}");
         let made = s.run("event.teamsMeeting", &add("sample", calendar)).unwrap();
         let ask = made["ask"].as_u64().unwrap();
-        let asked = TeamsMeetingFields { title: "Budget".into(), start: at(&s, "2026-10-21T15:00"), end: at(&s, "2026-10-21T16:30") };
+        let asked =
+            TeamsMeetingFields { title: "Budget".into(), start: at(&s, "2026-10-21T15:00"), end: at(&s, "2026-10-21T16:30"), ..Default::default() };
         assert_eq!(teams_jobs(&mut s), [teams::Job::MeetingCreate { ask, fields: asked.clone() }], "{kind}");
         assert_eq!(s.teams_meetings.asks.get(&ask).map(|a| (a.fields.clone(), a.abandoned)), Some((asked, false)), "{kind}");
         let again = s.run("event.teamsMeeting", &add("sample", calendar)).unwrap();
@@ -195,7 +196,7 @@ fn the_first_save_sends_what_changed_since_the_click() {
     // The window's times moved before the save.
     let saved = json!({"summary": "Budget", "start": "2026-10-21T17:00", "end": "2026-10-21T18:00", "teamsMeetingId": "m1"});
     s.run("event.create", &saved).unwrap();
-    let now = TeamsMeetingFields { title: "Budget".into(), start: at(&s, "2026-10-21T17:00"), end: at(&s, "2026-10-21T18:00") };
+    let now = TeamsMeetingFields { title: "Budget".into(), start: at(&s, "2026-10-21T17:00"), end: at(&s, "2026-10-21T18:00"), ..Default::default() };
     assert_eq!(teams_jobs(&mut s), [update("m1", &clicked, &now)]);
     assert_eq!(s.teams_meetings.sent.get("m1"), Some(&now));
     assert_eq!(s.teams_meetings.unacknowledged.get("m1"), Some(&VecDeque::from([clicked])));
@@ -628,7 +629,8 @@ fn signed_out_the_appointment_is_saved_and_the_meeting_waits() {
     let t = &mut s.prefs.teams;
     (t.signed_in, t.meetings) = (true, true);
     s.run("event.update", &json!({"uid": uid, "summary": "Budget 2"})).unwrap();
-    let now = TeamsMeetingFields { title: "Budget 2".into(), start: at(&s, "2026-10-21T17:00"), end: at(&s, "2026-10-21T18:00") };
+    let now =
+        TeamsMeetingFields { title: "Budget 2".into(), start: at(&s, "2026-10-21T17:00"), end: at(&s, "2026-10-21T18:00"), ..Default::default() };
     assert_eq!(teams_jobs(&mut s), [update("m1", &original, &now)]);
     done(s);
 }
@@ -650,7 +652,8 @@ fn without_the_permission_a_meeting_of_an_earlier_session_gets_the_whole_change(
     assert_eq!(s.teams_meetings.sent.get("m1"), Some(&before));
     s.prefs.teams.meetings = true;
     s.run("event.update", &json!({"uid": uid, "summary": "Budget 2"})).unwrap();
-    let now = TeamsMeetingFields { title: "Budget 2".into(), start: at(&s, "2026-10-21T17:00"), end: at(&s, "2026-10-21T18:00") };
+    let now =
+        TeamsMeetingFields { title: "Budget 2".into(), start: at(&s, "2026-10-21T17:00"), end: at(&s, "2026-10-21T18:00"), ..Default::default() };
     assert_eq!(teams_jobs(&mut s), [update("m1", &before, &now)], "the time comes with the title");
     done(s);
 }

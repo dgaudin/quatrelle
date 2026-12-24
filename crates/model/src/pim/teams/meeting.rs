@@ -81,6 +81,10 @@ pub struct TeamsMeetingFields {
     /// Unix seconds (UTC).
     pub start: i64,
     pub end: i64,
+    /// Who comes in directly and who may present, as chosen for this meeting. An appointment doesn't keep
+    /// it: [`TeamsMeetingFields::of`] says nothing of it, and what it says nothing of is never sent.
+    #[serde(default, skip_serializing_if = "MeetingAccess::is_unset")]
+    pub access: MeetingAccess,
 }
 
 impl TeamsMeetingFields {
@@ -88,8 +92,125 @@ impl TeamsMeetingFields {
     /// meeting of half an hour.
     pub fn of(e: &CalEvent) -> TeamsMeetingFields {
         let end = if e.end > e.start { e.end } else { e.start.saturating_add(NO_LENGTH) };
-        TeamsMeetingFields { title: e.summary.clone(), start: e.start, end }
+        TeamsMeetingFields { title: e.summary.clone(), start: e.start, end, access: MeetingAccess::default() }
     }
+}
+
+/// Who comes in to a meeting without waiting in its lobby.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Lobby {
+    /// The organiser alone: everyone waits for them.
+    OnlyMe,
+    /// The organisation's people, its guests too.
+    Organization,
+    /// Those too, and the people signed in to an organisation it trusts.
+    Trusted,
+    /// Anyone with the link.
+    Everyone,
+}
+
+impl Lobby {
+    pub const ALL: [Lobby; 4] = [Lobby::OnlyMe, Lobby::Organization, Lobby::Trusted, Lobby::Everyone];
+
+    /// How a command names it: as it is written in a file.
+    pub fn id(self) -> &'static str {
+        match self {
+            Lobby::OnlyMe => "onlyMe",
+            Lobby::Organization => "organization",
+            Lobby::Trusted => "trusted",
+            Lobby::Everyone => "everyone",
+        }
+    }
+
+    pub fn of_id(id: &str) -> Option<Lobby> {
+        Lobby::ALL.into_iter().find(|l| l.id() == id)
+    }
+
+    /// Graph's word for it (`lobbyBypassSettings.scope`).
+    pub fn graph(self) -> &'static str {
+        match self {
+            Lobby::OnlyMe => "organizer",
+            Lobby::Organization => "organization",
+            Lobby::Trusted => "organizationAndFederated",
+            Lobby::Everyone => "everyone",
+        }
+    }
+
+    /// From Graph's word; none for one that isn't offered here (`invited`, one of a later version).
+    pub fn of_graph(scope: &str) -> Option<Lobby> {
+        Lobby::ALL.into_iter().find(|l| l.graph() == scope)
+    }
+}
+
+/// Who may present in a meeting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Presenters {
+    OnlyMe,
+    Organization,
+    Everyone,
+}
+
+impl Presenters {
+    pub const ALL: [Presenters; 3] = [Presenters::OnlyMe, Presenters::Organization, Presenters::Everyone];
+
+    /// How a command names it: as it is written in a file.
+    pub fn id(self) -> &'static str {
+        match self {
+            Presenters::OnlyMe => "onlyMe",
+            Presenters::Organization => "organization",
+            Presenters::Everyone => "everyone",
+        }
+    }
+
+    pub fn of_id(id: &str) -> Option<Presenters> {
+        Presenters::ALL.into_iter().find(|p| p.id() == id)
+    }
+
+    /// Graph's word for it (`allowedPresenters`).
+    pub fn graph(self) -> &'static str {
+        match self {
+            Presenters::OnlyMe => "organizer",
+            Presenters::Organization => "organization",
+            Presenters::Everyone => "everyone",
+        }
+    }
+
+    /// From Graph's word; none for one that isn't offered here (`roleIsPresenter`, one of a later version).
+    pub fn of_graph(allowed: &str) -> Option<Presenters> {
+        Presenters::ALL.into_iter().find(|p| p.graph() == allowed)
+    }
+}
+
+/// Who comes in to a meeting directly, and who may present in it. None: not chosen, which is what the
+/// organisation decides; nothing is sent of it, and no meeting is ever opened to everyone unless that was
+/// chosen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MeetingAccess {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lobby: Option<Lobby>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub presenters: Option<Presenters>,
+}
+
+impl MeetingAccess {
+    /// Nothing is chosen.
+    pub fn is_unset(&self) -> bool {
+        *self == MeetingAccess::default()
+    }
+}
+
+/// Which meeting is asked about.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "by", rename_all = "camelCase")]
+pub enum MeetingRef {
+    /// One Quatrelle asked Teams for: its id ([`valid_teams_meeting_id`]).
+    Id { id: String },
+    /// One Exchange Online made for an appointment: the link to join it ([`teams_meeting_url`]), which it
+    /// is looked for by.
+    Link { url: String },
 }
 
 /// A meeting as Teams made it. A value Graph didn't give, or gave in a form not kept, is empty.
@@ -226,7 +347,10 @@ mod tests {
             tzid: "Romance Standard Time".into(),
             ..Default::default()
         };
-        assert_eq!(TeamsMeetingFields::of(&e), TeamsMeetingFields { title: "Budget".into(), start: 1_795_165_200, end: 1_795_168_800 });
+        assert_eq!(
+            TeamsMeetingFields::of(&e),
+            TeamsMeetingFields { title: "Budget".into(), start: 1_795_165_200, end: 1_795_168_800, ..Default::default() }
+        );
         // A length of nothing: Teams is given half an hour.
         let none = CalEvent { start: 100, end: 100, ..Default::default() };
         assert_eq!(TeamsMeetingFields::of(&none).end, 1900);

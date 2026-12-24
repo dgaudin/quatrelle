@@ -459,6 +459,8 @@ impl Worker {
             Job::Remove { chat, what } => outbox::remove(self, chat, what),
             Job::Pinned { chat } => outbox::pinned(self, chat),
             Job::Local { chat, setting } => local::change(self, chat, setting),
+            Job::Vet { chat } => sync::vet(self, &chat),
+            Job::MeetingAccess { ask, meeting, set } => meetings::access(self, ask, meeting, set, Instant::now()),
         }
     }
 

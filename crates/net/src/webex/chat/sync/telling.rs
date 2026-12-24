@@ -202,6 +202,9 @@ fn row_of(w: &Worker, r: &SpaceRecord) -> ChatRow {
         archived: false,
         muted: r.muted_until > w.unix(),
         link: other.and_then(|o| app_link(AppLink::Im, &o.address)),
+        foreign: false,
+        join_url: None,
+        stranger: false,
     }
 }
 
@@ -313,6 +316,8 @@ pub(super) fn news(w: &Worker, r: &SpaceRecord, new: &[ChatMessage], members: &[
                 text: first_line(&m.plain_or_files(), NEWS_CHARS),
                 at: m.created,
                 message: m.id,
+                address: String::new(),
+                stranger: false,
             }
         })
         .collect();

@@ -106,7 +106,7 @@ impl Session {
             return Ok(TeamsPrivately::Chat { chat: one, text });
         }
         let address = self.teams.member(&person).map(|m| m.address.trim()).filter(|a| plain_address(a)).unwrap_or_default().to_string();
-        let p = Person { id: person.clone(), name: name.clone(), address, guest: false };
+        let p = Person { id: person.clone(), name: name.clone(), address, guest: false, tenant: None };
         if !person_ok(&p) {
             return Err(CmdError::Disabled("that person can't be written to from here".into()));
         }

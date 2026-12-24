@@ -15,7 +15,7 @@ use std::collections::VecDeque;
 
 use quatrelle_mime::{Typed, teams_compose_typed};
 use quatrelle_model::ical::{TEAMS_CALL_PEOPLE, teams_call_link};
-use quatrelle_model::pim::teams::{ChatKind, NEW_CHAT_PEOPLE, NotCreated, PEOPLE_FOUND, PEOPLE_QUERY_CHARS, Part, Person, person_ok};
+use quatrelle_model::pim::teams::{ChatKind, NEW_CHAT_PEOPLE, NotCreated, PEOPLE_FOUND, Part, Person, TEAMS_QUERY_CHARS, person_ok};
 
 use super::*;
 
@@ -127,12 +127,12 @@ fn topic_of(topic: Option<&str>) -> Option<String> {
 }
 
 impl Session {
-    /// The directory asked for `query` (trimmed, at most [`PEOPLE_QUERY_CHARS`] characters): an
+    /// The directory asked for `query` (trimmed, at most [`TEAMS_QUERY_CHARS`] characters): an
     /// empty one forgets the people. Whether it was asked: not again while the same query waits.
     pub fn teams_people(&mut self, query: &str) -> Result<bool, CmdError> {
         let query = query.trim();
-        if query.chars().count() > PEOPLE_QUERY_CHARS {
-            return Err(CmdError::Params(format!("a search is at most {PEOPLE_QUERY_CHARS} characters")));
+        if query.chars().count() > TEAMS_QUERY_CHARS {
+            return Err(CmdError::Params(format!("a search is at most {TEAMS_QUERY_CHARS} characters")));
         }
         if query.is_empty() {
             self.teams.people = None;
@@ -252,6 +252,19 @@ impl Session {
     pub(super) fn teams_found_people(&mut self, query: &str, people: Vec<Person>, failed: bool) {
         let me = self.prefs.teams.object_id.clone();
         self.teams.take_people(query, people, failed, &me);
+    }
+
+    /// A conversation begun with `addresses` in Teams itself
+    /// ([`teams_new_chat_link`](quatrelle_model::pim::teams::teams_new_chat_link)), which can reach whom
+    /// Graph can't: its link, handed to the window. Not written yet.
+    pub(crate) fn teams_new_in_teams(&mut self, _addresses: &[String]) -> Result<String, CmdError> {
+        Err(CmdError::Disabled(TEAMS_NOT_YET.into()))
+    }
+
+    /// A new mail to `addresses` with `text`, for the user to look over: nothing is sent. What `mail.new`
+    /// gives. Not written yet.
+    pub(crate) fn teams_mail_people(&mut self, _addresses: &[String], _text: &str) -> Result<Value, CmdError> {
+        Err(CmdError::Disabled(TEAMS_NOT_YET.into()))
     }
 
     /// The open chat called: Teams' call link, with video or not, handed to the window as a page.

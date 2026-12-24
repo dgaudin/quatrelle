@@ -112,6 +112,7 @@ fn open_in_teams_opens_the_chat_in_the_app_window() {
         archived: false,
         muted: false,
         link: None,
+        ..Default::default()
     };
     a.session.teams_apply(teams::Event::Chats { rows: vec![row] });
     a.run("teams.open", json!({"chat": CHAT}));

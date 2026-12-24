@@ -82,6 +82,7 @@ fn change(chat: &str, seq: u64, local: &str, what: OutKind, state: OutState) -> 
         parts: Vec::new(),
         thread: None,
         title: None,
+        ..Default::default()
     }
 }
 
@@ -275,6 +276,7 @@ fn an_edit_shows_at_once_and_not_edited_when_refused() {
         parts: Vec::new(),
         thread: None,
         title: None,
+        ..Default::default()
     };
     assert_eq!(s.teams.change_of("m2"), Some(&provisional), "shown at once");
     assert_eq!(s.teams.change_of("m1"), None);
@@ -436,6 +438,7 @@ fn no_last_own_message_while_one_is_going_out() {
         parts: Vec::new(),
         thread: None,
         title: None,
+        ..Default::default()
     };
     for state in [OutState::Waiting, OutState::Sending] {
         s.apply(outbox(CHAT, vec![send(state.clone())], Some(&local)));

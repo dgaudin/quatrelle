@@ -6,7 +6,8 @@
 //! characters is refused, every list is capped by the model's caps, names and topics are put on
 //! one line, and a body goes through the HTML subset's reader within its caps. Nothing here
 //! fetches anything: a shared file's address is kept as data, a thumbnail's is dropped, a card's
-//! content isn't kept.
+//! content isn't kept. The link a chat's meeting is joined by is kept only when it is one of Teams'
+//! own.
 //!
 //! The HTML reader calls a third-party parser and leaves its panics to its caller: each message,
 //! and each chat's preview, is read here behind a guard of its own, so one that panics is kept as
@@ -16,10 +17,11 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use quatrelle_mime::{teams_html, teams_text};
 use quatrelle_model::ical::is_teams_chat_link;
+use quatrelle_model::pim::teams::outside::assumed;
 use quatrelle_model::pim::teams::{
     Attachment, Chat, ChatKind, ChatMessage, ChatText, MAX_ATTACHMENTS, MAX_BODY, MAX_ID, MAX_MEMBERS, MAX_MENTIONS, MAX_MESSAGE_LINK,
     MAX_REACTION_USERS, MAX_REACTIONS, Member, Mention, MessageKind, Presence, Preview, QUICK_REACTIONS, REACTION_CHARS, Reaction, Sender, is_bidi,
-    one_line,
+    one_line, teams_meeting_url,
 };
 use serde_json::Value;
 
@@ -68,6 +70,7 @@ fn chat_with(v: &Value, preview: impl Fn(&str, &Value) -> Option<Preview>) -> Op
         updated: time_at(v, "lastUpdatedDateTime"),
         web_url: url_at(v, "webUrl"),
         tenant_id: id_at(v, "tenantId"),
+        join_url: v.pointer(assumed::JOIN_URL).and_then(Value::as_str).filter(|u| teams_meeting_url(u)).map(str::to_string),
         preview,
         id,
     })

@@ -7,12 +7,13 @@
 //! What is hostile here: the pages come from the Teams worker (Microsoft's sign-in service) and
 //! from Graph (a chat's link). Each is checked again before it's handed to a browser, as one
 //! argument after the app window's option: only Microsoft's sign-in page
-//! ([`is_microsoft_sign_in`]), a Teams chat ([`is_teams_chat_link`]) and a Teams call
-//! ([`is_teams_call_link`]) ever open. Each page
+//! ([`is_microsoft_sign_in`]), a Teams chat ([`is_teams_chat_link`]), a Teams call
+//! ([`is_teams_call_link`]) and a page of the user's own OneDrive ([`own_drive_page`]) ever open. Each page
 //! leaves one line in the log ([`page_line`]): what it is, where it opened, and its link's shape
 //! ([`link_shape`]), never an id, an address, a value or a profile's folder.
 
 use quatrelle_engine::model::ical::{is_microsoft_sign_in, is_teams_call_link, is_teams_chat_link, link_shape};
+use quatrelle_engine::model::pim::teams::own_drive_page;
 use quatrelle_engine::{MEETINGS_PROFILE, TeamsPage, is_profile_dir};
 
 use crate::*;
@@ -95,6 +96,10 @@ impl MailApp {
             TeamsPage::SignIn(url) => (url.as_str(), is_microsoft_sign_in(url)),
             TeamsPage::Chat(url) => (url.as_str(), is_teams_chat_link(url)),
             TeamsPage::Call(url) => (url.as_str(), is_teams_call_link(url)),
+            TeamsPage::File(url) => {
+                let drive = self.session.teams.drive_host.as_deref().or(self.session.prefs.teams.drive_host.as_deref());
+                (url.as_str(), drive.is_some_and(|d| own_drive_page(url, d)))
+            }
         };
         if !ours {
             return log::warn!("{}", page_line(page, &PageOutcome::Refused));
@@ -182,8 +187,10 @@ pub(crate) fn page_line(page: &TeamsPage, outcome: &PageOutcome) -> String {
         TeamsPage::SignIn(url) => ("the sign-in page", url),
         TeamsPage::Chat(url) => ("a chat", url),
         TeamsPage::Call(url) => ("a call", url),
+        TeamsPage::File(url) => ("a file's page", url),
     };
-    let shape = link_shape(url);
+    // A OneDrive's address names the organisation, its owner and the file: nothing of it is said.
+    let shape = if matches!(page, TeamsPage::File(_)) { "(a file's address)".to_string() } else { link_shape(url) };
     let plain = |s: &str| s.chars().filter(|c| !c.is_control()).take(200).collect::<String>();
     let told = |e: &str| {
         let names_it = e.contains("://") || e.contains('"') || (!url.is_empty() && e.contains(url.as_str()));

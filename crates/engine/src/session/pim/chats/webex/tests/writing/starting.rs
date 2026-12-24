@@ -9,7 +9,7 @@ use super::*;
 use crate::{WEBEX_NEEDS_NETWORK, WebexFound, WebexStarting};
 
 fn bruno() -> Person {
-    Person { id: BRUNO.into(), name: "Bruno Exemple".into(), address: "bruno@studio.example".into(), guest: false }
+    Person { id: BRUNO.into(), name: "Bruno Exemple".into(), address: "bruno@studio.example".into(), guest: false, ..Default::default() }
 }
 
 fn ask_of(s: &mut Session) -> u64 {

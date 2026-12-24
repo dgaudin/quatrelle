@@ -572,6 +572,9 @@ mod tests {
             archived: false,
             muted: false,
             link: None,
+            foreign: false,
+            join_url: None,
+            stranger: false,
         };
         let person = Some("u-ana".to_string());
         s.teams.rows = vec![

@@ -30,6 +30,7 @@ fn chat(kind: ChatKind, topic: Option<&str>, members: Vec<Member>) -> Chat {
         updated: None,
         web_url: None,
         tenant_id: None,
+        join_url: None,
     }
 }
 
@@ -226,7 +227,7 @@ fn meeting_jobs_and_events_round_trip_through_json() {
     fn round<T: serde::Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug>(v: T) {
         assert_eq!(serde_json::from_str::<T>(&serde_json::to_string(&v).unwrap()).unwrap(), v);
     }
-    let fields = |title: &str| TeamsMeetingFields { title: title.into(), start: 1_795_165_200, end: 1_795_168_800 };
+    let fields = |title: &str| TeamsMeetingFields { title: title.into(), start: 1_795_165_200, end: 1_795_168_800, ..Default::default() };
     // A passcode is written redacted: an empty one reads back as it was.
     let meeting = TeamsMeeting {
         id: "MSpkYzE3Njc0Yy04MWQ5".into(),
@@ -340,6 +341,7 @@ fn every_payload_round_trips_through_json() {
         archived: false,
         muted: false,
         link: Some("https://teams.microsoft.com/l/chat/19:a@thread.v2/0".into()),
+        ..Default::default()
     };
     let jobs = vec![
         teams::Job::Start { settings: TeamsSettings::default() },
@@ -414,6 +416,7 @@ fn delivery_two_jobs_and_events_round_trip_through_json() {
         state: OutState::NotSent { reason: Unsent::Refused, code: Some("HTTP 403 Forbidden".into()) },
         thread: None,
         title: None,
+        ..Default::default()
     };
     let news = News {
         chat: "19:a@thread.v2".into(),
@@ -427,6 +430,7 @@ fn delivery_two_jobs_and_events_round_trip_through_json() {
         hidden: false,
         text: "Lunch?".into(),
         at: 1_730_000_000_000,
+        ..Default::default()
     };
     let unread = News { message: String::new(), chat_name: None, direct: true, app: true, ..news.clone() };
     let mut waiting = out.clone();
@@ -518,6 +522,7 @@ fn delivery_three_ops_and_outgoing_round_trip_through_json() {
         parts: Vec::new(),
         thread: None,
         title: None,
+        ..Default::default()
     };
     assert_eq!(serde_json::from_str::<Outgoing>(&serde_json::to_string(&o).unwrap()).unwrap(), o);
 }
@@ -564,8 +569,13 @@ fn delivery_four_ops_jobs_and_events_round_trip_through_json() {
     fn round<T: serde::Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug>(v: T) {
         assert_eq!(serde_json::from_str::<T>(&serde_json::to_string(&v).unwrap()).unwrap(), v);
     }
-    let ana =
-        Person { id: "00000000-0000-0000-0000-0000000000a1".into(), name: "Ana Exemple".into(), address: "ana@contoso.example".into(), guest: false };
+    let ana = Person {
+        id: "00000000-0000-0000-0000-0000000000a1".into(),
+        name: "Ana Exemple".into(),
+        address: "ana@contoso.example".into(),
+        guest: false,
+        ..Default::default()
+    };
     round(Op::Send {
         chat: "19:a@thread.v2".into(),
         local: "l1".into(),
@@ -605,6 +615,7 @@ fn delivery_four_ops_jobs_and_events_round_trip_through_json() {
         state: OutState::Uploading,
         thread: None,
         title: None,
+        ..Default::default()
     };
     round(o.clone());
     for reason in [Unsent::FileGone, Unsent::FileTooBig, Unsent::NotShared] {
@@ -623,8 +634,13 @@ fn what_delivery_three_wrote_reads_back_without_parts() {
 
 #[test]
 fn a_person_is_a_guid_a_line_and_an_address() {
-    let ok =
-        Person { id: "00000000-0000-0000-0000-0000000000a1".into(), name: "Ana Exemple".into(), address: "ana@contoso.example".into(), guest: false };
+    let ok = Person {
+        id: "00000000-0000-0000-0000-0000000000a1".into(),
+        name: "Ana Exemple".into(),
+        address: "ana@contoso.example".into(),
+        guest: false,
+        ..Default::default()
+    };
     assert!(person_ok(&ok));
     let with = |f: &dyn Fn(&mut Person)| {
         let mut p = ok.clone();
@@ -658,7 +674,7 @@ fn an_object_id_and_an_address_are_checked_to_the_character() {
     ] {
         assert!(!is_object_id(bad), "{bad:?}");
     }
-    let with = |address: String| person_ok(&Person { id: id.into(), name: "Ana Exemple".into(), address, guest: false });
+    let with = |address: String| person_ok(&Person { id: id.into(), name: "Ana Exemple".into(), address, guest: false, ..Default::default() });
     assert!(with("ana@contoso.example".into()));
     assert!(!with("an\u{7}a@contoso.example".into()) && !with("an\u{202E}a@contoso.example".into()) && !with("an\ta@contoso.example".into()));
     let of_len = |n: usize| format!("{}@contoso.example", "a".repeat(n - "@contoso.example".len()));

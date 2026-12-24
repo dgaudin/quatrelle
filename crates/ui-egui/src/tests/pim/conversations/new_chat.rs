@@ -31,7 +31,7 @@ const SAM: &str = "00000000-0000-0000-0000-0000000000c3";
 const WITH_ANA: &str = "19:00000000-0000-0000-0000-0000000000a1_riley@unq.gbl.spaces";
 
 fn person(id: &str, name: &str, address: &str, guest: bool) -> Person {
-    Person { id: id.into(), name: name.into(), address: address.into(), guest }
+    Person { id: id.into(), name: name.into(), address: address.into(), guest, ..Default::default() }
 }
 
 fn ana() -> Person {
@@ -832,6 +832,7 @@ fn the_chat_under_the_pane_is_away_and_a_row_takes_its_place() {
         hidden: false,
         text: "Lunch?".into(),
         at: NOW * 1_000,
+        ..Default::default()
     };
     a.session.teams_apply(teams::Event::News { news: vec![news] });
     for _ in 0..2 {

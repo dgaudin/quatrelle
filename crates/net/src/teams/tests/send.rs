@@ -330,7 +330,7 @@ fn meetings_held(server: &Server) -> usize {
 }
 
 fn budget() -> TeamsMeetingFields {
-    TeamsMeetingFields { title: "Budget".into(), start: 1_795_165_200, end: 1_795_168_800 }
+    TeamsMeetingFields { title: "Budget".into(), start: 1_795_165_200, end: 1_795_168_800, ..Default::default() }
 }
 
 #[test]

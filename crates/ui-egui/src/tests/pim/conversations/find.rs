@@ -140,6 +140,7 @@ fn answer_the_find(a: &mut MailApp) {
         parts: Vec::new(),
         thread: None,
         title: None,
+        ..Default::default()
     };
     a.session.teams_apply(teams::Event::Outbox { chat: CHAT.into(), items: vec![going], took: None });
 }

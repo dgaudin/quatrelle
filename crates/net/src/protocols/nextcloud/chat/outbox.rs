@@ -158,6 +158,8 @@ impl Worker {
             state: r.state.clone(),
             thread: r.place.thread.map(|t| t.to_string()),
             title: r.place.title_sent().map(str::to_string),
+            page: None,
+            refused: Vec::new(),
         }
     }
 

@@ -1,27 +1,22 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! What `teams check --outside` asks of Graph about a person of another organisation: a
+//! What is asked of Graph about people of other organisations: what `teams check --outside` tries (a
 //! conversation created with their address, a chat read with its members, a file shared with them,
-//! their presence and photo.
+//! their presence and photo), and what the organisation of an address typed is said to be.
 //!
-//! Each call gives Graph's [`Answer`] whatever its status: the check says statuses and codes, and
-//! a refusal is what it came to see. A code is said only when it looks like one ([`code_ok`]):
-//! never a GUID or an address a server would put there.
+//! Each call of the check gives Graph's [`Answer`] whatever its status: the check says statuses and
+//! codes, and a refusal is what it came to see. A code is said only when it looks like one
+//! ([`code_ok`]): never a GUID or an address a server would put there.
 //!
-//! An address reaches `users('…')` only once checked ([`outside_address`]), its apostrophes
-//! doubled, then percent-encoded whole.
+//! An address reaches `users('…')` only once checked ([`outside_address`]) and as it is bound
+//! ([`OutsideAddress::bound`]): its apostrophes doubled, then percent-encoded whole.
 
-use std::net::IpAddr;
-
+use quatrelle_model::pim::teams::outside::assumed::{self, TypedBy};
+pub use quatrelle_model::pim::teams::{OutsideAddress, outside_address};
 use quatrelle_model::pim::teams::{is_bidi, is_object_id};
 
 use super::*;
 
-/// The longest address taken, and the shortest.
-const OUTSIDE_MAX: usize = 254;
-const OUTSIDE_MIN: usize = 3;
-/// What an address may not hold: what would end the quoted name or start another part of the URL.
-const REFUSED: &[char] = &[',', ':', '/', '\\', '?', '#', '&', '=', '%', '"', '<', '>', '(', ')'];
 /// Error codes said at most: Graph's, then the ones inside it.
 const CODES: usize = 3;
 /// Longest code said, and the digits it may have (a GUID or a telephone number has more).
@@ -29,47 +24,6 @@ const CODE_MAX: usize = 40;
 const CODE_DIGITS: usize = 6;
 /// The most bytes of a photo taken (none kept).
 const PHOTO_MAX: usize = 8 << 20;
-
-/// An address of someone of another organisation, checked.
-#[derive(Clone, PartialEq, Eq)]
-pub struct OutsideAddress {
-    address: String,
-    domain: String,
-}
-
-impl OutsideAddress {
-    pub fn as_str(&self) -> &str {
-        &self.address
-    }
-
-    /// Its domain, in small letters.
-    pub fn domain(&self) -> &str {
-        &self.domain
-    }
-}
-
-/// An address that may go in `users('…')`: 3 to 254 bytes with one `@`, no white space, control,
-/// direction or invisible character nor any of [`REFUSED`]; its domain a DNS name in ASCII of two
-/// labels at least, never an IP address. `None` for anything else.
-pub fn outside_address(typed: &str) -> Option<OutsideAddress> {
-    let a = typed.trim();
-    let invisible = |c: char| matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{2060}'..='\u{2064}' | '\u{feff}');
-    let bad = |c: char| c.is_whitespace() || c.is_control() || is_bidi(c) || invisible(c) || REFUSED.contains(&c);
-    if !(OUTSIDE_MIN..=OUTSIDE_MAX).contains(&a.len()) || a.chars().any(bad) {
-        return None;
-    }
-    let (local, domain) = a.split_once('@')?;
-    let label = |l: &str| {
-        (1..=63).contains(&l.len()) && !l.starts_with('-') && !l.ends_with('-') && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-    };
-    let labels: Vec<&str> = domain.split('.').collect();
-    // No name on the internet ends with a number: `10.1` is an address written short.
-    let numeric = labels.last().is_none_or(|l| l.bytes().all(|b| b.is_ascii_digit()));
-    if local.is_empty() || labels.len() < 2 || !labels.iter().all(|l| label(l)) || numeric || domain.parse::<IpAddr>().is_ok() {
-        return None;
-    }
-    Some(OutsideAddress { address: a.to_string(), domain: domain.to_ascii_lowercase() })
-}
 
 /// Whether a link may be one to a file of a Microsoft 365 organisation: `https`, on
 /// `….sharepoint.com` ([`on_microsofts_hosts`]), at most 8 KiB without white space.
@@ -149,6 +103,16 @@ pub(crate) fn code_ok(code: &str) -> bool {
 }
 
 impl TeamsClient {
+    /// What a conversation begun with the address typed `a` says its organisation is, as
+    /// [`assumed::TYPED_BY`] has it: its domain, which asks nothing of anyone. Its id, which would be asked
+    /// of Microsoft's public sign-in page of that domain, is foreseen and refused: not written.
+    pub fn organisation_of(&self, a: &OutsideAddress) -> Result<String> {
+        match assumed::TYPED_BY {
+            TypedBy::Domain => Ok(a.domain().to_string()),
+            TypedBy::Id => Err(NetError::Refused("the id of an address's organisation isn't looked for yet".into())),
+        }
+    }
+
     /// A request to a path of the API: its answer, whatever its status.
     fn asked(&self, method: &str, path: &str, body: Option<&Value>, again: bool) -> Result<Answer> {
         let resp = self.send(&self.prepared(method, &self.at(path), body, false)?, again)?;
@@ -158,10 +122,9 @@ impl TeamsClient {
     /// Create the one-to-one chat of the signed-in user and someone of the organisation `tenant` (its
     /// GUID or a domain of its), or get the one there is. Not repeated on a 503: it may be made.
     pub(crate) fn outside_chat(&self, me: &str, who: OutsideWho<'_>, tenant: &str) -> Result<Answer> {
-        let name = |a: &OutsideAddress| http::pct(&a.address.replace('\'', "''"));
         let bound = match who {
-            OutsideWho::Address(a) => name(a),
-            OutsideWho::PlainAt(a) => name(a).replace("%40", "@"),
+            OutsideWho::Address(a) => a.bound_as(true),
+            OutsideWho::PlainAt(a) => a.bound_as(false),
             OutsideWho::Id(id) if is_object_id(id) => id.to_string(),
             OutsideWho::Id(_) => return Err(NetError::Refused("not a person's id".into())),
         };
@@ -204,13 +167,13 @@ impl TeamsClient {
 
     /// Share a file with this address as [`Self::invite`] does (to read, signed in, without a mail).
     pub(crate) fn outside_invite(&self, item: &str, to: &OutsideAddress) -> Result<Answer> {
-        let body = json!({"recipients": [{"email": to.address}], "roles": ["read"], "requireSignIn": true, "sendInvitation": false});
+        let body = json!({"recipients": [{"email": to.as_str()}], "roles": ["read"], "requireSignIn": true, "sendInvitation": false});
         self.asked("POST", &format!("/me/drive/items/{}/invite", item_segment(item)?), Some(&body), true)
     }
 
     /// A link to a file, to read it, for this address alone (`createLink`, scope `users`).
     pub(crate) fn outside_link(&self, item: &str, to: &OutsideAddress) -> Result<Answer> {
-        let body = json!({"type": "view", "scope": "users", "recipients": [{"email": to.address}]});
+        let body = json!({"type": "view", "scope": "users", "recipients": [{"email": to.as_str()}]});
         self.asked("POST", &format!("/me/drive/items/{}/createLink", item_segment(item)?), Some(&body), true)
     }
 

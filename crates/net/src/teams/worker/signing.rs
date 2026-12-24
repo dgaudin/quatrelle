@@ -298,10 +298,18 @@ impl Worker {
                     // The Options as they are now: changed while the page was open, they were
                     // taken by `start_with` (the announcements), not by the sign-in kept.
                     let now = &self.settings;
-                    let (notify, notify_only_direct, show_unreadable) = (now.notify, now.notify_only_direct, now.show_unreadable);
+                    let (notify, notify_only_direct, show_unreadable, files_outside) =
+                        (now.notify, now.notify_only_direct, now.show_unreadable, now.files_outside);
                     let (kept_meetings, kept_leave) = (settings.meetings && !meetings, settings.leave && !leave);
-                    let settings =
-                        TeamsSettings { meetings: kept_meetings, leave: kept_leave, notify, notify_only_direct, show_unreadable, ..settings };
+                    let settings = TeamsSettings {
+                        meetings: kept_meetings,
+                        leave: kept_leave,
+                        notify,
+                        notify_only_direct,
+                        show_unreadable,
+                        files_outside,
+                        ..settings
+                    };
                     return self.start_with(settings, refresh);
                 }
                 // D6: nothing to go on from, the permission asked for is let go with the rest: the
@@ -414,6 +422,7 @@ impl Worker {
             show_unreadable: self.settings.show_unreadable,
             meetings: allowed,
             leave: leaving,
+            files_outside: self.settings.files_outside,
         };
         let s = &self.settings;
         self.say(teams::Event::Account {
@@ -537,6 +546,7 @@ impl Worker {
         if self.signing.is_some() || (self.polling && same.iter().all(|(a, b)| a.eq_ignore_ascii_case(b.trim()))) {
             self.settings.notify = settings.notify;
             self.settings.notify_only_direct = settings.notify_only_direct;
+            self.settings.files_outside = settings.files_outside;
             self.settings.meetings = settings.meetings;
             self.settings.leave = settings.leave;
             return;

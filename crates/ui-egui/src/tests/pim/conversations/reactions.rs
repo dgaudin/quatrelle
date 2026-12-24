@@ -182,6 +182,7 @@ pub(super) fn change(seq: u64, what: OutKind, text: &str, state: OutState) -> Ou
         parts: Vec::new(),
         thread: None,
         title: None,
+        ..Default::default()
     }
 }
 

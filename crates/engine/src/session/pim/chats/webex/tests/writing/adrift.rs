@@ -240,7 +240,7 @@ fn a_conversation_is_with_the_person_not_with_their_address() {
     let mut s = writing("webex-adrift-address");
     run(&mut s, "webex.people", json!({"query": "kar"})).unwrap();
     let ask = s.webex_chats.found.as_ref().unwrap().ask;
-    let new = Person { id: BRUNO.into(), name: "Karim Nouveau".into(), address: karim().address, guest: false };
+    let new = Person { id: BRUNO.into(), name: "Karim Nouveau".into(), address: karim().address, guest: false, ..Default::default() };
     says(&mut s, Said::People { ask, people: vec![new], failed: false });
     asked(&mut s);
     run(&mut s, "webex.startWith", json!({"person": BRUNO, "text": "Bienvenue"})).unwrap();

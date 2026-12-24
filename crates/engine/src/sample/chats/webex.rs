@@ -173,6 +173,9 @@ impl Space {
             archived: false,
             muted: false,
             link: other.and_then(|w| app_link(AppLink::Im, w.email)),
+            foreign: false,
+            join_url: None,
+            stranger: false,
         }
     }
 

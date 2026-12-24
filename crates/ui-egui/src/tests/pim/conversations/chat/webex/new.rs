@@ -14,7 +14,7 @@ use crate::conversations::new_chat::{escape_webex, leave_webex, webex_found_ther
 use crate::conversations::{ChatView, NEW_WEBEX, NewWebex, draft, open_new_webex};
 
 fn person(id: &str, name: &str, address: &str, guest: bool) -> Person {
-    Person { id: id.into(), name: name.into(), address: address.into(), guest }
+    Person { id: id.into(), name: name.into(), address: address.into(), guest, ..Default::default() }
 }
 
 fn bruno() -> Person {

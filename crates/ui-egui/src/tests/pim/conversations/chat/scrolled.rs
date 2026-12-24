@@ -96,6 +96,7 @@ fn a_teams_chat_scrolled_up_isnt_read() {
             hidden: false,
             text: "The last one".into(),
             at: NOW * 1_000,
+            ..Default::default()
         };
         a.session.teams_apply(teams::Event::News { news: vec![news] });
     });

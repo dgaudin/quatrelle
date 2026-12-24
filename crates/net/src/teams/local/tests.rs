@@ -283,6 +283,7 @@ fn chat(id: &str, left: bool) -> Chat {
         updated: None,
         web_url: None,
         tenant_id: None,
+        join_url: None,
     }
 }
 

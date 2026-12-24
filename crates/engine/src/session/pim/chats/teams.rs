@@ -8,7 +8,8 @@
 //! the Teams pages the window opens in the meetings browser's window ([`TeamsPage`]), a chat's
 //! settings, leaving it and its pins (`settings.rs`), those Teams doesn't keep, kept on this
 //! computer only (`local.rs`: a favourite, notifications, a mute, archived, reminders), a message
-//! forwarded or answered privately and the links copied (`sharing.rs`), and the Teams meetings
+//! forwarded or answered privately and the links copied (`sharing.rs`), people of other
+//! organisations who write for the first time (`outside.rs`), and the Teams meetings
 //! made from the calendar (`meetings.rs`, kept apart from [`TeamsState`]). Only the Teams worker
 //! (`net::teams`) talks to Graph and holds the copy and the outbox; the engine sends it jobs and
 //! applies what it reports, in windows that never grow with the copy (`window.rs`).
@@ -37,6 +38,7 @@ mod local;
 mod meetings;
 mod members;
 mod outbox;
+mod outside;
 mod people;
 mod settings;
 mod sharing;
@@ -61,6 +63,9 @@ pub(crate) use sharing::TeamsPrivately;
 
 #[cfg(test)]
 pub(crate) use window::row_scans;
+
+/// The refusal of what is planned with people of other organisations and isn't written yet.
+pub(crate) const TEAMS_NOT_YET: &str = "this can't be done from here yet";
 
 /// The most search hits kept (the worker sends at most this many).
 pub const TEAMS_HITS_MAX: usize = 200;
@@ -94,6 +99,9 @@ pub enum TeamsPage {
     Chat(String),
     /// A call in Teams ([`quatrelle_model::ical::is_teams_call_link`]).
     Call(String),
+    /// A file of the user's on their own OneDrive, to be shared there
+    /// ([`quatrelle_model::pim::teams::own_drive_page`]).
+    File(String),
 }
 
 /// Teams in the engine: bounded windows over the worker's copy.
@@ -525,6 +533,7 @@ impl Session {
             notify: t.notify,
             notify_only_direct: t.notify_only_direct,
             show_unreadable: t.show_unreadable,
+            files_outside: t.files_outside,
             ..TeamsSettings::default()
         };
         let set_aside = self.teams.set_aside.take();
@@ -609,6 +618,7 @@ impl Session {
             teams::Event::Pinned { chat, messages } => self.teams_pinned(chat, messages),
             teams::Event::LocalSettings { chats, answered } => self.teams_local_settings(chats, answered),
             teams::Event::LocalRefused { chat, why } => self.teams_local_refused(&chat, &why),
+            teams::Event::MeetingAccess { ask, access, error } => self.teams_meeting_access(ask, access, error),
         }
     }
 

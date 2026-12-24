@@ -361,6 +361,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "teams.visible",
             "webex.visible",
             "teams.people",
+            "teams.meetingChat",
         ],
     ),
     (

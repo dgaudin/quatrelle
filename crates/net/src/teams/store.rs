@@ -25,7 +25,9 @@
 
 use std::path::PathBuf;
 
-use quatrelle_model::pim::teams::{Attachment, Chat, ChatMessage, MAX_ID, MAX_MEMBERS, MAX_PICTURE, OutKind, Sender, TEAMS_ACCOUNT, one_line};
+use quatrelle_model::pim::teams::{
+    Attachment, Chat, ChatMessage, MAX_ID, MAX_MEMBERS, MAX_PICTURE, OutKind, Sender, TEAMS_ACCOUNT, one_line, teams_meeting_url,
+};
 use quatrelle_store::{DATA_FILE_EXTENSION, Result, Store, StoreError};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -163,6 +165,7 @@ impl ChatRecord {
             p.text = one_line(&p.text);
         }
         c.tenant_id = c.tenant_id.take().filter(|t| id_ok(t));
+        c.join_url = c.join_url.take().filter(|u| teams_meeting_url(u));
         if self.next_link.as_ref().is_some_and(|l| l.len() > MAX_LINK) {
             self.next_link = None;
         }

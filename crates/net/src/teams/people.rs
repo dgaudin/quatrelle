@@ -88,6 +88,10 @@ pub(crate) fn create(w: &mut Worker, local: String, people: Vec<Person>, topic: 
     if !online(w) {
         return not_created(w, local, NotCreated::Offline, None);
     }
+    if people.iter().any(Person::outside) {
+        log::warn!("teams: a conversation with someone outside the organisation isn't created yet");
+        return not_created(w, local, NotCreated::Outside, None);
+    }
     if w.people.create.is_some() {
         return not_created(w, local, NotCreated::TooMany, None);
     }

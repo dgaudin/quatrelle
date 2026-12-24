@@ -224,6 +224,7 @@ fn only_messages_are_counted_as_lost() {
         state,
         thread: None,
         title: None,
+        ..Default::default()
     };
     let refused = OutState::NotSent { reason: Unsent::Refused, code: None };
     let outgoing = vec![

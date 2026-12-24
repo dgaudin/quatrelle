@@ -384,6 +384,13 @@ impl Teams {
             Job::MeetingCreate { ask, .. } => vec![Event::MeetingCreated { ask, meeting: None, error: Some(TeamsMeetingError::NotAllowed) }],
             Job::MeetingUpdate { id, .. } => vec![Event::MeetingUpdated { id, meeting: None, error: Some(TeamsMeetingError::NotAllowed) }],
             Job::MeetingDelete { id } => vec![Event::MeetingDeleted { id, error: Some(TeamsMeetingError::NotAllowed) }],
+            Job::MeetingAccess { ask, .. } => vec![Event::MeetingAccess { ask, access: None, error: Some(TeamsMeetingError::NotAllowed) }],
+            Job::Vet { chat } => {
+                if let Some(c) = self.at(&chat) {
+                    c.row.stranger = false;
+                }
+                self.row(&chat)
+            }
             Job::Setting { chat, setting } => self.set(&chat, setting),
             Job::Remove { chat, what: what @ Removal::Leave } => {
                 self.chats.retain(|c| c.row.id != chat);
@@ -421,6 +428,7 @@ pub(super) fn chat_of(id: &str, topic: Option<&str>, kind: ChatKind, people: &[&
         updated: None,
         web_url: None,
         tenant_id: None,
+        join_url: None,
     };
     let other = people.iter().find(|w| w.guid != RILEY.guid).filter(|_| kind == ChatKind::OneOnOne);
     let row = ChatRow {
@@ -445,6 +453,9 @@ pub(super) fn chat_of(id: &str, topic: Option<&str>, kind: ChatKind, people: &[&
         archived: false,
         muted: false,
         link: None,
+        foreign: false,
+        join_url: None,
+        stranger: false,
     };
     Chat { row, people: people.to_vec(), messages: Vec::new(), pinned: Vec::new(), read_to: 0 }
 }

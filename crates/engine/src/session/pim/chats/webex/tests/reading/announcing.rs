@@ -20,6 +20,7 @@ pub(super) fn news(chat: &str, message: &str) -> News {
         hidden: false,
         text: "Here is the plan".into(),
         at: AT,
+        ..Default::default()
     }
 }
 

@@ -389,10 +389,11 @@ fn a_consent_page_refused_goes_on_with_the_options_changed_meanwhile() {
     assert!(w.settings.notify && !w.settings.notify_only_direct);
     *desk.authorize_fails.lock().unwrap() = Some("Microsoft Teams: AADSTS65004: User declined to consent to access the app.".into());
     w.job(signing_in(true));
-    let changed = TeamsSettings { notify: false, notify_only_direct: true, ..w.settings.clone() };
+    assert!(w.settings.files_outside);
+    let changed = TeamsSettings { notify: false, notify_only_direct: true, files_outside: false, ..w.settings.clone() };
     w.job(Job::Start { settings: changed });
     turn_until(&mut w, t0, "going on", |w| w.polling());
-    assert!(!w.settings.notify && w.settings.notify_only_direct, "the Options as they are now");
+    assert!(!w.settings.notify && w.settings.notify_only_direct && !w.settings.files_outside, "the Options as they are now");
     assert!(!w.settings.meetings);
 }
 

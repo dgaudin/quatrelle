@@ -21,6 +21,7 @@ fn person(id: &str, name: &str) -> Person {
         name: name.into(),
         address: format!("{}@contoso.example", name.split(' ').next().unwrap_or("x").to_lowercase()),
         guest: false,
+        ..Default::default()
     }
 }
 
@@ -83,8 +84,9 @@ fn people_found_are_kept_for_the_last_query_only() {
     s.run("teams.people", &json!({"query": ""})).unwrap();
     assert!(s.teams.people.is_none());
     assert_eq!(teams_jobs(&mut s), [teams::Job::Directory { query: String::new() }]);
-    // A query past 64 characters is refused.
-    assert!(matches!(s.run("teams.people", &json!({"query": "x".repeat(65)})), Err(CmdError::Params(_))));
+    // A query longer than an address is refused.
+    assert!(s.run("teams.people", &json!({"query": "x".repeat(254)})).is_ok());
+    assert!(matches!(s.run("teams.people", &json!({"query": "x".repeat(255)})), Err(CmdError::Params(_))));
 }
 
 #[test]

@@ -14,6 +14,7 @@ use quatrelle_model::pim::teams::{self, Status, TEAMS_CONFERENCE_LABEL, TeamsMee
 use super::*;
 use crate::TeamsMeetingAsk;
 
+mod access;
 mod exchange;
 mod follow;
 mod mailbox;
@@ -31,7 +32,7 @@ const CLIENT: &str = "00000000-0000-0000-0000-00000000c11e";
 const TENANT: &str = "contoso.example";
 
 fn fields() -> TeamsMeetingFields {
-    TeamsMeetingFields { title: "Budget".into(), start: NOW, end: NOW + 3600 }
+    TeamsMeetingFields { title: "Budget".into(), start: NOW, end: NOW + 3600, ..Default::default() }
 }
 
 /// The meeting `m1`, as Teams answers it.
