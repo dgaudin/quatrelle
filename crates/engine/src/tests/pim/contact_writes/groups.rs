@@ -222,6 +222,42 @@ fn a_group_not_sent_to_exchange_yet_is_expanded_here() {
     done(s);
 }
 
+/// Made by a server that kept only some of its members: the others are still here, to send at the
+/// next sync, and the group is there once, though the server knows it by an id of its own.
+#[test]
+fn members_a_new_group_was_made_without_stay_to_send() {
+    let (mut s, id) = exchange("group-exchange-partly");
+    let uid = s.run("group.create", &json!({"name": "New", "members": ["ana@contoso.example", "bo@contoso.example"]})).unwrap()["uid"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let mut there = StoredCard { href: "contact:G7".into(), etag: "k".into(), dirty: false, ..card(&s, &id, &uid).clone() };
+    there.card.remove_members(|m| matches!(m, GroupMember::Address(a) if a.email.starts_with("bo")));
+    let mut listed = there.clone();
+    listed.card.uid = "G7".into();
+    listed.card.remove_members(|_| true);
+    let read = DavSync {
+        carddav_home: Some("ews".into()),
+        books: Some(s.pim[&id].books.clone()),
+        synced_books: vec!["ews:contacts".into()],
+        ..Default::default()
+    };
+    let sync = DavSync { pushed_cards: vec![there], cards: vec![listed], ..read.clone() };
+    s.apply_dav(&id, &sync);
+    let left: Vec<&StoredCard> = s.pim[&id].cards.iter().filter(|c| c.href == "contact:G7").collect();
+    assert!(left.len() == 1 && left[0].dirty, "{left:?}");
+    let (add, remove) = member_changes(&s.pim[&id].card_bases["contact:G7"].card, &left[0].card);
+    assert_eq!((add.iter().map(|a| a.email.as_str()).collect::<Vec<_>>(), remove.len()), (vec!["bo@contoso.example"], 0));
+    // Sent again and not kept: the server's group is back, a copy of this one kept.
+    let uid = left[0].card.uid.clone();
+    let theirs = StoredCard { card: Card { extra: vec!["KIND:group".into()], ..left[0].card.clone() }, dirty: false, ..left[0].clone() };
+    let sync = DavSync { cards: vec![theirs], cards_set_aside: vec![uid], ..read };
+    s.apply_dav(&id, &sync);
+    let left: Vec<&StoredCard> = s.pim[&id].cards.iter().filter(|c| c.href == "contact:G7").collect();
+    assert!(left.len() == 1 && !left[0].dirty && left[0].card.group_members().is_empty(), "{left:?}");
+    done(s);
+}
+
 /// A member's name can't pass for another's address, nor hide what it is; one without a usable
 /// address is counted.
 #[test]

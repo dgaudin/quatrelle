@@ -127,6 +127,62 @@ fn a_group_is_made_with_its_members() {
     assert!(back.card.is_group() && back.card.name == "Studio <1>" && back.card.note == "A & B", "{:?}", back.card);
 }
 
+fn new_group(members: &[&str]) -> Pim {
+    let mut card = Card { uid: "new".into(), name: "Studio".into(), ..Default::default() };
+    card.mark_group();
+    card.add_members(&members.iter().map(|a| EmailAddress::new("", *a)).collect::<Vec<_>>());
+    Pim {
+        books: vec![BookInfo { id: crate::ews_pim::CONTACTS.into(), ..Default::default() }],
+        cards: vec![StoredCard { book: crate::ews_pim::CONTACTS.into(), card, dirty: true, ..Default::default() }],
+        ..Default::default()
+    }
+}
+
+/// Made by a server that didn't take its members with it: said, and handed back as the server has
+/// it, so those typed are still here to send. Sent by the next sync, one by one; not kept even so,
+/// the change is set aside, which keeps a copy of it.
+#[test]
+fn members_a_new_group_was_made_without_are_sent_again() {
+    for drops in [false, true] {
+        let mut d = mailbox("<t:Contact><t:DisplayName>Ana</t:DisplayName></t:Contact>");
+        d.makes_groups_empty = true;
+        d.drops_members = drops;
+        let server = serve(d);
+        let c = client(&server.url);
+        let mut pim = new_group(&["li@contoso.example", "bo@contoso.example"]);
+        let made = crate::ews_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+        assert_eq!(made.errors.len(), 1, "{:?}", made.errors);
+        let there = made.pushed_cards[0].clone();
+        assert!(there.card.is_group() && there.card.group_members().is_empty(), "as the server has it: {:?}", there.card);
+        // As the engine keeps it: every member in the card, the server's in its base.
+        pim.cards[0].href.clone_from(&there.href);
+        pim.card_bases.insert(there.href.clone(), CardBase { book: there.book, card: there.card });
+        let again = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+        if drops {
+            assert_eq!((again.errors.len(), again.cards_set_aside.as_slice()), (1, &["new".to_string()][..]), "{:?}", again.errors);
+        } else {
+            assert!(again.errors.is_empty() && again.cards_set_aside.is_empty(), "{:?}", again.errors);
+            assert_eq!(names(&server), ["li@contoso.example", "bo@contoso.example"]);
+        }
+    }
+}
+
+/// A server that says nothing of a group's members, read or expanded, is taken at its word: its
+/// new groups aren't said to miss anyone, nor its changes refused.
+#[test]
+fn a_server_that_doesnt_say_the_members_isnt_doubted() {
+    let mut d = mailbox(TEAM);
+    d.unsaid_members = true;
+    d.grommunio.refuses_expand_by_id = true;
+    let server = serve(d);
+    let c = client(&server.url);
+    let made = crate::ews_pim::sync(&c, &new_group(&["li@contoso.example"]), 1_792_000_000).unwrap();
+    assert!(made.errors.is_empty() && made.pushed_cards.len() == 1, "{:?}", made.errors);
+    let first = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_100).unwrap();
+    let second = crate::ews_pim::sync(&c, &changed(&first, "Équipe", "Lundi", &["zed@contoso.example"], &[]), 1_792_000_200).unwrap();
+    assert!(second.errors.is_empty() && second.cards_set_aside.is_empty(), "{:?}", second.errors);
+}
+
 /// Refused, or answered as done and not kept: said, the server's group comes back, and the
 /// change isn't sent again and again. Gone meanwhile: not made again without its members.
 #[test]

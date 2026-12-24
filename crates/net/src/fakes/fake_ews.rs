@@ -315,6 +315,10 @@ pub struct Data {
     pub changed_since: Vec<(String, El)>,
     /// A contact's or group's change is answered as made, and isn't.
     pub drops_members: bool,
+    /// A new contact group is made without its members.
+    pub makes_groups_empty: bool,
+    /// A contact group read says nothing of its members, whether read or expanded.
+    pub unsaid_members: bool,
     /// The members of each list, by the list's address or a contact group's item id: (name, address).
     pub list_members: Vec<(String, Vec<(String, String)>)>,
     /// The `SearchScope` of each `ResolveNames` asked.
@@ -578,6 +582,8 @@ impl Default for Data {
             contact_groups: Vec::new(),
             changed_since: Vec::new(),
             drops_members: false,
+            makes_groups_empty: false,
+            unsaid_members: false,
             list_members: Vec::new(),
             scopes: Vec::new(),
             agents: Vec::new(),

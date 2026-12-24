@@ -203,17 +203,34 @@ pub(super) fn write(c: &Client, pim: &Pim, k: &StoredCard, id: &str, errors: &mu
     Ok(Written::Done(Box::new(StoredCard { book: book.into(), href: format!("contact:{id}"), etag, card, dirty: false })))
 }
 
-/// Whether the group has now everyone in `add` and no one in `remove`. One that can't be read
-/// back just now is taken at its word: its members are read again when they're shown.
-pub(super) fn kept(c: &Client, id: &str, add: &[EmailAddress], remove: &[String]) -> bool {
+/// The addresses of the group's members now, in lower case: `None` when they aren't known, the
+/// server not saying them (neither with the group nor when it's expanded) or the group not read
+/// just now. Such a server is taken at its word: its members are read again when they're shown.
+pub(super) fn there_now(c: &Client, id: &str) -> Option<Vec<String>> {
     let it = match group_item(c, id) {
         Ok(it) => it,
         Err(e) => {
             log::info!("ews: a contact group not read back after its change ({e})");
-            return true;
+            return None;
         }
     };
-    let there = members(&it).unwrap_or_default();
-    let has = |x: &str| there.iter().any(|(t, _)| t.eq_ignore_ascii_case(x));
+    if let Some(there) = members(&it) {
+        return Some(there.into_iter().map(|(a, _)| a).collect());
+    }
+    // Not said with the group: one with no members, or a server that says them another way.
+    match c.expand_list("", Some(id)) {
+        Ok((there, false, _)) => Some(there.into_iter().map(|a| a.address.trim().to_lowercase()).collect()),
+        Ok(_) => None,
+        Err(e) => {
+            log::info!("ews: a contact group's members not known after its change ({e})");
+            None
+        }
+    }
+}
+
+/// Whether the group has now everyone in `add` and no one in `remove`, as far as it's known.
+fn kept(c: &Client, id: &str, add: &[EmailAddress], remove: &[String]) -> bool {
+    let Some(there) = there_now(c, id) else { return true };
+    let has = |x: &str| there.iter().any(|t| *t == x.to_lowercase());
     add.iter().all(|a| has(&a.email)) && !remove.iter().any(|r| has(r))
 }

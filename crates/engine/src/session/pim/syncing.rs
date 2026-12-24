@@ -442,6 +442,11 @@ fn pushed_card(p: &mut Pim, x: &StoredCard) {
         c.dirty = (c.dirty && c.card != x.card) || moved_since;
         if c.dirty && !x.href.is_empty() {
             p.card_bases.insert(x.href.clone(), quatrelle_model::pim::CardBase { book: x.book.clone(), card: x.card.clone() });
+            // Exchange knows it by its item's id, as every reading of the book names it: under
+            // the uid given here, it would be there twice until it's sent again.
+            if let Some(id) = x.href.strip_prefix("contact:") {
+                c.card.uid = id.to_string();
+            }
         }
         // A group Exchange took holds nothing more of its members: the server says them.
         if !c.dirty && c.href.starts_with("contact:") && c.card.is_group() {

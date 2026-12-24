@@ -217,6 +217,11 @@ impl Data {
                     if let Some((_, _, el)) = self.pim.iter().find(|(i, _, _)| *i == id) {
                         let mut el = el.clone();
                         attachments::listed(&mut el);
+                        if self.unsaid_members && el.name == "DistributionList" {
+                            el.kids.retain(|k| k.name != "Members");
+                            el.kids.push(El { name: "ItemClass".into(), text: "IPM.DistList".into(), ..Default::default() });
+                            el.name = "Item".into();
+                        }
                         // A series lists the occurrences that became items of their own.
                         if el.child("Recurrence").is_some() {
                             el.kids.extend(parse(&self.modified_occurrences(&id)).kids);
@@ -372,6 +377,9 @@ impl Data {
                             self.grommunio.kept_ims(&mut m);
                         }
                         if m.name == "DistributionList" {
+                            if self.makes_groups_empty {
+                                m.kids.retain(|k| k.name != "Members");
+                            }
                             updating::key_members(&mut m);
                         }
                         let id = self.id("P");

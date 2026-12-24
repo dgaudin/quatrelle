@@ -13,7 +13,7 @@
 //! kind whether it's a person.
 
 use quatrelle_model::pim::CardBase;
-use quatrelle_model::vcard::card_categories;
+use quatrelle_model::vcard::{GroupMember, card_categories};
 
 use super::*;
 
@@ -94,6 +94,8 @@ fn kept_ims(c: &Client, stored: &mut StoredCard, out: &mut DavSync) {
 
 /// A new contact, made in its own address book, then given its picture. One the server refuses is
 /// said in `errors`, and the contact handed back without it: the picture alone is left to send.
+/// So are the members of a new group the server made without them: still here, they're sent again
+/// at the next sync, and set aside with a copy if it doesn't keep them then either.
 fn create(c: &Client, k: &StoredCard, errors: &mut Vec<String>) -> Result<StoredCard> {
     let (folder, book) = super::super::contact_folders::folder_of(&k.book);
     let m = c.call_one(&format!(
@@ -104,8 +106,12 @@ fn create(c: &Client, k: &StoredCard, errors: &mut Vec<String>) -> Result<Stored
     let mut card = k.card.clone();
     if card.is_group() {
         let (people, _) = quatrelle_model::vcard::member_changes(&Card::default(), &card);
-        if !people.is_empty() && !id.is_empty() && !group::kept(c, &id, &people, &[]) {
-            errors.push(format!("{}: made on the server, which didn't keep all its members", card.display()));
+        let there = if people.is_empty() || id.is_empty() { None } else { group::there_now(c, &id) };
+        if let Some(there) = there {
+            let missing = |a: &str| !there.contains(&a.to_lowercase());
+            if card.remove_members(|m| matches!(m, GroupMember::Address(a) if missing(&a.email))) > 0 {
+                errors.push(format!("{}: made on the server without all its members: they are sent again at the next sync", card.display()));
+            }
         }
     } else if card.photo.is_some() && !id.is_empty() {
         match photo::put(c, &id, card.photo.as_ref()) {
