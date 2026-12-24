@@ -334,3 +334,29 @@ fn letters_typed_ahead_wait_for_the_tab_to_settle() {
     code_of(&ctx, "Compact");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A dialog that opens on its own (a password asked again) while the letters are shown puts them
+/// away: what's typed is for it, and presses nothing under it.
+#[test]
+fn a_dialog_that_opens_takes_the_keys_from_the_letters() {
+    let (mut a, dir, ctx) = started("tips-dialog");
+    let first = a.session.list[0].key.to_id();
+    a.run("list.open", json!({"key": first}));
+    frame(&ctx, &mut a, alt_tap());
+    go(&ctx, &mut a, "Home");
+    let delete = code_of(&ctx, "Delete");
+    let there = a.session.list.len();
+    a.ui.dialog = Some(crate::Dialog::Password { account: "sample".into(), email: "zoe@studio.example".into(), password: Default::default() });
+    frame(&ctx, &mut a, vec![]);
+    assert!(!shown(&ctx), "gone as the dialog is drawn");
+    frame(&ctx, &mut a, letters(&delete));
+    for _ in 0..4 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert!(a.session.list.len() == there && a.session.list[0].key.to_id() == first, "nothing deleted");
+    match &a.ui.dialog {
+        Some(crate::Dialog::Password { password, .. }) => assert_eq!(password.0.as_str(), delete.to_lowercase(), "it's the dialog's"),
+        other => panic!("{:?}", other.is_some()),
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}

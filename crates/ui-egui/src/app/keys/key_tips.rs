@@ -316,6 +316,18 @@ fn busy(ctx: &Context) -> bool {
     ctx.memory(|m| m.top_modal_layer()).is_some() || egui::Popup::is_any_open(ctx)
 }
 
+/// Whether a dialog is drawn in this pass of the window (egui says which held the last one, and
+/// of the window drawn last): its layer takes the clicks of the whole window.
+fn dialog_drawn(ctx: &Context) -> bool {
+    let whole = ctx.content_rect().shrink(1.0);
+    ctx.viewport(|v| {
+        let over = |l: &LayerId, rects: &[egui::WidgetRect]| {
+            l.order == Order::Foreground && rects.iter().any(|r| r.sense.senses_click() && r.rect.contains_rect(whole))
+        };
+        v.this_pass.widgets.layers().any(|(l, rects)| over(l, rects))
+    })
+}
+
 impl Window {
     fn show(&mut self) {
         self.close();
@@ -391,6 +403,13 @@ impl KeyTips {
         let t = self.tokens.unwrap_or_else(Tokens::light);
         let Some(w) = self.windows.get_mut(&viewport) else { return };
         let Some(at) = w.shown.as_ref().map(|s| s.at) else { return };
+        // A dialog came up in this pass, by itself (a password asked again, a reminder): the next
+        // key is for it.
+        if dialog_drawn(ctx) {
+            w.close();
+            ctx.request_repaint();
+            return;
+        }
         w.rows.clear();
         w.give_codes(at);
         let ids: Vec<Id> = w.on_screen().map(|(i, _)| i.id).collect();
