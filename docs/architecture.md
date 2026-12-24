@@ -150,8 +150,10 @@ People of other organisations (`model/src/pim/teams/outside.rs`) are known by an
 conversation has them, or by a whole address typed; what is supposed of Graph with them, and isn't written by
 Microsoft, is in `outside/assumed.rs` alone. The worker says of each row who is in it (`ChatRow::people`, nobody when
 Graph's list isn't whole) and whether someone outside began it and isn't accepted (`sync/strangers.rs`): the engine
-then lets nothing go to them nor open (`session/pim/chats/teams/outside.rs`). A file is shared with each person outside
-in a request of their own (`outbox/parts/share.rs`). What an AI agent's command would do is said from the same rows
+then lets nothing go to them nor open (`session/pim/chats/teams/outside.rs`), and the worker refuses it too. An address
+typed is never looked for among the members, whose addresses are their own word: Graph says whose it is. A creation whose
+answer was lost is remembered for the run, so that a group isn't made twice (`people/lost.rs`). A file is shared with
+each person outside in a request of their own, once the organisation's people have them all (`outbox/parts/share.rs`). What an AI agent's command would do is said from the same rows
 (`session/pim/chats/teams/asked.rs`).
 
 New messages are announced from the worker's word for each (`News`: who sent it as the chat's

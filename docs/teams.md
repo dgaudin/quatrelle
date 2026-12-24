@@ -342,14 +342,21 @@ switch Teams off while it is open, Quatrelle returns to Mail.
   Reactions are chips under their
   message (see Reacting, mentioning, editing and deleting). A message shows 500 paragraphs at
   most, then "…" (open it in Teams to read the rest).
-- **Someone outside who writes for the first time.** Until you accept them or write to them, a band
-  takes the place of the box: their address as Teams gives it, and what doesn't add up (the name of
-  someone you know at another address, an address that looks like one you know, an organization
-  without a domain of its own). Their messages can be read, but their links are plain words and their
-  files and pictures from elsewhere have no button. **Accept** turns all of it on; **Ignore** hides the
-  conversation; **Block or report in Teams** opens Teams, where both are done. Reading, accepting
-  or ignoring isn't told to them: the conversation is marked read in Teams only once accepted. This
-  band is Quatrelle's own: Graph doesn't tell of the one Teams may show.
+- **Someone outside who writes for the first time**, to you alone or in a group. Until you accept them,
+  or have written to them in Teams itself, a band takes the place of the box: their address as Teams
+  gives it, or that it gives none, and what doesn't add up (the name of someone you know at another
+  address, an address that looks like one you know, one at your own organization's domain, an
+  organization without a domain of its own). In a group, the first five people outside are named and the
+  others counted. **Accept** waits until Teams has said who is there. Their messages can be read, but
+  their links are plain words and their files and pictures from elsewhere have no button. **Accept**
+  turns all of it on; **Ignore** hides the conversation; **Block or report in Teams** opens Teams, where
+  both are done. Reading, accepting or ignoring isn't told to them: the conversation is marked read in
+  Teams only once accepted. Leaving their group is told by Teams to everyone in it; you can leave it all
+  the same. This band is Quatrelle's own: Graph doesn't tell of the one Teams may show.
+- **A meeting's conversation has no such band**, as in Teams: one comes in it by the meeting, and anyone who
+  has your address can invite you to one. There, the links and the files of someone outside work at once, and
+  what they write is announced as anyone's. **External** stays on each of their messages: look for it before
+  you click.
 - **Someone outside you wrote to first** may have to accept in Teams before they can answer: it is
   said under the conversation's name until they do.
 - **Join** in the header of a meeting's conversation opens the meeting.
@@ -602,9 +609,10 @@ among the conversation's members), "(App)" an
 application. Its text is the message's first line ("New message" when it has none), as plain
 text: what looks like markup in a message is shown as written.
 
-Someone outside who writes for the first time is announced once, as "Someone outside your
-organization wants to chat", with their name and address, never what they wrote, and without Reply
-nor Mark as read.
+Someone outside who writes for the first time, to you alone or in a group, is announced once, as "Someone
+outside your organization wants to chat", with their name and address, never what they wrote, and without
+Reply nor Mark as read. In a meeting's conversation, what they write is announced as any message,
+"(External)" after their name.
 
 - **For which messages**: all of them; the direct messages and the mentions; or none, but in the
   conversations given a level of their own. That level (the conversation's menu, or the bell in its
@@ -843,7 +851,12 @@ administrator than section 1's permissions; both organizations have to let you t
 (`ana@client.example`) and pick the line it gives, or type the name of someone you already have a
 conversation with. Nothing tells beforehand whether an address uses Teams, and nothing is asked of
 anyone while you type: Teams has no way to check that doesn't write to the person. They hear of you when
-you press Enter on the first message, once.
+you press Enter on the first message, once. An address typed is always the first line given, "In their own
+Teams", even when someone you already talk with shows that address: Teams alone says whose it is, and opens
+the conversation you have with them if it is theirs.
+
+If the person at that address wrote to you first and you haven't accepted them, nothing is sent: their
+conversation opens with its band, and your text and files wait in its box, there once you accept.
 
 - **External** is someone in their own Teams, with their address after their name; an address typed
   alone says "In their own Teams". **Guest** is an account your directory has for them, another
@@ -866,19 +879,28 @@ your name and address; then come your messages, as any other. Reading what they 
 once you have accepted them, and not before.
 
 **Documents.** A file sent goes to your OneDrive and is shared, to read only, with each person of the
-conversation, signed in under their own address: never by a link anyone could use.
+conversation, signed in under their own address: never by a link anyone could use. Your colleagues are given
+all the files first, the people outside last: when one can't be shared inside, nothing has gone outside.
 
 - Under the files, the box says "Shared with ana@client.example, outside your organization" before you
-  send. OneDrive may add them to your organization's directory as a guest: that is how Microsoft
-  shares with someone outside.
+  send; "Shared with people outside your organization" while Teams hasn't said who they are. OneDrive may
+  add them to your organization's directory as a guest: that is how Microsoft shares with someone
+  outside.
+- **"Someone outside your organization joined since"**: between Enter and the share, someone outside came
+  into the conversation whom the box hadn't named. Nobody is given the file, and all those outside it
+  would go to are named: **Retry** shares it with them.
+- **What was shared stays shared.** When someone outside is refused the first file, the others outside may have
+  been given it already, though the message isn't sent and whether you then delete it or not: they can read
+  that file if they are given its address. Take it back on OneDrive, where it says who has it. The files after
+  that one were given to nobody outside.
 - **"OneDrive didn't let you share it with ana@client.example yet"**: OneDrive often refuses, through an
   application, someone it hasn't shared with before. The message isn't sent, everyone it refused is
   named, and two ways are offered. **Share it in OneDrive** opens the file's page in the browser: share it
   there with them once, then **Retry** sends the message, without uploading the file again. **Send it by
   e-mail** opens a mail to them with the words and the files, for you to look over and send.
 - **"Teams doesn't say who is in this conversation: the file can't be shared here"**: a group another
-  organization made may keep the list of its members to itself. A file is never shared with some of
-  them only: send it by e-mail.
+  organization made may keep the list of its members to itself, or have someone in it Teams doesn't name. A
+  file is never shared with some of them only: send it by e-mail.
 - After a restart, Quatrelle no longer knows where the files of such a message are on your computer: the
   mail opens with the addresses and the words, and says which files to attach again.
 - **File › Options › Teams, Send files to people outside my organization** is on at first. Off, a
@@ -889,9 +911,10 @@ conversation, signed in under their own address: never by a link anyone could us
   says "In another organization's OneDrive" and offers **Open in browser** alone, where you may have to
   sign in as the guest they made of you.
 
-**Someone who writes to you first** is behind a band until you accept them or write to them: see The
-Conversations module, above. **Accept** and **Ignore** aren't told to them. **Block or report in Teams**
-opens Teams, the only place where both can be done.
+**Someone who writes to you first**, to you alone or in a group, is behind a band until you accept them: see
+The Conversations module, above. **Accept** and **Ignore** aren't told to them. **Block or report in Teams**
+opens Teams, the only place where both can be done. Someone who writes in a meeting's conversation isn't
+behind one: only **External** tells you.
 
 **A client in a meeting.** An invitation reaches any address, and its link opens in a browser without a
 Teams account. In the **Teams Meeting** menu of an appointment:
@@ -900,18 +923,19 @@ Teams account. In the **Teams Meeting** menu of an appointment:
 |---|---|
 | What my organization decides | Nothing is asked of Teams: your administrator's setting stands. This is how a meeting is made unless you choose. |
 | People outside wait in the lobby | Your organization's people and its guests come in directly. |
-| Signed-in people come in directly | So do people signed in to an organization yours trusts. |
+| People of trusted organizations come in directly | So do people signed in to an organization yours trusts. Anyone else waits, signed in to a personal account too. |
 | Anyone with the link comes in directly | Everyone, without an account too. |
 | Everyone waits for me | You let each one in. |
 
 **Who can present** is what your organization decides, everyone, your organization, or you alone. For a
 meeting there already, the menu shows what Teams says of it, and a choice is sent at once; one Teams
-doesn't take leaves the meeting as it was, and it is said. In a Microsoft 365 mailbox's calendar they are
-chosen once the appointment is saved, with Teams signed in to the same account. File › Options › Calendar
-has the choices the next meetings begin with. "Guests outside your organization may have to wait in
-the lobby" is said when a guest is from outside and nothing lets them in. **Conversation**, in the
-appointment, opens the meeting's conversation when Teams lists it, and **Join** in that conversation opens
-the meeting.
+refuses leaves the meeting as it was, and it is said. When Teams' answer is lost, "Teams didn't say who
+comes in to this meeting" is said, and the menu asks again: what it shows then is what the meeting has.
+In a Microsoft 365 mailbox's calendar they are chosen once the appointment is saved, with Teams signed in
+to the same account. File › Options › Calendar has the choices the next meetings begin with. "Guests
+outside your organization may have to wait in the lobby" is said when a guest is from outside and nothing
+lets them in. **Conversation**, in the appointment, opens the meeting's conversation when Teams lists it,
+and **Join** in that conversation opens the meeting.
 
 **What depends on the two administrators.** Quatrelle asks for no permission beyond section 1's. What an
 organization doesn't allow, it can't do:
@@ -939,12 +963,14 @@ organization doesn't allow, it can't do:
 **To confirm on a real account.** All of this was built and tested against a fake Graph, never with real
 people of two organizations. What Microsoft doesn't write was taken from what others report of it, and
 may prove otherwise: that an address and its domain are enough to begin a conversation; a group begun
-with someone outside; a message taken before they accept; what they see; the members of a group another
-organization made; the presence of someone outside; OneDrive refusing them the first time and not after it was
-shared on its page, and what that page offers; a file of theirs through Graph; the lobby and the
-presenters changed on a real meeting, one Exchange Online made included; Teams' page to begin a
-conversation, and a call, with an address outside. `quatrelle-cli teams check --outside` (section 11) tells
-most of it on your own account, with someone who knows.
+with someone outside; a message taken before they accept; what they see; whether the address Teams shows
+of someone outside is one their organization has proven to be its own (until then it is taken for their
+word); the members of a group another organization made, whether Teams refuses them or gives you alone;
+the presence of someone outside; OneDrive refusing them the first time and not after it was shared on its
+page, and what that page offers; a file of theirs through Graph; the lobby and the presenters changed on
+a real meeting, one Exchange Online made included; Teams' page to begin a conversation, and a call, with
+an address outside. `quatrelle-cli teams check --outside` (section 11) tells most of it on your own
+account, with someone who knows.
 
 ### Not yet
 
@@ -1054,11 +1080,11 @@ is: yes, no, HTTP statuses with Graph's codes, and counts. Add `> result.txt` to
 |---|---|
 | `outside file, its description` / `its content` | Whether Graph gives you their file's description, and its bytes (counted, none kept), by its link. `on your own OneDrive: yes`: not a file of theirs, the two lines prove nothing. |
 | `outside chat: yes (kind …, made in another organisation …, onlineMeetingInfo …, its joinWebUrl …)` | Whether the chat is read, is really another organisation's, and says its meeting. |
-| `outside chat, members by /members` / `by $expand` | The two ways to read its members, and how many come with an id, an address, an organisation. |
+| `outside chat, members by /members` / `by $expand` | The two ways to read its members, and how many come with an id, an address, an organisation. `yes (1: …; you among them yes)`: Graph gives you alone, which Quatrelle takes for a refusal. |
 | `directory, this address before` / `after` | Whether your directory has the address, before the share and after it. It can be late: `no` after isn't a proof. |
 | `conversation, by address and domain` | Whether the address and its domain are enough. `HTTP 403`: one of the two organisations refuses the other, or the person has no Teams. After a `HTTP 400`, it is asked once more with the address written another way. |
 | `conversation, already there before` | `yes`: you two already had one, so nothing is learnt about a first contact. |
-| `conversation, members read back`, `their address is the one typed`, `they are of another organisation` | What Graph then says of the person. |
+| `conversation, members read back`, `their address is the one typed`, `they are of another organisation` | What Graph then says of the person. `no (at the same domain: …)`: the address it shows isn't the one typed. Tried with the sign-in address of a test account whose organisation gave it a mail address elsewhere, `no (at the same domain: no)` says that what Graph shows isn't proven by anyone. |
 | `conversation, by id and organisation: yes (the same one: yes)` | Asked for again by the ids Graph gave: the same conversation comes back. |
 | `presence, theirs alone: yes (known: …)`, `presence, with yours: yes (N of 2)`, `photo` | Whether their presence and photo are given, and whether asking for theirs spoils the answer about yours. |
 | `file, shared by /invite`, `file, a link for them by createLink` | The two ways to give them the file. |
