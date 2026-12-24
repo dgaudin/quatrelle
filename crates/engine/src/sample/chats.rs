@@ -162,6 +162,8 @@ impl Session {
         if !teams::Teams::is_ours(settings) {
             if settings.signed_in {
                 chats.teams = None;
+                // Nothing of it stays among the real chats.
+                self.teams = crate::TeamsState::default();
                 return;
             }
             chats.teams_before = settings.clone();

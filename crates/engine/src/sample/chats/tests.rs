@@ -413,8 +413,10 @@ fn nothing_of_it_is_saved() {
     s.take_jobs();
     assert!(s.sample_teams() && s.teams.status == Status::UpToDate && s.talk_available());
     s.prefs.teams = TeamsSettings { on: true, signed_in: true, object_id: "someone".into(), ..TeamsSettings::default() };
+    assert!(!s.teams.rows.is_empty());
     s.teams_start();
     assert!(!s.sample_teams());
+    assert!(s.teams.rows.is_empty() && s.teams.open.is_none(), "the studio's chats aren't among the real ones");
     assert!(s.take_jobs().iter().any(|j| matches!(j, Job::Teams { job: quatrelle_model::pim::teams::Job::Start { .. } })), "Microsoft's");
 }
 
