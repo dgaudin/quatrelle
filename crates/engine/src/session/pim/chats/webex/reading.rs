@@ -7,8 +7,8 @@
 //! many. What moves it from here:
 //!
 //! * The open space, on screen (the Webex module, in a window with the focus) and its last messages
-//!   there, is read up to the last of them, once for each last message. A window that stops short of the
-//!   newest (gone far back), or that waits for them still, marks nothing.
+//!   there (scrolled to its end), is read up to the last of them, once for each last message. A window
+//!   that stops short of the newest (gone far back), or that waits for them still, marks nothing.
 //! * The user's own word ([`Session::webex_mark`]), shown at once. Marked unread, the open space stays so
 //!   on screen, whatever comes, until it is opened again.
 
@@ -30,7 +30,8 @@ pub(super) struct Reading {
     pub(super) asked_before: Option<i64>,
     /// The last message it was marked read up to from here.
     marked: Option<String>,
-    /// The space on screen when that was last noted: its news waiting are forgotten once, as it comes.
+    /// The space whose last messages were on screen when that was last noted: its news waiting are forgotten
+    /// once, as it comes.
     pub(super) looked: Option<String>,
     /// The worker was last told that the open space is looked at.
     told_looked: bool,
@@ -133,6 +134,12 @@ impl Session {
         self.module == Module::Webex && !self.webex_chats.background && self.webex_chats.open.as_deref() == Some(chat)
     }
 
+    /// Whether `chat`'s last messages are looked at: it is on screen, and neither scrolled up nor gone far
+    /// back. They are then read, not announced.
+    pub(super) fn webex_seen(&self, chat: &str) -> bool {
+        self.webex_on_screen(chat) && self.webex_chats.end.of(chat) && !self.webex_chats.newer_left_out
+    }
+
     /// Whether the window has the focus, as it says each frame. The open space come on screen is read;
     /// the worker, which asks for its messages more often while it is looked at, is told when that
     /// changes, whether the window lost the focus or shows another module.
@@ -147,9 +154,10 @@ impl Session {
         self.webex_came_on_screen();
     }
 
-    /// The space on screen noted: its news waiting aren't announced once it comes there, and it is read.
+    /// The space whose last messages are on screen noted: its news waiting aren't announced once they come
+    /// there, and it is read.
     pub(super) fn webex_came_on_screen(&mut self) {
-        let on = self.webex_chats.open.as_deref().filter(|o| self.webex_on_screen(o));
+        let on = self.webex_chats.open.as_deref().filter(|o| self.webex_seen(o));
         if on != self.webex_chats.reading.looked.as_deref() {
             let on = on.map(str::to_string);
             if let Some(chat) = &on {
@@ -160,13 +168,12 @@ impl Session {
         self.webex_mark_window_read();
     }
 
-    /// The open space marked read up to its window's last message, when it is on screen with messages
-    /// unread. Its row stays as it is until the worker says it's read.
+    /// The open space marked read up to its window's last message, when that is on screen and there are
+    /// messages unread. Its row stays as it is until the worker says it's read.
     fn webex_mark_window_read(&mut self) {
         let c = &self.webex_chats;
-        let Some(chat) = c.open.as_deref().filter(|o| self.webex_on_screen(o)) else { return };
-        let partly = !c.reading.fresh || c.newer_left_out;
-        if partly || c.unread_kept.as_deref() == Some(chat) || !c.row(chat).is_some_and(|r| r.unread > 0) {
+        let Some(chat) = c.open.as_deref().filter(|o| self.webex_seen(o)) else { return };
+        if !c.reading.fresh || c.unread_kept.as_deref() == Some(chat) || !c.row(chat).is_some_and(|r| r.unread > 0) {
             return;
         }
         let Some(last) = c.window.back().map(|m| m.id.as_str()).filter(|last| c.reading.marked.as_deref() != Some(last)) else { return };

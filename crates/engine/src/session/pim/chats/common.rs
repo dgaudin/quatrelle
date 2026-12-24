@@ -70,7 +70,36 @@ pub fn chat_change_in<'a>(outgoing: &'a [Outgoing], message: &str) -> Option<&'a
     last(|k| matches!(k, OutKind::Delete { .. })).or_else(|| last(|k| matches!(k, OutKind::Edit { .. })))
 }
 
+/// Whether the last messages of the open conversation are on screen, as the window that draws them says:
+/// what is out of sight isn't read, and is announced. Without a window that says so, the conversation open
+/// is taken as shown to its end.
+#[derive(Debug, Default)]
+pub(super) struct EndShown(Option<Option<String>>);
+
+impl EndShown {
+    /// Whether they are, for `chat`: one just opened isn't until the window's next word.
+    pub(super) fn of(&self, chat: &str) -> bool {
+        self.0.as_ref().is_none_or(|said| said.as_deref() == Some(chat))
+    }
+
+    fn say(&mut self, chat: Option<&str>) {
+        if self.0.as_ref().map(Option::as_deref) != Some(chat) {
+            self.0 = Some(chat.map(str::to_string));
+        }
+    }
+}
+
 impl Session {
+    /// The window draws the last messages of conversation `chat` of `service` (none: of no conversation, the
+    /// open one being scrolled up), as it says each frame, before whether it has the focus.
+    pub fn chat_end_shown(&mut self, service: ChatService, chat: Option<&str>) {
+        match service {
+            ChatService::Talk => self.talk_chats.end.say(chat),
+            ChatService::Teams => self.teams.end.say(chat),
+            ChatService::Webex => self.webex_chats.end.say(chat),
+        }
+    }
+
     /// The row of conversation `id` of `service`, listed or not; none for one it doesn't have.
     pub fn chat_row(&self, service: ChatService, id: &str) -> Option<&ChatRow> {
         match service {

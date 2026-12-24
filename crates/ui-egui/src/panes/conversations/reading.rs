@@ -30,6 +30,9 @@ pub struct Reading {
     pub older_asked: Option<i64>,
     /// The chat's scroll at the last frame: (chat, its first message, how tall, where scrolled).
     pub chat_view: Option<(String, String, f32, f32)>,
+    /// The chat whose last message was under the view at the last frame. The engine leaves it unread, and
+    /// announces what comes in it. One just opened, or whose messages can't be had, isn't.
+    pub scrolled_up: Option<String>,
     /// Where the chat is to be scrolled to (older messages came in above).
     pub chat_scroll_to: Option<f32>,
     /// The opening at a message (a search's hit, numbered by the engine) the chat was scrolled to,
@@ -84,6 +87,7 @@ impl Reading {
         self.hosted_asked.clear();
         self.older_asked = None;
         self.chat_view = None;
+        self.scrolled_up = None;
         self.chat_scroll_to = None;
         self.went_to = None;
         self.heights = chat::Heights::default();

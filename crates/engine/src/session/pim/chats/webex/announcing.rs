@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! What is announced of the new messages the worker reports ([`webex::Event::News`]), by the rules of
-//! Teams' and Talk's: nothing of the space looked at (it is read instead), nor of a space muted or whose
+//! Teams' and Talk's: nothing of the space looked at (it is read instead; scrolled up, its
+//! last messages are out of sight, and announced), nor of a space muted or whose
 //! level is "Nothing"; a mention only for "Mentions only"; everything for "All messages"; else as the
 //! service's card in File › Options › Notifications says. Nothing while Do not disturb holds, now or
 //! later. Each message once. A mention of everyone is one of the user: the worker says it so
@@ -21,7 +22,7 @@ impl Session {
         self.webex_came_on_screen();
         self.webex_chats.announcer.release(now, self.webex_chats.reading.looked.as_deref());
         for n in news.into_iter().take(EVENT_ITEMS) {
-            if !webex_id_ok(&n.chat) || !webex_id_ok(&n.message) || n.hidden || self.webex_on_screen(&n.chat) {
+            if !webex_id_ok(&n.chat) || !webex_id_ok(&n.message) || n.hidden || self.webex_seen(&n.chat) {
                 continue;
             }
             let (level, muted) = self.webex_chats.keeping.notify(&n.chat, now);
@@ -53,7 +54,7 @@ impl Session {
             return Vec::new();
         }
         // The space on screen now, even if the window hasn't said so yet this frame.
-        let looked_at = self.webex_chats.open.clone().filter(|o| self.webex_on_screen(o));
+        let looked_at = self.webex_chats.open.clone().filter(|o| self.webex_seen(o));
         self.webex_chats.announcer.release(self.clock.now, looked_at.as_deref());
         self.webex_chats.announcer.queue.drain(..).collect()
     }

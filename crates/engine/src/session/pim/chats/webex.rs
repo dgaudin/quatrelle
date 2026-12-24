@@ -88,6 +88,8 @@ pub struct WebexChats {
     running: Option<(String, WebexMe)>,
     /// The window is in the background, as it last said.
     background: bool,
+    /// Whether the open space's last messages are on screen, as it last said.
+    pub(super) end: super::common::EndShown,
     announcer: Announcer,
     // What each part keeps for itself.
     reading: reading::Reading,

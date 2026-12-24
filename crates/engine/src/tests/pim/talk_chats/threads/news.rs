@@ -326,3 +326,20 @@ fn the_notification_settings_hold_for_threads() {
     assert_eq!(both(&mut s, 15), []);
     done(s);
 }
+
+/// Scrolled up in the conversation, its last messages aren't on screen: what comes is announced and isn't
+/// read, until the window says that its end is there.
+#[test]
+fn the_conversation_scrolled_up_isnt_read() {
+    let mut s = looked_at("talk-news-scrolled");
+    s.run("notify.source", &json!({"source": "talk", "of": "all"})).unwrap();
+    s.chat_end_shown(crate::ChatService::Talk, None);
+    s.talk_focus(true);
+    news(&mut s, "r1", message("r1", 12, user("bob", "Bob")));
+    s.talk_focus(true);
+    assert_eq!((read_jobs(&mut s), told(&mut s).len()), (vec![], 1));
+    s.chat_end_shown(crate::ChatService::Talk, Some(&r1()));
+    s.talk_focus(true);
+    assert_eq!(read_jobs(&mut s), [(None, 12)]);
+    done(s);
+}

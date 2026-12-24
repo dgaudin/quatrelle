@@ -64,7 +64,7 @@ pub(crate) use chat::{shared_cards, shared_name, shared_note, shared_thumbnail, 
 #[cfg(test)]
 pub(crate) use events::title_of;
 pub(crate) use events::{TEAMS_EVENTS_A_FRAME, TeamsQueue, announce};
-pub(crate) use events::{body_of, buttons, looked_at, repaint_in, without_words};
+pub(crate) use events::{body_of, buttons, looked_at, repaint_in, say_end_shown, without_words};
 pub(crate) use list::{list, list_not_drawn, name_of as name_of_row, picture_of, presence_color, rows_pane, tag};
 pub(crate) use new_chat::{NEW, NEW_TALK, NEW_WEBEX};
 pub(crate) use new_chat::{NewChat, NewTalk, NewWebex, open_talk as open_new_talk, open_webex as open_new_webex};

@@ -7,7 +7,7 @@
 use quatrelle_model::pim::teams::{NEWS_CHARS, News, Op};
 
 use super::*;
-use crate::TeamsAnnouncement;
+use crate::{ChatService, TeamsAnnouncement};
 
 /// The clock at the start of each test, in seconds.
 const T: i64 = 1_763_200_000;
@@ -517,4 +517,30 @@ fn none_leaves_the_chats_with_a_level_of_their_own() {
     assert_eq!(chats_of(&taken_at(&mut s, T)), [chat(2)]);
     s.run("teams.settings", &json!({"notifyOnlyDirect": true})).unwrap();
     assert_eq!(s.prefs.chat_notify(crate::ChatService::Teams).of, quatrelle_model::pim::teams::NotifyOf::Direct);
+}
+
+/// Scrolled up in the open chat, its last messages aren't on screen: what comes is announced and isn't
+/// marked read, until the window says that the chat's end is there; a chat opened isn't until it is drawn.
+#[test]
+fn the_open_chat_scrolled_up_isnt_read() {
+    let mut s = at_t(2);
+    looking_at(&mut s, CHAT);
+    s.teams_focus(true);
+    s.chat_end_shown(ChatService::Teams, None);
+    arrive(&mut s, vec![news(CHAT, "m1")]);
+    assert_eq!((chats_of(&s.take_teams_announcements()), teams_jobs(&mut s)), (vec![CHAT], vec![]));
+    let unread = |i: usize| ChatRow { unread: 1, ..row(i, 20) };
+    s.apply(teams_event(teams::Event::Chats { rows: vec![unread(1), unread(2)] }));
+    s.teams_focus(true);
+    assert!(teams_jobs(&mut s).is_empty());
+    s.chat_end_shown(ChatService::Teams, Some(CHAT));
+    s.teams_focus(true);
+    assert_eq!(teams_jobs(&mut s), [mark_read(CHAT)]);
+    s.teams_focus(true);
+    assert!(teams_jobs(&mut s).is_empty(), "once");
+    open(&mut s, &chat(2));
+    assert!(!teams_jobs(&mut s).contains(&mark_read(&chat(2))));
+    s.chat_end_shown(ChatService::Teams, Some(&chat(2)));
+    s.teams_focus(true);
+    assert_eq!(teams_jobs(&mut s), [mark_read(&chat(2))]);
 }

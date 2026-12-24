@@ -103,10 +103,10 @@ impl TalkChats {
 }
 
 impl Session {
-    /// Whether the messages of conversation `room` (a row id) are on screen, looked at: a thread drawn
-    /// in their place hides them.
+    /// Whether the last messages of conversation `room` (a row id) are on screen, looked at: a thread
+    /// drawn in their place hides them, and scrolled up, they are out of sight.
     pub(in crate::session::pim::chats::talk) fn talk_seen(&self, room: &str) -> bool {
-        self.talk_on_screen(room) && !self.talk_chats.thread.as_ref().is_some_and(|t| t.alone)
+        self.talk_on_screen(room) && self.talk_chats.end.of(room) && !self.talk_chats.thread.as_ref().is_some_and(|t| t.alone)
     }
 
     /// Whether what comes in conversation `room`, in the thread `within` when it is in one, needs no

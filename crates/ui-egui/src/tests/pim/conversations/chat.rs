@@ -15,6 +15,7 @@ use crate::Action;
 mod menus;
 mod notices;
 mod people_row;
+mod scrolled;
 mod smooth;
 mod talk;
 mod threads;

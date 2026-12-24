@@ -25,6 +25,7 @@ use quatrelle_engine::model::Event;
 use quatrelle_engine::model::pim::teams;
 use quatrelle_engine::{ChatService, Session, TeamsAnnouncement};
 
+use super::ConversationsUi;
 use super::pictures::TeamsPictures;
 use crate::{ChatButtons, ChatSpot, Services, i18n, widgets};
 
@@ -257,6 +258,13 @@ impl TeamsQueue {
     pub(crate) fn holds(&self, f: impl Fn(&teams::Event) -> bool) -> bool {
         self.pending.iter().filter_map(teams_event).any(f)
     }
+}
+
+/// Tells the engine whether the last messages of `service`'s open conversation are on screen: they aren't
+/// while it is scrolled up.
+pub(crate) fn say_end_shown(s: &mut Session, c: &ConversationsUi, service: ChatService) {
+    let shown = s.chat_open(service).filter(|o| c.reading.scrolled_up.as_deref() != Some(o)).map(str::to_string);
+    s.chat_end_shown(service, shown.as_deref());
 }
 
 /// Teams' new messages the engine announces, as desktop notifications. Called every wake, the

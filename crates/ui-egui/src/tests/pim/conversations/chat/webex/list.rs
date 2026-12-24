@@ -78,7 +78,7 @@ fn click(ctx: &egui::Context, a: &mut MailApp, text: &str) {
 }
 
 /// What the worker reports, as if it had just said it.
-pub(super) fn says(a: &mut MailApp, jobs: &Shared<Job>, event: webex::Event) {
+pub(in super::super) fn says(a: &mut MailApp, jobs: &Shared<Job>, event: webex::Event) {
     a.flush_jobs();
     let run = jobs.borrow().iter().rev().find_map(|j| match j {
         Job::WebexChat { job: webex::Job::Start { run, .. } } => Some(*run),

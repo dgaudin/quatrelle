@@ -169,6 +169,8 @@ pub struct TeamsState {
     /// last said ([`Session::teams_focus`], each frame; until then, as a window opens, it has the
     /// focus): the open chat isn't looked at.
     background: bool,
+    /// Whether the open chat's last messages are on screen, as it last said.
+    pub(super) end: super::common::EndShown,
     /// The chat on screen when it was last noted ([`Session::teams_focus`], each frame, and when a
     /// chat is opened or news come): one coming on screen is marked read and its news waiting
     /// aren't announced, once for its coming.
@@ -465,7 +467,8 @@ impl Session {
     pub(crate) fn teams_show_at(&mut self, chat: Option<String>, at: Option<String>) {
         // Opened again: a chat kept unread is marked read as any other.
         self.teams.unread_kept = None;
-        let unread = chat.as_deref().is_some_and(|c| self.teams.to_mark_read(c));
+        // Unless the window says when its last messages are shown: it is marked then.
+        let unread = chat.as_deref().is_some_and(|c| self.teams.to_mark_read(c) && self.teams.end.of(c));
         // Its pinned messages are asked for as it opens (not shown again at its newest), in a chat
         // the user is still in and can read.
         let pins = chat.clone().filter(|c| self.teams.open.as_deref() != Some(c) && self.teams.row(c).is_some_and(|r| !r.left && !r.unreadable));

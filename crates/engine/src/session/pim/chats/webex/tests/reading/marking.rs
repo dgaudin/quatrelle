@@ -108,3 +108,28 @@ fn the_users_word_marks() {
     assert_eq!(asked(&mut s), []);
     done(s);
 }
+
+/// Scrolled up, its last messages aren't on screen: what comes isn't read, and is announced as any other's,
+/// until the bottom is there again. What the window said of another space doesn't hold for this one.
+#[test]
+fn scrolled_up_it_isnt_read() {
+    let mut s = listed("webex-mark-scrolled");
+    s.webex_show(Some(ROOF.into()));
+    says(&mut s, messages(ROOF, 1..4, true, false));
+    s.webex_focus(true);
+    asked(&mut s);
+    s.chat_end_shown(crate::ChatService::Webex, None);
+    says(&mut s, messages(ROOF, 4..5, true, true));
+    says(&mut s, unread(ROOF, 1));
+    s.webex_focus(true);
+    assert_eq!(asked(&mut s), [], "neither read, nor said to be out of sight");
+    says(&mut s, Said::News { news: vec![announcing::news(ROOF, "TQ00004")] });
+    assert_eq!(s.take_webex_announcements().len(), 1);
+    s.chat_end_shown(crate::ChatService::Webex, Some(GARDEN));
+    s.webex_focus(true);
+    assert_eq!(asked(&mut s), []);
+    s.chat_end_shown(crate::ChatService::Webex, Some(ROOF));
+    s.webex_focus(true);
+    assert_eq!(asked(&mut s), [up_to(ROOF, 4)]);
+    done(s);
+}

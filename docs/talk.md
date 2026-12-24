@@ -587,7 +587,8 @@ after a day, as Talk may not say that it changed.
 
 Reading never moves the read marker. A conversation is marked read, up to its last message, the
 replies of its threads included, only while it is open and its window is looked at (the module on
-screen, the window in front); in the background, or while a thread has its place, nothing is marked,
+screen, the window in front) and its last messages are on screen; in the background, scrolled up, or
+while a thread has its place, nothing is marked,
 and a conversation left unread keeps its count. A message the
 user sends is theirs, not news.
 
@@ -629,7 +630,7 @@ early. A difference of more than a day isn't believed.
 
 ### Notifications
 
-A new message in a conversation that isn't on screen is announced as a desktop notification, by
+A new message in a conversation that isn't on screen, or that is scrolled up, is announced as a desktop notification, by
 the same rules as Teams'. File › Options › Notifications has Talk's own settings: whether its
 messages are announced, which ones (all, direct messages and mentions, or none), the sound, whether
 what is written shows or only who wrote and where, and whether a call rings with a sound. Until one

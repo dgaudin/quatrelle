@@ -14,7 +14,7 @@ use super::{para, said, words};
 use crate::Action;
 
 mod chat;
-mod list;
+pub(super) mod list;
 mod new;
 mod options;
 mod unsent;

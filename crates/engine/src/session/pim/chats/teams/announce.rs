@@ -36,10 +36,16 @@ impl Session {
         self.module == Module::Conversations && !self.teams.background && self.teams.open.as_deref() == Some(chat)
     }
 
+    /// Whether `chat`'s last messages are looked at: it is on screen, and not scrolled up. They are then
+    /// read, not announced.
+    fn teams_seen(&self, chat: &str) -> bool {
+        self.teams_on_screen(chat) && self.teams.end.of(chat)
+    }
+
     /// Whether the window has the focus, as it says each frame. The open chat come on screen since
     /// the last frame, whichever way (the window focused again, from another application or the
-    /// tray, or Conversations shown again): marked read when it has messages unread, as the user
-    /// now sees them (its row stays as it is until the worker says it's read), and its news
+    /// tray, Conversations shown again, or scrolled to its end): marked read when it has messages
+    /// unread, as the user now sees them (its row stays as it is until the worker says it's read), and its news
     /// waiting not announced.
     pub fn teams_focus(&mut self, focused: bool) {
         self.teams.background = !focused;
@@ -52,7 +58,7 @@ impl Session {
     /// The chat on screen noted: one come on screen since it was last noted has its news waiting
     /// forgotten, and is returned (for its caller to mark it read, once for its coming).
     pub(super) fn teams_came_on_screen(&mut self) -> Option<String> {
-        let on = self.teams.open.as_deref().filter(|c| self.teams_on_screen(c));
+        let on = self.teams.open.as_deref().filter(|c| self.teams_seen(c));
         if on == self.teams.looked.as_deref() {
             return None;
         }
@@ -82,7 +88,7 @@ impl Session {
             if n.chat.is_empty() || n.chat.len() > MAX_ID || n.message.len() > MAX_ID {
                 continue;
             }
-            if self.teams_on_screen(&n.chat) {
+            if self.teams_seen(&n.chat) {
                 looked_at = Some(n.chat);
                 continue;
             }
@@ -117,7 +123,7 @@ impl Session {
         }
         // The chat on screen now, even if the window hasn't said so yet this frame: what waited
         // there isn't announced.
-        let shown = self.teams.open.as_deref().is_some_and(|c| self.teams_on_screen(c));
+        let shown = self.teams.open.as_deref().is_some_and(|c| self.teams_seen(c));
         let looked_at = self.teams.open.as_deref().filter(|_| shown);
         self.teams.announcer.release(self.clock.now, looked_at);
         self.teams.announcer.queue.drain(..).collect()

@@ -84,6 +84,10 @@ impl MailApp {
         // File page or a new conversation (closed or set aside first) is drawn in its place.
         conversations::new_chat_each_frame(&mut self.session, &mut self.ui.conversations);
         conversations::prepared_each_frame(&mut self.session, &mut self.ui.conversations);
+        // Nor at its last messages while it is scrolled up.
+        for service in quatrelle_engine::ChatService::ALL {
+            conversations::say_end_shown(&mut self.session, &self.ui.conversations, service);
+        }
         let away = self.ui.put_away || self.ui.backstage.is_some() || ctx.input(|i| i.viewport().minimized == Some(true));
         conversations::announce(&mut self.session, &mut *self.services, ctx, away || self.ui.conversations.new_chat.is_some());
         crate::panes::talk::threads::each_wake(&mut self.session, &mut self.ui.conversations);

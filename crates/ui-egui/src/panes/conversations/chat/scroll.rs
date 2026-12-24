@@ -20,6 +20,8 @@ use crate::{Action, widgets};
 
 /// How near the top (in points) the chat is scrolled for the page before to be asked for.
 const TOP: f32 = 40.0;
+/// How near the bottom (in points) the last message counts as on screen: less than the shortest is tall.
+const END: f32 = 24.0;
 /// How long the message a search found stays tinted once it's scrolled to, in seconds.
 const FOUND_TINT: f64 = 2.0;
 
@@ -146,6 +148,12 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
     {
         c.reading.older_asked = Some(first.created);
         acts.extend(p.view.ask_older(chat));
+    }
+    // What is under the view isn't read: the engine is told so at the next wake.
+    let below = scroll.is_some() || p.view.newer_left_out || height - view - offset > END;
+    if below != (c.reading.scrolled_up.as_deref() == Some(chat)) {
+        c.reading.scrolled_up = below.then(|| chat.to_string());
+        ui.ctx().request_repaint();
     }
     c.reading.chat_view = front.map(|f| (chat.to_string(), f, height, offset));
     // Messages out of view still guessed at: a next frame measures more of them.

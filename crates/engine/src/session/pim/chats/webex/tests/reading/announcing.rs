@@ -7,7 +7,7 @@ use quatrelle_model::pim::teams::{MAX_ID, SetReminder};
 use super::*;
 
 /// A new message in `chat`, a group.
-fn news(chat: &str, message: &str) -> News {
+pub(super) fn news(chat: &str, message: &str) -> News {
     News {
         chat: chat.into(),
         message: message.into(),

@@ -166,6 +166,8 @@ pub struct TalkChats {
     scrolled_back: bool,
     /// The window is in the background, as it last said.
     background: bool,
+    /// Whether the open room's last messages are on screen, as it last said.
+    pub(super) end: super::common::EndShown,
     /// The room on screen when it was last noted: one coming on screen is marked read once.
     looked: Option<String>,
     /// The message the open room was last marked read up to (row id, message id).

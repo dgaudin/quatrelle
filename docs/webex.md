@@ -291,6 +291,8 @@ open them. Nothing of it is unread or announced.
 - **Notifications** have their card in File › Options › Notifications, and each conversation its bell. A
   message found more than ten minutes after it was written (the computer slept) is counted, not
   announced.
+- **A conversation is read** once its last messages are on screen, in the window in front. Scrolled up in
+  it, what comes below stays unread and is announced.
 - **Without the network**, the copy is there to be read, and what you write waits.
 
 ### When a message doesn't go

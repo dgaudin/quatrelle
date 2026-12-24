@@ -572,7 +572,7 @@ A conversation is marked read in Teams when you look at it: when you open it, wh
 comes into it while it's on the screen, and when you come back to it (to the window, to
 Conversations, or from the File page). On the screen means open in Conversations, in Quatrelle's
 window in front: not minimized, not hidden in the notification area, not behind another
-application, and not under the File page. Its row stays in bold until Teams says it's read, about
+application, not under the File page, and not scrolled up: its last messages are there. Its row stays in bold until Teams says it's read, about
 a second. A conversation you're no longer in, or one Graph won't serve, isn't marked.
 
 ### Announcements
@@ -596,7 +596,7 @@ text: what looks like markup in a message is shown as written.
   to the message announced: what came after stays unread, and what was read further meanwhile, on
   another device too, is never unread again (Teams is asked how far just before).
 - The conversation on the screen isn't announced: it's marked read instead (when it can be). It is
-  announced when the window isn't in front.
+  announced when the window isn't in front, or while you're scrolled up in it.
 - Hidden chats aren't announced, nor your own messages, edits, reactions, or what the first copy
   brings.
 - A conversation's next notification waits five seconds; what comes meanwhile goes as one ("3
