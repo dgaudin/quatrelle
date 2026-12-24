@@ -171,7 +171,8 @@ impl FakeTeams {
     }
 
     pub(super) fn chat_json(&self, c: &FakeChat, preview: bool) -> Value {
-        let created = c.messages.iter().map(|m| m.created.as_str()).min_by_key(|t| ms_of(t)).unwrap_or("2026-01-01T00:00:00.000Z");
+        let first = || c.messages.iter().map(|m| m.created.as_str()).min_by_key(|t| ms_of(t));
+        let created = c.made.as_deref().or_else(first).unwrap_or("2026-01-01T00:00:00.000Z");
         let updated = c.updated.as_deref().unwrap_or(created);
         let mut v = json!({
             "id": c.id, "topic": c.topic, "createdDateTime": created, "lastUpdatedDateTime": updated, "chatType": c.kind,
@@ -252,8 +253,10 @@ impl FakeTeams {
                     "roles": [], "displayName": u.display_name, "userId": u.id, "visibleHistoryStartDateTime": "0001-01-01T00:00:00Z",
                 });
             }
+            let bare = self.outside.bare_members && u.id.is_empty();
             json!({
-                "@odata.type": "#microsoft.graph.aadUserConversationMember", "id": membership_id(&chat.id, &u.id),
+                "@odata.type": "#microsoft.graph.aadUserConversationMember",
+                "id": if bare { Value::Null } else { json!(membership_id(&chat.id, &u.id)) },
                 "roles": if self.guests.contains(&u.id) { json!(["guest"]) } else { json!(["owner"]) },
                 "displayName": u.display_name, "userId": u.id, "email": u.mail, "tenantId": self.outside.tenant_of(&u.id).unwrap_or(&self.tenant),
                 "visibleHistoryStartDateTime": "0001-01-01T00:00:00Z",

@@ -83,6 +83,8 @@ pub(crate) struct FakeChat {
     /// When it was last renamed or its members changed (`lastUpdatedDateTime`); `None`: when it
     /// was made. A message doesn't move it.
     pub(crate) updated: Option<String>,
+    /// When it was made (`createdDateTime`); `None`: with its first message.
+    pub(crate) made: Option<String>,
     /// Hidden by the user (`viewpoint.isHidden`).
     pub(crate) hidden: bool,
     /// The ids of its pinned messages, in the order they were pinned.
@@ -102,6 +104,7 @@ impl FakeChat {
             read_time: "2026-01-01T00:00:00.000Z".into(),
             messages: Vec::new(),
             updated: None,
+            made: None,
             hidden: false,
             pinned: Vec::new(),
             link: None,

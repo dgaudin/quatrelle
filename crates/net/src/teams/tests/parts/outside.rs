@@ -331,3 +331,29 @@ fn logs_carry_no_address_nor_page_of_theirs() {
         }
     }
 }
+
+/// Someone Graph names in no way its answers are known to: the file can't be said to go to everyone.
+#[test]
+fn someone_who_cant_be_named_keeps_the_file_here() {
+    for bare in [false, true] {
+        let mut r = clients(|_| {});
+        r.fake(|t| {
+            let nobody = FakeUser { id: String::new(), ..FakeUser::new("", "Nobody Exemple") };
+            t.chat_mut(OFFER).unwrap().members.push(nobody);
+            t.outside.bare_members = bare;
+        });
+        r.send_with(OFFER, "1-1", "Our offer", offer());
+        assert_eq!(why(&unsent(&mut r, OFFER)).0, Unsent::MembersUnknown, "no id at all: {bare}");
+        assert!(shares(&r).is_empty());
+    }
+}
+
+/// `/members` says the user alone of a group made elsewhere: its members come with the chat itself.
+#[test]
+fn a_group_made_elsewhere_that_says_the_user_alone_is_asked_another_way() {
+    let mut r = clients(|_| {});
+    r.fake(|t| t.outside.members_most = Some(1));
+    r.send_with(THEIR_GROUP, "1-1", "Our plan", offer());
+    assert!(until(&mut r, |r| r.ops().is_empty()), "{:?}", r.ops());
+    assert_eq!((shares(&r), r.held(THEIR_GROUP, "Our plan")), (vec![json!([{"email": VERA}])], 1));
+}

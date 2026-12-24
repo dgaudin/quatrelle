@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Tests: the chats another organisation made, and who writes for the first time from outside.
 
-use quatrelle_model::pim::teams::{ChatSetting, Member, ROW_PEOPLE};
+use quatrelle_model::pim::teams::{ChatKind, ChatSetting, Member, ROW_PEOPLE};
 
 use super::*;
 use crate::fake_graph::outside::{DESK, DESK_ID, HOME, OTTO, THEIR_GROUP, ZOE_ID, with_clients};
@@ -406,4 +406,59 @@ fn a_stranger_is_news_once() {
     assert_eq!(r.row(&chat).unread, 4);
     // It is in the copy that they were.
     assert!(r.record(&chat).announced);
+}
+
+/// `/members` says the user alone, of a group another organisation made: that isn't nobody from outside. The chat
+/// itself is asked; it won't say either, whoever wrote is known by that, and the group is a stranger's.
+#[test]
+fn the_user_alone_in_a_chat_made_elsewhere_isnt_nobody_from_outside() {
+    const THEIRS: &str = "19:their-group@thread.v2";
+    for told in [true, false] {
+        let mut t = with_clients();
+        (t.outside.members_most, t.outside.no_expand) = (Some(1), !told);
+        let mut r = run_as(t, HOME, |_| {});
+        let from = r.events().len();
+        r.fake(|t| {
+            t.clock = Some(NOW + 2 * MINUTE);
+            let desk = t.outside.people.iter().find(|o| o.user.id == DESK_ID).cloned().unwrap();
+            let mut c = FakeChat::new(THEIRS, "group", Some("Help"), vec![t.me.clone(), desk.user]);
+            c.tenant = Some(desk.tenant);
+            c.messages.push(FakeMessage::new("1", Some(DESK_ID), &rfc3339(NOW + MINUTE), "<p>Your password expires</p>"));
+            t.chats.push(c);
+        });
+        r.turns(Duration::from_secs(20));
+        let row = r.row(THEIRS);
+        assert!(row.stranger && row.external, "{told}: {row:?}");
+        let known = r.record(THEIRS).chat.members;
+        let addresses: Vec<&str> = known.iter().filter(|m| m.user_id == DESK_ID).map(|m| m.address.as_str()).collect();
+        assert_eq!((known.len(), addresses, row.people.len()), if told { (2, vec![DESK], 1) } else { (1, vec![""], 0) });
+        assert!(matches!(news(&r, from).as_slice(), [n] if n.stranger), "{:?}", news(&r, from));
+        r.w.job(Job::Setting { chat: THEIRS.into(), setting: ChatSetting::Read });
+        r.turns(Duration::from_secs(5));
+        assert_eq!(r.hits("markChatReadForUser"), 0);
+    }
+}
+
+/// Someone in a chat whom nothing names (no id Graph's readers know): the others aren't all of it, whoever made
+/// it. A chat of the organisation's own where the user is alone, a meeting nobody was asked to, has nobody from
+/// outside.
+#[test]
+fn someone_who_cant_be_read_is_someone_all_the_same() {
+    const PLANNED: &str = "19:planned@thread.v2";
+    let mut r = run_as(with_clients(), HOME, |_| {});
+    r.fake(|t| {
+        t.clock = Some(NOW + 2 * MINUTE);
+        let nobody = FakeUser { id: String::new(), ..t.directory[0].clone() };
+        let zoe = t.directory.iter().find(|u| u.id == ZOE_ID).cloned().unwrap();
+        for (id, kind, with) in [(OTHER, "oneOnOne", vec![nobody.clone()]), (GROUP, "group", vec![zoe, nobody]), (PLANNED, "meeting", vec![])] {
+            let made = Some(rfc3339(NOW + MINUTE));
+            t.chats.push(FakeChat { made: made.clone(), updated: made, ..FakeChat::new(id, kind, None, [vec![t.me.clone()], with].concat()) });
+        }
+    });
+    r.turns(Duration::from_secs(40));
+    for (chat, outside) in [(OTHER, true), (GROUP, true), (PLANNED, false)] {
+        assert_eq!(r.row(chat).external, outside, "{chat}: {:?}", r.record(chat).chat.members);
+    }
+    assert!(r.row(OTHER).people.is_empty() && r.row(GROUP).people.is_empty());
+    assert_eq!(r.row(PLANNED).kind, ChatKind::Meeting);
 }

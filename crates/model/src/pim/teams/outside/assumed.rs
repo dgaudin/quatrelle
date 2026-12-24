@@ -64,7 +64,9 @@ pub const NEW_CHAT_LINK: &str = "https://teams.microsoft.com/l/chat/0/0";
 
 /// Whether the members of a conversation another organisation made, which `/members` doesn't give
 /// (Microsoft writes that), come with the conversation itself (`$expand=members`), where nothing says they
-/// don't. The check: `outside chat, members by $expand`. `false`: they are known by their messages alone.
+/// don't. Nor does Microsoft write how `/members` says so: by a refusal, or by a list of the user alone, which is
+/// taken for one. The check: `outside chat, members by /members` (`yes (1: …; you among them yes)` is such a
+/// list), then `outside chat, members by $expand`. `false`: they are known by their messages alone.
 pub const MEMBERS_BY_EXPAND: bool = true;
 
 /// How the presence of people outside is asked for.

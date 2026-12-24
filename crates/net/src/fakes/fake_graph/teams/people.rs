@@ -109,25 +109,16 @@ impl FakeTeams {
         if kind == "oneOnOne"
             && let Some(c) = self.chats.iter().find(|c| same(c))
         {
-            let mut v = self.chat_json(c, false);
-            // A chat where nothing was said yet: made when it was last changed.
-            if let Some(made) = c.updated.as_ref().filter(|_| !outsiders.is_empty() && c.messages.is_empty()) {
-                v["createdDateTime"] = json!(made);
-            }
-            return Reply::json(201, &v);
+            return Reply::json(201, &self.chat_json(c, false));
         }
         let known = |id: &String| outsiders.iter().chain(&self.directory).find(|u| u.id == *id).or_else(|| self.user(id));
         let members: Vec<FakeUser> = ids.iter().map(|id| known(id).cloned().unwrap_or_else(|| FakeUser::new(id, id))).collect();
         let id =
             if kind == "oneOnOne" { format!("19:{}@unq.gbl.spaces", ids.join("_")) } else { format!("19:{:032x}@thread.v2", self.chats.len() + 1) };
         let topic = input.get("topic").and_then(Value::as_str).filter(|t| kind == "group" && !t.is_empty());
-        let mut chat = FakeChat::new(&id, kind, topic, members);
-        let mut made = self.chat_json(&chat, false);
-        if !outsiders.is_empty() {
-            let now = rfc3339(self.now());
-            (made["createdDateTime"], made["lastUpdatedDateTime"]) = (json!(now), json!(now));
-            chat.updated = Some(now);
-        }
+        let now = Some(rfc3339(self.now()));
+        let chat = FakeChat { made: now.clone(), updated: now, ..FakeChat::new(&id, kind, topic, members) };
+        let made = self.chat_json(&chat, false);
         self.chats.push(chat);
         Reply::json(201, &made)
     }

@@ -15,14 +15,14 @@
 //!   (`outbox::gone`).
 
 use super::news::say_news;
-use super::strangers::{add_writers, is_strangers, is_whole, users_word};
+use super::strangers::{add_writers, is_strangers, is_whole, lone, users_word};
 use super::*;
 use crate::Result;
 use crate::teams::graph::{Range, member_of, message_of};
 use crate::teams::store::MAX_UNREAD;
 use crate::teams::worker::with_ids;
 use quatrelle_model::pim::teams::outside::assumed::MEMBERS_BY_EXPAND;
-use quatrelle_model::pim::teams::{ChatMessage, Event, MAX_MEMBERS, MESSAGE_PAGES, MessageKind};
+use quatrelle_model::pim::teams::{ChatMessage, Event, MAX_MEMBERS, MESSAGE_PAGES, Member, MessageKind};
 
 /// The overlap of a read with the one before.
 const OVERLAP_MS: i64 = 2_000;
@@ -296,9 +296,11 @@ pub(crate) fn refused(w: &mut Worker, chat: &str, e: &NetError) {
 }
 
 /// A chat's members read again (`updated`: the list's `lastUpdatedDateTime`, kept with them).
-/// Refused (403, 404), as Graph does for a chat another organisation made: they are asked for with the
+/// Refused (403, 404), as Graph does for a chat another organisation made, or said to be the user alone where
+/// someone else must be ([`lone`]): they are asked for with the
 /// chat itself at the next step ([`MEMBERS_BY_EXPAND`]), once: `false`, called again. That refused too,
-/// those read before stay; with none, the people are those who wrote ([`add_writers`]). Some of them only,
+/// those read before stay; with none, the people are those who wrote ([`add_writers`]). Some of them only (Graph
+/// says so, or one of them can't be read),
 /// they are kept without the user, as those who wrote are: a list the user isn't in is never taken for all
 /// of it ([`is_whole`]). The preview's
 /// sender, still not among them, isn't looked for again. Whether it is over.
@@ -306,38 +308,48 @@ pub(super) fn read_members(w: &mut Worker, chat: &str, updated: Option<Option<i6
     let key = w.key_of(chat);
     let whole = w.sync.members_whole.remove(&key);
     let got = w.request(Route::Members, now, |c| if whole { c.members_with_chat(chat) } else { c.members_all(chat).map(|m| (m, true)) });
+    let Some(mut r) = w.copy.as_ref().and_then(|c| c.chat(chat)) else {
+        return got.map_or_else(|e| if refusal(&e) { Ok(true) } else { Err(e) }, |_| Ok(true));
+    };
+    let (me, ours) = (w.settings.object_id.clone(), w.settings.tenant_id.clone());
+    let another_way = |w: &mut Worker, why: String| {
+        let asks = !whole && MEMBERS_BY_EXPAND && w.sync.members_whole.len() < MAX_CHATS;
+        let then = if asks { "asked for with it" } else { "kept as they were" };
+        log::info!("teams: the members of conversation {} were {why}; {then}", w.hashed(chat));
+        asks && w.sync.members_whole.insert(key)
+    };
     let members = match got {
         // Graph describes the chat, and says nobody in it.
         Ok((values, false)) if values.is_empty() => None,
-        Ok((values, all)) => Some((values.iter().filter_map(member_of).take(MAX_MEMBERS).collect::<Vec<_>>(), all)),
-        Err(e) if refusal(&e) && !whole && MEMBERS_BY_EXPAND => {
-            log::info!("teams: the members of conversation {} were refused ({}); asked for with it", w.hashed(chat), kind(&e));
-            if w.sync.members_whole.len() < MAX_CHATS {
-                w.sync.members_whole.insert(key);
+        Ok((values, all)) => {
+            let read: Vec<Member> = values.iter().filter_map(member_of).take(MAX_MEMBERS).collect();
+            let all = all && read.len() == values.len().min(MAX_MEMBERS);
+            let lone = lone(&r.chat, &read, &me, &ours);
+            if lone && another_way(w, "the user alone".into()) {
                 return Ok(false);
             }
-            None
+            Some((read, all && !lone))
         }
         Err(e) if refusal(&e) => {
-            log::info!("teams: the members of conversation {} were refused ({}); kept as they were", w.hashed(chat), kind(&e));
+            if another_way(w, format!("refused ({})", kind(&e))) {
+                return Ok(false);
+            }
             None
         }
         Err(e) => return Err(e),
     };
     let Some(copy) = &w.copy else { return Ok(true) };
-    let Some(mut r) = copy.chat(chat) else { return Ok(true) };
-    let me = w.settings.object_id.as_str();
     match members {
         Some((m, true)) => {
             r.chat.members = m;
             w.sync.members_unsaid.remove(&key);
         }
         // Graph never gave them, or not all of them (the user would be one): whoever wrote is known by that.
-        some if some.is_some() || !is_whole(&r.chat.members, me) => {
+        some if some.is_some() || !is_whole(&r.chat.kind, &r.chat.members, &me) => {
             if let Some((m, _)) = some {
-                r.chat.members = m.into_iter().filter(|m| !m.user_id.eq_ignore_ascii_case(me)).collect();
+                r.chat.members = m.into_iter().filter(|m| !m.user_id.eq_ignore_ascii_case(&me)).collect();
             }
-            add_writers(&mut r.chat.members, r.chat.preview.as_ref().map(|p| &p.sender), &copy.last_pages(chat, 2), me);
+            add_writers(&mut r.chat.members, r.chat.preview.as_ref().map(|p| &p.sender), &copy.last_pages(chat, 2), &me);
             if w.sync.members_unsaid.len() < MAX_CHATS {
                 w.sync.members_unsaid.insert(key);
             }

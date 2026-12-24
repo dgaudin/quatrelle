@@ -5,7 +5,8 @@
 //!
 //! * Of the organisation: its people by their object id, its guests by their address. Outside: anyone
 //!   else, by a plain address ([`outside_address`]), at most [`REFUSED_MAX`]; none when the user keeps
-//!   files inside (File › Options › Teams). Someone with neither, and the file goes to nobody.
+//!   files inside (File › Options › Teams). Someone with neither, or whom nothing names, and the file goes to
+//!   nobody.
 //! * The members are read from Graph for the share, never taken from the copy, and read again past
 //!   [`MEMBERS_FRESH`]: whoever was given the file isn't asked for again. A chat another organisation
 //!   made may keep its list to itself: it is then asked with the chat ([`assumed::MEMBERS_BY_EXPAND`]).
@@ -19,7 +20,7 @@
 
 use quatrelle_model::pim::teams::outside::assumed;
 use quatrelle_model::pim::teams::{
-    OutsideAddress, REFUSED_MAX, SHARE_PEOPLE, is_internal, is_object_id, mentionable, outside_address, own_drive_page,
+    ChatKind, OutsideAddress, REFUSED_MAX, SHARE_PEOPLE, is_internal, is_object_id, mentionable, outside_address, own_drive_page,
 };
 
 use super::*;
@@ -78,7 +79,8 @@ fn elsewhere(w: &Worker, chat: &str) -> bool {
 /// nobody else, someone without an address, too many, or someone outside when files stay inside).
 fn to<'a>(w: &Worker, chat: &str, members: &'a [Member]) -> Result<To<'a>, Unsent> {
     let (me, tenant) = (&w.settings.object_id, &w.settings.tenant_id);
-    if !is_whole(members, me) {
+    let kind = w.copy.as_ref().and_then(|c| c.chat(chat)).map_or(ChatKind::Group, |r| r.chat.kind);
+    if !is_whole(&kind, members, me) {
         return Err(Unsent::MembersUnknown);
     }
     let unknown = || if elsewhere(w, chat) { Unsent::MembersUnknown } else { Unsent::NotShared };
@@ -224,9 +226,11 @@ fn hold(w: &mut Worker, seq: u64, sharing: Sharing) {
 }
 
 /// The chat's members read from Graph for the share that comes next, a request on its own step: their
-/// list, or, when it is refused for a chat another organisation made, with the chat itself. A chat Graph
+/// list, or, when it is refused for a chat another organisation made (or has the user alone), with the chat
+/// itself. A chat Graph
 /// doesn't know (404) or refuses is "Not sent", nothing shared, and so is one it says some of the members of
-/// only; no answer is held back as any request of a file's is ([`failed`]).
+/// only, or one of whose members can't be read; no answer is held back as any request of a file's is
+/// ([`failed`]).
 fn members_now(w: &mut Worker, op: &mut OpRecord, mut sharing: Sharing, now: Instant) -> Ready {
     if !w.may(Route::Members, now) {
         hold(w, op.seq, sharing);
@@ -234,13 +238,21 @@ fn members_now(w: &mut Worker, op: &mut OpRecord, mut sharing: Sharing, now: Ins
     }
     let (chat, with_chat, elsewhere) = (op.chat.clone(), sharing.with_chat, elsewhere(w, &op.chat));
     let read = w.request(Route::Members, now, |c| if with_chat { c.members_with_chat(&chat) } else { c.members_all(&chat).map(|m| (m, true)) });
+    let another_way = elsewhere && !with_chat && assumed::MEMBERS_BY_EXPAND;
     match read {
-        Ok((_, false)) => {
-            log::warn!("teams: a file for conversation {} can't be shared: Graph gives some of its members only: not sent", w.hashed(&chat));
-            return not_sent(w, op, Unsent::MembersUnknown, None);
+        Ok((values, all)) => {
+            let read: Vec<Member> = values.iter().filter_map(member_of).take(MAX_MEMBERS).collect();
+            let me = &w.settings.object_id;
+            if another_way && read.iter().all(|m| m.user_id.eq_ignore_ascii_case(me)) {
+                sharing.with_chat = true;
+            } else if !all || read.len() != values.len() {
+                log::warn!("teams: a file for conversation {} can't be shared: some of its members aren't said: not sent", w.hashed(&chat));
+                return not_sent(w, op, Unsent::MembersUnknown, None);
+            } else {
+                sharing.members = Some((now, read));
+            }
         }
-        Ok((values, true)) => sharing.members = Some((now, values.iter().filter_map(member_of).take(MAX_MEMBERS).collect())),
-        Err(e) if elsewhere && !with_chat && assumed::MEMBERS_BY_EXPAND && matches!(status_of(&e), Some(403 | 404)) => sharing.with_chat = true,
+        Err(e) if another_way && matches!(status_of(&e), Some(403 | 404)) => sharing.with_chat = true,
         Err(e) => {
             hold(w, op.seq, sharing);
             return failed(w, op, &e, if elsewhere { Unsent::MembersUnknown } else { Unsent::NotShared }, now);

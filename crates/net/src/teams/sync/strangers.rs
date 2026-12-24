@@ -45,16 +45,31 @@ pub(crate) fn is_strangers(r: &ChatRecord, me: &str, tenant: &str) -> bool {
     r.vetted == Some(false) && matches!(r.chat.kind, ChatKind::OneOnOne | ChatKind::Group) && with_outsiders(&r.chat, me, tenant)
 }
 
-/// Whether someone in a chat besides the user isn't proven of the organisation; so while its members are
-/// unknown.
-pub(super) fn with_outsiders(c: &Chat, me: &str, tenant: &str) -> bool {
-    c.members.is_empty() || c.members.iter().any(|m| !m.user_id.eq_ignore_ascii_case(me) && !is_internal(m, tenant))
+/// Whether someone in a chat besides the user isn't proven of the organisation; so while its members aren't
+/// known, or not all of them ([`is_whole`]), or nobody but the user is said where someone else must be
+/// ([`lone`]).
+pub(crate) fn with_outsiders(c: &Chat, me: &str, tenant: &str) -> bool {
+    !is_whole(&c.kind, &c.members, me)
+        || lone(c, &c.members, me, tenant)
+        || c.members.iter().any(|m| !m.user_id.eq_ignore_ascii_case(me) && !is_internal(m, tenant))
 }
 
-/// Whether `members` is all of a chat's people: the user (`me`) is one of them. Of a list without them, only
-/// some are known: Graph said no more, or they are those who wrote ([`add_writers`]).
-pub(crate) fn is_whole(members: &[Member], me: &str) -> bool {
-    !me.is_empty() && members.iter().any(|m| m.user_id.eq_ignore_ascii_case(me))
+/// Whether `members`, said of the chat `c`, are nobody but the user (`me`) where that can't be all: in a chat of
+/// two, or in one that isn't known to be made in the user's organisation (`tenant`), whose people another
+/// organisation may keep to itself ([`assumed::MEMBERS_BY_EXPAND`]). A group everyone left, or a meeting nobody was
+/// asked to, has the user alone.
+///
+/// [`assumed::MEMBERS_BY_EXPAND`]: quatrelle_model::pim::teams::outside::assumed::MEMBERS_BY_EXPAND
+pub(super) fn lone(c: &Chat, members: &[Member], me: &str, tenant: &str) -> bool {
+    let ours = !tenant.is_empty() && c.tenant_id.as_deref().is_some_and(|t| t.eq_ignore_ascii_case(tenant));
+    (c.kind == ChatKind::OneOnOne || !ours) && members.iter().all(|m| m.user_id.eq_ignore_ascii_case(me))
+}
+
+/// Whether `members` is all of the people of a chat of that kind: the user (`me`) is one of them, and in a chat of
+/// two there is another. Of a list without them, only some are known: Graph said no more, or they are those who
+/// wrote ([`add_writers`]).
+pub(crate) fn is_whole(kind: &ChatKind, members: &[Member], me: &str) -> bool {
+    !me.is_empty() && members.iter().any(|m| m.user_id.eq_ignore_ascii_case(me)) && (*kind != ChatKind::OneOnOne || members.len() >= 2)
 }
 
 /// Whether `messages` hold one the user (`me`) wrote.

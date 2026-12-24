@@ -289,9 +289,8 @@ impl TeamsClient {
                 let id = ["userId", "anonymousGuestId", "skypeId", "azureCommunicationServicesId", "id"]
                     .iter()
                     .find_map(|k| m.get(*k).and_then(Value::as_str).filter(|i| !i.is_empty()));
-                if let Some(id) = id
-                    && ids.insert(id.to_string())
-                {
+                // One without any is there all the same: whoever reads them sees that someone can't be named.
+                if id.is_none_or(|id| ids.insert(id.to_string())) {
                     out.push(m);
                 }
             }

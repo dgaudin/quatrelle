@@ -20,7 +20,7 @@
 
 use super::links::built_chat_link;
 use super::reads::theirs;
-use super::strangers::{is_strangers, is_whole, with_outsiders};
+use super::strangers::{is_strangers, is_whole, lone, with_outsiders};
 use super::*;
 use quatrelle_model::ical::is_teams_chat_link;
 use quatrelle_model::pim::teams::{
@@ -113,8 +113,8 @@ pub(crate) fn say_messages(w: &Worker, chat: &str, messages: &[ChatMessage], fre
 
 /// What the list shows of a chat, `me` being the user and `tenant` their organisation. Its unread
 /// count is the copy's; when the copy has none of them, its preview says whether it's unread (a
-/// chat Graph doesn't serve has only that). It is External while its members are unknown
-/// (refused): nobody in it is proven of the organisation.
+/// chat Graph doesn't serve has only that). It is External while its members are unknown, or some
+/// of them (refused): nobody in it is proven of the organisation.
 fn row_of(r: &ChatRecord, me: &str, tenant: &str) -> ChatRow {
     let c = &r.chat;
     let others = || c.members.iter().filter(|m| !m.user_id.eq_ignore_ascii_case(me));
@@ -153,7 +153,7 @@ fn row_of(r: &ChatRecord, me: &str, tenant: &str) -> ChatRow {
 /// address or, of the organisation, by their id: the first [`ROW_PEOPLE`]. Nobody when the list isn't whole
 /// ([`is_whole`]).
 fn people_of(c: &Chat, me: &str, tenant: &str) -> Vec<RowPerson> {
-    if !is_whole(&c.members, me) {
+    if !is_whole(&c.kind, &c.members, me) || lone(c, &c.members, me, tenant) {
         return Vec::new();
     }
     let said = |m: &Member| {

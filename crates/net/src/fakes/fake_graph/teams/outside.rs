@@ -54,6 +54,11 @@ pub(crate) struct FakeOutside {
     pub(crate) no_shares: bool,
     /// The members of a chat another organisation made aren't given at `/members`: 403.
     pub(crate) no_members: bool,
+    /// `/members` says this many only of the members of a chat another organisation made, and nothing of the
+    /// others.
+    pub(crate) members_most: Option<usize>,
+    /// A member without a user id has no membership id either.
+    pub(crate) bare_members: bool,
     /// Nor with the chat itself (`$expand=members`): 403.
     pub(crate) no_expand: bool,
     /// The chat itself says this many of them only, and where the rest is.
@@ -126,6 +131,11 @@ impl FakeTeams {
                 Reply::json(200, &v)
             }
             "members" if self.outside.no_members && chat().is_some_and(|c| self.made_elsewhere(c)) => self.outside.refused(403, "Forbidden"),
+            "members" if self.outside.members_most.is_some() && chat().is_some_and(|c| self.made_elsewhere(c)) => {
+                let members = chat().map(|c| self.members_json(c)).unwrap_or_default();
+                let some: Vec<Value> = members.into_iter().take(self.outside.members_most.unwrap_or_default()).collect();
+                Reply::json(200, &json!({ "value": some }))
+            }
             "presence" if self.outside.no_presence => {
                 let ids = input.get("ids").and_then(Value::as_array).into_iter().flatten();
                 ids.filter_map(Value::as_str).find(|id| self.outside.of(id).is_some())?;
