@@ -245,8 +245,8 @@ what it announces is done:
   line ends aside, a message attached only counted); in Microsoft 365, what is signed or encrypted
   must be as it was to the byte.
 - **Into Microsoft 365** (`net/src/exchange/graph/transfer.rs`). Graph makes a draft of a source, so
-  the message is made from its fields: Bcc, Reply-To, its marks, its categories by name (kept on the
-  copy in Quatrelle's list too, which Graph's listing isn't asked for: `gaps.md` row 4) and its
+  the message is made from its fields: Bcc, Reply-To, its marks, its categories by name (its
+  keywords that aren't categories stay on the copy in Quatrelle's list) and its
   conversation (`In-Reply-To`, `References`, `Thread-Index`, as the properties Exchange keeps them in;
   a server that refuses them gets the message without). Its other header lines aren't among them,
   which the *Move to folder* window and the drag say before anything goes.
@@ -566,6 +566,32 @@ switched IMAP off.
 - **Changes** are `PATCH`es (`isRead`, `flag`), `move`, `DELETE` and folder calls, batched. A
   follow-up's day goes as its date at midnight UTC, the date Microsoft To Do and Outlook show. A
   `PATCH` answered 412 (the message is being changed there too) is sent again, three times at most.
+- **Categories** (`graph/sorting.rs`; [message](https://learn.microsoft.com/graph/api/resources/message),
+  [update](https://learn.microsoft.com/graph/api/message-update)) are the mailbox's, by name, as on
+  EWS. Every request for a message's marks asks for `categories` too, the delta round included. What
+  a delta link says is fixed when it is made, so a folder whose link is older than that is listed once
+  more, without its sources (`State::delta_sorts`). A name is read as its keyword; one longer than 255
+  characters, or with control or text-direction characters, is left out, and 50 are taken from a
+  message at most. A change reads the message's list and writes it back with the name in or out, so
+  what another device put on stays; answered 412, it reads it again (three times at most). An answer
+  that doesn't say the categories writes nothing: the list written would take the others off.
+- **Categories put on here before they were read** are neither lost nor sent by themselves.
+  `Flags::server_categories` keeps what the mailbox last said of each message: one it said and no
+  longer says goes; one it never said stays, and goes to the mailbox when the user next changes that
+  message's categories, or moves it (`session/organize/microsoft365.rs`).
+- **The category list** ([`masterCategories`](https://learn.microsoft.com/graph/api/outlookuser-list-mastercategories))
+  gives each category its colour (`preset0` to `preset24`) and adds those not made here, after each
+  PIM pass; `MailboxSettings.ReadWrite`, asked for already, covers it. Where it is refused, the names on
+  the Inbox's newest 200 messages are taken, with colours from here.
+- **Focused and Other** ([Focused Inbox](https://learn.microsoft.com/graph/api/resources/manage-focused-inbox))
+  come from `inferenceClassification`, kept as the keyword `$Other`, for the account's own Inbox. Graph
+  doesn't say whether a mailbox has Focused Inbox turned off, so its word is taken once it has put any
+  message in Other (`Prefs::server_sorted`); until then they are worked out here. *Move to Other*
+  writes the message's class; *Always move to Other* (`mail.alwaysOther`, which asks when an agent runs
+  it) writes the sender's
+  [override](https://learn.microsoft.com/graph/api/inferenceclassification-post-overrides) too, which
+  is for mail to come. In the journal both are a `SetKeyword` of `$Other`, the sender in `name`: a new
+  kind of change would have an older version set the journal aside.
 - **Sending** posts the MIME source to `sendMail`, which files the copy in Sent Items; recipients
   only on the envelope go in a `Bcc:` header, which Exchange strips. Drafts are made from MIME and
   moved where they belong.
@@ -766,7 +792,7 @@ servers that don't offer IMAP. Every call is SOAP over HTTPS.
   (`GetUserConfiguration` `CategoryList` on the Calendar, MS-OXOCFG) gives each category Outlook's
   colour and adds those not made here. A folder read before categories were (its mark's
   `categories` false) asks once for its categorized messages alone (`Exists item:Categories`)
-  rather than being listed again. Graph accounts keep categories on this computer still.
+  rather than being listed again. Microsoft 365's are read and written over Graph (above).
 - **Sending** is `CreateItem` with the MIME source and `SendAndSaveCopy` (the copy goes to Sent
   Items); envelope-only recipients go in a `Bcc:` header. Drafts are `CreateItem` with `SaveOnly`,
   marked unsent.
