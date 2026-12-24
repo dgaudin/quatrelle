@@ -31,6 +31,8 @@ usage: cargo xtask <command>
 commands:
   ci       fmt --check, sizes, authors, unsafe, fold --check, git-sources, clippy -D warnings, tests, forks
            pinned alike, layers, assets, wasm (stops at the first failure)
+  gates    what of ci takes seconds: all of it but clippy, the tests and wasm, for a run that does those
+           side by side
   layers   enforce the crate layering (docs/architecture.md)
   assets   check that every asset file is attributed in ATTRIBUTION.md
   sizes    files stay under 1000 lines and folders under 16 Rust files (xtask/sizes.txt holds
@@ -382,7 +384,17 @@ fn from_root(dir: &str, path: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
-fn cmd_ci() -> Result<(), String> {
+/// What of [`cmd_ci`] builds nothing to speak of.
+fn cmd_gates() -> Result<(), String> {
+    formatted()?;
+    patched(&root())?;
+    fuzz_dicts(&root())?;
+    cmd_layers()?;
+    cmd_assets()
+}
+
+/// How the files are written: their format, their sizes, their authors, and the few rules read from them.
+fn formatted() -> Result<(), String> {
     let mut fmt = cargo();
     fmt.args(["fmt", "--all", "--", "--check"]);
     run(fmt, "cargo fmt --check")?;
@@ -390,7 +402,11 @@ fn cmd_ci() -> Result<(), String> {
     authors::run(&root())?;
     unsafe_code::run(&root())?;
     fold::run(&root(), &["--check"])?;
-    git_sources::run(&root())?;
+    git_sources::run(&root())
+}
+
+fn cmd_ci() -> Result<(), String> {
+    formatted()?;
     let mut clippy = cargo();
     clippy.args(["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]);
     run(clippy, "cargo clippy -D warnings")?;
@@ -408,6 +424,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
         Some("ci") => cmd_ci(),
+        Some("gates") => cmd_gates(),
         Some("layers") => cmd_layers(),
         Some("assets") => cmd_assets(),
         Some("sizes") => sizes::run(&root(), &args.iter().skip(1).map(String::as_str).collect::<Vec<_>>()),
