@@ -75,7 +75,7 @@ fn new_group(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
     let t = st.tokens;
     let any = !s.accounts.is_empty();
     if widgets::big_accent(ui, Icon::Tasks, "New task", &t, any).clicked() {
-        st.tasks.new_task();
+        st.tasks.new_task(s, acts);
     }
     let mail = || {
         let mut out = vec![Action::Run("mail.new", json!({}))];
@@ -92,7 +92,7 @@ fn new_group(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
     egui::Popup::menu(&r).show(|ui| {
         ui.add_enabled_ui(any, |ui| {
             if ui.button(tl!("Task")).clicked() {
-                st.tasks.new_task();
+                st.tasks.new_task(s, acts);
                 ui.close();
             }
             if ui.button(tl!("Email message")).clicked() {

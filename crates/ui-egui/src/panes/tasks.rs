@@ -115,8 +115,16 @@ pub struct TasksUi {
 
 impl TasksUi {
     /// New Task, as Outlook's: a new task's form opens beside the list, the cursor in its
-    /// subject; nothing is made until a subject is typed.
-    pub(crate) fn new_task(&mut self) {
+    /// subject; nothing is made until a subject is typed. What was being typed beside the list is
+    /// kept first (a key asks for it with the keyboard still in a box): a task's text saved, a
+    /// new one made of its subject.
+    pub(crate) fn new_task(&mut self, s: &Session, acts: &mut Vec<Action>) {
+        if self.form.as_mut().is_some_and(|f| !form::leave(f, s, acts)) {
+            return;
+        }
+        if let Some(subject) = self.draft.take().map(|d| d.trim().to_string()).filter(|d| !d.is_empty()) {
+            acts.push(Action::NewTask { subject, list: s.task_list(self.list_shown()).map(|l| l.id) });
+        }
         self.selected = None;
         self.form = None;
         self.draft = Some(String::new());
@@ -254,7 +262,7 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     ui.add_space(8.0);
     if widgets::accent_button(ui, Icon::Plus, "New task", &t, !s.accounts.is_empty() && !s.task_list(&chosen).is_some_and(|l| l.read_only)).clicked()
     {
-        st.tasks.new_task();
+        st.tasks.new_task(s, acts);
     }
     ui.add_space(8.0);
     let today = dates::today(&s.clock);
@@ -285,7 +293,9 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     let picked = st.tasks.selected.as_deref().and_then(|u| list.iter().find(|r| r.uid() == u)).cloned();
     if picked.is_none() {
         st.tasks.selected = None;
-        st.tasks.form = None;
+        if let Some(mut f) = st.tasks.form.take() {
+            form::leave(&mut f, s, acts);
+        }
     }
     // New Task's form, beside the list, until its subject makes the task.
     if st.tasks.draft.is_some() {

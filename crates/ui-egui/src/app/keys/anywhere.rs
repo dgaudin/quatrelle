@@ -111,7 +111,7 @@ impl MailApp {
             // A task's form is beside the list of tasks.
             "task.create" => {
                 self.run("view.tasks", json!({}));
-                self.ui.tasks.new_task();
+                self.new_task();
             }
             "mail.flagCustom" => {
                 if self.session.first_selected().is_some() {

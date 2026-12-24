@@ -307,3 +307,49 @@ fn the_task_list_is_drawn_under_its_headings() {
     assert_eq!(a.session.windows.len(), 1, "the print shop's message, in its own window");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// New Task by its key, or by Ctrl+N, while a task is written on beside the list: what's typed there
+/// is saved first, a new task's own subject too. Changed elsewhere in the same text meanwhile, the
+/// form stays, and says so.
+#[test]
+fn a_new_task_by_its_key_keeps_whats_typed() {
+    let (mut a, dir, ctx, uid) = tasks("tasks-new-keeps", RibbonTab::Home);
+    let new_task = || vec![key(Key::K, Modifiers::COMMAND | Modifiers::SHIFT)];
+    let write_notes = |a: &mut MailApp, text: &str| {
+        for _ in 0..3 {
+            frame_sized(&ctx, a, vec![], size());
+        }
+        // The notes' box, beside the list (the rail has a name like its own).
+        let boxes = frame_shapes(&ctx, a, vec![], size()).into_iter().filter_map(|s| match s {
+            egui::Shape::Text(t) if t.galley.text() == "Notes" => Some(t.pos + t.galley.rect.center().to_vec2()),
+            _ => None,
+        });
+        let at = boxes.max_by(|a, b| a.x.total_cmp(&b.x)).expect("the notes' box");
+        click_at(&ctx, a, at, 1, size());
+        frame_sized(&ctx, a, vec![Event::Text(text.into())], size());
+    };
+    let notes = |a: &MailApp, uid: &str| a.session.task_ref(uid).unwrap().task.notes.clone();
+    write_notes(&mut a, "Glossy paper");
+    assert_eq!(notes(&a, &uid), "", "still being typed");
+    frame_sized(&ctx, &mut a, new_task(), size());
+    assert_eq!((notes(&a, &uid).as_str(), a.ui.tasks.draft.as_deref()), ("Glossy paper", Some("")));
+    for n in 0..2 {
+        frame_sized(&ctx, &mut a, vec![], size());
+        frame_sized(&ctx, &mut a, vec![Event::Text(format!("Hang them {n}"))], size());
+        let again = if n == 0 { new_task() } else { vec![key(Key::N, Modifiers::COMMAND)] };
+        frame_sized(&ctx, &mut a, again, size());
+        assert!(a.session.tasks("", true).iter().any(|t| t.task.subject == format!("Hang them {n}")), "made");
+        assert_eq!(a.ui.tasks.draft.as_deref(), Some(""), "and another begins");
+    }
+    frame_sized(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)], size());
+    let other = a.session.run("task.create", &json!({"subject": "Buy frames", "list": "sample"})).unwrap()["uid"].as_str().unwrap().to_string();
+    a.ui.tasks.selected = Some(other.clone());
+    write_notes(&mut a, "Black ones");
+    a.session.run("task.update", &json!({"uid": other, "notes": "White ones"})).unwrap();
+    frame_sized(&ctx, &mut a, new_task(), size());
+    assert!(a.ui.tasks.draft.is_none() && a.ui.tasks.selected.as_ref() == Some(&other), "the form stays");
+    let drawn = texts(&ctx, &mut a);
+    assert!(has(&drawn, "Black ones") && drawn.iter().any(|t| t.starts_with("It was changed since you opened it")), "{drawn:?}");
+    assert_eq!(notes(&a, &other), "White ones");
+    let _ = std::fs::remove_dir_all(dir);
+}

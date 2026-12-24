@@ -481,6 +481,15 @@ impl MailApp {
         self.ui.send_asked = Some((id, pass));
     }
 
+    /// New Task by a key, what's being typed beside the list kept.
+    fn new_task(&mut self) {
+        let mut acts = Vec::new();
+        self.ui.tasks.new_task(&self.session, &mut acts);
+        for a in acts {
+            self.act(a);
+        }
+    }
+
     /// The shown module's new item (Ctrl+N), as its ribbon's New button makes it: a message, an
     /// appointment (at the half hour or the day selected), a contact, a task, a note, a
     /// conversation (which needs no mail account).
@@ -495,7 +504,7 @@ impl MailApp {
                 self.act(new);
             }
             Module::People => self.ui.dialog = Some(Dialog::new_contact()),
-            Module::Tasks => self.ui.tasks.new_task(),
+            Module::Tasks => self.new_task(),
             Module::Conversations => conversations::open_new_chat(&self.session, &mut self.ui.conversations),
             Module::Talk => conversations::open_new_talk(&self.session, &mut self.ui.conversations),
             Module::Webex => conversations::open_new_webex(&self.session, &mut self.ui.conversations),

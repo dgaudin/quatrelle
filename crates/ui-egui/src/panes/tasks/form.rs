@@ -145,6 +145,18 @@ fn save_typed(f: &mut Form, task: &Task, s: &Session, update: impl FnOnce(Value)
     }
 }
 
+/// Another form takes this one's place: what's typed in it and not saved yet is saved, as when its
+/// box is left. False when the task changed elsewhere in it, which is said instead: the form stays.
+pub(super) fn leave(f: &mut Form, s: &Session, acts: &mut Vec<Action>) -> bool {
+    let Some(r) = s.task_ref(&f.uid) else { return true };
+    if f.changed_under(r.task) {
+        f.refresh(r.task, s, leave_again());
+        return false;
+    }
+    acts.extend(f.unsaved(r.task).map(|v| Action::Run("task.update", v)));
+    true
+}
+
 /// What % Complete offers, as Outlook's arrows step it.
 const PERCENTS: [u8; 5] = [0, 25, 50, 75, 100];
 
@@ -184,7 +196,14 @@ pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui
                 f.refresh(task, s, leave_again());
             }
         }
-        _ => *kept = Some(Form::of(task, s)),
+        _ => {
+            // Typed in while its pane went out of sight (a key to another module), then another
+            // task shown.
+            if let Some(f) = kept.as_mut() {
+                leave(f, s, acts);
+            }
+            *kept = Some(Form::of(task, s));
+        }
     }
     let Some(f) = kept.as_mut() else { return };
     let uid = task.uid.clone();
