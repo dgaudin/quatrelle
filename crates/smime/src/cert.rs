@@ -116,6 +116,25 @@ pub(crate) fn emails(c: &Certificate) -> Vec<String> {
     out
 }
 
+/// The most names said of a certificate.
+const NAMES_MAX: usize = 32;
+
+/// The hosts a certificate (DER) is for: its alternative names of the DNS and address types, as it
+/// has them, 32 at most.
+pub fn names(cert: &[u8]) -> Result<Vec<String>, Error> {
+    let c = parse(cert)?;
+    let Some(SubjectAltName(names)) = extension::<SubjectAltName>(&c, oids::SUBJECT_ALT_NAME) else { return Ok(Vec::new()) };
+    let host = |n: &GeneralName| match n {
+        GeneralName::DnsName(d) => Some(d.as_str().to_string()),
+        GeneralName::IpAddress(a) => match a.as_bytes() {
+            [a, b, c, d] => Some(std::net::Ipv4Addr::new(*a, *b, *c, *d).to_string()),
+            long => <[u8; 16]>::try_from(long).ok().map(|a| std::net::Ipv6Addr::from(a).to_string()),
+        },
+        _ => None,
+    };
+    Ok(names.iter().filter_map(host).take(NAMES_MAX).collect())
+}
+
 fn extension<T: for<'a> Decode<'a>>(c: &Certificate, oid: ObjectIdentifier) -> Option<T> {
     let e = c.tbs_certificate().extensions()?.iter().find(|e| e.extn_id == oid)?;
     T::from_der(e.extn_value.as_bytes()).ok()

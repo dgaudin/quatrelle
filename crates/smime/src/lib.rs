@@ -17,6 +17,8 @@
 //!   [`PrivateKey`] ([`sign_with`], [`decrypt_with`]).
 //! * [`cert::info`] says what a certificate is, and [`cert::check`] whether to trust it for a
 //!   sender (chain to a root, in date, for email, for that address).
+//! * [`made::self_signed`] makes a key and a self-signed certificate for a machine's name (a
+//!   telephone's, known by a company's exchange).
 //!
 //! Everything read is hostile: BER is rewritten as DER first ([`ber`]) with every size bounded,
 //! and nothing here panics (the post-quantum crates, which might, are called behind a guard that
@@ -31,6 +33,7 @@ mod envelope;
 mod kari;
 mod kemri;
 pub mod key;
+pub mod made;
 mod mldsa;
 pub mod oids;
 pub mod own;
