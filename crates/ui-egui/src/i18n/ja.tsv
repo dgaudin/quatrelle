@@ -4634,7 +4634,7 @@ stranger	Ignore	無視
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	組織外の人
 	What my organization decides	組織の設定に従う
-	Signed-in people come in directly	サインインしている人は直接参加できる
+	People of trusted organizations come in directly	信頼済みの組織の人は直接参加できる
 	Anyone with the link comes in directly	リンクを知っている人は誰でも直接参加できる
 	Everyone waits for me	全員が自分を待つ
 	Who can present	発表できる人

@@ -216,8 +216,19 @@ fn as_chosen(chosen: &MeetingAccess, got: &MeetingAccess) -> bool {
     (chosen.lobby.is_none() || chosen.lobby == got.lobby) && (chosen.presenters.is_none() || chosen.presenters == got.presenters)
 }
 
-/// Teams' answer to the window's ask: what the meeting has now, or why it isn't known, or stays as it was.
-/// The permission or the sign-in missing is asked for in the window, as for a meeting to make.
+/// Whether an answer to a change says that it wasn't made: Teams refused it. No answer, or a server's error,
+/// says nothing of it.
+fn not_made(e: &TeamsMeetingError) -> bool {
+    match e {
+        TeamsMeetingError::NotAllowed | TeamsMeetingError::Consent => true,
+        TeamsMeetingError::Refused { status, .. } => (400..500).contains(status),
+        TeamsMeetingError::NotSignedIn | TeamsMeetingError::SignIn | TeamsMeetingError::Offline | TeamsMeetingError::Untrusted => false,
+    }
+}
+
+/// Teams' answer to the window's ask: what the meeting has now, or why it isn't known, or stays as it was. That
+/// it stays is said of a refusal alone: with the answer lost, whether it changed isn't known, and it is read
+/// again. The permission or the sign-in missing is asked for in the window, as for a meeting to make.
 pub(crate) fn answered(f: &mut EventForm, answer: Result<MeetingAccess, TeamsMeetingError>) {
     let Some((_, meeting, set)) = f.teams_access.wait.take() else { return };
     match answer {
@@ -235,7 +246,7 @@ pub(crate) fn answered(f: &mut EventForm, answer: Result<MeetingAccess, TeamsMee
                 TeamsMeetingError::SignIn => f.teams_prompt = Some(TeamsPrompt::SignIn),
                 _ => {}
             }
-            f.teams_access.said = Some((if set.is_some() { NOT_TAKEN } else { NOT_READ }, e));
+            f.teams_access.said = Some((if set.is_some() && not_made(&e) { NOT_TAKEN } else { NOT_READ }, e));
             if set.is_none() {
                 f.teams_access.unread = Some(meeting);
             } else {

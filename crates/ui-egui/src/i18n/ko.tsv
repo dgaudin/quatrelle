@@ -4636,7 +4636,7 @@ stranger	Ignore	무시
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	외부 사람
 	What my organization decides	조직에서 정한 대로
-	Signed-in people come in directly	로그인한 사람은 바로 들어옴
+	People of trusted organizations come in directly	신뢰할 수 있는 조직의 사람은 바로 들어옴
 	Anyone with the link comes in directly	링크가 있는 사람은 누구나 바로 들어옴
 	Everyone waits for me	모두 나를 기다림
 	Who can present	발표할 수 있는 사람

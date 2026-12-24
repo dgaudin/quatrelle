@@ -4645,7 +4645,7 @@ stranger	Ignore	忽略
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	外部人员
 	What my organization decides	由我的组织决定
-	Signed-in people come in directly	已登录的人员可直接加入
+	People of trusted organizations come in directly	受信任组织的人员可直接加入
 	Anyone with the link comes in directly	拥有链接的任何人都可直接加入
 	Everyone waits for me	所有人都等我
 	Who can present	谁可以演示

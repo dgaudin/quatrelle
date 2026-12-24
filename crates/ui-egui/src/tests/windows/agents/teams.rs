@@ -217,7 +217,7 @@ fn every_question() -> Vec<(&'static str, serde_json::Value, Vec<String>)> {
             json!({"lobby": "trusted"}),
             own(&[
                 "For every Teams meeting made from now on",
-                "People outside: Signed-in people come in directly",
+                "People outside: People of trusted organizations come in directly",
                 "Who can present: What my organization decides",
             ]),
         ),

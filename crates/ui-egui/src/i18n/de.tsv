@@ -4608,7 +4608,7 @@ tick	Read	Gelesen
 	Shared with {people}, outside your organization	Geteilt mit {people}, außerhalb Ihrer Organisation
 	OneDrive didn't let you share it with {people} yet	OneDrive hat noch nicht zugelassen, dass Sie es für {people} freigeben
 	Share it in OneDrive	In OneDrive freigeben
-	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	Geben Sie es dort einmal frei und wählen Sie dann Erneut versuchen: OneDrive fügt die Person möglicherweise als Gast zu Ihrer Organisation hinzu
+	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	Geben Sie es dort einmal frei und wählen Sie dann Erneut versuchen: OneDrive legt dabei möglicherweise ein Gastkonto in Ihrer Organisation an
 	Teams doesn't say who is in this conversation: the file can't be shared here	Teams sagt nicht, wer an dieser Unterhaltung teilnimmt: Die Datei kann hier nicht freigegeben werden
 	In another organization's OneDrive	Im OneDrive einer anderen Organisation
 	Send files to people outside my organization	Dateien an Personen außerhalb meiner Organisation senden
@@ -4633,7 +4633,7 @@ stranger	Ignore	Ignorieren
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	Externe Personen
 	What my organization decides	Was meine Organisation festlegt
-	Signed-in people come in directly	Angemeldete Personen treten direkt bei
+	People of trusted organizations come in directly	Personen aus vertrauenswürdigen Organisationen treten direkt bei
 	Anyone with the link comes in directly	Alle mit dem Link treten direkt bei
 	Everyone waits for me	Alle warten auf mich
 	Who can present	Wer präsentieren kann

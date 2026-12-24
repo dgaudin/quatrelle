@@ -47,7 +47,7 @@ const TEXTS: &[&str] = &[
     // Meetings.
     "People outside",
     "What my organization decides",
-    "Signed-in people come in directly",
+    "People of trusted organizations come in directly",
     "Anyone with the link comes in directly",
     "Everyone waits for me",
     "Who can present",

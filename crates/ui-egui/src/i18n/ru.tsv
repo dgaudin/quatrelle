@@ -4613,7 +4613,7 @@ tick	Read	Прочитано
 	Shared with {people}, outside your organization	Доступ открыт: {people}, вне вашей организации
 	OneDrive didn't let you share it with {people} yet	OneDrive пока не позволил открыть доступ: {people}
 	Share it in OneDrive	Открыть доступ в OneDrive
-	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	Откройте доступ там один раз, затем выберите «Повторить»: OneDrive может добавить этого человека в вашу организацию как гостя
+	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	Откройте доступ там один раз, затем выберите «Повторить»: OneDrive может создать гостевую учётную запись в вашей организации
 	Teams doesn't say who is in this conversation: the file can't be shared here	Teams не сообщает, кто участвует в этой беседе: поделиться файлом здесь нельзя
 	In another organization's OneDrive	В OneDrive другой организации
 	Send files to people outside my organization	Отправлять файлы людям вне моей организации
@@ -4638,7 +4638,7 @@ stranger	Ignore	Игнорировать
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	Люди не из организации
 	What my organization decides	Как решит моя организация
-	Signed-in people come in directly	Вошедшие в учётную запись подключаются сразу
+	People of trusted organizations come in directly	Люди из доверенных организаций подключаются сразу
 	Anyone with the link comes in directly	Все, у кого есть ссылка, подключаются сразу
 	Everyone waits for me	Все ждут меня
 	Who can present	Кто может выступать

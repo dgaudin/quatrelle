@@ -18,7 +18,7 @@ use crate::pim_dialogs::teams_meeting::access::may_wait;
 
 const DECIDES: &str = "What my organization decides";
 const WAITING: &str = "People outside wait in the lobby";
-const SIGNED_IN: &str = "Signed-in people come in directly";
+const SIGNED_IN: &str = "People of trusted organizations come in directly";
 const ANYONE: &str = "Anyone with the link comes in directly";
 const ME: &str = "Everyone waits for me";
 const MAY_WAIT: &str = "Guests outside your organization may have to wait in the lobby";
@@ -207,6 +207,37 @@ fn a_choice_teams_doesnt_take_is_said() {
     let (again, _, set) = asks(&jobs).pop().unwrap();
     assert!(again != ask && set.is_none(), "read again");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The answer to a change lost, or the server failing: whether the meeting changed isn't known, and that is what
+/// is said, never that it stays as it was. It is read again, and what it has then is shown.
+#[test]
+fn a_change_without_an_answer_isnt_said_undone() {
+    for lost in [
+        TeamsMeetingError::Offline,
+        TeamsMeetingError::Untrusted,
+        TeamsMeetingError::SignIn,
+        TeamsMeetingError::Refused { status: 503, code: String::new() },
+    ] {
+        let (mut a, dir, ctx, jobs) = there("teams-access-lost");
+        let first = asks(&jobs)[0].0;
+        told(&ctx, &mut a, first, Some(DECIDED), None);
+        click(&ctx, &mut a, ANYONE);
+        let ask = asks(&jobs).pop().unwrap().0;
+        told(&ctx, &mut a, ask, None, Some(lost.clone()));
+        let with_code = |said: &str| match &lost {
+            TeamsMeetingError::Refused { .. } => format!("{said} ({})", crate::pim_dialogs::teams_meeting::error_text(&lost)),
+            _ => said.to_string(),
+        };
+        assert!(shown(&ctx, &mut a, &with_code(NOT_READ)), "{lost:?}");
+        assert!(!shown(&ctx, &mut a, &with_code(NOT_TAKEN)) && !shown(&ctx, &mut a, NOT_TAKEN), "{lost:?}");
+        let (again, _, set) = asks(&jobs).pop().unwrap();
+        assert!(again != ask && set.is_none(), "read again");
+        told(&ctx, &mut a, again, Some(MeetingAccess { lobby: Some(Lobby::Everyone), ..DECIDED }), None);
+        assert_eq!(lit(&ctx, &mut a), [ANYONE, "Everyone"], "it had been made");
+        assert!(!shown(&ctx, &mut a, NOT_READ));
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
 
 /// Not said, it isn't asked again and again: once more when the menu is opened again.

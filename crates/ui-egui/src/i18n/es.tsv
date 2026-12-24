@@ -4612,7 +4612,7 @@ tick	Read	Leído
 	Shared with {people}, outside your organization	Compartido con {people}, fuera de su organización
 	OneDrive didn't let you share it with {people} yet	OneDrive aún no le ha permitido compartirlo con {people}
 	Share it in OneDrive	Compartirlo en OneDrive
-	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	Compártalo allí una vez y elija Reintentar: OneDrive puede añadir a esta persona a su organización como invitada
+	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	Compártalo allí una vez y elija Reintentar: OneDrive puede crear una cuenta de invitado en su organización
 	Teams doesn't say who is in this conversation: the file can't be shared here	Teams no dice quién está en esta conversación: el archivo no se puede compartir aquí
 	In another organization's OneDrive	En el OneDrive de otra organización
 	Send files to people outside my organization	Enviar archivos a personas de fuera de mi organización
@@ -4637,7 +4637,7 @@ stranger	Ignore	Ignorar
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	Personas externas
 	What my organization decides	Lo que decida mi organización
-	Signed-in people come in directly	Las personas con sesión iniciada entran directamente
+	People of trusted organizations come in directly	Las personas de organizaciones de confianza entran directamente
 	Anyone with the link comes in directly	Cualquiera que tenga el enlace entra directamente
 	Everyone waits for me	Todos me esperan
 	Who can present	Quién puede presentar

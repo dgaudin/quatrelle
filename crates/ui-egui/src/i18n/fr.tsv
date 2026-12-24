@@ -4612,7 +4612,7 @@ tick	Read	Lu
 	Shared with {people}, outside your organization	Partagé avec {people}, hors de votre organisation
 	OneDrive didn't let you share it with {people} yet	OneDrive ne vous a pas encore laissé le partager avec {people}
 	Share it in OneDrive	Le partager dans OneDrive
-	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	Partagez-le là une fois, puis choisissez Réessayer : OneDrive peut ajouter cette personne à votre organisation comme invitée
+	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	Partagez-le là une fois, puis choisissez Réessayer : OneDrive peut créer un compte d’invité dans votre organisation
 	Teams doesn't say who is in this conversation: the file can't be shared here	Teams ne dit pas qui est dans cette conversation : le fichier ne peut pas être partagé ici
 	In another organization's OneDrive	Dans le OneDrive d’une autre organisation
 	Send files to people outside my organization	Envoyer des fichiers à des personnes extérieures à mon organisation
@@ -4637,7 +4637,7 @@ stranger	Ignore	Ignorer
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	Personnes extérieures
 	What my organization decides	Ce que décide mon organisation
-	Signed-in people come in directly	Les personnes connectées entrent directement
+	People of trusted organizations come in directly	Les personnes des organisations approuvées entrent directement
 	Anyone with the link comes in directly	Toute personne ayant le lien entre directement
 	Everyone waits for me	Tout le monde m’attend
 	Who can present	Qui peut présenter
@@ -4648,7 +4648,7 @@ stranger	Ignore	Ignorer
 	Who comes in to your Teams meetings	Qui entre dans vos réunions Teams
 	Teams didn't say who comes in to this meeting	Teams n’a pas dit qui entre dans cette réunion
 	Teams didn't take this choice: the meeting stays as it was	Teams n’a pas accepté ce choix : la réunion reste comme elle était
-	Teams made the meeting without your choices of who comes in and who presents	Teams a créé la réunion sans vos choix : qui entre et qui présente
+	Teams made the meeting without your choices of who comes in and who presents	Teams a créé la réunion sans vos choix de qui entre et de qui présente
 	People outside wait in the lobby	Les personnes extérieures patientent dans la salle d’attente
 	Chosen in Teams: see Meeting options	Choisi dans Teams : voir Options de la réunion
 	Microsoft 365 makes the meeting when the appointment is saved: choose then	Microsoft 365 crée la réunion à l’enregistrement du rendez-vous : choisissez ensuite

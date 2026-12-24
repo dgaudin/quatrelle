@@ -4610,7 +4610,7 @@ tick	Read	Gelezen
 	Shared with {people}, outside your organization	Gedeeld met {people}, buiten je organisatie
 	OneDrive didn't let you share it with {people} yet	OneDrive liet je het nog niet delen met {people}
 	Share it in OneDrive	Delen in OneDrive
-	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	Deel het daar één keer en kies dan Opnieuw proberen: OneDrive voegt deze persoon mogelijk als gast aan je organisatie toe
+	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	Deel het daar één keer en kies dan Opnieuw proberen: OneDrive maakt mogelijk een gastaccount aan in je organisatie
 	Teams doesn't say who is in this conversation: the file can't be shared here	Teams zegt niet wie er in dit gesprek zitten: het bestand kan hier niet worden gedeeld
 	In another organization's OneDrive	In de OneDrive van een andere organisatie
 	Send files to people outside my organization	Bestanden verzenden naar mensen buiten mijn organisatie
@@ -4635,7 +4635,7 @@ stranger	Ignore	Negeren
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	Externe personen
 	What my organization decides	Wat mijn organisatie bepaalt
-	Signed-in people come in directly	Aangemelde personen komen direct binnen
+	People of trusted organizations come in directly	Personen van vertrouwde organisaties komen direct binnen
 	Anyone with the link comes in directly	Iedereen met de link komt direct binnen
 	Everyone waits for me	Iedereen wacht op mij
 	Who can present	Wie kan presenteren

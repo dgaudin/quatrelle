@@ -4609,7 +4609,7 @@ tick	Read	נקרא
 	Shared with {people}, outside your organization	משותף עם {people}, מחוץ לארגון שלכם
 	OneDrive didn't let you share it with {people} yet	OneDrive עדיין לא אפשר לכם לשתף אותו עם {people}
 	Share it in OneDrive	לשתף ב-OneDrive
-	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	שתפו אותו שם פעם אחת, ואז בחרו נסה שוב: ייתכן ש-OneDrive יוסיף את האדם הזה לארגון שלכם כאורח
+	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	שתפו אותו שם פעם אחת, ואז בחרו נסה שוב: ייתכן ש-OneDrive ייצור חשבון אורח בארגון שלכם
 	Teams doesn't say who is in this conversation: the file can't be shared here	Teams לא אומר מי נמצא בשיחה הזו: אי אפשר לשתף כאן את הקובץ
 	In another organization's OneDrive	ב-OneDrive של ארגון אחר
 	Send files to people outside my organization	לשלוח קבצים לאנשים מחוץ לארגון שלי
@@ -4634,7 +4634,7 @@ stranger	Ignore	להתעלם
 # Teams with people outside the organisation: the meetings they come to.
 	People outside	אנשים מבחוץ
 	What my organization decides	מה שהארגון שלי קובע
-	Signed-in people come in directly	מי שמחובר לחשבון נכנס ישירות
+	People of trusted organizations come in directly	אנשים מארגונים מהימנים נכנסים ישירות
 	Anyone with the link comes in directly	כל מי שיש לו הקישור נכנס ישירות
 	Everyone waits for me	כולם מחכים לי
 	Who can present	מי יכול להציג

@@ -9,7 +9,7 @@ fn lobby_text(l: Option<Lobby>) -> &'static str {
     match l {
         None => tl!("What my organization decides"),
         Some(Lobby::Organization) => tl!("People outside wait in the lobby"),
-        Some(Lobby::Trusted) => tl!("Signed-in people come in directly"),
+        Some(Lobby::Trusted) => tl!("People of trusted organizations come in directly"),
         Some(Lobby::Everyone) => tl!("Anyone with the link comes in directly"),
         Some(Lobby::OnlyMe) => tl!("Everyone waits for me"),
     }
