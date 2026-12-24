@@ -236,3 +236,18 @@ fn a_pop_message_moved_while_the_password_is_awaited_is_kept() {
     assert_eq!(subjects(&store, "pop-no-password", "Deleted Items").len(), 2);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A POP account the pool wasn't started with (another one is synced from the command line, a rule or a
+/// reminder moves mail of this one): known by the accounts kept, its message moved is filed too.
+#[test]
+fn a_message_of_a_pop_account_never_started_is_kept_as_it_moves() {
+    let (store, dir, acc, _silent) = pop_account("pop-not-started");
+    store.save_accounts(&[acc]).unwrap();
+    let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let one = key_of(&store, "pop-not-started", "INBOX", "One");
+    pool.submit(Job::Apply { account: "pop-not-started".into(), op: Op::Move { keys: vec![one], to: "Deleted Items".into() } });
+    pool.shutdown_and_wait();
+    assert_eq!(subjects(&store, "pop-not-started", "INBOX"), ["Two"]);
+    assert_eq!(subjects(&store, "pop-not-started", "Deleted Items").len(), 2);
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -353,3 +353,50 @@ fn a_rule_deleted_elsewhere_then_changed_here_is_made_anew_as_it_now_reads() {
     assert!(ours[0]["conditions"].to_string().contains("invoice due"), "{listed}");
     let _ = std::fs::remove_dir_all(&data);
 }
+
+/// A POP account's mail is on this computer alone: a message moved by a command is filed in the folder it goes
+/// to, its marks and its source with it, as the app does it. It left its folder, and was in none. One that
+/// can't be moved is said, and stays.
+#[test]
+fn a_pop_message_moved_from_the_cli_is_kept() {
+    use quatrelle_engine::store::Store;
+    let data = std::env::temp_dir().join(format!("quatrelle-cli-pop-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::create_dir_all(&data).unwrap();
+    let within = Duration::from_secs(30);
+    let opened = || Store::open_packed(&data, data.join("Quatrelle Files")).unwrap();
+    let add = r#"{"email":"person@pop.example","pop":true,"popHost":"127.0.0.1","popPort":9,"popSecurity":"none","deferSignIn":true}"#;
+    let r = cli(&data, &["run", "account.add", add], None, within);
+    assert!(r.ok, "{}", r.stderr);
+    let raw = |n: &str| format!("From: ana@x.example\r\nSubject: {n}\r\nMessage-ID: <{n}@x>\r\n\r\nThis is {n}\r\n").into_bytes();
+    let keys: Vec<String> = {
+        let store = opened();
+        quatrelle_net::pop::folders(&store, "a1").unwrap();
+        let file = |n: &str| quatrelle_net::pop::file_locally(&store, "a1", "INBOX", &raw(n), Default::default(), 1).unwrap().to_id();
+        ["One", "Two"].into_iter().map(file).collect()
+    };
+    let open = |k: &str| format!(r#"{{"key":"{k}"}}"#);
+    let trash = r#"{"folder":"Deleted Items"}"#;
+    let r = cli(&data, &["run", "list.open", &open(&keys[0]), "mail.flag", r#"{"on":true}"#, "mail.move", trash], None, within);
+    assert!(r.ok, "{} / {}", r.stdout, r.stderr);
+    let listed = |folder: &str| {
+        let store = opened();
+        let list = store.load_folder("a1", folder).unwrap().messages;
+        list.into_iter().map(|m| (m.subject.clone(), m.flags.flagged, store.read_body(&m.key) == Some(raw(&m.subject)))).collect::<Vec<_>>()
+    };
+    assert_eq!(listed("INBOX"), [("Two".to_string(), false, true)]);
+    assert_eq!(listed("Deleted Items"), [("One".to_string(), true, true)], "filed there, marked, with its source");
+    assert!(!r.stderr.contains("queued for the server"), "nothing to send: {}", r.stderr);
+
+    // The folder it goes to can't take one more (its last number is given): refused, said, and it stays.
+    {
+        let store = opened();
+        let mut full = store.load_folder("a1", "Deleted Items").unwrap();
+        full.uid_next = u32::MAX;
+        store.save_folder("a1", "Deleted Items", &full).unwrap();
+    }
+    let r = cli(&data, &["run", "list.open", &open(&keys[1]), "mail.move", trash], None, within);
+    assert!(!r.ok && r.stderr.contains("couldn't be kept"), "{} / {}", r.stdout, r.stderr);
+    assert_eq!(listed("INBOX"), [("Two".to_string(), false, true)]);
+    let _ = std::fs::remove_dir_all(&data);
+}

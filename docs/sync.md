@@ -1167,7 +1167,9 @@ moves, deletes, drafts, the sent copy) is made in the cache only; the worker car
 itself, since no server copy comes back. What still waits for a worker held by its server as the
 account stops, or as Quatrelle closes, is made by the edit writer instead, and so is every change made
 while working offline, or while the account's password is awaited (`worker/changes/pop_edits.rs`); a
-worker that starts waits for those handed over before it. `account.add` with `pst` holds the account's first
+worker that starts waits for those handed over before it. `quatrelle-cli run` makes them with the same
+code (`pop_change_here`), as it ends with nothing left running to make them; one that can't be made is
+said, and the message stays where it was. `account.add` with `pst` holds the account's first
 connection until that data file has come into it (Outlook's "use an existing data file").
 
 ## In the browser (`apps/quatrelle-web`)

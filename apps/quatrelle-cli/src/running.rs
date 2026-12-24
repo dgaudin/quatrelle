@@ -14,7 +14,7 @@ use quatrelle_engine::Session;
 use quatrelle_engine::model::job::Secret;
 use quatrelle_engine::model::{Checked, Event, Job, SyncStatus};
 use quatrelle_engine::store::Store;
-use quatrelle_net::worker::{MemoryCredentials, Pool};
+use quatrelle_net::worker::{MemoryCredentials, Pool, pop_change_here};
 use serde_json::{Value, json};
 
 use crate::output::progress;
@@ -134,7 +134,7 @@ fn after_command(s: &mut Session, store: &Store, net: &mut Accounts, within: Dur
             errln!("{} calendar(s) didn't answer in time", waiting.len());
         }
     }
-    let (queued, other) = keep_changes(store, jobs)?;
+    let (queued, other) = keep_changes(store, jobs).map_err(|e| format!("a change to mail couldn't be kept: {e}"))?;
     if queued > 0 {
         errln!("{queued} change(s) queued for the server: `sync` sends them");
     }
@@ -635,7 +635,7 @@ fn applied(s: &mut Session, store: &Store, pool: &mut Pool, started: &[String], 
         match (&j, work_of(&j)) {
             (Job::Apply { .. }, _) => {
                 if let Err(e) = keep_changes(store, vec![j]) {
-                    errln!("a change couldn't be kept: {e}");
+                    errln!("a change to mail couldn't be kept: {e}");
                 }
             }
             (_, Work::Account(_)) if started.iter().any(|a| a == j.account()) => {
@@ -651,14 +651,18 @@ fn applied(s: &mut Session, store: &Store, pool: &mut Pool, started: &[String], 
 }
 
 /// Changes to mail (moves, flags, deletions, folders) kept as the app keeps them: made in the
-/// cache and queued for the server, which the next `sync` sends (they were dropped before).
-/// How many were kept, and how many other jobs (sending, fetching) were left to the app.
+/// cache and queued for the server, which the next `sync` sends (they were dropped before). A POP
+/// account's are made here and done: its mail is on this computer alone. In order, up to the first that
+/// can't be made. How many wait for a server, and the other jobs (sending, fetching).
 fn keep_changes(store: &Store, jobs: Vec<Job>) -> Result<(usize, Vec<Job>), String> {
     let mut queued = 0;
     let mut other = Vec::new();
     for job in jobs {
         match job {
             Job::Apply { account, op } => {
+                if pop_change_here(store, &account, &op)? {
+                    continue;
+                }
                 store.apply_op(&account, &op).map_err(|e| e.to_string())?;
                 store.add_op(&account, op).map_err(|e| e.to_string())?;
                 queued += 1;

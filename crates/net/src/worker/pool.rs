@@ -653,7 +653,7 @@ impl Pool {
             // folder refresh could paint the server's old state over the edit, and closing the
             // app dropped it. A POP account's worker keeps its own bookkeeping, so it still goes
             // that way.
-            Job::Apply { account, op } if self.configs.get(&account).is_some_and(|c| c.pop.is_some()) => self.submit_pop(account, op),
+            Job::Apply { account, op } if self.is_pop(&account) => self.submit_pop(account, op),
             Job::Apply { account, op } if self.records_edits(&account) => {
                 // Into the cache and the journal on the edit writer's thread (in order, before the
                 // account's thread hears of it): not on the window's.

@@ -97,6 +97,22 @@ fn make_here(store: &Store, account: &str, seen: u64, op: Op) -> Made {
     })
 }
 
+/// A change to `account`'s mail made at once on the caller's thread, as the edit writer makes it, when it's a
+/// POP account: for the command line, which ends with nothing left running to make it. `false`, and nothing
+/// done, for another kind of account, whose change waits for its server; why, for one that couldn't be made.
+pub fn pop_change_here(store: &Store, account: &str, op: &Op) -> std::result::Result<bool, String> {
+    if !kept_as_pop(store, account).map_err(|e| e.to_string())? {
+        return Ok(false);
+    }
+    let made = make_here(store, account, store.removals(account), op.clone());
+    if made.errors.is_empty() { Ok(true) } else { Err(made.errors.join("; ")) }
+}
+
+/// Whether `account` is a POP one, by the accounts kept.
+fn kept_as_pop(store: &Store, account: &str) -> Result<bool> {
+    Ok(store.load_accounts()?.iter().any(|a| a.id == account && a.pop.is_some()))
+}
+
 /// The edit writer's part: `op`, or what still waits in `edits`, made and told.
 pub(in crate::worker) fn pop_edits_here(store: &Store, sink: &Sink, account: &str, edits: &PopEdits) {
     while let Some(made) = edits.make_next(store, account) {
@@ -149,6 +165,18 @@ impl Worker {
 }
 
 impl Pool {
+    /// Whether `account` is a POP one: one this pool never started is known by the accounts kept (the command
+    /// line starts one account, and what comes for it can change another's mail).
+    pub(in crate::worker) fn is_pop(&self, account: &str) -> bool {
+        match self.configs.get(account) {
+            Some(c) => c.pop.is_some(),
+            None => kept_as_pop(&self.store, account).unwrap_or_else(|e| {
+                log::warn!("{account}: the accounts weren't read: {e}");
+                false
+            }),
+        }
+    }
+
     /// A POP account's change handed to its thread, or to the edit writer when it has none.
     pub(in crate::worker) fn submit_pop(&mut self, account: String, op: Op) {
         let seen = self.store.removals(&account);

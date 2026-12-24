@@ -282,7 +282,7 @@ mod sync;
 #[cfg(test)]
 pub(crate) use changes::imap_set_subject;
 use changes::{PENDING_DRAFTS, PendingDraft, keep_draft};
-pub use changes::{apply_remote, apply_remote_with};
+pub use changes::{apply_remote, apply_remote_with, pop_change_here};
 pub(crate) use connect::fenced;
 use connect::{SyncDone, connect_sealed, reader_stops, sync_folders};
 use scheduling::quick_job;
