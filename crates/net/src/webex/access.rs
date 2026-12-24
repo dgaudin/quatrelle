@@ -136,10 +136,10 @@ impl Access {
         assert!(self.owned_by(self.sign_in, id));
     }
 
-    /// Whether Webex is to be asked whose the sign-in is: the keychain has another than this Quatrelle put
+    /// The number of the sign-in Webex is to be asked about: the keychain has another than this Quatrelle put
     /// there.
-    pub(crate) fn replaced(&self) -> bool {
-        self.owner == Owner::Replaced
+    pub(crate) fn replaced(&self) -> Option<u64> {
+        (self.owner == Owner::Replaced).then_some(self.sign_in)
     }
 
     /// Whether the keychain gave nothing when it was last read: it may be locked, and open later.

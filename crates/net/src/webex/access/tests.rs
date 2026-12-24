@@ -183,7 +183,7 @@ fn an_answer_says_nothing_of_a_later_sign_in() {
             a.creds.set_secret(&keyring(), REFRESH_KEY, "s1").unwrap();
             // The token of the one before ran out.
             a.held = None;
-            assert!(a.bearer(None).is_ok() && a.replaced(), "whoever is signed in is served");
+            assert!(a.bearer(None).is_ok() && a.replaced().is_some(), "whoever is signed in is served");
         },
     ];
     for change in changes {

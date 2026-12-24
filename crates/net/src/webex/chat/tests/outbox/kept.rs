@@ -294,6 +294,33 @@ fn another_sign_in_in_the_keychain_is_asked_about_first() {
     }
 }
 
+/// The one put there is a sign-in Webex no longer takes (a keychain back from a backup): it is asked about once,
+/// and that is said. It was asked about every second, without end nor a word.
+#[test]
+fn a_sign_in_put_in_the_keychain_and_refused_is_asked_about_once() {
+    let mut h = ready();
+    {
+        let mut access = locked(&h.w.api.access);
+        access.creds.set_secret(&keyring(), REFRESH_KEY, REVOKED).unwrap();
+        access.held = None;
+    }
+    h.told();
+    let before = h.calls().len();
+    h.send("s0", "webex-1", "Mine alone");
+    h.during(3_600);
+    let calls = h.calls().split_off(before);
+    assert!((1..=2).contains(&calls.len()) && calls.iter().all(|c| c == "POST /v1/access_token"), "{}: {:?}", calls.len(), calls.first());
+    let told = h.told();
+    assert_eq!((status(&told), stand(&told)), (vec![(Status::SignInAgain, None)], vec![("webex-1".to_string(), OutState::Waiting)]));
+    // Signed in again, all goes on.
+    let access = h.w.api.access.clone();
+    locked(&access).signed_in("r2").unwrap();
+    locked(&access).owned_now_by(&me().id);
+    h.job(Job::Start { run: 2, client_id: "C1".into(), me: me() });
+    h.during(60);
+    assert_eq!((h.posts(), stand(&h.told())), (1, vec![]));
+}
+
 /// Hostile: records another person's name is on, or that no one could have written, are never sent; and
 /// what comes after them doesn't take their place.
 #[test]

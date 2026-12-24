@@ -163,6 +163,8 @@ pub(crate) struct Worker {
     blocked_until: Duration,
     /// Webex no longer takes the sign-in: nothing is asked until a new start.
     over: bool,
+    /// The last sign-in found in the keychain that wasn't put there here, once Webex is asked whose it is.
+    asked_about: Option<u64>,
     delay: Duration,
     last_unix: i64,
     /// How far Webex's clock is ahead of this computer's, in seconds, by its last answer that said the
@@ -199,6 +201,7 @@ impl Worker {
             unwritten: 0,
             blocked_until: Duration::ZERO,
             over: false,
+            asked_about: None,
             delay: Duration::ZERO,
             last_unix: 0,
             ahead: None,
@@ -380,8 +383,8 @@ impl Worker {
                 locked(&self.api.access).pause(wait.as_secs(), unix);
                 self.set_status(Status::UpToDate, Some(unix.saturating_add(secs(wait))));
             }
-            // Whose it is now is asked in a moment, before anything else.
-            ApiError::SignIn if locked(&self.api.access).replaced() => {
+            // Whose it is now is asked in a moment, before anything else; once: refused then, it is as any.
+            ApiError::SignIn if self.another_found() => {
                 self.theirs = None;
                 self.blocked_until = self.now().saturating_add(MIN_WAKE);
             }
@@ -397,6 +400,13 @@ impl Worker {
             }
             _ => self.answered(),
         }
+    }
+
+    /// Whether the keychain has a sign-in that wasn't put there here, and that Webex wasn't asked about yet.
+    fn another_found(&mut self) -> bool {
+        let found = locked(&self.api.access).replaced().filter(|found| self.asked_about != Some(*found));
+        self.asked_about = found.or(self.asked_about);
+        found.is_some()
     }
 
     /// Wait before asking again: 30 seconds, then twice as long, up to 5 minutes.
