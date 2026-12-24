@@ -356,6 +356,24 @@ fn a_sign_in_refused_isnt_tried_without_end() {
     );
 }
 
+/// Webex renews the sign-in and refuses it all the same (trouble of its own): it is said, asked again less and
+/// less often, and goes on by itself once that is over. It took a new sign-in.
+#[test]
+fn a_fresh_token_refused_is_tried_again_later() {
+    let mut h = harness(account(1));
+    h.read_first();
+    h.told();
+    let before = h.calls().len();
+    h.fake(|c| c.instead = vec![("GET /v1", 401, json!({}))]);
+    h.during(3_600);
+    let asked = h.calls().split_off(before).iter().filter(|c| c.starts_with("GET /v1")).count();
+    assert!((20..=40).contains(&asked), "{asked}: twice at each, every five minutes at the end");
+    assert_eq!(status(&h.told()).last(), Some(&(Status::SignInAgain, None)));
+    h.fake(|c| c.instead.clear());
+    h.during(400);
+    assert_eq!(status(&h.told()), [(Status::UpToDate, None)]);
+}
+
 /// An answer that isn't one, to the first question of all, is waited out: it isn't asked without end.
 #[test]
 fn whose_it_is_isnt_asked_without_end() {

@@ -389,8 +389,11 @@ impl Worker {
                 self.blocked_until = self.now().saturating_add(MIN_WAKE);
             }
             ApiError::SignIn => {
-                // A keychain that gives nothing may only be locked: it is read again, and Webex isn't asked.
-                self.over = !locked(&self.api.access).empty();
+                // A keychain that gives nothing may only be locked: it is read again, and Webex isn't asked. And
+                // a sign-in it renews and refuses at once is its own trouble: asked again, seldom.
+                let access = locked(&self.api.access);
+                self.over = !access.empty() && !access.stands(&self.me.id);
+                drop(access);
                 self.back_off();
                 self.set_status(Status::SignInAgain, None);
             }

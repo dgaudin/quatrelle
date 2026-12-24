@@ -59,6 +59,8 @@ pub struct Access {
     /// How many sign-ins were here before this one: which one an answer was got with.
     sign_in: u64,
     owner: Owner,
+    /// Webex's last answer to a renewal was a token.
+    renewed: bool,
     /// When Webex may be asked again, in Unix seconds, once it said to wait (0: it didn't).
     paused_until: i64,
 }
@@ -98,6 +100,7 @@ impl Access {
             renewals: 0,
             sign_in: 0,
             owner: Owner::Unasked,
+            renewed: false,
             paused_until: 0,
         }))
     }
@@ -147,9 +150,15 @@ impl Access {
         self.empty
     }
 
+    /// Whether the sign-in, `person`'s, was renewed when it was last tried: its token refused all the same is
+    /// Webex's trouble, not the person's to mend.
+    pub(crate) fn stands(&self, person: &str) -> bool {
+        self.renewed && self.serves(Some(person)).is_ok()
+    }
+
     /// Another sign-in is here now, `owner`'s: nothing is held of the one before.
     fn another(&mut self, owner: Owner) {
-        (self.held, self.kept, self.unsaved, self.owner) = (None, None, None, owner);
+        (self.held, self.kept, self.unsaved, self.owner, self.renewed) = (None, None, None, owner, false);
         self.sign_in = self.sign_in.wrapping_add(1);
     }
 
@@ -215,7 +224,9 @@ impl Access {
         let refresh = self.unsaved.as_ref().map_or_else(|| Ok(kept.clone()), |(new, _)| oauth::unsealed(new)).map_err(failed)?;
         let mut p = provider(&self.client_id, &secret).ok_or(WebexError::SignIn)?;
         p.token_url.clone_from(&self.token_url);
-        let t = oauth::refresh(&p, &refresh).map_err(|e| if matches!(e, NetError::Auth(_)) { WebexError::SignIn } else { failed(e) })?;
+        let t = oauth::refresh(&p, &refresh);
+        self.renewed = t.is_ok();
+        let t = t.map_err(|e| if matches!(e, NetError::Auth(_)) { WebexError::SignIn } else { failed(e) })?;
         // A refresh may hand out a new refresh token, which replaces the old one for good. If
         // the keychain refuses it, it waits here for the next refresh, which offers it again.
         let newest = t.refresh.as_ref().map(oauth::unsealed).transpose().map_err(failed)?.filter(|r| !r.is_empty()).unwrap_or(refresh);
