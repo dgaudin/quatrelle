@@ -9,6 +9,7 @@ use quatrelle_engine::Scheme;
 use serde_json::json;
 
 use super::*;
+use crate::key_tips;
 use crate::widgets::{self, Groups};
 
 /// The ribbon's tabs.
@@ -81,6 +82,7 @@ pub(crate) fn compose_ribbon(ui: &mut Ui, tokens: &Tokens, ed: &mut Editor, c: &
     egui::ScrollArea::horizontal().id_salt(("compose-ribbon", c.id)).show(ui, |ui| {
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
+            let _tips = key_tips::row(ui, tips_id(c), key_tips::Level::Buttons);
             let mut groups = Groups::new(ui);
             match ed.tab {
                 ComposeTab::Message => {
@@ -181,9 +183,15 @@ pub(crate) fn compose_ribbon(ui: &mut Ui, tokens: &Tokens, ed: &mut Editor, c: &
     }
 }
 
+/// The ribbon's name to its letters (`keys/key_tips.rs`).
+fn tips_id(c: &Compose) -> egui::Id {
+    egui::Id::unique(("compose-ribbon", c.id))
+}
+
 /// The tab strip: the tabs at the left; Save at the right, and in a window Pop in and Discard.
 fn tabs(ui: &mut Ui, t: Tokens, ed: &mut Editor, c: &Compose, input: &RibbonInput<'_>, acts: &mut Vec<Action>) {
     ui.horizontal(|ui| {
+        let _tips = key_tips::row(ui, tips_id(c), key_tips::Level::Tabs);
         for (tab, label) in ComposeTab::ALL {
             let on = ed.tab == tab;
             let r = ui.add(
@@ -194,6 +202,7 @@ fn tabs(ui: &mut Ui, t: Tokens, ed: &mut Editor, c: &Compose, input: &RibbonInpu
                 }))
                 .frame_when_inactive(false),
             );
+            key_tips::tab(ui, &r, tl!(label));
             if on {
                 // The underline glides from the tab left to the one chosen.
                 let rect = r.rect;
@@ -248,10 +257,14 @@ fn clipboard(ui: &mut Ui, t: Tokens, ed: &mut Editor, c: &mut Compose, sel: &Ran
         }
     });
     widgets::stack(ui, |ui| {
-        if ui.add_enabled(some && !c.sending, egui::Button::new(tl!("Cut"))).on_hover_text("Ctrl+X").clicked() {
+        let r = ui.add_enabled(some && !c.sending, egui::Button::new(tl!("Cut"))).on_hover_text("Ctrl+X");
+        key_tips::name(ui, &r, tl!("Cut"));
+        if r.clicked() {
             cut(ui, ed, c, sel);
         }
-        if ui.add_enabled(some, egui::Button::new(tl!("Copy"))).on_hover_text("Ctrl+C").clicked() {
+        let r = ui.add_enabled(some, egui::Button::new(tl!("Copy"))).on_hover_text("Ctrl+C");
+        key_tips::name(ui, &r, tl!("Copy"));
+        if r.clicked() {
             copy_selection(ui, c, sel);
             ed.refocus = Some(sel.clone());
         }
@@ -301,22 +314,24 @@ fn font(ui: &mut Ui, t: Tokens, ed: &Editor, c: &Compose, sel: &Range<usize>, op
             ui.spacing_mut().item_spacing = vec2(2.0, 4.0);
             ui.horizontal(|ui| {
                 let shown = cur.font.clone().unwrap_or_else(|| FONTS[0].to_string());
-                egui::ComboBox::from_id_salt(("font-name", c.id)).width(118.0).selected_text(shown.as_str()).show_ui(ui, |ui| {
+                let r = egui::ComboBox::from_id_salt(("font-name", c.id)).width(118.0).selected_text(shown.as_str()).show_ui(ui, |ui| {
                     for (i, f) in FONTS.iter().enumerate() {
                         if ui.selectable_label(shown == *f, *f).clicked() {
                             ops.push(Op::Font((i > 0).then(|| f.to_string())));
                         }
                     }
                 });
+                key_tips::name(ui, &r.response, tl!("Font"));
                 // Text with no size of its own is in the message's (issue #267).
                 let shown = cur.size.unwrap_or(c.base_size());
-                egui::ComboBox::from_id_salt(("font-size", c.id)).width(48.0).selected_text(shown.to_string()).show_ui(ui, |ui| {
+                let r = egui::ComboBox::from_id_salt(("font-size", c.id)).width(48.0).selected_text(shown.to_string()).show_ui(ui, |ui| {
                     for z in rich::SIZES {
                         if ui.selectable_label(shown == z, z.to_string()).clicked() {
                             ops.push(Op::Size(z));
                         }
                     }
                 });
+                key_tips::name(ui, &r.response, tl!("Size"));
                 for (ic, tip, op) in [
                     (Icon::FontGrow, "Increase font size (Ctrl+])", Op::Grow),
                     (Icon::FontShrink, "Decrease font size (Ctrl+[)", Op::Shrink),
@@ -604,10 +619,10 @@ fn options(ui: &mut Ui, t: Tokens, c: &mut Compose, input: &RibbonInput<'_>, gro
 /// HTML or plain text, as Outlook's Format group.
 fn format_choice(ui: &mut Ui, c: &mut Compose) {
     widgets::stack(ui, |ui| {
-        if ui.radio(!c.plain, tl!("HTML")).clicked() {
+        if widgets::ribbon_radio(ui, !c.plain, tl!("HTML")).clicked() {
             c.plain = false;
         }
-        if ui.radio(c.plain, tl!("Plain text")).on_hover_text(tl!("Send without formatting")).clicked() {
+        if widgets::ribbon_radio(ui, c.plain, tl!("Plain text")).on_hover_text(tl!("Send without formatting")).clicked() {
             c.plain = true;
         }
     });

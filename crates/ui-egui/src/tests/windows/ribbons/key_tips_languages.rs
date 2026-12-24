@@ -186,3 +186,39 @@ fn a_message_s_window_has_a_letter_on_every_button_in_every_language() {
     let _ = std::fs::remove_dir_all(dir);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+
+/// The tabs of a message being written, in every language.
+#[test]
+fn a_message_being_written_has_a_letter_on_every_button_in_every_language() {
+    let (mut a, dir) = app("tips-compose");
+    let ctx = egui::Context::default();
+    // Nothing beside the message, so what's in its ribbon's row is the ribbon's.
+    a.run("view.todoBar", json!({"calendar": false, "people": false, "tasks": false}));
+    a.run("mail.new", json!({}));
+    let mut bad = Vec::new();
+    for lang in crate::i18n::Lang::all().map(|l| l.code()).collect::<Vec<_>>() {
+        a.ui.language = lang.into();
+        for label in ["Message", "Insert", "Options", "Format Text", "Review"] {
+            for _ in 0..3 {
+                draw(&ctx, &mut a, vec![], WIDE);
+            }
+            draw(&ctx, &mut a, vec![key(Key::F10, Modifiers::NONE)], WIDE);
+            let shown = key_tips::on_screen(&ctx).unwrap_or_default();
+            let Some((_, code, tab, _)) = shown.iter().find(|(n, ..)| n == tl!(label)).cloned() else {
+                bad.push(format!("{lang}: no letter for {label}"));
+                continue;
+            };
+            type_code(&ctx, &mut a, &code, WIDE);
+            // The row under the tabs: its large buttons and the small ones on two rows.
+            // (The panes beside it, on either side by the language, aren't its.)
+            let pane = a.ui.compose_area.unwrap().1;
+            let row = egui::Rect::from_min_max(egui::pos2(pane.left(), tab.bottom() + 2.0), egui::pos2(pane.right(), tab.bottom() + 80.0));
+            bad.extend(wrong(&ctx, row, egui::LayerId::background()).into_iter().map(|w| format!("{lang}: {label}: {w}")));
+            draw(&ctx, &mut a, vec![key(Key::F10, Modifiers::NONE)], WIDE);
+            assert!(key_tips::on_screen(&ctx).is_none(), "F10 again is out");
+        }
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    let _ = std::fs::remove_dir_all(dir);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}

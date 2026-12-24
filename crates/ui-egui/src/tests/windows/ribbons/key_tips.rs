@@ -161,6 +161,40 @@ fn alt_with_anything_else_shows_nothing() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// While a message is written, letters go to the ribbon and not into its text, which keeps the
+/// keyboard; a letter of no button is nobody's.
+#[test]
+fn nothing_typed_for_the_ribbon_goes_into_the_message() {
+    let (mut a, dir, ctx) = started("tips-text");
+    a.run("mail.new", json!({}));
+    for _ in 0..6 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let typed = |a: &MailApp| {
+        let c = a.session.compose.as_ref().unwrap();
+        (c.to.clone(), c.subject.clone(), c.body.clone())
+    };
+    frame(&ctx, &mut a, vec![Event::Text("ana".into())]);
+    frame(&ctx, &mut a, vec![]);
+    assert!(ctx.text_edit_focused());
+    let was = typed(&a);
+    assert!(was.0.contains("ana") || was.2.contains("ana") || was.1.contains("ana"), "{was:?}");
+    let focus = ctx.memory(|m| m.focused());
+    frame(&ctx, &mut a, alt_tap());
+    // The main window's tabs and the message's, told apart.
+    code_of(&ctx, "Send / Receive");
+    frame(&ctx, &mut a, vec![key(Key::Num7, Modifiers::NONE), Event::Text("7".into()), key(Key::Backspace, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![key(Key::Delete, Modifiers::NONE), key(Key::Enter, Modifiers::NONE)]);
+    assert!(shown(&ctx));
+    go(&ctx, &mut a, "Options");
+    assert_eq!(ctx.memory(|m| m.focused()), focus, "the text keeps the keyboard");
+    let cc = a.session.compose.as_ref().unwrap().show_cc;
+    go(&ctx, &mut a, "Bcc");
+    assert_ne!(a.session.compose.as_ref().unwrap().show_cc, cc);
+    assert_eq!(typed(&a), was);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The user's own F10 stays theirs, a key of their own shows the letters, and a dialog or a menu
 /// over the ribbon keeps them away.
 #[test]

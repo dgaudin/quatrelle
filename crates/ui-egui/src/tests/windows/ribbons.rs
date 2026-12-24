@@ -8,6 +8,7 @@ use super::*;
 mod calendar_ribbon;
 mod chats_ribbon;
 mod key_tips;
+mod key_tips_drawn;
 mod key_tips_languages;
 pub(in crate::tests) mod main_ribbon;
 mod message_ribbon;
