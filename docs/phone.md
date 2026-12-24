@@ -32,8 +32,10 @@ Each step is of use alone. From a computer that reaches the CUCM as phones do:
    normally ends with `server recognised: no`.
 
 2. **The server recognised.** Download the node's certificate: *Cisco Unified OS Administration ›
-   Security › Certificate Management*, the **CallManager** certificate, *Download .PEM File*. Compare its
-   fingerprint with the one step 1 printed, then:
+   Security › Certificate Management*, the **CallManager** certificate, *Download .PEM File*. **Download it,
+   and nothing else:** *Regenerate* and *Delete*, on the same page, change the certificate every phone knows
+   this node by. Compare its fingerprint with the one step 1 printed (with `--names`, when an authority signed
+   it), then:
 
    ```
    quatrelle-cli phone check --server cucm.example --trust CallManager.pem
@@ -49,9 +51,12 @@ Each step is of use alone. From a computer that reaches the CUCM as phones do:
    ```
 
    It writes `quatrelle-phone.pem`, to load on the CUCM (section 2), and `quatrelle-phone.key`, **a
-   secret**: it never leaves this computer, and is deleted after the trial. No file is ever written over.
+   secret**: it never leaves this computer, and is deleted after the trial. No file is ever written over. On
+   Windows the key has the permissions of its folder: give `--out` a folder of your own profile. The certificate
+   says that it isn't an authority's: its key can sign for this phone, and vouch for nothing else.
 
-4. **The registration**, once section 2 is done:
+4. **The registration**, once section 2 is done, with the test line and the test user made there, **never
+   those of a phone in use**: the check would register in its place, then leave it unregistered.
 
    ```
    quatrelle-cli phone check --server cucm.example --trust CallManager.pem \
@@ -67,43 +72,68 @@ ends by itself, normally within two minutes.
 
 ## 2. What the CUCM's administrator sets up
 
-Use **a test user, a test phone and a test line**, with nobody's number on it. Menus are those of Cisco
-Unified CM Administration, release 15, in Cisco's own guides (section 6), unless said otherwise. The
-steps marked † are not in Cisco's AS-SIP guide: they are our reading.
+Everything below is **added** for the trial, under names of its own: a test user, a test phone, a test line,
+with nobody's number on it. No user, phone, line, profile, certificate or parameter you already have is
+changed. Where one of yours isn't what a step expects, stop there, and say so when you send the lines back:
+that is an answer too.
+
+> **One step interrupts phones. Step 3 restarts the *Cisco CallManager* service of a node: every phone
+> registered to that node loses its registration (it goes to the next node of its group if it has one, and is
+> dead until the service is back if it hasn't), the node's trunks and gateways stop, and calls may be cut.
+> Do it outside working hours, or on a test node.** The other steps interrupt nothing: do them all first, and
+> step 3 last, so that one restart is enough. Without such a moment, leave section 2 for later: steps 1 and 2 of
+> section 1 change nothing on the CUCM, and what they print is already of use.
+
+Menus are those of Cisco Unified CM Administration, release 15, in Cisco's own guides (section 6), unless said
+otherwise. The steps marked † are not in Cisco's AS-SIP guide: they are our reading, as are the effects and the
+warnings given here. The names and numbers (`quatrelle-test`, `2001`…) are examples: check that yours are free.
 
 1. **The digest user.** *User Management › End User › Add New*: a User ID (`quatrelle-test`), a Last Name,
-   and **Digest Credentials**, a password made for this trial. One user goes with one third-party phone
-   only: such a phone sends no MAC address, and is known by its user.
-2. **The port.** *System › Cisco Unified CM*, the node: **SIP Phone Secure Port**, 5061 unless it was
-   changed. After a change: *Save*, *Apply Config*, and in *Cisco Unified Serviceability › Tools › Control
-   Center – Feature Services* restart *Cisco CallManager* and *Cisco CTL Provider*. A restart interrupts
-   phones: not needed when 5061 is already there.
-3. **The certificate.** † *Cisco Unified OS Administration › Security › Certificate Management › Upload
-   Certificate*: `quatrelle-phone.pem`, with the purpose **CallManager-trust**, then restart *Cisco
-   CallManager* on the node when phones can be interrupted. Cisco's security guide has a certificate loaded
-   for phones of its preferred vendors; it doesn't say so of AS-SIP endpoints.
+   and **Digest Credentials**, a password made for this trial. A new user, never one who has a phone: one user
+   goes with one third-party phone only, as such a phone sends no MAC address and is known by its user. With the
+   user of a real phone, the check would take that phone's place, then leave it unregistered.
+2. **The port and the mode, to read only.** *System › Cisco Unified CM*, the node: **SIP Phone Secure Port**,
+   5061 unless it was changed. If it is another, don't change it, every encrypted phone of the node uses it: give
+   it to the check, `--server cucm.example:5071`. *System › Enterprise Parameters*: **Cluster Security Mode**, 0
+   (not secure) or 1 (mixed). Don't change it either, that touches every phone of the cluster: write it down, and
+   send it back with the lines.
+3. **The certificate.** † **This is the step that interrupts phones: see above, and choose the moment first.**
+   *Cisco Unified OS Administration › Security › Certificate Management › Upload Certificate/Certificate chain*:
+   `quatrelle-phone.pem`, with the purpose **CallManager-trust** and no other (*CallManager*, without `-trust`, is
+   the node's own certificate). It is added beside those already there, and copied to every node of the cluster.
+   Then, at the moment chosen, *Cisco Unified Serviceability › Tools › Control Center – Feature Services*: restart
+   *Cisco CallManager*, on the node given with `--server` and on no other. Cisco's security guide has a
+   certificate loaded for phones of its preferred vendors; it doesn't say so of AS-SIP endpoints.
 4. **The security profile.** *System › Security › Phone Security Profile › Add New*, *Third-party AS-SIP
-   Endpoint*, *SIP*:
+   Endpoint*, *SIP*. A new one: a change to a profile in use resets the phones that have it.
    - *Name*: † exactly the certificate's name (`quatrelle-phone.studio.example`). The security guide asks
      this of preferred vendors' phones: the profile's name must match the certificate's DNS name exactly.
    - *Device Security Mode*: **Encrypted**.
    - **Enable Digest Authentication**: checked.
-5. **The SIP profile.** *Device › Device Settings › SIP Profile*: a copy of the standard one, with
-   **Assured Services SIP conformance** checked (required for third-party AS-SIP phones).
+5. **The SIP profile.** *Device › Device Settings › SIP Profile*: *Copy* the standard one, give the copy a name,
+   and check **Assured Services SIP conformance** in the copy (required for third-party AS-SIP phones). Never in
+   the standard one: your phones have it.
 6. **The phone.** *Device › Phone › Add New › Third-Party AS-SIP Endpoint*:
    - *MAC Address*: any that no other phone has, for example `02AABBCCDDEE`.
-   - *Device Pool*, *Phone Button Template*, *Owner User ID*, *Device Trust Mode*: as for your other phones.
+   - *Device Pool*, *Phone Button Template*, *Owner User ID*, *Device Trust Mode*: as for your other phones; the
+     node of step 3 must be in the Cisco Unified CM Group of that device pool.
    - *Device Security Profile* and *SIP Profile*: those of steps 4 and 5.
    - *Digest User*: the user of step 1.
    - *Require DTMF Reception* and *Early Offer support for voice and video calls*: they matter to calls, not
      to this check.
-7. **The line.** On the phone, *Add a new DN*: the test number (`2001`). *Save*, *Apply Config*.
-8. **The user's phone.** Back in *End User*, *Device Association*: the phone just made.
-9. **The firewall.** TCP from the computer to the node's SIP Phone Secure Port. An inspection of TLS on the
+7. **The line.** Look first in *Call Routing › Route Plan Report* that the test number (`2001` here) isn't
+   there. Then on the phone, *Add a new DN*: that number. If the page shows that another device has it already, stop
+   and take another number: the line would be shared, what you change in it would change for its owner, and its
+   calls would reach the check. *Save*, then *Apply Config* on this phone.
+8. **The user's phone.** Back in the test user's page, *Device Association*: the phone just made.
+9. **The firewall.** TCP from this one computer to the node's SIP Phone Secure Port. An inspection of TLS on the
    way would be seen as another certificate, and refused.
 
-**After the trial**, delete the phone, its line, its profiles and the user; delete `quatrelle-phone.pem` from
-the CUCM's trusted certificates, and the folder with the key from the computer.
+**After the trial**, delete what was added, and only that: the test phone, its line (*Route Plan Report*, once it
+has no phone), the two profiles, the user; in *Certificate Management*, the **CallManager-trust** certificate
+whose common name is the one given to `--name`, and no other of that list: phones and trunks rely on them. Then
+delete the folder with the key from the computer. No restart is needed for this: the service may go on taking
+the certificate until its next one, and nobody has its key any more.
 
 ## 3. Reading what it says
 
@@ -141,14 +171,15 @@ people reported, not checked), or *our reading*. An answer the check doesn't kno
 
 | It says | Look at |
 |---|---|
-| `port 5061: closed` or `no answer` | the port, the *Cisco CallManager* service, the firewall |
+| `port 5061: closed` or `no answer` | the port's number (section 2, step 2), whether the *Cisco CallManager* service runs, the firewall: to look at, not to restart |
 | `server recognised: no` | the certificate given with `--trust`: this node's own, downloaded again if it was renewed |
-| `no encryption in common` | the *TLS Ciphers* enterprise parameter: Quatrelle takes the ECDHE ones with AES GCM, not `TLS_RSA_WITH_AES_128_CBC_SHA` |
+| `server recognised: not known` | the server ended the connection before it could be judged: the port's number, and what inspects connections on the way |
+| `no encryption in common` | the *TLS Ciphers* enterprise parameter, to read only, as it is the whole cluster's: Quatrelle takes the ECDHE ones with AES GCM, not `TLS_RSA_WITH_AES_128_CBC_SHA`. Send its value back rather than change it |
 | `refused by the server (TLS alert: …)`, or `closed by the server without a word`, once Quatrelle's certificate was shown | steps 3 and 4 of section 2 |
-| `the password was refused: 401` | the digest credentials, the user's name, the phone's *Digest User* |
-| `404`, `Unable to find device/user in database` | the phone's *Digest User*, and the line |
-| `503`, `device type mismatch` | the phone's type |
-| `403` | the phone's security profile |
+| `the password was refused: 401` | the test user's digest credentials and name, the test phone's *Digest User* |
+| `404`, `Unable to find device/user in database` | the test phone's *Digest User*, and its line |
+| `503`, `device type mismatch` | the test phone's type |
+| `403` | the test phone's security profile |
 
 `message waiting light: announced` means that the CUCM sent the state of the line's voice mail by itself, as
 its guide says it does. `not announced` changes nothing to the answer.
@@ -162,13 +193,18 @@ its guide says it does. `not announced` changes nothing to the answer.
 - **The password** never leaves the computer: the CUCM gets a digest of it, over the verified connection
   only. It is kept encrypted in memory while the check runs, and written nowhere.
 - **To anyone else**: nothing. A server that sends the phone to another one isn't followed.
-- **A call** that rings the test line during the check is answered *busy* by Quatrelle: the line's other
-  phones go on ringing.
+- **A call** that rings the test line during the check is answered *busy* by Quatrelle. If the line had other
+  phones, they should go on ringing (our reading, not checked): one more reason for a line of its own.
 - **The lines printed** are made to be sent back as they are. They never have the password nor anything of the
   digest. The line, the user, the MAC address, the servers' names, the IP addresses and the certificates'
-  names are words in their place (`<line>`, `<user>`, `<server>`…), in the CUCM's own words too; read them all
-  the same before sending them. Fingerprints and dates of the certificates stay. `--names` shows everything,
-  for the person at the screen.
+  names are words in their place (`<line>`, `<user>`, `<server>`…). In the CUCM's own words, a word goes whole as
+  soon as it holds one of these names, or four characters of one in a row; so does whatever looks like a number
+  of six digits or more, an address, a computer's name or an account, the check's or not. A common word can go
+  with them: `phone`, when the certificate is named `quatrelle-phone`. What nothing tells from another word
+  stays, such as the surname of somebody the check never heard of: read the lines before sending them.
+- **The certificates'** dates stay, and the fingerprint of one that signed itself. That of a server's certificate
+  signed by an authority is left out: public authorities publish what they sign, and the server's name is found
+  there by it. `--names` shows everything, for the person at the screen.
 
 ## 5. What a real CUCM must still confirm
 
@@ -179,7 +215,9 @@ This was built from Cisco's public guides, and tried against a server of the tes
 - that a *Third-party AS-SIP Endpoint* set to *Encrypted* registers with a self-signed certificate, where that
   certificate is to be loaded, and which name of it must match what (section 2, steps 3 and 4);
 - whether the cluster must be in *mixed mode*: Cisco's guide asks it for its own phones' encryption and says
-  nothing of AS-SIP endpoints. In doubt, `utils ctl` on the CUCM's command line tells its mode;
+  nothing of AS-SIP endpoints. That is why the mode is read (section 2, step 2), and never changed for this
+  trial;
+- that *Cisco CallManager* must be restarted for the certificate to be taken;
 - that a contact with `transport=tls`, without a `+sip.instance`, suits it;
 - what the refusals known from forums only really mean.
 
