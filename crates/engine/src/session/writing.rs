@@ -210,9 +210,24 @@ impl Session {
         let body = if signature.is_empty() { String::new() } else { format!("\n\n{signature}") };
         let window = self.prefs.new_mail_window;
         let styles = mime::rich::Styles::plain(&body);
-        let (size, html) = (self.prefs.compose_size, self.prefs.compose_html);
+        let look = self.prefs.writing_look(false);
+        let (size, typed, html) = (look.size, look.style(), self.prefs.compose_html);
         let read_receipt = self.read_receipt_from(&account);
-        self.open_compose(Compose { id, account, body, styles, window, signature, signature_id, size, html, read_receipt, ..Default::default() });
+        self.open_compose(Compose {
+            id,
+            account,
+            body,
+            styles,
+            window,
+            signature,
+            signature_id,
+            size,
+            typed,
+            html,
+            read_receipt,
+            ..Default::default()
+        });
+        self.dress_compose();
         self.style_signature();
         self.compose.as_mut().ok_or_else(|| CmdError::Failed("compose".into()))
     }
@@ -297,6 +312,7 @@ impl Session {
             }
         }
         let read_receipt = self.read_receipt_from(&account);
+        let look = self.prefs.writing_look(true);
         self.open_compose(Compose {
             id,
             account,
@@ -310,7 +326,8 @@ impl Session {
             styles,
             in_reply_to: d.in_reply_to,
             references: d.references,
-            size: self.prefs.compose_size,
+            size: look.size,
+            typed: look.style(),
             html: self.prefs.compose_html,
             read_receipt,
             attachments,
@@ -325,6 +342,7 @@ impl Session {
             quote,
             ..Default::default()
         });
+        self.dress_compose();
         self.style_signature();
         if let Some(c) = self.compose.as_mut() {
             c.started = Some(c.fingerprint());
@@ -371,8 +389,9 @@ impl Session {
         let subject = r.parsed.as_ref().map(|p| p.subject.trim().to_string()).unwrap_or_default();
         let name = format!("{}.eml", if subject.is_empty() { "message" } else { subject.as_str() });
         if let Some(c) = self.compose.as_mut() {
+            // Before the text: what's typed is given its look around it.
+            (c.signature, c.signature_id) = (sig.clone(), signature_id);
             c.set_text(if sig.is_empty() { String::new() } else { format!("\n\n{sig}") });
-            (c.signature, c.signature_id) = (sig, signature_id);
             c.quote = None;
             c.attachments = vec![OutAttachment::message(name, raw)];
         }

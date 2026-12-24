@@ -11,6 +11,7 @@ mod cloud_links;
 mod delayed;
 mod files;
 mod fonts;
+mod look;
 mod mentions;
 mod options;
 mod sending;

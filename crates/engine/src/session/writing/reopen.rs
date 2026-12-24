@@ -135,6 +135,8 @@ impl Session {
             c.source = Some(src);
             c.mode = Some(mode);
         }
+        // What's typed in it from now on, where its text says nothing of its look.
+        c.typed = self.prefs.writing_look(c.mode.is_some()).style();
         // Its Nextcloud links, which only a draft's copy keeps: read again on their server.
         c.links = self.links_from_saved(raw);
         self.recognise_signature(&mut c);

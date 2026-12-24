@@ -9,7 +9,7 @@
 //! command (bounded, on one line). The link is made from the account's own server and the
 //! token the server gave (checked by the worker and again before the room is kept).
 
-use quatrelle_mime::rich::{self, Styles};
+use quatrelle_mime::rich;
 
 use super::*;
 use crate::session::writing::Answered;
@@ -160,7 +160,7 @@ impl Session {
         if !c.body.starts_with('\n') {
             text.push('\n');
         }
-        let mut styles = Styles::plain(&text);
+        let mut styles = c.typed_styles(&text);
         let (old, old_styles) = (std::mem::take(&mut c.body), std::mem::take(&mut c.styles));
         rich::append(&mut text, &mut styles, &old, &old_styles);
         c.body = text;

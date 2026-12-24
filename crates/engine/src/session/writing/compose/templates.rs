@@ -88,7 +88,7 @@ impl Session {
             c.body.insert_str(byte, &text);
             let around = match at.checked_sub(1) {
                 Some(before) => Style { link: None, ..c.styles.style(before).for_typing() },
-                None => Style::default(),
+                None => c.typed.clone(),
             };
             let mut st = std::mem::take(&mut c.styles);
             st.edit_at(&old, &c.body, &around, Some(end));

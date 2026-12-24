@@ -328,7 +328,7 @@ impl Session {
         let out = self.reply_compose(ReplyMode::Reply)?;
         if let Some(c) = self.compose.as_mut() {
             let add = format!("{}\n", text.trim());
-            let add_styles = quatrelle_mime::rich::Styles::plain(&add);
+            let add_styles = c.typed_styles(&add);
             quatrelle_mime::rich::splice(&mut c.body, &mut c.styles, 0..0, &add, &add_styles);
         }
         Ok(out)

@@ -262,6 +262,7 @@ pub(super) fn compose_update(s: &mut Session, v: &Value) -> CmdResult {
             let (text, styles) = quatrelle_mime::rich::from_markup(&cap(x));
             c.body = text;
             c.styles = styles;
+            c.dress();
         } else {
             c.set_text(cap(x));
         }
