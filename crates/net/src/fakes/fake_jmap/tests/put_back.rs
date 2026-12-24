@@ -24,7 +24,8 @@ fn mail_put_back_from_deleted_items_outlives_a_delete_made_offline() {
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from(PASSWORD)) });
     eventually("Trash listed", || listed("Trash").len() == 2);
-    pool.shutdown();
+    // The numbers it gave them are kept a moment after the list.
+    pool.shutdown_and_wait();
     // Offline: both deleted for good here; the server learns of it later.
     let op = Op::Expunge { keys: listed("Trash").into_iter().map(|m| m.key).collect(), tidy: false };
     store.apply_op("a1", &op).unwrap();
@@ -64,7 +65,8 @@ fn a_delete_waits_while_the_server_doesnt_say_where_a_message_is() {
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from(PASSWORD)) });
     eventually("Junk listed", || listed().len() == 4);
-    pool.shutdown();
+    // The numbers it gave them are kept a moment after the list.
+    pool.shutdown_and_wait();
     let op = Op::Expunge { keys: listed().into_iter().map(|m| m.key).collect(), tidy: false };
     store.apply_op("a1", &op).unwrap();
     store.add_op("a1", op).unwrap();

@@ -117,9 +117,10 @@ impl Away {
             ..Default::default()
         };
         let away = Away { server, dir, store, account };
-        let mut pool = away.online();
+        let pool = away.online();
         eventually("the folder listed", || away.listed(path).len() == count);
-        pool.shutdown();
+        // The numbers it gave them are kept a moment after the list.
+        pool.shutdown_and_wait();
         away
     }
 
