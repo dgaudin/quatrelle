@@ -330,7 +330,7 @@ Nothing is lost, and nothing goes twice, without a word:
 ### Agents
 
 An AI agent connected to Quatrelle ([mcp.md](mcp.md)) can't read your Webex messages: no command gives it
-their text. What it would send, change, delete, mark or download asks you first, in words: the
+their text (a picture of the window, which it can ask for, shows the conversation open in it). What it would send, change, delete, mark or download asks you first, in words: the
 conversation, the person with their address, the whole text, the files, and that it notifies everyone or
 reaches someone outside your organisation when it does. What can't be named can't be allowed, nor what is
 aimed at a conversation whose members aren't known yet: open it once first.

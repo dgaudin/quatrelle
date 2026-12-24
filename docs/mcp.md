@@ -81,6 +81,15 @@ and reading pane stay as they are, and nothing is asked of a server (an organisa
 included: `find_people` gives what it answered before). `list_commands`,
 `execute_command`, `inspect` and `screenshot` need Quatrelle open with agents let in.
 
+## Conversations: what an agent sees and marks
+
+- **Opening one marks it read.** `teams.open`, `talk.open` and `webex.open` show a conversation in the
+  window, and one on screen is read, as when you open it yourself. They ask as any command does, but can
+  be put in **Always allow**, unlike `setRead`: an agent allowed to open conversations marks them read
+  without that question. For Teams and Talk, that is told to the server.
+- **No command gives an agent the text of a message** of Teams, Talk or Webex. A `screenshot` is a picture
+  of the window: it shows the conversation open in it, its messages included.
+
 ## You decide
 
 Each command an agent wants to run is shown in a small window of its own in Quatrelle, above the
