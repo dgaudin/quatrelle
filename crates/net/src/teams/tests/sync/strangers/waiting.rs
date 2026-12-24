@@ -162,3 +162,39 @@ fn what_waits_waits_for_teams_to_say_who_is_there() {
         assert_eq!(left, if came { vec!["1-1", "1-3"] } else { vec!["1-3"] });
     }
 }
+
+/// Teams refuses to say who is there, or fails on it each time while it answers the rest: what waits isn't sent on
+/// what was known before, and after some minutes it is said not to have gone, and why, rather than "Sending…" for
+/// ever. Sent again once Teams says who is there, it goes.
+#[test]
+fn what_waits_is_said_when_teams_never_says_who_is_there() {
+    let why = || OutState::NotSent { reason: Unsent::MembersUnknown, code: None };
+    for refused in [true, false] {
+        let mut r = begun_by_a_colleague();
+        r.w.work_offline(true);
+        writes_there(&mut r);
+        r.fake(|t| {
+            if refused {
+                t.forbid_members.push(TEAM.into());
+                t.outside.no_expand = true;
+            } else {
+                t.fail_next.insert("members".into(), u32::MAX);
+            }
+        });
+        r.w.work_offline(false);
+        r.turns(Duration::from_secs(120));
+        assert_eq!((written(&r), r.ops().len()), (vec![], 3), "{refused}: it waits first");
+        r.turns(Duration::from_secs(600));
+        assert_eq!((written(&r), kept(&r)), (vec![], vec![("1-1".to_string(), why()), ("1-3".to_string(), why())]), "{refused}");
+        let let_go = |o: &model::Outgoing| o.seq == 0 && o.local == "1-2" && o.state == why();
+        assert!(r.events().iter().any(|e| matches!(e, model::Event::Outbox { items, .. } if items.iter().any(let_go))), "{refused}");
+        r.fake(|t| {
+            t.forbid_members.clear();
+            t.outside.no_expand = false;
+            t.fail_next.clear();
+        });
+        r.w.job(Job::Retry { seq: r.ops()[0].seq });
+        r.turns(Duration::from_secs(400));
+        assert_eq!((written(&r), r.held(TEAM, "Between us")), (vec!["post".to_string()], 1), "{refused}");
+    }
+}

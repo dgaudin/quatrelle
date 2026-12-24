@@ -341,6 +341,7 @@ pub(super) fn read_members(w: &mut Worker, chat: &str, updated: Option<Option<i6
         }
         Err(e) => return Err(e),
     };
+    w.sync.members_named = members.is_some();
     let Some(copy) = &w.copy else { return Ok(true) };
     match members {
         Some((m, true)) => {

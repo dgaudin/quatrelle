@@ -7,7 +7,9 @@
 //! Nor does what was taken while nobody from outside was there, and waited: working offline, Quatrelle stopped, a
 //! file on its way up. As its turn comes ([`may_go`]), who is in the chat is read from Graph, the copy being as old as
 //! the last list read; [`FRESH`] holds for the steps that follow. A chat the user wrote in, or accepted, is theirs
-//! whoever comes: nothing is asked of it. Graph not saying who is there, it waits, and holds no other chat's.
+//! whoever comes: nothing is asked of it. Graph not saying who is there (it refuses, or fails), those the copy has are
+//! no answer: it waits, and holds no other chat's; asked [`ASKED_MAX`] times while Graph answers the rest, none of it
+//! goes, and the user is told.
 //!
 //! What is hostile here: whoever has someone of the organisation put them in a group its user is about to write
 //! to. What it protects: what was written for those who were there.
@@ -18,6 +20,10 @@ use crate::teams::sync::{is_strangers, who_is_there};
 
 /// How long what Graph said of who is in a chat holds: as the list, which says when it changes, is read as often.
 const FRESH: Duration = Duration::from_secs(10);
+
+/// How many times Graph may not say who is in a chat, answering the rest, before what waits there is "Not sent": some
+/// five minutes ([`Held`]).
+const ASKED_MAX: u32 = 4;
 
 /// Whether the user hasn't said yet who is in the chat, one where a stranger may come.
 fn unsaid(r: &ChatRecord) -> bool {
@@ -32,7 +38,7 @@ pub(super) fn may_go(w: &mut Worker, op: &OpRecord, now: Instant) -> bool {
         return true;
     }
     if is_strangers_chat(w, &op.chat) {
-        keep_back(w, op);
+        keep_back(w, op, Unsent::NotAccepted);
         return false;
     }
     let (key, fresh) = (w.key_of(&op.chat), |at: &Instant| now.saturating_duration_since(*at) <= FRESH);
@@ -42,36 +48,49 @@ pub(super) fn may_go(w: &mut Worker, op: &OpRecord, now: Instant) -> bool {
     if !w.may(Route::Members, now) {
         return false;
     }
-    match who_is_there(w, &op.chat, now) {
-        Ok(over) => {
+    let e = match who_is_there(w, &op.chat, now) {
+        // Asked for another way, at its next turn.
+        Ok(None) => return false,
+        Ok(Some(true)) => {
             w.outbox.held.forget(op.seq);
             w.outbox.asked.retain(|_, at| fresh(at));
-            if over {
-                w.outbox.asked.insert(key, now);
-            }
+            w.outbox.asked.insert(key, now);
+            return false;
         }
-        Err(e) => {
-            let hash = w.hashed(&op.chat);
-            log::warn!("teams: who is in conversation {hash} couldn't be read ({}); what is to go there waits", kind(&e));
-            if busy(&e) {
-                w.busy_wait(now);
-            } else if !matches!(e, NetError::Auth(_)) && !w.outbox.held.unanswered(op.seq, w.answered, now) && of_the_network(&e) {
-                w.pause(&e, now);
-            }
+        Ok(Some(false)) => None,
+        Err(e) => Some(e),
+    };
+    let said = e.as_ref().map_or_else(|| "refused".into(), kind);
+    log::warn!("teams: who is in conversation {} couldn't be read ({said}); what is to go there waits", w.hashed(&op.chat));
+    if e.as_ref().is_some_and(busy) {
+        w.busy_wait(now);
+        return false;
+    }
+    if matches!(e, Some(NetError::Auth(_))) {
+        return false;
+    }
+    let counts = w.outbox.held.unanswered(op.seq, w.answered, now);
+    if w.outbox.held.counted(op.seq) >= ASKED_MAX {
+        // All that waits there, as each would wait as long.
+        let ops = w.copy.as_ref().map(Copy::ops).unwrap_or_default();
+        for op in ops.iter().filter(|o| o.chat == op.chat && o.state == OpState::Waiting) {
+            keep_back(w, op, Unsent::MembersUnknown);
         }
+    } else if let Some(e) = e.filter(|e| !counts && of_the_network(e)) {
+        w.pause(&e, now);
     }
     false
 }
 
-/// `op` isn't made: someone from outside is there, whom the user hasn't accepted.
-fn keep_back(w: &mut Worker, op: &OpRecord) {
-    log::warn!("teams: {} conversation {} isn't made: someone outside is there, not accepted yet", changes::named(&op.what), w.hashed(&op.chat));
+/// `op` isn't made, for `why`: someone from outside is there whom the user hasn't accepted, or it isn't known who is.
+fn keep_back(w: &mut Worker, op: &OpRecord, why: Unsent) {
+    log::warn!("teams: {} conversation {} isn't made: {why:?}", changes::named(&op.what), w.hashed(&op.chat));
     w.outbox.uploads.remove(&op.seq);
     w.outbox.held.forget(op.seq);
     if matches!(op.what, OutKind::React { .. }) {
-        return changes::let_go(w, op.clone(), Unsent::NotAccepted, None);
+        return changes::let_go(w, op.clone(), why, None);
     }
-    settle(w, &OpRecord { state: OpState::NotSent { reason: Unsent::NotAccepted, code: None }, ..op.clone() });
+    settle(w, &OpRecord { state: OpState::NotSent { reason: why, code: None }, ..op.clone() });
 }
 
 /// Whether `chat` is a stranger's, as the copy has it.

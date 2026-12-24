@@ -190,8 +190,8 @@ pub enum Unsent {
     /// Someone outside the organisation is in the chat whom the user wasn't told the file goes to: nobody
     /// was given it, and [`Outgoing::refused`] says all those outside it goes to when it is sent again.
     OutsideChanged,
-    /// Teams doesn't say who is in the chat (another organisation made it), so nobody can be given the
-    /// file.
+    /// Teams doesn't say who is in the chat: nobody can be given the file (another organisation made it), or
+    /// what waited may go to someone who came in since.
     MembersUnknown,
     /// Someone outside the organisation began the chat, or came in before the user wrote in it, and isn't accepted
     /// yet ([`super::ChatRow::stranger`]): nothing of it goes to them. Its files stay with it, to be sent again.

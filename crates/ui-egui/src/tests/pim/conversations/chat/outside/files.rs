@@ -121,6 +121,9 @@ fn each_reason_has_the_ways_that_go_with_it() {
         assert!(has_text(&texts, w), "{w}: {texts:?}");
     }
     assert!(!has_text(&texts, SHARE), "{texts:?}");
+    // With no file, it isn't said of one.
+    let texts = shown(&ctx, &mut a, vec![Outgoing { parts: Vec::new(), ..unsent(9, Unsent::MembersUnknown, &[], None) }]);
+    assert!(has_text(&texts, "Teams doesn't say who else is here") && has_text(&texts, "Retry"), "{texts:?}");
     for o in [
         unsent(9, Unsent::NotShared, &[], Some(PAGE)),
         unsent(9, Unsent::Refused, &[ANA], Some(PAGE)),

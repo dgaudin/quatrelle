@@ -66,14 +66,15 @@ pub(super) fn not_said(w: &mut Worker, chat: &str, fails: u32) {
 }
 
 /// Who is in `chat` read from Graph now, kept, and its row said: a chat no stranger is in, as the copy has it, may
-/// have one by now. Whether it is over (as [`read_members`]): else called again.
-pub(crate) fn who_is_there(w: &mut Worker, chat: &str, now: Instant) -> crate::Result<bool> {
-    let over = reads::read_members(w, chat, None, now)?;
-    if over {
-        dirty(w, chat);
-        flush(w);
+/// have one by now. Whether Graph said it, the copy having those of before else; `None`: it isn't over (as
+/// [`read_members`]), and is called again.
+pub(crate) fn who_is_there(w: &mut Worker, chat: &str, now: Instant) -> crate::Result<Option<bool>> {
+    if !reads::read_members(w, chat, None, now)? {
+        return Ok(None);
     }
-    Ok(over)
+    dirty(w, chat);
+    flush(w);
+    Ok(Some(w.sync.members_named))
 }
 
 /// Whether someone in a chat besides the user isn't proven of the organisation; so while its members aren't

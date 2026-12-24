@@ -19,10 +19,13 @@ use crate::conversations::writing::people_said;
 use crate::theme::Tokens;
 
 /// Why a message whose file was refused to people outside, or would go to others than was said, wasn't sent,
-/// them named; `None` for any other, and
+/// them named; or one with no file that waited for a conversation Teams says nobody of; `None` for any other, and
 /// for one of which it isn't known any more (Quatrelle started since).
 pub(super) fn refused(o: &Outgoing) -> Option<String> {
     let OutState::NotSent { reason, .. } = o.state else { return None };
+    if reason == Unsent::MembersUnknown && o.parts.is_empty() {
+        return Some(tl!("Teams doesn't say who else is here").into());
+    }
     let people = Some(&o.refused).filter(|p| !p.is_empty()).map(|p| people_said(p))?;
     match reason {
         Unsent::OutsideNotShared => Some(tf!("OneDrive didn't let you share it with {people} yet", people = people)),

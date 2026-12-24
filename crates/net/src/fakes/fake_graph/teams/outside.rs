@@ -59,7 +59,7 @@ pub(crate) struct FakeOutside {
     pub(crate) members_most: Option<usize>,
     /// A member without a user id has no membership id either.
     pub(crate) bare_members: bool,
-    /// Nor with the chat itself (`$expand=members`): 403.
+    /// Nor with the chat itself (`$expand=members`): 403. Nor those of a chat in `forbid_members`.
     pub(crate) no_expand: bool,
     /// The chat itself says this many of them only, and where the rest is.
     pub(crate) expand_most: Option<usize>,
@@ -116,7 +116,7 @@ impl FakeTeams {
             "chat" => {
                 let Some(c) = chat() else { return Some(not_found()) };
                 let expand = q.get("$expand").is_some_and(|e| e == "members");
-                if expand && self.outside.no_expand && self.made_elsewhere(c) {
+                if expand && self.outside.no_expand && (self.made_elsewhere(c) || self.forbid_members.contains(&c.id)) {
                     return Some(self.outside.refused(403, "Forbidden"));
                 }
                 let mut v = self.chat_json(c, false);

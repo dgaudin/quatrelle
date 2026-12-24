@@ -103,6 +103,8 @@ pub(crate) struct SyncState {
     members_whole: HashSet<u64>,
     /// Those whose members Graph didn't give at all, the last time: their people are who writes.
     members_unsaid: HashSet<u64>,
+    /// Graph named people at the last read of a chat's members: else the copy has those it had.
+    members_named: bool,
     /// The open chat's members and link as last said to the engine (their hash).
     members_said: Option<u64>,
     /// The chats of the copy the last whole list lacked, when it came to its end by itself (their

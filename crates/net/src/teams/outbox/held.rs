@@ -70,6 +70,11 @@ impl Held {
         self.records.get(&seq).map(|r| r.until)
     }
 
+    /// How many failures without an answer of the record `seq` counted as tries, since it was last answered.
+    pub(super) fn counted(&self, seq: u64) -> u32 {
+        self.records.get(&seq).map_or(0, |r| r.counted)
+    }
+
     /// The record `seq` was answered: its next failure without an answer is a first again.
     pub(super) fn forget(&mut self, seq: u64) {
         self.records.remove(&seq);

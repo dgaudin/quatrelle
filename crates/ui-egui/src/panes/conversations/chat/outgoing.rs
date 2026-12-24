@@ -198,6 +198,7 @@ fn change_why(service: Service, clock: &Clock, reason: Unsent) -> Cow<'static, s
             Service::Webex => tl!("Webex refused it"),
         },
         Unsent::Unconfirmed => tl!("Quatrelle couldn't confirm the change was made"),
+        Unsent::MembersUnknown => tl!("Teams doesn't say who else is here"),
         Unsent::Old { made } => return tf!("Asked for on {date} and not done yet: ask again?", date = day(clock, made)).into(),
         other => return why(service, clock, other),
     };
