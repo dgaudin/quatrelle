@@ -4874,3 +4874,4 @@ key	Right	Rechts
 	That day, {zone} is {shift} from the hours shown at the side	An diesem Tag weicht {zone} um {shift} von den Uhrzeiten am Rand ab
 	For part of that day, {zone} is {shift} from the hours shown at the side	An einem Teil dieses Tages weicht {zone} um {shift} von den Uhrzeiten am Rand ab
 	An account that keeps nothing on this computer is left as it is.	Ein Konto, das nichts auf diesem Computer speichert, bleibt unverändert.
+	Export contacts (CSV)	Kontakte exportieren (CSV)

@@ -9,12 +9,14 @@ mod row;
 mod text;
 mod writing;
 
-pub use writing::write;
+pub use writing::{write, write_bounded};
 
 use super::Card;
 
 /// Largest input read, before decoding. The rest is never scanned or allocated.
 pub const MAX_INPUT_BYTES: usize = 16 << 20;
+/// Largest output accepted by [`write_bounded`], aligned with what this reader accepts.
+pub const MAX_OUTPUT_BYTES: usize = MAX_INPUT_BYTES;
 /// Largest case kept, in UTF-8 bytes. A record with a longer case is counted as unread.
 pub const MAX_FIELD_BYTES: usize = 1 << 20;
 /// Largest number of columns kept in a record.

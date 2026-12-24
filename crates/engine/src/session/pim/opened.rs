@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Calendar and contacts files opened with Quatrelle (`.ics`, `.vcf`): a stranger's text. What a
-//! file holds is read and said first ([`Session::file_events`], [`Session::file_cards`]); it is
-//! added only once the user says so. What is added invites nobody (an event's guests and
-//! organizer stay in the file, so no server sends anything in the user's name), replaces nothing
-//! (an event or a person already there under the same identifier is left as it is, and counted),
-//! and is bounded ([`MAX_FILE_EVENTS`], [`MAX_FILE_CARDS`]).
+//! Calendar and contacts files opened with Quatrelle (`.ics`, `.vcf`, `.csv`): a stranger's text.
+//! What a file holds is read and said first ([`Session::file_events`], [`Session::file_cards`],
+//! [`Session::file_csv`]); it is added only once the user says so. What is added invites nobody
+//! (an event's guests and organizer stay in the file, so no server sends anything in the user's
+//! name), replaces nothing (one already there is left as it is, and counted), and is bounded
+//! ([`MAX_FILE_EVENTS`], [`MAX_FILE_CARDS`]). CSV identity is conservative: an address, or a
+//! number and name together, or the exact projection when neither is enough.
 
 use std::collections::HashSet;
 
 use super::*;
+
+mod csv;
 
 /// Events added from one calendar file, at most.
 pub const MAX_FILE_EVENTS: usize = 500;
@@ -27,6 +30,8 @@ pub(crate) struct FromFile<T> {
     pub already: usize,
     /// Those past the most one file adds.
     pub more: usize,
+    /// CSV columns nobody recognized, left out of every card.
+    pub ignored: Vec<String>,
     /// The account they go to, and its calendar or address book: its id, and its name.
     pub account: String,
     pub place: String,
@@ -35,7 +40,7 @@ pub(crate) struct FromFile<T> {
 
 impl<T> FromFile<T> {
     fn new(account: String, place: String, place_name: String) -> FromFile<T> {
-        FromFile { items: Vec::new(), unreadable: 0, already: 0, more: 0, account, place, place_name }
+        FromFile { items: Vec::new(), unreadable: 0, already: 0, more: 0, ignored: Vec::new(), account, place, place_name }
     }
 
     /// One of the file's: kept unless it was seen, or the file has given all it may.

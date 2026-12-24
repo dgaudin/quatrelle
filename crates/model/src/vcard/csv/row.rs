@@ -185,18 +185,15 @@ impl Builder {
 
     fn finish(mut self) -> Option<Card> {
         self.card.set_name_extras(&self.additional, &self.prefix, &self.suffix);
-        let named = !self.card.name.trim().is_empty()
-            || !self.card.given.trim().is_empty()
-            || !self.card.family.trim().is_empty()
-            || !self.additional.trim().is_empty()
-            || !self.card.nickname.trim().is_empty();
-        if !named && self.emails.is_empty() && self.phones.is_empty() {
-            return None;
-        }
         self.card.emails = self.emails.into_values().take(MAX_CARD_EMAILS).collect();
         self.card.phones = self.phones.into_values().take(MAX_CARD_PHONES).collect();
         self.card.web_pages = self.web.into_values().take(MAX_CARD_LINKS).collect();
         self.card.addresses = self.addresses.into_values().take(MAX_CARD_ADDRESSES).collect();
+        // The engine uses this same display value to accept a card: no CSV-only name form is
+        // accepted here only to be rejected as unread when the file is opened.
+        if self.card.display().trim().is_empty() {
+            return None;
+        }
         Some(self.card)
     }
 }

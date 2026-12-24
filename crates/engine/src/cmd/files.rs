@@ -2,7 +2,7 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! Commands: what the system hands Quatrelle as its mail app (`mailto:` links, and `.eml`,
-//! `.ics` and `.vcf` files opened with it, and message files dropped on a folder).
+//! `.ics`, `.vcf` and `.csv` files opened with it, and message files dropped on a folder).
 
 use quatrelle_model::Job;
 
@@ -10,9 +10,11 @@ use crate::session::pim::FromFile;
 
 use super::*;
 
+mod contacts_csv;
+
 /// Largest message file read (`.eml`).
 const MAX_MESSAGE: u64 = 64 << 20;
-/// Largest calendar or contacts file read (`.ics`, `.vcf`).
+/// Largest calendar or contacts file read (`.ics`, `.vcf`, `.csv`).
 const MAX_PIM: u64 = 16 << 20;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
@@ -24,13 +26,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"url": "mailto:…" (RFC 6068: to, cc, bcc, subject and body; nothing is attached)}"#),
         CommandSpec::new("file.open", "Open a mail file", "Another app › Open with Quatrelle", open_mail_file)
-            .params(r#"{"path": string (.eml and .msg show the message; .ics and .vcf answer what the file holds, and add nothing)}"#)
+            .params(r#"{"path": string (.eml and .msg show the message; .ics, .vcf and .csv answer what the file holds, and add nothing), or "name": string with "data": [byte] (a CSV picked in a browser)}"#)
             .asks(),
         CommandSpec::new("file.add", "Add a calendar or contacts file", "Another app › Open with Quatrelle (once agreed to)", add_pim_file)
             .params(
-                r#"{"path": string (.ics adds its events to the calendar, .vcf its people to the contacts; nobody is invited, nothing is replaced)}"#,
+                r#"{"path": string (.ics adds its events, .vcf and .csv its people; nobody is invited, nothing is replaced), or "name": string with "data": [byte] (a CSV picked in a browser)}"#,
             )
             .asks(),
+        contacts_csv::command(),
         CommandSpec::new("file.addToFolder", "Add message files to a folder", "Folder pane (files dropped on a folder)", add_to_folder)
             .params(r#"{"paths": [string] (.eml and Outlook .msg files), "folder"?: string (the folder open), "account"?: string}"#)
             .asks(),
@@ -152,6 +155,7 @@ const OUTLOOK_FILE: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 enum Kind {
     Calendar,
     Contacts,
+    ContactsCsv,
     Message,
     /// An Outlook message file (`.msg`), read by the network layer.
     Outlook,
@@ -167,6 +171,7 @@ impl Kind {
         match ext.as_str() {
             "ics" | "ical" | "icalendar" | "ifb" => Kind::Calendar,
             "vcf" | "vcard" => Kind::Contacts,
+            "csv" => Kind::ContactsCsv,
             "eml" => Kind::Message,
             "msg" => Kind::Outlook,
             _ => Kind::sniff(head),
@@ -192,7 +197,7 @@ impl Kind {
     /// The most of such a file read (an Outlook one is read by the network layer, as a message).
     fn max(self) -> u64 {
         match self {
-            Kind::Calendar | Kind::Contacts => MAX_PIM,
+            Kind::Calendar | Kind::Contacts | Kind::ContactsCsv => MAX_PIM,
             Kind::Message | Kind::Outlook => MAX_MESSAGE,
         }
     }
@@ -201,7 +206,7 @@ impl Kind {
     fn label(self) -> &'static str {
         match self {
             Kind::Calendar => "calendar",
-            Kind::Contacts => "contacts",
+            Kind::Contacts | Kind::ContactsCsv => "contacts",
             Kind::Message => "message",
             Kind::Outlook => "outlook",
         }
@@ -217,6 +222,28 @@ fn named(v: &Value) -> Result<(&str, String), CmdError> {
     Ok((path, path.rsplit(['/', '\\']).next().unwrap_or(path).to_string()))
 }
 
+/// A CSV picked in a browser, whose bytes come with the command instead of a native path.
+struct Picked {
+    name: String,
+    bytes: Vec<u8>,
+}
+
+fn picked(v: &Value) -> Result<Option<Picked>, CmdError> {
+    let Some(data) = v.get("data") else { return Ok(None) };
+    if v.get("path").is_some() {
+        return Err(CmdError::Params("give either `path` or `name` and `data`, not both".into()));
+    }
+    if !data.is_array() {
+        return Err(CmdError::Params("`data` must be a list of bytes".into()));
+    }
+    let name = p::req_str(v, "name")?.trim();
+    if name.is_empty() {
+        return Err(CmdError::Params("`name` is required with `data`".into()));
+    }
+    let bytes = p::bytes(v, "data", MAX_PIM as usize)?.ok_or_else(|| CmdError::Params("`data` must be a list of bytes".into()))?;
+    Ok(Some(Picked { name: name.to_string(), bytes }))
+}
+
 /// The first few titles of what a file would add, each cut short: enough to tell what it is.
 fn titles<'a>(all: impl Iterator<Item = &'a str>) -> Vec<String> {
     all.take(5).map(|t| t.trim().chars().take(80).collect()).collect()
@@ -227,8 +254,25 @@ fn held<T>(kind: &str, name: &str, path: &str, held: &FromFile<T>, titles: Vec<S
     let account = s.account(&held.account).map(|a| a.config.email.clone()).unwrap_or_default();
     json!({
         "kind": kind, "name": name, "path": path, "count": held.items.len(), "already": held.already,
-        "unreadable": held.unreadable, "more": held.more, "titles": titles, "into": held.place_name, "account": account,
+        "unreadable": held.unreadable, "more": held.more, "ignored": held.ignored, "titles": titles, "into": held.place_name, "account": account,
     })
+}
+
+/// What a contacts CSV holds, from its original bytes.
+fn open_csv(s: &mut Session, name: &str, path: &str, bytes: &[u8]) -> CmdResult {
+    let cards = s.file_csv(bytes)?;
+    let names: Vec<String> = cards.items.iter().map(quatrelle_model::vcard::Card::display).collect();
+    let titles = titles(names.iter().map(String::as_str));
+    Ok(held("contacts", name, path, &cards, titles, s))
+}
+
+/// Add a contacts CSV once the user agreed to what `file.open` said it holds.
+fn add_csv(s: &mut Session, name: &str, bytes: &[u8]) -> CmdResult {
+    let mut cards = s.file_csv(bytes)?;
+    let (skipped, already, more) = (cards.unreadable, cards.already, cards.more);
+    let ignored = std::mem::take(&mut cards.ignored);
+    let added = s.add_file_cards(cards);
+    Ok(json!({"kind": "contacts", "name": name, "added": added, "skipped": skipped, "already": already, "more": more, "ignored": ignored}))
 }
 
 /// Open `path`: a message is answered with what to show (as `attachment.preview` answers). A
@@ -236,6 +280,12 @@ fn held<T>(kind: &str, name: &str, path: &str, held: &FromFile<T>, titles: Vec<S
 /// go, and `file.add` adds it once the user has said so.
 fn open_mail_file(s: &mut Session, v: &Value) -> CmdResult {
     use std::io::Read;
+    if let Some(picked) = picked(v)? {
+        if Kind::of(&picked.name, &picked.bytes) != Kind::ContactsCsv {
+            return Err(CmdError::Params(format!("{} is not a CSV contacts file", picked.name)));
+        }
+        return open_csv(s, &picked.name, "", &picked.bytes);
+    }
     let (path, name) = named(v)?;
     // Opened once: its first bytes say what it is, and the rest is read up to that kind's cap.
     let size = plain_file_size(path)?;
@@ -266,6 +316,7 @@ fn open_mail_file(s: &mut Session, v: &Value) -> CmdResult {
             let titles = titles(names.iter().map(String::as_str));
             Ok(held(kind.label(), &name, path, &cards, titles, s))
         }
+        Kind::ContactsCsv => open_csv(s, &name, path, &bytes),
         // (An Outlook one went to the network layer above.)
         _ => message_preview(s, &name, &bytes),
     }
@@ -274,12 +325,17 @@ fn open_mail_file(s: &mut Session, v: &Value) -> CmdResult {
 /// Add a calendar file's events or a contacts file's people to the account on screen: what
 /// `file.open` said the file holds, read again. Nobody is invited and nothing there is replaced.
 fn add_pim_file(s: &mut Session, v: &Value) -> CmdResult {
+    if let Some(picked) = picked(v)? {
+        if Kind::of(&picked.name, &picked.bytes) != Kind::ContactsCsv {
+            return Err(CmdError::Params(format!("{} is not a CSV contacts file", picked.name)));
+        }
+        return add_csv(s, &picked.name, &picked.bytes);
+    }
     let (path, name) = named(v)?;
     let bytes = read_capped(path, MAX_PIM)?;
-    let text = String::from_utf8_lossy(&bytes);
     match Kind::of(path, &bytes) {
         kind @ Kind::Calendar => {
-            let events = s.file_events(&text)?;
+            let events = s.file_events(&String::from_utf8_lossy(&bytes))?;
             let (skipped, already, more) = (events.unreadable, events.already, events.more);
             let (added, first) = s.add_file_events(events);
             // The calendar goes to the first one's day, to show it.
@@ -289,11 +345,13 @@ fn add_pim_file(s: &mut Session, v: &Value) -> CmdResult {
             Ok(json!({"kind": kind.label(), "name": name, "added": added, "skipped": skipped, "already": already, "more": more, "start": first}))
         }
         kind @ Kind::Contacts => {
-            let cards = s.file_cards(&text)?;
+            let mut cards = s.file_cards(&String::from_utf8_lossy(&bytes))?;
             let (skipped, already, more) = (cards.unreadable, cards.already, cards.more);
+            let ignored = std::mem::take(&mut cards.ignored);
             let added = s.add_file_cards(cards);
-            Ok(json!({"kind": kind.label(), "name": name, "added": added, "skipped": skipped, "already": already, "more": more}))
+            Ok(json!({"kind": kind.label(), "name": name, "added": added, "skipped": skipped, "already": already, "more": more, "ignored": ignored}))
         }
+        Kind::ContactsCsv => add_csv(s, &name, &bytes),
         _ => Err(CmdError::Params(format!("{name} is neither a calendar nor a contacts file"))),
     }
 }

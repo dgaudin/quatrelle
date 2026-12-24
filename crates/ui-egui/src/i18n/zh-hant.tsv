@@ -4889,3 +4889,4 @@ key	Right	向右鍵
 	That day, {zone} is {shift} from the hours shown at the side	當天，{zone} 與側邊顯示的時間相差 {shift}
 	For part of that day, {zone} is {shift} from the hours shown at the side	當天的部分時間，{zone} 與側邊顯示的時間相差 {shift}
 	An account that keeps nothing on this computer is left as it is.	不在此電腦上保存任何內容的帳戶保持不變。
+	Export contacts (CSV)	匯出聯絡人（CSV）

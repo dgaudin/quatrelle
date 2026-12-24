@@ -4886,3 +4886,4 @@ key	Right	向右键
 	That day, {zone} is {shift} from the hours shown at the side	当天，{zone} 与侧边显示的时间相差 {shift}
 	For part of that day, {zone} is {shift} from the hours shown at the side	当天的部分时间，{zone} 与侧边显示的时间相差 {shift}
 	An account that keeps nothing on this computer is left as it is.	不在此计算机上保存任何内容的账户保持不变。
+	Export contacts (CSV)	导出联系人（CSV）

@@ -150,14 +150,25 @@ fn value<'a>(card: &'a Card, field: Field) -> Cow<'a, str> {
     }
 }
 
+/// Whether `added` more bytes fit under `max` (`None`: no output cap).
+fn room(out: &str, max: Option<usize>, added: usize) -> bool {
+    max.is_none_or(|max| added <= max.saturating_sub(out.len()))
+}
+
 /// Write one case, quoting exactly what RFC 4180 requires and marking spreadsheet formulas first.
-fn push_field(out: &mut String, value: &str, name: bool, first: bool) {
-    if !first {
-        out.push(',');
-    }
+/// False means the output cap would be exceeded; nothing of this case is appended then.
+fn push_field(out: &mut String, value: &str, name: bool, first: bool, max: Option<usize>) -> bool {
     let cleaned = text::clean(value, name);
     let protected = text::protect(&cleaned);
     let quoted = protected.contains([',', '"', '\r', '\n']);
+    let quotes = protected.chars().filter(|c| *c == '"').count();
+    let added = protected.len().saturating_add(quotes).saturating_add(if quoted { 2 } else { 0 }).saturating_add(if first { 0 } else { 1 });
+    if !room(out, max, added) {
+        return false;
+    }
+    if !first {
+        out.push(',');
+    }
     if quoted {
         out.push('"');
     }
@@ -170,21 +181,53 @@ fn push_field(out: &mut String, value: &str, name: bool, first: bool) {
     if quoted {
         out.push('"');
     }
+    true
+}
+
+fn end_record(out: &mut String, max: Option<usize>) -> bool {
+    if !room(out, max, 2) {
+        return false;
+    }
+    out.push_str("\r\n");
+    true
+}
+
+fn write_impl(cards: &[Card], out: &mut String, max: Option<usize>) -> bool {
+    for (index, (_, header)) in FIELDS.iter().enumerate() {
+        if !push_field(out, header, false, index == 0, max) {
+            return false;
+        }
+    }
+    if !end_record(out, max) {
+        return false;
+    }
+    for card in cards.iter().take(MAX_CARDS) {
+        for (index, (field, _)) in FIELDS.iter().enumerate() {
+            if !push_field(out, &value(card, *field), field.is_name(), index == 0, max) {
+                return false;
+            }
+        }
+        if !end_record(out, max) {
+            return false;
+        }
+    }
+    true
 }
 
 /// Write cards in the common Outlook shape. A CSV has no place for a vCard UID, photo or unknown
-/// properties; those are deliberately not invented here.
+/// properties; those are deliberately not invented here. At most [`MAX_CARDS`] are written.
 pub fn write(cards: &[Card]) -> String {
     let mut out = String::from("\u{feff}");
-    for (index, (_, header)) in FIELDS.iter().enumerate() {
-        push_field(&mut out, header, false, index == 0);
-    }
-    out.push_str("\r\n");
-    for card in cards.iter().take(MAX_CARDS) {
-        for (index, (field, _)) in FIELDS.iter().enumerate() {
-            push_field(&mut out, &value(card, *field), field.is_name(), index == 0);
-        }
-        out.push_str("\r\n");
-    }
+    write_impl(cards, &mut out, None);
     out
+}
+
+/// [`write`], but `None` rather than an output longer than `max_bytes` or past [`MAX_CARDS`].
+/// The mark and every delimiter and line ending count towards the limit.
+pub fn write_bounded(cards: &[Card], max_bytes: usize) -> Option<String> {
+    if cards.len() > MAX_CARDS {
+        return None;
+    }
+    let mut out = String::from("\u{feff}");
+    if write_impl(cards, &mut out, Some(max_bytes)) { Some(out) } else { None }
 }

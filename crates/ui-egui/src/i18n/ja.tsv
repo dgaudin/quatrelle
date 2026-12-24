@@ -4875,3 +4875,4 @@ key	Right	→
 	That day, {zone} is {shift} from the hours shown at the side	この日の {zone} は、横に表示されている時刻と {shift} ずれています
 	For part of that day, {zone} is {shift} from the hours shown at the side	この日の一部の時間帯、{zone} は横に表示されている時刻と {shift} ずれています
 	An account that keeps nothing on this computer is left as it is.	このコンピューターに何も保存しないアカウントは、そのままです。
+	Export contacts (CSV)	連絡先をエクスポート (CSV)

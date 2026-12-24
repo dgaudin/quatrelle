@@ -4879,3 +4879,4 @@ key	Right	Вправо
 	That day, {zone} is {shift} from the hours shown at the side	В этот день {zone} отличается от времени сбоку на {shift}
 	For part of that day, {zone} is {shift} from the hours shown at the side	Часть этого дня {zone} отличается от времени сбоку на {shift}
 	An account that keeps nothing on this computer is left as it is.	Учётная запись, которая ничего не хранит на этом компьютере, остаётся как есть.
+	Export contacts (CSV)	Экспорт контактов (CSV)

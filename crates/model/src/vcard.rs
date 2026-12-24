@@ -356,7 +356,7 @@ pub fn base64_encode(data: &[u8]) -> String {
 }
 
 impl Card {
-    /// The name to show: `FN`, else the parts of `N`, else the first address.
+    /// The name to show: `FN`, else the parts of `N`, else the first address or phone number.
     pub fn display(&self) -> String {
         if !self.name.trim().is_empty() {
             return self.name.trim().to_string();
@@ -365,7 +365,15 @@ impl Card {
         if !n.is_empty() {
             return n;
         }
-        self.emails.first().map(|e| e.value.clone()).unwrap_or_default()
+        for part in self.name_extras() {
+            if !part.trim().is_empty() {
+                return part.trim().to_string();
+            }
+        }
+        if !self.nickname.trim().is_empty() {
+            return self.nickname.trim().to_string();
+        }
+        self.emails.first().map(|e| e.value.clone()).or_else(|| self.phones.first().map(|p| p.value.clone())).unwrap_or_default()
     }
 
     /// The parts of the name beyond the first and family names, as plain text: the additional
