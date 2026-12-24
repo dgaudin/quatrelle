@@ -18,9 +18,9 @@ _Status: version 1.15.0, in development._
 | 3 | **The organisation's address book** | *In progress.* Only on-premises Exchange (EWS) has a directory here, searched by name (`ResolveNames`, 100 people at most): it can't be browsed, isn't downloaded for use offline (Exchange's offline address book), and a person's card doesn't give their department, job title, office, phones, manager or reports. Microsoft 365's directory (Graph `/users`) is read for calendars and photos only, and LDAP isn't read; offline, recipients are suggested from contacts and mail already seen. |
 | 4 | **Microsoft 365: the category list and Focused Inbox, what remains** | A message's categories, Focused and Other are the mailbox's (`sync.md`), tried on the fake server only. A category made, recoloured or deleted here isn't written to the mailbox's list (`masterCategories`): put on a message, it goes by its name alone. A category kept here from before that is also the mailbox's under one of the first names (Work, Personal…) stays here when it is taken off in Outlook. Focused Inbox turned off in a mailbox that used it isn't seen: its new mail is all Focused. Senders always sorted here before aren't sent to the mailbox, and its own list of them can't be seen or changed here. *Supposed, as Microsoft's pages don't say:* a mailbox with Focused Inbox off says `focused` of all its mail; a message's categories have no check of a change made elsewhere between the reading and the writing. |
 | 5 | **Recall** | A sent message can be sent again or made the start of a new one, but not recalled on Exchange or Microsoft 365 (a recall that arrives is recognised). Microsoft documents a recall in the beta version of Microsoft Graph only ([message: recall](https://learn.microsoft.com/en-us/graph/api/message-recall?view=graph-rest-beta)), which it doesn't support for programs in use, and version 1.0 has none; EWS has [no operation](https://learn.microsoft.com/en-us/exchange/client-developer/web-service-reference/ews-operations-in-exchange) for it, and what the message Outlook sends for one (`IPM.Outlook.Recall`) must hold isn't specified. Exchange Online recalls within one organisation, or in another that allows it, never over the Internet nor from an on-premises server ([its limits](https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/work-with-cloud-based-message-recall)). |
-| 6 | **Sending options: tracking a message sent** | Sensitivity, expiry, delivery receipt and the sent copy's folder are there ([docs/sending.md](sending.md)). The message in Sent doesn't list who it was delivered to or who read it: a delivery report opens it, not the other way round, and a read receipt isn't tied to it. A delayed message whose copy goes elsewhere than Sent isn't left to Exchange or Microsoft 365: Quatrelle has to be running at its time. Mail kept by an earlier version isn't struck as expired before its folder is listed again. On JMAP the copy doesn't name who was in Bcc. No account-wide default for these, as Outlook has for sensitivity and receipts. How Microsoft 365 takes these fields on a draft is from its documentation, not tried on a real mailbox. |
-| 7 | **Signatures: kept on this computer, and not changed with From** | Signatures are one named list for every account, each account having one for new messages and one for replies and forwards, or none. The list stays on this computer: those Outlook keeps in a Microsoft 365 or Exchange mailbox (roaming signatures) aren't read, nor these written there. A message whose From is changed to another account keeps the signature it has: choose another from **Signature**. One chosen for a message that has none goes in at the cursor, as Outlook is supposed to do (its help doesn't say). A shared mailbox, or another address of the account, has no signature of its own. A signature takes four pictures of 500 KB at most and no table, but in its HTML. |
-| 8 | **Contact groups: what a real server must still confirm** | They are made, changed, copied, deleted and written to in every account (`docs/sync.md`, "Contact groups"; People › New contact group). Tried on the fake servers only: (a) on Exchange and grommunio, that members added by `AppendToItemField` and taken out by `DeleteItemField` with a member's key are taken as documented: what the server answers afterwards is read back, and a change it didn't keep is said and its group shown again; (b) the vCard 3 form (`X-ADDRESSBOOKSERVER-KIND`, `X-ADDRESSBOOKSERVER-MEMBER`) comes from public descriptions of what Apple's servers and Horde write, not from a specification: written where the address book doesn't say it takes vCard 4. Not there: Microsoft Graph has no contact groups, so a Microsoft 365 account's stay on this computer and aren't seen in Outlook; a group of more than 5,000 members is read and written to, not changed; a member with no address (a contact without one) is shown in the group and gets nothing; more than 500 people at once aren't sent to (the field's limit). |
+| 6 | **Sending options: tracking a message sent** | Sensitivity, expiry, delivery receipt and the sent copy's folder are there ([docs/sending.md](sending.md)). The message in Sent doesn't list who it was delivered to or who read it: a delivery report opens it, not the other way round, and a read receipt isn't tied to it. A delayed message whose copy goes elsewhere than Sent isn't left to Exchange or Microsoft 365: Quatrelle has to be running at its time. Mail kept by an earlier version isn't struck as expired before its folder is listed again. On JMAP the copy doesn't name who was in Bcc. A reply to a private message isn't marked private; whether Outlook's is wasn't found in Microsoft's pages. No account-wide default for these, as Outlook has for sensitivity and receipts. How Microsoft 365 takes these fields on a draft is from its documentation, not tried on a real mailbox. |
+| 7 | **Signatures: kept on this computer, and not changed with From** | Signatures are one named list for every account, each account having one for new messages and one for replies and forwards, or none. The list stays on this computer: those Outlook keeps in a Microsoft 365 or Exchange mailbox (roaming signatures) aren't read, nor these written there. A message whose From is changed to another account keeps the signature it has: choose another from **Signature**. There, one changed by hand is known by what it's like, at the end of what was written; a command, or a message whose account changes by itself, takes its place only where it stands word for word. One chosen for a message that has none goes in at the cursor, as Outlook is supposed to do (its help doesn't say). A shared mailbox, or another address of the account, has no signature of its own. A signature takes four pictures of 500 KB at most and no table, but in its HTML. |
+| 8 | **Contact groups: what a real server must still confirm** | They are made, changed, copied, deleted and written to in every account (`docs/sync.md`, "Contact groups"; People › New contact group). Tried on the fake servers only: (a) on Exchange and grommunio, that members added by `AppendToItemField` and taken out by `DeleteItemField` with a member's key are taken as documented: what the server answers afterwards is read back, and a change it didn't keep is said and its group shown again; that a new group is made with the members given (`CreateItem`): those it lacks are sent again at the next sync; (b) the vCard 3 form (`X-ADDRESSBOOKSERVER-KIND`, `X-ADDRESSBOOKSERVER-MEMBER`) comes from public descriptions of what Apple's servers and Horde write, not from a specification: written where the address book doesn't say it takes vCard 4. Not there: Microsoft Graph has no contact groups, so a Microsoft 365 account's stay on this computer and aren't seen in Outlook; a group of more than 5,000 members is read and written to, not changed; a member with no address (a contact without one) is shown in the group and gets nothing; more than 500 people at once aren't sent to (the field's limit). |
 | 9 | **Delegate access** | Exchange's delegates are read only by the security watch: none can be added, changed or removed (`AddDelegate`, `UpdateDelegate`), and a delegate doesn't handle invitations on someone's behalf. Microsoft Graph has no delegates API. |
 | 10 | **Sharing a calendar or address book on Microsoft 365 and CalDAV** | Calendars and address books are shared through Exchange's folder permissions (EWS) only; Microsoft Graph's calendar permissions (`calendarPermissions`) and CalDAV sharing (`CS:share`, Nextcloud's `oc:share`) aren't used. |
 | 11 | **Tasks on CalDAV servers** | A CalDAV or Nextcloud account's tasks stay on this computer: the sync reads its calendars and address books, not its tasks (`VTODO`), so the account's other devices don't see them; their subtasks (`RELATED-TO`) would come with them. |
@@ -840,7 +840,7 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   ⋯ and the File page) shows the open message's header lines, with Copy, as a message's
   Properties do in Outlook. Save as… in the list's right-click menu saves the messages selected
   as `.eml` files: one where asked, several in a folder, each under its subject.
-- **Microsoft 365 categories, Focused and Other from the mailbox:** a category put on in Outlook
+- **Microsoft 365 categories, Focused and Other from the mailbox (1.15):** a category put on in Outlook
   shows here with its colour, one put on or taken off here goes to the mailbox and leaves the others;
   those kept on this computer before stay, and go with the next change of their message. A message
   is moved to Focused or Other alone, or its sender always.
@@ -1076,18 +1076,19 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   files, importance, receipt and voting buttons, a table's or a newsletter's columns kept, under a
   new `Message-ID`; nothing goes before Send. Someone else's is the start of a new message, from
   the user, which is said first; its Bcc, Reply-To, receipt and thread aren't taken, nor what its
-  HTML hides. Encryption and a signature are put back where the account can, else losing them is
+  HTML hides. Only what's in Sent Items is one's own: mail that came in from the user's address, or
+  a message file, is someone else's. Encryption and a signature are put back where the account can, else losing them is
   said. A meeting's message, a draft and what waits in the Outbox say what to do instead. From a
   message window's Actions, Respond › More, ⋯ and the list's right-click menu.
 - **Defaults for writing, the calendar and quitting (1.15):** in File › Options, the typeface, size and
   colour of new messages, and those of replies and forwards when they differ: they're those of the
   words typed, while the signature, the original and its header keep their own. The original in a
   reply, and apart from it in a forward, below as before, further in, marked down its side (a line in
-  HTML; in plain text `>`, or another sign, before each line), attached as it came, or, in a reply,
-  left out. The reminder new appointments start with, and that of all-day events (18 hours, as
+  HTML; in plain text `>`, or another sign, before each line), attached (naming no one who had it in
+  Bcc), or, in a reply, left out. The reminder new appointments start with, and that of all-day events (18 hours, as
   Outlook's). The folder shown at start: the Inbox, the last one shown or one chosen. Emptying
-  Deleted Items on quitting, off at first: it asks each time, with each account's number of messages,
-  deletes those alone and waits for no server; a message put back from another device meanwhile
+  Deleted Items on quitting, off at first: it asks each time, once nothing else can call the close
+  off, with each account's number of messages, deletes those alone and waits for no server; a message put back from another device meanwhile
   stays, on JMAP and Microsoft 365 too, where a deletion made offline would have found it by its id.
   A second time zone's hours in the Day and Week views, right on the days either zone's clocks
   change; appointments are drawn at their own hour on those days, where they were an hour off.
@@ -1097,10 +1098,24 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   status line, the participants), and one's own status and message, set from the Talk list and
   turned to away when the window is quiet.
 - **Who was in Bcc (1.15):** the user's own copy of a message sent names them on IMAP and POP too, as Exchange's
-  and Microsoft 365's did; the message that goes out never does. Sent again, it goes to them too.
+  and Microsoft 365's did; the message that goes out never does. Sent again, it goes to them too; attached
+  to another message, it no longer names them.
 - **Named signatures (1.15):** a list of signatures for every account, made, renamed, copied and
   deleted in one window; each account's new messages get one, its replies and forwards another, or
   none. **Signature**, in a message, lists them with the one there marked: another takes its place,
   the text around it left as it is and never the original quoted, even when it was changed by hand;
   Undo brings back the one that was there. Each account's signature is in the list to begin with.
   Drafts opened again know which one they have.
+- **What a message asks of its sending (1.15):** sensitivity, expiry, a delivery receipt, and where its
+  copy goes or that none is kept, together in Options › Properties ([sending.md](sending.md)). A
+  delivery report is shown with the message it's about, for those it went to alone.
+- **Contact groups (1.15):** made, changed, copied, moved and deleted in every account, from people's
+  cards or addresses typed; a message, a meeting or a forwarded meeting goes to their people, once
+  they've been seen. No member is lost on the way: one a server doesn't keep is sent again or said,
+  and a move or a copy that would leave someone out is refused.
+- **The keyboard (1.15):** the ribbon by its letters (Alt or F10), F6 from pane to pane, Ctrl+Y to a
+  folder by its name, and Outlook's keys that make a new item from any module
+  ([keyboard.md](keyboard.md)).
+- **POP: changes as Quatrelle closes, or offline (1.15):** what's deleted, moved or marked is carried
+  out before Quatrelle goes, even while the account's server keeps it waiting; working offline, a
+  message moved is filed in its new folder.

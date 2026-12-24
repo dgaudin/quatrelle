@@ -13,7 +13,8 @@ Quatrelle stops and starts again.
 
 Normal, Personal, Private or Confidential. It is a word to the recipients, not a protection: the
 message isn't encrypted and can be passed on. It goes as the `Sensitivity` header (RFC 2156), and as
-Exchange's and Microsoft 365's own field. A message received with one says so above its text.
+Exchange's and Microsoft 365's own field. A message received with one says so above its text. A reply
+to it isn't marked the same.
 
 ## 2. Expiry
 
@@ -46,7 +47,10 @@ notice says so.
 Quatrelle sets to the message's `Message-ID`, or by the message returned with it. What became of it is
 shown for each recipient, with a link to the message sent. Anyone can write such a report: one that
 matches nothing found in Sent (or, from one of your addresses, in another of the account's own folders)
-is shown as matching nothing, and what it claims isn't repeated. No report changes or sends anything.
+is shown as matching nothing, and what it claims isn't repeated. Whoever had a message knows its id, so
+a report is believed only for those the message was sent to, by its To, Cc and the Bcc of its copy: any
+other address it names (a list's member, or one made up) is said to be one the message wasn't sent to
+from here. No report changes or sends anything.
 
 ## 4. The copy of the message sent
 
@@ -59,10 +63,16 @@ In Sent as usual, in another folder of the same account, or nowhere.
 | JMAP | stored in the folder chosen; with no copy, deleted by the server as the message is submitted |
 | Exchange | the server is told as the message goes |
 | Microsoft 365 | the server files the copy in Sent Items by itself; it is then moved, or deleted there (its administrator's recoverable items may keep it for a time) |
-| Gmail over SMTP | the choice isn't offered: the server keeps every copy by itself |
+| Gmail over SMTP | the choice isn't offered: the server keeps every copy by itself; one made before the message went to that account is let go of |
 
 The copy names whoever was in **Bcc**, and the message that goes out never does. Not on JMAP, where the
-copy is the very message handed to the server.
+copy is the very message handed to the server. Attached to another message (forwarded as an attachment,
+attached to a new one, or the original of an answer), a copy or a draft names no one in **Bcc** any more,
+nor says what Quatrelle notes in it.
+
+A draft's place for its copy is written in the draft, which its server keeps: a folder that isn't among
+those offered (a public folder, a shared mailbox's, one that has gone) gives way to Sent as the draft is
+opened.
 
 What happens to the copy never sends the message again. A folder that has gone gives way to Sent, and a
 copy Microsoft 365 won't let go of, or hadn't filed after about fifteen seconds, stays in Sent Items: a

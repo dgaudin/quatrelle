@@ -585,8 +585,9 @@ switched IMAP off.
   one never said, and goes back to the mailbox with the next change of that message's categories.
 - **The category list** ([`masterCategories`](https://learn.microsoft.com/graph/api/outlookuser-list-mastercategories))
   gives each category its colour (`preset0` to `preset24`) and adds those not made here (500 in all;
-  one deleted here isn't brought back until it's made again), after each PIM pass; `MailboxSettings.ReadWrite`, asked for already, covers it. Where it is refused, the names on
-  the Inbox's newest 200 messages are taken, with colours from here.
+  one deleted here isn't brought back until it's made again), after each PIM pass;
+  `MailboxSettings.ReadWrite`, asked for already, covers it. Where it is refused, the names on the
+  Inbox's newest 200 messages are taken, with colours from here.
 - **Focused and Other** ([Focused Inbox](https://learn.microsoft.com/graph/api/resources/manage-focused-inbox))
   come from `inferenceClassification`, kept as the keyword `$Other`, for the account's own Inbox. Graph
   doesn't say whether a mailbox has Focused Inbox turned off, so its word is taken once it has put any
@@ -889,7 +890,9 @@ servers that don't offer IMAP. Every call is SOAP over HTTPS.
     key just read, and reads the group back. `Members` is never written whole: what this client
     can't read (a public folder, a MAPI member) stays. A name or a note changed on both sides
     stays the server's, and it's said; a change the server refuses, or doesn't keep, goes to Sync
-    Issues with a copy of the card, and the server's group is shown again.
+    Issues with a copy of the card, and the server's group is shown again. A new group made without
+    some of its members keeps them in its card, to be added at the next sync like any other change;
+    a server that never says a group's members is taken at its word.
   - *In a CardDAV address book* it's a card with `KIND:group` and a `MEMBER` each (RFC 6350) when
     the book says it takes vCard 4 (`supported-address-data`, RFC 6352 §6.2.2), else the form
     written by vCard 3's clients; both are read. It's written under its etag, as a contact.
