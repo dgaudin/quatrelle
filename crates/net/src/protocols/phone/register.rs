@@ -23,7 +23,7 @@ use super::assumed;
 use super::digest::{self, Unanswerable};
 use super::sip::{Message, Reader, Start, address, elements, param};
 
-/// The most messages taken in all; and those taken before the registration is taken back, which
+/// The most messages taken of a connection; and those taken before the registration is taken back, which
 /// needs a few.
 pub const MESSAGES_MAX: usize = 50;
 const MESSAGES_BEFORE_LEAVING: usize = 40;
@@ -278,11 +278,15 @@ impl Registration {
     }
 
     /// Take back, over a new connection whose own end is `local`, the registration that was lost
-    /// with the one before. The contact is the first one's: that is what names it.
+    /// with the one before. The contact is the first one's: that is what names it. What the first
+    /// connection was ended by isn't counted against this one: messages are counted anew, and one
+    /// challenge at least can be answered.
     pub fn again(&mut self, local: &str, now: Duration) {
         self.via = local.to_string();
         self.reader = Reader::default();
         self.out.clear();
+        self.messages = 0;
+        self.challenges = self.challenges.min(CHALLENGES_MAX - 1);
         self.leave(now);
     }
 

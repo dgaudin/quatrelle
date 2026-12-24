@@ -392,6 +392,34 @@ fn a_flood_ends_it_with_the_registration_taken_back() {
     assert!(l.r.over() && l.sent.len() <= MESSAGES_MAX + 5);
 }
 
+/// What ended the first connection, too many messages or challenges, isn't counted against the one
+/// that takes the registration back.
+#[test]
+fn another_connection_has_messages_and_a_challenge_of_its_own() {
+    let mut flooded = Line::registered(None);
+    for _ in 0..MESSAGES_MAX {
+        flooded.says(request("OPTIONS", &[]), 2);
+    }
+    let mut challenged = Line::new();
+    for n in 1..=4 {
+        challenged.says(challenged.challenge(&format!("n{n}"), ", stale=true"), 1);
+    }
+    challenged.says(challenged.accepted(120), 1);
+    challenged.tick(30);
+    challenged.says(challenged.challenge("n5", ""), 30);
+    challenged.r.closed();
+    for mut l in [flooded, challenged] {
+        assert!(l.r.over() && l.r.held());
+        l.r.again("192.0.2.7:49153", S(31));
+        l.gather();
+        l.says(l.challenge("n6", ""), 31);
+        assert!(l.leaves() && l.last().only("Authorization").is_some_and(|a| a.contains("nonce=\"n6\"")), "{:?}", l.found);
+        l.says(l.answer(200, "OK"), 31);
+        assert_eq!(l.found.last(), Some(&Found::Left));
+        assert!(!l.r.held());
+    }
+}
+
 #[test]
 fn a_leaving_refused_is_said() {
     let mut l = Line::registered(None);
