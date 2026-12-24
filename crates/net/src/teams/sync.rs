@@ -474,6 +474,10 @@ fn failed(w: &mut Worker, which: Which, work: Work, chat: &str, e: &NetError, no
         w.failed(cadence_of(which), &what, e, now);
     }
     let wait = back_off(w, work, chat, now);
+    if matches!(work, Work::Members) && !busy(e) {
+        let fails = w.sync.backoff.get(&backoff_key(w, work, chat)).map_or(0, |b| b.fails);
+        strangers::not_said(w, chat, fails);
+    }
     log::warn!("teams: conversation {}: {} failed ({}); asked again in {} s", w.hashed(chat), work.what(), kind(e), wait.as_secs());
     true
 }

@@ -22,7 +22,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(ready)
             .asks(),
         CommandSpec::new("teams.accept", "Accept someone outside your organization", MODULE, accept)
-            .params(r#"{"chat": string (a listed conversation someone outside the organization began, not accepted yet)} (their links and files come on, and they can be answered; they aren't told)"#)
+            .params(r#"{"chat": string (a listed conversation someone outside the organization began, not accepted yet)} (their links and files come on, and they can be answered; they aren't told; not before Teams said who is there, or that it doesn't say)"#)
             .when(ready)
             .asks(),
         CommandSpec::new("teams.shareInOneDrive", "Share it in OneDrive", MODULE, share_in_onedrive)

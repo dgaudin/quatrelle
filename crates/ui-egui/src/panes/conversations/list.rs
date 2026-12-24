@@ -575,6 +575,7 @@ mod tests {
             foreign: false,
             join_url: None,
             stranger: false,
+            members_said: false,
             people: Vec::new(),
         };
         let person = Some("u-ana".to_string());

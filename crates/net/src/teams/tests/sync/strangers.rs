@@ -5,7 +5,7 @@
 use quatrelle_model::pim::teams::{ChatKind, ChatSetting, FileOutcome, Member, OutState, Picture, ROW_PEOPLE, Unsent};
 
 use super::*;
-use crate::fake_graph::outside::{DESK, DESK_ID, HOME, OTTO, THEIR_GROUP, ZOE_ID, with_clients};
+use crate::fake_graph::outside::{DESK, DESK_ID, HOME, ME_ID, OTTO, THEIR_GROUP, ZOE_ID, with_clients};
 
 /// What waits to go where someone outside comes in meanwhile.
 mod waiting;
@@ -283,6 +283,45 @@ fn members_refused_come_with_the_chat_or_from_its_messages() {
     r.turns(Duration::from_secs(11));
     assert_eq!((r.hits("members"), r.hits("chat")), (members + 1, whole + 1));
     assert_eq!(desk(&r).address, DESK);
+}
+
+/// Who waits can be accepted once Graph said who it is, or that it won't, were it by naming nobody or by failing time
+/// after time; and it is known when Quatrelle starts again.
+#[test]
+fn a_row_says_once_graph_was_asked_who_is_there() {
+    let silent = || {
+        let mut t = with_clients();
+        (t.outside.no_members, t.outside.no_expand) = (true, true);
+        t
+    };
+    for how in ["refused", "failing", "named"] {
+        let mut r = run_as(if how == "refused" { silent() } else { with_clients() }, HOME, |_| {});
+        r.fake(|t| t.fail_next.insert("members".into(), if how == "named" { 1 } else { 0 }));
+        let chat = writes(&r, DESK, NOW + MINUTE, "<p>Hello</p>");
+        r.fake(|t| {
+            // Listed without what tells who wrote.
+            let c = t.chat_mut(&chat).unwrap();
+            c.made = Some(rfc3339(NOW + MINUTE));
+            c.messages.clear();
+            if how == "failing" {
+                t.fail_next.insert("members".into(), u32::MAX);
+            }
+        });
+        let said = |r: &Run| r.rows().get(&chat).is_some_and(|row| row.members_said);
+        let first = |r: &Run| r.rows().get(&chat).cloned();
+        while first(&r).is_none() && r.at < Duration::from_secs(60) {
+            r.turns(STEP);
+        }
+        assert_eq!(said(&r), how == "refused", "{how}: {:?}", first(&r));
+        r.turns(Duration::from_secs(if how == "failing" { 600 } else { 60 }));
+        let row = r.row(&chat);
+        assert!(row.stranger && row.members_said, "{how}: {row:?}");
+        assert_eq!(row.members, if how == "named" { 2 } else { 0 }, "{how}");
+        let who = model::TeamsSettings { object_id: ME_ID.into(), tenant_id: HOME.into(), ..super::super::worker::settings(ME_ID) };
+        r.w.job(Job::Stop);
+        r.w.job(Job::Start { settings: who });
+        assert!(r.record(&chat).asked, "{how}: kept");
+    }
 }
 
 /// A row says who is in the chat besides the user, those outside first, by a sound address or, for a colleague

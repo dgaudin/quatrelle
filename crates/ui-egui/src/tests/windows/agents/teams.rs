@@ -54,7 +54,11 @@ fn with_teams(name: &str) -> MailApp {
     let rows = vec![
         chat(OFFER, "Offer\u{202E}", ChatKind::Group, 3, &[("Vera\nMarzipan", HERS, true), ("Zoe Exemple", "zoe@contoso.example", false)]),
         chat(TWO, "Vera Marzipan", ChatKind::OneOnOne, 2, &[("Vera Marzipan", HERS, true)]),
-        ChatRow { stranger: true, ..chat(ASKING, "Help desk", ChatKind::OneOnOne, 2, &[("Help desk", "desk@quillhelp.onmicrosoft.com", true)]) },
+        ChatRow {
+            stranger: true,
+            members_said: true,
+            ..chat(ASKING, "Help desk", ChatKind::OneOnOne, 2, &[("Help desk", "desk@quillhelp.onmicrosoft.com", true)])
+        },
     ];
     s.teams_apply(teams::Event::Chats { rows });
     s.run("teams.open", &json!({"chat": OFFER})).unwrap();

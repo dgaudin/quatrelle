@@ -25,6 +25,9 @@ use quatrelle_model::pim::teams::{
 
 use super::*;
 
+/// The failures running of a chat's members after which Graph is taken not to say them.
+const FAILS_UNSAID: u32 = 3;
+
 /// What is known of a chat new to the copy, as the list gives it: that the user hasn't said yet who is
 /// in it, unless its last message is theirs. While the copy is made for the first time, that is asked
 /// only of a chat of two whose last message is someone else's and less than thirty days old (its history
@@ -44,6 +47,21 @@ pub(super) fn first_word(w: &Worker, listed: &Chat) -> Option<bool> {
 /// whose members aren't known), and the user (`me`) neither wrote in it nor accepted.
 pub(crate) fn is_strangers(r: &ChatRecord, me: &str, tenant: &str) -> bool {
     r.vetted == Some(false) && matches!(r.chat.kind, ChatKind::OneOnOne | ChatKind::Group) && with_outsiders(&r.chat, me, tenant)
+}
+
+/// Graph was asked who is in `chat` and failed `fails` times running, though it answers: past [`FAILS_UNSAID`], that is
+/// taken for its answer, that it doesn't say, for whoever waits there not to wait for ever ([`ChatRow::members_said`]).
+/// It goes on being asked.
+///
+/// [`ChatRow::members_said`]: quatrelle_model::pim::teams::ChatRow::members_said
+pub(super) fn not_said(w: &mut Worker, chat: &str, fails: u32) {
+    let Some(copy) = &w.copy else { return };
+    let Some(mut r) = copy.chat(chat).filter(|r| fails >= FAILS_UNSAID && !r.asked) else { return };
+    r.asked = true;
+    if let Err(e) = copy.put_chat(&r) {
+        log::warn!("teams: that who is in a conversation isn't said couldn't be kept: {}", kind(&NetError::Store(e)));
+    }
+    dirty(w, chat);
 }
 
 /// Who is in `chat` read from Graph now, kept, and its row said: a chat no stranger is in, as the copy has it, may

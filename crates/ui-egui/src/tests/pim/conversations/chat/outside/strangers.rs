@@ -25,7 +25,15 @@ fn zoe_member(address: &str) -> Member {
 
 /// The user's conversation with Zoe, not accepted yet when a `stranger`'s.
 fn with_zoe(stranger: bool) -> ChatRow {
-    ChatRow { name: "Support informatique".into(), kind: ChatKind::OneOnOne, members: 2, external: true, stranger, ..row(CHAT, 0) }
+    ChatRow {
+        name: "Support informatique".into(),
+        kind: ChatKind::OneOnOne,
+        members: 2,
+        external: true,
+        stranger,
+        members_said: true,
+        ..row(CHAT, 0)
+    }
 }
 
 /// A message of Zoe's with everything a stranger can have the user click on.
@@ -183,17 +191,48 @@ fn a_guest_and_an_address_of_ones_own_domain_are_said() {
 #[test]
 fn accepting_waits_for_who_it_is() {
     let ctx = egui::Context::default();
-    let (mut a, dir, _) = opened("teams-stranger-early", with_zoe(true), vec![], vec![bait()]);
+    let early = ChatRow { members: 0, members_said: false, ..with_zoe(true) };
+    let (mut a, dir, _) = opened("teams-stranger-early", early, vec![], vec![bait()]);
     let texts = drawn(&ctx, &mut a, SIZE);
     assert!(!texts_with(&texts, "Waiting for Teams to say who this is").is_empty(), "{texts:?}");
     let runs = |acts: Vec<Action>, id: &str| acts.iter().any(|x| matches!(x, Action::Run(i, _) if *i == id));
     assert!(!runs(click_pane(&ctx, &mut a, at(&texts, "Accept"), SIZE), "teams.accept"));
     assert!(runs(click_pane(&ctx, &mut a, at(&texts, "Ignore"), SIZE), "teams.hide"));
+    // Known by the worker, and not said to the window yet.
+    a.session.teams_apply(teams::Event::Chats { rows: vec![with_zoe(true)] });
+    let texts = drawn(&ctx, &mut a, SIZE);
+    assert!(!texts_with(&texts, "Waiting for Teams").is_empty(), "{texts:?}");
+    assert!(!runs(click_pane(&ctx, &mut a, at(&texts, "Accept"), SIZE), "teams.accept"));
     a.session.teams_apply(teams::Event::Members { chat: CHAT.into(), members: both("zoe@other.example"), web_url: None, first: true });
     let texts = drawn(&ctx, &mut a, SIZE);
     assert!(texts_with(&texts, "Waiting for Teams").is_empty() && !texts_with(&texts, "zoe@other.example").is_empty(), "{texts:?}");
     assert!(runs(click_pane(&ctx, &mut a, at(&texts, "Accept"), SIZE), "teams.accept"));
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Teams answered, and names nobody: that is said, and accepting waits no more.
+#[test]
+fn whoever_teams_doesnt_name_can_be_accepted_once_that_is_said() {
+    let ctx = egui::Context::default();
+    const ELSE: &str = "Teams doesn't say who else is here";
+    for (n, (row, said)) in [
+        (with_zoe(true), "Teams gives no address for Support informatique"),
+        (ChatRow { name: teams::NO_NAME.into(), ..with_zoe(true) }, ELSE),
+        (ChatRow { kind: ChatKind::Group, name: "Help".into(), ..with_zoe(true) }, ELSE),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (mut a, dir, _) = opened(&format!("teams-stranger-nobody-{n}"), ChatRow { members: 0, ..row }, vec![], vec![]);
+        let texts = drawn(&ctx, &mut a, SIZE);
+        assert!(texts_with(&texts, "Waiting for Teams").is_empty(), "{texts:?}");
+        assert_eq!(texts_with(&texts, said).len(), 1, "{said}: {texts:?}");
+        let acts = click_pane(&ctx, &mut a, at(&texts, "Accept"), SIZE);
+        assert!(acts.iter().any(|x| matches!(x, Action::Run("teams.accept", _))), "{said}");
+        a.run("teams.accept", json!({"chat": CHAT}));
+        assert!(has_text(&drawn(&ctx, &mut a, SIZE), BOX));
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
 
 /// A group with seven people outside: five are named, the others counted; and that Teams names only some is said.

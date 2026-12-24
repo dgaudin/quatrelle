@@ -439,6 +439,7 @@ fn keep(w: &mut Worker, local: String, people: &[Person], made: Chat, members: O
     };
     if let Some(members) = members {
         record.chat.members = members;
+        record.asked = true;
         record.chat.updated = made.updated;
     }
     if known {

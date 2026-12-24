@@ -222,7 +222,7 @@ fn a_message_kept_from_a_stranger_waits_for_them_to_be_accepted() {
     const WHY: &str = "You haven't accepted this person yet";
     let (mut a, dir) = client_app("teams-outside-not-accepted", vec![]);
     let ctx = egui::Context::default();
-    let row = |stranger: bool| ChatRow { external: true, stranger, ..group_row() };
+    let row = |stranger: bool| ChatRow { external: true, stranger, members_said: true, ..group_row() };
     a.session.teams_apply(teams::Event::Chats { rows: vec![row(true)] });
     let texts = shown(&ctx, &mut a, vec![unsent(7, Unsent::NotAccepted, &[], None)]);
     for w in ["Not sent", WHY, "offer.pdf", "Delete", "Accept"] {

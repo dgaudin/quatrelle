@@ -465,6 +465,7 @@ pub(super) fn chat_of(id: &str, topic: Option<&str>, kind: ChatKind, people: &[&
         foreign: false,
         join_url: None,
         stranger: false,
+        members_said: true,
         people: people.iter().filter(|w| w.guid != RILEY.guid).map(|w| w.in_row()).collect(),
     };
     Chat { row, people: people.to_vec(), messages: Vec::new(), pinned: Vec::new(), read_to: 0 }

@@ -347,7 +347,8 @@ switch Teams off while it is open, Quatrelle returns to Mail.
   gives it, or that it gives none, and what doesn't add up (the name of someone you know at another
   address, an address that looks like one you know, one at your own organization's domain, an
   organization without a domain of its own). In a group, the first five people outside are named and the
-  others counted. **Accept** waits until Teams has said who is there. Their messages can be read, but
+  others counted. **Accept** waits until Teams has said who is there, or that it doesn't say, which the band
+  then tells you. Their messages can be read, but
   their links are plain words and their files and pictures from elsewhere have no button. **Accept**
   turns all of it on; **Ignore** hides the conversation; **Block or report in Teams** opens Teams, where
   both are done. Reading, accepting or ignoring isn't told to them: the conversation is marked read in

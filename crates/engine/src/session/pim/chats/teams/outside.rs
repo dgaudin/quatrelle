@@ -26,6 +26,8 @@ use super::*;
 pub const TEAMS_STRANGER: &str = "someone outside your organization began this conversation: accept them first";
 /// The refusal to accept where nobody waits for it.
 const NOBODY_WAITS: &str = "nobody in that conversation waits to be accepted";
+/// The refusal to accept before Teams said who it is ([`ChatRow::members_said`]).
+const NOT_SAID_YET: &str = "Teams hasn't said yet who is in that conversation: accept them once it has";
 /// The most people of a conversation said one by one: how many more there are is said.
 const LOOKED_AT: usize = 5;
 /// The domain Microsoft gives an organisation that has none of its own.
@@ -82,10 +84,14 @@ impl TeamsState {
 impl Session {
     /// Whoever wrote to the user from outside in `chat` accepted ([`teams::Job::Vet`]): their links and
     /// files come on, and they can be answered. Shown at once, working offline too; they aren't told.
-    /// Refused where nobody waits for it.
+    /// Refused where nobody waits for it, and, whoever asks, until Teams said who they are, or that it doesn't say.
     pub(crate) fn teams_accept(&mut self, chat: &str) -> Result<(), CmdError> {
         let row = self.teams.index.get(chat).and_then(|&i| self.teams.rows.get_mut(i)).filter(|r| r.stranger);
-        row.ok_or_else(|| CmdError::Disabled(NOBODY_WAITS.into()))?.stranger = false;
+        let row = row.ok_or_else(|| CmdError::Disabled(NOBODY_WAITS.into()))?;
+        if !row.members_said {
+            return Err(CmdError::Disabled(NOT_SAID_YET.into()));
+        }
+        row.stranger = false;
         self.push_job(Job::Teams { job: teams::Job::Vet { chat: chat.to_string() } });
         Ok(())
     }

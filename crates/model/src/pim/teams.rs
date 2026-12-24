@@ -534,6 +534,10 @@ pub struct ChatRow {
     /// ([`Job::Vet`]) (Teams): its links and files stay off, and nothing is answered, until they do.
     #[serde(default, skip_serializing_if = "is_false")]
     pub stranger: bool,
+    /// Who is in it is known, or Graph was asked and doesn't say (Teams). Not yet: whoever waits there can't be
+    /// accepted, for want of knowing whom one would.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub members_said: bool,
     /// Another organisation made it (Teams): its members may not be given.
     #[serde(default, skip_serializing_if = "is_false")]
     pub foreign: bool,

@@ -8,14 +8,15 @@
 //! what doesn't add up
 //! (an address that looks like a known one, the name of a colleague, an organisation without a domain of
 //! its own, an address at the user's own) is said in words. Past the first ones, how many more there are is said;
-//! until who is there is known, nobody can be accepted. What it protects: nothing is sent to them by looking, by
+//! until Teams said who is there, nobody can be accepted (the engine refuses it too), and when it won't say, that is
+//! said in their place. What it protects: nothing is sent to them by looking, by
 //! accepting or by
 //! ignoring; blocking and reporting are done in Teams, opened on a click. However many they are and however
 //! long what is said of them, the buttons stay in the pane: the people scroll.
 
 use egui::{RichText, Sense, Ui, vec2};
 use quatrelle_engine::model::lookalike::SenderWarning;
-use quatrelle_engine::model::pim::teams::{ChatKind, ChatRow};
+use quatrelle_engine::model::pim::teams::{ChatKind, ChatRow, NO_NAME};
 use quatrelle_engine::{Session, TeamsOutsider};
 use serde_json::json;
 
@@ -40,9 +41,7 @@ pub(super) fn barrier(s: &Session, t: &Tokens, ui: &mut Ui, row: &ChatRow, in_te
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
                 let accept = RichText::new(i18n::tc("stranger", "Accept")).color(t.on_accent).strong();
-                // Whom they would accept isn't known yet.
-                let known = !s.teams.members().is_empty();
-                if ui.add_enabled(known, egui::Button::new(accept).fill(t.accent)).clicked() {
+                if ui.add_enabled(!waited_for(s, row), egui::Button::new(accept).fill(t.accent)).clicked() {
                     acts.push(Action::Run("teams.accept", json!({"chat": row.id})));
                 }
                 if ui.button(i18n::tc("stranger", "Ignore")).clicked() {
@@ -56,6 +55,11 @@ pub(super) fn barrier(s: &Session, t: &Tokens, ui: &mut Ui, row: &ChatRow, in_te
     });
 }
 
+/// Whether who is there isn't known yet: Teams hasn't answered, or the window hasn't been told of those it named.
+fn waited_for(s: &Session, row: &ChatRow) -> bool {
+    !row.members_said || (row.members > 0 && s.teams.members().is_empty())
+}
+
 /// Who waits: each person outside by their address, what is wrong with them, and what stays off.
 fn who(s: &Session, t: &Tokens, ui: &mut Ui, row: &ChatRow) {
     ui.horizontal_top(|ui| {
@@ -67,16 +71,18 @@ fn who(s: &Session, t: &Tokens, ui: &mut Ui, row: &ChatRow) {
                 _ => tl!("Someone in this conversation is outside your organisation"),
             };
             ui.label(RichText::new(title).font(theme::bold(14.0)).color(t.text));
-            if s.teams.members().is_empty() {
+            let group = row.kind != ChatKind::OneOnOne;
+            let there = s.teams_outsiders();
+            if waited_for(s, row) {
                 said(ui, tl!("Waiting for Teams to say who this is"), t.warn);
+            } else if there.people.is_empty() && !group && row.name != NO_NAME {
+                said(ui, &no_address(&widgets::shorten(&row.name, 40)), t.danger);
             } else {
-                let group = row.kind != ChatKind::OneOnOne;
-                let there = s.teams_outsiders();
                 there.people.iter().for_each(|o| person(t, ui, o, group));
                 if there.more > 0 {
                     said(ui, &tf!("and {n} more", n = there.more), t.warn);
                 }
-                if group && !there.whole {
+                if !there.whole && (group || there.people.is_empty()) {
                     said(ui, tl!("Teams doesn't say who else is here"), t.warn);
                 }
             }
@@ -90,7 +96,7 @@ fn who(s: &Session, t: &Tokens, ui: &mut Ui, row: &ChatRow) {
 fn person(t: &Tokens, ui: &mut Ui, o: &TeamsOutsider, named: bool) {
     let name = widgets::shorten(&o.name, 40);
     if o.address.is_empty() {
-        said(ui, &tf!("Teams gives no address for {name}", name = name), t.danger);
+        said(ui, &no_address(&name), t.danger);
     } else {
         let line = if named { format!("{name} \u{b7} {}", o.address) } else { o.address.clone() };
         ui.add(egui::Label::new(RichText::new(line).size(13.0).color(t.text)).wrap());
@@ -107,6 +113,10 @@ fn person(t: &Tokens, ui: &mut Ui, o: &TeamsOutsider, named: bool) {
     if let Some(w) = o.warning.as_ref().and_then(careful) {
         said(ui, &w, t.danger);
     }
+}
+
+fn no_address(name: &str) -> String {
+    tf!("Teams gives no address for {name}", name = name)
 }
 
 /// A sentence after its dot, on as many lines as it needs.

@@ -362,6 +362,7 @@ pub(super) fn read_members(w: &mut Worker, chat: &str, updated: Option<Option<i6
     if let Some(u) = updated {
         r.chat.updated = u;
     }
+    r.asked = true;
     if crate::teams::people::asked_for(w, &r) {
         r.known();
     }

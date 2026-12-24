@@ -205,6 +205,7 @@ fn row_of(w: &Worker, r: &SpaceRecord) -> ChatRow {
         foreign: false,
         join_url: None,
         stranger: false,
+        members_said: false,
         people: Vec::new(),
     }
 }

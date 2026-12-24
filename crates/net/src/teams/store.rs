@@ -133,6 +133,9 @@ pub(crate) struct ChatRecord {
     /// A stranger's: read up to then on this computer alone, which Teams isn't told (they would be).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) read_here: Option<i64>,
+    /// Graph was asked who is in it, and answered, were it with nobody.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) asked: bool,
     /// A stranger's: said to be announced, which is done once.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) announced: bool,
@@ -171,6 +174,7 @@ impl ChatRecord {
             read_at: None,
             vetted: None,
             read_here: None,
+            asked: false,
             announced: false,
         }
     }

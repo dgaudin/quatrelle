@@ -13,7 +13,16 @@ const DESK: &str = "00000000-0000-4000-8000-0000000000f4";
 
 /// A chat of two with someone outside, open, with a message of theirs that has a file.
 fn with_desk(stranger: bool) -> (Session, String) {
-    let asked = ChatRow { kind: ChatKind::OneOnOne, external: true, foreign: true, stranger, person: Some(DESK.into()), members: 2, ..row(1, 10) };
+    let asked = ChatRow {
+        kind: ChatKind::OneOnOne,
+        external: true,
+        foreign: true,
+        stranger,
+        members_said: true,
+        person: Some(DESK.into()),
+        members: 2,
+        ..row(1, 10)
+    };
     let chat = asked.id.clone();
     let mut s = signed_in(vec![asked]);
     s.run("teams.open", &json!({"chat": chat})).unwrap();
@@ -63,6 +72,28 @@ fn a_stranger_accepted_is_one_no_more() {
     s.take_jobs();
     assert!(matches!(s.run("teams.accept", &json!({"chat": chat})), Err(CmdError::Disabled(_))));
     assert!(teams_jobs(&mut s).is_empty());
+}
+
+/// Nobody is accepted before Teams said who they are, by whatever way it is asked, their conversation open or not.
+/// Teams having answered, were it without naming anyone, it isn't waited for any more.
+#[test]
+fn nobody_is_accepted_before_teams_said_who_is_there() {
+    for shown in [true, false] {
+        let (mut s, chat) = with_desk(true);
+        if !shown {
+            s.run("teams.open", &json!({"chat": null})).unwrap();
+        }
+        let there = s.teams.rows[0].clone();
+        let mut says = |members_said: bool| {
+            let rows = vec![ChatRow { members_said, members: 0, person: None, ..there.clone() }];
+            s.apply(teams_event(teams::Event::Chats { rows }));
+            s.take_jobs();
+            let ran = s.run("teams.accept", &json!({"chat": chat}));
+            (ran.is_ok(), teams_jobs(&mut s).len(), s.teams.rows[0].stranger)
+        };
+        assert_eq!(says(false), (false, 0, true), "shown: {shown}");
+        assert_eq!(says(true), (true, 1, false), "shown: {shown}");
+    }
 }
 
 /// A message kept back stays "Not sent" until they are accepted, whoever asks for it again; then it goes, by its

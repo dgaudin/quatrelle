@@ -142,6 +142,7 @@ fn row_of(r: &ChatRecord, me: &str, tenant: &str) -> ChatRow {
         archived: false,
         muted: false,
         stranger: is_strangers(r, me, tenant),
+        members_said: r.asked || !c.members.is_empty(),
         foreign: !tenant.is_empty() && c.tenant_id.as_deref().is_some_and(|t| !t.eq_ignore_ascii_case(tenant)),
         join_url: c.join_url.clone(),
         people: people_of(c, me, tenant),

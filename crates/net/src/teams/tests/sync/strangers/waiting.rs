@@ -7,7 +7,6 @@
 use super::super::super::outbox::restart_as;
 use super::super::super::worker::settings;
 use super::*;
-use crate::fake_graph::outside::ME_ID;
 
 /// A group a colleague began.
 const TEAM: &str = "19:team@thread.v2";

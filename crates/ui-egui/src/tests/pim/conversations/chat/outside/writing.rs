@@ -197,7 +197,15 @@ fn someone_who_wrote_first_is_shown_and_nothing_typed_is_lost() {
     w.write(&mut a, "Hello, Otto");
     assert_eq!(w.send(&mut a).len(), 1);
     let Some(TeamsCreating::Waiting { local }) = a.session.teams.creating.clone() else { panic!("waiting") };
-    let theirs = ChatRow { name: "Otto Quill".into(), kind: ChatKind::OneOnOne, members: 2, external: true, stranger: true, ..row(CHAT, 0) };
+    let theirs = ChatRow {
+        name: "Otto Quill".into(),
+        kind: ChatKind::OneOnOne,
+        members: 2,
+        external: true,
+        stranger: true,
+        members_said: true,
+        ..row(CHAT, 0)
+    };
     a.session.teams_apply(teams::Event::Chats { rows: vec![theirs] });
     a.session.take_jobs();
     a.session.teams_apply(teams::Event::Created { local, chat: CHAT.into() });
