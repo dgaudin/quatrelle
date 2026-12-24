@@ -4786,6 +4786,7 @@ signature	New	Nouvelle
 	No address	Pas d’adresse
 	Remove {name}	Retirer {name}
 	The contact group is replaced by its people: look them over, then send	Le groupe de contacts est remplacé par ses membres : relisez-les, puis envoyez
+	The contact group {group} has a member that can't be read here. Open the group, take it out, then put the group in the field again.	Le groupe de contacts {group} a un membre illisible ici. Ouvrez le groupe, retirez ce membre, puis remettez le groupe dans le champ.
 	You haven't seen the people of {groups} yet: they're in the field now.	{groups} : vous n’aviez pas encore vu ces membres, ils sont maintenant dans le champ.
 	{group} has changed since its people were last shown. Added: {people}.	{group} a changé depuis que vous avez vu ses membres. Ajouté : {people}.
 	Look them over, then send again.	Relisez-les, puis envoyez de nouveau.

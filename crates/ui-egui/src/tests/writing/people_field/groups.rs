@@ -315,3 +315,33 @@ fn a_stop_stays_short_whatever_the_names() {
     assert!(said.chars().count() < 2500, "{}", said.chars().count());
     assert!(said.contains("and 295 more") && !said.contains('\u{202E}'));
 }
+
+/// A group kept here with a member nothing can be sent to (its card deleted since): the message
+/// stops, and says which group to take it out of, not that there are too many.
+#[test]
+fn a_member_that_cant_be_read_is_said_as_one() {
+    use quatrelle_engine::model::pim::{LOCAL, StoredCard};
+    use quatrelle_engine::model::vcard::Card;
+    let (mut a, dir) = app("send-group-unread");
+    let taken = Taken::default();
+    let jobs = taken.0.clone();
+    a.backend = Box::new(taken);
+    let gal = with_exchange(&mut a);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let extra = ["KIND:group", "MEMBER:mailto:ana@studio.example", "MEMBER:urn:uuid:deleted"].map(String::from).to_vec();
+    let card = Card { uid: "g1".into(), name: "Studio".into(), extra, ..Default::default() };
+    a.session.pim_mut(&gal).cards.push(StoredCard { book: LOCAL.into(), card, ..Default::default() });
+    let who = a.session.kept_group("g1").unwrap().who;
+    new_message_on(&mut a, &gal, &format!("Studio <group:{}>", who.item_id));
+    frame(&ctx, &mut a, vec![]);
+    handed(&jobs);
+    a.run("compose.send", json!({}));
+    frames(&ctx, &mut a, 2);
+    assert_eq!(
+        a.ui.compose_alert.take().as_deref(),
+        Some("The contact group Studio has a member that can't be read here. Open the group, take it out, then put the group in the field again.")
+    );
+    assert!(!has_send(&handed(&jobs)));
+    let _ = std::fs::remove_dir_all(dir);
+}

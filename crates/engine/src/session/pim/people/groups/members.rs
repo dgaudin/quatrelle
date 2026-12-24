@@ -22,8 +22,18 @@ pub(super) struct Opened {
     pub people: Vec<EmailAddress>,
     /// Members nothing here can read, or whose card isn't here, or past what's opened.
     pub unread: usize,
+    /// Of those, the members that are in the way whatever is done: a card no longer here, a kind
+    /// nothing here can read.
+    pub lost: usize,
     /// Contacts without an address.
     pub bare: usize,
+}
+
+impl Opened {
+    fn lose_one(&mut self) {
+        self.unread = self.unread.saturating_add(1);
+        self.lost = self.lost.saturating_add(1);
+    }
 }
 
 /// A member as its group's window lists it.
@@ -98,11 +108,11 @@ impl Session {
                         out.people.push(a);
                     }
                 }
-                GroupMember::Unread(_) => out.unread = out.unread.saturating_add(1),
+                GroupMember::Unread(_) => out.lose_one(),
                 GroupMember::Card(uid) => {
                     let key = uid.to_lowercase();
                     match cards.get_or_insert_with(|| self.cards_by_uid(account)).get(&key).copied() {
-                        None => out.unread = out.unread.saturating_add(1),
+                        None => out.lose_one(),
                         Some(c) if c.is_group() => {
                             if visited.insert(key) {
                                 out.unread = out.unread.saturating_add(usize::from(c.members_left_out));
@@ -132,6 +142,8 @@ impl Session {
         }
         let o = self.opened(account, &c.card);
         let total = o.people.len().saturating_add(o.unread);
+        // Said for what they are when they're all that's missing.
+        let unreadable = if o.lost == o.unread && o.people.len() <= MAX_SHOWN_MEMBERS { o.lost } else { 0 };
         let mut members: Vec<Addressee> = o
             .people
             .into_iter()
@@ -142,7 +154,7 @@ impl Session {
             })
             .collect();
         members.iter_mut().for_each(plain_member);
-        Fetched::Ready(Expansion { more: total > members.len(), total, members })
+        Fetched::Ready(Expansion { more: total > members.len(), total, unreadable, members })
     }
 
     /// Whose address books or directory expand `who`, asked from `account`: a contact group's own

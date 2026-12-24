@@ -65,6 +65,15 @@ pub(crate) fn left_out_stop() -> String {
     tl!("Some recipients were left out. Empty the field, then add fewer at once or the list itself").to_string()
 }
 
+/// The stop for a contact group with a member that can't be read (its card deleted): adding fewer
+/// at once wouldn't help, taking it out of the group does.
+fn unreadable_stop(group: &str) -> String {
+    tf!(
+        "The contact group {group} has a member that can't be read here. Open the group, take it out, then put the group in the field again.",
+        group = short(group)
+    )
+}
+
 /// The stop for contact groups replaced by their people as the send was asked.
 pub(crate) fn opened_stop() -> String {
     tl!("The contact group is replaced by its people: look them over, then send").to_string()
@@ -340,7 +349,7 @@ impl PeopleFields {
             }
             // The field shows at most 500 entries; nothing goes to part of what was meant.
             if f.has_losses() {
-                return SendState::Stopped(left_out_stop());
+                return SendState::Stopped(f.unreadable.as_deref().map_or_else(left_out_stop, unreadable_stop));
             }
             for p in &f.st.pieces {
                 match p {

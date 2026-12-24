@@ -43,6 +43,8 @@ pub struct Expansion {
     pub more: bool,
     /// How many members the list has, at least `members.len()` and at most [`MAX_TOTAL`].
     pub total: usize,
+    /// The members of a group kept here that can't be read, when nothing else is missing.
+    pub unreadable: usize,
 }
 
 /// A list's place among the expansions: its address in lower case, or its group reference.
@@ -143,7 +145,7 @@ impl Session {
         self.index_directory(&members);
         let total = total.min(MAX_TOTAL).max(received.min(MAX_TOTAL));
         let more = more || total > members.len();
-        self.people.expansions.insert(k, Fetched::Ready(Expansion { members, more, total }));
+        self.people.expansions.insert(k, Fetched::Ready(Expansion { members, more, total, unreadable: 0 }));
         // The members may be suggested now.
         self.contacts.changed();
     }

@@ -43,6 +43,8 @@ pub(super) struct Field {
     /// A list expanded here had more members than the field shows: what's shown isn't everyone,
     /// and Send stops until the field is emptied or its text set anew.
     pub(super) partial: bool,
+    /// The contact group expanded here that has a member nothing can read, by its name.
+    pub(super) unreadable: Option<String>,
     /// The owner asked for what the next write brings (Expand, a choice): that write is theirs,
     /// not the field spelling what it knows.
     pub(super) user_changed: bool,
@@ -356,6 +358,9 @@ impl Field {
             }
             let more = x.total.saturating_sub(x.members.len());
             self.partial |= x.more || more > 0;
+            if x.unreadable > 0 {
+                self.unreadable = Some(who.name.clone());
+            }
             self.note = if more > 0 {
                 Some(tf!("and {n} more", n = crate::widgets::count_text(more as u64)))
             } else if x.more {
@@ -416,6 +421,7 @@ impl Field {
         self.st.card = None;
         self.st.left_out = None;
         self.partial = false;
+        self.unreadable = None;
         self.expanding.clear();
     }
 
@@ -470,6 +476,7 @@ impl Field {
     pub(super) fn forget_losses(&mut self) {
         self.st.left_out = None;
         self.partial = false;
+        self.unreadable = None;
         self.note = None;
         self.opened.clear();
     }
