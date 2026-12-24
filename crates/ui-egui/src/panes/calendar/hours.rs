@@ -21,6 +21,18 @@ pub(crate) struct Hours {
     pub(crate) to: i64,
 }
 
+/// What the clocks here show at the instant `t`, in seconds from midnight of `day`: where it's
+/// drawn in that day's hours. (On the two days a year they change, the seconds gone by since
+/// midnight aren't it: an appointment at nine was drawn at eight, or ten.)
+pub(crate) fn clock_secs(s: &Session, day: i64, t: i64) -> i64 {
+    s.clock.local(t).saturating_sub(day.saturating_mul(86_400))
+}
+
+/// The instant the clocks here show `secs` from midnight of `day`: [`clock_secs`] the other way.
+pub(crate) fn instant(s: &Session, day: i64, secs: i64) -> i64 {
+    s.clock.utc(day.saturating_mul(86_400).saturating_add(secs))
+}
+
 impl Hours {
     /// The whole day, a line a half hour, as at first.
     #[cfg(test)]

@@ -321,7 +321,8 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
                 };
                 for (i, &day) in (0..).zip(days) {
                     let col = Rect::from_min_size(pos2(grid.min.x + day_x(i, j), grid.min.y), vec2(cw, grid.height()));
-                    for r in shading::off_rects(&hours, grid.min.y, col, s.local_midnight(day), &work) {
+                    let work: Vec<(i64, i64)> = work.iter().map(|(a, b)| (hours::clock_secs(s, day, *a), hours::clock_secs(s, day, *b))).collect();
+                    for r in shading::off_rects(&hours, grid.min.y, col, 0, &work) {
                         ui.painter().rect_filled(r, 0.0, shade);
                     }
                 }
@@ -406,8 +407,8 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
                                 _ => (half, half),
                             };
                             st.cal_pick = Some(Pick::Slot { day, half: first, last, pane: j });
-                            let midnight = s.local_midnight(day);
-                            acts.push(new_event_in(s, midnight + first * step, midnight + (last + 1) * step, false, pane_cal(j)));
+                            let at = |line: i64| hours::instant(s, day, line * step);
+                            acts.push(new_event_in(s, at(first), at(last + 1), false, pane_cal(j)));
                         }
                     } else if r.clicked()
                         && let Some(p) = r.interact_pointer_pos()
@@ -452,7 +453,8 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
                     .collect();
                 // Where each is drawn: within the hours shown (one before or after the working hours,
                 // a short box at their top or bottom edge), at least a chip's height.
-                let shown = |it: &AgendaItem| drawn_span(&hours, day0, it.start, it.end);
+                let clock = |at: i64| hours::clock_secs(s, d, at);
+                let shown = |it: &AgendaItem| drawn_span(&hours, 0, clock(it.start), clock(it.end));
                 todays.sort_by_key(|it| (shown(it).0, -(shown(it).1 - shown(it).0)));
                 let mut lane_end: Vec<i64> = Vec::new();
                 let mut lanes: Vec<usize> = Vec::new();
@@ -469,8 +471,8 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
                 let width = (cw - 6.0) / lane_end.len().max(1) as f32;
                 for (it, lane) in todays.iter().zip(lanes) {
                     let (a, b) = shown(it);
-                    let top = hours.y(grid.min.y, a - day0);
-                    let bottom = hours.y(grid.min.y, b - day0);
+                    let top = hours.y(grid.min.y, a);
+                    let bottom = hours.y(grid.min.y, b);
                     let r = Rect::from_min_size(
                         pos2(grid.min.x + day_x(i, j) + 3.0 + width * lane as f32, top + 1.0),
                         vec2(width - 2.0, (bottom - top - 2.0).max(CHIP_MIN - 2.0)),
@@ -497,7 +499,7 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
             }
             // Now, in every pane, when it's among the hours shown.
             let n_day = today(s);
-            let since = s.clock.now - s.local_midnight(n_day);
+            let since = hours::clock_secs(s, n_day, s.clock.now);
             if let Some(i) = days.iter().position(|d| *d == n_day).and_then(|i| i64::try_from(i).ok())
                 && hours.shows(since)
             {

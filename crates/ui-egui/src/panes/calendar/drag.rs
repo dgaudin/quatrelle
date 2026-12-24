@@ -101,16 +101,15 @@ impl Area<'_> {
                 let grain = hours.snap();
                 // Bounded with max/min, not clamp: a chip near midnight has bounds the wrong way
                 // round (one starting at 23:50 ends after the day), and clamp panics on those.
-                let midnight = s.local_midnight(day_of(it.start, s));
+                let own = day_of(it.start, s);
+                let at = |day: i64, secs: i64| super::hours::instant(s, day, snap(secs, grain).clamp(0, 86_400));
                 if d.resize && d.top {
-                    let start = (midnight + snap(secs, grain)).max(midnight).min(it.end - grain);
-                    Some((start, it.end))
+                    Some((at(own, secs).min(it.end - grain), it.end))
                 } else if d.resize {
-                    let end = (midnight + snap(secs, grain)).min(midnight + 86_400).max(it.start + grain);
-                    Some((it.start, end))
+                    Some((it.start, at(own, secs).max(it.start + grain)))
                 } else {
                     let len = (it.end - it.start).clamp(grain, 86_400);
-                    let start = s.local_midnight(day) + snap(secs - d.grab, grain).clamp(0, 86_400 - len);
+                    let start = at(day, snap(secs - d.grab, grain).clamp(0, 86_400 - len));
                     Some((start, start + len))
                 }
             }
@@ -160,10 +159,9 @@ impl Area<'_> {
             Area::Hours { grid, pane_x, cw, days, hours } => {
                 let day = day_of(start, s);
                 let Some(i) = column_of(days, day) else { return };
-                let midnight = s.local_midnight(day);
-                let y = |time: i64| hours.y(grid.min.y, time - midnight);
+                let y = |time: i64| hours.y(grid.min.y, super::hours::clock_secs(s, day, time).min(86_400));
                 let x = grid.min.x + pane_x + cw * i as f32;
-                let r = Rect::from_min_max(pos2(x + 3.0, y(start) + 1.0), pos2(x + cw - 3.0, y(end.min(midnight + 86_400)) - 1.0));
+                let r = Rect::from_min_max(pos2(x + 3.0, y(start) + 1.0), pos2(x + cw - 3.0, y(end).max(y(start) + 4.0) - 1.0));
                 painter.rect(r, 4.0, fill, stroke, egui::StrokeKind::Inside);
                 let label = format!("{} – {}", hm(start, s), hm(end, s));
                 painter.with_clip_rect(r).text(r.min + vec2(6.0, 2.0), Align2::LEFT_TOP, label, theme::bold(12.0), t.text);
@@ -305,7 +303,7 @@ pub(super) fn chip(
         let at = ui.input(|i| i.pointer.press_origin()).or_else(|| resp.interact_pointer_pos());
         let grab = match (area, at) {
             (Area::Hours { grid, hours, .. }, Some(p)) => {
-                hours.secs_at(grid.min.y, p.y).clamp(-86_400, 2 * 86_400) - (item.start - s.local_midnight(day_of(item.start, s)))
+                hours.secs_at(grid.min.y, p.y).clamp(-86_400, 2 * 86_400) - super::hours::clock_secs(s, day_of(item.start, s), item.start)
             }
             (Area::Schedule { x0, hour_w, hours, day, .. }, Some(p)) => secs_across(*x0, *hour_w, hours, p.x) - (item.start - s.local_midnight(*day)),
             _ => 0,

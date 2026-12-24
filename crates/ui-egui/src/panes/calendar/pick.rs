@@ -109,9 +109,9 @@ pub(crate) fn new_meeting(s: &Session, pick: Option<&Pick>) -> Option<Action> {
             let cals = if s.prefs.calendars_side_by_side { s.shown_calendars() } else { Vec::new() };
             let cal = cals.get(*pane).filter(|_| cals.len() > 1);
             let (first, last) = ((*half).min(*last), (*half).max(*last));
-            let midnight = s.local_midnight(*day);
             let step = Hours::of(s).line_secs();
-            Some(days::new_event_in(s, midnight + first * step, midnight + (last + 1) * step, true, cal))
+            let at = |line: i64| super::hours::instant(s, *day, line * step);
+            Some(days::new_event_in(s, at(first), at(last + 1), true, cal))
         }
         Some(Pick::Strip { first, last, pane }) if slot_shown(s, *first, *pane) && slot_shown(s, *last, *pane) => {
             Some(days::new_all_day_in(s, (*first).min(*last), (*first).max(*last), true, pane_calendar(s, *pane).as_ref()))
@@ -186,9 +186,9 @@ pub(crate) fn new_event(s: &Session, pick: Option<&Pick>) -> Action {
             let cals = if s.prefs.calendars_side_by_side { s.shown_calendars() } else { Vec::new() };
             let cal = cals.get(*pane).filter(|_| cals.len() > 1);
             let (first, last) = ((*half).min(*last), (*half).max(*last));
-            let midnight = s.local_midnight(*day);
             let step = Hours::of(s).line_secs();
-            days::new_event_in(s, midnight + first * step, midnight + (last + 1) * step, false, cal)
+            let at = |line: i64| super::hours::instant(s, *day, line * step);
+            days::new_event_in(s, at(first), at(last + 1), false, cal)
         }
         Some(Pick::Strip { first, last, pane }) if slot_shown(s, *first, *pane) && slot_shown(s, *last, *pane) => {
             days::new_all_day_in(s, (*first).min(*last), (*first).max(*last), false, pane_calendar(s, *pane).as_ref())
