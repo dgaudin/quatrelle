@@ -55,6 +55,7 @@ pub(crate) fn flush(w: &mut Worker) {
     let mut rows = Vec::new();
     for chat in chats {
         let Some(r) = w.copy.as_ref().and_then(|c| c.chat(&chat)) else { continue };
+        w.pictures.met(&r.chat.members, &tenant);
         let mut row = row_of(&r, &me, &tenant);
         crate::teams::outbox::overlay(w, &mut row);
         let (key, sum) = (w.key_of(&chat), row_hash(&row));

@@ -23,7 +23,10 @@
 //!   it's answered at once, without a request. After a failure, the cadences have the next turn.
 //! * Presence ([`Job::Visible`](quatrelle_model::pim::teams::Job::Visible)): the people shown, at
 //!   most [`PRESENCE_IDS`], asked every minute in one request, said in events of [`EVENT_ITEMS`],
-//!   kept in memory only.
+//!   kept in memory only. Those of another organisation ([`elsewhere`]) are asked for in a request of
+//!   their own, at the next step, as [`assumed::PRESENCE`] has it: one Graph doesn't know could fail
+//!   everyone's. Refused once, theirs isn't asked for again until Quatrelle starts again.
+//! * Nor is the photo of one of them asked for ([`assumed::PHOTOS`]): initials.
 //!
 //! The worker never decodes a picture: the window does, off its own thread, within its limits.
 //! What is hostile here: what a sender wrote (its hosted images' ids, its pictures' addresses), and
@@ -39,7 +42,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, SyncSender, TrySendError};
 use std::time::{Duration, Instant};
 
-use quatrelle_model::pim::teams::{self, Attachment, ChatMessage, EVENT_ITEMS, HOSTED_PER_MESSAGE, MAX_PICTURE, PRESENCE_IDS, Picture, Presence};
+use quatrelle_model::pim::teams::outside::assumed::{self, PresenceOutside};
+use quatrelle_model::pim::teams::{
+    self, Attachment, ChatMessage, EVENT_ITEMS, HOSTED_PER_MESSAGE, MAX_PICTURE, Member, PRESENCE_IDS, Picture, Presence, mentionable,
+};
 
 use super::backfill::room;
 use super::graph::{TeamsClient, presence_of};
@@ -78,8 +84,12 @@ const MAX_STALLED: usize = 2;
 /// stand-in.
 type Fetch = fn(&str, usize, Duration) -> crate::Result<http::Response>;
 
+/// The most people of other organisations remembered.
+const MAX_ELSEWHERE: usize = 20_000;
+
 /// What the pictures and the presence hold between two steps, in memory only. Every collection is
-/// bounded ([`MAX_PENDING`], [`MAX_REFUSED`], [`PRESENCE_IDS`]).
+/// bounded ([`MAX_PENDING`], [`MAX_REFUSED`], [`PRESENCE_IDS`],
+/// [`MAX_ELSEWHERE`]).
 #[derive(Default)]
 pub(crate) struct Pictures {
     /// Asked for and not fetched yet, oldest first, each once, with the tries it has had.
@@ -90,6 +100,12 @@ pub(crate) struct Pictures {
     visible: Vec<String>,
     /// The presence's last minute came with nobody shown: someone shown now is asked at once.
     idle: bool,
+    /// The people met in the chats who are of another organisation (user ids, in small letters).
+    elsewhere: HashSet<String>,
+    /// Those of them shown, to be asked for once the colleagues were.
+    apart: Vec<String>,
+    /// Graph refused theirs: not asked for again.
+    apart_refused: bool,
     /// Short of disk: no picture fetched before then.
     not_before: Option<Instant>,
     /// The page where a message of this chat was last found: looked at first next time.
@@ -104,7 +120,13 @@ impl Pictures {
     /// Nothing under way any more (switched off, signed out, another sign-in): the people shown
     /// stay, the window still shows them.
     pub(crate) fn halt(&mut self) {
-        *self = Pictures { visible: std::mem::take(&mut self.visible), outside: self.outside.take(), ..Pictures::default() };
+        *self = Pictures {
+            visible: std::mem::take(&mut self.visible),
+            elsewhere: std::mem::take(&mut self.elsewhere),
+            apart_refused: self.apart_refused,
+            outside: self.outside.take(),
+            ..Pictures::default()
+        };
     }
 
     /// Nobody signed in any more, or someone else: the people shown and the pictures asked for
@@ -112,6 +134,27 @@ impl Pictures {
     pub(crate) fn forget_people(&mut self) {
         self.visible.clear();
         self.pending.clear();
+        self.elsewhere.clear();
+        self.apart.clear();
+        self.apart_refused = false;
+    }
+
+    /// The members of a chat, as Graph gives them: which of them are of another organisation than
+    /// `tenant`. A guest of this one is in its directory: their photo and presence are asked for as anyone's.
+    pub(crate) fn met(&mut self, members: &[Member], tenant: &str) {
+        for m in members {
+            let id = m.user_id.to_ascii_lowercase();
+            if mentionable(m, tenant) {
+                self.elsewhere.remove(&id);
+            } else if self.elsewhere.len() < MAX_ELSEWHERE {
+                self.elsewhere.insert(id);
+            }
+        }
+    }
+
+    /// Whether someone is of another organisation, as far as the chats' members say.
+    fn elsewhere(&self, user: &str) -> bool {
+        self.elsewhere.contains(&user.to_ascii_lowercase())
     }
 }
 
@@ -145,7 +188,8 @@ pub(crate) fn picture(w: &mut Worker, picture: Picture) {
         return say(w, picture, bytes);
     }
     let p = &mut w.pictures;
-    if p.refused.contains(&picture) {
+    let never = !assumed::PHOTOS && matches!(&picture, Picture::Photo { user } if p.elsewhere(user));
+    if never || p.refused.contains(&picture) {
         return w.say(teams::Event::NoPicture { picture });
     }
     if p.pending.iter().any(|(q, _)| *q == picture) {
@@ -157,10 +201,10 @@ pub(crate) fn picture(w: &mut Worker, picture: Picture) {
     p.pending.push_back((picture, 0));
 }
 
-/// Whether a picture waits that may be fetched at `now`, as far as the disk goes: the loop comes
-/// back to it at once.
+/// Whether a picture waits that may be fetched at `now`, as far as the disk goes, or the presence of the
+/// people outside: the loop comes back to it at once.
 pub(crate) fn waiting(w: &Worker, now: Instant) -> bool {
-    !w.pictures.pending.is_empty() && w.pictures.not_before.is_none_or(|at| now >= at)
+    !w.pictures.apart.is_empty() || (!w.pictures.pending.is_empty() && w.pictures.not_before.is_none_or(|at| now >= at))
 }
 
 /// One picture fetched: the first one waiting whose route the limiter lets go now. Whether a
@@ -203,8 +247,16 @@ pub(crate) fn visible(w: &mut Worker, users: Vec<String>) {
 }
 
 /// The presence's minute: the people shown asked in one request, said by user id, only those
-/// asked for. Whether a request was made.
+/// asked for; those of another organisation in one of their own, at the next step
+/// ([`assumed::PRESENCE`]). Whether a request was made.
 pub(crate) fn presence(w: &mut Worker, now: Instant) -> bool {
+    if !w.pictures.apart.is_empty() {
+        if !w.may(Route::Presence, now) {
+            return false;
+        }
+        let ids = std::mem::take(&mut w.pictures.apart);
+        return ask_presence(w, &ids, true, now);
+    }
     if !w.limiter.due(Cadence::Presence, now) {
         return false;
     }
@@ -218,8 +270,24 @@ pub(crate) fn presence(w: &mut Worker, now: Instant) -> bool {
     }
     w.limiter.ran(Cadence::Presence, now);
     w.pictures.idle = false;
-    let ids = w.pictures.visible.clone();
-    match w.request(Route::Presence, now, |c| c.presences(&ids)) {
+    let (mut theirs, mut ids): (Vec<String>, Vec<String>) = w.pictures.visible.iter().cloned().partition(|u| w.pictures.elsewhere(u));
+    match assumed::PRESENCE {
+        PresenceOutside::Never => theirs.clear(),
+        PresenceOutside::Apart if w.pictures.apart_refused => theirs.clear(),
+        PresenceOutside::Apart => {}
+        PresenceOutside::Together => ids.append(&mut theirs),
+    }
+    if ids.is_empty() {
+        return !theirs.is_empty() && ask_presence(w, &theirs, true, now);
+    }
+    w.pictures.apart = theirs;
+    ask_presence(w, &ids, false, now)
+}
+
+/// The presence of `ids`, `apart` for people of other organisations: refused, theirs isn't asked for again.
+/// A request was made: `true`.
+fn ask_presence(w: &mut Worker, ids: &[String], apart: bool, now: Instant) -> bool {
+    match w.request(Route::Presence, now, |c| c.presences(ids)) {
         Ok(found) => {
             let asked: HashSet<&str> = ids.iter().map(String::as_str).collect();
             let mut said = HashSet::new();
@@ -232,6 +300,10 @@ pub(crate) fn presence(w: &mut Worker, now: Instant) -> bool {
         // Busy or offline: as any cadence. Refused (a permission not granted): the dots stay
         // grey, and the rest goes on.
         Err(e) if busy(&e) || of_the_network(&e) => w.failed(Cadence::Presence, "presence", &e, now),
+        Err(e) if apart && matches!(e, NetError::Protocol(_)) => {
+            log::warn!("teams: the presence of people of other organisations was refused ({}); not asked for again", kind(&e));
+            w.pictures.apart_refused = true;
+        }
         Err(e) => log::warn!("teams: presence failed: {}", kind(&e)),
     }
     true

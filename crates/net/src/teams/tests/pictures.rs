@@ -18,6 +18,7 @@ use sha2::{Digest, Sha256};
 
 use super::worker::{AtDesk, CLIENT, Kept, Seen, account, desk, emit_into, grant, said, teams_of, turn_until};
 use super::{CHAT, MINUTE, T0, TENANT, chat, hits, serve_teams, teams_with};
+use crate::fake_graph::outside::{FakeOutside, HOME, OTTO, OTTO_ID, ZOE_ID, with_clients};
 use crate::fake_graph::{FakeChat, FakeTeams, FakeUser, Server};
 use crate::http::Response;
 use crate::teams::store::{Copy, Identity};
@@ -40,10 +41,15 @@ struct Run {
     _creds: Arc<Kept>,
 }
 
-fn run(mut teams: FakeTeams) -> Run {
+fn run(teams: FakeTeams) -> Run {
+    run_in(teams, TENANT)
+}
+
+/// [`run`], the user being of the organisation `tenant`.
+fn run_in(mut teams: FakeTeams, tenant: &str) -> Run {
     teams.clock.get_or_insert(NOW);
     let server = serve_teams(teams);
-    let (desk, seen, creds) = (desk(grant(Some(TENANT))), Seen::default(), Arc::new(Kept::default()));
+    let (desk, seen, creds) = (desk(grant(Some(tenant))), Seen::default(), Arc::new(Kept::default()));
     let mut w = Worker::new(Store::memory(), creds.clone(), emit_into(&seen), server.base.clone(), Box::new(AtDesk(desk))).unwrap();
     let t0 = Instant::now();
     w.job(Job::SignIn { client_id: CLIENT.into(), tenant: "organizations".into(), meetings: false, leave: false });
@@ -711,4 +717,48 @@ fn an_outside_picture_that_fails_is_said() {
     assert_eq!(r.no_pictures().last(), Some(&Picture::Outside { url: bad.into() }));
     r.turns(Duration::from_secs(5));
     assert_eq!(r.no_pictures().len(), 2, "nothing more by itself");
+}
+
+/// People of another organisation shown beside colleagues are asked for apart: Graph refusing theirs, whole,
+/// takes nothing from the colleagues, and theirs isn't asked for again.
+#[test]
+fn the_presence_of_people_outside_is_asked_apart() {
+    let shown = |outside: fn(FakeOutside) -> FakeOutside| {
+        let mut t = with_clients();
+        t.outside = outside(t.outside);
+        t.presences.insert(ZOE_ID.into(), "Busy".into());
+        t.presences.insert(OTTO_ID.into(), "Available".into());
+        t.writes_from_outside(OTTO, "<p>Hello</p>", &crate::fake_graph::rfc3339(NOW - MINUTE));
+        let mut r = run_in(t, HOME);
+        r.w.job(Job::Visible { users: vec![ZOE_ID.into(), OTTO_ID.into()] });
+        r.turns(Duration::from_secs(5));
+        r
+    };
+    let (zoe, otto) = ((ZOE_ID.to_string(), Presence::Busy), (OTTO_ID.to_string(), Presence::Available));
+    let r = shown(|o| o);
+    assert_eq!((r.presences(), hits(&r.server, "presence")), (vec![vec![zoe.clone()], vec![otto.clone()]], 2));
+
+    let mut r = shown(FakeOutside::least_kind);
+    assert_eq!((r.presences(), hits(&r.server, "presence")), (vec![vec![zoe.clone()]], 2));
+    r.turns(Duration::from_secs(121));
+    assert_eq!((r.presences().len(), hits(&r.server, "presence")), (3, 4), "the colleague alone, each minute");
+    // Only them shown: nothing to ask.
+    r.w.job(Job::Visible { users: vec![OTTO_ID.into()] });
+    r.turns(Duration::from_secs(121));
+    assert_eq!(hits(&r.server, "presence"), 4);
+}
+
+/// The photo of someone of another organisation isn't asked for: said at once not to be had. A guest's is.
+#[test]
+fn no_photo_is_asked_of_someone_of_another_organisation() {
+    let mut t = with_clients();
+    t.writes_from_outside(OTTO, "<p>Hello</p>", &crate::fake_graph::rfc3339(NOW - MINUTE));
+    t.photos.insert(ZOE_ID.into(), b"JPEG of Zoe".to_vec());
+    t.guests.push(ZOE_ID.into());
+    let mut r = run_in(t, HOME);
+    r.ask(Picture::Photo { user: OTTO_ID.into() });
+    assert_eq!(r.no_pictures(), [Picture::Photo { user: OTTO_ID.into() }]);
+    r.ask(Picture::Photo { user: ZOE_ID.into() });
+    r.turns(Duration::from_secs(5));
+    assert_eq!((hits(&r.server, "photo"), r.pictures().len()), (1, 1));
 }
