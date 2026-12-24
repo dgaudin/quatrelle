@@ -26,6 +26,17 @@ pub fn small_button(ui: &mut Ui, icon: Icon, label: &str, t: &Tokens, enabled: b
     small_item(ui, icon, label, t, if enabled { Big::Plain } else { Big::Off })
 }
 
+/// The ▾ beside a small ribbon button, for its menu of more choices.
+pub fn small_more(ui: &mut Ui, tip: &str, t: &Tokens) -> Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(16.0, SMALL_H), Sense::click());
+    named(ui, &resp, tl!(tip), true, None);
+    if resp.hovered() {
+        ui.painter().rect_filled(rect, 4.0, t.hover);
+    }
+    icons::paint(ui.painter(), icons::centered(rect, 10.0), Icon::ChevronDown, if resp.hovered() { t.text } else { t.dim });
+    resp.on_hover_text(tl!(tip))
+}
+
 /// A small ribbon button that stays lit while it's on (the arrangement chosen, Reverse sort).
 pub fn small_toggle(ui: &mut Ui, icon: Icon, label: &str, t: &Tokens, on: bool) -> Response {
     small_item(ui, icon, label, t, if on { Big::On } else { Big::Plain })

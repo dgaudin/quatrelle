@@ -6,9 +6,13 @@
 
 use super::*;
 
-/// A ribbon button: an icon or a letter, lit when its format is on.
-pub(super) fn fmt_button(ui: &mut Ui, t: &Tokens, face: Face<'_>, on: bool, tip: &str) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::click());
+/// How tall these buttons are, and in the ribbon's three rows when the window is narrow.
+pub(super) const FMT_H: f32 = 28.0;
+pub(super) const FMT_SMALL_H: f32 = 21.0;
+
+/// A ribbon button `h` tall: an icon or a letter, lit when its format is on.
+pub(super) fn fmt_button(ui: &mut Ui, t: &Tokens, h: f32, face: Face<'_>, on: bool, tip: &str) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(28.0, h), Sense::click());
     crate::widgets::named(ui, &resp, tl!(tip), true, Some(on));
     if on || resp.hovered() {
         ui.painter().rect_filled(rect, 4.0, if on { t.accent_soft } else { t.hover });
@@ -32,19 +36,21 @@ pub(super) enum Face<'a> {
 pub(super) fn color_button(
     ui: &mut Ui,
     t: &Tokens,
+    h: f32,
     letter: &str,
     current: Option<[u8; 3]>,
     swatches: &[[u8; 3]],
     none: &str,
     tip: &str,
 ) -> Option<Option<[u8; 3]>> {
-    let (rect, resp) = ui.allocate_exact_size(vec2(34.0, 28.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(34.0, h), Sense::click());
     crate::widgets::named(ui, &resp, tl!(tip), true, None);
     if resp.hovered() {
         ui.painter().rect_filled(rect, 4.0, t.hover);
     }
-    ui.painter().text(rect.center() - vec2(4.0, 3.0), egui::Align2::CENTER_CENTER, letter, theme::regular(14.0), t.text);
-    let bar = Rect::from_min_size(egui::pos2(rect.min.x + 6.0, rect.max.y - 7.0), vec2(16.0, 3.5));
+    let up = if h < FMT_H { 2.0 } else { 3.0 };
+    ui.painter().text(rect.center() - vec2(4.0, up), egui::Align2::CENTER_CENTER, letter, theme::regular(14.0), t.text);
+    let bar = Rect::from_min_size(egui::pos2(rect.min.x + 6.0, rect.max.y - 2.0 * up - 1.0), vec2(16.0, up + 0.5));
     let shown = current.map_or(if letter == "A" { t.text } else { Color32::TRANSPARENT }, |c| Color32::from_rgb(c[0], c[1], c[2]));
     ui.painter().rect_filled(bar, 1.0, shown);
     icons::paint(ui.painter(), Rect::from_min_size(egui::pos2(rect.max.x - 11.0, rect.center().y - 4.0), vec2(8.0, 8.0)), Icon::ChevronDown, t.dim);

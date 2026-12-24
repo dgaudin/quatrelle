@@ -84,101 +84,32 @@ pub(crate) fn compose_ribbon(ui: &mut Ui, tokens: &Tokens, ed: &mut Editor, c: &
     let n = c.body.chars().count();
     let sel = ed.sel.start.min(n)..ed.sel.end.min(n);
     let mut ops: Vec<Op> = Vec::new();
+    // Too narrow for every group's large buttons (the reading pane, a small window): they're drawn
+    // compact, then folded, as the other ribbons', the text's own after the others (worked out from
+    // this frame for the next, one fit per message and tab).
+    let fit_id = fit_id(c.id, ed.tab);
+    let fit = ui.ctx().data(|d| d.get_temp::<widgets::Looks>(fit_id)).unwrap_or_default();
+    let gid = widgets::group_fit_id();
+    let room_right = ui.max_rect().right();
+    ui.ctx().data_mut(|d| d.insert_temp(gid, widgets::GroupFit::as_looks(&fit)));
+    let last = match ed.tab {
+        ComposeTab::Message | ComposeTab::FormatText => 1,
+        _ => 0,
+    };
     crate::widgets::floating_scroll_bars(ui);
     egui::ScrollArea::horizontal().id_salt(("compose-ribbon", c.id)).show(ui, |ui| {
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             let _tips = key_tips::row(ui, tips_id(c), key_tips::Level::Buttons);
-            let mut groups = Groups::new(ui);
-            match ed.tab {
-                ComposeTab::Message => {
-                    clipboard(ui, t, ed, c, &sel);
-                    groups.end(ui, &t, "Clipboard");
-                    font(ui, t, ed, c, &sel, &mut ops, true);
-                    groups.end(ui, &t, "Basic Text");
-                    names(ui, t, c, acts);
-                    groups.end(ui, &t, "Names");
-                    include(ui, t, ed, c, &sel, input, acts);
-                    groups.end(ui, &t, "Include");
-                    tags(ui, t, c, input, acts);
-                    // In a window, Rewrite on the tab it opens on (in the reading pane it's on
-                    // the bar above, beside Discard).
-                    if input.assistant && input.in_window {
-                        groups.end(ui, &t, "Tags");
-                        rewrite_button(ui, &t, ed, c, input, acts);
-                        groups.last(ui, &t, "Assistant");
-                    } else {
-                        groups.last(ui, &t, "Tags");
-                    }
-                }
-                ComposeTab::Insert => {
-                    include(ui, t, ed, c, &sel, input, acts);
-                    groups.end(ui, &t, "Include");
-                    if widgets::big_button(ui, Icon::Rule, "Horizontal line", &t, !c.sending && !c.plain).clicked() {
-                        ops.push(Op::Rule);
-                    }
-                    // Today's date or the time at the cursor, in one of a few ways (Outlook's
-                    // Date & Time).
-                    let r = widgets::big_button(ui, Icon::Calendar, "Date & time", &t, !c.sending);
-                    egui::Popup::menu(&r).show(|ui| {
-                        for text in date_choices(input.clock) {
-                            if ui.button(text.as_str()).clicked() {
-                                ops.push(Op::Insert(text));
-                                ui.close();
-                            }
-                        }
-                    });
-                    groups.last(ui, &t, "Text");
-                }
-                ComposeTab::Options => options(ui, t, c, input, &mut groups, acts),
-                ComposeTab::FormatText => {
-                    clipboard(ui, t, ed, c, &sel);
-                    groups.end(ui, &t, "Clipboard");
-                    font(ui, t, ed, c, &sel, &mut ops, false);
-                    groups.end(ui, &t, "Font");
-                    ui.add_enabled_ui(!c.plain && !c.sending, |ui| {
-                        ui.allocate_ui_with_layout(vec2(0.0, widgets::RIBBON_BUTTON_H), egui::Layout::top_down(egui::Align::Min), |ui| {
-                            ui.add_space(20.0);
-                            ui.horizontal(|ui| paragraph(ui, t, c, &sel, &mut ops));
-                        });
-                    });
-                    groups.end(ui, &t, "Paragraph");
-                    format_choice(ui, c);
-                    groups.end(ui, &t, "Format");
-                    editing(ui, t, c);
-                    groups.last(ui, &t, "Editing");
-                }
-                ComposeTab::Review => {
-                    // The browser has no dictionaries: nothing to check with.
-                    if !cfg!(target_arch = "wasm32") {
-                        if widgets::big_button(ui, Icon::SpellCheck, "Spelling", &t, !c.sending)
-                            .on_hover_text(tl!("Check the spelling of the message (F7)"))
-                            .clicked()
-                        {
-                            acts.push(Action::Dialog(Dialog::spelling()));
-                        }
-                        // The language the spelling is checked in (Outlook's Review › Language).
-                        let r = widgets::big_button(ui, Icon::Language, "Language", &t, !c.sending)
-                            .on_hover_text(tl!("The language the spelling is checked in"));
-                        egui::Popup::menu(&r).show(|ui| language_menu(ui, c, acts));
-                    }
-                    // How much is written: the selection's count, or the whole message's.
-                    if widgets::big_button(ui, Icon::WordCount, "Word count", &t, true).clicked() {
-                        let range = if sel.is_empty() { 0..n } else { sel.clone() };
-                        let text: String = c.body.chars().skip(range.start).take(range.end - range.start).filter(|ch| *ch != rich::PICTURE).collect();
-                        acts.push(Action::Dialog(Dialog::WordCount(count_words(&text), !sel.is_empty())));
-                    }
-                    if input.assistant {
-                        groups.end(ui, &t, "Proofing");
-                        rewrite_button(ui, &t, ed, c, input, acts);
-                        groups.last(ui, &t, "Assistant");
-                    } else {
-                        groups.last(ui, &t, "Proofing");
-                    }
-                }
-            }
+            tab_groups(ui, &t, ed, c, &sel, input, &mut ops, acts);
         });
     });
+    let gfit = ui.ctx().data_mut(|d| std::mem::take(d.get_temp_mut_or_default::<widgets::GroupFit>(gid)));
+    let next = gfit.looks(room_right, last);
+    if next.groups != fit.groups {
+        ui.ctx().request_repaint();
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(fit_id, next));
     link_dialog(ui, &t, ed, c);
     let changed = !ops.is_empty();
     for op in ops {
@@ -189,39 +120,161 @@ pub(crate) fn compose_ribbon(ui: &mut Ui, tokens: &Tokens, ed: &mut Editor, c: &
     }
 }
 
+/// Where the fit of a message's ribbon is kept from one frame to the next, a tab at a time.
+pub(crate) fn fit_id(message: u64, tab: ComposeTab) -> egui::Id {
+    egui::Id::unique(("compose-ribbon-fit", message, format!("{tab:?}")))
+}
+
+/// The chosen tab's groups, each large, compact or folded as it fits.
+#[allow(clippy::too_many_arguments)]
+fn tab_groups(
+    ui: &mut Ui,
+    t: &Tokens,
+    ed: &mut Editor,
+    c: &mut Compose,
+    sel: &Range<usize>,
+    input: &RibbonInput<'_>,
+    ops: &mut Vec<Op>,
+    acts: &mut Vec<Action>,
+) {
+    let tk = *t;
+    let mut groups = Groups::new(ui);
+    match ed.tab {
+        ComposeTab::Message => {
+            groups.fold_shaped(ui, t, "Clipboard", Icon::Paste, None, |ui, narrow| clipboard(ui, tk, ed, c, sel, narrow));
+            groups.end(ui, t, "Clipboard");
+            groups.fold_shaped(ui, t, "Basic Text", Icon::FontGrow, Some(text::ON_THREE_ROWS), |ui, narrow| {
+                font(ui, tk, ed, c, sel, ops, true, narrow)
+            });
+            groups.end(ui, t, "Basic Text");
+            groups.fold(ui, t, "Names", Icon::AddressBook, |ui| names(ui, tk, c, acts));
+            groups.end(ui, t, "Names");
+            groups.fold(ui, t, "Include", Icon::Attach, |ui| include(ui, tk, ed, c, sel, input, acts));
+            groups.end(ui, t, "Include");
+            groups.fold(ui, t, "Tags", Icon::Flag, |ui| tags(ui, tk, c, input, acts));
+            // In a window, Rewrite on the tab it opens on (in the reading pane it's on
+            // the bar above, beside Discard).
+            if input.assistant && input.in_window {
+                groups.end(ui, t, "Tags");
+                rewrite_button(ui, t, ed, c, input, acts);
+                groups.last(ui, t, "Assistant");
+            } else {
+                groups.last(ui, t, "Tags");
+            }
+        }
+        ComposeTab::Insert => {
+            groups.fold(ui, t, "Include", Icon::Attach, |ui| include(ui, tk, ed, c, sel, input, acts));
+            groups.end(ui, t, "Include");
+            groups.fold(ui, t, "Text", Icon::Rule, |ui| {
+                if widgets::big_button(ui, Icon::Rule, "Horizontal line", t, !c.sending && !c.plain).clicked() {
+                    ops.push(Op::Rule);
+                }
+                // Today's date or the time at the cursor, in one of a few ways (Outlook's
+                // Date & Time).
+                let r = widgets::big_button(ui, Icon::Calendar, "Date & time", t, !c.sending);
+                egui::Popup::menu(&r).show(|ui| {
+                    for text in date_choices(input.clock) {
+                        if ui.button(text.as_str()).clicked() {
+                            ops.push(Op::Insert(text));
+                            ui.close();
+                        }
+                    }
+                });
+            });
+            groups.last(ui, t, "Text");
+        }
+        ComposeTab::Options => options(ui, tk, c, input, &mut groups, acts),
+        ComposeTab::FormatText => {
+            groups.fold_shaped(ui, t, "Clipboard", Icon::Paste, None, |ui, narrow| clipboard(ui, tk, ed, c, sel, narrow));
+            groups.end(ui, t, "Clipboard");
+            groups.fold_shaped(ui, t, "Font", Icon::FontGrow, None, |ui, _| font(ui, tk, ed, c, sel, ops, false, false));
+            groups.end(ui, t, "Font");
+            groups.fold_shaped(ui, t, "Paragraph", Icon::AlignLeft, None, |ui, _| {
+                ui.add_enabled_ui(!c.plain && !c.sending, |ui| {
+                    ui.allocate_ui_with_layout(vec2(0.0, widgets::RIBBON_BUTTON_H), egui::Layout::top_down(egui::Align::Min), |ui| {
+                        ui.add_space(20.0);
+                        ui.horizontal(|ui| paragraph(ui, tk, c, sel, ops, FMT_H));
+                    });
+                });
+            });
+            groups.end(ui, t, "Paragraph");
+            groups.fold_shaped(ui, t, "Format", Icon::File, None, |ui, _| format_choice(ui, c));
+            groups.end(ui, t, "Format");
+            groups.fold_shaped(ui, t, "Editing", Icon::Search, None, |ui, _| editing(ui, tk, c));
+            groups.last(ui, t, "Editing");
+        }
+        ComposeTab::Review => review(ui, t, ed, c, sel, input, &mut groups, acts),
+    }
+}
+
+/// Review: the spelling and its language, how much is written, and the assistant's Rewrite.
+#[allow(clippy::too_many_arguments)]
+fn review(
+    ui: &mut Ui,
+    t: &Tokens,
+    ed: &mut Editor,
+    c: &mut Compose,
+    sel: &Range<usize>,
+    input: &RibbonInput<'_>,
+    groups: &mut Groups,
+    acts: &mut Vec<Action>,
+) {
+    // The browser has no dictionaries: nothing to check with.
+    if !cfg!(target_arch = "wasm32") {
+        if widgets::big_button(ui, Icon::SpellCheck, "Spelling", t, !c.sending).on_hover_text(tl!("Check the spelling of the message (F7)")).clicked()
+        {
+            acts.push(Action::Dialog(Dialog::spelling()));
+        }
+        // The language the spelling is checked in (Outlook's Review › Language).
+        let r = widgets::big_button(ui, Icon::Language, "Language", t, !c.sending).on_hover_text(tl!("The language the spelling is checked in"));
+        egui::Popup::menu(&r).show(|ui| language_menu(ui, c, acts));
+    }
+    // How much is written: the selection's count, or the whole message's.
+    if widgets::big_button(ui, Icon::WordCount, "Word count", t, true).clicked() {
+        let range = if sel.is_empty() { 0..c.body.chars().count() } else { sel.clone() };
+        let text: String = c.body.chars().skip(range.start).take(range.end - range.start).filter(|ch| *ch != rich::PICTURE).collect();
+        acts.push(Action::Dialog(Dialog::WordCount(count_words(&text), !sel.is_empty())));
+    }
+    if input.assistant {
+        groups.end(ui, t, "Proofing");
+        rewrite_button(ui, t, ed, c, input, acts);
+        groups.last(ui, t, "Assistant");
+    } else {
+        groups.last(ui, t, "Proofing");
+    }
+}
+
 /// The ribbon's name to its letters (`keys/key_tips.rs`).
 fn tips_id(c: &Compose) -> egui::Id {
     egui::Id::unique(("compose-ribbon", c.id))
 }
 
 /// The tab strip: the tabs at the left; Save at the right, and in a window Pop in and Discard.
+/// Closer together when there isn't room for them as they are, and past that scrolled: the
+/// message is never made wider than its pane by them.
 fn tabs(ui: &mut Ui, t: Tokens, ed: &mut Editor, c: &Compose, input: &RibbonInput<'_>, acts: &mut Vec<Action>) {
     ui.horizontal(|ui| {
-        let _tips = key_tips::row(ui, tips_id(c), key_tips::Level::Tabs);
-        for (tab, label) in ComposeTab::ALL {
-            let on = ed.tab == tab;
-            let r = ui.add(
-                egui::Button::new(RichText::new(tl!(label)).color(if on { t.accent } else { t.dim }).font(if on {
-                    theme::bold(13.5)
-                } else {
-                    theme::regular(13.5)
-                }))
-                .frame_when_inactive(false),
-            );
-            key_tips::tab(ui, &r, tl!(label));
-            if on {
-                // The underline glides from the tab left to the one chosen.
-                let rect = r.rect;
-                let ctx = ui.ctx().clone();
-                let left = crate::motion::glide(&ctx, egui::Id::unique(("compose-tab-left", c.id)), rect.left() + 6.0, crate::motion::NORMAL);
-                let right = crate::motion::glide(&ctx, egui::Id::unique(("compose-tab-right", c.id)), rect.right() - 6.0, crate::motion::NORMAL);
-                ui.painter()
-                    .line_segment([egui::pos2(left, rect.bottom() + 1.0), egui::pos2(right, rect.bottom() + 1.0)], Stroke::new(2.0, t.accent));
-            }
-            if r.clicked() {
-                ed.tab = tab;
-            }
-        }
+        let at_right = if input.in_window { 84.0 } else { 28.0 };
+        let room = (ui.available_width() - at_right).max(60.0);
+        let words = |size: f32| -> f32 {
+            let width = |on: bool, label: &str| ui.painter().layout_no_wrap(tl!(label).to_string(), tab_font(on, size), t.text).size().x;
+            ComposeTab::ALL.iter().map(|(tab, label)| width(ed.tab == *tab, label)).sum()
+        };
+        let n = ComposeTab::ALL.len() as f32;
+        let (pad, gap) = (ui.spacing().button_padding.x, ui.spacing().item_spacing.x);
+        // As they are, then closer together, then in smaller letters.
+        let closer = |size: f32| (room - words(size)) / n / 2.0 - 0.5;
+        let (size, pad, gap) = match () {
+            _ if words(13.5) + n * (2.0 * pad + gap) <= room => (13.5, pad, gap),
+            _ if closer(13.5) >= 3.0 => (13.5, closer(13.5).min(pad), 0.0),
+            _ => (12.0, closer(12.0).min(pad).max(3.0), 0.0),
+        };
+        let strip = egui::ScrollArea::horizontal().id_salt(("compose-tabs", c.id)).max_width(room);
+        strip.scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
+            ui.spacing_mut().button_padding.x = pad;
+            ui.spacing_mut().item_spacing.x = gap;
+            ui.horizontal(|ui| tab_names(ui, t, ed, c, size));
+        });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // In the reading pane, Pop out and Discard have buttons of their own above.
             if input.in_window {
@@ -245,14 +298,38 @@ fn tabs(ui: &mut Ui, t: Tokens, ed: &mut Editor, c: &Compose, input: &RibbonInpu
     });
 }
 
-/// Clipboard: Paste (and its menu), with Cut and Copy stacked beside it.
-fn clipboard(ui: &mut Ui, t: Tokens, ed: &mut Editor, c: &mut Compose, sel: &Range<usize>) {
-    let some = !sel.is_empty();
-    if widgets::big_button(ui, Icon::Paste, "Paste", &t, !c.sending).on_hover_text("Ctrl+V").clicked() {
-        ed.paste_here(sel.clone());
+fn tab_font(on: bool, size: f32) -> egui::FontId {
+    if on { theme::bold(size) } else { theme::regular(size) }
+}
+
+/// The tabs, the one shown underlined.
+fn tab_names(ui: &mut Ui, t: Tokens, ed: &mut Editor, c: &Compose, size: f32) {
+    let _tips = key_tips::row(ui, tips_id(c), key_tips::Level::Tabs);
+    for (tab, label) in ComposeTab::ALL {
+        let on = ed.tab == tab;
+        let r = ui.add(
+            egui::Button::new(RichText::new(tl!(label)).color(if on { t.accent } else { t.dim }).font(tab_font(on, size))).frame_when_inactive(false),
+        );
+        key_tips::tab(ui, &r, tl!(label));
+        if on {
+            // The underline glides from the tab left to the one chosen.
+            let rect = r.rect;
+            let ctx = ui.ctx().clone();
+            let left = crate::motion::glide(&ctx, egui::Id::unique(("compose-tab-left", c.id)), rect.left() + 6.0, crate::motion::NORMAL);
+            let right = crate::motion::glide(&ctx, egui::Id::unique(("compose-tab-right", c.id)), rect.right() - 6.0, crate::motion::NORMAL);
+            ui.painter().line_segment([egui::pos2(left, rect.bottom() + 1.0), egui::pos2(right, rect.bottom() + 1.0)], Stroke::new(2.0, t.accent));
+        }
+        if r.clicked() {
+            ed.tab = tab;
+        }
     }
-    let r = widgets::big_more(ui, "Paste options", &t);
-    egui::Popup::menu(&r).show(|ui| {
+}
+
+/// Clipboard: Paste (and its menu), with Cut and Copy stacked beside it; the three small, one over
+/// the other, when the ribbon is `narrow`.
+fn clipboard(ui: &mut Ui, t: Tokens, ed: &mut Editor, c: &mut Compose, sel: &Range<usize>, narrow: bool) {
+    let some = !sel.is_empty();
+    let menu = |ui: &mut Ui, ed: &mut Editor| {
         if ui.button(tl!("Paste")).clicked() {
             ed.paste_here(sel.clone());
             ui.close();
@@ -261,20 +338,41 @@ fn clipboard(ui: &mut Ui, t: Tokens, ed: &mut Editor, c: &mut Compose, sel: &Ran
             ed.paste_text_only(sel.clone());
             ui.close();
         }
-    });
-    widgets::stack(ui, |ui| {
-        let r = ui.add_enabled(some && !c.sending, egui::Button::new(tl!("Cut"))).on_hover_text("Ctrl+X");
-        key_tips::name(ui, &r, tl!("Cut"));
-        if r.clicked() {
-            cut(ui, ed, c, sel);
+    };
+    let (mut cut_now, mut copy_now) = (false, false);
+    if narrow {
+        widgets::stack(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                if widgets::small_button(ui, Icon::Paste, "Paste", &t, !c.sending).on_hover_text("Ctrl+V").clicked() {
+                    ed.paste_here(sel.clone());
+                }
+                egui::Popup::menu(&widgets::small_more(ui, "Paste options", &t)).show(|ui| menu(ui, ed));
+            });
+            cut_now = widgets::small_button(ui, Icon::Cut, "Cut", &t, some && !c.sending).on_hover_text("Ctrl+X").clicked();
+            copy_now = widgets::small_button(ui, Icon::Copy, "Copy", &t, some).on_hover_text("Ctrl+C").clicked();
+        });
+    } else {
+        if widgets::big_button(ui, Icon::Paste, "Paste", &t, !c.sending).on_hover_text("Ctrl+V").clicked() {
+            ed.paste_here(sel.clone());
         }
-        let r = ui.add_enabled(some, egui::Button::new(tl!("Copy"))).on_hover_text("Ctrl+C");
-        key_tips::name(ui, &r, tl!("Copy"));
-        if r.clicked() {
-            copy_selection(ui, c, sel);
-            ed.refocus = Some(sel.clone());
-        }
-    });
+        egui::Popup::menu(&widgets::big_more(ui, "Paste options", &t)).show(|ui| menu(ui, ed));
+        widgets::stack(ui, |ui| {
+            let r = ui.add_enabled(some && !c.sending, egui::Button::new(tl!("Cut"))).on_hover_text("Ctrl+X");
+            key_tips::name(ui, &r, tl!("Cut"));
+            cut_now = r.clicked();
+            let r = ui.add_enabled(some, egui::Button::new(tl!("Copy"))).on_hover_text("Ctrl+C");
+            key_tips::name(ui, &r, tl!("Copy"));
+            copy_now = r.clicked();
+        });
+    }
+    if cut_now {
+        cut(ui, ed, c, sel);
+    }
+    if copy_now {
+        copy_selection(ui, c, sel);
+        ed.refocus = Some(sel.clone());
+    }
 }
 
 /// Editing, as Outlook's message window has it: Find, Replace and Select. The box is the form's

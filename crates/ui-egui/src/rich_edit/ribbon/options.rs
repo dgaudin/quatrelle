@@ -6,50 +6,65 @@
 
 use super::*;
 
-/// Options: Bcc, encrypting and signing (S/MIME or OpenPGP), a read receipt, voting buttons,
-/// delay delivery, where replies go, the format.
+/// Options: Bcc, encrypting and signing (S/MIME or OpenPGP), receipts, voting buttons, delay
+/// delivery, where replies go, the message's properties, the format.
 pub(super) fn options(ui: &mut Ui, t: Tokens, c: &mut Compose, input: &RibbonInput<'_>, groups: &mut Groups, acts: &mut Vec<Action>) {
-    if widgets::big_toggle(ui, Icon::Bcc, "Bcc", &t, c.show_cc).on_hover_text(tl!("Hidden from the other recipients")).clicked() {
-        c.show_cc = !c.show_cc;
-    }
+    groups.fold(ui, &t, "Show Fields", Icon::Bcc, |ui| {
+        if widgets::big_toggle(ui, Icon::Bcc, "Bcc", &t, c.show_cc).on_hover_text(tl!("Hidden from the other recipients")).clicked() {
+            c.show_cc = !c.show_cc;
+        }
+    });
     groups.end(ui, &t, "Show Fields");
     // Outlook's Encrypt group, for an account with a certificate or an OpenPGP key; with both,
     // which of the two.
     if input.has_cert || input.has_pgp {
-        let (encrypt_about, sign_about) = match (input.has_cert, input.has_pgp) {
-            (true, false) => (
-                tl!("Only the recipients can read it: each needs to have sent you a signed message"),
-                tl!("Signed with your certificate: the recipients can tell it's from you and unchanged"),
-            ),
-            (false, _) => (
-                tl!("Only the recipients can read it: each needs an OpenPGP key Quatrelle has (it comes with their mail)"),
-                tl!("Signed with your OpenPGP key: the recipients can tell it's from you and unchanged"),
-            ),
-            (true, true) => (
-                tl!("Only the recipients can read it: each needs a certificate or an OpenPGP key Quatrelle has"),
-                tl!("Signed with your certificate or your OpenPGP key: the recipients can tell it's from you and unchanged"),
-            ),
-        };
-        if widgets::big_toggle(ui, Icon::Lock, "Encrypt", &t, c.encrypt).on_hover_text(encrypt_about).clicked() {
-            c.encrypt = !c.encrypt;
-            // Chosen: it no longer follows the recipients.
-            c.encrypt_auto = false;
-        }
-        if widgets::big_toggle(ui, Icon::Seal, "Sign", &t, c.sign).on_hover_text(sign_about).clicked() {
-            c.sign = !c.sign;
-        }
-        if input.has_cert && input.has_pgp {
-            scheme_choice(ui, t, c, input.scheme_now);
-        }
-        if input.has_pgp
-            && widgets::big_button(ui, Icon::Attach, "Attach my public key", &t, true)
-                .on_hover_text(tl!("Your OpenPGP public key goes with the message as a file, for the recipients to import"))
-                .clicked()
-        {
-            acts.push(Action::Run("compose.attachPublicKey", json!({})));
-        }
+        groups.fold(ui, &t, "Encrypt", Icon::Lock, |ui| encrypt(ui, t, c, input, acts));
         groups.end(ui, &t, "Encrypt");
     }
+    groups.fold(ui, &t, "Tracking", Icon::Delivered, |ui| tracking(ui, t, c, input));
+    groups.end(ui, &t, "Tracking");
+    groups.fold(ui, &t, "More Options", Icon::DelayDelivery, |ui| more_options(ui, t, c, input, acts));
+    groups.end(ui, &t, "More Options");
+    groups.fold_shaped(ui, &t, "Format", Icon::File, None, |ui, _| format_choice(ui, c));
+    groups.last(ui, &t, "Format");
+}
+
+fn encrypt(ui: &mut Ui, t: Tokens, c: &mut Compose, input: &RibbonInput<'_>, acts: &mut Vec<Action>) {
+    let (encrypt_about, sign_about) = match (input.has_cert, input.has_pgp) {
+        (true, false) => (
+            tl!("Only the recipients can read it: each needs to have sent you a signed message"),
+            tl!("Signed with your certificate: the recipients can tell it's from you and unchanged"),
+        ),
+        (false, _) => (
+            tl!("Only the recipients can read it: each needs an OpenPGP key Quatrelle has (it comes with their mail)"),
+            tl!("Signed with your OpenPGP key: the recipients can tell it's from you and unchanged"),
+        ),
+        (true, true) => (
+            tl!("Only the recipients can read it: each needs a certificate or an OpenPGP key Quatrelle has"),
+            tl!("Signed with your certificate or your OpenPGP key: the recipients can tell it's from you and unchanged"),
+        ),
+    };
+    if widgets::big_toggle(ui, Icon::Lock, "Encrypt", &t, c.encrypt).on_hover_text(encrypt_about).clicked() {
+        c.encrypt = !c.encrypt;
+        // Chosen: it no longer follows the recipients.
+        c.encrypt_auto = false;
+    }
+    if widgets::big_toggle(ui, Icon::Seal, "Sign", &t, c.sign).on_hover_text(sign_about).clicked() {
+        c.sign = !c.sign;
+    }
+    if input.has_cert && input.has_pgp {
+        scheme_choice(ui, t, c, input.scheme_now);
+    }
+    if input.has_pgp
+        && widgets::big_button(ui, Icon::Attach, "Attach my public key", &t, true)
+            .on_hover_text(tl!("Your OpenPGP public key goes with the message as a file, for the recipients to import"))
+            .clicked()
+    {
+        acts.push(Action::Run("compose.attachPublicKey", json!({})));
+    }
+}
+
+fn tracking(ui: &mut Ui, t: Tokens, c: &mut Compose, input: &RibbonInput<'_>) {
     if widgets::big_toggle(ui, Icon::Read, "Read receipt", &t, c.read_receipt)
         .on_hover_text(tl!("Ask the recipients to confirm they've read it (their mail app may not, or may ask them)"))
         .clicked()
@@ -68,8 +83,10 @@ pub(super) fn options(ui: &mut Ui, t: Tokens, c: &mut Compose, input: &RibbonInp
         let r = widgets::big_toggle(ui, Icon::Vote, &label, &t, !c.voting.is_empty()).on_hover_text(tl!("Let the recipients answer with a button"));
         egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| crate::reading::voting_menu(ui, &t, c));
     }
-    groups.end(ui, &t, "Tracking");
-    // Outlook's Delay Delivery and Direct Replies To.
+}
+
+/// Outlook's Delay Delivery and Direct Replies To, and the message's properties.
+fn more_options(ui: &mut Ui, t: Tokens, c: &mut Compose, input: &RibbonInput<'_>, acts: &mut Vec<Action>) {
     if input.can_delay {
         let label = match c.send_after {
             Some(at) => tf!("Sends {when}", when = crate::i18n::date(&quatrelle_engine::model::dates::full_time(at, input.clock))),
@@ -89,9 +106,6 @@ pub(super) fn options(ui: &mut Ui, t: Tokens, c: &mut Compose, input: &RibbonInp
         c.show_reply_to = !c.show_reply_to;
     }
     crate::dialogs::properties_button(ui, &t, c, input.clock, acts);
-    groups.end(ui, &t, "More Options");
-    format_choice(ui, c);
-    groups.last(ui, &t, "Format");
 }
 
 /// HTML or plain text, as Outlook's Format group.

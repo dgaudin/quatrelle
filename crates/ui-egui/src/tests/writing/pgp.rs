@@ -5,10 +5,13 @@
 //! (Automatic first). Sending encrypted to someone without a usable key is stopped, naming them.
 //! With `QUATRELLE_FRAME_PNG` set to a folder, the window is painted there, light and dark.
 
-use super::super::list::follow_up::{Textures, frame_with};
+use super::super::list::follow_up::{Textures, frame_with, frame_with_size};
 use super::*;
 use quatrelle_engine::model::job::PgpChange;
 use quatrelle_engine::pgp;
+
+/// A window with room for every group of the ribbon.
+const WIDE: (usize, usize) = (1900, 900);
 
 /// The texts drawn once the window has settled, light and dark, each painted as `name` when
 /// pictures are asked for; the light ones.
@@ -18,10 +21,10 @@ fn drawn(ctx: &egui::Context, a: &mut MailApp, tex: &mut Textures, name: &str) -
     for (dark, theme) in [(false, "light"), (true, "dark")] {
         a.ui.dark = Some(dark);
         for _ in 0..6 {
-            frame_with(ctx, a, tex, vec![], None);
+            frame_with_size(ctx, a, tex, vec![], None, WIDE);
         }
         let png = pictures.as_ref().map(|d| d.join(format!("pgp-compose-{name}-{theme}.png")));
-        let (_, shapes) = frame_with(ctx, a, tex, vec![], png);
+        let (_, shapes) = frame_with_size(ctx, a, tex, vec![], png, WIDE);
         let texts: Vec<String> = shapes
             .iter()
             .filter_map(|s| match s {
@@ -152,7 +155,7 @@ fn the_line_says_who_cant_receive_it_encrypted() {
     crate::tests::open_at(&mut a, crate::backstage::Page::Options, "security");
     let mut texts = Vec::new();
     for _ in 0..6 {
-        texts = super::super::list::follow_up::frame_with_size(&ctx, &mut a, &mut tex, vec![], None, (1280, 4000))
+        texts = frame_with_size(&ctx, &mut a, &mut tex, vec![], None, (1280, 4000))
             .1
             .iter()
             .filter_map(|s| match s {

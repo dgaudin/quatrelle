@@ -15,7 +15,7 @@ mod pills;
 mod small;
 pub use groups::*;
 pub use pills::*;
-pub use small::{checkbox_wrapped, small_button, small_stack, small_toggle};
+pub use small::{checkbox_wrapped, small_button, small_more, small_stack, small_toggle};
 
 /// A ribbon button: icon over nothing, label to the right.
 /// The ribbon's buttons as it's drawn: those from `icons_from` on are icons alone, their labels

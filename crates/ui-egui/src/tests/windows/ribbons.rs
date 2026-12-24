@@ -7,6 +7,7 @@ use super::*;
 
 mod calendar_ribbon;
 mod chats_ribbon;
+mod compose_ribbon;
 mod key_tips;
 mod key_tips_drawn;
 mod key_tips_languages;

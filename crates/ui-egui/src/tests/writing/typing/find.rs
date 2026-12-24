@@ -291,6 +291,8 @@ fn the_ribbon_has_an_editing_group() {
     frames(&ctx, &mut a, vec![]);
     assert!(matches!(boxed(&a), (true, true, _, _)), "Replace opens the box on its Replace part");
     frames(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)]);
+    // (Drawn narrower meanwhile: its groups unfold again.)
+    frame_sized(&ctx, &mut a, vec![], big);
     let at = text_at(&frame_shapes(&ctx, &mut a, vec![], big), "Select").unwrap();
     click_at(&ctx, &mut a, at, 1, big);
     let all = settled_text_at(&ctx, &mut a, "Select all", big).expect("its menu");

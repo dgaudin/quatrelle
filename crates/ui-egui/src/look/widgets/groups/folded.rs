@@ -14,11 +14,10 @@ impl Groups {
     /// The caller ends the group as any other ([`Groups::end`], [`Groups::last`]).
     pub fn fold(&mut self, ui: &mut Ui, t: &Tokens, name: &str, icon: Icon, mut add: impl FnMut(&mut Ui)) {
         let label = tl!(name);
-        let galley = ui.painter().layout(label.to_string(), theme::regular(12.5), t.text, 76.0);
-        let w = (galley.size().x + 14.0).max(46.0);
+        let (galley, w) = looks::folded_name(ui, t, name);
         let folded = ui.ctx().data_mut(|d| {
             let f = d.get_temp_mut_or_default::<GroupFit>(group_fit_id());
-            let on = f.active && f.group >= f.folded_from.max(1);
+            let on = f.active && f.folded_at(f.group);
             f.fold = Some((w, on));
             // One button: no rect of small buttons.
             if on {

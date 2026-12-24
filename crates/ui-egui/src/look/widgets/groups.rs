@@ -8,6 +8,10 @@
 use super::*;
 
 mod folded;
+mod looks;
+#[cfg(test)]
+pub use looks::Look;
+pub use looks::Looks;
 
 /// How tall the ribbon's buttons are (a group's name goes under them).
 pub const RIBBON_BUTTON_H: f32 = 68.0;
@@ -22,6 +26,8 @@ pub(super) const ROWS: usize = 3;
 /// What a group's end takes beyond its buttons: the row's spacing, the line, and the space
 /// either side of it ([`Groups::end`]).
 pub(super) const GROUP_SEP: f32 = 11.0;
+/// What it takes less after a group folded into one button.
+pub(super) const FOLDED_CLOSER: f32 = 4.0;
 
 /// How the ribbon's groups fit the window: from `compact_from` on, each group is drawn compact
 /// — its buttons small, stacked three to a column — as Outlook's ribbon shrinks its groups
@@ -56,6 +62,10 @@ pub struct GroupFit {
     compact: Option<(egui::Rect, Vec<f32>)>,
     /// When the group can fold: its width folded, and whether it's drawn so.
     pub(super) fold: Option<(f32, bool)>,
+    /// How each group is drawn, when it's said one by one (`looks.rs`) and not from one on.
+    looks: Option<Vec<looks::Look>>,
+    /// What the group takes, large and compact, when it isn't all large buttons.
+    shape: Option<(f32, f32)>,
 }
 
 /// A group's width drawn large, drawn compact and folded (as compact when it can't fold), and
@@ -99,15 +109,15 @@ impl GroupFit {
         stacked.chunks(ROWS).map(|c| c.iter().copied().fold(0.0, f32::max)).collect()
     }
 
-    /// A group's width drawn large, drawn compact and folded (its name under it can widen any;
-    /// its stacks of small buttons, `fixed`, take the same large or compact; `folded`, its
+    /// A group's width drawn large, drawn compact and folded (its name under it can widen the first
+    /// two; its stacks of small buttons, `fixed`, take the same large or compact; `folded`, its
     /// button's width when it can fold).
     fn widths(items: &[(f32, f32, bool)], fixed: f32, name_w: f32, folded: Option<f32>) -> GroupMeasure {
         let spacing = 2.0;
         let large: f32 = items.iter().map(|i| i.0 + spacing).sum::<f32>() + fixed;
         let columns = Self::columns_of(items);
         let compact = (columns.iter().sum::<f32>() + COLUMN_GAP * columns.len().saturating_sub(1) as f32 + spacing + fixed).max(name_w + 8.0);
-        let folded = folded.map_or(compact, |w| (w + spacing).max(name_w + 8.0).min(compact));
+        let folded = folded.map_or(compact, |w| (w + spacing).min(compact));
         GroupMeasure { large: large.max(name_w + 8.0), compact, folded, columns }
     }
 
@@ -304,10 +314,13 @@ impl Groups {
     /// End the group begun last, named `name`, and start the next one after a line.
     pub fn end(&mut self, ui: &mut Ui, t: &Tokens, name: &str) {
         self.name(ui, t, name);
-        ui.add_space(3.0);
+        // Closer to a group folded into its button, which has its own room around its name.
+        let folded = ui.ctx().data_mut(|d| d.get_temp_mut_or_default::<GroupFit>(group_fit_id()).fold.is_some_and(|(_, on)| on));
+        let space = if folded { 3.0 - FOLDED_CLOSER / 2.0 } else { 3.0 };
+        ui.add_space(space);
         let (r, _) = ui.allocate_exact_size(vec2(1.0, RIBBON_BUTTON_H + GROUP_NAME_H - 6.0), Sense::hover());
         ui.painter().rect_filled(r, 0.0, t.border);
-        ui.add_space(3.0);
+        ui.add_space(space);
         self.start = ui.cursor().min.x;
         self.index += 1;
         self.begin(ui);
@@ -329,22 +342,22 @@ impl Groups {
             f.fixed = 0.0;
             f.compact = None;
             f.fold = None;
-            f.pending =
-                (f.active && self.index >= f.compact_from.max(1)).then(|| f.columns.get(self.index).cloned()).flatten().filter(|c| !c.is_empty());
+            f.shape = None;
+            f.pending = (f.active && f.compact_at(self.index)).then(|| f.columns.get(self.index).cloned()).flatten().filter(|c| !c.is_empty());
         });
     }
 
     fn name(&mut self, ui: &mut Ui, t: &Tokens, name: &str) {
         let galley = ui.painter().layout_no_wrap(tl!(name).to_string(), theme::regular(11.5), t.dim);
         let name_w = galley.size().x;
+        // A group folded is named on its button.
+        let folded = ui.ctx().data_mut(|d| d.get_temp_mut_or_default::<GroupFit>(group_fit_id()).fold.is_some_and(|(_, on)| on));
         // A name wider than its buttons widens the group.
         let span = ui.cursor().min.x - self.start;
-        if span < galley.size().x + 8.0 {
+        if !folded && span < galley.size().x + 8.0 {
             ui.add_space(galley.size().x + 8.0 - span);
         }
         let right = ui.cursor().min.x;
-        // A group folded is named on its button.
-        let folded = ui.ctx().data_mut(|d| d.get_temp_mut_or_default::<GroupFit>(group_fit_id()).fold.is_some_and(|(_, on)| on));
         if !folded {
             let at = egui::pos2((self.start + right - galley.size().x) / 2.0, self.top + RIBBON_BUTTON_H + 2.0);
             ui.painter().galley_with_override_text_color(at, galley, t.dim);
@@ -355,7 +368,12 @@ impl Groups {
         ui.ctx().data_mut(|d| {
             let f = d.get_temp_mut_or_default::<GroupFit>(group_fit_id());
             if f.active {
-                let measure = GroupFit::widths(&f.items, f.fixed, name_w, f.fold.map(|(w, _)| w));
+                let mut measure = GroupFit::widths(&f.items, f.fixed, name_w, f.fold.map(|(w, _)| w));
+                if let Some((large, compact)) = f.shape {
+                    let named = |w: f32| w.max(name_w + 8.0);
+                    let folded = f.fold.map_or(named(compact), |(w, _)| w + 2.0);
+                    measure = GroupMeasure { large: named(large), compact: named(compact), folded: folded.min(named(compact)), columns: Vec::new() };
+                }
                 f.groups.push(measure);
                 f.right = f.right.max(right);
             }
