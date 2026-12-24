@@ -425,6 +425,8 @@ impl Worker {
 
     /// One job of the engine's.
     pub(crate) fn job(&mut self, job: Job) {
+        // What a stranger would see of it stays here.
+        let Some(job) = sync::unseen(self, job) else { return };
         match job {
             Job::Start { settings } => self.start(settings),
             Job::SignIn { client_id, tenant, meetings, leave } => self.sign_in(&client_id, &tenant, meetings, leave),
