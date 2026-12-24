@@ -33,7 +33,7 @@ pub use drag::Drag;
 #[cfg(test)]
 pub(crate) use found::open_hit;
 pub(crate) use found::{CalSearch, found};
-pub(crate) use hours::{Hours, LINE};
+pub(crate) use hours::{Hours, LINE, clock_secs, instant};
 pub use pick::Pick;
 pub(crate) use pick::{DayDrag, SlotDrag, StripDrag, new_event, new_meeting};
 #[cfg(test)]
@@ -676,7 +676,7 @@ fn month(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaItem], d0: i
                     acts.push(pick::new_event(s, st.cal_pick.as_ref()));
                 } else {
                     st.cal_pick = Some(Pick::Day { day: d });
-                    acts.push(Action::Dialog(Dialog::new_event(s, Some(s.local_midnight(d) + 9 * 3600))));
+                    acts.push(Action::Dialog(Dialog::new_event(s, Some(instant(s, d, 9 * 3600)))));
                 }
             } else if bg.clicked() && !inside {
                 st.cal_pick = Some(Pick::Day { day: d });

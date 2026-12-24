@@ -121,14 +121,15 @@ impl Area<'_> {
                 let (first, last) = (day_of(it.start, s), day_of(it.end.max(it.start + 1) - 1, s));
                 // Whole days: an all-day event's are midnights, a longer timed one keeps its times.
                 let (new_first, new_last) = if d.top { (at.min(last), last) } else { (first, at.max(first)) };
-                let start = if it.all_day { s.local_midnight(new_first) } else { it.start + (new_first - first) * 86_400 };
-                let end = if it.all_day { s.local_midnight(new_last + 1) } else { it.end + (new_last - last) * 86_400 };
+                let start = if it.all_day { s.local_midnight(new_first) } else { super::hours::days_after(s, it.start, new_first - first) };
+                let end = if it.all_day { s.local_midnight(new_last + 1) } else { super::hours::days_after(s, it.end, new_last - last) };
                 Some((start, end))
             }
             Area::Strip { .. } | Area::Month { .. } => {
                 let day = self.day_at(p)?;
-                let shift = (day - day_of(it.start, s)) * 86_400;
-                Some((it.start + shift, it.end + shift))
+                let shift = day - day_of(it.start, s);
+                let on = |t: i64| super::hours::days_after(s, t, shift);
+                Some((on(it.start), on(it.end)))
             }
             Area::Schedule { x0, hour_w, hours, day, .. } => {
                 // The hours across, as the Day view's down: the right edge the end, the left one
@@ -444,5 +445,31 @@ mod edge_tests {
         }
         // An hour on from 10:30, where it was taken hold of: 11:00 to 12:00.
         assert_eq!(area.target(pos2(1150.0, 10.0), &drag(false, false), &s), Some((midnight + 11 * 3600, midnight + 12 * 3600)));
+    }
+
+    /// Dragged to a day past a change of the clocks (Paris goes back an hour on 25 October 2026), an
+    /// appointment keeps its hour, and a whole day is the day it's dropped on, not the one before.
+    #[test]
+    fn a_change_of_the_clocks_between_two_days_moves_nothing_by_an_hour() {
+        let mut clock = quatrelle_engine::model::dates::Clock::new(1_792_000_000, 0);
+        clock.zone = quatrelle_engine::model::zone::Zone::named("Europe/Paris");
+        let s = Session::open(None, clock);
+        // Thursday 22 to Wednesday 28 October.
+        let day0 = quatrelle_engine::model::dates::days_from_civil(2026, 10, 22);
+        let days: Vec<i64> = (day0..day0 + 7).collect();
+        let area = Area::Strip { x0: 0.0, cw: 100.0, days: &days, rect: Rect::from_min_size(pos2(0.0, 0.0), vec2(700.0, 40.0)) };
+        let at = |day: i64, h: i64| super::super::hours::instant(&s, day, h * 3600);
+        let drag = |start: i64, end: i64, all_day: bool, resize: bool| Drag {
+            item: AgendaItem { start, end, all_day, movable: true, ..Default::default() },
+            resize,
+            top: false,
+            grab: 0,
+            to: None,
+        };
+        let on = |n: f32| pos2(n * 100.0 + 50.0, 10.0);
+        assert_eq!(area.target(on(5.0), &drag(at(day0, 9), at(day0, 10), false, false), &s), Some((at(day0 + 5, 9), at(day0 + 5, 10))));
+        assert_eq!(area.target(on(5.0), &drag(at(day0, 0), at(day0 + 1, 0), true, false), &s), Some((at(day0 + 5, 0), at(day0 + 6, 0))));
+        // One of two days, its last day dragged past the change: it still ends at ten.
+        assert_eq!(area.target(on(5.0), &drag(at(day0, 9), at(day0 + 1, 10), false, true), &s), Some((at(day0, 9), at(day0 + 5, 10))));
     }
 }

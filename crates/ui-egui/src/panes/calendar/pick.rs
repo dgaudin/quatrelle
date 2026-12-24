@@ -196,12 +196,12 @@ pub(crate) fn new_event(s: &Session, pick: Option<&Pick>) -> Action {
         Some(Pick::Days { first, last }) if days_shown(s, *first, *last) => {
             let (first, last) = ((*first).min(*last), (*first).max(*last));
             if first == last {
-                Action::Dialog(Dialog::new_event(s, Some(s.local_midnight(first) + 9 * 3600)))
+                Action::Dialog(Dialog::new_event(s, Some(super::hours::instant(s, first, 9 * 3600))))
             } else {
                 days::new_all_day_in(s, first, last, false, None)
             }
         }
-        Some(Pick::Day { day }) => Action::Dialog(Dialog::new_event(s, Some(s.local_midnight(*day) + 9 * 3600))),
+        Some(Pick::Day { day }) => Action::Dialog(Dialog::new_event(s, Some(super::hours::instant(s, *day, 9 * 3600)))),
         _ => Action::Dialog(Dialog::new_event(s, None)),
     }
 }

@@ -41,6 +41,12 @@ pub(crate) fn instant(s: &Session, day: i64, secs: i64) -> i64 {
     s.clock.utc(day.saturating_mul(86_400).saturating_add(secs))
 }
 
+/// The instant `days` days after `t` at the same hour by the clocks here. (The seconds of as many days
+/// take an appointment an hour off when the clocks change in between, and a whole day to the day before.)
+pub(crate) fn days_after(s: &Session, t: i64, days: i64) -> i64 {
+    s.clock.utc(s.clock.local(t).saturating_add(days.saturating_mul(86_400)))
+}
+
 impl Hours {
     /// The whole day, a line a half hour, as at first.
     #[cfg(test)]
