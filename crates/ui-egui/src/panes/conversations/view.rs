@@ -287,7 +287,7 @@ impl Abilities {
         edit_waiting: false,
         previews: false,
         more_reactions: false,
-        copy_unsent: false,
+        copy_unsent: true,
     };
 }
 
@@ -528,7 +528,7 @@ mod tests {
     #[test]
     fn webex_offers_what_it_has() {
         let w = Abilities::WEBEX;
-        assert_eq!([w.reply, w.edit, w.delete, w.mention, w.new_chat, w.rich, w.local_ids], [true; 7]);
+        assert_eq!([w.reply, w.edit, w.delete, w.mention, w.new_chat, w.rich, w.local_ids, w.copy_unsent], [true; 8]);
         let without = Abilities {
             reply: false,
             edit: false,
@@ -537,6 +537,7 @@ mod tests {
             new_chat: false,
             rich: false,
             local_ids: false,
+            copy_unsent: false,
             attach: false,
             ..w
         };

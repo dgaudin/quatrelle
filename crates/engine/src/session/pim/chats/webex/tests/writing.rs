@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use super::*;
 
+mod adrift;
 mod asked;
 mod changing;
 mod files;
@@ -105,7 +106,7 @@ fn listed(o: &Outgoing, state: OutState) -> Outgoing {
 }
 
 fn outbox(s: &mut Session, outgoing: Vec<Outgoing>) {
-    says(s, Said::Outbox { outgoing });
+    says(s, Said::Outbox { outgoing, firsts: vec![] });
 }
 
 /// The states of what is shown going out.

@@ -319,7 +319,7 @@ fn a_commands_params_are_checked_first() {
     ];
     for (command, params) in right {
         let said = s.run(command, &params);
-        assert!(!matches!(said, Err(CmdError::Params(_))) && said != Err(CmdError::Disabled(webex::NOT_YET.into())), "{command} {params}: {said:?}");
+        assert!(!matches!(said, Err(CmdError::Params(_))), "{command} {params}: {said:?}");
     }
     // What there is nothing of (a message, a person's address) asks nothing all the same.
     let kinds = asked(&mut s);
@@ -352,7 +352,7 @@ fn the_settings_are_kept() {
     s.run("webex.localNoted", &json!({})).unwrap();
     let written = serde_json::to_value(&s.prefs).unwrap();
     let kept: crate::Prefs = serde_json::from_value(written).unwrap();
-    assert_eq!(kept.webex_chat, WebexChatSettings { on: true, allowed: true, noted: true, me: me() });
+    assert_eq!(kept.webex_chat, WebexChatSettings { on: true, allowed: true, noted: true, waiting: 0, me: me() });
     let first = serde_json::to_value(crate::Prefs::default()).unwrap();
     assert!(first.get("webexChat").is_none() && first["notifying"].get("webex").is_none());
     done(s);

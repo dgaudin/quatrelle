@@ -184,7 +184,7 @@ fn a_message_refused_at_the_door_is_kept() {
     assert_eq!((asked(&mut s), states(&s)), (job, vec![OutState::Waiting]));
     outbox(&mut s, vec![Outgoing { state: not_sent(Unsent::TooMany), ..o.clone() }]);
     run(&mut s, "webex.discard", json!({"local": o.local})).unwrap();
-    assert_eq!((asked(&mut s), states(&s)), (vec![], vec![]), "the worker has nothing of it");
+    assert_eq!((asked(&mut s), states(&s)), (vec![Asked::Discard { local: o.local }], vec![]), "the worker holds it to be told");
     done(s);
 }
 
@@ -205,15 +205,14 @@ fn what_wasnt_sent_elsewhere_is_said_once() {
     done(s);
 }
 
-/// A space gone takes what was written there with it.
+/// A space gone takes the changes to its messages with it, and nothing of what was written there.
 #[test]
-fn a_space_gone_takes_what_was_going() {
+fn a_space_gone_takes_the_changes_alone() {
     let mut s = writing("webex-write-send-gone");
     run(&mut s, "webex.send", json!({"chat": ROOF, "text": "x"})).unwrap();
+    run(&mut s, "webex.delete", json!({"chat": ROOF, "message": MINE})).unwrap();
     says(&mut s, Said::Gone { chat: ROOF.into() });
-    assert_eq!(s.webex_chats.unsent, 0, "counted no more");
-    outbox(&mut s, vec![]);
-    assert_eq!((s.webex_chats.unsent, s.webex_chats.writing.handed().count()), (0, 0));
+    assert_eq!((s.webex_chats.unsent, s.webex_chats.writing.handed().count()), (1, 1), "the message is counted still");
     done(s);
 }
 

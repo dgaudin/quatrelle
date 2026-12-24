@@ -1537,7 +1537,7 @@ month	May	مايو
 	Add a room	إضافة غرفة
 	Remove this Webex room	إزالة غرفة Webex هذه
 	Webex	Webex
-	Schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.	جدولة اجتماعات Webex من نافذة الموعد. سجّل تكاملاً على developer.webex.com ثم سجّل الدخول به هنا.
+	Read and write your Webex messages, and schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.	اقرأ رسائل Webex واكتبها، وحدّد اجتماعات Webex من نافذة الموعد. سجّل تكاملاً على developer.webex.com ثم سجّل الدخول به هنا.
 	Site	الموقع
 	Client ID	معرّف العميل
 	Client secret	سر العميل
@@ -1558,7 +1558,7 @@ month	May	مايو
 	This appointment already has its Webex meeting	لهذا الموعد اجتماع Webex بالفعل
 	At most {n} Webex rooms	{n} غرفة Webex على الأكثر
 	New Webex room	غرفة Webex جديدة
-	Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Calendar.	رابطها موجود في ملفك الشخصي على Webex، ضمن الغرفة الشخصية. وتُضاف أسطرها الأخرى في ملف › خيارات › التقويم.
+	Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Webex.	رابطها موجود في ملفك الشخصي على Webex، ضمن الغرفة الشخصية. وتُضاف أسطرها الأخرى في ملف › خيارات › Webex.
 	Room name	اسم الغرفة
 	Another room has this link	غرفة أخرى لها هذا الرابط بالفعل
 	Puts your Webex room in the meeting	يضيف غرفتك في Webex إلى الاجتماع
@@ -1581,6 +1581,15 @@ month	May	مايو
 	Webex can't be reached: next try at {time}	تعذّر الوصول إلى Webex: المحاولة التالية في {time}
 	Webex can't be reached	تعذّر الوصول إلى Webex
 	Webex can't be reached: a conversation is created online	تعذّر الوصول إلى Webex: تُنشأ المحادثة عبر الإنترنت
+	{chat}: messages not sent: {n}	{chat}: رسائل لم تُرسل: {n}
+	First message to {name}	أول رسالة إلى {name}
+	In a conversation that is no longer listed	في محادثة لم تعد في القائمة
+	It couldn't be kept on this computer	تعذّر حفظها على هذا الكمبيوتر
+	Quatrelle closed before it went	أُغلق Quatrelle قبل إرسالها
+	Webex asks to wait: try again in a moment	يطلب Webex الانتظار: أعد المحاولة بعد قليل
+	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	رسائل Webex لم تُرسل وهي في الذاكرة فقط: {n}. إغلاق Quatrelle يفقدها: ألغِ وانسخها من محادثتها، أو أغلق على أي حال.
+	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	سجّل شخص آخر الدخول إلى Webex: حُذفت {n} رسائل لم يكن {address} قد أرسلها بعد
+	A message to {chat} isn't confirmed: it may be in Webex	رسالة إلى {chat} غير مؤكَّدة: ربما وصلت إلى Webex
 	Webex: sign in again to go on	Webex: سجّل الدخول مجدداً للمتابعة
 	Allow messaging again: Webex refuses to list your spaces	اسمح بالمراسلة من جديد: يرفض Webex عرض مساحاتك
 	Title unavailable	العنوان غير متاح

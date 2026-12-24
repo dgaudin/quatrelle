@@ -16,7 +16,7 @@ mod names;
 mod upload;
 
 /// A folder of the test's own, empty.
-fn folder(name: &str) -> PathBuf {
+pub(super) fn folder(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("quatrelle-webex-files-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -30,14 +30,14 @@ fn within(dir: &Path) -> Vec<String> {
     names
 }
 
-fn file_id(name: &str) -> String {
+pub(super) fn file_id(name: &str) -> String {
     id("CONTENT", name)
 }
 
 impl Harness {
     /// Karim shares in the space s0 the files at `addresses`, in the message `name`: `{api}` stands for the
     /// API's address.
-    fn shares(&self, name: &str, addresses: &[&str]) {
+    pub(super) fn shares(&self, name: &str, addresses: &[&str]) {
         let files: Vec<String> = addresses.iter().map(|a| a.replace("{api}", &self.server.base)).collect();
         let at = self.ms() - 30_000;
         self.fake(|c| {
@@ -49,7 +49,7 @@ impl Harness {
     }
 
     /// What the next thread to end says.
-    fn hears(&mut self) -> Msg {
+    pub(super) fn hears(&mut self) -> Msg {
         self.rx.recv_timeout(Duration::from_secs(60)).expect("a file's thread never ended")
     }
 

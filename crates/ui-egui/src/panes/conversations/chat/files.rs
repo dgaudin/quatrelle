@@ -54,6 +54,7 @@ pub(super) fn why_said(service: Service, why: FileWhy, code: Option<&str>) -> St
         FileWhy::Offline if webex => tl!("Webex can't be reached").to_string(),
         FileWhy::Offline => tl!("Teams can't be reached").to_string(),
         FileWhy::Stalled => tl!("The download was too slow").to_string(),
+        FileWhy::Busy if webex => tl!("Webex asks to wait: try again in a moment").to_string(),
         FileWhy::Busy => tl!("Too many files are being downloaded").to_string(),
         FileWhy::Gone => tl!("This file is no longer in the conversation").to_string(),
         FileWhy::Scanning => tl!("Your organization's antivirus is checking this file: try again in a moment").to_string(),

@@ -25,7 +25,7 @@ use quatrelle_engine::{Session, WebexStarting};
 use serde_json::{Map, Value, json};
 
 use super::super::people_row::{Answer, Found, PeopleRow, Takes};
-use super::super::view::ChatView;
+use super::super::view::{ChatView, Service};
 use super::super::{ConversationsUi, writing};
 use super::{NEW_WEBEX, heading, line};
 use crate::Action;
@@ -166,6 +166,7 @@ pub(crate) fn escape(ctx: &egui::Context, s: &Session, c: &mut ConversationsUi) 
 /// pane's place), Webex can't be used any more (the pane is set aside: nothing typed is lost), or someone
 /// else signed in.
 pub(super) fn each_frame(s: &mut Session, c: &mut ConversationsUi) {
+    others_drafts(&s.prefs.webex_chat.me.id, c);
     if let Some(made) = s.take_webex_started() {
         if [&c.new_webex, &c.new_webex_aside].into_iter().flatten().any(|n| n.sending) {
             found_there(c)
@@ -183,6 +184,23 @@ pub(super) fn each_frame(s: &mut Session, c: &mut ConversationsUi) {
     for n in [c.new_webex.as_mut(), c.new_webex_aside.as_mut()].into_iter().flatten() {
         n.sending &= waiting;
         n.written_by(&s.prefs.webex_chat.me.id);
+    }
+}
+
+/// Someone else than before is signed in (`me`): what was being written in the spaces of the other one goes.
+/// The two may be in the same space, and one's words never leave under the other's name.
+fn others_drafts(me: &str, c: &mut ConversationsUi) {
+    if me.is_empty() || c.webex_of == me {
+        return;
+    }
+    let before = std::mem::replace(&mut c.webex_of, me.to_string());
+    if before.is_empty() {
+        return;
+    }
+    let theirs = |(key, d): &(&String, &writing::ChatDraft)| d.is_of(Service::Webex) && key.as_str() != NEW_WEBEX;
+    let gone: Vec<String> = c.drafts.iter().filter(theirs).map(|(key, _)| key.clone()).collect();
+    for key in gone {
+        writing::drop_draft(c, &key, false);
     }
 }
 

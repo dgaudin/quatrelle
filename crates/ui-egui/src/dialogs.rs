@@ -62,11 +62,13 @@ pub struct VoicesLost {
     pub files: usize,
     /// Messages the server is asked to send later, and hasn't agreed to yet.
     pub laters: usize,
+    /// Messages of Webex's that weren't sent and couldn't be kept on this computer.
+    pub not_kept: usize,
 }
 
 impl VoicesLost {
     pub(crate) fn any(&self) -> bool {
-        self.sending + self.kept + self.files + self.laters > 0
+        self.sending + self.kept + self.files + self.laters + self.not_kept > 0
     }
 }
 

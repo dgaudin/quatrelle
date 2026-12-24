@@ -18,16 +18,14 @@ pub mod assumed;
 mod job;
 mod links;
 
-pub use job::{Event, Job};
+pub use job::{Event, First, Job};
 pub use links::{AppLink, app_address, app_link, app_link_ok, webex_address_ok};
 
-/// Whether the chat is all written: until then its switch isn't shown in File › Options › Webex, and
-/// nothing turns it on.
-pub const WRITTEN: bool = false;
+/// Whether the chat is offered: `false`, its switch isn't shown in File › Options › Webex and nothing
+/// turns it on, the meetings staying as they are.
+pub const WRITTEN: bool = true;
 /// Whether files can go with a message.
 pub const ATTACH: bool = true;
-/// What answers something asked of a part that isn't written yet: nothing is done.
-pub const NOT_YET: &str = "this can't be done yet";
 
 /// The longest id of a space, a message or a person, in bytes.
 pub const MAX_WEBEX_ID: usize = 256;
@@ -88,6 +86,9 @@ pub struct WebexChatSettings {
     pub allowed: bool,
     /// The note that a space's settings stay on this computer was read.
     pub noted: bool,
+    /// How many messages waited to be sent when the chat was last stopped with its copy kept: while it
+    /// isn't running, nothing else says it.
+    pub waiting: u32,
     /// Who signed in with the chat's permissions: whose copy is kept.
     pub me: WebexMe,
 }

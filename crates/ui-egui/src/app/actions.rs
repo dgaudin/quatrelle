@@ -473,11 +473,10 @@ impl MailApp {
             Action::FocusMain => self.ui.focus_main = true,
             Action::Backstage(p) => self.ui.backstage = Some(backstage::Backstage::new(p)),
             card @ (Action::WebexOptions | Action::TeamsOptions) => {
-                // At the section that has the card.
-                let section = if matches!(card, Action::WebexOptions) { "calendar" } else { "teams" };
+                // A section each.
+                let section = if matches!(card, Action::WebexOptions) { "webex" } else { "teams" };
                 self.ui.backstage = Some(backstage::Backstage::at(backstage::Page::Options, section));
-                let scroll = if matches!(card, Action::WebexOptions) { &self.ui.webex_scroll } else { &self.ui.teams_scroll };
-                scroll.set(true);
+                self.ui.teams_scroll.set(section == "teams");
                 // Asked from an appointment's window: Options is behind it.
                 self.ui.focus_main = true;
             }

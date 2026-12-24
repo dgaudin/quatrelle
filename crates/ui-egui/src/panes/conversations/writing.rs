@@ -177,6 +177,11 @@ impl ChatDraft {
         self.too_long = too_long(self.service, &self.typed());
     }
 
+    /// Whether it was last drawn in a conversation of `service`.
+    pub(super) fn is_of(&self, service: Service) -> bool {
+        self.service == Some(service)
+    }
+
     /// It is drawn in a conversation of `service`: one that counts otherwise weighs it again.
     fn drawn_in(&mut self, service: Service) {
         if self.service != Some(service) {

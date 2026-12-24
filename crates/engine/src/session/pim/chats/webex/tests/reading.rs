@@ -165,14 +165,14 @@ fn what_goes_out_is_the_open_spaces() {
     let out = |local: &str, chat: &str, what: OutKind| Outgoing { local: local.into(), chat: chat.into(), what, ..Outgoing::default() };
     let edit = OutKind::Edit { message: "TQ00001".into(), created: AT };
     let outgoing = vec![out("a", ROOF, OutKind::Send), out("b", GARDEN, OutKind::Send), out("c", ROOF, edit), out("", ROOF, OutKind::Send)];
-    says(&mut s, Said::Outbox { outgoing });
+    says(&mut s, Said::Outbox { outgoing, firsts: vec![] });
     let locals = |s: &Session| s.webex_chats.outgoing.iter().map(|o| o.local.clone()).collect::<Vec<_>>();
     assert_eq!((locals(&s).len(), s.webex_chats.unsent), (0, 2));
     s.webex_show(Some(ROOF.into()));
     assert_eq!(locals(&s), ["a", "c"], "said before it was opened");
     s.webex_show(Some(GARDEN.into()));
     assert_eq!(locals(&s), ["b"]);
-    says(&mut s, Said::Outbox { outgoing: vec![] });
+    says(&mut s, Said::Outbox { outgoing: vec![], firsts: vec![] });
     assert_eq!((locals(&s).len(), s.webex_chats.unsent), (0, 0));
     done(s);
 }

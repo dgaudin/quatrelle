@@ -1537,7 +1537,7 @@ month	May	mei
 	Add a room	Ruimte toevoegen
 	Remove this Webex room	Deze Webex-ruimte verwijderen
 	Webex	Webex
-	Schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.	Plan Webex-vergaderingen vanuit het venster van een afspraak. Registreer een integratie op developer.webex.com en meld u hier ermee aan.
+	Read and write your Webex messages, and schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.	Lees en schrijf uw Webex-berichten en plan Webex-vergaderingen vanuit het venster van een afspraak. Registreer een integratie op developer.webex.com en meld u hier ermee aan.
 	Site	Site
 	Client ID	Client-ID
 	Client secret	Clientgeheim
@@ -1558,7 +1558,7 @@ month	May	mei
 	This appointment already has its Webex meeting	Deze afspraak heeft al een eigen Webex-vergadering
 	At most {n} Webex rooms	Hoogstens {n} Webex-ruimtes
 	New Webex room	Nieuwe Webex-ruimte
-	Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Calendar.	De link staat in uw Webex-profiel, onder Persoonlijke ruimte. De andere regels voegt u toe in Bestand › Opties › Agenda.
+	Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Webex.	De link staat in uw Webex-profiel, onder Persoonlijke ruimte. De andere regels voegt u toe in Bestand › Opties › Webex.
 	Room name	Naam van de ruimte
 	Another room has this link	Een andere ruimte heeft deze link al
 	Puts your Webex room in the meeting	Voegt uw Webex-ruimte toe aan de vergadering
@@ -1581,6 +1581,15 @@ month	May	mei
 	Webex can't be reached: next try at {time}	Webex is niet bereikbaar: volgende poging om {time}
 	Webex can't be reached	Webex is niet bereikbaar
 	Webex can't be reached: a conversation is created online	Webex is niet bereikbaar: een gesprek wordt online gemaakt
+	{chat}: messages not sent: {n}	{chat}: niet-verzonden berichten: {n}
+	First message to {name}	Eerste bericht aan {name}
+	In a conversation that is no longer listed	In een gesprek dat niet meer in de lijst staat
+	It couldn't be kept on this computer	Het kon niet op deze computer worden bewaard
+	Quatrelle closed before it went	Quatrelle werd gesloten voordat het weg was
+	Webex asks to wait: try again in a moment	Webex vraagt om te wachten: probeer het zo opnieuw
+	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	Niet-verzonden Webex-berichten, alleen in het geheugen: {n}. Quatrelle sluiten betekent dat u ze kwijtraakt: annuleer en kopieer ze vanuit hun gesprek, of sluit toch.
+	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	Iemand anders heeft zich bij Webex aangemeld: {n} berichten die {address} nog niet had verzonden, zijn verwijderd
+	A message to {chat} isn't confirmed: it may be in Webex	Een bericht aan {chat} is niet bevestigd: misschien staat het in Webex
 	Webex: sign in again to go on	Webex: meld u opnieuw aan om verder te gaan
 	Allow messaging again: Webex refuses to list your spaces	Sta berichten opnieuw toe: Webex weigert uw ruimten te geven
 	Title unavailable	Titel niet beschikbaar

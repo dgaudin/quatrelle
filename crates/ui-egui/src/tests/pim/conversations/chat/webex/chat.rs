@@ -311,8 +311,8 @@ fn a_mention_of_everyone_is_the_users_too() {
     let to = |id: u32, text: &str| Run { text: text.into(), mention: Some(id), ..Default::default() };
     let mention = |id: u32, text: &str, user: &str| Mention { id, text: text.into(), user_id: Some(user.into()) };
     let m = ChatMessage {
-        mentions: vec![mention(0, "Ana", &me().id), mention(1, "Everyone", "all"), mention(2, "Bruno", BRUNO)],
-        ..of("TTE", KARIM, "Karim Exemple", 1, para(vec![to(0, "Ana"), words(" and "), to(1, "Everyone"), words(" and "), to(2, "Bruno")]))
+        mentions: vec![mention(0, "Ana", &me().id), mention(1, "Your manager", "all"), mention(2, "Bruno", BRUNO)],
+        ..of("TTE", KARIM, "Karim Exemple", 1, para(vec![to(0, "Ana"), words(" and "), to(1, "Your manager"), words(" and "), to(2, "Bruno")]))
     };
     let (mut a, dir, ctx) = roof("webex-mentions-lit", vec![m]);
     let accent = a.ui.tokens.accent;
@@ -323,7 +323,7 @@ fn a_mention_of_everyone_is_the_users_too() {
         egui::Shape::Text(t) if t.galley.text() == "Ana Exemple and Everyone and Bruno Lemaire" => Some(t.galley.clone()),
         _ => None,
     });
-    let galley = galley.expect("the message's words, each member by their own name");
+    let galley = galley.expect("the message's words, each member by their own name, everyone as such whatever its writer called it");
     let lit: Vec<&str> = galley
         .job
         .sections

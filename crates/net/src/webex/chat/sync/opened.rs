@@ -113,6 +113,15 @@ fn older_turn(w: &mut Worker, chat: String, before: i64) -> Turn {
     Turn::Worked
 }
 
+/// `chat`, where a message just went, is in the list from now on: a conversation just made is asked for
+/// once, not waited for until the list comes round (minutes, while the first copy goes). Nothing when
+/// nothing can be asked: the list has it later.
+pub(in crate::webex::chat) fn known_soon(w: &mut Worker, chat: &str) {
+    if !w.sync.spaces.contains_key(chat) && w.blocked().is_none() {
+        meet(w, chat);
+    }
+}
+
 /// The space `chat` is open and no list had it yet: a conversation just made.
 fn meet(w: &mut Worker, chat: &str) -> Turn {
     spent(w);

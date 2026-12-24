@@ -127,6 +127,7 @@ impl MailApp {
             rooms: names.join(", "),
             files: self.session.talk_parcels_sending() + looking::unsent(&self.ui.conversations),
             laters: self.session.talk_laters_writing(),
+            not_kept: self.session.webex_not_taken(),
         }
     }
 

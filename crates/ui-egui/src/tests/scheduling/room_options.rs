@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! UI tests: File › Options › Calendar › Webex rooms, a row per room (its name, its link, its lines
+//! UI tests: File › Options › Webex › Webex rooms, a row per room (its name, its link, its lines
 //! and ×) and a row to add one, each box saved once it's left.
 
 use egui::accesskit::Role;
@@ -32,7 +32,7 @@ fn options_with(name: &str, rooms: Vec<WebexRoom>) -> (MailApp, std::path::PathB
     let (mut a, dir) = app(name);
     let ctx = egui::Context::default();
     a.session.prefs.webex_rooms = rooms;
-    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "calendar");
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "webex");
     frame_sized(&ctx, &mut a, vec![], SIZE);
     (a, dir, ctx)
 }

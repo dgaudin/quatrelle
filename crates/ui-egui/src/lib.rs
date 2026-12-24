@@ -312,7 +312,6 @@ impl MailApp {
                 title_shown: String::new(),
                 tray_shown: TrayIcon::default(),
                 focus_main: false,
-                webex_scroll: std::cell::Cell::new(false),
                 teams_scroll: std::cell::Cell::new(false),
                 write_in: None,
                 desktop_look: Default::default(),
@@ -730,6 +729,8 @@ impl MailApp {
             if offline {
                 self.session.set_work_offline(true);
             }
+            // Webex's messaging the same, after: started offline, it asks for nothing.
+            self.session.webex_start();
         } else {
             // No settings kept yet (the first start): the calendars tick as they will at the next.
             self.session.note_new_calendars();

@@ -38,7 +38,7 @@ fn a_first_message_makes_the_conversation() {
         assert_eq!((h.directs(), h.posts()), (vec![(made(), 1)], 1));
         h.job(Job::Open { chat: Some(made()), focused: true });
         h.during(10);
-        assert_eq!(shown(&h.told()), ["Hello"]);
+        assert_eq!(shown(&h.told()), ["Hello", "Hello"], "from the copy, then from Webex");
     }
 }
 

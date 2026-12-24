@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! UI tests: Webex's module: the rail's button (only once its messaging is on), what it opens, its list
-//! and its open space, and that nothing of it is offered while it isn't all written. The tests set the
-//! settings its switch would.
+//! and its open space. The tests set the settings its switch would.
 
 use quatrelle_engine::model::pim::teams::{ChatMessage, ChatText, Member, Sender};
 use quatrelle_engine::model::pim::webex::{self, MayWrite, WebexMe, app_link};
@@ -18,6 +17,7 @@ mod chat;
 mod list;
 mod new;
 mod options;
+mod unsent;
 mod writing;
 
 /// Who is signed in.
@@ -315,15 +315,15 @@ fn its_spaces_are_drawn_as_conversations() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Until it is all written, nothing in the window switches it on: not the Options, not a command.
+/// Its switch is in the Options as the command is taken: both or neither.
 #[test]
-fn nothing_offers_it_until_it_is_written() {
-    let (mut a, dir) = app("webex-not-offered");
-    assert_eq!(a.session.run("webex.chat", &json!({"on": true})).is_err(), !webex::WRITTEN);
+fn the_options_offer_it_as_the_commands_do() {
+    let (mut a, dir) = app("webex-offered");
+    assert_eq!(a.session.run("webex.chat", &json!({"on": true})).is_ok(), webex::WRITTEN);
     a.session.prefs.webex_chat.on = false;
     a.act(Action::WebexOptions);
     let ctx = egui::Context::default();
-    // Tall enough for the whole card, the last of its section.
+    // Tall enough for the whole card.
     let size = egui::vec2(1280.0, 2400.0);
     for _ in 0..4 {
         frame_sized(&ctx, &mut a, vec![], size);
@@ -332,6 +332,33 @@ fn nothing_offers_it_until_it_is_written() {
     assert!(shown(&seen, "Client secret"), "the Webex card is shown: {seen:?}");
     assert_eq!(shown(&seen, "Use Webex messaging"), webex::WRITTEN);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Quatrelle started again: the messaging goes on with the settings kept, which come once the session is
+/// open; offline from the last time, it is told so first, and asks for nothing.
+#[test]
+fn it_goes_on_once_the_settings_are_read() {
+    let (a, dir, _) = webex_app("webex-restart");
+    let mut kept = a.saved_state();
+    let _ = std::fs::remove_dir_all(dir);
+    for offline in [false, true] {
+        kept["prefs"]["workOffline"] = json!(offline);
+        let (mut a, dir) = app("webex-restarted");
+        let jobs = Rc::new(RefCell::new(Vec::new()));
+        a.backend = Box::new(Teams { jobs: jobs.clone(), events: Rc::default() });
+        a.restore_state(&kept);
+        a.flush_jobs();
+        assert_eq!(a.session.prefs.work_offline, offline);
+        let of = |j: &Job| match j {
+            Job::WorkOffline { on: true } => Some("offline"),
+            Job::WebexChat { job: webex::Job::Start { me: who, .. } } if *who == me() => Some("start"),
+            _ => None,
+        };
+        let told: Vec<&str> = jobs.borrow().iter().filter_map(of).collect();
+        assert_eq!(told, if offline { vec!["offline", "start"] } else { vec!["start"] });
+        assert!(a.session.webex_unavailable().is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
 
 /// Keeps the addresses the window opens.

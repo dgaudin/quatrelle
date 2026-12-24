@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! The File page: Options › Calendar: meetings, working hours, and the Webex rooms and site.
+//! The File page: Options › Calendar: meetings, how the weeks are shown, and working hours.
 
 use super::*;
 
@@ -9,8 +9,7 @@ pub(super) fn calendar(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Ac
     let t = st.tokens;
     let o = Rows(&t);
     // Online meetings: a Teams meeting for every meeting with guests (not in the browser, where
-    // none is made), and the Webex rooms the appointment window's Webex Meeting offers, each box
-    // saved once it's left (a link that isn't one says why and stays to be corrected).
+    // none is made).
     o.group(ui, tl!("Calendar"), None, &mut |ui| {
         let about = tl!("Also a cancellation once its meeting is removed from the calendar, and the meeting's earlier invitations.");
         o.setting(ui, true, tl!("Move meeting invitations to Deleted Items once answered"), Some(about), &mut |ui| {
@@ -52,8 +51,5 @@ pub(super) fn calendar(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Ac
         super::week_start::week_start(ui, s, &t, acts);
         super::work_days::work_days(ui, s, &t, acts);
         super::work_hours::work_hours(ui, s, &t, acts);
-        super::webex_rooms::webex_rooms(ui, s, &t, acts);
     });
-
-    super::webex::webex(s, st, ui, acts);
 }

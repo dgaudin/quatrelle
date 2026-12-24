@@ -43,6 +43,7 @@ use crate::{Action, UiState, widgets};
 pub(crate) use audio::elsewhere as shared_ways;
 pub(crate) use heights::Heights;
 pub(crate) use hover::more_button;
+pub(crate) use outgoing::where_it_stands;
 pub(super) use parts::THUMB;
 pub(crate) use poll::voters as poll_voters;
 pub(crate) use previews::thumbnail as shared_thumbnail;

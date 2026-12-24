@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! What the Webex worker reports. An event of another start than the last (`run`) is let go: a worker
-//! that is ending, or one started before, still says what it had to.
+//! that is ending, or one started before, still says what it had to. But the answer to one thing asked (a
+//! conversation begun, a search, a file) names what it answers: given under a start before this one, the
+//! person the same, it is taken, or what waits for it would without end.
 //!
 //! The rows and the members are bounded again as they come in: by count, their ids and links checked,
 //! their names on one line. A list said whole but empty takes nothing away: the worker says itself which
@@ -10,7 +12,7 @@
 use std::collections::HashSet;
 
 use quatrelle_model::pim::teams::{LOCAL_MAX, Member, NotCreated, OUTBOX_MAX, PEOPLE_FOUND, Person, one_line};
-use quatrelle_model::pim::webex::{Event, MAX_SPACE_MEMBERS, MAX_SPACES, app_link_ok, webex_id_ok};
+use quatrelle_model::pim::webex::{Event, First, MAX_SPACE_MEMBERS, MAX_SPACES, app_link_ok, webex_address_ok, webex_id_ok};
 
 use super::*;
 
@@ -31,7 +33,9 @@ fn bounded(r: ChatRow) -> Option<ChatRow> {
 impl Session {
     /// An event of the worker's start `run`.
     pub fn webex_apply(&mut self, run: u64, event: Event) {
-        if self.webex_chats.running.is_none() || run != self.webex_chats.run {
+        let c = &self.webex_chats;
+        let answers = matches!(event, Event::Started { .. } | Event::People { .. } | Event::File { .. });
+        if c.running.is_none() || !(run == c.run || answers && (c.first_run..c.run).contains(&run)) {
             return;
         }
         match event {
@@ -42,7 +46,7 @@ impl Session {
             Event::Opened { chat, members, may_write } => self.webex_opened(&chat, members, may_write),
             Event::Messages { chat, messages, fresh, older } => self.webex_messages(&chat, messages, fresh, older),
             Event::Changed { chat, messages } => self.webex_changed(&chat, messages),
-            Event::Outbox { outgoing } => self.webex_outbox(outgoing),
+            Event::Outbox { outgoing, firsts } => self.webex_outbox(outgoing, firsts),
             Event::News { news } => self.webex_news(news),
             Event::People { ask, people, failed } => self.webex_found(ask, people, failed),
             Event::Started { local, result } => self.webex_started(&local, result),
@@ -74,6 +78,8 @@ impl Session {
         let c = &mut self.webex_chats;
         c.arrange(now);
         c.rows.truncate(MAX_SPACES);
+        // One that is listed now has its own back.
+        c.remake_outgoing();
         // A message counted after it was shown is read all the same.
         self.webex_came_on_screen();
     }
@@ -109,8 +115,17 @@ impl Session {
     }
 
     /// Everything going out: the open space's is shown, the messages of every space counted.
-    fn webex_outbox(&mut self, outgoing: Vec<Outgoing>) {
-        let said = outgoing.into_iter().filter(|o| (1..=LOCAL_MAX).contains(&o.local.len())).take(OUTBOX_MAX).collect();
+    fn webex_outbox(&mut self, outgoing: Vec<Outgoing>, firsts: Vec<First>) {
+        let known = |local: &str| (1..=LOCAL_MAX).contains(&local.len());
+        // What the worker keeps, and what it didn't take, which it tells after.
+        let most = OUTBOX_MAX.saturating_mul(2);
+        let said = outgoing.into_iter().filter(|o| known(&o.local)).take(most).collect();
+        let whom = |f: First| First { name: one_line(&f.name), address: Some(f.address).filter(|a| webex_address_ok(a)).unwrap_or_default(), ..f };
+        let r = &mut self.webex_chats.reading;
+        (r.firsts, r.told_outbox) = (firsts.into_iter().filter(|f| known(&f.local)).take(most).map(whom).collect(), true);
+        if self.prefs.webex_chat.waiting != 0 {
+            self.prefs.webex_chat.waiting = 0;
+        }
         self.webex_outbox_said(said);
     }
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The spaces (the module's left pane): "New conversation" at the head, where the connection stands when
-//! something is amiss ([`standing`]) with the way to mend it, the note that a setting made here stays on
-//! this computer, the filter, then one row each, favourites first, then the most recently active
+//! something is amiss ([`standing`]) with the way to mend it, what was written and didn't go where nothing
+//! else shows it ([`unsent`]), the note that a setting made here stays on this computer, the filter, then one row each, favourites first, then the most recently active
 //! (`conversations/list.rs` draws them, as Teams'). What the desktop is told of them, and the way from a
 //! notification to its message, are in [`notices`].
 //!
@@ -23,6 +23,7 @@ use crate::theme::Tokens;
 use crate::{Action, UiState, widgets};
 
 mod notices;
+mod unsent;
 
 #[cfg(test)]
 pub(crate) use notices::tell;
@@ -39,6 +40,7 @@ pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
     }
     ui.add_space(2.0);
     states(s, ui, &t, acts);
+    unsent::unsent(s, ui, &t, acts);
     note(s, ui, &t, acts);
     let view = ChatView::of_webex(s);
     if s.webex_chats.rows.is_empty() {

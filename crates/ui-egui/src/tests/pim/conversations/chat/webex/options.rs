@@ -232,7 +232,13 @@ fn only_messages_are_counted_as_lost() {
         going("l3", "Uk9PTTE", OutKind::Edit { message: "TT1".into(), created: 0 }, OutState::Waiting),
         going("l4", "Uk9PTTE", OutKind::Delete { message: "TT2".into(), created: 0 }, OutState::Waiting),
     ];
-    super::list::says(&mut a, &jobs, webex::Event::Outbox { outgoing });
+    super::list::says(&mut a, &jobs, webex::Event::Outbox { outgoing, firsts: vec![] });
+    click(&ctx, &mut a, "Sign out");
+    let texts = seen(&ctx, &mut a);
+    assert!(shown(&texts, "2 messages not sent yet will be lost"), "{texts:?}");
+    click(&ctx, &mut a, "Cancel");
+    // Switched off, its copy kept: they are in it still, and signing out says so.
+    a.run("webex.chat", json!({"on": false}));
     click(&ctx, &mut a, "Sign out");
     let texts = seen(&ctx, &mut a);
     assert!(shown(&texts, "2 messages not sent yet will be lost"), "{texts:?}");
@@ -254,7 +260,9 @@ fn its_notifications_have_a_card() {
     assert!(!own(&a).show && a.session.prefs.chat_notify(quatrelle_engine::ChatService::Teams) == teams);
     a.session.prefs.webex_chat.on = false;
     let texts = seen(&ctx, &mut a);
-    assert!(!shown(&texts, "Webex") && !shown(&texts, about), "{texts:?}");
+    // Its name is left in the column of the sections.
+    let named = texts.iter().filter(|(t, _)| t == "Webex").count();
+    assert!(named == 1 && !shown(&texts, about), "{texts:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 

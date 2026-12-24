@@ -1537,7 +1537,7 @@ month	May	מאי
 	Add a room	הוסף חדר
 	Remove this Webex room	הסר את חדר ה-Webex הזה
 	Webex	Webex
-	Schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.	תזמון פגישות Webex מחלון של פגישה ביומן. רשמו אינטגרציה ב-developer.webex.com ואז היכנסו כאן באמצעותה.
+	Read and write your Webex messages, and schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.	קריאה וכתיבה של הודעות Webex, ותזמון פגישות Webex מחלון של פגישה ביומן. רשמו אינטגרציה ב-developer.webex.com ואז היכנסו כאן באמצעותה.
 	Site	אתר
 	Client ID	מזהה לקוח
 	Client secret	סוד לקוח
@@ -1558,7 +1558,7 @@ month	May	מאי
 	This appointment already has its Webex meeting	לפגישה זו כבר יש פגישת Webex משלה
 	At most {n} Webex rooms	לכל היותר {n} חדרי Webex
 	New Webex room	חדר Webex חדש
-	Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Calendar.	הקישור נמצא בפרופיל ה-Webex שלך, תחת חדר אישי. שאר השורות שלו מתווספות בקובץ › אפשרויות › לוח שנה.
+	Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Webex.	הקישור נמצא בפרופיל ה-Webex שלך, תחת חדר אישי. שאר השורות שלו מתווספות בקובץ › אפשרויות › Webex.
 	Room name	שם החדר
 	Another room has this link	לחדר אחר כבר יש את הקישור הזה
 	Puts your Webex room in the meeting	מוסיף את החדר שלך ב-Webex לפגישה
@@ -1581,6 +1581,15 @@ month	May	מאי
 	Webex can't be reached: next try at {time}	אין גישה אל Webex: הניסיון הבא בשעה {time}
 	Webex can't be reached	אין גישה אל Webex
 	Webex can't be reached: a conversation is created online	אין גישה ל-Webex: שיחה נוצרת במצב מקוון
+	{chat}: messages not sent: {n}	{chat}: הודעות שלא נשלחו: {n}
+	First message to {name}	הודעה ראשונה אל {name}
+	In a conversation that is no longer listed	בשיחה שכבר אינה ברשימה
+	It couldn't be kept on this computer	לא ניתן היה לשמור אותה במחשב הזה
+	Quatrelle closed before it went	Quatrelle נסגר לפני שנשלחה
+	Webex asks to wait: try again in a moment	Webex מבקש להמתין: נסה שוב בעוד רגע
+	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	הודעות Webex שלא נשלחו ונמצאות בזיכרון בלבד: {n}. סגירת Quatrelle מאבדת אותן: בטל והעתק אותן מהשיחה שלהן, או סגור בכל זאת.
+	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	מישהו אחר נכנס ל-Webex: {n} הודעות ש-{address} עדיין לא שלח נמחקו
+	A message to {chat} isn't confirmed: it may be in Webex	הודעה אל {chat} לא אושרה: ייתכן שהיא כבר ב-Webex
 	Webex: sign in again to go on	Webex: היכנסו שוב כדי להמשיך
 	Allow messaging again: Webex refuses to list your spaces	אשרו שוב את ההודעות: Webex מסרב למסור את המרחבים שלכם
 	Title unavailable	הכותרת אינה זמינה

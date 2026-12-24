@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The File page: Options › Webex: the site and integration meetings are scheduled with, one sign-in for
 //! them and for the messaging, and the messaging: its switch, what is kept of it on this computer, and
-//! where it stands. Switched off, its copy is kept or deleted, as answered; signed out, it goes, and the
+//! where it stands; then the rooms an appointment's window offers (`webex_rooms.rs`). Switched off, its copy is kept or deleted, as answered; signed out, it goes, and the
 //! question says how many messages never went.
 //!
 //! What is hostile here: why a sign-in was refused is Webex's to say: of a refusal by the organisation, its
@@ -138,7 +138,7 @@ fn question(s: &Session, t: &Tokens, ctx: &egui::Context, acts: &mut Vec<Action>
     if !holds {
         return forget(ctx);
     }
-    let unsent = s.webex_chats.unsent;
+    let unsent = s.webex_unsent();
     // The command to run, or none for Cancel.
     let mut answer: Option<Option<Action>> = None;
     egui::Modal::new(asking().with("modal")).frame(crate::dialogs::dialog_frame(t)).show(ctx, |ui| {
@@ -187,22 +187,26 @@ fn question(s: &Session, t: &Tokens, ctx: &egui::Context, acts: &mut Vec<Action>
     acts.extend(answer);
 }
 
-/// Webex's site, the integration's client id and secret, the address to register, the messaging's switch,
-/// then the sign-in. Not drawn where there is no browser to sign in with (the web app).
+/// The section: the integration and the sign-in, but where there is no browser to sign in with (the web
+/// app); then the rooms, whose links need neither.
 pub(super) fn webex(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
-    if cfg!(target_arch = "wasm32") {
-        return;
+    if !cfg!(target_arch = "wasm32") {
+        integration(s, st, ui, acts);
     }
+    super::webex_rooms::webex_rooms(ui, s, &st.tokens, acts);
+}
+
+/// Webex's site, the integration's client id and secret, the address to register, the messaging's switch,
+/// then the sign-in.
+fn integration(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = &st.tokens;
-    // Asked for by `Action::WebexOptions`, once.
-    if st.webex_scroll.take() {
-        ui.scroll_to_cursor(Some(egui::Align::TOP));
-    }
     card(
         ui,
         t,
         tl!("Webex"),
-        Some(tl!("Schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.")),
+        Some(tl!(
+            "Read and write your Webex messages, and schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here."
+        )),
         |ui| {
             setting_row(ui, t, true, name(t, tl!("Site")), None, |ui| field(ui, acts, "site", &s.prefs.webex_site, "acme.webex.com", false));
             setting_row(ui, t, false, name(t, tl!("Client ID")), None, |ui| field(ui, acts, "clientId", &s.prefs.webex_client_id, "", false));

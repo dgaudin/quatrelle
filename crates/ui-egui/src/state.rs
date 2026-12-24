@@ -263,8 +263,6 @@ pub struct UiState {
     pub(super) tray_shown: TrayIcon,
     /// Raise the main window on the next frame.
     pub(super) focus_main: bool,
-    /// The Webex card is to be scrolled to as File › Options draws it (read once by the card).
-    pub(crate) webex_scroll: std::cell::Cell<bool>,
     /// The Teams card is to be scrolled to as File › Options draws it (read once by the card).
     pub(crate) teams_scroll: std::cell::Cell<bool>,
     /// The box to get the keyboard ("Reply" on a notification), by its draft's key: a conversation's, or

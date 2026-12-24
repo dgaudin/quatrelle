@@ -455,7 +455,7 @@ fn invitations_read_and_the_new_footers_draw() {
         unsent: 2,
         changes: 1,
         sending: 1,
-        voices: crate::dialogs::VoicesLost { sending: 1, kept: 2, rooms: "Budget".into(), files: 1, laters: 1 },
+        voices: crate::dialogs::VoicesLost { sending: 1, kept: 2, rooms: "Budget".into(), files: 1, laters: 1, not_kept: 1 },
     });
     frame(&ctx, &mut a, vec![]);
     let _ = std::fs::remove_dir_all(dir);

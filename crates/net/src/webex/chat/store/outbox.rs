@@ -30,7 +30,7 @@ const MAX_CODE: usize = 64;
 /// The last place given: the next one always has room.
 const LAST: u64 = 1 << 62;
 /// The last millisecond of the year 9999.
-const LAST_TIME: i64 = 253_402_300_799_999;
+pub(in crate::webex::chat) const LAST_TIME: i64 = 253_402_300_799_999;
 
 fn key(seq: u64) -> String {
     format!("{OUTBOX}/{seq:020}.json")

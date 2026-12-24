@@ -12,7 +12,7 @@ use quatrelle_model::pim::webex::{DirectTo, Event, Job, NewText, WebexMe};
 use quatrelle_store::Store;
 use serde_json::json;
 
-use super::api::ApiError;
+use super::api::{Api, ApiError};
 use super::store::{Copy, Opened, SPACES, account_name};
 use super::worker::{Clock, Deps, Emit, Msg, Timing, Worker, delete_copy};
 use crate::fake_webex::chat::id;
@@ -21,6 +21,7 @@ use crate::webex::access::{Access, SharedAccess, locked};
 use crate::webex::{REFRESH_KEY, SECRET_KEY, SignIn as _, keyring};
 use crate::worker::{Credentials, MemoryCredentials};
 
+mod between;
 mod files;
 mod outbox;
 mod reading;
@@ -304,6 +305,7 @@ fn whose_it_is_isnt_asked_without_end() {
 #[test]
 fn what_waits_for_an_answer_has_one() {
     let mut h = harness(empty());
+    h.told();
     h.job(Job::StartDirect { local: "webex-1".into(), to: DirectTo::Address("bruno@studio.example".into()), text: NewText::default() });
     h.job(Job::File { chat: "R".into(), message: "M".into(), attachment: "F".into(), to: None, unscanned: false });
     let outcome = FileOutcome::Failed { why: FileWhy::Offline, code: None };

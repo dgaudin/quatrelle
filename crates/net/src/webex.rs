@@ -20,7 +20,6 @@ use crate::oauth::Provider;
 
 pub(crate) mod access;
 // Its parts wait for each other: what isn't used yet is said again once they are all written.
-#[allow(dead_code)]
 pub(crate) mod chat;
 pub mod check;
 mod client;

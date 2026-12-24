@@ -68,7 +68,7 @@ fn a_message_offers_what_it_can() {
     s.webex_chats.may_write = MayWrite::Moderators;
     assert_eq!((of(&s, ROOF, 1), of(&s, ROOF, 2)), (vec![A::CopyText], vec![A::CopyText, A::Delete]));
     let what = OutKind::Delete { message: mine.id, created: mine.created };
-    says(&mut s, Said::Outbox { outgoing: vec![Outgoing { local: "d".into(), chat: ROOF.into(), what, ..Outgoing::default() }] });
+    says(&mut s, Said::Outbox { outgoing: vec![Outgoing { local: "d".into(), chat: ROOF.into(), what, ..Outgoing::default() }], firsts: vec![] });
     assert_eq!(of(&s, ROOF, 2), [], "being deleted");
     done(s);
 }

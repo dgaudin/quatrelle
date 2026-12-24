@@ -10,14 +10,17 @@
 //! * A message Webex couldn't open (`errors`, or a text left encrypted) says so
 //!   ([`ChatMessage::unshowable`]) and nothing else.
 //! * The name a message says for its sender is their address: the name comes from the space's members.
+//! * What its writer put in a mention isn't kept at all ([`called_by_no_one`]): whom it names is said by
+//!   the members, so that nothing drawn from a message (a line of the list, a notification, a quote) can
+//!   have someone's words pass for a colleague's name.
 
 use std::collections::HashSet;
 
 use quatrelle_mime::rich::webex::{WebexBody, webex_text};
 use quatrelle_mime::sanitize_filename;
 use quatrelle_model::pim::teams::{
-    Attachment, CLOCK_TOLERANCE_MS, ChatKind, ChatMessage, MAX_ATTACHMENTS, MAX_BLOCKS, MAX_MENTIONS, Member, Mention, NAME_CHARS, Person, Quote,
-    Sender, ThreadMark, one_line,
+    Attachment, CLOCK_TOLERANCE_MS, ChatKind, ChatMessage, ChatText, MAX_ATTACHMENTS, MAX_BLOCKS, MAX_MENTIONS, Member, Mention, NAME_CHARS, Person,
+    Quote, Sender, ThreadMark, one_line,
 };
 use quatrelle_model::pim::webex::assumed::{CONTENTS, EVERYONE, SEALED};
 use quatrelle_model::pim::webex::{AppLink, Space, app_link, app_link_ok, webex_id_ok};
@@ -132,6 +135,30 @@ pub(super) fn message_of(v: &Value) -> Option<ChatMessage> {
     Some(m)
 }
 
+/// What a mention says until its name is put there ([`super::sync::telling`]).
+pub(super) const UNNAMED: &str = "…";
+
+/// The mentions of `m` say [`UNNAMED`], or that they are for everyone, in place of what the message says:
+/// each once, however many pieces it came in.
+fn called_by_no_one(m: &mut ChatMessage) {
+    for mention in &mut m.mentions {
+        let everyone = mention.user_id.as_deref() == Some(EVERYONE);
+        let name = if everyone { format!("@{EVERYONE}") } else { UNNAMED.to_string() };
+        call(&mut m.body, mention, &name);
+    }
+}
+
+/// `mention` of `body` says `name`, after the `@` it had.
+pub(super) fn call(body: &mut ChatText, mention: &mut Mention, name: &str) {
+    let mut runs = body.blocks.iter_mut().flat_map(|b| &mut b.runs).filter(|r| r.mention == Some(mention.id));
+    if let Some(first) = runs.next() {
+        let at = if first.text.starts_with('@') && !name.starts_with('@') { "@" } else { "" };
+        first.text = format!("{at}{name}");
+        runs.for_each(|r| r.text.clear());
+    }
+    mention.text = name.to_string();
+}
+
 /// The words of a message, whom it mentions, and what it carries.
 fn what_it_says(m: &mut ChatMessage, v: &Value) {
     let people: Vec<String> = {
@@ -157,6 +184,7 @@ fn what_it_says(m: &mut ChatMessage, v: &Value) {
         }
     }
     (m.body, m.mentions) = (read.body, read.mentions);
+    called_by_no_one(m);
     let voice = yes_at(v, "isVoiceClip");
     for address in list_at(v, "files").filter_map(Value::as_str).take(MAX_ATTACHMENTS) {
         let (id, path) = file_of(address);

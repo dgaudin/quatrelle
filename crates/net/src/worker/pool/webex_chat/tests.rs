@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Tests of Webex's chat in the pool: its worker started and ended, and what becomes of the copy.
 
-use quatrelle_model::pim::teams::NotCreated;
+use quatrelle_model::pim::teams::{NotCreated, OutState, Unsent};
 use quatrelle_model::pim::webex::{DirectTo, NewText};
 
 use super::*;
@@ -79,6 +79,45 @@ fn a_worker_goes_on_for_the_same_person_and_says_each_start() {
     }
     pool.submit(stop(me(), false));
     assert!(kept(&mut pool, &me()), "switched off, the copy stays");
+}
+
+/// Working offline as it starts: not even whose sign-in it is is asked.
+#[test]
+fn a_start_offline_asks_nothing() {
+    let (mut pool, server) = pool("webex-chat-offline");
+    pool.submit(Job::WorkOffline { on: true });
+    pool.submit(start(1, me()));
+    pool.submit(Job::WebexChat { job: Asked::People { ask: 7, query: "an".into() } });
+    assert_eq!(answer(&pool), (1, Said::People { ask: 7, people: vec![], failed: true }));
+    assert_eq!(server.data.lock().unwrap().calls, [""; 0]);
+}
+
+/// The copy can't be opened: it is said, whoever hands something over is told so (a message that it wasn't
+/// kept, so that its writer has it still), and the next start tries again.
+#[test]
+fn a_copy_that_cant_be_opened_loses_nothing_written() {
+    let (mut pool, _server) = pool("webex-chat-closed");
+    // A file is where the folder of the data files should be.
+    let folder = pool.store.data_files_dir().unwrap();
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::write(&folder, b"").unwrap();
+    pool.submit(start(1, me()));
+    let send = |local: &str| Asked::Send { chat: "R".into(), local: local.into(), text: NewText::default(), reply_to: None, file: None };
+    pool.submit(Job::WebexChat { job: send("webex-1") });
+    let to = DirectTo::Address("bruno@studio.example".into());
+    pool.submit(Job::WebexChat { job: Asked::StartDirect { local: "webex-2".into(), to, text: NewText::default() } });
+    let said = next(&pool);
+    assert!(matches!(said, (1, Said::Status { status: Status::Failed { .. }, .. })), "{said:?}");
+    let (run, Said::Outbox { outgoing, .. }) = next(&pool) else { panic!("the message has no answer") };
+    let not_kept = OutState::NotSent { reason: Unsent::NotKept, code: None };
+    assert_eq!((run, outgoing.len(), outgoing[0].local.as_str(), &outgoing[0].state), (1, 1, "webex-1", &not_kept));
+    assert_eq!(next(&pool), (1, Said::Started { local: "webex-2".into(), result: Err(NotCreated::Offline) }));
+    std::fs::remove_file(&folder).unwrap();
+    std::fs::create_dir_all(&folder).unwrap();
+    pool.submit(start(2, me()));
+    pool.submit(Job::WebexChat { job: Asked::People { ask: 7, query: "an".into() } });
+    assert_eq!(answer(&pool), (2, Said::People { ask: 7, people: vec![], failed: false }));
+    pool.submit(stop(me(), true));
 }
 
 /// Hostile settings: no worker, no copy, and it is said.

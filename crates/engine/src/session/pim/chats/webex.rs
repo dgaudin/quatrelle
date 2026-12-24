@@ -21,7 +21,7 @@
 use std::collections::VecDeque;
 
 use quatrelle_model::pim::teams::{ChatFilter, ChatMessage, ChatRow, Outgoing, Status};
-use quatrelle_model::pim::webex::{self, MayWrite, WebexMe};
+use quatrelle_model::pim::webex::{self, First, MayWrite, WebexMe};
 
 use super::super::*;
 use super::ChatMembers;
@@ -69,6 +69,9 @@ pub struct WebexChats {
     pub outgoing: Vec<Outgoing>,
     /// How many messages wait to go out, in every space.
     pub unsent: u32,
+    /// What goes out and no row of the list leads to: the first message of a conversation not made yet
+    /// ([`WebexChats::first`]), and what was written in a space that is gone.
+    pub adrift: Vec<Outgoing>,
     /// The open space, once the user marked it unread: being on screen doesn't mark it read again until
     /// it is opened again.
     pub unread_kept: Option<String>,
@@ -78,6 +81,9 @@ pub struct WebexChats {
     pub starting: Option<WebexStarting>,
     /// The start whose events are obeyed; 0: none.
     run: u64,
+    /// The first of those made for the same person since it last stopped: what one of them still answers
+    /// is taken.
+    first_run: u64,
     /// What the worker was started with: the integration, and whose copy it keeps.
     running: Option<(String, WebexMe)>,
     /// The window is in the background, as it last said.
@@ -97,15 +103,15 @@ impl WebexChats {
         self.rows.iter().find(|r| r.id == id)
     }
 
+    /// For whom `local`, the first message of a conversation not made yet, is.
+    pub fn first(&self, local: &str) -> Option<&First> {
+        self.reading.firsts.iter().find(|f| f.local == local)
+    }
+
     /// A message of the open space's window.
     pub fn message(&self, id: &str) -> Option<&ChatMessage> {
         self.window.iter().find(|m| m.id == id)
     }
-}
-
-/// What answers something asked of a part that isn't written yet.
-fn not_yet() -> CmdError {
-    CmdError::Disabled(webex::NOT_YET.into())
 }
 
 #[cfg(test)]

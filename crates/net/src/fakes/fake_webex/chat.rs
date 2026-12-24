@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The fake Webex's spaces: what an account has, and what a server that goes wrong, or means harm,
 //! answers instead. What each route says is in its file: what is read ([`spaces`]), what is written
-//! ([`posting`]), the files ([`contents`]). A route that is known and not written yet answers 501.
+//! ([`posting`]), the files ([`contents`]).
 
 use serde_json::{Value, json};
 
@@ -197,9 +197,4 @@ impl Ask<'_> {
 
 fn gone() -> Reply {
     (404, json!({"message": "The requested resource could not be found."})).into()
-}
-
-/// What a route that isn't written yet answers.
-fn not_yet() -> Reply {
-    (501, json!({"message": "The fake doesn't do this yet."})).into()
 }

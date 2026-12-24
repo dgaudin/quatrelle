@@ -173,6 +173,10 @@ pub enum Unsent {
     NotShared,
     /// The thread it was written in is no longer there (Talk): it is never put anywhere else.
     ThreadGone,
+    /// It couldn't be kept on this computer, and nothing goes that isn't: its writer has it still.
+    NotKept,
+    /// Quatrelle closed before it went, with its file: its writer says it again.
+    Interrupted,
 }
 
 /// A new message to announce, as the worker (which holds every chat's members) tells of it; the

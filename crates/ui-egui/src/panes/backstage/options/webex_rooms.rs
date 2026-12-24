@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! File › Options › Calendar › Webex rooms: the rooms the Webex Meeting button's menu offers, a row
+//! File › Options › Webex › Webex rooms: the rooms the Webex Meeting button's menu offers, a row
 //! each (its name, its link, its lines and ×), then a row to add one. Each box is saved once it's
 //! left, through `calendar.webexRoom`, what's typed cut to what a room keeps; a link that can't be
 //! the room's says why under its row and stays in its box to be corrected, nothing sent (an emptied
@@ -23,18 +23,20 @@ fn typed_id(at: usize, field: &str) -> egui::Id {
     egui::Id::unique(("options-webex-room", at, field))
 }
 
-/// The setting's title, a row per room, and the add row.
+/// The rooms' card: a row per room, and the add row.
 pub(super) fn webex_rooms(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>) {
     let rooms = &s.prefs.webex_rooms;
     let about = tl!("Under Webex Meeting in an appointment's window, each room puts its link and its lines in the meeting.");
-    setting_row(ui, t, false, name(t, tl!("Webex rooms")), Some(note(t, about)), |_| {});
-    forget_moved_rows(ui, rooms);
-    for (at, room) in rooms.iter().enumerate() {
-        room_row(ui, t, at, room, rooms, acts);
-        ui.add_space(10.0);
-    }
-    add_row(ui, t, rooms, acts);
-    ui.add_space(8.0);
+    card(ui, t, tl!("Webex rooms"), Some(about), |ui| {
+        ui.add_space(8.0);
+        forget_moved_rows(ui, rooms);
+        for (at, room) in rooms.iter().enumerate() {
+            room_row(ui, t, at, room, rooms, acts);
+            ui.add_space(10.0);
+        }
+        add_row(ui, t, rooms, acts);
+        ui.add_space(8.0);
+    });
 }
 
 /// What's typed in a row is kept by its place: once the rooms change (one added, removed or given

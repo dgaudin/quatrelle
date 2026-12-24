@@ -75,7 +75,7 @@ fn webex(name: &str) -> (MailApp, String) {
     let run =
         s.take_jobs().into_iter().find_map(|j| if let Job::WebexChat { job: Asked::Start { run, .. } } = j { Some(run) } else { None }).unwrap();
     let outgoing = vec![quatrelle_engine::model::pim::teams::Outgoing { seq: 1, ..s.webex_chats.outgoing[0].clone() }];
-    s.apply(MailEvent::WebexChat { run, event: quatrelle_engine::model::pim::webex::Event::Outbox { outgoing } });
+    s.apply(MailEvent::WebexChat { run, event: quatrelle_engine::model::pim::webex::Event::Outbox { outgoing, firsts: vec![] } });
     (a, local)
 }
 

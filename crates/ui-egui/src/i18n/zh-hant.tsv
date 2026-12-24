@@ -1539,7 +1539,7 @@ month	May	5月
 	Add a room	新增會議室
 	Remove this Webex room	移除此 Webex 會議室
 	Webex	Webex
-	Schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.	在約會視窗中安排 Webex 會議。請先在 developer.webex.com 註冊整合，然後在此使用它登入。
+	Read and write your Webex messages, and schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.	閱讀和撰寫 Webex 訊息，並在約會視窗中安排 Webex 會議。請先在 developer.webex.com 註冊整合，然後在此使用它登入。
 	Site	網站
 	Client ID	用戶端 ID
 	Client secret	用戶端密碼
@@ -1560,7 +1560,7 @@ month	May	5月
 	This appointment already has its Webex meeting	此約會已有 Webex 會議
 	At most {n} Webex rooms	最多 {n} 個 Webex 會議室
 	New Webex room	新的 Webex 會議室
-	Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Calendar.	連結位於您的 Webex 個人資料的「個人會議室」中。其他行在「檔案 › 選項 › 行事曆」中新增。
+	Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Webex.	連結位於您的 Webex 個人資料的「個人會議室」中。其他行在「檔案 › 選項 › Webex」中新增。
 	Room name	會議室名稱
 	Another room has this link	另一個會議室已使用此連結
 	Puts your Webex room in the meeting	將您的 Webex 會議室插入會議
@@ -1583,6 +1583,15 @@ month	May	5月
 	Webex can't be reached: next try at {time}	無法連線到 Webex：下次嘗試時間為 {time}
 	Webex can't be reached	無法連線到 Webex
 	Webex can't be reached: a conversation is created online	無法連線到 Webex：需連線才能建立對話
+	{chat}: messages not sent: {n}	{chat}：未傳送的訊息：{n}
+	First message to {name}	傳給 {name} 的第一則訊息
+	In a conversation that is no longer listed	在已不在清單中的對話中
+	It couldn't be kept on this computer	無法將其保存在這部電腦上
+	Quatrelle closed before it went	Quatrelle 在傳送前已關閉
+	Webex asks to wait: try again in a moment	Webex 要求等待：請稍後再試
+	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	未傳送的 Webex 訊息（僅在記憶體中）：{n}。關閉 Quatrelle 會遺失它們：請取消並從其對話中複製，或仍然關閉。
+	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	其他人登入了 Webex：{address} 尚未傳送的 {n} 則訊息已刪除
+	A message to {chat} isn't confirmed: it may be in Webex	傳給 {chat} 的一則訊息未確認：它可能已在 Webex 中
 	Webex: sign in again to go on	Webex：請重新登入以繼續
 	Allow messaging again: Webex refuses to list your spaces	請重新允許訊息：Webex 拒絕列出您的空間
 	Title unavailable	標題無法取得

@@ -11,13 +11,15 @@ use quatrelle_model::pim::webex::assumed::EVERYONE;
 use quatrelle_model::pim::webex::{ANNOUNCED_WITHIN_MS, AppLink, Event, MayWrite, app_link, is_internal};
 
 use super::super::files;
-use super::super::store::pages::key_of;
+use super::super::read::{UNNAMED, call};
+use super::super::store::pages::{key_of, quote_of};
 use super::super::store::spaces::{Last, SpaceRecord};
 use super::super::worker::Worker;
 use super::{change, server_ms};
 
-/// What a mention says while nobody knows whose name it is.
-const UNNAMED: &str = "…";
+/// The most quoted messages looked up in the copy, for the names in their lines, each time messages are
+/// told.
+const QUOTED: usize = 50;
 
 /// Whether `m` is from the user `me`.
 pub(super) fn is_from(m: &ChatMessage, me: &str) -> bool {
@@ -68,15 +70,39 @@ impl<'a> Names<'a> {
         for mention in &mut m.mentions {
             let Some(id) = mention.user_id.as_deref().filter(|id| *id != EVERYONE) else { continue };
             let name = self.name(id).unwrap_or_else(|| UNNAMED.to_string());
-            let mut runs = m.body.blocks.iter_mut().flat_map(|b| &mut b.runs).filter(|r| r.mention == Some(mention.id));
-            if let Some(first) = runs.next() {
-                let at = if first.text.starts_with('@') { "@" } else { "" };
-                first.text = format!("{at}{name}");
-                runs.for_each(|r| r.text.clear());
-            }
-            mention.text = name;
+            call(&mut m.body, mention, &name);
         }
         m
+    }
+
+    /// `all`, messages of the space of `r`, [`Self::dressed`]; and the lines they quote, whose mentions
+    /// are kept without a name, said again from the messages quoted.
+    fn dressed_all(&self, r: Option<&SpaceRecord>, all: Vec<ChatMessage>) -> Vec<ChatMessage> {
+        let nameless = |m: &ChatMessage| m.quoted.as_ref().filter(|q| q.line.contains(UNNAMED)).map(|q| q.id.clone());
+        let mut lines: HashMap<String, String> = HashMap::new();
+        let mut looked = 0usize;
+        for id in all.iter().filter_map(nameless) {
+            if lines.contains_key(&id) {
+                continue;
+            }
+            let here = all.iter().find(|m| m.id == id).cloned();
+            let quoted = here.or_else(|| {
+                looked = looked.saturating_add(1);
+                r.filter(|_| looked <= QUOTED).and_then(|r| self.w.copy.message(r, &id))
+            });
+            if let Some(m) = quoted {
+                lines.insert(id, quote_of(&self.dressed(m)).line);
+            }
+        }
+        let quoting = |mut m: ChatMessage| {
+            if let Some(q) = &mut m.quoted
+                && let Some(line) = lines.get(&q.id)
+            {
+                q.line.clone_from(line);
+            }
+            self.dressed(m)
+        };
+        all.into_iter().map(quoting).collect()
     }
 
     /// The people of `m` whose name nobody said, once the members are read.
@@ -232,7 +258,7 @@ pub(super) fn messages(w: &mut Worker, chat: &str, messages: Vec<ChatMessage>, f
     files::shown(w, chat, &messages);
     let members = members_of(w, chat);
     let names = Names::of(w, &members);
-    let all: Vec<ChatMessage> = messages.into_iter().map(|m| names.dressed(m)).collect();
+    let all = names.dressed_all(w.sync.spaces.get(chat), messages);
     if all.is_empty() {
         return w.emit(Event::Messages { chat: chat.to_string(), messages: all, fresh, older });
     }
@@ -248,7 +274,7 @@ pub(super) fn changed(w: &Worker, chat: &str, messages: Vec<ChatMessage>) {
     }
     let members = members_of(w, chat);
     let names = Names::of(w, &members);
-    let all: Vec<ChatMessage> = messages.into_iter().map(|m| names.dressed(m)).collect();
+    let all = names.dressed_all(w.sync.spaces.get(chat), messages);
     for part in all.chunks(EVENT_ITEMS) {
         w.emit(Event::Changed { chat: chat.to_string(), messages: part.to_vec() });
     }

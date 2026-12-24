@@ -116,6 +116,14 @@ pub(super) fn upload(w: &mut Worker, out: &OutRecord) -> bool {
     upload::start(w, out)
 }
 
+/// Nothing is asked for a while: a file that would wait longer than its window can be told not to is
+/// answered now (the turns don't come while Webex is waited for: an hour, at worst).
+pub(super) fn held_up(w: &mut Worker) {
+    if !w.files.waiting.is_empty() {
+        download::next(w);
+    }
+}
+
 /// The files that wait, then the names, types and sizes of those on screen, one at a time.
 pub(super) fn turn(w: &mut Worker) -> Turn {
     match (download::next(w), names::turn(w)) {

@@ -16,7 +16,8 @@
 //!   record says whose it is, and [`super::api::Api`] asks for them alone.
 
 use std::collections::{HashMap, HashSet};
-use std::time::{Duration, UNIX_EPOCH};
+use std::fs::Metadata;
+use std::time::Duration;
 
 use quatrelle_mime::rich::webex::webex_write;
 use quatrelle_model::pim::teams::{ChatMessage, OUTBOX_CHAT_MAX, OUTBOX_MAX, OutKind, OutPart, OutState, Outgoing, Part, Sender, Unsent};
@@ -26,10 +27,11 @@ use serde_json::Value;
 
 use super::api::ApiError;
 use super::api::writing::To;
-use super::store::outbox::{local_ok, name_of, text_ok};
+use super::store::outbox::{LAST_TIME, local_ok, name_of, text_ok};
 use super::store::{hashed, short};
 use super::worker::{Turn, Worker};
 use super::{files, read, sync};
+use crate::teams::files::modified_of;
 
 mod changes;
 mod checking;
@@ -166,24 +168,19 @@ pub(super) fn begin(w: &mut Worker) {
         let waiting = |r: &&OutRecord| r.file.is_some() && r.state == OutState::Waiting;
         let files: Vec<u64> = w.outbox.records.iter().filter(waiting).map(|r| r.seq).collect();
         for seq in files {
-            not_sent(w, seq, Unsent::FileGone, None);
+            not_sent(w, seq, Unsent::Interrupted, None);
         }
     }
     w.outbox.holds.clear();
-    if !w.outbox.records.is_empty() || !w.outbox.turned_away.is_empty() {
-        told(w);
-    }
+    // Though there is nothing: what the copy has still to send is counted from here.
+    told(w);
 }
 
 /// A send, a change, a deletion, a new conversation; one sent again, or taken out.
 pub(super) fn job(w: &mut Worker, job: Job) {
     match job {
         Job::Send { chat, local, text, reply_to, file } => {
-            let file = file.map(|part| match part {
-                Part::File { path } => OutFile { name: name_of(&path), path, ..OutFile::default() },
-                Part::Picture { path } => OutFile { name: name_of(&path), path, picture: true, ..OutFile::default() },
-            });
-            take(w, OutRecord { chat, local, text, reply_to, file, ..OutRecord::default() });
+            take(w, OutRecord { chat, local, text, reply_to, file: file.map(file_of), ..OutRecord::default() });
         }
         Job::Edit { chat, local, message, created, text } => {
             take(w, OutRecord { chat, local, text, what: OutKind::Edit { message, created }, ..OutRecord::default() });
@@ -198,6 +195,30 @@ pub(super) fn job(w: &mut Worker, job: Job) {
     }
 }
 
+/// What `job` writes, told as not kept: no worker took it, and nothing of it goes.
+pub(super) fn unkept(job: &Job) -> Event {
+    let r = match job.clone() {
+        Job::Send { chat, local, text, reply_to, file } => OutRecord { chat, local, text, reply_to, file: file.map(file_of), ..OutRecord::default() },
+        Job::Edit { chat, local, message, created, text } => {
+            OutRecord { chat, local, text, what: OutKind::Edit { message, created }, ..OutRecord::default() }
+        }
+        Job::Delete { chat, local, message, created } => {
+            OutRecord { chat, local, what: OutKind::Delete { message, created }, ..OutRecord::default() }
+        }
+        _ => OutRecord::default(),
+    };
+    let state = OutState::NotSent { reason: Unsent::NotKept, code: None };
+    Event::Outbox { outgoing: vec![OutRecord { state, ..r }.outgoing()], firsts: Vec::new() }
+}
+
+/// The file a message goes with, as it was chosen: nothing of it was looked at yet.
+fn file_of(part: Part) -> OutFile {
+    match part {
+        Part::File { path } => OutFile { name: name_of(&path), path, ..OutFile::default() },
+        Part::Picture { path } => OutFile { name: name_of(&path), path, picture: true, ..OutFile::default() },
+    }
+}
+
 /// `r` kept, to go in its turn; or told as not sent, and why.
 fn take(w: &mut Worker, r: OutRecord) {
     if !local_ok(&r.local) {
@@ -206,13 +227,15 @@ fn take(w: &mut Worker, r: OutRecord) {
     if w.outbox.records.iter().any(|o| o.local == r.local) {
         return;
     }
+    // Handed over again: the one told as not taken is this one.
+    w.outbox.turned_away.retain(|o| o.local != r.local);
     let mut r = OutRecord { by: w.me.id.clone(), made: w.unix().max(0).saturating_mul(1_000), ..r };
     match refused(w, &mut r) {
         Some(why) => turn_away(w, r, why),
         None => {
             let message = r.what.message().map(str::to_string);
             match keep(w, r) {
-                Err(r) => turn_away(w, *r, Unsent::Refused),
+                Err(r) => turn_away(w, *r, Unsent::NotKept),
                 Ok(seq) => {
                     if let Some(message) = message {
                         changes::replaced(w, &message, seq);
@@ -256,8 +279,13 @@ fn seen(file: &OutFile) -> Result<OutFile, Unsent> {
     if about.len() > WEBEX_FILE_MAX {
         return Err(Unsent::FileTooBig);
     }
-    let modified = about.modified().ok().and_then(|at| at.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0));
-    Ok(OutFile { size: about.len(), modified, ..file.clone() })
+    Ok(OutFile { size: about.len(), modified: changed_at(&about), ..file.clone() })
+}
+
+/// When a file was last changed, as its record keeps it: asked the same way where it is added and where
+/// it is read to be sent.
+pub(super) fn changed_at(about: &Metadata) -> i64 {
+    modified_of(about).clamp(0, LAST_TIME)
 }
 
 /// `r` given a place, and kept; given back when it can't be.
@@ -353,8 +381,9 @@ fn remove(w: &mut Worker, seq: u64) {
 
 /// Everything going out, told.
 fn told(w: &Worker) {
-    let outgoing = w.outbox.records.iter().chain(&w.outbox.turned_away).map(OutRecord::outgoing).collect();
-    w.emit(Event::Outbox { outgoing });
+    let all = || w.outbox.records.iter().chain(&w.outbox.turned_away);
+    let firsts = all().filter_map(|r| Some(direct::first(w, &r.local, r.to.as_ref()?))).collect();
+    w.emit(Event::Outbox { outgoing: all().map(OutRecord::outgoing).collect(), firsts });
 }
 
 fn hold(w: &mut Worker, seq: u64, wait: Duration) {

@@ -12,8 +12,8 @@
 //! * The user's own word ([`Session::webex_mark`]), shown at once. Marked unread, the open space stays so
 //!   on screen, whatever comes, until it is opened again.
 
-use quatrelle_model::pim::teams::{OUTBOX_CHAT_MAX, Requote, Sender, WINDOW_MAX};
-use quatrelle_model::pim::webex::{Mark, is_internal, webex_id_ok};
+use quatrelle_model::pim::teams::{OUTBOX_CHAT_MAX, OutState, Requote, Sender, WINDOW_MAX};
+use quatrelle_model::pim::webex::{First, Mark, is_internal, webex_id_ok};
 
 use super::super::actions::shows;
 use super::super::talk::put_in;
@@ -34,8 +34,11 @@ pub(super) struct Reading {
     pub(super) looked: Option<String>,
     /// The worker was last told that the open space is looked at.
     told_looked: bool,
-    /// Everything going out, in every space, as the worker last said.
+    /// Everything going out, in every space, as the worker last said; whether it did since it was started;
+    /// and for whom the first messages among it are.
     pub(super) outbox: Vec<Outgoing>,
+    pub(super) told_outbox: bool,
+    pub(super) firsts: Vec<First>,
     /// The space a new conversation was made in, for the window once.
     pub(super) started: Option<String>,
 }
@@ -47,18 +50,14 @@ fn place(m: &ChatMessage) -> (i64, String) {
 
 impl WebexChats {
     /// The open space's messages going out, from everything that is: what the worker lists, then what it
-    /// was handed since.
+    /// was handed since; and those no row leads to.
     pub(super) fn remake_outgoing(&mut self) {
         let open = self.open.as_deref();
-        self.outgoing = self
-            .reading
-            .outbox
-            .iter()
-            .chain(self.writing.handed())
-            .filter(|o| Some(o.chat.as_str()) == open)
-            .take(OUTBOX_CHAT_MAX)
-            .cloned()
-            .collect();
+        let all = || self.reading.outbox.iter().chain(self.writing.handed());
+        let outgoing = all().filter(|o| Some(o.chat.as_str()) == open).take(OUTBOX_CHAT_MAX).cloned().collect();
+        let listed: std::collections::HashSet<&str> = self.rows.iter().map(|r| r.id.as_str()).collect();
+        let adrift = all().filter(|o| !listed.contains(o.chat.as_str())).take(OUTBOX_CHAT_MAX).cloned().collect();
+        (self.outgoing, self.adrift) = (outgoing, adrift);
     }
 
     /// An edit or a deletion reaches the quotes of the message.
@@ -77,6 +76,19 @@ impl Session {
     pub fn webex_listed(&self) -> Vec<&ChatRow> {
         let filter = self.webex_chats.filter;
         self.webex_chats.rows.iter().filter(|r| shows(filter, r)).collect()
+    }
+
+    /// The spaces, but for the open one, where something written wasn't sent, or isn't known to be: each
+    /// with how many. Opened, they say what and why.
+    pub fn webex_not_sent_in(&self) -> Vec<(&ChatRow, usize)> {
+        let c = &self.webex_chats;
+        let mut counts: HashMap<&str, usize> = HashMap::new();
+        for o in c.reading.outbox.iter().chain(c.writing.handed()).filter(|o| matches!(o.state, OutState::NotSent { .. })) {
+            let n = counts.entry(o.chat.as_str()).or_default();
+            *n = n.saturating_add(1);
+        }
+        let elsewhere = c.rows.iter().filter(|r| c.open.as_deref() != Some(r.id.as_str()));
+        elsewhere.filter_map(|r| counts.get(r.id.as_str()).map(|n| (r, *n))).collect()
     }
 
     /// Refused when `chat` isn't a space of the list.

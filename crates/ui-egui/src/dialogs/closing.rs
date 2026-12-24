@@ -49,6 +49,12 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                     where = voices.rooms
                 ));
             }
+            if voices.not_kept > 0 {
+                said.push(tf!(
+                    "Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.",
+                    n = voices.not_kept
+                ));
+            }
             for said in said {
                 ui.add(egui::Label::new(RichText::new(said).color(t.dim)).wrap());
             }

@@ -104,7 +104,7 @@ fn a_record_of_someone_elses_is_never_sent() {
         let taken = r["replyTo"] == 1;
         h.store.write_account_files(&account, &[(name.into(), r.to_string().into_bytes())]).unwrap();
         h = h.again();
-        assert_eq!(last(&h.told()).is_some(), taken, "{r}");
+        assert_eq!(!last(&h.told()).unwrap().is_empty(), taken, "{r}");
         if !taken {
             h.settle();
             assert_eq!(h.posts(), 0, "{r}");
@@ -133,7 +133,36 @@ fn a_file_read_back_waits_for_its_writer() {
     h.store.write_account_files(&account_name(&me()), &[("outbox/00000000000000000001.json".into(), r)]).unwrap();
     let h = h.again();
     let out = last(&h.told()).unwrap();
-    assert_eq!((&out[0].state, &out[0].parts[0].name), (&not_sent("", Unsent::FileGone, None).1, &"secret.txt".to_string()));
+    assert_eq!((&out[0].state, &out[0].parts[0].name), (&not_sent("", Unsent::Interrupted, None).1, &"secret.txt".to_string()));
+}
+
+/// What wasn't taken, sent again or let go by its writer, isn't told as not sent any more: it would be
+/// written twice for it.
+#[test]
+fn what_wasnt_taken_is_told_no_more_once_sent_again_or_let_go() {
+    let mut h = ready();
+    h.w.hear(Msg::Offline(true));
+    let missing = Some(Part::File { path: "/nowhere/plan.pdf".into() });
+    let with_file =
+        |local: &str, file: Option<Part>| Job::Send { chat: space_id("s0"), local: local.into(), text: text("Here"), reply_to: None, file };
+    for local in ["webex-1", "webex-2"] {
+        h.job(with_file(local, missing.clone()));
+    }
+    assert_eq!(stand(&h.told()), ["webex-1", "webex-2"].map(|l| not_sent(l, Unsent::FileGone, None)));
+    // The engine hands the same one over again; here the file is no longer in the way.
+    h.job(with_file("webex-1", None));
+    h.job(Job::Discard { local: "webex-2".into() });
+    assert_eq!(stand(&h.told()), [("webex-1".to_string(), OutState::Waiting)]);
+    h.w.hear(Msg::Offline(false));
+    h.settle();
+    assert_eq!((h.posts(), stand(&h.told())), (1, vec![]));
+}
+
+/// Though nothing waits, it is said as it starts: what is deleted with the copy is counted by it.
+#[test]
+fn a_start_says_what_waits_though_nothing_does() {
+    let h = ready().again();
+    assert_eq!(last(&h.told()), Some(vec![]));
 }
 
 /// Signing out takes what waits with the copy.

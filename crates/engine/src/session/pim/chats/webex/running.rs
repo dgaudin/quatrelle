@@ -8,6 +8,7 @@
 //! sent. A sign-in lost any other way (its token refused) keeps it: the worker goes on, says so, and the
 //! list stays there to be read.
 
+use quatrelle_model::pim::teams::one_line;
 use quatrelle_model::pim::webex::WebexChatSettings;
 use quatrelle_model::valid_oauth_client_id;
 
@@ -15,24 +16,25 @@ use super::*;
 
 const OFF: &str = "switch Webex messaging on in File › Options › Webex first";
 const NOT_ALLOWED: &str = "allow Webex messaging in File › Options › Webex first";
-
-/// Whether the chat may be switched on: it is all written, or this is a test of the part that is.
-fn written() -> bool {
-    webex::WRITTEN || cfg!(test)
-}
+const NOT_OFFERED: &str = "this version has no Webex messaging";
+/// The web app has no thread to ask Webex with, nor a browser of its own to sign in: settings brought there
+/// from a computer start nothing.
+const NOT_IN_A_BROWSER: &str = "Webex messaging isn't in the web app";
 
 impl Session {
     /// Why Webex's chat can't be used now, for a command to say.
     pub fn webex_unavailable(&self) -> Option<&'static str> {
         match &self.prefs.webex_chat {
-            c if !c.on => Some(if written() { OFF } else { webex::NOT_YET }),
+            _ if cfg!(target_arch = "wasm32") => Some(NOT_IN_A_BROWSER),
+            c if !c.on => Some(if webex::WRITTEN { OFF } else { NOT_OFFERED }),
             c if !(c.allowed && c.me.usable()) => Some(NOT_ALLOWED),
             _ => None,
         }
     }
 
-    /// Webex's chat at start: the worker goes on with the sign-in kept. Off, its module isn't shown.
-    pub(crate) fn webex_start(&mut self) {
+    /// Webex's chat at start, and once the settings kept are read (the session opened before they came): the
+    /// worker goes on with the sign-in kept. Off, its module isn't shown.
+    pub fn webex_start(&mut self) {
         self.webex_reconcile();
     }
 
@@ -49,7 +51,11 @@ impl Session {
                         self.webex_stop(before, false);
                     }
                     let run = self.fresh_id();
-                    (self.webex_chats.run, self.webex_chats.running) = (run, Some((client_id.clone(), me.clone())));
+                    let c = &mut self.webex_chats;
+                    (c.run, c.running) = (run, Some((client_id.clone(), me.clone())));
+                    if c.first_run == 0 {
+                        c.first_run = run;
+                    }
                     self.push_job(Job::WebexChat { job: webex::Job::Start { run, client_id, me } });
                     // One that takes over from a worker that ended knows nothing of the space open.
                     if self.webex_chats.open.is_some() {
@@ -65,8 +71,16 @@ impl Session {
     /// The worker ends, the copy kept for `me` deleted when `forget`; nothing of it stays in memory but
     /// which spaces the list shows.
     fn webex_stop(&mut self, me: WebexMe, forget: bool) {
+        self.prefs.webex_chat.waiting = if forget { 0 } else { self.webex_unsent() };
         self.webex_chats = WebexChats { filter: self.webex_chats.filter, background: self.webex_chats.background, ..WebexChats::default() };
         self.push_job(Job::WebexChat { job: webex::Job::Stop { me, forget } });
+    }
+
+    /// How many messages wait to be sent: as the worker says, or, until it does, as it was when it
+    /// stopped. What deleting the copy would lose.
+    pub fn webex_unsent(&self) -> u32 {
+        let c = &self.webex_chats;
+        if c.reading.told_outbox { c.unsent } else { c.unsent.max(self.prefs.webex_chat.waiting) }
     }
 
     /// The Webex module left for Mail while its chat can't be used.
@@ -79,8 +93,8 @@ impl Session {
     /// `webex.chat`: the chat switched on or off; off, its copy is deleted too when `delete_copy`. Its
     /// permissions stay given: switched on again, it goes on.
     pub(crate) fn webex_switch(&mut self, on: bool, delete_copy: bool) -> Result<(), CmdError> {
-        if on && !written() {
-            return Err(not_yet());
+        if on && !webex::WRITTEN {
+            return Err(CmdError::Disabled(NOT_OFFERED.into()));
         }
         self.prefs.webex_chat.on = on;
         if !on && delete_copy && self.prefs.webex_chat.me.usable() {
@@ -100,8 +114,15 @@ impl Session {
             None => address.is_some_and(|a| !a.eq_ignore_ascii_case(&before.address)),
         };
         if before.usable() && someone_else {
+            let lost = self.webex_unsent();
+            let (n, whose) = (lost.to_string(), one_line(&before.address));
             self.webex_stop(before, true);
             self.prefs.webex_chat.me = WebexMe::default();
+            if lost > 0 {
+                // Who would be picked in the browser couldn't be known: it is said as soon as it is.
+                let named = [("n", n.as_str()), ("address", whose.as_str())];
+                self.notice_with("Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted", &named, true);
+            }
         }
         self.prefs.webex_chat.allowed = me.is_some();
         if let Some(me) = me {

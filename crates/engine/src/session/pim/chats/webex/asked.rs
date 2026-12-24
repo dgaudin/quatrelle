@@ -291,7 +291,7 @@ impl<'a> Asking<'a> {
     /// The copy of the messages goes, with what waits to be sent.
     fn copy_deleted(&mut self) {
         self.does(Does::CopyDeleted);
-        let waiting = self.s.webex_chats.unsent;
+        let waiting = self.s.webex_unsent();
         if waiting > 0 {
             self.does(Does::Loses(waiting));
         }
@@ -301,7 +301,20 @@ impl<'a> Asking<'a> {
     fn going_out(&mut self, dropped: bool) {
         let Some(local) = self.needed("local") else { return };
         let Some(o) = self.s.webex_chats.going_out(local) else { return self.unknown(local) };
-        let row = self.room_of(&o.chat);
+        let first = self.s.webex_chats.first(local);
+        let row = match first {
+            // No space has it yet: for whom it is, which must be known.
+            Some(f) if f.name.is_empty() && f.address.is_empty() => {
+                self.unknown(local);
+                None
+            }
+            Some(f) => {
+                self.say(Said::Who { source: TalkSource::User, name: one_line(&f.name), id: short_line(&f.address, MAX_NAME) });
+                self.stamp.extend([f.name.clone(), f.address.clone()]);
+                None
+            }
+            None => self.room_of(&o.chat),
+        };
         let open = row.is_some_and(|r| self.s.webex_chats.open.as_deref() == Some(r.id.as_str()));
         self.stamp.push(format!("{:?} {:?}", o.what, o.state));
         let changed = o.what.message().map(|m| self.s.webex_chats.message(m).filter(|_| open));

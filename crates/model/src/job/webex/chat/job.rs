@@ -55,6 +55,16 @@ pub enum Job {
     File { chat: String, message: String, attachment: String, to: Option<String>, unscanned: bool },
 }
 
+/// Whom the first message `local` is for, while no space has it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct First {
+    pub local: String,
+    /// Their name, when the copy has it, and their address, when it is known.
+    pub name: String,
+    pub address: String,
+}
+
 /// What the Webex worker reports.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "webex", rename_all = "camelCase")]
@@ -83,8 +93,10 @@ pub enum Event {
     /// Messages of a space as they are now, each one said before: edited, or deleted (they then say
     /// when, and nothing else).
     Changed { chat: String, messages: Vec<ChatMessage> },
-    /// Everything going out, in every space, in order.
-    Outbox { outgoing: Vec<Outgoing> },
+    /// Everything going out, in every space, in order: once the copy is open, and after each change.
+    /// `firsts`: for whom the first message of a conversation not made yet is (its [`Outgoing::chat`] is
+    /// empty).
+    Outbox { outgoing: Vec<Outgoing>, firsts: Vec<First> },
     /// New messages from others, for the engine to announce.
     News { news: Vec<News> },
     /// What [`Job::People`] found; `failed`: the directory couldn't be asked.

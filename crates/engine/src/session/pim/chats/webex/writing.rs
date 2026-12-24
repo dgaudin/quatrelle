@@ -63,9 +63,20 @@ impl Writing {
         self.handed.iter().map(|h| &h.shown)
     }
 
-    /// `chat` is gone: nothing goes there any more.
+    /// `chat` is gone: the changes to its messages mean nothing any more. What was written there stays, for
+    /// its writer to be told and to copy ([`WebexChats::adrift`]).
     pub(super) fn forget(&mut self, chat: &str) {
-        self.handed.retain(|h| h.shown.chat != chat);
+        self.handed.retain(|h| h.shown.chat != chat || h.shown.what == OutKind::Send);
+    }
+
+    /// How many the worker hasn't said it has: they are in memory alone.
+    fn on_the_way(&self) -> usize {
+        self.handed.iter().filter(|h| !not_sent(&h.shown)).count()
+    }
+
+    /// How many messages it didn't take: they are in memory alone, and don't go by themselves.
+    fn not_taken(&self) -> usize {
+        self.handed.iter().filter(|h| not_sent(&h.shown) && h.shown.what == OutKind::Send).count()
     }
 
     fn edits_of(&self, message: &str) -> Option<&HashSet<String>> {
@@ -119,13 +130,16 @@ fn edit_not_made(o: &Outgoing, message: &str) -> bool {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum NotMade {
     Send,
+    /// A message that may have gone: its writer is to look before writing it again.
+    Doubt,
     Edit,
     Deletion,
 }
 
-fn not_made(what: &OutKind) -> Option<NotMade> {
-    match what {
-        OutKind::Send => Some(NotMade::Send),
+fn not_made(o: &Outgoing) -> Option<NotMade> {
+    match &o.what {
+        OutKind::Send if surely_not_sent(o) => Some(NotMade::Send),
+        OutKind::Send => Some(NotMade::Doubt),
         OutKind::Edit { .. } => Some(NotMade::Edit),
         OutKind::Delete { .. } => Some(NotMade::Deletion),
         OutKind::React { .. } | OutKind::Undelete { .. } => None,
@@ -232,8 +246,8 @@ impl Session {
         let row = c.writable(&chat)?;
         c.mentions_ok(row, &typed, &[])?;
         parts_ok(&parts)?;
-        if !parts.is_empty() && !(ATTACH || cfg!(test)) {
-            return Err(not_yet());
+        if !parts.is_empty() && !ATTACH {
+            return Err(CmdError::Disabled("files can't be sent to Webex by this version".into()));
         }
         let text = text_of(&typed)?;
         if text.body.blocks.is_empty() && parts.is_empty() {
@@ -362,7 +376,8 @@ impl Session {
         if !not_sent(o) {
             return Err(CmdError::Disabled("only a message that wasn't sent can be sent again".into()));
         }
-        if c.row(&o.chat).is_none_or(|r| r.left) {
+        // The first message of a conversation has no space yet: it makes it.
+        if c.first(local).is_none() && c.row(&o.chat).is_none_or(|r| r.left) {
             return Err(CmdError::Disabled(TEAMS_LEFT.into()));
         }
         let edited = if let OutKind::Edit { message, .. } = &o.what { Some(message.clone()) } else { None };
@@ -401,17 +416,29 @@ impl Session {
         if !not_sent(o) && !waiting {
             return Err(CmdError::Disabled(WEBEX_MAY_BE_THERE.into()));
         }
-        let (kept, uncounted) = (o.seq != 0, (waiting || surely_not_sent(o)).then(|| o.clone()));
+        let uncounted = (waiting || surely_not_sent(o)).then(|| o.clone());
         if let Some(o) = &uncounted {
             c.writing.uncount(o);
         }
         c.writing.handed.retain(|h| h.shown.local != local);
         c.reading.outbox.retain(|o| o.local != local);
         c.outgoing_changed();
-        if kept {
-            self.push_job(Job::WebexChat { job: webex::Job::Discard { local: local.to_string() } });
-        }
+        // One it didn't take too: it holds it to be told, and would say it again.
+        self.push_job(Job::WebexChat { job: webex::Job::Discard { local: local.to_string() } });
         Ok(())
+    }
+
+    /// How many of the messages, edits and deletions written here Quatrelle would lose by closing now: the
+    /// worker, busy, hasn't said it has them; and a conversation that is being begun.
+    pub fn webex_on_the_way(&self) -> usize {
+        let starting = matches!(self.webex_chats.starting, Some(WebexStarting::Waiting { .. }));
+        self.webex_chats.writing.on_the_way().saturating_add(usize::from(starting))
+    }
+
+    /// How many messages that weren't sent closing now would lose: the worker didn't take them, and they
+    /// are in memory alone.
+    pub fn webex_not_taken(&self) -> usize {
+        self.webex_chats.writing.not_taken()
     }
 
     /// The worker's word on everything going out, in every space (`said`, bounded): it takes the place of
@@ -419,14 +446,16 @@ impl Session {
     /// each space and kind.
     pub(super) fn webex_outbox_said(&mut self, mut said: Vec<Outgoing>) {
         let c = &mut self.webex_chats;
-        let mut new: Vec<(String, NotMade)> = Vec::new();
+        let mut new: Vec<(String, String, NotMade)> = Vec::new();
         for o in said.iter().filter(|o| not_sent(o)) {
             if surely_not_sent(o) {
                 c.writing.uncount(o);
             }
             // One first heard of so (the outbox of a start before) was said then.
-            let news = c.going_out(&o.local).filter(|before| !not_sent(before)).and_then(|_| not_made(&o.what)).map(|what| (o.chat.clone(), what));
-            new.extend(news.filter(|n| !new.contains(n)));
+            let news = c.going_out(&o.local).filter(|before| !not_sent(before)).and_then(|_| not_made(o));
+            let of = c.first(&o.local).map(|f| if f.name.is_empty() { f.address.clone() } else { f.name.clone() });
+            let named = of.or_else(|| c.row(&o.chat).map(|r| one_line(&r.name))).filter(|n| !n.is_empty()).unwrap_or_else(|| "Webex".into());
+            new.extend(news.map(|what| (o.chat.clone(), named, what)).filter(|n| !new.contains(n)));
         }
         c.writing.handed.retain_mut(|h| {
             let Some(i) = said.iter().position(|o| o.local == h.shown.local) else { return true };
@@ -438,14 +467,14 @@ impl Session {
         });
         c.reading.outbox = said;
         c.outgoing_changed();
-        for (chat, what) in new {
+        for (chat, name, what) in new {
             if self.webex_on_screen(&chat) {
                 continue;
             }
-            let name = self.webex_chats.row(&chat).map(|r| one_line(&r.name)).filter(|n| !n.is_empty()).unwrap_or_else(|| "Webex".into());
             let named = [("chat", name.as_str())];
             match what {
                 NotMade::Send => self.notice_with("A message to {chat} wasn't sent", &named, true),
+                NotMade::Doubt => self.notice_with("A message to {chat} isn't confirmed: it may be in Webex", &named, true),
                 NotMade::Edit => self.notice_with("Your edit in {chat} wasn't made", &named, true),
                 NotMade::Deletion => self.notice_with("Your deletion in {chat} wasn't made", &named, true),
             }

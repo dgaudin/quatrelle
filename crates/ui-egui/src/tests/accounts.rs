@@ -549,7 +549,7 @@ fn no_secrets_box_keeps_what_was_typed_in_its_history() {
         assert!(boxes > 0 && !holds, "{name}: {boxes} boxes, one keeps the secret in its history: {holds}");
     }
     a.ui.dialog = None;
-    for (section, field) in [("assistant", egui::Id::unique(("options-llm", "key"))), ("calendar", egui::Id::unique(("options-webex", "secret")))] {
+    for (section, field) in [("assistant", egui::Id::unique(("options-llm", "key"))), ("webex", egui::Id::unique(("options-webex", "secret")))] {
         let ctx = egui::Context::default();
         ctx.data_mut(|d| d.insert_temp(field, TYPED.to_string()));
         super::open_at(&mut a, crate::backstage::Page::Options, section);

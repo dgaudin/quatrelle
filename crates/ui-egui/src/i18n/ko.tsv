@@ -1539,7 +1539,7 @@ month	May	5월
 	Add a room	룸 추가
 	Remove this Webex room	이 Webex 룸 제거
 	Webex	Webex
-	Schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.	일정 창에서 Webex 회의를 예약합니다. developer.webex.com에서 통합을 등록한 다음 여기에서 그것으로 로그인하세요.
+	Read and write your Webex messages, and schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.	Webex 메시지를 읽고 쓰며, 일정 창에서 Webex 회의를 예약합니다. developer.webex.com에서 통합을 등록한 다음 여기에서 그것으로 로그인하세요.
 	Site	사이트
 	Client ID	클라이언트 ID
 	Client secret	클라이언트 비밀
@@ -1560,7 +1560,7 @@ month	May	5월
 	This appointment already has its Webex meeting	이 약속에는 이미 Webex 회의가 있습니다
 	At most {n} Webex rooms	Webex 룸은 최대 {n}개입니다
 	New Webex room	새 Webex 룸
-	Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Calendar.	링크는 Webex 프로필의 개인 회의실에 있습니다. 다른 줄은 파일 › 옵션 › 일정에서 추가합니다.
+	Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Webex.	링크는 Webex 프로필의 개인 회의실에 있습니다. 다른 줄은 파일 › 옵션 › Webex에서 추가합니다.
 	Room name	룸 이름
 	Another room has this link	다른 룸에 이미 이 링크가 있습니다
 	Puts your Webex room in the meeting	Webex 룸을 회의에 넣습니다
@@ -1583,6 +1583,15 @@ month	May	5월
 	Webex can't be reached: next try at {time}	Webex에 연결할 수 없습니다: 다음 시도 {time}
 	Webex can't be reached	Webex에 연결할 수 없습니다
 	Webex can't be reached: a conversation is created online	Webex에 연결할 수 없습니다. 대화는 온라인에서 만들어집니다
+	{chat}: messages not sent: {n}	{chat}: 보내지 않은 메시지: {n}
+	First message to {name}	{name}에게 보내는 첫 메시지
+	In a conversation that is no longer listed	더 이상 목록에 없는 대화
+	It couldn't be kept on this computer	이 컴퓨터에 보관하지 못했습니다
+	Quatrelle closed before it went	보내기 전에 Quatrelle가 닫혔습니다
+	Webex asks to wait: try again in a moment	Webex에서 기다리라고 합니다: 잠시 후 다시 시도하세요
+	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	보내지 않은 Webex 메시지(메모리에만 있음): {n}. Quatrelle를 닫으면 사라집니다. 취소하고 해당 대화에서 복사하거나 그래도 닫으세요.
+	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	다른 사람이 Webex에 로그인했습니다: {address} 님이 아직 보내지 않은 메시지 {n}개가 삭제되었습니다
+	A message to {chat} isn't confirmed: it may be in Webex	{chat}에 보낸 메시지가 확인되지 않았습니다: Webex에 있을 수 있습니다
 	Webex: sign in again to go on	Webex: 계속하려면 다시 로그인하세요
 	Allow messaging again: Webex refuses to list your spaces	메시지를 다시 허용하세요: Webex가 스페이스 목록을 거부합니다
 	Title unavailable	제목을 가져올 수 없음

@@ -24,13 +24,13 @@ use quatrelle_model::pim::webex::assumed::{CONTENTS, FILE_FIELD, FILE_INFECTED, 
 use quatrelle_model::pim::webex::{WEBEX_FILE_MAX, webex_id_ok};
 use serde_json::Value;
 
-use super::super::outbox::{OutFile, OutRecord};
+use super::super::outbox::{OutFile, OutRecord, changed_at};
 use super::super::worker::Clock;
 use super::{Api, ApiError};
 use crate::NetError;
 use crate::http::{self, Request, Response, Url, multipart};
 use crate::nextcloud::temp_beside;
-use crate::teams::files::{Out, Partial, create, mark_from_internet, modified_of, saved_name, transfer};
+use crate::teams::files::{Out, Partial, create, mark_from_internet, saved_name, transfer};
 use crate::webex::access::{Shared, SharedAccess, locked};
 use crate::webex::{CallError, Client, signed};
 
@@ -389,7 +389,7 @@ fn opened(file: &OutFile) -> Result<File, ApiError> {
 }
 
 fn as_added(from: &File, file: &OutFile) -> bool {
-    from.metadata().is_ok_and(|m| m.is_file() && m.len() == file.size && modified_of(&m) == file.modified)
+    from.metadata().is_ok_and(|m| m.is_file() && m.len() == file.size && changed_at(&m) == file.modified)
 }
 
 /// A file's bytes, which end with an error when it isn't as it was when it was added: what comes after

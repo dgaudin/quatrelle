@@ -93,14 +93,11 @@ impl Pool {
             files_dir: None,
         };
         let lock = self.webex_chat.lock(&me);
-        let (handle, work) = chat::start(deps, run, me, lock);
+        let (handle, work) = chat::start(deps, run, me, lock, self.offline);
         if let Err(e) = self.own_thread("webex-chat", work) {
             log::warn!("webex: the worker didn't start: {e}");
             let status = Status::Failed { why: "Conversations couldn't start; try again".into() };
             return self.webex_chat_says(Said::Status { status, again: None });
-        }
-        if self.offline {
-            handle.work_offline(true);
         }
         self.webex_chat.handle = Some(handle);
     }

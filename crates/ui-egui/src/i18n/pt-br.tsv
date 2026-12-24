@@ -1539,7 +1539,7 @@ month	May	maio
 	Add a room	Adicionar uma sala
 	Remove this Webex room	Remover esta sala do Webex
 	Webex	Webex
-	Schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.	Agende reuniões do Webex na janela de um compromisso. Registre uma integração em developer.webex.com e entre aqui com ela.
+	Read and write your Webex messages, and schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.	Leia e escreva suas mensagens do Webex e agende reuniões do Webex na janela de um compromisso. Registre uma integração em developer.webex.com e entre aqui com ela.
 	Site	Site
 	Client ID	ID do cliente
 	Client secret	Segredo do cliente
@@ -1560,7 +1560,7 @@ month	May	maio
 	This appointment already has its Webex meeting	Este compromisso já tem sua reunião do Webex
 	At most {n} Webex rooms	No máximo {n} salas do Webex
 	New Webex room	Nova sala do Webex
-	Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Calendar.	O link está no seu perfil do Webex, em Sala pessoal. As outras linhas são adicionadas em Arquivo › Opções › Calendário.
+	Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Webex.	O link está no seu perfil do Webex, em Sala pessoal. As outras linhas são adicionadas em Arquivo › Opções › Webex.
 	Room name	Nome da sala
 	Another room has this link	Outra sala já tem este link
 	Puts your Webex room in the meeting	Insere sua sala do Webex na reunião
@@ -1583,6 +1583,15 @@ month	May	maio
 	Webex can't be reached: next try at {time}	Não foi possível acessar o Webex: próxima tentativa às {time}
 	Webex can't be reached	Não foi possível acessar o Webex
 	Webex can't be reached: a conversation is created online	Não é possível acessar o Webex: uma conversa é criada on-line
+	{chat}: messages not sent: {n}	{chat}: mensagens não enviadas: {n}
+	First message to {name}	Primeira mensagem para {name}
+	In a conversation that is no longer listed	Em uma conversa que não está mais na lista
+	It couldn't be kept on this computer	Não foi possível guardá-la neste computador
+	Quatrelle closed before it went	O Quatrelle foi fechado antes do envio
+	Webex asks to wait: try again in a moment	O Webex pede para aguardar: tente novamente em instantes
+	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	Mensagens do Webex não enviadas, apenas na memória: {n}. Fechar o Quatrelle as perde: cancele e copie-as pela conversa delas, ou feche mesmo assim.
+	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	Outra pessoa entrou no Webex: {n} mensagens que {address} ainda não tinha enviado foram excluídas
+	A message to {chat} isn't confirmed: it may be in Webex	Uma mensagem para {chat} não foi confirmada: pode estar no Webex
 	Webex: sign in again to go on	Webex: entre de novo para continuar
 	Allow messaging again: Webex refuses to list your spaces	Permita as mensagens de novo: o Webex se recusa a listar seus espaços
 	Title unavailable	Título indisponível

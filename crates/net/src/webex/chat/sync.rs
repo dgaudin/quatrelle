@@ -39,7 +39,7 @@ mod taking;
 mod telling;
 mod vanished;
 
-pub(super) use opened::{older, open_turn, opened};
+pub(super) use opened::{known_soon, older, open_turn, opened};
 pub(super) use telling::named;
 
 /// `m` with the names people have, `members` being its space's: what is shown of it.

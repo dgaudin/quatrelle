@@ -122,10 +122,13 @@ impl Session {
             DirectTo::Person(id) => (Some(id.as_str()), c.starts.known(id).map(|p| p.address.as_str())),
             DirectTo::Address(a) => (c.starts.at(a).map(|p| p.id.as_str()), Some(a.as_str())),
         };
-        let theirs = |r: &&ChatRow| {
-            let linked = || r.link.as_deref().and_then(app_address);
-            let by_id = r.person.is_some() && r.person.as_deref() == id;
-            by_id || address.is_some_and(|a| !a.is_empty() && linked().is_some_and(|l| l.eq_ignore_ascii_case(a)))
+        let theirs = |r: &&ChatRow| match (r.person.as_deref(), id) {
+            // Known both, they alone say who it is: an address may have been someone else's before.
+            (Some(person), Some(id)) => person == id,
+            _ => {
+                let linked = || r.link.as_deref().and_then(app_address);
+                address.is_some_and(|a| !a.is_empty() && linked().is_some_and(|l| l.eq_ignore_ascii_case(a)))
+            }
         };
         c.rows.iter().filter(|r| r.kind == ChatKind::OneOnOne && !r.left && !r.unreadable).find(theirs)
     }

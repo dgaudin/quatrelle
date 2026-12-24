@@ -17,7 +17,7 @@ mod direct;
 mod kept;
 mod lost;
 
-fn text(words: &str) -> NewText {
+pub(super) fn text(words: &str) -> NewText {
     NewText {
         body: ChatText { blocks: vec![Block { runs: vec![Run { text: words.into(), ..Run::default() }], ..Block::default() }] },
         mentions: Vec::new(),
@@ -66,7 +66,7 @@ impl Harness {
 
 /// Everything going out, as it was last told; none: nothing was.
 fn last(told: &[Event]) -> Option<Vec<Outgoing>> {
-    told.iter().rev().find_map(|e| if let Event::Outbox { outgoing } = e { Some(outgoing.clone()) } else { None })
+    told.iter().rev().find_map(|e| if let Event::Outbox { outgoing, .. } = e { Some(outgoing.clone()) } else { None })
 }
 
 /// Where each stands, as it was last told.
@@ -94,7 +94,7 @@ fn a_message_goes_once_and_is_shown() {
     assert_eq!(stand(&h.told()), [("webex-1".to_string(), OutState::Waiting)], "told as soon as it is taken");
     h.settle();
     let told = h.told();
-    let states: Vec<usize> = told.iter().filter_map(|e| if let Event::Outbox { outgoing } = e { Some(outgoing.len()) } else { None }).collect();
+    let states: Vec<usize> = told.iter().filter_map(|e| if let Event::Outbox { outgoing, .. } = e { Some(outgoing.len()) } else { None }).collect();
     assert_eq!((states, stand(&told), shown(&told)), (vec![1, 0], vec![], vec!["Thirty-five percent".to_string()]));
     assert_eq!((h.posted("s1"), h.posts()), (vec!["Thirty-five percent".to_string()], 1));
     // It is read so far, and never announced.
@@ -170,7 +170,8 @@ fn webex_asking_to_wait_puts_it_off() {
 #[test]
 fn a_message_waits_for_webex_to_be_there() {
     let mut h = ready();
-    drop(std::mem::replace(&mut h.server, serving(empty())));
+    // A port nothing answers at: that of a server gone may be another test's by now.
+    h.w.api = Api::new("http://127.0.0.1:1/v1", h.w.api.access.clone(), &me().id);
     h.send("s0", "webex-1", "ok");
     h.during(3_600);
     let told = h.told();

@@ -1539,7 +1539,7 @@ month	May	Май
 	Add a room	Добавить комнату
 	Remove this Webex room	Убрать эту комнату Webex
 	Webex	Webex
-	Schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.	Планируйте встречи Webex из окна события. Зарегистрируйте интеграцию на developer.webex.com и войдите здесь с её помощью.
+	Read and write your Webex messages, and schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.	Читайте и пишите сообщения Webex и планируйте встречи Webex из окна события. Зарегистрируйте интеграцию на developer.webex.com и войдите здесь с её помощью.
 	Site	Сайт
 	Client ID	ID клиента
 	Client secret	Секрет клиента
@@ -1560,7 +1560,7 @@ month	May	Май
 	This appointment already has its Webex meeting	У этой встречи уже есть собрание Webex
 	At most {n} Webex rooms	Не более {n} комнат Webex
 	New Webex room	Новая комната Webex
-	Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Calendar.	Ссылка есть в вашем профиле Webex, в разделе «Персональная комната». Остальные строки добавляются в Файл › Параметры › Календарь.
+	Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Webex.	Ссылка есть в вашем профиле Webex, в разделе «Персональная комната». Остальные строки добавляются в Файл › Параметры › Webex.
 	Room name	Название комнаты
 	Another room has this link	Эта ссылка уже есть у другой комнаты
 	Puts your Webex room in the meeting	Вставляет вашу комнату Webex в собрание
@@ -1583,6 +1583,15 @@ month	May	Май
 	Webex can't be reached: next try at {time}	Webex недоступен: следующая попытка в {time}
 	Webex can't be reached	Webex недоступен
 	Webex can't be reached: a conversation is created online	Webex недоступен: беседа создаётся в сети
+	{chat}: messages not sent: {n}	{chat}: неотправленные сообщения: {n}
+	First message to {name}	Первое сообщение: {name}
+	In a conversation that is no longer listed	В беседе, которой больше нет в списке
+	It couldn't be kept on this computer	Его не удалось сохранить на этом компьютере
+	Quatrelle closed before it went	Quatrelle закрылся до отправки
+	Webex asks to wait: try again in a moment	Webex просит подождать: повторите попытку чуть позже
+	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	Неотправленные сообщения Webex, только в памяти: {n}. При закрытии Quatrelle они будут потеряны: отмените и скопируйте их из их беседы или всё равно закройте.
+	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	В Webex вошёл другой человек: удалены сообщения, которые {address} ещё не отправил: {n}
+	A message to {chat} isn't confirmed: it may be in Webex	Сообщение не подтверждено, возможно, оно уже в Webex: {chat}
 	Webex: sign in again to go on	Webex: войдите снова, чтобы продолжить
 	Allow messaging again: Webex refuses to list your spaces	Разрешите сообщения ещё раз: Webex отказывается показать ваши пространства
 	Title unavailable	Название недоступно

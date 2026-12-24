@@ -265,10 +265,10 @@ impl Session {
 
     /// How many messages are still on their way and not in the Outbox yet: those being written
     /// that are being sent, and those closed as they went (but an account removed since, whose
-    /// word won't come).
+    /// word won't come). And what was written in Webex that its worker, busy, doesn't keep yet.
     pub fn still_sending(&self) -> usize {
         let open = self.all_composes().filter(|c| c.sending).count();
-        open + self.sent_away.iter().filter(|c| self.account(&c.account).is_some()).count()
+        open + self.sent_away.iter().filter(|c| self.account(&c.account).is_some()).count() + self.webex_on_the_way()
     }
 
     pub fn new_compose(&mut self, account: Option<&str>) -> Result<&mut Compose, CmdError> {

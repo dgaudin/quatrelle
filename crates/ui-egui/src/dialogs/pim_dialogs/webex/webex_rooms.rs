@@ -87,7 +87,7 @@ fn asking(ui: &mut Ui, t: &Tokens, window: u64, rooms: &[WebexRoom]) -> Option<W
     ui.set_width(400.0);
     ui.label(RichText::new(tl!("New Webex room")).font(theme::bold(13.0)).color(t.text));
     ui.label(
-        RichText::new(tl!("Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Calendar."))
+        RichText::new(tl!("Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Webex."))
             .color(t.dim)
             .small(),
     );

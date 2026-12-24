@@ -144,7 +144,29 @@ fn why(service: Service, reason: Unsent) -> &'static str {
         },
         Unsent::NotShared => tl!("OneDrive didn't share the file with everyone in this conversation"),
         Unsent::ThreadGone => tl!("This thread is no longer there"),
+        Unsent::NotKept => tl!("It couldn't be kept on this computer"),
+        Unsent::Interrupted => tl!("Quatrelle closed before it went"),
     }
+}
+
+/// Where something going out stands, in one sentence, for where it is drawn apart from its conversation;
+/// and whether it wasn't made, or may not have been.
+pub(crate) fn where_it_stands(service: Service, o: &Outgoing) -> (String, bool) {
+    let going = match o.what {
+        OutKind::Edit { .. } => tl!("Editing…"),
+        OutKind::Delete { .. } => tl!("Deleting…"),
+        OutKind::Send | OutKind::React { .. } | OutKind::Undelete { .. } => tl!("Sending…"),
+    };
+    let OutState::NotSent { reason, code } = &o.state else { return (going.to_string(), false) };
+    let why = match o.what {
+        OutKind::Send => why(service, *reason),
+        _ => change_why(service, *reason),
+    };
+    let why = match code.as_deref().map(one_line).filter(|c| !c.is_empty()) {
+        Some(code) => format!("{why} ({code})"),
+        None => why.to_string(),
+    };
+    (why, true)
 }
 
 /// Why an edit or a deletion wasn't made: as a message's, but of a change.
@@ -240,7 +262,11 @@ fn not_made(
             ui.label(RichText::new(headline).size(11.5).strong().color(t.danger));
         }
     });
-    let attach_again = o.seq == 0 && !o.parts.is_empty();
+    let attach_again = match view.service {
+        Service::Teams | Service::Talk => o.seq == 0 && !o.parts.is_empty(),
+        // The engine keeps it with its files.
+        Service::Webex => false,
+    };
     if attach_again {
         ui.label(RichText::new(tl!("Attach the files again to send it")).size(11.5).color(t.dim));
     }

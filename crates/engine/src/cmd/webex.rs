@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Commands: Webex: its sign-in, the scheduled meetings (File › Options › Calendar and the
+//! Commands: Webex: its sign-in, the scheduled meetings (File › Options › Webex and the
 //! appointment window), and its spaces ([`reading`], [`writing`]). The engine only asks: the worker's
 //! threads call Webex. A meeting's answer waits in [`Session::webex_take_answer`] for the window that
 //! asked; what is said of the spaces is applied by [`Session::webex_apply`].
@@ -24,14 +24,14 @@ const MODULE: &str = "Webex";
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = vec![
-        CommandSpec::new("webex.settings", "Webex settings", "File › Options › Calendar", settings)
+        CommandSpec::new("webex.settings", "Webex settings", OPTIONS, settings)
             .params(r#"{"site"?: string (the Webex site, `acme.webex.com` or its address; "" for none), "clientId"?: string (the integration's client ID; "" for none), "secret"?: string (the integration's client secret, kept in the keychain; "" forgets it)}"#)
             // The integration Webex signs in to.
             .asks_when(|_, v| v.get("clientId").is_some() || v.get("secret").is_some()),
-        CommandSpec::new("webex.signIn", "Sign in to Webex", "File › Options › Calendar", sign_in)
+        CommandSpec::new("webex.signIn", "Sign in to Webex", OPTIONS, sign_in)
             .params("(opens the browser to sign in; with webex.chat on, for its permissions too)")
             .asks(),
-        CommandSpec::new("webex.signOut", "Sign out of Webex", "File › Options › Calendar", |s, _| {
+        CommandSpec::new("webex.signOut", "Sign out of Webex", OPTIONS, |s, _| {
             s.prefs.webex_signed_in = false;
             s.prefs.webex_user.clear();
             s.webex.signing_in = false;
@@ -97,7 +97,7 @@ fn flag(v: &Value, k: &str) -> Result<bool, CmdError> {
     switch(v, k)?.ok_or_else(|| CmdError::Params(format!("`{k}` (true or false) is required")))
 }
 
-const SETUP: &str = "sign in to Webex in File › Options › Calendar first";
+const SETUP: &str = "sign in to Webex in File › Options › Webex first";
 
 fn settings(s: &mut Session, v: &Value) -> CmdResult {
     // Read everything before changing anything: a refused one changes nothing.
@@ -130,7 +130,7 @@ fn settings(s: &mut Session, v: &Value) -> CmdResult {
 
 fn sign_in(s: &mut Session, _: &Value) -> CmdResult {
     if s.prefs.webex_client_id.is_empty() {
-        return Err(CmdError::Disabled("set the Webex client ID in File › Options › Calendar first".into()));
+        return Err(CmdError::Disabled("set the Webex client ID in File › Options › Webex first".into()));
     }
     if s.webex.signing_in {
         return Err(CmdError::Disabled("already signing in to Webex".into()));

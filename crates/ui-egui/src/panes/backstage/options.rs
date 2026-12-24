@@ -30,7 +30,7 @@ pub(crate) use teams::{forget_sign_out, sign_out_asked};
 pub(crate) use webex::{asked as webex_asked, forget as forget_webex};
 
 /// The sections of Options, in the order of the column. Teams signs in with a browser on this
-/// computer, so it has no section in the web app.
+/// computer, so it has no section in the web app, where Webex's has its rooms alone.
 pub(super) fn sections() -> Vec<Section> {
     let mut out = vec![
         Section { id: "general", title: tl!("General"), icon: None },
@@ -42,6 +42,7 @@ pub(super) fn sections() -> Vec<Section> {
         out.push(Section { id: "teams", title: tl!("Teams"), icon: None });
     }
     out.extend([
+        Section { id: "webex", title: tl!("Webex"), icon: None },
         Section { id: "assistant", title: tl!("Assistant"), icon: None },
         Section { id: "junk", title: tl!("Junk Email"), icon: None },
         Section { id: "security", title: tl!("Security and privacy"), icon: None },
@@ -60,6 +61,7 @@ pub(super) fn options(s: &Session, st: &UiState, ui: &mut Ui, at: &str, acts: &m
         "calendar" => calendar::calendar(s, st, ui, acts),
         "notifications" => notifications::notifications(s, st, ui, acts),
         "teams" => teams::teams(s, st, ui, acts),
+        "webex" => webex::webex(s, st, ui, acts),
         "assistant" => assistant::assistant(s, &st.tokens, ui, acts),
         "junk" => junk::junk(s, st, ui, acts),
         "security" => safety::safety(s, st, ui, acts),

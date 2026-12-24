@@ -1537,7 +1537,7 @@ month	May	5月
 	Add a room	ルームを追加
 	Remove this Webex room	この Webex ルームを削除
 	Webex	Webex
-	Schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.	予定のウィンドウから Webex ミーティングを設定します。developer.webex.com で統合を登録し、ここでそれを使ってサインインしてください。
+	Read and write your Webex messages, and schedule Webex meetings from an appointment's window. Register an integration at developer.webex.com, then sign in with it here.	Webex のメッセージを読み書きし、予定のウィンドウから Webex ミーティングを設定します。developer.webex.com で統合を登録し、ここでそれを使ってサインインしてください。
 	Site	サイト
 	Client ID	クライアント ID
 	Client secret	クライアントシークレット
@@ -1558,7 +1558,7 @@ month	May	5月
 	This appointment already has its Webex meeting	この予定には既に Webex 会議があります
 	At most {n} Webex rooms	Webex ルームは最大 {n} 個です
 	New Webex room	新しい Webex ルーム
-	Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Calendar.	リンクは Webex のプロフィールの [パーソナル会議室] にあります。その他の行は [ファイル] › [オプション] › [予定表] で追加します。
+	Its link is on your Webex profile, under Personal Room. Its other lines are added in File › Options › Webex.	リンクは Webex のプロフィールの [パーソナル会議室] にあります。その他の行は [ファイル] › [オプション] › [Webex] で追加します。
 	Room name	ルーム名
 	Another room has this link	このリンクは別のルームで使われています
 	Puts your Webex room in the meeting	Webex ルームを会議に挿入します
@@ -1581,6 +1581,15 @@ month	May	5月
 	Webex can't be reached: next try at {time}	Webex に接続できません: 次の試行は {time}
 	Webex can't be reached	Webex に接続できません
 	Webex can't be reached: a conversation is created online	Webex に接続できません。会話の作成にはオンライン接続が必要です
+	{chat}: messages not sent: {n}	{chat}: 未送信のメッセージ: {n}
+	First message to {name}	{name} への最初のメッセージ
+	In a conversation that is no longer listed	一覧にもうない会話
+	It couldn't be kept on this computer	このコンピューターに保存できませんでした
+	Quatrelle closed before it went	送信する前に Quatrelle が終了しました
+	Webex asks to wait: try again in a moment	Webex から待つように求められています: しばらくしてからもう一度お試しください
+	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	未送信の Webex メッセージ (メモリ内のみ): {n}。Quatrelle を閉じると失われます。キャンセルして会話からコピーするか、そのまま閉じてください。
+	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	別のユーザーが Webex にサインインしました: {address} がまだ送信していなかった {n} 件のメッセージは削除されました
+	A message to {chat} isn't confirmed: it may be in Webex	{chat} へのメッセージは未確認です: Webex に届いている可能性があります
 	Webex: sign in again to go on	Webex: 続けるにはサインインし直してください
 	Allow messaging again: Webex refuses to list your spaces	メッセージをもう一度許可してください: Webex がスペースの一覧を拒否しています
 	Title unavailable	タイトルを取得できません

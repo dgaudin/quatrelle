@@ -42,11 +42,15 @@ fn clean(text: &str) -> String {
 }
 
 /// Whose a mention is (of the message's `mentions`), and the name it shows: the member's own name
-/// when it names a member, else the text the message gave; whether it names the user.
+/// when it names a member, else the text the message gave, but for one of everyone, which says so whatever
+/// its writer called it; whether it names the user.
 fn mention_of(run: &Run, mentions: &[Mention], cx: &Context) -> (String, bool) {
     let mention = run.mention.and_then(|id| mentions.iter().find(|x| x.id == id));
     let user = mention.and_then(|x| x.user_id.as_deref());
     let mine = user.is_some_and(|u| (!cx.me.is_empty() && u.eq_ignore_ascii_case(cx.me)) || cx.everyone == Some(u));
+    if user.is_some() && cx.everyone == user {
+        return (tl!("Everyone").to_string(), mine);
+    }
     let member = user.and_then(|u| cx.members.get(u)).map(|x| one_line(&x.name)).filter(|n| !n.is_empty());
     (member.unwrap_or_else(|| one_line(&run.text)), mine)
 }

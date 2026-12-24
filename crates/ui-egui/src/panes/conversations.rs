@@ -58,6 +58,7 @@ pub(crate) use threads::{
 pub(crate) use view::ThreadView;
 pub(crate) use view::{ChatView, Service};
 
+pub(crate) use chat::where_it_stands;
 pub(crate) use chat::{Pane, Reader, chat, more_button, poll_voters, show as show_chat, tag as chat_tag};
 pub(crate) use chat::{shared_cards, shared_name, shared_note, shared_thumbnail, shared_ways, shared_words};
 #[cfg(test)]
@@ -156,6 +157,8 @@ pub struct ConversationsUi {
     pub(crate) new_webex_aside: Option<NewWebex>,
     /// The conversation of Webex's just made, shown once the list has it.
     pub(crate) webex_made: Option<String>,
+    /// Whose Webex the drafts are of (the id of who was signed in last).
+    pub(crate) webex_of: String,
     /// The question a conversation's menu asks before it acts (`menus/asks.rs`), and the text
     /// that menu copied, put on the clipboard at the next frame.
     pub(crate) asking: Option<menus::Ask>,

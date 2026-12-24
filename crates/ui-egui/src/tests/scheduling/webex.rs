@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! UI tests: File › Options › Calendar › Webex, and the appointment window's Webex Meeting.
+//! UI tests: File › Options › Webex, and the appointment window's Webex Meeting.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -19,7 +19,7 @@ fn options_page(name: &str) -> (MailApp, std::path::PathBuf, egui::Context, egui
     let (mut a, dir) = app(name);
     let ctx = egui::Context::default();
     let size = egui::vec2(1280.0, 5000.0);
-    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "calendar");
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "webex");
     frame_sized(&ctx, &mut a, vec![], size);
     (a, dir, ctx, size)
 }
@@ -96,12 +96,22 @@ fn the_redirect_uri_is_shown_to_copy() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Task 8's way in: the action opens File › Options.
+/// The way in from an appointment's window, and from the bar: the section of Options with Webex in it, whole.
 #[test]
-fn webex_options_opens_the_card() {
+fn webex_options_opens_its_section() {
     let (mut a, dir) = app("webex-options");
+    let ctx = egui::Context::default();
     a.act(crate::Action::WebexOptions);
     assert!(a.ui.backstage.as_ref().is_some_and(|b| b.page == crate::backstage::Page::Options));
+    let size = egui::vec2(1280.0, 900.0);
+    for _ in 0..3 {
+        frame_sized(&ctx, &mut a, vec![], size);
+    }
+    let shapes = frame_shapes(&ctx, &mut a, vec![], size);
+    for text in ["Site", "Client ID", "Use Webex messaging", "Webex rooms"] {
+        assert!(text_at(&shapes, text).is_some(), "{text}");
+    }
+    assert!(text_at(&shapes, "Show week numbers").is_none(), "the calendar's are elsewhere");
     let _ = std::fs::remove_dir_all(dir);
 }
 

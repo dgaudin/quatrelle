@@ -11,7 +11,7 @@
 use std::collections::VecDeque;
 
 use quatrelle_model::pim::teams::{ChatKind, NotCreated};
-use quatrelle_model::pim::webex::MAX_SPACE_MEMBERS;
+use quatrelle_model::pim::webex::{First, MAX_SPACE_MEMBERS};
 
 use super::checking::{Look, MARGIN, afresh, judged};
 use super::*;
@@ -69,9 +69,24 @@ fn is(to: &DirectTo, id: &str, address: &str) -> bool {
     }
 }
 
-/// It went: `m` is its message, in the conversation it made or that there was.
+/// Whom the first message `local` is for, as the copy names them: `to` says one of the two.
+pub(super) fn first(w: &Worker, local: &str, to: &DirectTo) -> First {
+    let known = match to {
+        DirectTo::Person(id) => w.people.name(id),
+        DirectTo::Address(_) => None,
+    };
+    let address = match to {
+        DirectTo::Person(_) => known.map(|n| n.address.clone()).unwrap_or_default(),
+        DirectTo::Address(address) => address.clone(),
+    };
+    First { local: local.to_string(), name: known.map(|n| n.name.clone()).unwrap_or_default(), address }
+}
+
+/// It went: `m` is its message, in the conversation it made or that there was. One no list had yet is
+/// asked for first: its row, and its message, are there as soon as its window is told.
 pub(super) fn went(w: &mut Worker, r: &OutRecord, m: ChatMessage) {
     let chat = m.chat.clone();
+    sync::known_soon(w, &chat);
     sent(w, r, m);
     answer(w, &r.local, Ok(chat));
 }

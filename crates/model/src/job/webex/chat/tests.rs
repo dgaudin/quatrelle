@@ -125,7 +125,10 @@ fn every_event_is_read_back_as_it_was_written() {
         Event::Gone { chat: chat() },
         Event::Messages { chat: chat(), messages: vec![message.clone()], fresh: true, older: true },
         Event::Changed { chat: chat(), messages: vec![message] },
-        Event::Outbox { outgoing: vec![out] },
+        Event::Outbox {
+            outgoing: vec![out],
+            firsts: vec![super::First { local: "webex-1".into(), name: "Bruno".into(), address: "bruno@studio.example".into() }],
+        },
         Event::News { news: vec![news] },
         Event::People { ask: 7, people: vec![person], failed: false },
         Event::Started { local: "webex-1".into(), result: Ok(chat()) },
@@ -154,7 +157,7 @@ fn every_event_is_read_back_as_it_was_written() {
 fn the_settings_begin_off() {
     let first = WebexChatSettings::default();
     assert!(!first.on && !first.allowed && !first.me.usable() && first.is_default());
-    round(WebexChatSettings { on: true, allowed: true, noted: true, me: me() });
+    round(WebexChatSettings { on: true, allowed: true, noted: true, waiting: 2, me: me() });
     assert_eq!(serde_json::from_str::<WebexChatSettings>(r#"{"on":true,"later":5}"#).unwrap(), WebexChatSettings { on: true, ..first });
     round(Space { id: "Uk9PTQ".into(), kind: ChatKind::Group, title: Some("Roof".into()), announcements: true, activity: 5, ..Space::default() });
 }

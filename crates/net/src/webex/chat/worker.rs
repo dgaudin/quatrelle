@@ -236,6 +236,7 @@ impl Worker {
         let mut wait = idle;
         for turn in TURNS {
             if let Some(blocked) = self.blocked() {
+                files::held_up(self);
                 return blocked.clamp(MIN_WAKE, idle);
             }
             match turn(self) {
@@ -481,9 +482,11 @@ pub(crate) fn delete_copy(store: &Store, me: &WebexMe) {
     }
 }
 
-/// The answer to a job that nothing here will make: what waits for one is told "not now".
+/// The answer to a job that nothing here will make: what waits for one is told "not now", and what was
+/// written that it wasn't kept, so that its writer has it still.
 pub(crate) fn unanswered(job: &Job) -> Option<Event> {
     match job {
+        Job::Send { .. } | Job::Edit { .. } | Job::Delete { .. } => Some(outbox::unkept(job)),
         Job::People { ask, .. } => Some(Event::People { ask: *ask, people: Vec::new(), failed: true }),
         // Nothing was made: what was typed stays to be sent again.
         Job::StartDirect { local, .. } => Some(Event::Started { local: local.clone(), result: Err(NotCreated::Offline) }),
@@ -497,17 +500,52 @@ pub(crate) fn unanswered(job: &Job) -> Option<Event> {
 
 /// A worker's thread and its hold: the work to run on a thread named `webex-chat` (so that the pool
 /// starts it where it counts its threads), and the handle that feeds it. `lock` is held for the worker's
-/// life: another one waits for it to end.
-pub(crate) fn start(d: Deps, run: u64, me: WebexMe, lock: Arc<Mutex<()>>) -> (Handle, impl FnOnce() + Send + 'static) {
+/// life: another one waits for it to end. `offline`: nothing is asked until told otherwise, the first
+/// question of all included.
+pub(crate) fn start(d: Deps, run: u64, me: WebexMe, lock: Arc<Mutex<()>>, offline: bool) -> (Handle, impl FnOnce() + Send + 'static) {
     let (tx, rx) = mpsc::channel();
     let handle = Handle { tx: tx.clone(), me: me.clone() };
     let work = move || {
         let _own = lock.lock().unwrap_or_else(PoisonError::into_inner);
-        let emit = d.emit.clone();
-        match Worker::new(d, run, &me, tx) {
-            Ok((w, _)) => w.run(&rx),
-            Err(why) => emit(run, Event::Status { status: Status::Failed { why }, again: None }),
+        let (mut run, mut offline) = (run, offline);
+        loop {
+            match Worker::new(d.clone(), run, &me, tx.clone()) {
+                Ok((mut w, _)) => {
+                    if offline {
+                        w.set_offline(true);
+                    }
+                    return w.run(&rx);
+                }
+                Err(why) => (d.emit)(run, Event::Status { status: Status::Failed { why }, again: None }),
+            }
+            match without_a_copy(&d, run, &me, &mut offline, &rx) {
+                Some(next) => run = next,
+                None => return,
+            }
         }
     };
     (handle, work)
+}
+
+/// The copy can't be opened: nothing is asked of Webex nor kept, and whoever hands something over is told
+/// so, until a new start (its number), which tries again; none: the worker is to end.
+fn without_a_copy(d: &Deps, run: u64, me: &WebexMe, offline: &mut bool, rx: &Receiver<Msg>) -> Option<u64> {
+    loop {
+        match rx.recv().ok()? {
+            Msg::Job(Job::Start { run, .. }) => return Some(run),
+            Msg::Job(Job::Stop { forget, .. }) => {
+                if forget {
+                    delete_copy(&d.store, me);
+                }
+                return None;
+            }
+            Msg::Job(job) => {
+                if let Some(event) = unanswered(&job) {
+                    (d.emit)(run, event);
+                }
+            }
+            Msg::Offline(on) => *offline = on,
+            Msg::File(_) => {}
+        }
+    }
 }

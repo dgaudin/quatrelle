@@ -97,7 +97,7 @@ fn scenes(name: &str, size: (f32, f32), dark: bool, language: &str) {
     let seen = look(&mut r, &mut tex, &format!("{name}-7-stopped"));
     inside(&r, &seen);
     // Quatrelle closed meanwhile.
-    let voices = crate::dialogs::VoicesLost { sending: 1, kept: 2, rooms: "Agenda, Budget".into(), files: 0, laters: 0 };
+    let voices = crate::dialogs::VoicesLost { sending: 1, kept: 2, rooms: "Agenda, Budget".into(), files: 0, laters: 0, not_kept: 0 };
     r.a.ui.dialog = Some(crate::dialogs::Dialog::LostOnClose { unsent: 0, changes: 0, sending: 0, voices });
     let seen = look(&mut r, &mut tex, &format!("{name}-8-closing"));
     inside(&r, &seen);
