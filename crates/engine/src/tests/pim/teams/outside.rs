@@ -80,7 +80,9 @@ fn only_a_listed_conversation_is_accepted() {
     let mut s = signed_in(vec![row(1, 10)]);
     let listed = s.teams.rows[0].id.clone();
     refused(&mut s, "teams.accept", &[json!({}), json!({"chat": ""}), json!({"chat": "19:unknown@thread.v2"}), json!({"chat": 3})]);
-    not_yet(&mut s, "teams.accept", &[json!({"chat": listed})]);
+    // Listed, but nobody there waits for it.
+    assert!(matches!(s.run("teams.accept", &json!({"chat": listed})), Err(CmdError::Disabled(_))));
+    assert!(teams_jobs(&mut s).is_empty());
 }
 
 /// Only Teams' own link names a meeting.

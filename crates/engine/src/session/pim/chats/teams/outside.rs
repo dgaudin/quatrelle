@@ -5,14 +5,42 @@
 //! Quatrelle's.
 //!
 //! What is protected here, whatever the window draws: until the user accepts them, nothing goes to a
-//! stranger (a message, a reaction, a call: each would tell them that somebody is there), and nothing they
-//! sent is opened (a file, a picture from elsewhere). Who is one isn't written yet: no row says so, and there
-//! is nobody to accept.
+//! stranger (a message, a reaction, a call, a pin, a name: each would tell them that somebody is there), and
+//! nothing they sent is opened (a file, a picture from elsewhere). What of them is read is read on this
+//! computer alone: the worker, which marks it, keeps it from Teams.
+//!
+//! What is hostile here: a stranger's name is theirs to choose, their organisation's too. So they are said
+//! with the address Graph gives them ([`Session::teams_outsiders`]), and what is wrong with it: a name or a
+//! domain that imitates one the user knows, a domain nobody had to register.
+
+use quatrelle_model::lookalike::SenderWarning;
+use quatrelle_model::pim::teams::{ChatKind, mentionable, one_line, outside_address_ok};
 
 use super::*;
 
 /// The refusal of what a stranger's conversation doesn't allow.
 pub const TEAMS_STRANGER: &str = "someone outside your organization began this conversation: accept them first";
+/// The refusal to accept where nobody waits for it.
+const NOBODY_WAITS: &str = "nobody in that conversation waits to be accepted";
+/// The most people of a conversation looked at.
+const LOOKED_AT: usize = 5;
+/// The domain Microsoft gives an organisation that has none of its own.
+const NOT_THEIR_OWN: &str = ".onmicrosoft.com";
+
+/// Someone of another organisation in the open conversation, as they are said before they are accepted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TeamsOutsider {
+    /// Their name, on one line: what they or their organisation chose.
+    pub name: String,
+    /// The address Graph gives them; empty when it gives none.
+    pub address: String,
+    /// Their organisation has no domain of its own: the address says nothing of who it is.
+    pub no_domain: bool,
+    /// What doesn't add up between their name, their address and the people the user knows.
+    pub warning: Option<SenderWarning>,
+    /// Their name is that of a colleague the user has a conversation with.
+    pub colleagues_name: bool,
+}
 
 impl TeamsState {
     /// Refused when `chat` is a stranger's, not accepted yet.
@@ -22,12 +50,49 @@ impl TeamsState {
             _ => Ok(()),
         }
     }
+
+    /// Whether the open conversation is a stranger's.
+    pub(super) fn open_is_strangers(&self) -> bool {
+        self.open.as_deref().and_then(|c| self.row(c)).is_some_and(|r| r.stranger)
+    }
+
+    /// Whether `name` is that of a colleague in a conversation of two of the list.
+    fn colleagues_name(&self, name: &str) -> bool {
+        let name = name.to_lowercase();
+        !name.is_empty() && self.rows.iter().any(|r| r.kind == ChatKind::OneOnOne && !r.external && r.name.to_lowercase() == name)
+    }
 }
 
 impl Session {
     /// Whoever wrote to the user from outside in `chat` accepted ([`teams::Job::Vet`]): their links and
-    /// files come on, and they can be answered. Not written yet.
-    pub(crate) fn teams_accept(&mut self, _chat: &str) -> Result<(), CmdError> {
-        Err(CmdError::Disabled(TEAMS_NOT_YET.into()))
+    /// files come on, and they can be answered. Shown at once, working offline too; they aren't told.
+    /// Refused where nobody waits for it.
+    pub(crate) fn teams_accept(&mut self, chat: &str) -> Result<(), CmdError> {
+        let row = self.teams.index.get(chat).and_then(|&i| self.teams.rows.get_mut(i)).filter(|r| r.stranger);
+        row.ok_or_else(|| CmdError::Disabled(NOBODY_WAITS.into()))?.stranger = false;
+        self.push_job(Job::Teams { job: teams::Job::Vet { chat: chat.to_string() } });
+        Ok(())
+    }
+
+    /// The people of other organisations in the open conversation, the first [`LOOKED_AT`]: each with the
+    /// address Graph gives them, and what is wrong with them as the sender check last gathered knows it.
+    pub fn teams_outsiders(&self) -> Vec<TeamsOutsider> {
+        let (me, tenant) = (self.prefs.teams.object_id.as_str(), self.prefs.teams.tenant_id.as_str());
+        let outside = self.teams.members.iter().filter(|m| !m.user_id.eq_ignore_ascii_case(me) && !mentionable(m, tenant));
+        outside
+            .take(LOOKED_AT)
+            .map(|m| {
+                let name = one_line(&m.name);
+                let address = if outside_address_ok(&m.address) { m.address.clone() } else { String::new() };
+                let from = quatrelle_model::EmailAddress::new(name.clone(), address.clone());
+                TeamsOutsider {
+                    no_domain: address.to_ascii_lowercase().ends_with(NOT_THEIR_OWN),
+                    warning: self.senders.as_ref().and_then(|s| s.check.check(&from)),
+                    colleagues_name: self.teams.colleagues_name(&name),
+                    name,
+                    address,
+                }
+            })
+            .collect()
     }
 }

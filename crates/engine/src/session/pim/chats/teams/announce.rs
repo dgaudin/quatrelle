@@ -7,6 +7,9 @@ use quatrelle_model::pim::teams::{Announce, EVENT_ITEMS, News, should_announce};
 
 use super::*;
 
+/// The time a stranger is remembered as announced by, in the place of their message's: no message's.
+const STRANGER: i64 = i64::MIN;
+
 impl TeamsState {
     /// Whether `chat` may be marked read in Teams from here: listed, the user still in it, Teams
     /// letting it be read here (one it doesn't keeps its unread mark there), and not marked unread
@@ -65,6 +68,10 @@ impl Session {
         let on = on.map(str::to_string);
         self.teams.looked.clone_from(&on);
         let chat = on?;
+        // Whoever it is, said against the people the user knows (`teams_outsiders`).
+        if self.teams.open_is_strangers() {
+            self.keep_senders();
+        }
         self.teams.announcer.forget(&chat);
         Some(chat)
     }
@@ -76,7 +83,8 @@ impl Session {
     /// [`teams::Event::News`]: the open chat looked at is marked read (once for the event, its
     /// coming on screen included) whatever the settings say, and its news aren't announced; the
     /// others' are, as the settings say (the account's, then the chat's level and mute kept on
-    /// this computer: [`should_announce`]), each message once; none while Do not disturb holds.
+    /// this computer: [`should_announce`]), each message once, and a stranger once in all; none while
+    /// Do not disturb holds.
     pub(super) fn teams_news(&mut self, news: Vec<News>) {
         let now = self.clock.now;
         let (own, silent) = (self.prefs.chat_notify(ChatService::Teams), self.silence().is_some());
@@ -100,7 +108,12 @@ impl Session {
             if hidden || !should_announce(&Announce { notify: own.show, level, muted, of: own.of, direct, mentioned: n.mentions_me }) {
                 continue;
             }
-            if self.teams.announcer.seen.insert(&n.chat, &n.message, n.at) && !silent {
+            // A stranger once, whatever they write next.
+            let new = match n.stranger {
+                true => self.teams.announcer.seen.insert(&n.chat, "", STRANGER),
+                false => self.teams.announcer.seen.insert(&n.chat, &n.message, n.at),
+            };
+            if new && !silent {
                 self.teams.announcer.add(TeamsAnnouncement::of(n), now);
             }
         }

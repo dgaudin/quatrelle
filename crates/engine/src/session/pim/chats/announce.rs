@@ -55,6 +55,9 @@ pub enum Announced {
     MissedCall,
     /// An invitation to a room.
     Invitation,
+    /// Someone outside the organisation wants to talk with the user for the first time (Teams): said by
+    /// who they are, `text` being their address, never by what they wrote.
+    Stranger,
     /// Many things waiting since the program was closed, said as one.
     Waiting { count: u32 },
 }
@@ -96,17 +99,21 @@ pub struct TeamsAnnouncement {
 impl TeamsAnnouncement {
     /// One new message, as the worker told of it, its words bounded again.
     pub(super) fn of(n: News) -> TeamsAnnouncement {
+        let (kind, text) = match n.stranger {
+            true => (Announced::Stranger, n.address.as_str()),
+            false => (Announced::Message, n.text.as_str()),
+        };
         TeamsAnnouncement {
             sender: one_line(&n.sender),
             chat_name: n.chat_name.map(|c| one_line(&c)).filter(|c| !c.is_empty()),
             external: n.external,
             app: n.app,
             guest: false,
-            mentioned: n.mentions_me,
-            text: first_line(&n.text, NEWS_CHARS),
+            mentioned: n.mentions_me && !n.stranger,
+            text: first_line(text, NEWS_CHARS),
             count: 1,
             chats: 1,
-            kind: Announced::Message,
+            kind,
             message: n.message,
             chat: n.chat,
             thread: None,
@@ -121,8 +128,16 @@ impl TeamsAnnouncement {
     }
 
     /// A later message of its chat, given with it: counted, and shown in its place unless this one
-    /// names the user and the later one doesn't (a mention isn't lost behind what follows it).
+    /// names the user and the later one doesn't (a mention isn't lost behind what follows it). A stranger's,
+    /// said once, isn't lost behind a colleague's.
     fn join(&mut self, later: TeamsAnnouncement) {
+        if self.kind == Announced::Stranger {
+            return;
+        }
+        if later.kind == Announced::Stranger {
+            *self = later;
+            return;
+        }
         let count = self.count.saturating_add(later.count);
         if later.mentioned || !self.mentioned {
             *self = later;
