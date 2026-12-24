@@ -67,6 +67,14 @@ impl Keep {
 
 type State = std::collections::BTreeMap<String, Kept>;
 
+/// Held while the record is read, changed and written again: the edit writer notes changes in it while the
+/// account's thread downloads.
+static RECORD: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn record() -> std::sync::MutexGuard<'static, ()> {
+    RECORD.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// What was downloaded. One that can't be read stops the download: read as empty, everything on
 /// the server came again, and the record of it was written over.
 fn load_state(store: &Store, account: &str, now: i64) -> Result<State> {
@@ -79,6 +87,20 @@ fn load_state(store: &Store, account: &str, now: i64) -> Result<State> {
     Ok(seen.into_iter().map(|id| (id, Kept { at: now, ..Default::default() })).collect())
 }
 
+/// The record of a download written: what was noted in it since it was read (a message deleted for good, one
+/// moved) is taken up first, not written over.
+fn save_state(store: &Store, account: &str, state: &mut State) -> Result<()> {
+    let _one = record();
+    let noted: State = store.load_account_doc(account, STATE_DOC)?;
+    for (id, now) in noted {
+        if let Some(k) = state.get_mut(&id) {
+            k.gone |= now.gone;
+            k.key = now.key.or_else(|| k.key.take());
+        }
+    }
+    Ok(store.save_account_doc(account, STATE_DOC, state)?)
+}
+
 /// Note that messages here were deleted for good (their server copies can go, when the account
 /// says so).
 pub fn deleted_for_good(store: &Store, account: &str, keys: &[MessageKey]) -> Result<()> {
@@ -86,6 +108,7 @@ pub fn deleted_for_good(store: &Store, account: &str, keys: &[MessageKey]) -> Re
         return Ok(());
     }
     let ids: Vec<String> = keys.iter().map(MessageKey::to_id).collect();
+    let _one = record();
     let mut state: State = store.load_account_doc(account, STATE_DOC)?;
     let mut changed = false;
     for k in state.values_mut().filter(|k| k.key.as_ref().is_some_and(|id| ids.contains(id))) {
@@ -100,6 +123,7 @@ pub fn deleted_for_good(store: &Store, account: &str, keys: &[MessageKey]) -> Re
 
 /// A message moved here: the server's record follows it.
 fn moved(store: &Store, account: &str, pairs: &[(MessageKey, MessageKey)]) -> Result<()> {
+    let _one = record();
     let mut state: State = store.load_account_doc(account, STATE_DOC)?;
     let mut changed = false;
     for (old, new) in pairs {
@@ -333,7 +357,7 @@ pub fn fetch_new<S: Read + Write>(c: &mut Client<S>, store: &Store, account: &st
         // Saved as it goes: a dropped connection loses nothing already downloaded.
         sort_newest_first(&mut fs.messages);
         store.save_folder(account, inbox, &fs)?;
-        store.save_account_doc(account, STATE_DOC, &state)?;
+        save_state(store, account, &mut state)?;
         if keep.remove_now {
             c.dele(*n)?;
         }
@@ -341,7 +365,7 @@ pub fn fetch_new<S: Read + Write>(c: &mut Client<S>, store: &Store, account: &st
     // Forget the ids the server no longer has (one removed now is still listed until QUIT, so it
     // goes from here next time).
     state.retain(|id, _| listed.iter().any(|(_, l)| l == id));
-    store.save_account_doc(account, STATE_DOC, &state)?;
+    save_state(store, account, &mut state)?;
     report.total = u32::try_from(fs.messages.len()).unwrap_or(u32::MAX);
     report.unread = fs.unread();
     Ok(report)
@@ -674,6 +698,60 @@ mod tests {
     }
     fn canned(s: &[u8]) -> Canned {
         Canned(std::io::Cursor::new(s.to_vec()))
+    }
+
+    /// A connection whose answers are known, `then` run as a message is asked for.
+    struct WhileAsked<F: FnMut()>(Canned, F);
+    impl<F: FnMut()> Read for WhileAsked<F> {
+        fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+            self.0.read(b)
+        }
+    }
+    impl<F: FnMut()> Write for WhileAsked<F> {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            if b.starts_with(b"RETR") {
+                (self.1)();
+            }
+            self.0.write(b)
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// What the record says of a message, noted while a slow server sends another (a message deleted for good,
+    /// one moved, by the edit writer), is still there once it has come: written over, the server's copy of the
+    /// first was never removed.
+    #[test]
+    fn what_is_noted_as_mail_comes_down_stays_noted() {
+        let store = Store::memory();
+        folders(&store, "p1").unwrap();
+        let key = |folder: &str, uid| MessageKey { account: "p1".into(), folder: folder.into(), validity: 1, uid };
+        let kept = |uid| Kept { at: 5, key: Some(key("INBOX", uid).to_id()), gone: false };
+        store
+            .save_account_doc("p1", STATE_DOC, &State::from([("u1".into(), kept(101)), ("u2".into(), kept(102)), ("old".into(), kept(103))]))
+            .unwrap();
+        let mut answers = b"+OK ready\r\n+OK\r\n1 u1\r\n2 u2\r\n3 u3\r\n4 u4\r\n.\r\n".to_vec();
+        for n in ["Three", "Four"] {
+            answers.extend([b"+OK\r\n".as_slice(), &mail(n, ""), b"\r\n.\r\n"].concat());
+        }
+        let mut asked = 0;
+        let moved_to = key("Deleted Items", 7);
+        let server = WhileAsked(canned(&answers), || {
+            asked += 1;
+            if asked == 1 {
+                deleted_for_good(&store, "p1", &[key("INBOX", 101)]).unwrap();
+            } else {
+                moved(&store, "p1", &[(key("INBOX", 102), moved_to.clone())]).unwrap();
+            }
+        });
+        let mut c = Client::greet(server).unwrap();
+        assert_eq!(fetch_new(&mut c, &store, "p1", "INBOX", &Keep::default(), 9).unwrap().new, 2);
+        let state: State = store.load_account_doc("p1", STATE_DOC).unwrap();
+        assert_eq!(state.keys().collect::<Vec<_>>(), ["u1", "u2", "u3", "u4"], "the one the server no longer has is forgotten");
+        assert_eq!(state["u1"], Kept { gone: true, ..kept(101) });
+        assert_eq!(state["u2"], Kept { key: Some(moved_to.to_id()), ..kept(102) });
+        assert!(state["u4"].key.is_some() && state["u4"].at == 9);
     }
 
     #[test]
