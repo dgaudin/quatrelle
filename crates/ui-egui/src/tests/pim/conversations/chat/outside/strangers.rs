@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! UI tests: someone outside who writes for the first time. The barrier in the place of the box (who they
 //! are by their address, what is wrong with them, Accept, Ignore, and Teams to block them), their links and
-//! files off until then. With
+//! files off until then; and what the conversation says of people outside once they are accepted. With
 //! `QUATRELLE_FRAME_PNG` set to a folder, the barrier is painted there: light and dark, from right to left,
 //! and in a narrow window.
 
@@ -12,6 +12,8 @@ const THEIRS: &str = "99999999-0000-0000-0000-000000000009";
 const SIZE: (usize, usize) = (1280, 800);
 const BARRIER: &str = "This person is outside your organization";
 const BOX: &str = "Write a message";
+const PENDING: &str = "They may have to accept in Teams before they can answer";
+const JOIN: &str = "https://teams.microsoft.com/l/meetup-join/19%3ameeting_x%40thread.v2/0?context=%7b%7d";
 
 fn zoe() -> Sender {
     Sender::User { id: "u-zoe".into(), name: "Support informatique".into(), identity_type: Some("aadUser".into()), tenant_id: Some(THEIRS.into()) }
@@ -183,6 +185,94 @@ fn the_barrier_stays_in_a_narrow_pane() {
             assert!(window.contains_rect(r), "{size:?}: {said} at {r:?}");
         }
     }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// "They may have to accept" once the user wrote and they haven't answered: not before, not of a
+/// colleague, not of a stranger, who wrote first.
+#[test]
+fn it_says_they_may_have_to_accept_until_they_answer() {
+    let ctx = egui::Context::default();
+    let mine = || said("m1", user(ME, "Riley Moreno"), NOW - 900, para(vec![words("Hello")]));
+    let cases: [(&str, ChatRow, Vec<Member>, Vec<ChatMessage>, bool); 4] = [
+        ("wrote", with_zoe(false), both("zoe@other.example"), vec![mine()], true),
+        ("answered", with_zoe(false), both("zoe@other.example"), vec![mine(), bait()], false),
+        ("nothing", with_zoe(false), both("zoe@other.example"), vec![], false),
+        (
+            "colleague",
+            ChatRow { external: false, name: "Ana Exemple".into(), ..with_zoe(false) },
+            vec![member(ME, "Riley Moreno", TENANT_ID), member("u-ana", "Ana Exemple", TENANT_ID)],
+            vec![mine()],
+            false,
+        ),
+    ];
+    for (name, row, members, messages, says) in cases {
+        let (mut a, dir, _) = opened(&format!("teams-pending-{name}"), row, members, messages);
+        let texts = drawn(&ctx, &mut a, SIZE);
+        assert_eq!(has_text(&texts, PENDING), says, "{name}: {texts:?}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// "Join" on a meeting's conversation opens the meeting, never as a sender's link; no other conversation
+/// has it, nor one whose link isn't a Teams meeting's.
+#[test]
+fn a_meetings_conversation_can_be_joined() {
+    let ctx = egui::Context::default();
+    let meeting = |url: Option<&str>| ChatRow { kind: ChatKind::Meeting, join_url: url.map(str::to_string), ..group_row() };
+    let (mut a, dir, _) = opened("teams-meeting-join", meeting(Some(JOIN)), members(), vec![]);
+    let texts = drawn(&ctx, &mut a, SIZE);
+    let acts = click_pane(&ctx, &mut a, at(&texts, "Join"), SIZE);
+    assert!(acts.iter().any(|x| matches!(x, Action::OpenMeeting(u) if u == JOIN)), "the meeting");
+    let _ = std::fs::remove_dir_all(dir);
+    for (name, url) in [("none", None), ("evil", Some("https://evil.example/l/meetup-join/x"))] {
+        let (mut a, dir, _) = opened(&format!("teams-meeting-{name}"), meeting(url), members(), vec![]);
+        let texts = drawn(&ctx, &mut a, SIZE);
+        assert!(!has_text(&texts, "Join"), "{name}: {texts:?}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// "Members": someone outside has their address beside their name; a list the user isn't in isn't whole,
+/// and says so.
+#[test]
+fn the_members_give_the_addresses_of_people_outside_and_say_when_some_are_missing() {
+    let mut all = members();
+    all.retain(|m| m.user_id != "u-sam");
+    all.push(zoe_member("zoe@other.example"));
+    let open = |name: &str, members: Vec<Member>| {
+        let ctx = egui::Context::default();
+        let n = members.len();
+        let (mut a, dir, _) = opened(name, ChatRow { external: true, foreign: true, ..group_row() }, members, vec![]);
+        let texts = drawn(&ctx, &mut a, SIZE);
+        click_pane(&ctx, &mut a, at(&texts, &format!("Members: {n}")), SIZE);
+        let texts = pane(&ctx, &mut a, vec![], SIZE).1;
+        let _ = std::fs::remove_dir_all(dir);
+        texts
+    };
+    let texts = open("teams-members-whole", all.clone());
+    assert!(!texts_with(&texts, "zoe@other.example").is_empty(), "{texts:?}");
+    assert!(!has_text(&texts, "Teams doesn't say who else is here"), "{texts:?}");
+    all.retain(|m| m.user_id != ME);
+    let texts = open("teams-members-some", all);
+    assert!(has_text(&texts, "Teams doesn't say who else is here"), "{texts:?}");
+}
+
+/// The pointer on the name of someone outside shows their address.
+#[test]
+fn the_pointer_on_a_name_from_outside_shows_the_address() {
+    let ctx = egui::Context::default();
+    let (mut a, dir, _) = opened("teams-outsider-tooltip", with_zoe(false), both("zoe@other.example"), vec![bait()]);
+    let texts = drawn(&ctx, &mut a, SIZE);
+    // The header's is the first, the message's under it.
+    let name = texts.iter().filter(|(t, _)| t == "Support informatique").map(|(_, r)| *r).max_by(|a, b| a.top().total_cmp(&b.top()));
+    let over = name.expect("the name over the message").center();
+    let mut said = Vec::new();
+    for i in 0..60 {
+        let events = if i == 0 { vec![Event::PointerMoved(over)] } else { vec![] };
+        said = pane(&ctx, &mut a, events, SIZE).1;
+    }
+    assert!(!texts_with(&said, "zoe@other.example").is_empty(), "{said:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 

@@ -503,7 +503,10 @@ fn name_line(p: &Pane, ui: &mut Ui, m: &ChatMessage) {
         let name = p.sender_name(&m.sender);
         let room = (ui.available_width() - 50.0).max(40.0);
         let g = widgets::one_line(ui, &name, theme::bold(12.5), t.text, room);
-        ui.label(g);
+        let label = ui.label(g);
+        if let Some(address) = header::address_outside(p, &m.sender) {
+            label.on_hover_text(address);
+        }
         if matches!(m.sender, Sender::App { .. }) {
             tag(ui, t, tl!("App"));
         }
