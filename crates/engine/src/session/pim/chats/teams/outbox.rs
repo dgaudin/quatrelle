@@ -20,12 +20,16 @@
 //! What is hostile here: the commands' params (a text, its ranges and mentions, from the window or
 //! a script), checked before anything changes. What the worker says is bounded: a chat's share
 //! ([`OUTBOX_CHAT_MAX`]), the local ids ([`LOCAL_MAX`]), the notices remembered ([`SAID_MAX`]),
-//! the refusals kept for chats not open ([`REFUSED_MAX`]).
+//! the refusals kept for chats not open ([`REFUSED_MAX`]); whom a file couldn't be shared with, and its
+//! page, are taken only as `instead.rs` checks them. No file goes to a conversation with someone
+//! outside the organisation while the user keeps them inside (File › Options › Teams).
 
 use quatrelle_mime::{Typed, teams_compose_typed};
 use quatrelle_model::pim::teams::{ChatText, LOCAL_MAX, Mention, OUTBOX_CHAT_MAX, OUTBOX_MAX, Op, OutKind, OutState, Outgoing, Part};
 
 use super::*;
+
+mod instead;
 
 /// The most messages not sent remembered as said, or as seen in their chat.
 const SAID_MAX: usize = 1_000;
@@ -211,6 +215,8 @@ impl Session {
         }
         // The message answered for, refused, carries nothing of its parts: their names are put back.
         let parts = took.as_deref().and_then(|t| self.teams.files.answered(t));
+        let kept: HashSet<String> = items.iter().filter(|o| o.chat == chat).map(|o| o.local.clone()).collect();
+        let drive = self.teams_drive();
         let items = items.into_iter().filter(|o| o.chat == chat && usable_local(&o.local)).take(OUTBOX_MAX).map(|mut o| {
             if let Some(parts) = &parts
                 && o.seq == 0
@@ -219,6 +225,7 @@ impl Session {
             {
                 o.parts.clone_from(parts);
             }
+            instead::checked(&mut o, drive.as_deref());
             o
         });
         let (not_made, items): (Vec<Outgoing>, Vec<Outgoing>) = items.partition(reaction_not_made);
@@ -243,6 +250,7 @@ impl Session {
                 self.teams.keep_refused(o);
             }
         }
+        self.teams.files_still_out(chat, &kept);
         self.teams_not_made(chat, new);
     }
 
@@ -314,6 +322,9 @@ impl Session {
         if row.unreadable {
             return Err(CmdError::Disabled("Teams doesn't let this conversation be written to here".into()));
         }
+        if row.external && !self.prefs.teams.files_outside && parts.iter().any(|p| matches!(p, Part::File { .. })) {
+            return Err(CmdError::Disabled("files aren't sent outside your organization (File › Options › Teams)".into()));
+        }
         self.teams.past_the_barrier(chat)?;
         if !files::fits(&body, &mentions, &parts) {
             return Err(CmdError::Params(TEAMS_TOO_LONG.into()));
@@ -341,6 +352,7 @@ impl Session {
         let local = format!("{}-{n}", self.clock.now);
         let shown: Vec<_> = parts.iter().map(files::shown_part).collect();
         self.teams.files.sent_with(&local, shown.clone());
+        self.teams.files.attached(&chat, &local, &parts);
         if open {
             self.teams.outgoing.push(Outgoing {
                 seq: 0,
@@ -367,20 +379,6 @@ impl Session {
         };
         self.push_job(Job::Teams { job: teams::Job::Op { op } });
         Ok(local)
-    }
-
-    /// The page of the file that couldn't be shared with someone outside ([`Outgoing::page`]: only on the
-    /// user's own OneDrive), of a message of the open chat that wasn't sent, for the browser: shared there
-    /// once, [`Session::teams_retry`] sends it. Not written yet.
-    pub(crate) fn teams_share_in_onedrive(&mut self, _seq: u64, _local: Option<&str>) -> Result<String, CmdError> {
-        Err(CmdError::Disabled(TEAMS_NOT_YET.into()))
-    }
-
-    /// A new mail with what a message of the open chat that wasn't sent says, to the people it couldn't be
-    /// shared with, for the user to look over: nothing is sent. Its files by the paths they were attached
-    /// by here, never by what the copy says of them. What `mail.new` gives. Not written yet.
-    pub(crate) fn teams_mail_unsent(&mut self, _seq: u64, _local: Option<&str>) -> Result<Value, CmdError> {
-        Err(CmdError::Disabled(TEAMS_NOT_YET.into()))
     }
 
     /// A message (or a change) of the open chat that wasn't sent, sent again: one the worker keeps
@@ -429,6 +427,9 @@ impl Session {
             return Err(CmdError::Disabled(TEAMS_MAY_BE_IN_TEAMS.into()));
         }
         let taken = self.teams.take_outgoing(i);
+        if let Some(o) = &taken {
+            self.teams.files.let_go(&o.chat, &o.local);
+        }
         if seq != 0 {
             self.push_job(Job::Teams { job: teams::Job::Discard { seq } });
         } else if let Some(o) = taken.filter(|o| !o.parts.is_empty() && matches!(o.state, OutState::NotSent { .. })) {

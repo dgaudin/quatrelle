@@ -16,12 +16,21 @@
 //! ([`teams_could_run`]). A file the window finds gone is asked again only when an Open handed it,
 //! once: nothing downloads by itself. What is kept is bounded: the files' states
 //! ([`TEAMS_FILES_KEPT`], the oldest answered let go first), the files waiting for the window, the
-//! paths handed again, the parts of the messages not answered for yet ([`OUTBOX_MAX`]).
+//! paths handed again, the parts of the messages not answered for yet ([`OUTBOX_MAX`]), the paths of
+//! those not sent yet ([`OUTBOX_MAX`]). A message's files are known by the paths given here when it was
+//! sent, under its local id: the worker's word and the copy never say one.
+//!
+//! A file on another organisation's OneDrive isn't asked for: Graph refuses it, though the browser
+//! opens it ([`assumed::FOREIGN_FILES`]).
 
 use std::path::Path;
 
 use quatrelle_mime::{mime_from_name, runs_code, sanitize_filename, teams_write_parts};
-use quatrelle_model::pim::teams::{Attachment, ChatText, FileOutcome, FileWhy, Mention, OUTBOX_MAX, OutPart, PARTS_MAX, PATH_MAX, Part};
+use quatrelle_model::addr::trust::url_host;
+use quatrelle_model::pim::teams::outside::assumed;
+use quatrelle_model::pim::teams::{
+    Attachment, ChatText, FileOutcome, FileWhy, Mention, OUTBOX_MAX, OutPart, PARTS_MAX, PATH_MAX, Part, foreign_drive,
+};
 
 use super::*;
 
@@ -65,8 +74,18 @@ pub struct TeamsSaved {
     pub open: bool,
 }
 
+/// The files and pictures of a message sent from here that isn't in Teams yet, by the paths they were
+/// given by.
+struct Attached {
+    chat: String,
+    local: String,
+    parts: Vec<Part>,
+    /// The outbox has said it: once it no longer does, the message went, or was let go.
+    said: bool,
+}
+
 /// The files of Teams the engine keeps: the open chat's asked for, the saved ones waiting for the
-/// window, and the parts of the messages sent not answered for yet.
+/// window, the parts of the messages sent not answered for yet, and the paths of those not gone yet.
 #[derive(Default)]
 pub(super) struct Files {
     /// (message, attachment, state), oldest first, at most [`TEAMS_FILES_KEPT`]: they go with
@@ -80,6 +99,8 @@ pub(super) struct Files {
     /// By local id, oldest first, at most [`OUTBOX_MAX`]: the outbox's refusal of a message
     /// carries nothing of its parts, which are put back from here.
     parts: VecDeque<(String, Vec<OutPart>)>,
+    /// Oldest first, at most [`OUTBOX_MAX`].
+    attached: VecDeque<Attached>,
 }
 
 impl Files {
@@ -138,6 +159,27 @@ impl Files {
             self.parts.pop_front();
         }
         self.parts.push_back((local.to_string(), parts));
+    }
+
+    /// The files and pictures the message `local` of `chat` takes, by their paths, until it goes.
+    pub(super) fn attached(&mut self, chat: &str, local: &str, parts: &[Part]) {
+        if parts.is_empty() {
+            return;
+        }
+        if self.attached.len() >= OUTBOX_MAX {
+            self.attached.pop_front();
+        }
+        self.attached.push_back(Attached { chat: chat.to_string(), local: local.to_string(), parts: parts.to_vec(), said: false });
+    }
+
+    /// What the message `local` of `chat` was given here; nothing for one this run didn't send.
+    pub(super) fn paths_of(&self, chat: &str, local: &str) -> &[Part] {
+        self.attached.iter().find(|a| a.chat == chat && a.local == local).map_or(&[], |a| &a.parts)
+    }
+
+    /// The message `local` of `chat` was let go.
+    pub(super) fn let_go(&mut self, chat: &str, local: &str) {
+        self.attached.retain(|a| a.chat != chat || a.local != local);
     }
 
     /// The parts of the message `local`, now answered for: let go.
@@ -261,6 +303,22 @@ fn handed(path: &str) -> TeamsSaved {
 }
 
 impl TeamsState {
+    /// The outbox said `chat`'s messages, those whose local ids are `held` still going out or not sent: the
+    /// paths of those it no longer says, and that aren't shown here, are let go.
+    pub(super) fn files_still_out(&mut self, chat: &str, held: &HashSet<String>) {
+        let shown: HashSet<&str> = self.outgoing.iter().chain(&self.refused).map(|o| o.local.as_str()).collect();
+        self.files.attached.retain_mut(|a| {
+            a.said |= held.contains(&a.local);
+            a.chat != chat || !a.said || held.contains(&a.local) || shown.contains(a.local.as_str())
+        });
+    }
+
+    /// How many paths are kept of the message `local` of `chat`.
+    #[cfg(test)]
+    pub(crate) fn paths_kept(&self, chat: &str, local: &str) -> usize {
+        self.files.paths_of(chat, local).len()
+    }
+
     /// The open chat's file `attachment` of its message `message`: where it stands, once asked.
     pub fn file_state(&self, message: &str, attachment: &str) -> Option<&TeamsFileState> {
         self.files.at(message, attachment).and_then(|i| self.files.states.get(i)).map(|(.., s)| s)
@@ -268,11 +326,17 @@ impl TeamsState {
 }
 
 impl Session {
+    /// The host of the user's own OneDrive, as the worker or the settings last said it.
+    pub(super) fn teams_drive(&self) -> Option<String> {
+        self.teams.drive_host.clone().or_else(|| self.prefs.teams.drive_host.clone())
+    }
+
     /// The open chat's file `attachment` of its message `message` opened: asked of the worker
     /// ([`teams::Job::File`]) unless it's being downloaded already, or handed to the window again
     /// when it was saved (never downloaded twice). Only a file with an address of a message in the
     /// window, not deleted, of a chat Teams lets be read here (a chat left is read only: its files
-    /// still open) and that isn't a stranger's. Whether it was asked.
+    /// still open) and that isn't a stranger's; not one of another organisation's OneDrive. Whether it was
+    /// asked.
     pub fn teams_open_file(&mut self, chat: &str, message: &str, attachment: &str) -> Result<bool, CmdError> {
         let t = &self.teams;
         if t.open.as_deref() != Some(chat) {
@@ -284,8 +348,13 @@ impl Session {
         t.past_the_barrier(chat)?;
         let m = t.window.iter().find(|m| m.id == message && m.deleted.is_none());
         let m = m.ok_or_else(|| CmdError::Disabled("that message isn't in the open conversation".into()))?;
-        if !m.attachments.iter().any(|a| matches!(a, Attachment::File { id, url, .. } if id == attachment && !url.is_empty())) {
-            return Err(CmdError::Disabled("that isn't a file of the message".into()));
+        let file = m.attachments.iter().find_map(|a| match a {
+            Attachment::File { id, url, .. } if id == attachment && !url.is_empty() => Some(url),
+            _ => None,
+        });
+        let url = file.ok_or_else(|| CmdError::Disabled("that isn't a file of the message".into()))?;
+        if !assumed::FOREIGN_FILES && url_host(url).is_some_and(|host| foreign_drive(&host, self.teams_drive().as_deref())) {
+            return Err(CmdError::Disabled("this file is on another organization's OneDrive: open it in the browser".into()));
         }
         let created = m.created;
         match t.file_state(message, attachment) {
