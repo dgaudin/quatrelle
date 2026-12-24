@@ -8,15 +8,12 @@
 //! Microsoft 365 keeps no contact groups an app can reach: one made in such an account stays on
 //! this computer, in a book of its own ([`GROUPS_BOOK`]).
 
-use quatrelle_model::pim::{BookInfo, CardBase, is_local_book, plain_name};
+use quatrelle_model::pim::{BookInfo, CardBase, GROUPS_BOOK, is_local_book, plain_name};
 use quatrelle_model::vcard::{GroupMember, MAX_GROUP_MEMBERS, plain_address};
 
 use super::members::member_key;
 use super::*;
 use crate::session::scheduling::Fetched;
-
-/// The address book a Microsoft 365 account's contact groups are kept in, on this computer.
-pub const GROUPS_BOOK: &str = "local:groups";
 
 /// The longest name of a contact group, and its longest note, in characters.
 pub const MAX_GROUP_NAME: usize = 255;

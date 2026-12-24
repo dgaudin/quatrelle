@@ -50,6 +50,10 @@ pub use web_calendars::{MAX_CALENDAR_LINK, WebCalendar, calendar_link, is_web_ca
 /// The id of a calendar or address book that lives on this computer only.
 pub const LOCAL: &str = "local";
 
+/// The address book the contact groups of an account whose server keeps none are in, on this
+/// computer.
+pub const GROUPS_BOOK: &str = "local:groups";
+
 /// Where an account's calendars and address books are kept in its cache.
 pub const PIM_DOC: &str = "pim.json";
 
@@ -755,7 +759,9 @@ impl Pim {
     }
 
     pub fn default_book(&self) -> Option<&BookInfo> {
-        self.books.iter().find(|b| !b.read_only)
+        let mut own = self.books.iter().filter(|b| !b.read_only);
+        // The one made for contact groups alone comes last, whatever its place.
+        own.clone().find(|b| b.id != GROUPS_BOOK).or_else(|| own.next())
     }
 
     /// Every event and instance with this uid.

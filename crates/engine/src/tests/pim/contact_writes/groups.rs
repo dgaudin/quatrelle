@@ -250,6 +250,8 @@ fn a_microsoft_365_accounts_group_stays_on_this_computer() {
     let uid = made["uid"].as_str().unwrap().to_string();
     assert!(!card(&s, &id, &uid).dirty);
     assert_eq!(s.main_book(&id).unwrap().id, "graph:contacts", "new contacts still go to the server's");
+    s.pim_mut(&id).books.reverse();
+    assert_eq!(s.main_book(&id).unwrap().id, "graph:contacts", "wherever the groups' book stands");
     for cmd in ["contact.move", "group.copy"] {
         assert!(s.run(cmd, &json!({"uid": uid, "book": "graph:contacts"})).unwrap_err().to_string().contains("Microsoft 365"), "{cmd}");
     }

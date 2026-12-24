@@ -49,6 +49,7 @@ pub const FIELD_NAMES: &[&str] = &[
     "rule-one",
     "rule-any",
     "search-people",
+    "group-members",
 ];
 
 /// The fields whose last answer is kept; past them, all are forgotten (a window closed takes

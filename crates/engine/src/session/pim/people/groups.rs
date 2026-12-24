@@ -12,6 +12,7 @@
 //! ([`local_ref`]), and is expanded here ([`members`]).
 
 use quatrelle_model::addr::valid_item_id;
+pub use quatrelle_model::pim::GROUPS_BOOK;
 use quatrelle_model::search::fold_word;
 use quatrelle_model::{Addressee, AddresseeKind};
 
@@ -20,7 +21,7 @@ use super::*;
 mod editing;
 mod members;
 
-pub use editing::{GROUPS_BOOK, GroupChange, MAX_GROUP_NAME, MAX_GROUP_NOTE};
+pub use editing::{GroupChange, MAX_GROUP_NAME, MAX_GROUP_NOTE};
 pub(crate) use members::plain_member;
 pub use members::{GroupPeople, GroupRow};
 

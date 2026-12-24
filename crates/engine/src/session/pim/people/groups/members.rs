@@ -27,7 +27,7 @@ pub(super) struct Opened {
 }
 
 /// A member as its group's window lists it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GroupRow {
     pub name: String,
     /// Their address (empty: a contact without one, a group inside the group, a member that
@@ -35,6 +35,8 @@ pub struct GroupRow {
     pub address: String,
     /// What `group.update` takes to remove them (empty: they can't be here).
     pub key: String,
+    /// A contact group itself, inside this one.
+    pub group: bool,
 }
 
 /// What's known of a group's members.
@@ -208,7 +210,16 @@ impl Session {
         self.people_expand(Some(&account), &who)?;
         Ok(match self.expansion_now(&account, &who) {
             Some(Fetched::Ready(x)) => GroupPeople {
-                rows: x.members.iter().map(|m| GroupRow { name: m.name.clone(), address: m.address.clone(), key: m.address.clone() }).collect(),
+                rows: x
+                    .members
+                    .iter()
+                    .map(|m| GroupRow {
+                        name: m.name.clone(),
+                        address: m.address.clone(),
+                        key: m.address.clone(),
+                        group: m.kind == AddresseeKind::ContactGroup,
+                    })
+                    .collect(),
                 hidden: x.total.saturating_sub(x.members.len()),
                 more: x.more,
                 ..Default::default()
@@ -227,15 +238,15 @@ impl Session {
             .map(|m| {
                 let key = member_key(m);
                 match m {
-                    GroupMember::Address(a) => GroupRow { name: a.name.clone(), address: a.email.clone(), key },
+                    GroupMember::Address(a) => GroupRow { name: a.name.clone(), address: a.email.clone(), key, group: false },
                     GroupMember::Card(uid) => match cards.get(&uid.to_lowercase()) {
                         Some(c) => {
                             let address = if c.is_group() { "" } else { address_of(c).unwrap_or_default() };
-                            GroupRow { name: member_name(&c.display(), address), address: address.to_string(), key }
+                            GroupRow { name: member_name(&c.display(), address), address: address.to_string(), key, group: c.is_group() }
                         }
-                        None => GroupRow { name: String::new(), address: String::new(), key },
+                        None => GroupRow { key, ..Default::default() },
                     },
-                    GroupMember::Unread(_) => GroupRow { name: String::new(), address: String::new(), key },
+                    GroupMember::Unread(_) => GroupRow { key, ..Default::default() },
                 }
             })
             .collect();

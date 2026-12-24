@@ -40,12 +40,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({
                 "state": if g.loading { "loading" } else if g.failed.is_some() { "failed" } else { "ready" },
                 "error": g.failed,
-                "members": g.rows.iter().map(|r| json!({"name": r.name, "email": r.address, "key": r.key})).collect::<Vec<_>>(),
+                "members": g.rows.iter().map(|r| json!({"name": r.name, "email": r.address, "key": r.key, "group": r.group})).collect::<Vec<_>>(),
                 "hidden": g.hidden,
                 "more": g.more,
             }))
         })
-        .params(r#"{"uid": string} → {"state": "loading"|"ready"|"failed", "members": [{"name", "email", "key"}], "hidden": number (members the group has that aren't listed), "more": bool} (on Exchange, asked of its server: loading at first)"#),
+        .params(r#"{"uid": string} → {"state": "loading"|"ready"|"failed", "members": [{"name", "email", "key", "group": bool}], "hidden": number (members the group has that aren't listed), "more": bool} (on Exchange, asked of its server: loading at first)"#),
         CommandSpec::new("group.copy", "Copy contact group", "People › Contact group", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             s.copy_group(&uid, p::str(v, "account"), p::req_str(v, "book")?)
