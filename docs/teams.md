@@ -337,9 +337,22 @@ switch Teams off while it is open, Quatrelle returns to Mail.
   outside your organization is tagged **External** on each message: before the name on the first
   of their messages in a row, beside the time on the next ones. Anyone who isn't among the chat's
   members is too, whatever their message says (a guest who left, or anyone while Teams hasn't
-  given the members yet). **Members** lists who is in the chat. Reactions are chips under their
+  given the members yet). **Members** lists who is in the chat, with the address of anyone outside
+  (the pointer on their name shows it too), and says when Teams doesn't say who else is there.
+  Reactions are chips under their
   message (see Reacting, mentioning, editing and deleting). A message shows 500 paragraphs at
   most, then "…" (open it in Teams to read the rest).
+- **Someone outside who writes for the first time.** Until you accept them or write to them, a band
+  takes the place of the box: their address as Teams gives it, and what doesn't add up (the name of
+  someone you know at another address, an address that looks like one you know, an organization
+  without a domain of its own). Their messages can be read, but their links are plain words and their
+  files and pictures from elsewhere have no button. **Accept** turns all of it on; **Ignore** hides the
+  conversation; **Block or report in Teams** opens Teams, where both are done. Reading, accepting
+  or ignoring isn't told to them: the conversation is marked read in Teams only once accepted. This
+  band is Quatrelle's own: Graph doesn't tell of the one Teams may show.
+- **Someone outside you wrote to first** may have to accept in Teams before they can answer: it is
+  said under the conversation's name until they do.
+- **Join** in the header of a meeting's conversation opens the meeting.
 - **Links** in a message open in your browser on a click. Pointing at one shows where it goes:
   with **Open links without their tracking** on (File › Options), the address inside a redirect
   it's wrapped in, as in mail: the page that opens (through your organization's link check when
@@ -584,6 +597,10 @@ Agenda" for a group or a meeting's chat, "Ana Exemple mentioned you in Agenda" w
 among the conversation's members), "(App)" an
 application. Its text is the message's first line ("New message" when it has none), as plain
 text: what looks like markup in a message is shown as written.
+
+Someone outside who writes for the first time is announced once, as "Someone outside your
+organization wants to chat", with their name and address, never what they wrote, and without Reply
+nor Mark as read.
 
 - **For which messages**: all of them; the direct messages and the mentions; or none, but in the
   conversations given a level of their own. That level (the conversation's menu, or the bell in its
