@@ -661,7 +661,7 @@ mod notifying;
 mod search;
 mod structure;
 
-pub(crate) use holding::Hold;
+pub(crate) use holding::{Hold, Holding};
 use search::{in_set, search_matches, search_tokens, search_well_formed};
 
 #[cfg(test)]

@@ -62,6 +62,14 @@ fn eventually(what: &str, mut f: impl FnMut() -> bool) {
     }
 }
 
+/// A reader held in Archive until the main connection and the two readers are there at once: on a
+/// busy machine, one reader read every folder before the other had connected.
+fn two_readers_connect(st: &Arc<Mutex<State>>, holding: crate::fake::Holding) {
+    holding.came();
+    eventually("the readers to connect", || st.lock().unwrap().peak >= 3);
+    holding.go();
+}
+
 /// An IMAP account signed in with OAuth: the token endpoint gives t1, the server refuses it,
 /// the worker renews once to t2 and syncs, without asking to sign in again or saying the server
 /// keeps refusing. The token endpoint is asked exactly twice.

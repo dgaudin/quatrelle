@@ -89,15 +89,18 @@ fn mail_arriving_after_the_inbox_was_read_elsewhere_shows_before_idle() {
         // connection.
         s.deliver_on = Some(("GETQUOTAROOT".into(), "Late".into()));
     }
+    let (hold, holding) = crate::fake::Hold::on("SELECT \"Archive\"");
+    st.lock().unwrap().hold_on = Some(hold);
     let port = serve_tcp(&st);
     let store = store("late-mail-elsewhere");
     calendars_looked_for(&store);
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
     pool.opts.parallel = 2;
     pool.submit(Job::Start { account: account(port), password: Some(Secret::from("pw")) });
+    // The folders are read on connections of their own.
+    two_readers_connect(&st, holding);
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     assert!(st.lock().unwrap().deliver_on.is_none(), "delivered during the sync");
-    assert!(st.lock().unwrap().peak >= 3, "the folders were read on connections of their own");
     let has_late = || store.load_folder("a1", "INBOX").unwrap().messages.iter().any(|m| m.subject == "Late");
     let end = Instant::now() + Duration::from_secs(10);
     while !has_late() {

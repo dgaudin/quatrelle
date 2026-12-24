@@ -24,6 +24,8 @@ fn folders_are_read_on_connections_of_their_own() {
         }
         s.add("INBOX", "hello", &[]);
     }
+    let (hold, holding) = crate::fake::Hold::on("SELECT \"Archive\"");
+    st.lock().unwrap().hold_on = Some(hold);
     let imap_port = serve_tcp(&st);
     let store = store("parallel");
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
@@ -37,13 +39,13 @@ fn folders_are_read_on_connections_of_their_own() {
         ..Default::default()
     };
     pool.submit(Job::Start { account, password: Some(Secret::from("pw")) });
+    // The readers open their own connections: the main one and two of them.
+    two_readers_connect(&st, holding);
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     for folder in ["INBOX", "Sent", "Archive", "Projects/Caf&AOk-"] {
         let f = store.load_folder("a1", folder).unwrap();
         assert_eq!(f.messages.len(), 1, "{folder} was read");
     }
-    // The readers opened their own connections: the main one and two of them.
-    assert!(st.lock().unwrap().peak >= 3, "peak connections: {}", st.lock().unwrap().peak);
     let _ = std::fs::remove_dir_all(store.root());
 }
 
