@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Commands: what is done unless it's said otherwise (File › Options): how messages are written and
-//! answered, the reminders of new events.
+//! answered, the reminders of new events, where Quatrelle opens.
 
 use super::*;
-use crate::{Original, WritingLook};
+use crate::{Original, StartAt, View, WritingLook};
 use quatrelle_mime::rich;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
@@ -16,6 +16,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         ),
         CommandSpec::new("calendar.defaultReminder", "Reminder for new appointments", "File › Options › Calendar", default_reminder).params(
             r#"{"minutes"?: number (before a new appointment starts, up to four weeks) | null (none), "allDay"?: the same for a new event that lasts all day} → {"minutes", "allDay"} (new events made in the window; event.create says its own)"#,
+        ),
+        CommandSpec::new("options.startFolder", "Folder shown when Quatrelle opens", "File › Options › General", start_folder).params(
+            r#"{"at": "inbox" (the first account's) | "last" (the folder last shown) | "folder", "account"?: string, "folder"?: string (with "folder": its account's id and path)} → as given (one gone by then: the Inbox)"#,
         ),
     ]
 }
@@ -131,4 +134,23 @@ fn default_reminder(s: &mut Session, v: &Value) -> CmdResult {
     s.prefs.defaults.reminder = minutes;
     s.prefs.defaults.all_day_reminder = all_day;
     Ok(json!({"minutes": minutes, "allDay": all_day}))
+}
+
+fn start_folder(s: &mut Session, v: &Value) -> CmdResult {
+    let start = match p::req_str(v, "at")? {
+        "inbox" => StartAt::Inbox,
+        "last" => StartAt::Last,
+        "folder" => {
+            let (account, folder) = (p::req_str(v, "account")?.to_string(), p::req_str(v, "folder")?.to_string());
+            if s.folder(&account, &folder).is_none_or(|f| !f.selectable) {
+                return Err(CmdError::Params(format!("no folder `{folder}` in account `{account}`")));
+            }
+            StartAt::Folder { account, folder }
+        }
+        _ => return Err(CmdError::Params("`at` is \"inbox\", \"last\" or \"folder\"".into())),
+    };
+    let d = &mut s.prefs.defaults;
+    d.last_view = (start == StartAt::Last && s.view != View::Empty).then(|| s.view.clone());
+    d.start = start;
+    Ok(json!(d.start))
 }

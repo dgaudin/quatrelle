@@ -414,6 +414,7 @@ impl Session {
                     }
                 }
                 self.organizing_follows_folder(account, from, to, delimiter);
+                self.start_follows_folder(account, from, to, delimiter);
             }
             Op::DeleteFolder { path } => {
                 self.cache.retain(|(acc, f), _| acc != account || !quatrelle_model::is_within(f, path, delimiter));

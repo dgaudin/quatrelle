@@ -18,6 +18,7 @@ mod online_archive;
 mod previews;
 mod readable_names;
 mod shared_deleting;
+mod start;
 mod transfer;
 mod whole_rows;
 mod work;

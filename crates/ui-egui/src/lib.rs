@@ -729,6 +729,7 @@ impl MailApp {
             spellcheck::set_personal(self.session.prefs.spelling.clone());
             self.session.note_new_calendars();
             self.session.refresh_list();
+            self.session.open_at_start();
             // How much mail to keep, before any account connects.
             self.session.apply_sync_prefs();
             // Teams goes on with the sign-in kept (the session opened before the settings came).

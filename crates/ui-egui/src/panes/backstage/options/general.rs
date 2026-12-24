@@ -7,6 +7,8 @@ use super::*;
 use crate::BrowserProfile;
 use quatrelle_engine::{MEETINGS_PROFILE, is_profile_dir};
 
+mod starting;
+
 pub(super) fn general(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = st.tokens;
     let o = Rows(&t);
@@ -84,6 +86,8 @@ pub(super) fn general(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Act
             },
         );
     });
+
+    starting::card(ui, s, &t, acts);
 
     // The browser Teams meetings open in: on the desktop only (in the browser, a meeting opens in
     // a tab of its own).

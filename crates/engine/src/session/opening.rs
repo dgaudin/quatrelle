@@ -65,6 +65,7 @@ impl Session {
             self.jobs.push(Job::SyncFolder { account: account.clone(), folder: folder.clone() });
         }
         self.view = view;
+        self.note_last_view();
         self.filter_keep = None;
         self.search = None;
         self.stop_server_search();
