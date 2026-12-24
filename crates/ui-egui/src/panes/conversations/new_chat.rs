@@ -6,8 +6,9 @@
 //! people listed under "To:": [`escape`]). The chat it hides isn't on screen (`MailApp::announce`
 //! tells the engine so); a chat opened from behind it takes its place, the pane set aside the same
 //! way ([`leave`], [`each_frame`]). "To:" (`people_row.rs`) picks the people, at most
-//! `NEW_CHAT_PEOPLE`, in the organisation's directory (`teams.people`), a guest marked "External";
-//! from two on, a group name. At the foot, a chat's box (`writing.rs`, its draft under [`NEW`]:
+//! `NEW_CHAT_PEOPLE`, in the organisation's directory (`teams.people`), and people of other
+//! organisations: met already, or by a whole address (`new_chat/outside.rs`: how each is marked, and what
+//! to do when Teams refuses); from two on, a group name. At the foot, a chat's box (`writing.rs`, its draft under [`NEW`]:
 //! bold, italic, emoji, files and pictures; no "@" offer, no ↑): Enter there creates the
 //! conversation with its first message ([`send`]), what was written staying in the pane until the
 //! chat is made. While it is created, everything waits, Cancel too (the request is out: its answer
@@ -21,16 +22,16 @@
 //! under [`NEW_WEBEX`]), for one person. The box is one for them all ([`Who`]).
 //!
 //! What is hostile here: the directory's names and addresses (Graph's), drawn and bounded by
-//! `people_row.rs`; Teams' code for a refusal, on one line. The engine takes only the people the
-//! directory gave (H13).
+//! `people_row.rs`; Teams' code for a refusal, on one line; an address pasted, never cut to a shorter one,
+//! which would be someone else's ([`TO_CHARS`]). The engine takes only the people the directory gave (H13).
 
 use egui::{Align, Color32, Layout, RichText, Ui};
-use quatrelle_engine::model::pim::teams::{NAME_CHARS, NotCreated, Person, one_line};
+use quatrelle_engine::model::pim::teams::{NAME_CHARS, NEW_CHAT_PEOPLE, NotCreated, Person, TEAMS_QUERY_CHARS, one_line, person_key};
 use quatrelle_engine::{Session, TeamsCreating};
 use serde_json::{Map, Value, json};
 
 use super::ConversationsUi;
-use super::people_row::{Answer, Found, PeopleRow};
+use super::people_row::{Answer, Found, PeopleRow, Takes};
 use crate::Action;
 use crate::theme::{self, Tokens};
 
@@ -51,12 +52,15 @@ pub(crate) const NEW: &str = "";
 pub(crate) const NEW_TALK: &str = "\u{1}new";
 /// The new Webex conversation's.
 pub(crate) const NEW_WEBEX: &str = "\u{1}webex";
+/// The longest text "To:" takes, in characters: more than the longest address, so that none is cut to
+/// another.
+const TO_CHARS: usize = 320;
 /// The widest the group name's field is.
 const TOPIC_W: f32 = 360.0;
 
 /// What the new conversation's pane holds between frames: its "To:" (read and written as the
 /// pane's own: `Deref`), and what is asked beside it.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub(crate) struct NewChat {
     people: PeopleRow<Person>,
     /// The group's name (sent from two people on).
@@ -64,8 +68,17 @@ pub(crate) struct NewChat {
     /// The pane asked for the conversation and the engine took it: a failure since is the pane's
     /// own, and said (one left from before it opened isn't).
     pub(super) asked: bool,
+    /// Whom it was asked for with: a refusal is about them, whoever is picked since.
+    asked_of: Vec<Person>,
     /// A chat was opened from behind the pane: at the next frame it takes the pane's place.
     pub(super) leaving: bool,
+}
+
+impl Default for NewChat {
+    fn default() -> Self {
+        let takes = Takes { most: NEW_CHAT_PEOPLE, chars: TO_CHARS, asked: TEAMS_QUERY_CHARS, whole: |_| None };
+        NewChat { people: PeopleRow::taking(takes), topic: String::new(), asked: false, asked_of: Vec::new(), leaving: false }
+    }
 }
 
 impl std::ops::Deref for NewChat {
@@ -130,11 +143,11 @@ impl Who {
     }
 }
 
-/// A person of the organisation's directory: their address after the name, "External" before it for
-/// a guest. An id is the same whatever its capitals.
+/// A person as Teams knows them: their address after the name, "External" before it for someone of another
+/// organisation, "Guest" for a guest of the user's. The same person whatever the capitals of what tells them.
 impl From<&Person> for Found {
     fn from(p: &Person) -> Found {
-        Found { key: p.id.to_ascii_lowercase(), name: p.name.clone(), detail: p.address.clone(), tag: p.guest.then(|| tl!("External")), note: None }
+        outside::said_of(p)
     }
 }
 
@@ -222,16 +235,17 @@ fn line(ui: &mut Ui, text: &str, color: Color32) {
 }
 
 /// Enter in the box with someone picked and something to send (`message`, the box's params):
-/// the conversation asked for with them, the group's name from two people on, and that first
-/// message.
+/// the conversation asked for with them (by their ids, or their addresses for those known by it alone), the
+/// group's name from two people on, and that first message.
 pub(super) fn send(n: &mut NewChat, mut message: Map<String, Value>, acts: &mut Vec<Action>) {
-    let people: Vec<&str> = n.picked.iter().map(|p| p.id.as_str()).collect();
+    let people: Vec<String> = n.picked.iter().map(person_key).collect();
     message.insert("people".into(), json!(people));
     let topic = n.topic.trim();
     if n.picked.len() >= 2 && !topic.is_empty() {
         message.insert("topic".into(), json!(topic));
     }
     n.asked = true;
+    n.asked_of.clone_from(&n.people.picked);
     acts.push(Action::Run("teams.create", Value::Object(message)));
 }
 
@@ -240,9 +254,10 @@ fn answer(s: &Session) -> Option<Answer<'_, Person>> {
     s.teams.people.as_ref().map(|p| Answer { query: &p.query, people: &p.people, waiting: p.waiting, failed: p.failed })
 }
 
-/// The directory asked for the text "To:" gave, if any (an empty one: the people found forgotten).
+/// The directory asked for the text "To:" gave, if any (an empty one: the people found forgotten); not for
+/// one longer than an address.
 fn look_up(query: Option<String>, acts: &mut Vec<Action>) {
-    if let Some(query) = query {
+    if let Some(query) = query.filter(|q| q.chars().count() <= TEAMS_QUERY_CHARS) {
         acts.push(Action::Run("teams.people", json!({"query": query})));
     }
 }
@@ -257,7 +272,7 @@ pub(crate) fn pane(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tokens
         return;
     }
     let waiting = matches!(s.teams.creating, Some(TeamsCreating::Waiting { .. }));
-    let mut cancel = false;
+    let (mut cancel, mut way) = (false, None);
     egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 10)).show(ui, |ui| {
         cancel = heading(ui, t, waiting);
         // Cancel first: nothing typed or pressed in the same frame goes out.
@@ -265,7 +280,7 @@ pub(crate) fn pane(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tokens
             return;
         }
         let Some(n) = c.new_chat.as_mut() else { return };
-        state(s, n, ui, t);
+        way = state(s, n, ui, t);
         if waiting {
             ui.disable();
         }
@@ -291,22 +306,30 @@ pub(crate) fn pane(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tokens
     if let Some(n) = c.new_chat.as_mut() {
         let area = egui::ScrollArea::vertical().id_salt("teams-new-chat-found").auto_shrink([false, false]);
         let margin = egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 8));
-        let picked = area.show(ui, |ui| margin.show(ui, |ui| n.list(to_id(), answer(s).as_ref(), ui, t)).inner);
+        let answer = answer(s);
+        let found = |ui: &mut Ui| {
+            if outside::personal(n, answer.as_ref()) {
+                way = outside::personal_ways(s, n, ui, t).or(way.take());
+                return None;
+            }
+            n.list(to_id(), answer.as_ref(), ui, t)
+        };
+        let picked = area.show(ui, |ui| margin.show(ui, found).inner);
         look_up(picked.inner, acts);
     }
+    let written = c.drafts.get(NEW).map(|d| d.text.as_str()).unwrap_or_default();
+    outside::take(s, way, written, acts);
 }
 
 /// Where the creation stands, under the heading: "Creating the conversation…" while it's waited
-/// for; a failure the pane asked for, in the danger colour, and why.
-fn state(s: &Session, n: &NewChat, ui: &mut Ui, t: &Tokens) {
+/// for; a failure the pane asked for, why, and the ways out ([`outside::refusal`]), the one chosen.
+fn state(s: &Session, n: &NewChat, ui: &mut Ui, t: &Tokens) -> outside::Chosen {
     match &s.teams.creating {
         Some(TeamsCreating::Waiting { .. }) => line(ui, tl!("Creating the conversation…"), t.dim),
-        Some(TeamsCreating::Failed { why, code }) if n.asked => {
-            line(ui, tl!("Teams didn't create the conversation"), t.danger);
-            line(ui, &why_not(*why, code.as_deref()), t.dim);
-        }
+        Some(TeamsCreating::Failed { why, code }) if n.asked => return outside::refusal(s, n, *why, code.as_deref(), ui, t),
         _ => {}
     }
+    None
 }
 
 /// Why a conversation wasn't created, as the window says it (Teams' code on one line).

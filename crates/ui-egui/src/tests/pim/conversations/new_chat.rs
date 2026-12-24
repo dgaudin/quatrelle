@@ -3,13 +3,13 @@
 //! UI tests: a new conversation, written in the open chat's place (decision 14). Ctrl+N or the
 //! list's button opens it with the keyboard in "To:", which asks the directory 300 ms after the
 //! last key; the people found are picked as chips (↑ and ↓ choose, Enter picks, Backspace takes the
-//! last away, a guest marked External, a name drawn as its text on one line, at most 20), a group
+//! last away, a guest marked Guest, a name drawn as its text on one line, at most 20), a group
 //! name from two people on. Enter in the box creates the conversation with its first message;
 //! while it's created everything waits; a failure, a refusal or a first message refused keeps the
 //! people, the text and the files, and says why; the chat made (or the one-to-one chat there
 //! already) takes the pane's place. Esc sets it aside with all it holds, Cancel closes it (not
 //! while it's created), the list's search kept. With `QUATRELLE_FRAME_PNG` set to a folder, the
-//! pane is painted there, light and dark.
+//! pane is painted there, light and dark. People of other organisations: `chat/outside/writing.rs`.
 
 use std::path::PathBuf;
 
@@ -30,11 +30,11 @@ const SAM: &str = "00000000-0000-0000-0000-0000000000c3";
 /// The one-to-one chat with Ana.
 const WITH_ANA: &str = "19:00000000-0000-0000-0000-0000000000a1_riley@unq.gbl.spaces";
 
-fn person(id: &str, name: &str, address: &str, guest: bool) -> Person {
+pub(super) fn person(id: &str, name: &str, address: &str, guest: bool) -> Person {
     Person { id: id.into(), name: name.into(), address: address.into(), guest, ..Default::default() }
 }
 
-fn ana() -> Person {
+pub(super) fn ana() -> Person {
     person(ANA, "Ana Exemple", "ana@contoso.example", false)
 }
 
@@ -53,21 +53,21 @@ fn many(i: usize) -> Person {
 }
 
 /// The new conversation's pane.
-fn pane_of(a: &MailApp) -> &crate::conversations::NewChat {
+pub(super) fn pane_of(a: &MailApp) -> &crate::conversations::NewChat {
     a.ui.conversations.new_chat.as_ref().expect("the new conversation's pane")
 }
 
-fn picked(a: &MailApp) -> Vec<String> {
+pub(super) fn picked(a: &MailApp) -> Vec<String> {
     pane_of(a).picked.iter().map(|p| p.name.clone()).collect()
 }
 
 /// What the new conversation's box holds.
-fn in_new_box(a: &MailApp) -> String {
+pub(super) fn in_new_box(a: &MailApp) -> String {
     a.ui.conversations.drafts.get(NEW).map(|d| d.text.clone()).unwrap_or_default()
 }
 
 /// The params of the conversations asked to be created.
-fn creates(acts: &[Action]) -> Vec<Value> {
+pub(super) fn creates(acts: &[Action]) -> Vec<Value> {
     asked(acts, "teams.create")
 }
 
@@ -78,15 +78,15 @@ fn answered(a: &mut MailApp, query: &str, people: Vec<Person>) {
 }
 
 /// The window, and the pane's clock (in seconds).
-struct Win {
-    ctx: egui::Context,
+pub(super) struct Win {
+    pub(super) ctx: egui::Context,
     time: f64,
 }
 
 impl Win {
     /// The support chat open in Conversations, a window over it (its fonts from frames of it whole),
     /// and the new conversation opened (as Ctrl+N opens it) when `open`; the jobs the app sends.
-    fn app(name: &str, rows: Vec<ChatRow>, open: bool) -> (MailApp, PathBuf, Win, Shared<Job>) {
+    pub(super) fn app(name: &str, rows: Vec<ChatRow>, open: bool) -> (MailApp, PathBuf, Win, Shared<Job>) {
         let (mut a, dir, jobs) = chat_app(name, group_row(), TEAMS_LINK, vec![]);
         if !rows.is_empty() {
             a.session.teams_apply(teams::Event::Chats { rows: [vec![group_row()], rows].concat() });
@@ -103,7 +103,7 @@ impl Win {
 
     /// The pane alone, `after` seconds after the last frame, given `events`: what it asked for, and
     /// what it drew.
-    fn pane(&mut self, a: &mut MailApp, after: f64, events: Vec<Event>) -> (Vec<Action>, Vec<egui::Shape>) {
+    pub(super) fn pane(&mut self, a: &mut MailApp, after: f64, events: Vec<Event>) -> (Vec<Action>, Vec<egui::Shape>) {
         // After the frames of the window whole, which keep their own clock.
         self.time = self.time.max(self.ctx.input(|i| i.time)) + after;
         let input = RawInput {
@@ -131,7 +131,7 @@ impl Win {
     }
 
     /// `events` given to the pane a frame each, a moment apart, then one more: what it asked for.
-    fn typed(&mut self, a: &mut MailApp, events: Vec<Event>) -> Vec<Action> {
+    pub(super) fn typed(&mut self, a: &mut MailApp, events: Vec<Event>) -> Vec<Action> {
         let mut acts = Vec::new();
         for e in events {
             acts.extend(self.pane(a, 0.02, vec![e]).0);
@@ -142,7 +142,7 @@ impl Win {
 
     /// A few frames of the pane alone, a moment apart: what they asked for, and the last one's
     /// texts.
-    fn settled(&mut self, a: &mut MailApp) -> (Vec<Action>, Vec<(String, egui::Rect)>) {
+    pub(super) fn settled(&mut self, a: &mut MailApp) -> (Vec<Action>, Vec<(String, egui::Rect)>) {
         let mut acts = Vec::new();
         for _ in 0..5 {
             acts.extend(self.pane(a, 0.02, vec![]).0);
@@ -152,12 +152,12 @@ impl Win {
         (acts, texts_of(&shapes))
     }
 
-    fn texts(&mut self, a: &mut MailApp) -> Vec<(String, egui::Rect)> {
+    pub(super) fn texts(&mut self, a: &mut MailApp) -> Vec<(String, egui::Rect)> {
         self.settled(a).1
     }
 
     /// A click on the pane alone at `at`: what it asked for.
-    fn click(&mut self, a: &mut MailApp, at: egui::Pos2) -> Vec<Action> {
+    pub(super) fn click(&mut self, a: &mut MailApp, at: egui::Pos2) -> Vec<Action> {
         let press = |pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
         let mut acts = Vec::new();
         for events in [vec![Event::PointerMoved(at)], vec![press(true)], vec![press(false)], vec![]] {
@@ -167,7 +167,7 @@ impl Win {
     }
 
     /// A click on the text `text` drawn in the pane.
-    fn click_text(&mut self, a: &mut MailApp, text: &str) -> Vec<Action> {
+    pub(super) fn click_text(&mut self, a: &mut MailApp, text: &str) -> Vec<Action> {
         let texts = self.texts(a);
         let at = rect_of(&texts, |t| t == text).unwrap_or_else(|| panic!("{text} drawn: {texts:?}")).center();
         self.click(a, at)
@@ -175,7 +175,7 @@ impl Win {
 
     /// `text` typed in "To:" (which has the keyboard), then the pause: the directory asked, as
     /// the pane asks it, and answering `people`.
-    fn look_up(&mut self, a: &mut MailApp, text: &str, people: Vec<Person>) {
+    pub(super) fn look_up(&mut self, a: &mut MailApp, text: &str, people: Vec<Person>) {
         a.ui.conversations.new_chat.as_mut().expect("open").focus = true;
         self.pane(a, 0.02, vec![]);
         let mut acts = self.typed(a, vec![Event::Text(text.into())]);
@@ -197,13 +197,13 @@ impl Win {
     }
 
     /// `text` written in the box (a click on it first).
-    fn write(&mut self, a: &mut MailApp, text: &str) {
+    pub(super) fn write(&mut self, a: &mut MailApp, text: &str) {
         self.click_text(a, "Write a message");
         self.typed(a, vec![Event::Text(text.into())]);
     }
 
     /// Enter in the box: what the pane asked for, done by the window.
-    fn send(&mut self, a: &mut MailApp) -> Vec<Value> {
+    pub(super) fn send(&mut self, a: &mut MailApp) -> Vec<Value> {
         let acts = self.typed(a, vec![enter()]);
         let asked = creates(&acts);
         for act in acts {
@@ -358,20 +358,20 @@ fn backspace_takes_the_last_chip() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// A guest is marked "External", before the name, among the people found and on the chip; a
+/// A guest is marked "Guest", before the name, among the people found and on the chip; a
 /// chip's cross takes them away.
 #[test]
-fn a_guest_is_marked_external() {
+fn a_guest_is_marked_so() {
     let (mut a, dir, mut w, _) = Win::app("teams-new-guest", vec![], true);
     w.look_up(&mut a, "sam", vec![sam(), bruno()]);
     let texts = w.texts(&mut a);
-    let (mark, name) = (rect_of(&texts, |t| t == "External").expect("External"), rect_of(&texts, |t| t == "Sam Okafor").expect("Sam"));
+    let (mark, name) = (rect_of(&texts, |t| t == "Guest").expect("Guest"), rect_of(&texts, |t| t == "Sam Okafor").expect("Sam"));
     assert!(mark.right() <= name.left() && (mark.center().y - name.center().y).abs() < 6.0, "before the name: {mark:?} {name:?}");
     let bruno_at = rect_of(&texts, |t| t == "Bruno Reis").expect("Bruno");
-    assert_eq!(texts.iter().filter(|(t, _)| t == "External").count(), 1, "Bruno isn't marked: {texts:?} {bruno_at:?}");
+    assert_eq!(texts.iter().filter(|(t, _)| t == "Guest").count(), 1, "Bruno isn't marked: {texts:?} {bruno_at:?}");
     w.typed(&mut a, vec![enter()]);
     let texts = w.texts(&mut a);
-    let (mark, name) = (rect_of(&texts, |t| t == "External").expect("External"), rect_of(&texts, |t| t == "Sam Okafor").expect("Sam"));
+    let (mark, name) = (rect_of(&texts, |t| t == "Guest").expect("Guest"), rect_of(&texts, |t| t == "Sam Okafor").expect("Sam"));
     assert!(mark.right() <= name.left() && (mark.center().y - name.center().y).abs() < 6.0, "on the chip: {mark:?} {name:?}");
     let cross = pane_control(&mut w, &mut a, "Remove: Sam Okafor").expect("the chip's cross");
     w.click(&mut a, cross);
@@ -731,12 +731,12 @@ fn the_new_conversation_in_light_and_dark() {
     };
     painted(&mut a, &w.ctx, "empty", &["New conversation", "To:", "A name or an address", "Write a message"]);
     w.look_up(&mut a, "a", vec![ana(), sam()]);
-    painted(&mut a, &w.ctx, "found", &["Ana Exemple", "ana@contoso.example", "External", "Sam Okafor"]);
+    painted(&mut a, &w.ctx, "found", &["Ana Exemple", "ana@contoso.example", "Guest", "Sam Okafor"]);
     w.typed(&mut a, vec![enter()]);
     w.pick(&mut a, sam());
     let n = a.ui.conversations.new_chat.as_mut().expect("open");
     n.topic = "Launch".into();
-    painted(&mut a, &w.ctx, "group", &["Ana Exemple", "Sam Okafor", "External", "Launch"]);
+    painted(&mut a, &w.ctx, "group", &["Ana Exemple", "Sam Okafor", "Guest", "Launch"]);
     w.write(&mut a, "hello");
     assert_eq!(w.send(&mut a).len(), 1);
     painted(&mut a, &w.ctx, "creating", &["Creating the conversation…", "hello", "Launch"]);

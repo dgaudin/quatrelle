@@ -278,6 +278,11 @@ where
         clicked.and_then(|p| self.pick(id, p, ui))
     }
 
+    /// Whether someone can be picked for what's typed.
+    pub(crate) fn offers(&self, answer: Option<&Answer<'_, P>>) -> bool {
+        !self.rows(answer).is_empty()
+    }
+
     /// Whoever can be picked for what's typed: the one it names by itself, unless the directory has them
     /// (their detail is the text typed), then the people found.
     fn rows<'a>(&self, answer: Option<&Answer<'a, P>>) -> Vec<(Cow<'a, P>, Found)> {
