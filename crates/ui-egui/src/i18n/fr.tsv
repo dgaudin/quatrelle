@@ -4694,8 +4694,8 @@ sensitivity	Normal	Normal
 sensitivity	Personal	Personnel
 sensitivity	Private	Privé
 	Confidential	Confidentiel
-	Sensitivity	Caractère
-	Sensitivity: {what}	Caractère : {what}
+	Sensitivity	Confidentialité
+	Sensitivity: {what}	Confidentialité : {what}
 	Expires on {when}	Expire le {when}
 	Asks for a delivery receipt	Demande un accusé de remise
 	No copy of it will be kept	Aucune copie n’en sera gardée
