@@ -661,6 +661,11 @@ listing is complete, and each message is announced once.
 
 ### Without the network, and on an older Talk
 
+**A message the server breaks on** each time (one with an emoji its database can't write, say) waits by
+itself, longer each time, and those written after it in its conversation wait behind it, in their order;
+those of the other conversations go. After five tries it is said not to be confirmed, to be sent again
+or discarded, and the next one goes.
+
 **Without the network**, a text written still waits in the outbox, silent or not, and the pictures
 come from this computer. All the rest here is refused in a sentence and nothing waits for the
 network: files (they come back in the box), scheduled messages, settings, joining, what was shared, and

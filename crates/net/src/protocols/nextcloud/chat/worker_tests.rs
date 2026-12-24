@@ -447,33 +447,41 @@ fn a_lost_send_is_not_sent_twice() {
     assert!(h.w.outbox.is_empty());
 }
 
-/// A message the server breaks on each time (500): the rooms are read meanwhile, and after a few tries it is
-/// told as not sent, those after it going. It held everything for ever: nothing else was sent, nor read.
+/// A message the server breaks on each time (500): the rooms are read meanwhile, those of the other rooms
+/// go, and after a few tries it is told as not sent, those after it in its room going then, in their order.
+/// It held everything for ever: nothing else was sent, nor read.
 #[test]
 fn a_message_the_server_breaks_on_holds_nothing_for_ever() {
-    let mut h = harness(vec![room("abc123", 1..=3), room("def456", 11..=13)]);
-    h.open("def456", true);
+    let mut h = harness(vec![room("abc123", 1..=3), room("def456", 11..=13), room("ghi789", 21..=23)]);
+    h.open("ghi789", true);
     h.settle();
     h.server().data.lock().unwrap().chat.breaks_on = Some("\u{1F600}");
     let send = |h: &mut Harness, room: &str, local: &str, text: &str| {
         h.job(Job::Send { account: ACCOUNT.into(), room: room.into(), local: local.into(), text: text.into(), place: Place::default() });
     };
     send(&mut h, "abc123", "l-1", "Good \u{1F600}");
+    send(&mut h, "abc123", "l-3", "After it");
     send(&mut h, "def456", "l-2", "Hello");
     h.settle();
-    h.add("def456", 14, "Read meanwhile");
+    let posted = |h: &Harness, room: &str| h.routes_matching(&format!("POST /ocs/v2.php/apps/spreed/api/v1/chat/{room}")).len();
+    assert_eq!((posted(&h, "abc123"), posted(&h, "def456")), (1, 1), "the other room's goes at once, its own waits behind it");
+    // A second room's own trouble waits by itself too.
+    send(&mut h, "def456", "l-4", "Bad \u{1F600}");
+    h.settle();
+    h.add("ghi789", 24, "Read meanwhile");
     h.advance(20);
     h.settle();
-    let read = |h: &Harness| h.w.rooms.get("def456").map(|r| r.newest);
-    assert_eq!(read(&h), Some(14), "the rooms are read all the same");
+    let read = |h: &Harness| h.w.rooms.get("ghi789").map(|r| r.newest);
+    assert_eq!(read(&h), Some(24), "the rooms are read all the same");
     for _ in 0..60 {
         h.advance(30);
         h.settle();
     }
-    let posted = |h: &Harness, room: &str| h.routes_matching(&format!("POST /ocs/v2.php/apps/spreed/api/v1/chat/{room}")).len();
-    assert_eq!((posted(&h, "abc123"), posted(&h, "def456")), (5, 1));
+    assert_eq!((posted(&h, "abc123"), posted(&h, "def456")), (6, 6));
     let left: Vec<_> = h.w.outbox.iter().map(|r| (r.local.clone(), r.state.clone())).collect();
-    assert_eq!(left, [("l-1".to_string(), OutState::NotSent { reason: Unsent::Unconfirmed, code: Some("HTTP 500".into()) })]);
+    let broken = OutState::NotSent { reason: Unsent::Unconfirmed, code: Some("HTTP 500".into()) };
+    assert_eq!(left, [("l-1".to_string(), broken.clone()), ("l-4".to_string(), broken)]);
+    h.job(Job::Discard { account: ACCOUNT.into(), local: "l-4".into() });
     // Broken on everything, the server is down: what waits goes once it is up, however long that is.
     h.server().data.lock().unwrap().chat.breaks_on = None;
     h.server().data.lock().unwrap().next = vec![(500, String::new()); 1_000].into();

@@ -277,8 +277,8 @@ pub(crate) struct Worker {
     pub(super) outbox: Vec<OutRecord>,
     /// Those refused as they came: told, and not in the outbox.
     pub(super) not_taken: Vec<OutRecord>,
-    /// The one the server breaks on, which waits by itself.
-    pub(super) stall: super::outbox::Stall,
+    /// Those the server breaks on, which wait by themselves.
+    pub(super) stalls: super::outbox::Stalls,
     pub(super) next_seq: u64,
     pub(super) invites: Vec<TalkInvitation>,
     pub(super) invite_count: u32,
@@ -374,7 +374,7 @@ impl Worker {
             dirty: BTreeSet::new(),
             outbox: Vec::new(),
             not_taken: Vec::new(),
-            stall: Default::default(),
+            stalls: Default::default(),
             next_seq: 1,
             invites: Vec::new(),
             invite_count: 0,
@@ -626,7 +626,7 @@ impl Worker {
     /// A request went through: no more waiting, and the connection is told to be up again (once
     /// the first listing has been made: the status says nothing before it).
     pub(super) fn succeeded(&mut self) {
-        self.stall.answered();
+        self.stalls.answered();
         self.delay = Duration::ZERO;
         // Before what came is told: it ends by the server's time.
         self.tell_ahead();

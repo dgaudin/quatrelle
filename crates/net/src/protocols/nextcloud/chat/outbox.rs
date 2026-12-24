@@ -29,7 +29,7 @@ mod threads_tests;
 
 pub(super) use later::Laters;
 pub use later::laters_of;
-pub(super) use stalled::Stall;
+pub(super) use stalled::Stalls;
 pub(super) use threads::unplaced;
 
 /// The most messages waiting to go out.
@@ -316,11 +316,13 @@ impl Worker {
         self.emit_outbox();
     }
 
-    /// The messages that are due, one at a time in their order, until one has to wait.
+    /// The messages that are due, one at a time in their order, until one has to wait. One the server
+    /// breaks on holds those after it in its room alone, whose order is kept.
     pub(super) fn sends(&mut self) {
         for _ in 0..BURST {
-            let Some(r) = self.outbox.iter().find(|r| r.going()).cloned() else { return };
-            if self.blocked() || self.held_back(r.seq) || !self.deliver(r) {
+            let Some(r) = self.next_out() else { return };
+            let seq = r.seq;
+            if self.blocked() || (!self.deliver(r) && !self.held_back(seq)) {
                 return;
             }
         }
