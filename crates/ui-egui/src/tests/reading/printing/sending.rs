@@ -42,6 +42,21 @@ fn print_sends_the_pages_shown_to_the_printer_chosen() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Ctrl+P, then Enter: printed, as in Outlook; the first Enter alone, with nothing chosen.
+#[test]
+fn enter_prints_once_the_pages_are_shown() {
+    let (mut a, dir, desk) = reading("print-enter");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    ctrl_p(&ctx, &mut a);
+    settle(&ctx, &mut a);
+    assert!(desk.borrow().sent.is_empty());
+    frame(&ctx, &mut a, vec![key(Key::Enter, Modifiers::NONE)]);
+    settle(&ctx, &mut a);
+    assert_eq!(desk.borrow().sent.len(), 1);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The pages asked for alone are in what's sent; more copies than the printer makes by itself are
 /// written in it, each starting on a sheet of its own.
 #[test]

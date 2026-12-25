@@ -137,6 +137,8 @@ pub(crate) struct PrintPage {
     pub(crate) preview: Preview,
     /// The page setup's choices are shown.
     more: bool,
+    /// The keyboard goes to Print, once.
+    keyboard_to_print: bool,
     pub(crate) ask: Option<Ask>,
     pub(crate) sending: bool,
     /// Why the last sending failed, until the next; and why there are no pages to show.
@@ -170,6 +172,7 @@ impl PrintPage {
             language: "",
             preview: Preview::default(),
             more: false,
+            keyboard_to_print: true,
             ask: None,
             sending: false,
             error: None,

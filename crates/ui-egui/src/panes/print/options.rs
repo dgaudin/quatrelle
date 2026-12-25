@@ -65,8 +65,18 @@ fn head(ui: &mut Ui, page: &mut PrintPage, t: &Tokens) {
             return;
         }
         let any = matches!(&page.printers, Printers::Found(p) if !p.is_empty());
-        if widgets::accent_button(ui, Icon::Print, "Print", t, any && ready(page)).clicked() {
+        let on = any && ready(page);
+        let print = widgets::accent_button(ui, Icon::Print, "Print", t, on);
+        if print.clicked() {
             page.ask = Some(Ask::Print);
+        }
+        // Ctrl+P, then Enter: the keyboard is on Print once there's something to print, as Outlook's
+        // page has it, unless something else has it already.
+        if on && page.keyboard_to_print {
+            page.keyboard_to_print = false;
+            if ui.ctx().memory(|m| m.focused().is_none()) {
+                print.request_focus();
+            }
         }
         ui.add_space(4.0);
         let label = ui.label(RichText::new(tl!("Copies")).color(t.dim)).id;

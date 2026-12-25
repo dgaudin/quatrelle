@@ -216,8 +216,8 @@ pub(super) mod tests {
     }
 
     /// What was given to it, the file's mode and its folder's, and its bytes.
-    const NOTE: &str = r#"for a in "$@"; do echo "$a" >> "$here/said"; last="$a"; done
-ls -ld "$last" "$(dirname "$last")" | cut -c1-10 >> "$here/said"
+    const NOTE: &str = r#"for a in "$@"; do printf '%s\n' "$a" >> "$here/said"; last="$a"; done
+for p in "$last" "$(dirname "$last")"; do ls -ld "$p" | cut -c1-10 >> "$here/said"; done
 cat "$last" >> "$here/said""#;
 
     /// The program gets the title, the printer and the options, then the file after `--`, each on
