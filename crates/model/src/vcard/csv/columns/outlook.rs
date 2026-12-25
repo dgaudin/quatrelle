@@ -24,7 +24,8 @@ pub(super) fn simple(name: &str) -> Option<Binding> {
         "office" | "officelocation" | "bureau" => Office,
         "manager" | "managersname" | "responsable" | "nomduresponsable" => Manager,
         "assistant" | "assistantsname" | "assistante" | "nomdelassistante" | "nomdelassistant" => Assistant,
-        "nickname" | "surnom" | "initials" => Nickname,
+        // Not `Initials`: Outlook fills them in for everyone, and nobody is called by them.
+        "nickname" | "surnom" => Nickname,
         "spouse" | "conjoint" | "conjointe" | "nomduconjoint" => Spouse,
         "note" | "notes" | "comments" | "commentaires" | "remarques" => Note,
         "category" | "categories" | "keywords" | "labels" | "groupmembership" | "categorie" | "categoriesdivers" | "motscles" => Categories,

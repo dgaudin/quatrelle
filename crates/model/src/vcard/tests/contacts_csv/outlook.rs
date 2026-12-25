@@ -105,3 +105,15 @@ fn a_title_is_before_the_name_when_the_job_has_its_column() {
     assert!(text.contains(",Title,Suffix,") && text.contains(",Job Title,"), "under the names Outlook reads: {text}");
     assert_eq!(first(&text), card);
 }
+
+/// Outlook fills the initials in for everyone: nobody's nickname is `S.O.`, and the column is
+/// said to be left out.
+#[test]
+fn initials_are_no_nickname() {
+    for text in ["First Name,Last Name,Initials\r\nSam,Okafor,S.O.\r\n", "Prénom;Nom;Initiales\r\nSam;Okafor;S.O.\r\n"] {
+        let read = csv::read(text.as_bytes()).unwrap();
+        assert_eq!(read.cards.first().map(|c| c.nickname.as_str()), Some(""));
+        assert_eq!(read.ignored.len(), 1, "{:?}", read.ignored);
+    }
+    assert_eq!(first("First Name,Nickname,Initials\r\nSam,Sammy,S.O.\r\n").nickname, "Sammy");
+}
