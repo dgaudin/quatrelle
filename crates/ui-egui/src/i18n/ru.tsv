@@ -4734,6 +4734,7 @@ sensitivity	Confidential	Конфиденциальное
 	This message expires on {when}.	Срок этого письма истекает {when}.
 	This delivery report matches no message found in your sent mail. It may not be about one of yours.	Этот отчёт о доставке не соответствует ни одному из найденных отправленных писем. Возможно, он не о вашем письме.
 	The report names {who}, an address this message wasn't sent to from here.	В отчёте указан адрес {who}, на который это сообщение отсюда не отправлялось.
+	{who} is in neither To nor Cc: the copy of this message kept here doesn't say who was in Bcc.	{who} нет ни в поле «Кому», ни в поле «Копия»: в хранящейся здесь копии этого сообщения не указано, кто был в скрытой копии.
 	And {n} other recipients.	И ещё получателей: {n}.
 	Open the message sent: {subject}	Открыть отправленное письмо: {subject}
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	Сервер этой учётной записи не поддерживает уведомления о доставке. Письмо можно отправить без запроса.

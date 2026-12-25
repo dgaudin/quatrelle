@@ -4731,6 +4731,7 @@ sensitivity	Confidential	Vertrouwelijk
 	This message expires on {when}.	Dit bericht verloopt op {when}.
 	This delivery report matches no message found in your sent mail. It may not be about one of yours.	Dit bezorgingsrapport hoort bij geen bericht dat bij uw verzonden berichten is gevonden. Misschien gaat het niet over een van uw berichten.
 	The report names {who}, an address this message wasn't sent to from here.	Het rapport noemt {who}, een adres waarnaar dit bericht niet vanaf hier is verzonden.
+	{who} is in neither To nor Cc: the copy of this message kept here doesn't say who was in Bcc.	{who} staat niet bij Aan en niet bij CC: de kopie van dit bericht die hier wordt bewaard, vermeldt niet wie er in BCC stond.
 	And {n} other recipients.	En nog {n} ontvangers.
 	Open the message sent: {subject}	Het verzonden bericht openen: {subject}
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	De server van dit account biedt geen ontvangstbevestigingen. Het bericht kan weg zonder erom te vragen.

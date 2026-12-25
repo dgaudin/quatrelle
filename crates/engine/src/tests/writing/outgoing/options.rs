@@ -329,8 +329,24 @@ fn a_report_is_tied_only_to_what_was_sent() {
     s.apply(Event::Body { key: key.clone(), raw: report("m1@example.org") });
     let about = s.about_sent(&key).unwrap();
     for (who, went) in [("ana@example.com", true), ("KAI@example.com", true), ("lea@example.com", true), ("no@example.com", false), ("", false)] {
-        assert_eq!(about.went_to(who), went, "{who}");
+        assert_eq!((about.went_to(who), about.may_have_gone_to(who)), (went, false), "{who}");
     }
+    // A copy with no Bcc on it: none there on IMAP. A JMAP account's never says them, nor does one not read here:
+    // an address in neither To nor Cc may be one.
+    let bare = b"From: zoe@example.org\r\nTo: Ana <Ana@example.com>\r\n\r\nHi\r\n";
+    let may = |s: &mut Session, raw: Option<&[u8]>, jmap: Option<&str>| {
+        s.accounts.iter_mut().find(|a| a.config.id == id).unwrap().config.jmap = jmap.map(str::to_string);
+        match raw {
+            Some(raw) => s.store.as_ref().unwrap().write_body(&sent, raw).unwrap(),
+            None => s.store.as_ref().unwrap().remove_body(&sent),
+        }
+        s.apply(Event::Body { key: key.clone(), raw: report("m1@example.org") });
+        let about = s.about_sent(&key).unwrap();
+        assert!(!about.went_to("kim@example.com") && about.went_to("ana@example.com") == raw.is_some());
+        about.may_have_gone_to("kim@example.com")
+    };
+    assert!(!may(&mut s, Some(bare), None) && may(&mut s, None, None));
+    assert!(may(&mut s, Some(bare), Some("https://mail.example.org")) && !may(&mut s, Some(raw), Some("https://mail.example.org")));
     // Another message in its place says nothing of a report.
     s.apply(Event::Body { key: key.clone(), raw: b"From: ana@example.com\r\nSubject: Hi\r\n\r\nHi\r\n".to_vec() });
     assert!(s.about_sent(&key).is_none());

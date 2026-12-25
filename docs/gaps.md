@@ -1107,7 +1107,8 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   Drafts opened again know which one they have.
 - **What a message asks of its sending (1.15):** sensitivity, expiry, a delivery receipt, and where its
   copy goes or that none is kept, together in Options › Properties ([sending.md](sending.md)). A
-  delivery report is shown with the message it's about, for those it went to alone.
+  delivery report is shown with the message it's about, for those it went to alone; where the copy here says
+  nothing of a Bcc (JMAP), what became of an address in neither To nor Cc is said, and that it isn't vouched for.
 - **Contact groups (1.15):** made, changed, copied, moved and deleted in every account, from people's
   cards or addresses typed; a message, a meeting or a forwarded meeting goes to their people, once
   they've been seen. No member is lost on the way: one a server doesn't keep is sent again or said,

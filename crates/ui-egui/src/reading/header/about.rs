@@ -82,7 +82,8 @@ fn report(t: &Tokens, ui: &mut Ui, a: &quatrelle_engine::AboutSent, acts: &mut V
     };
     for r in a.report.recipients.iter().take(SHOWN) {
         // Not vouched for: who had the message knows its id, and could name anyone.
-        if !a.went_to(&r.address) {
+        let unsaid = a.may_have_gone_to(&r.address);
+        if !unsaid && !a.went_to(&r.address) {
             line(ui, Icon::Info, t.dim, &tf!("The report names {who}, an address this message wasn't sent to from here.", who = r.address), t.dim);
             continue;
         }
@@ -92,6 +93,10 @@ fn report(t: &Tokens, ui: &mut Ui, a: &quatrelle_engine::AboutSent, acts: &mut V
             _ => (Icon::Delivered, t.dim),
         };
         line(ui, icon, tint, &reported(r.action, &r.address), t.text);
+        if unsaid {
+            let why = tf!("{who} is in neither To nor Cc: the copy of this message kept here doesn't say who was in Bcc.", who = r.address);
+            line(ui, Icon::Info, t.dim, &why, t.dim);
+        }
     }
     let more = a.report.recipients.len().saturating_sub(SHOWN).saturating_add(a.report.more);
     if more > 0 {

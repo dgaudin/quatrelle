@@ -196,12 +196,23 @@ fn a_report_naming_someone_else_isnt_vouched_for() {
          Final-Recipient: rfc822; victim@example.com\r\nAction: delivered\r\nStatus: 2.0.0\r\n\r\n--b--\r\n",
         sent.message_id
     );
-    a.session.apply(MailEvent::Body { key, raw: raw.into_bytes() });
+    a.session.apply(MailEvent::Body { key: key.clone(), raw: raw.clone().into_bytes() });
     frame_sized(&ctx, &mut a, vec![], SIZE);
     let texts = drawn(&ctx, &mut a, SIZE);
     assert!(texts.contains(&format!("Delivered to {to}")), "{texts:?}");
     assert!(!texts.iter().any(|t| t == "Delivered to victim@example.com"), "{texts:?}");
     assert!(texts.iter().any(|t| t.starts_with("The report names victim@example.com")), "{texts:?}");
+
+    // Where the copy says nothing of a Bcc (JMAP), what became of one is said, and why it isn't vouched for.
+    a.session.accounts.iter_mut().find(|x| x.config.id == "sample").unwrap().config.jmap = Some("https://mail.example.com".into());
+    a.session.apply(MailEvent::Body {
+        key: key.clone(),
+        raw: raw.replace("example.com\r\nAction: delivered", "example.com\r\nAction: failed").into_bytes(),
+    });
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    let texts = drawn(&ctx, &mut a, SIZE);
+    assert!(texts.contains(&"Not delivered to victim@example.com".to_string()), "{texts:?}");
+    assert!(texts.iter().any(|t| t.starts_with("victim@example.com is in neither To nor Cc")), "{texts:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 

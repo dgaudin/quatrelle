@@ -4733,6 +4733,7 @@ sensitivity	Confidential	Confidencial
 	This message expires on {when}.	Este mensaje caduca el {when}.
 	This delivery report matches no message found in your sent mail. It may not be about one of yours.	Este informe de entrega no corresponde a ningún mensaje encontrado entre los enviados. Puede que no trate de uno suyo.
 	The report names {who}, an address this message wasn't sent to from here.	El informe menciona {who}, una dirección a la que este mensaje no se envió desde aquí.
+	{who} is in neither To nor Cc: the copy of this message kept here doesn't say who was in Bcc.	{who} no está ni en Para ni en CC: la copia de este mensaje guardada aquí no dice quién estaba en CCO.
 	And {n} other recipients.	Y {n} destinatarios más.
 	Open the message sent: {subject}	Abrir el mensaje enviado: {subject}
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	El servidor de esta cuenta no ofrece confirmaciones de entrega. El mensaje puede salir sin pedirla.

@@ -4730,6 +4730,7 @@ sensitivity	Confidential	機密
 	This message expires on {when}.	このメッセージは {when} に期限切れになります。
 	This delivery report matches no message found in your sent mail. It may not be about one of yours.	この配信レポートに一致する送信済みメッセージが見つかりません。あなたのメッセージに関するものではない可能性があります。
 	The report names {who}, an address this message wasn't sent to from here.	レポートに {who} の記載がありますが、このメッセージはここからそのアドレスには送信されていません。
+	{who} is in neither To nor Cc: the copy of this message kept here doesn't say who was in Bcc.	{who} は宛先にも CC にもありません。ここに保存されているこのメッセージのコピーには、BCC の相手が記録されていません。
 	And {n} other recipients.	ほか {n} 人の受信者。
 	Open the message sent: {subject}	送信したメッセージを開く: {subject}
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	このアカウントのサーバーは配信確認に対応していません。確認を求めずに送信できます。

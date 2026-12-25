@@ -4730,6 +4730,7 @@ sensitivity	Confidential	סודי
 	This message expires on {when}.	תוקף ההודעה יפוג ב-{when}.
 	This delivery report matches no message found in your sent mail. It may not be about one of yours.	דוח מסירה זה אינו תואם לאף הודעה שנמצאה בדואר ששלחת. ייתכן שאינו נוגע להודעה שלך.
 	The report names {who}, an address this message wasn't sent to from here.	הדוח מזכיר את {who}, כתובת שההודעה הזו לא נשלחה אליה מכאן.
+	{who} is in neither To nor Cc: the copy of this message kept here doesn't say who was in Bcc.	{who} אינו מופיע בשדה 'אל' ולא בשדה 'עותק': העותק של ההודעה הזו ששמור כאן אינו מציין מי היה בעותק מוסתר.
 	And {n} other recipients.	ועוד {n} נמענים.
 	Open the message sent: {subject}	פתח את ההודעה שנשלחה: {subject}
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	השרת של חשבון זה אינו מציע אישורי מסירה. אפשר לשלוח את ההודעה בלי לבקש אישור.
