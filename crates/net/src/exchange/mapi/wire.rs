@@ -29,10 +29,15 @@ pub const MAX_JAR: usize = 8 << 10;
 /// status is 200, every `X-ResponseCode` (the header's, and any after `DONE`) is 0, and the lines
 /// before the body are those the protocol has, within their bounds.
 pub fn payload<'a>(status: u16, headers: &[(String, String)], body: &'a [u8]) -> Read<&'a [u8]> {
+    payload_within(MAX_BODY, status, headers, body)
+}
+
+/// [`payload`], its HTTP body `max` bytes at most.
+pub(super) fn payload_within<'a>(max: usize, status: u16, headers: &[(String, String)], body: &'a [u8]) -> Read<&'a [u8]> {
     if status != 200 {
         return Err(Fail::Http(status));
     }
-    if body.len() > MAX_BODY {
+    if body.len() > max {
         return Err(Fail::Unreadable("a body too long"));
     }
     let mut codes = headers.iter().filter(|(k, _)| is_code(k)).peekable();

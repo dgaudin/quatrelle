@@ -86,7 +86,12 @@ impl Data {
                 }
             }
         }
-        let resolutions: String = set.iter().map(|m| format!("<t:Resolution>{m}</t:Resolution>")).collect();
+        let whole = op.attr("ReturnFullContactData") == Some("true");
+        let contact = |m: &str| {
+            let of = self.details.iter().find(|(a, _)| whole && m.contains(&format!("<t:EmailAddress>{}<", esc(a))));
+            of.map(|(_, x)| format!("<t:Contact>{x}</t:Contact>")).unwrap_or_default()
+        };
+        let resolutions: String = set.iter().map(|m| format!("<t:Resolution>{m}{}</t:Resolution>", contact(m))).collect();
         let answer = match set.len() {
             0 => "<m:R ResponseClass=\"Error\"><m:MessageText>No results were found.</m:MessageText>\
                   <m:ResponseCode>ErrorNameResolutionNoResults</m:ResponseCode></m:R>"

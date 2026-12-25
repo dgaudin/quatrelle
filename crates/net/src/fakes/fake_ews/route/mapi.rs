@@ -9,6 +9,7 @@
 
 use super::*;
 
+pub(crate) mod nspi;
 pub(crate) mod rops;
 
 /// The account's mailbox, as the logon and its messages' EntryIDs name it.
@@ -95,6 +96,8 @@ pub struct Mapi {
     /// yet): what the user does at that moment.
     #[allow(clippy::type_complexity)]
     pub on: Option<(&'static str, Box<dyn FnOnce() + Send>)>,
+    /// Its address book (`nspi.rs`).
+    pub book: nspi::Table,
     count: u64,
 }
 
@@ -202,7 +205,8 @@ impl Data {
         self.mapi.given_out.push(id.to_string());
         format!(
             "<Protocol Type=\"mapiHttp\" Version=\"1\"><MailStore><InternalUrl>{base}/mapi/emsmdb/?MailboxId={id}</InternalUrl>\
-             <ExternalUrl>{base}/mapi/emsmdb/?MailboxId={id}</ExternalUrl></MailStore></Protocol>"
+             <ExternalUrl>{base}/mapi/emsmdb/?MailboxId={id}</ExternalUrl></MailStore>{}</Protocol>",
+            self.nspi_protocol(&base, id)
         )
     }
 

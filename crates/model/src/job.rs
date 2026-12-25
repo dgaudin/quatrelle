@@ -500,6 +500,9 @@ pub enum Job {
     /// `item_id` (one of the two set), as Outlook's "+" before a list shows them; answered by
     /// [`Event::ListExpanded`]. Exchange only.
     ExpandList { account: String, address: String, item_id: Option<String> },
+    /// Look in the organisation's address book: a page of it, a search, someone's card, or the
+    /// copy kept on this computer; answered by [`Event::Directory`].
+    Directory { account: String, ask: crate::addr::directory::DirectoryAsk },
     /// Ask the language model set in Options: an OpenAI-compatible `chat/completions` under
     /// `url`, with `model` (its key, when it needs one, is in the keychain); `messages` are
     /// (role, text). Answered by [`Event::LlmAnswered`] with the same `id`.
@@ -690,6 +693,7 @@ impl Job {
             | Job::FindCertificates { account, .. }
             | Job::SearchDirectory { account, .. }
             | Job::ExpandList { account, .. }
+            | Job::Directory { account, .. }
             | Job::FetchCalendar { account, .. }
             | Job::GetAvailability { account, .. }
             | Job::GetMailTips { account, .. }

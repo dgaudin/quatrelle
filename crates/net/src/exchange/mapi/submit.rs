@@ -69,7 +69,7 @@ impl Known {
 
     /// `X-ClientInfo` of a new session ([MS-OXCMAPIHTTP] 2.2.3.3.4): the same GUID for all this
     /// client asks, and a number no other session of it had.
-    fn client_info(&mut self) -> std::result::Result<String, Fail> {
+    pub(super) fn client_info(&mut self) -> std::result::Result<String, Fail> {
         let client = match &self.client {
             Some(client) => client.clone(),
             None => self.client.insert(guid()?).clone(),
@@ -305,12 +305,19 @@ pub(super) struct Session {
     /// `X-RequestId`'s GUID, `{…}`, and the number of the last request.
     id: String,
     count: u64,
+    /// The longest answer taken.
+    max: usize,
 }
 
 impl Session {
+    /// A session at `url` nothing was asked in yet, its answers `max` bytes at most.
+    pub(super) fn open(c: &Client, url: &str, known: &mut Known, max: usize) -> std::result::Result<Session, Fail> {
+        let client = c.beside(url).map_err(Fail::Net)?.lasting(LASTS);
+        Ok(Session { client, jar: wire::Jar::default(), info: known.client_info()?, id: guid()?, count: 0, max })
+    }
+
     pub(super) fn connect(c: &Client, end: &Endpoint, known: &mut Known) -> std::result::Result<Session, Fail> {
-        let client = c.beside(&end.url).map_err(Fail::Net)?.lasting(LASTS);
-        let mut s = Session { client, jar: wire::Jar::default(), info: known.client_info()?, id: guid()?, count: 0 };
+        let mut s = Session::open(c, &end.url, known, wire::MAX_BODY)?;
         let answer = s.ask("Connect", bodies::connect(&end.dn))?;
         bodies::connected(&answer)?;
         Ok(s)
@@ -320,7 +327,7 @@ impl Session {
     fn request(&mut self, kind: &str, body: Vec<u8>) -> Request {
         self.count = self.count.saturating_add(1);
         let named = format!("{}:{}", self.id, self.count);
-        let req = Request::post(self.client.url(), wire::CONTENT_TYPE, body, wire::MAX_BODY)
+        let req = Request::post(self.client.url(), wire::CONTENT_TYPE, body, self.max)
             .header("X-RequestType", kind)
             .header("X-RequestId", &named)
             .header("X-ClientInfo", &self.info)
@@ -334,10 +341,10 @@ impl Session {
     /// The binary body of an answer, its cookies kept.
     fn read(&mut self, resp: &crate::http::Response) -> std::result::Result<Vec<u8>, Fail> {
         self.jar.take(&resp.headers)?;
-        wire::payload(resp.status, &resp.headers, &resp.body).map(<[u8]>::to_vec)
+        wire::payload_within(self.max, resp.status, &resp.headers, &resp.body).map(<[u8]>::to_vec)
     }
 
-    fn ask(&mut self, kind: &str, body: Vec<u8>) -> std::result::Result<Vec<u8>, Fail> {
+    pub(super) fn ask(&mut self, kind: &str, body: Vec<u8>) -> std::result::Result<Vec<u8>, Fail> {
         let req = self.request(kind, body);
         let resp = self.client.signed(req).map_err(Fail::Net)?;
         self.read(&resp)

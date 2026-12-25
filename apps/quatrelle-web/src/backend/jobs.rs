@@ -300,6 +300,7 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::FindCertificates { .. }
         | Job::SearchDirectory { .. }
         | Job::ExpandList { .. }
+        | Job::Directory { .. }
         | Job::ReplaceOutlookRules { .. }
         | Job::AskLlm { .. }
         | Job::ListLlmModels { .. }

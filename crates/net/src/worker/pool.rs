@@ -3,6 +3,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The pool: a worker started for each account, the jobs handed to them, and the events they report back.
 
+use quatrelle_model::addr::directory::{DirectoryAsk, DirectoryNo};
+
 use super::*;
 use credentials::typed_password;
 
@@ -618,6 +620,11 @@ impl Pool {
             Job::ExpandList { account, address, item_id } if !self.workers.contains_key(&account) => {
                 let error = Some("the account is offline".to_string());
                 self.sink.emit(Event::ListExpanded { account, address, item_id, members: Vec::new(), more: false, total: 0, error });
+            }
+            Job::Directory { account, ask: DirectoryAsk::Open } => scheduling::directory::open_copy(&self.store, &self.sink, account),
+            Job::Directory { account, ask } if !self.workers.contains_key(&account) => {
+                let why = "the account is offline".to_string();
+                self.sink.emit(Event::Directory { account, ask, answer: Err(DirectoryNo::Failed { why }) });
             }
             Job::GetRooms { account } if !self.workers.contains_key(&account) => {
                 self.sink.emit(Event::Rooms { account, lists: Vec::new(), rooms: Vec::new(), error: Some("the account is offline".into()) });

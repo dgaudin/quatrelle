@@ -14,6 +14,11 @@ use quatrelle_model::Addressee;
 
 use super::*;
 
+mod browsing;
+mod offline;
+pub use browsing::{CardState, DirectoryView, VIEW_ROWS};
+pub use offline::CopyState;
+
 /// Answers kept (the oldest go first).
 const KEPT: usize = 300;
 
@@ -57,6 +62,8 @@ pub(crate) struct Directory {
     asked: HashMap<String, String>,
     /// What waits its turn, per account, and who for.
     waiting: HashMap<String, VecDeque<(String, Asked)>>,
+    /// Each account's address book, as far as it was looked at.
+    browsed: HashMap<String, browsing::Browsed>,
 }
 
 /// A name as it's asked: trimmed, in lower case, cut to a length.

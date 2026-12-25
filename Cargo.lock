@@ -4155,6 +4155,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lzxd"
+version = "0.2.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c17f346186eccb574ba5581acefc514f0c70a642db4f96e245034a0a158a7168"
+
+[[package]]
 name = "mac-notification-sys"
 version = "0.6.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6233,6 +6239,7 @@ version = "1.15.0"
 dependencies = [
  "blake2 0.10.6",
  "cfb",
+ "crc32fast",
  "der 0.7.10",
  "fs4",
  "getrandom 0.4.3",
@@ -6242,6 +6249,7 @@ dependencies = [
  "ipconfig",
  "lettre",
  "log",
+ "lzxd",
  "mail-parser",
  "md-5",
  "md4",

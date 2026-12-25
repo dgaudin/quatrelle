@@ -503,6 +503,8 @@ pub(crate) struct Worker {
     /// What this account's Exchange server made of MAPI over HTTP (Delay Delivery): where it is,
     /// and whether it was refused, as long as this worker runs (a setting changed starts another).
     mapi: crate::exchange::mapi::submit::Known,
+    /// Its organisation's address book over the same (listed a page at a time), kept the same way.
+    address_book: crate::exchange::mapi::nspi::Book,
     /// Messages the account's server was given to send at their time, as they're written down on
     /// disk: taken back from there at the user's word ([`Worker::withdraw_all`]), and the user
     /// told of one the server still has after its time ([`Worker::late_on_server`]).
@@ -636,6 +638,7 @@ impl Worker {
             alive: Arc::default(),
             outbox_done: HashMap::new(),
             mapi: Default::default(),
+            address_book: Default::default(),
             held_there,
         }
     }
@@ -774,6 +777,7 @@ fn jumps_queue(j: &Job) -> bool {
             | Job::FindCertificates { .. }
             | Job::SearchDirectory { .. }
             | Job::ExpandList { .. }
+            | Job::Directory { .. }
             | Job::SyncDav { .. }
             | Job::SyncCalendars { .. }
             | Job::SyncFolder { .. }

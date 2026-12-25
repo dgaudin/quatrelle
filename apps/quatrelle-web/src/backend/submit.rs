@@ -106,6 +106,9 @@ impl Backend for WebBackend {
                 let error = Some("only an Exchange account's directory is searched".to_string());
                 emit(sh, Event::DirectoryPeople { account, query, people: Vec::new(), more: false, error })
             }
+            Job::Directory { account, ask } => {
+                emit(sh, Event::Directory { account, ask, answer: Err(quatrelle_engine::model::addr::directory::DirectoryNo::NotPermitted) })
+            }
             Job::ExpandList { account, address, item_id } => {
                 let error = Some("only an Exchange account's lists are expanded".to_string());
                 emit(sh, Event::ListExpanded { account, address, item_id, members: Vec::new(), more: false, total: 0, error })

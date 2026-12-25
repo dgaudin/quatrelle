@@ -11,6 +11,8 @@ use quatrelle_model::{Addressee, AddresseeKind};
 
 use super::*;
 
+pub mod cards;
+
 /// The biggest certificate (or bundle of them) taken from the directory.
 const MAX_CERT: usize = 64 * 1024;
 
@@ -305,7 +307,8 @@ impl Client {
 /// to a length; kept only with an internet address of a sane length, or as a contact group with a
 /// usable item id; its kind from its `MailboxType` (one nobody documented reads as unknown).
 fn addressee_of(b: &El) -> Option<Addressee> {
-    let name: String = b.text_of("Name").unwrap_or("").trim().chars().take(MAX_NAME).collect();
+    let shown = |c: &char| !c.is_control() && !quatrelle_model::pim::teams::is_invisible(*c);
+    let name: String = b.text_of("Name").unwrap_or("").chars().filter(shown).take(MAX_NAME).collect::<String>().trim().to_string();
     let kind = AddresseeKind::from_mailbox_type(b.text_of("MailboxType").unwrap_or("").trim());
     let address = b.text_of("EmailAddress").unwrap_or("").trim();
     let item_id = b.child("ItemId").and_then(|i| i.attr("Id")).unwrap_or("").trim();

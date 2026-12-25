@@ -127,7 +127,7 @@ fn codes(c: &mut Cut<'_>) -> Read<()> {
 }
 
 /// The auxiliary buffer that ends every answer, passed over.
-fn auxiliary(c: &mut Cut<'_>) -> Read<()> {
+pub(super) fn auxiliary(c: &mut Cut<'_>) -> Read<()> {
     let size = c.u32().and_then(|n| usize::try_from(n).ok()).filter(|n| *n <= MAX_AUX);
     size.and_then(|n| c.bytes(n)).map(drop).ok_or(Fail::Unreadable("its auxiliary buffer"))
 }

@@ -58,6 +58,11 @@ outlook-pst-rw = "1.2.14"
 # Outlook message files (.msg) are compound files (MS-CFB), read with cfb (MIT), as WordCraft
 # reads .doc files.
 cfb = "0.15"
+# Exchange's offline address book is compressed with LZX: its decoder (MIT OR Apache-2.0, no
+# dependency, no unsafe, fuzzed upstream), run behind `catch_unwind`; and CRC-32 for its blocks'
+# checksums (MIT OR Apache-2.0, already here through the archives and pictures).
+lzxd = "0.2.7"
+crc32fast = "1"
 # Kerberos sign-in for on-premises Exchange (EWS), in HTTP Negotiate: the SSPI crate makes the
 # SPNEGO tokens and hands Quatrelle the KDC exchanges as NetworkRequests (MIT OR Apache-2.0;
 # no network_client/dns_resolver/scard/tsssp feature, so neither reqwest nor rustls of it nor

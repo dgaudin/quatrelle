@@ -11,6 +11,8 @@ use quatrelle_model::pim::work_hours::{WORK_TIME_UNREACHED, WorkHours};
 
 use super::*;
 
+pub(super) mod directory;
+
 impl Worker {
     /// The server's room lists and rooms, answered with [`Event::Rooms`]: Exchange's and
     /// Microsoft 365's room lists, or the rooms and equipment a CalDAV server keeps (no lists).
@@ -290,6 +292,7 @@ pub(super) fn quick_job(j: &Job, acc: &AccountConfig) -> bool {
         // A mail folder's needs the folders' ids, which only the main connection keeps.
         Job::FolderPermissions { folder, .. } => acc.ews.is_some() && !matches!(folder, quatrelle_model::job::PermissionFolder::Mail { .. }),
         Job::ServerFolderSizes { .. } | Job::FindCertificates { .. } | Job::SearchDirectory { .. } | Job::ExpandList { .. } => acc.ews.is_some(),
+        Job::Directory { .. } => acc.ews.is_some() || acc.graph.is_some(),
         Job::SyncCalendars { calendars, .. } => acc.ews.is_some() && !calendars.is_empty(),
         // A meeting forwarded is sent as a message is, never behind a long sync.
         Job::ForwardEvent { .. } => acc.graph.is_some(),

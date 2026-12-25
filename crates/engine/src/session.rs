@@ -56,9 +56,9 @@ pub use listing::{ARRANGE_HEADINGS, Arrange, FolderRef, ListFilter, OUTBOX, Prev
 use listing::{ArrangeKeys, Preview, arrange_list_with, arranged, flag_rank, importance_group, person, size_group, type_rank};
 pub use mailboxes::ElsewhereWork;
 pub use mailboxes::{
-    ARCHIVE_READ_ONLY, CompactPhase, Compacted, DirectoryAnswer, Expansion, FIELD_NAMES, FieldId, FolderSizes, INDEX_MAX, MAX_SHOWN_MEMBERS,
-    MAX_SUGGESTIONS, MAX_TOTAL, MessagePolicy, PermissionsRefusal, PermissionsView, ROW_ACTIONS_MAX, RecoverBlock, Recovered, Recovering, RowAction,
-    ShareNotice, SharedFolder, Sizes, Source, Suggestion, directory_people, fill_name,
+    ARCHIVE_READ_ONLY, CardState, CompactPhase, Compacted, CopyState, DirectoryAnswer, DirectoryView, Expansion, FIELD_NAMES, FieldId, FolderSizes,
+    INDEX_MAX, MAX_SHOWN_MEMBERS, MAX_SUGGESTIONS, MAX_TOTAL, MessagePolicy, PermissionsRefusal, PermissionsView, ROW_ACTIONS_MAX, RecoverBlock,
+    Recovered, Recovering, RowAction, ShareNotice, SharedFolder, Sizes, Source, Suggestion, VIEW_ROWS, directory_people, fill_name,
 };
 use mailboxes::{Contacts, Folded, Showing, bare_name, directory_key, heading_text};
 pub(crate) use mailboxes::{HEADING_CHARS, none_offered, written_message_id};

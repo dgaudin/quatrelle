@@ -8,8 +8,10 @@ use quatrelle_model::{Addressee, AddresseeKind};
 use super::*;
 use crate::{FieldId, Suggestion};
 
+mod directory;
+
 pub(super) fn commands() -> Vec<CommandSpec> {
-    vec![
+    let mut all = vec![
         CommandSpec::new("people.suggest", "Suggest people", "Message › To", suggest).params(
             r#"{"window": number, "field": string (to, cc, bcc, replyTo, book-to, book-cc, book-bcc, cli, from, required, optional, rooms, att-required, att-optional, att-rooms, calendar, mailbox, rule-one, rule-any, search-people), "text": string, "account"?: string, "accepts"?: [kind codes] (none: every kind)} → [{"name", "email", "kind", "itemId"?, "source"}]"#,
         ),
@@ -22,7 +24,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("people.choose", "Choose who a name means", "Message › Names", choose).params(
             r#"{"window": number, "field": string, "token": string (the name as typed), "email"?: string (the person meant; neither it nor itemId: leave the name as typed), "name"?: string, "kind"?: kind code, "itemId"?: string (a contact group's)} → {"token", "written"}"#,
         ),
-    ]
+    ];
+    all.extend(directory::commands());
+    all
 }
 
 /// The field a command is about: its window and its name.

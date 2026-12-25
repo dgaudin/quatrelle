@@ -5,6 +5,8 @@
 
 use super::*;
 
+mod directory;
+
 /// A contact keeps Outlook's work details: the command stores them, and reading the card back
 /// gives them, so CardDAV, Exchange and a .pst carry the same fields.
 #[test]

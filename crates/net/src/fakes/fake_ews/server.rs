@@ -189,7 +189,8 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             continue;
         }
         // MAPI over HTTP (`route/mapi.rs`): nothing there, or a sign-in refused there alone.
-        let mapi = first.starts_with("POST /mapi/emsmdb/?MailboxId=");
+        let nspi = first.starts_with("POST /mapi/nspi/?MailboxId=") && shared.lock().unwrap().mapi.book.offered;
+        let mapi = nspi || first.starts_with("POST /mapi/emsmdb/?MailboxId=");
         if first.contains("/mapi/") {
             let (missing, refuses) = {
                 let mut d = shared.lock().unwrap();
@@ -371,8 +372,20 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             respond(&mut s, chunked, 500, &[], fault.as_bytes());
             continue;
         }
+        // The offline address book's folder.
+        if let Some(name) = first.strip_prefix(&format!("GET {OAB_PATH}")).and_then(|r| r.split(' ').next()) {
+            let mut d = shared.lock().unwrap();
+            d.offline_asked.push(name.to_string());
+            let found = d.offline_book.iter().find(|(n, _)| n == name).map(|(_, b)| b.clone());
+            drop(d);
+            respond(&mut s, chunked, if found.is_some() { 200 } else { 404 }, &[], &found.unwrap_or_default());
+            continue;
+        }
         if mapi {
-            let answer = shared.lock().unwrap().mapi_answer(&all, &body);
+            let answer = {
+                let mut d = shared.lock().unwrap();
+                if nspi { d.nspi_answer(&all, &body) } else { d.mapi_answer(&all, &body) }
+            };
             let super::route::mapi::Answer::Sent { status, headers, body } = answer else {
                 let _ = s.shutdown(std::net::Shutdown::Both);
                 return;
@@ -454,7 +467,12 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
                 let mut d = shared.lock().unwrap();
                 (d.mapi_protocol(capable, legacy_dn(&asked)), !capable || d.grommunio.keeps_exch)
             };
-            let exch = if others { format!("<Protocol><Type>EXCH</Type><EwsUrl>{url}</EwsUrl></Protocol>") } else { String::new() };
+            let oab = if shared.lock().unwrap().offline_book.is_empty() {
+                String::new()
+            } else {
+                format!("<OABUrl>https://elsewhere.example{OAB_PATH}</OABUrl>")
+            };
+            let exch = if others { format!("<Protocol><Type>EXCH</Type><EwsUrl>{url}</EwsUrl>{oab}</Protocol>") } else { String::new() };
             let public = format!("{mapi}{public}{mapped}{archive}");
             let answer = format!(
                 "<?xml version=\"1.0\"?><Autodiscover><Response><User><DisplayName>Riley</DisplayName><LegacyDN>{}</LegacyDN>\

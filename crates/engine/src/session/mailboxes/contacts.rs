@@ -237,7 +237,7 @@ impl Session {
         let directories = self
             .accounts
             .iter()
-            .filter(|a| a.config.ews.is_some())
+            .filter(|a| a.config.ews.is_some() || a.config.graph.is_some())
             .map(|a| (format!("directory:{}", a.config.id), "Global Address List".to_string(), a.config.email.clone()));
         books.chain(directories).collect()
     }

@@ -57,6 +57,7 @@ impl Session {
                 self.take_in_held();
             }
             Event::DirectoryPeople { account, query, people, more, error } => self.apply_directory(account, query, people, more, error),
+            Event::Directory { account, ask, answer } => self.apply_browsed(account, ask, answer),
             Event::ListExpanded { account, address, item_id, members, more, total, error } => {
                 self.list_expanded(&account, address, item_id, members, more, total, error)
             }

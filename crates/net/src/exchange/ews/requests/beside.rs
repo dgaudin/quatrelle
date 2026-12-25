@@ -22,6 +22,11 @@ impl Client {
         *self.scheme.borrow() == Scheme::Bearer
     }
 
+    /// What Autodiscover says of the account, asked once a session.
+    pub(crate) fn discovered(&self) -> Option<String> {
+        self.discovery()
+    }
+
     /// A session signed in as this one is, for `url`, on a connection of its own; how that
     /// address wants to be signed in to is learnt from its own challenge. `url` is one the
     /// account's credentials may go to: the caller sees to it.

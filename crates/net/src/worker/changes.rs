@@ -386,6 +386,7 @@ impl Worker {
             Job::FindCertificates { emails, .. } => self.directory_certificates(&emails),
             Job::SearchDirectory { query, .. } => self.search_directory(&query),
             Job::ExpandList { address, item_id, .. } => self.expand_list(address, item_id),
+            Job::Directory { ask, .. } => self.directory(ask),
             Job::FetchUrl { .. }
             | Job::FetchCalendar { .. }
             | Job::Discover { .. }

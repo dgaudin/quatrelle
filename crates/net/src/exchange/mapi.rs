@@ -21,6 +21,7 @@ pub(crate) mod abort;
 pub mod bodies;
 pub mod discover;
 pub mod ids;
+pub mod nspi;
 pub mod rops;
 pub(crate) mod submit;
 pub mod wire;

@@ -71,6 +71,9 @@ pub struct It {
     pub class: String,
 }
 
+/// The offline address book's folder on the fake server.
+pub(crate) const OAB_PATH: &str = "/OAB/d4f244a8-a8ec-442a-87a3-5236f82cabdc/";
+
 pub struct Data {
     pub folders: Vec<Fo>,
     pub items: Vec<It>,
@@ -469,6 +472,12 @@ pub struct Data {
     pub asked: Vec<route::options::Asked>,
     /// Its MAPI over HTTP, which a message sent for later is submitted through (`route/mapi.rs`).
     pub mapi: route::mapi::Mapi,
+    /// What the directory keeps of people besides their name: an address, and its `Contact`'s
+    /// elements, given when it's asked for all of it (`directory.rs`).
+    pub details: Vec<(String, String)>,
+    /// The offline address book's folder ([`OAB_PATH`]): its files, by name; and those asked for.
+    pub offline_book: Vec<(String, Vec<u8>)>,
+    pub offline_asked: Vec<String>,
     next: u32,
 }
 
@@ -661,6 +670,9 @@ impl Default for Data {
             deferred: Default::default(),
             asked: Vec::new(),
             mapi: Default::default(),
+            details: Vec::new(),
+            offline_book: Vec::new(),
+            offline_asked: Vec::new(),
             next: 0,
         };
         d.folders.push(Fo {

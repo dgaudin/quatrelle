@@ -7,6 +7,9 @@ use quatrelle_model::{Addressee, AddresseeKind};
 
 use super::*;
 
+mod browsing;
+mod offline;
+
 fn client(server: &super::server::Server) -> crate::ews::Client {
     crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap()
 }

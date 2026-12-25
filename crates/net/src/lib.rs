@@ -84,7 +84,7 @@ pub use exchange::kerberos::{
     ticket_is_kept,
 };
 #[doc(hidden)]
-pub use exchange::mapi;
+pub use exchange::{mapi, oab};
 pub use exchange::{ews, ews_sharing, graph, graph_pim, ntlm, work_time};
 #[cfg(feature = "fakes")]
 pub use fakes::{

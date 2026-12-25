@@ -15,6 +15,7 @@
 //! « Hélène Dupré », and a text written with its accents is ranked as it was.
 
 use quatrelle_model::addr::Accepts;
+use quatrelle_model::addr::directory::Colleague;
 use quatrelle_model::search::fold_word;
 use quatrelle_model::{Addressee, AddresseeKind};
 use serde::Serialize;
@@ -140,6 +141,9 @@ pub(crate) struct Cached {
 /// out again at most this often (seconds); once it's read, at once.
 const READING_EVERY: i64 = 1;
 
+/// The most people a copy of the address book offers one pass, the first by name.
+const COPY_MATCHES: usize = 200;
+
 /// A candidate, not yet cloned: how well it fits, how much it's used, its address in lower case
 /// (or a contact group's reference), and where it comes from.
 struct Candidate<'a> {
@@ -153,6 +157,8 @@ enum From<'a> {
     Book(&'a quatrelle_model::contacts::Contact),
     Index(&'a Addressee),
     Room(&'a String),
+    /// Someone of the copy of the organisation's address book kept here.
+    Copy(&'a Colleague),
     /// A contact group kept in the account's own address book.
     Group(&'a Addressee),
 }
@@ -237,6 +243,7 @@ impl Session {
     /// only what is kept is cloned.
     fn suggestion_pass(&mut self, account: Option<&str>, kinds: &[AddresseeKind], q: &str) -> Vec<Suggestion> {
         self.contacts_step(0);
+        self.open_all_kept();
         let now = self.clock.now;
         let book: Vec<Candidate> = self
             .contacts_book()
@@ -292,9 +299,22 @@ impl Session {
                 starts_with(&folded, "", q).then(|| Candidate { fit: fit(&folded, "", q), score: 0.0, key, from: From::Group(&g.who) })
             })
             .collect();
+        // The copies of the organisation's address book: the best of the many that fit.
+        let copied: Vec<(Colleague, String)> = self
+            .copies(account)
+            .into_iter()
+            .flat_map(|b| b.find(q, COPY_MATCHES).0)
+            .map(|c| (c.address.to_ascii_lowercase(), c))
+            .filter(|(key, _)| !key.is_empty())
+            .map(|(key, c)| (c, key))
+            .collect();
+        let copies: Vec<Candidate> = copied
+            .iter()
+            .map(|(c, key)| Candidate { fit: fit(&fold_word(&c.name), &fold_word(key), q), score: 0.0, key, from: From::Copy(c) })
+            .collect();
         let mut seen: HashSet<String> = HashSet::new();
         let mut hits: Vec<Hit> = Vec::new();
-        for candidates in [book, index, rooms, groups] {
+        for candidates in [book, index, rooms, groups, copies] {
             hits.extend(self.best_of(candidates, account, kinds, &mut seen));
         }
         if Accepts::taken_by(kinds, AddresseeKind::SharedMailbox) {
@@ -335,6 +355,7 @@ impl Session {
             if seen.contains(c.key) {
                 continue;
             }
+            let key = c.key;
             let (who, source) = match c.from {
                 From::Book(b) => {
                     // Mail exchanged counts first: Contacts is for someone known from there alone.
@@ -348,6 +369,11 @@ impl Session {
                     (Addressee { kind, ..a.clone() }, Source::Directory)
                 }
                 From::Room(name) => (Addressee::new(name.as_str(), c.key, AddresseeKind::Room), Source::RoomList),
+                From::Copy(c) => {
+                    let known = self.kind_lower(account, key);
+                    let kind = if known == AddresseeKind::Unknown { c.kind } else { known };
+                    (Addressee { kind, ..c.who() }, Source::Directory)
+                }
                 From::Group(g) => (g.clone(), Source::Contacts),
             };
             if Accepts::taken_by(kinds, who.kind) {

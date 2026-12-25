@@ -79,6 +79,7 @@ impl Worker {
                     | Job::FindCertificates { .. }
                     | Job::SearchDirectory { .. }
                     | Job::ExpandList { .. }
+                    | Job::Directory { .. }
                     | Job::WorkTime { .. }
                     | Job::ForwardEvent { .. }
                     | Job::SyncCalendars { .. }) => self.handle(j),
@@ -137,6 +138,7 @@ impl Worker {
         if let Some(Conn::Imap(c)) = self.conn.as_mut() {
             c.logout();
         }
+        self.address_book.close();
         self.conn = None;
     }
 

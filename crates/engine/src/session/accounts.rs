@@ -341,6 +341,7 @@ impl Session {
         self.forget_work(id);
         self.forget_transfers(id);
         self.clear_directory_index();
+        self.forget_browsed(id);
         self.forget_expansions(id);
         self.forget_name_checks(id);
         let mut kept = None;

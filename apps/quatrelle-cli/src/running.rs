@@ -208,7 +208,7 @@ fn work_of(j: &Job) -> Work {
         Job::ServerFolderSizes { .. } => Account("the server's folder sizes"),
         Job::ListRecoverable { .. } | Job::RestoreRecoverable { .. } => Account("recovering deleted items"),
         Job::FindCertificates { .. } => Account("certificates from the directory"),
-        Job::SearchDirectory { .. } | Job::ExpandList { .. } => Account("the directory"),
+        Job::SearchDirectory { .. } | Job::ExpandList { .. } | Job::Directory { .. } => Account("the directory"),
         Job::Archive { .. } | Job::PutBack { .. } => Account("archiving"),
         Job::FileMessages { .. } => Account("messages filed from files"),
         Job::Vote { .. } => Account("a vote"),
@@ -341,6 +341,9 @@ fn answer(j: &Job, e: &Event) -> Option<Result<(), String>> {
         (Job::FindCertificates { account, .. }, Event::DirectoryCertificates { account: a, error, .. }) if a == account => Some(said(error)),
         (Job::SearchDirectory { account, query }, Event::DirectoryPeople { account: a, query: q, error, .. }) if a == account && q == query => {
             Some(said(error))
+        }
+        (Job::Directory { account, ask }, Event::Directory { account: a, ask: q, answer }) if a == account && q == ask => {
+            Some(answer.as_ref().map(|_| ()).map_err(|no| format!("{no:?}")))
         }
         (Job::ExpandList { account, address, .. }, Event::ListExpanded { account: a, address: x, error, .. }) if a == account && x == address => {
             Some(said(error))

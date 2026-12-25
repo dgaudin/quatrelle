@@ -276,6 +276,7 @@ impl Session {
         self.save_drafts_due();
         self.web_calendars_due();
         self.refresh_rooms_due();
+        self.directory_due();
         self.talk_search_expire();
         // Talk's messages whose time is past.
         self.talk_expire();

@@ -16,8 +16,8 @@ pub(crate) use archive::{AgeState, Leaving, PolicyState, Transfers, none_offered
 mod echo;
 pub(crate) use echo::{Echo, Echoes, change_message};
 mod directory;
+pub use directory::{CardState, CopyState, DirectoryAnswer, DirectoryView, VIEW_ROWS, directory_people, fill_name};
 pub(crate) use directory::{Directory, bare_name, directory_key};
-pub use directory::{DirectoryAnswer, directory_people, fill_name};
 mod folder_edits;
 pub(crate) use folder_edits::FolderCopy;
 mod follow_up;

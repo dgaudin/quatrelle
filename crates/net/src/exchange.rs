@@ -14,6 +14,7 @@ pub mod kerberos;
 pub mod mapi;
 pub mod missed;
 pub mod ntlm;
+pub mod oab;
 pub(crate) mod protected;
 pub mod work_time;
 

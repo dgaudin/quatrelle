@@ -670,6 +670,12 @@ pub enum Event {
         total: usize,
         error: Option<String>,
     },
+    /// What the organisation's address book says to `ask` ([`Job::Directory`]), or why it doesn't.
+    Directory {
+        account: String,
+        ask: crate::addr::directory::DirectoryAsk,
+        answer: Result<crate::addr::directory::DirectorySaid, crate::addr::directory::DirectoryNo>,
+    },
     /// What [`Job::ImportIdentity`] kept: the certificate that signs and encrypts and its issuers
     /// (DER), and the older ones kept only to read mail encrypted to them (each one's certificate);
     /// or why not. A certificate older than the one in use is kept for reading only.
