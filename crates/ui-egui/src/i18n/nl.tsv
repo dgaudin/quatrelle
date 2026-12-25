@@ -4877,16 +4877,20 @@ key	Right	Rechts
 	For part of that day, {zone} is {shift} from the hours shown at the side	Een deel van die dag wijkt {zone} {shift} af van de uren aan de zijkant
 	An account that keeps nothing on this computer is left as it is.	Een account dat niets op deze computer bewaart, blijft zoals het is.
 	Export contacts (CSV)	Contactpersonen exporteren (CSV)
-	Import contacts (CSV)	Contactpersonen importeren (CSV)
-	Contacts (CSV)	Contactpersonen (CSV)
-	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	Contactpersonen importeren of exporteren als CSV (Outlook, Google Contacts of Thunderbird).
 	Ignored columns: {columns}	Genegeerde kolommen: {columns}
-	CSV files	CSV-bestanden
 	Couldn't export contacts: {error}	De contactpersonen konden niet worden geëxporteerd: {error}
-	This CSV file is too big to import	Dit CSV-bestand is te groot om te importeren
 	Open the file again afterwards to add them.	Open het bestand daarna opnieuw om ze toe te voegen.
-	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	Contactpersonen met meer dan een CSV-bestand kan bevatten (een foto, een zesde e-mailadres…): {n}. ‘Contact doorsturen’ maakt een kaart (.vcf) die alles bewaart.
 	Contact groups left out: {n}.	Weggelaten contactgroepen: {n}.
 	a CSV file holds 50,000 contacts at most	een CSV-bestand bevat hoogstens 50.000 contactpersonen
 	these contacts make a CSV file of more than 16 MB: choose an address book, or search for some	deze contactpersonen geven een CSV-bestand van meer dan 16 MB: kies een adresboek of zoek er enkele
 	none of its columns is a contact's, or it is too big to be read	geen van de kolommen hoort bij contactpersonen, of het bestand is te groot om te lezen
+	Import contacts	Contactpersonen importeren
+	Export contacts (.vcf)	Contactpersonen exporteren (.vcf)
+	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	Importeer contactpersonen uit Outlook, Google Contacts of Thunderbird (CSV), of contactkaarten (.vcf). De getoonde contactpersonen worden geëxporteerd als CSV voor dezelfde programma's, of als één .vcf-bestand dat alles bewaart.
+	Contacts (.csv, .vcf)	Contactpersonen (.csv, .vcf)
+	This file is too big to import	Dit bestand is te groot om te importeren
+	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Export contacts (.vcf)” makes a file that keeps everything.	Contactpersonen met meer dan een CSV-bestand kan bevatten (een foto, een zesde e-mailadres…): {n}. ‘Contactpersonen exporteren (.vcf)’ maakt een bestand dat alles bewaart.
+	Pictures and contact groups still coming from the server: {n}. Export again in a moment to have them.	Foto's en contactgroepen die nog van de server komen: {n}. Exporteer straks opnieuw om ze te krijgen.
+	Contact groups left out, with a member who has no address or can't be read here: {n}.	Weggelaten contactgroepen waarvan een lid geen adres heeft of hier niet kan worden gelezen: {n}.
+	Pictures left out, too big to be kept on this computer: {n}.	Weggelaten foto's die te groot zijn om op deze computer te bewaren: {n}.
+	these contacts make a .vcf file of more than 256 MB: choose an address book, or search for some	deze contactpersonen geven een .vcf-bestand van meer dan 256 MB: kies een adresboek of zoek er enkele

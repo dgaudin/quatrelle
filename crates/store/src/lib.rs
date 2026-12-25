@@ -782,7 +782,7 @@ pub fn another_may_be_closing(within: std::time::Duration) {
 
 pub use accounts::{CompactStep, Compacted, Recompressed, Recompressing};
 use atomic::private_dir;
-pub use atomic::{check_writable, patient, write_atomic};
+pub use atomic::{check_writable, patient, write_atomic, write_atomic_with};
 pub use bodies::{ARRIVALS_MAX, Handed};
 use files::{Files, Routed};
 pub use folders::{Lists, NOTED_MAX, NoteGuard, Noted, NumbersAside, ThreadIds, lists, message_ids, subject_id};

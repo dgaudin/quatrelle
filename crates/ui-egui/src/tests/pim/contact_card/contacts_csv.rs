@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! UI tests: contacts CSV confirmation, ignored columns, repeat import, and scoped export.
+//! UI tests: contacts brought in from a CSV or cards, ignored columns, repeat import, and the
+//! scoped exports, CSV and `.vcf`.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -76,8 +77,8 @@ fn native_csv_import_confirms_ignored_columns_and_sees_a_repeat() {
     let before = a.session.people("").len();
 
     a.act(Action::Backstage(crate::backstage::Page::Open));
-    click_label(&ctx, &mut a, "Import contacts (CSV)", tall());
-    assert_eq!(desk.borrow().asked.as_slice(), &[FileAsk::ContactsCsv]);
+    click_label(&ctx, &mut a, "Import contacts", tall());
+    assert_eq!(desk.borrow().asked.as_slice(), &[FileAsk::Contacts]);
     assert!(a.ui.dialog.is_none(), "the system dialog is still open");
     answer(&desk, path.clone());
     frame(&ctx, &mut a, vec![]);
@@ -101,7 +102,7 @@ fn native_csv_import_confirms_ignored_columns_and_sees_a_repeat() {
     let added = a.session.people("").into_iter().find(|person| person.card.given == "Zoë").expect("the UTF-16 contact");
     assert_eq!(added.card.family, "Łukasz");
 
-    a.act(Action::ImportContactsCsv);
+    a.act(Action::ImportContacts);
     answer(&desk, path);
     frame(&ctx, &mut a, vec![]);
     let Some(Dialog::AddFromFile(f)) = a.ui.dialog.as_ref() else {
@@ -155,7 +156,7 @@ fn an_export_says_what_it_leaves_out() {
     frame(&ctx, &mut a, vec![]);
     let export = |a: &mut MailApp, query: &str| {
         a.session.notices.clear();
-        a.act(Action::ExportContactsCsv(crate::ContactsCsvScope { query: query.into(), book: None }));
+        a.act(Action::ExportContactsCsv(crate::ContactsScope { query: query.into(), book: None }));
         answer(&desk, dir.join("people.csv"));
         frame(&ctx, a, vec![]);
         a.session.notices.iter().map(|n| n.text.clone()).collect::<Vec<_>>()
@@ -167,6 +168,61 @@ fn an_export_says_what_it_leaves_out() {
     assert!(said[1].contains(".vcf"), "and where everything is kept: {said:?}");
     assert_eq!(export(&mut a, "Ana 5e1").len(), 1, "saved, and nothing left out");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The same people as one file of cards: asked where, saved with everything, and read back by
+/// the same Import; a group that can't be whole is said.
+#[test]
+fn a_card_file_goes_out_and_comes_back() {
+    let (mut a, dir) = app("vcf-out-and-back");
+    let ctx = egui::Context::default();
+    let desk = desk(&mut a);
+    a.session.run("contact.create", &json!({"name": "Ana 6f2", "emails": ["ana6f2@example.com"], "ims": ["ana@chat.example"]})).unwrap();
+    let bare = a.session.run("contact.create", &json!({"name": "Ben 6f2", "phones": ["02 40"]})).unwrap();
+    a.session.run("group.create", &json!({"name": "Atelier 6f2", "members": ["cleo@example.com"]})).unwrap();
+    a.ui.people_query = "6f2".into();
+    a.act(Action::Backstage(crate::backstage::Page::Open));
+    click_label(&ctx, &mut a, "Export contacts (.vcf)", tall());
+    assert!(matches!(desk.borrow().asked.as_slice(), [FileAsk::Save(name)] if name == "contacts.vcf"));
+    let path = dir.join("people.vcf");
+    answer(&desk, path.clone());
+    a.session.notices.clear();
+    frame(&ctx, &mut a, vec![]);
+    let said: Vec<_> = a.session.notices.iter().map(|n| n.text.clone()).collect();
+    assert!(said.len() == 1 && said[0].starts_with("Saved "), "nothing is left out: {said:?}");
+
+    a.session.run("contact.delete", &json!({"uid": bare["uid"]})).unwrap();
+    a.act(Action::ImportContacts);
+    answer(&desk, path);
+    frame(&ctx, &mut a, vec![]);
+    let Some(Dialog::AddFromFile(f)) = a.ui.dialog.as_ref() else { panic!("asked first: {:?}", a.ui.dialog) };
+    assert_eq!((f.count, f.already, f.unreadable), (1, 2, 0));
+    click_label(&ctx, &mut a, "Add", egui::vec2(1280.0, 800.0));
+    assert_eq!(a.session.people("6f2").len(), 3);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// In the browser, the same file is downloaded, and one picked is read.
+#[test]
+fn the_browser_downloads_and_reads_a_card_file() {
+    let store = Store::memory();
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let session = Session::open(Some(store), Clock::new(NOW, 0));
+    let mut web = WebLike::default();
+    let card = "BEGIN:VCARD\r\nFN:Ina 6f3\r\nEMAIL:ina6f3@example.com\r\nIMPP:xmpp:ina@chat.example\r\nEND:VCARD\r\n";
+    web.picked.push(("contacts".into(), "one.vcf".into(), card.as_bytes().to_vec()));
+    let downloads = Rc::clone(&web.csv_downloads);
+    let mut a = MailApp::new(session, Box::new(NullBackend), Box::new(web));
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![]);
+    click_label(&ctx, &mut a, "Add", egui::vec2(1280.0, 800.0));
+    assert_eq!(a.session.people("6f3").len(), 1);
+    a.act(Action::ExportContactsVcf(crate::ContactsScope { query: "6f3".into(), book: None }));
+    let got = downloads.borrow().clone();
+    assert_eq!(got.first().map(|(name, _)| name.as_str()), Some("contacts.vcf"));
+    let back = quatrelle_engine::model::vcard::parse(&String::from_utf8_lossy(&got[0].1));
+    assert_eq!((back.len(), back[0].name.as_str(), back[0].ims.len()), (1, "Ina 6f3", 1));
 }
 
 /// A file with more people than go in at once says to open it again.
@@ -198,8 +254,8 @@ fn browser_csv_import_keeps_bytes_and_export_downloads_the_displayed_scope() {
     frame(&ctx, &mut a, vec![]);
     let before = a.session.people("").len();
 
-    a.act(Action::ImportContactsCsv);
-    assert_eq!(asked.borrow().as_slice(), ["contacts-csv"]);
+    a.act(Action::ImportContacts);
+    assert_eq!(asked.borrow().as_slice(), ["contacts"]);
     assert!(a.ui.dialog.is_none(), "the browser answers on a later frame");
     frame(&ctx, &mut a, vec![]);
     {
@@ -227,7 +283,7 @@ fn browser_csv_import_keeps_bytes_and_export_downloads_the_displayed_scope() {
     let read = quatrelle_engine::model::vcard::csv::read(bytes).expect("the downloaded CSV reads back");
     assert_eq!(read.cards.len(), 1);
     assert_eq!(read.cards.first().map(|card| card.display()), Some("Zoë Łukasz".into()));
-    assert_eq!(asked.borrow().as_slice(), ["contacts-csv"], "export asks for no file");
+    assert_eq!(asked.borrow().as_slice(), ["contacts"], "export asks for no file");
 }
 
 #[test]
@@ -237,8 +293,8 @@ fn a_second_browser_pick_cannot_replace_the_open_confirmation() {
     let session = Session::open(Some(store), Clock::new(NOW, 0));
     let first = utf16le(CSV);
     let mut web = WebLike::default();
-    web.picked.push(("contacts-csv".into(), "first.csv".into(), first.clone()));
-    web.picked.push(("contacts-csv".into(), "second.csv".into(), b"Display Name,E-mail Address\r\nSecond Person,second@example.com\r\n".to_vec()));
+    web.picked.push(("contacts".into(), "first.csv".into(), first.clone()));
+    web.picked.push(("contacts".into(), "second.csv".into(), b"Display Name,E-mail Address\r\nSecond Person,second@example.com\r\n".to_vec()));
     let mut a = MailApp::new(session, Box::new(NullBackend), Box::new(web));
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
@@ -272,19 +328,19 @@ fn browser_csv_size_cap_is_checked_before_command_json() {
     sample::seed_if_empty(&store, NOW).unwrap();
     let session = Session::open(Some(store), Clock::new(NOW, 0));
     let mut web = WebLike::default();
-    web.picked.push(("contacts-csv-too-big".into(), "huge.csv".into(), Vec::new()));
+    web.picked.push(("contacts-too-big".into(), "huge.csv".into(), Vec::new()));
     let mut a = MailApp::new(session, Box::new(NullBackend), Box::new(web));
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
     frame(&ctx, &mut a, vec![]);
     let before = a.session.people("").len();
     assert!(a.ui.dialog.is_none());
-    assert_eq!(a.session.notices.last().map(|notice| notice.text.as_str()), Some("This CSV file is too big to import"));
+    assert_eq!(a.session.notices.last().map(|notice| notice.text.as_str()), Some("This file is too big to import"));
 
-    a.open_picked_contacts_csv("huge.csv".into(), vec![0; quatrelle_engine::model::vcard::csv::MAX_INPUT_BYTES + 1]);
+    a.open_picked_contacts("huge.csv".into(), vec![0; quatrelle_engine::model::vcard::csv::MAX_INPUT_BYTES + 1]);
     assert!(a.ui.dialog.is_none(), "an over-cap pick is refused before file.open");
     assert_eq!(a.session.people("").len(), before);
-    assert_eq!(a.session.notices.last().map(|notice| notice.text.as_str()), Some("This CSV file is too big to import"));
+    assert_eq!(a.session.notices.last().map(|notice| notice.text.as_str()), Some("This file is too big to import"));
 }
 
 /// Paint the two new screens for a person to inspect (`QUATRELLE_CSV_SHOTS` names their folder).

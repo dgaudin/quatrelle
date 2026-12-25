@@ -4876,16 +4876,20 @@ key	Right	→
 	For part of that day, {zone} is {shift} from the hours shown at the side	この日の一部の時間帯、{zone} は横に表示されている時刻と {shift} ずれています
 	An account that keeps nothing on this computer is left as it is.	このコンピューターに何も保存しないアカウントは、そのままです。
 	Export contacts (CSV)	連絡先をエクスポート (CSV)
-	Import contacts (CSV)	連絡先をインポート (CSV)
-	Contacts (CSV)	連絡先 (CSV)
-	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	連絡先を CSV 形式でインポートまたはエクスポートします（Outlook、Google Contacts、Thunderbird）。
 	Ignored columns: {columns}	無視された列: {columns}
-	CSV files	CSV ファイル
 	Couldn't export contacts: {error}	連絡先をエクスポートできませんでした: {error}
-	This CSV file is too big to import	この CSV ファイルは大きすぎるためインポートできません
 	Open the file again afterwards to add them.	残りは、あとでもう一度ファイルを開くと追加できます。
-	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	CSV ファイルに収まらない情報（写真、6 件目のメール アドレスなど）がある連絡先: {n}。「連絡先を転送」で作られるカード (.vcf) にはすべてが残ります。
 	Contact groups left out: {n}.	除外した連絡先グループ: {n}。
 	a CSV file holds 50,000 contacts at most	CSV ファイルに入れられる連絡先は 50,000 件までです
 	these contacts make a CSV file of more than 16 MB: choose an address book, or search for some	これらの連絡先の CSV ファイルは 16 MB を超えます。アドレス帳を選ぶか、検索で絞り込んでください
 	none of its columns is a contact's, or it is too big to be read	連絡先の列が 1 つもないか、大きすぎて読み取れません
+	Import contacts	連絡先をインポート
+	Export contacts (.vcf)	連絡先をエクスポート (.vcf)
+	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	Outlook、Google Contacts、Thunderbird の連絡先 (CSV) や連絡先カード (.vcf) をインポートします。表示中の連絡先は、同じソフト向けの CSV、またはすべての情報が残る 1 つの .vcf ファイルとしてエクスポートできます。
+	Contacts (.csv, .vcf)	連絡先 (.csv, .vcf)
+	This file is too big to import	このファイルは大きすぎるためインポートできません
+	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Export contacts (.vcf)” makes a file that keeps everything.	CSV ファイルに収まらない情報（写真、6 件目のメール アドレスなど）がある連絡先: {n}。「連絡先をエクスポート (.vcf)」で作られるファイルにはすべてが残ります。
+	Pictures and contact groups still coming from the server: {n}. Export again in a moment to have them.	サーバーから取得中の写真と連絡先グループ: {n}。少し待ってからもう一度エクスポートすると含まれます。
+	Contact groups left out, with a member who has no address or can't be read here: {n}.	アドレスのないメンバー、またはここで読み取れないメンバーがいるため除外した連絡先グループ: {n}。
+	Pictures left out, too big to be kept on this computer: {n}.	大きすぎてこのコンピューターに保存できないため除外した写真: {n}。
+	these contacts make a .vcf file of more than 256 MB: choose an address book, or search for some	これらの連絡先の .vcf ファイルは 256 MB を超えます。アドレス帳を選ぶか、検索で絞り込んでください

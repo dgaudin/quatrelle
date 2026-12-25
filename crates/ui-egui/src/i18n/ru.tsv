@@ -4880,16 +4880,20 @@ key	Right	Вправо
 	For part of that day, {zone} is {shift} from the hours shown at the side	Часть этого дня {zone} отличается от времени сбоку на {shift}
 	An account that keeps nothing on this computer is left as it is.	Учётная запись, которая ничего не хранит на этом компьютере, остаётся как есть.
 	Export contacts (CSV)	Экспорт контактов (CSV)
-	Import contacts (CSV)	Импорт контактов (CSV)
-	Contacts (CSV)	Контакты (CSV)
-	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	Импортируйте или экспортируйте контакты в формате CSV (Outlook, Google Contacts или Thunderbird).
 	Ignored columns: {columns}	Пропущенные столбцы: {columns}
-	CSV files	Файлы CSV
 	Couldn't export contacts: {error}	Не удалось экспортировать контакты: {error}
-	This CSV file is too big to import	Этот CSV-файл слишком велик для импорта
 	Open the file again afterwards to add them.	Чтобы добавить остальное, затем откройте файл ещё раз.
-	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	Контакты, в которых больше, чем вмещает файл CSV (фотография, шестой адрес электронной почты…): {n}. Команда «Переслать контакт» создаёт карточку (.vcf), в которой сохраняется всё.
 	Contact groups left out: {n}.	Пропущено групп контактов: {n}.
 	a CSV file holds 50,000 contacts at most	в файле CSV помещается не более 50 000 контактов
 	these contacts make a CSV file of more than 16 MB: choose an address book, or search for some	эти контакты дают файл CSV больше 16 МБ: выберите адресную книгу или найдите только некоторые
 	none of its columns is a contact's, or it is too big to be read	ни один из столбцов не относится к контактам, или файл слишком велик для чтения
+	Import contacts	Импорт контактов
+	Export contacts (.vcf)	Экспорт контактов (.vcf)
+	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	Импортируйте контакты из Outlook, Google Contacts или Thunderbird (CSV) либо карточки контактов (.vcf). Показанные контакты экспортируются в CSV для тех же программ или в один файл .vcf, в котором сохраняется всё.
+	Contacts (.csv, .vcf)	Контакты (.csv, .vcf)
+	This file is too big to import	Этот файл слишком велик для импорта
+	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Export contacts (.vcf)” makes a file that keeps everything.	Контакты, в которых больше, чем вмещает файл CSV (фотография, шестой адрес электронной почты…): {n}. Команда «Экспорт контактов (.vcf)» создаёт файл, в котором сохраняется всё.
+	Pictures and contact groups still coming from the server: {n}. Export again in a moment to have them.	Фотографии и группы контактов, которые ещё загружаются с сервера: {n}. Чтобы получить их, повторите экспорт чуть позже.
+	Contact groups left out, with a member who has no address or can't be read here: {n}.	Пропущено групп контактов, в которых у участника нет адреса или его нельзя прочитать здесь: {n}.
+	Pictures left out, too big to be kept on this computer: {n}.	Пропущено фотографий, слишком больших для хранения на этом компьютере: {n}.
+	these contacts make a .vcf file of more than 256 MB: choose an address book, or search for some	эти контакты дают файл .vcf больше 256 МБ: выберите адресную книгу или найдите только некоторые

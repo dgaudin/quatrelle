@@ -31,8 +31,8 @@ eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit", "
 # rand_core generator.
 rand_core = "0.10"
 getrandom = { version = "0.4", features = ["sys_rng", "wasm_js"] }
-# The browser's file picker (attach, insert pictures, certificates, contacts CSV); `inner` lets
-# the CSV picker check the file's size before reading its bytes.
+# The browser's file picker (attach, insert pictures, certificates, contacts); `inner` lets
+# the contacts picker check the file's size before reading its bytes.
 rfd = { version = "0.17", features = ["file-handle-inner"] }
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"

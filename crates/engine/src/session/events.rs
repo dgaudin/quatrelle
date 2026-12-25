@@ -450,7 +450,7 @@ impl Session {
                 // A picture (or the answer that there is none), kept so that whatever shows the
                 // person doesn't ask again.
                 let photo = (error.is_none() && !data.is_empty()).then(|| Photo { media, base64: quatrelle_model::vcard::base64_encode(&data) });
-                self.photo_came(&email, contact.as_deref(), photo);
+                self.photo_came(&email, contact.as_deref(), photo, error.as_deref());
             }
             Event::EventFile { ask, data, error } => self.event_file_came(ask, data, error),
             Event::FileNames { names } => self.file_names_told(names),

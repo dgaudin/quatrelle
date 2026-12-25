@@ -4875,16 +4875,20 @@ key	Right	Rechts
 	For part of that day, {zone} is {shift} from the hours shown at the side	An einem Teil dieses Tages weicht {zone} um {shift} von den Uhrzeiten am Rand ab
 	An account that keeps nothing on this computer is left as it is.	Ein Konto, das nichts auf diesem Computer speichert, bleibt unverändert.
 	Export contacts (CSV)	Kontakte exportieren (CSV)
-	Import contacts (CSV)	Kontakte importieren (CSV)
-	Contacts (CSV)	Kontakte (CSV)
-	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	Kontakte als CSV importieren oder exportieren (Outlook, Google Contacts oder Thunderbird).
 	Ignored columns: {columns}	Ignorierte Spalten: {columns}
-	CSV files	CSV-Dateien
 	Couldn't export contacts: {error}	Kontakte konnten nicht exportiert werden: {error}
-	This CSV file is too big to import	Diese CSV-Datei ist zu groß für den Import
 	Open the file again afterwards to add them.	Öffnen Sie die Datei danach erneut, um sie hinzuzufügen.
-	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	Kontakte, die mehr enthalten, als eine CSV-Datei aufnehmen kann (ein Bild, eine sechste E-Mail-Adresse…): {n}. „Kontakt weiterleiten“ erstellt eine Kontaktkarte (.vcf), die alles enthält.
 	Contact groups left out: {n}.	Ausgelassene Kontaktgruppen: {n}.
 	a CSV file holds 50,000 contacts at most	eine CSV-Datei enthält höchstens 50.000 Kontakte
 	these contacts make a CSV file of more than 16 MB: choose an address book, or search for some	diese Kontakte ergeben eine CSV-Datei von mehr als 16 MB: Wählen Sie ein Adressbuch, oder suchen Sie nach einigen
 	none of its columns is a contact's, or it is too big to be read	keine der Spalten gehört zu Kontakten, oder die Datei ist zu groß, um gelesen zu werden
+	Import contacts	Kontakte importieren
+	Export contacts (.vcf)	Kontakte exportieren (.vcf)
+	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	Importieren Sie Kontakte aus Outlook, Google Contacts oder Thunderbird (CSV) oder Kontaktkarten (.vcf). Die unter „Kontakte“ angezeigten werden als CSV für dieselben Programme exportiert oder als eine .vcf-Datei, die alles enthält.
+	Contacts (.csv, .vcf)	Kontakte (.csv, .vcf)
+	This file is too big to import	Diese Datei ist zu groß für den Import
+	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Export contacts (.vcf)” makes a file that keeps everything.	Kontakte, die mehr enthalten, als eine CSV-Datei aufnehmen kann (ein Bild, eine sechste E-Mail-Adresse…): {n}. „Kontakte exportieren (.vcf)“ erstellt eine Datei, die alles enthält.
+	Pictures and contact groups still coming from the server: {n}. Export again in a moment to have them.	Bilder und Kontaktgruppen, die noch vom Server kommen: {n}. Exportieren Sie in Kürze erneut, um sie zu erhalten.
+	Contact groups left out, with a member who has no address or can't be read here: {n}.	Ausgelassene Kontaktgruppen mit einem Mitglied, das keine Adresse hat oder hier nicht gelesen werden kann: {n}.
+	Pictures left out, too big to be kept on this computer: {n}.	Ausgelassene Bilder, die zu groß sind, um auf diesem Computer gespeichert zu werden: {n}.
+	these contacts make a .vcf file of more than 256 MB: choose an address book, or search for some	diese Kontakte ergeben eine .vcf-Datei von mehr als 256 MB: Wählen Sie ein Adressbuch, oder suchen Sie nach einigen

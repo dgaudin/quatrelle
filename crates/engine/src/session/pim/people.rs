@@ -45,16 +45,17 @@ impl PersonRef<'_> {
 impl Session {
     /// Everyone in the address books matching a search, by name.
     pub fn people(&self, query: &str) -> Vec<Person> {
-        let mut out: Vec<Person> = self
-            .pim
-            .iter()
-            .flat_map(|(a, p)| {
-                p.cards.iter().filter(|c| c.card.matches(query)).map(|c| Person { account: a.clone(), book: c.book.clone(), card: c.card.clone() })
-            })
-            .collect();
+        let there = self.people_there(query).into_iter();
+        there.map(|(a, c)| Person { account: a.to_string(), book: c.book.clone(), card: c.card.clone() }).collect()
+    }
+
+    /// [`Session::people`] as they are in the address books, each with its account.
+    pub(super) fn people_there(&self, query: &str) -> Vec<(&str, &StoredCard)> {
+        let mut out: Vec<(&str, &StoredCard)> =
+            self.pim.iter().flat_map(|(a, p)| p.cards.iter().filter(|c| c.card.matches(query)).map(|c| (a.as_str(), c))).collect();
         // Accents aside, as a dictionary has them: Équipe among the E's, not after Zoe.
-        out.sort_by_cached_key(|p| {
-            let name = p.card.display();
+        out.sort_by_cached_key(|(_, c)| {
+            let name = c.card.display();
             (fold_word(&name).into_owned(), name.to_lowercase())
         });
         out

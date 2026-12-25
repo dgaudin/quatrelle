@@ -6,9 +6,9 @@
 
 use crate::*;
 
-/// The people shown when a CSV export was asked: their search and optional exact address book.
+/// The people shown when an export was asked: their search and optional exact address book.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ContactsCsvScope {
+pub struct ContactsScope {
     pub query: String,
     pub book: Option<(String, String)>,
 }
@@ -263,12 +263,14 @@ pub enum Action {
     OpenShare(String),
     /// A calendar or contacts file the user said to add ([`Dialog::AddFromFile`]): its path.
     AddFile(String),
-    /// Choose a contacts CSV to preview and add.
-    ImportContactsCsv,
-    /// Export the people in this captured view, natively or as a browser download.
-    ExportContactsCsv(ContactsCsvScope),
-    /// Add a browser-picked CSV once its existing confirmation dialog is accepted.
-    AddPickedContactsCsv(String, Vec<u8>),
+    /// Choose a contacts file (CSV, or cards) to preview and add.
+    ImportContacts,
+    /// Export the people in this captured view as CSV, natively or as a browser download.
+    ExportContactsCsv(ContactsScope),
+    /// The same as one file of contact cards, which holds everything.
+    ExportContactsVcf(ContactsScope),
+    /// Add a browser-picked contacts file once its existing confirmation dialog is accepted.
+    AddPickedContacts(String, Vec<u8>),
     /// Run a command for the open dialog: it closes on success and shows the error otherwise.
     Submit(&'static str, Value),
     /// Server settings' Save with a domain typed and not added: `account.trustDomain`'s params,

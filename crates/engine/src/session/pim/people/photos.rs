@@ -18,6 +18,9 @@ use quatrelle_model::vcard::Photo;
 
 use super::*;
 
+/// What the servers' answers say of someone without a picture: any other error leaves it unknown.
+pub(crate) const NO_PICTURE: [&str; 2] = ["no picture for this person", "this server keeps no pictures"];
+
 /// The most bytes of pictures kept (as text, in base64).
 const HELD: usize = 64 << 20;
 
@@ -41,6 +44,8 @@ struct Own {
     waiting: bool,
     /// Set or taken away here: what the server has isn't it until that's sent.
     here: bool,
+    /// The asking failed: whether they have one isn't known.
+    failed: bool,
 }
 
 /// Where each contact is: the account, and the place among its cards.
@@ -96,7 +101,7 @@ impl Photos {
     /// A contact's picture set here, or taken away (`photo`), the item being at version `etag`.
     pub(crate) fn set_here(&mut self, uid: &str, etag: String, photo: Option<Photo>) {
         self.keep(Whose::Contact(uid.to_string()), photo.as_ref());
-        self.own.insert(uid.to_string(), Own { photo, asked: etag, waiting: false, here: true });
+        self.own.insert(uid.to_string(), Own { photo, asked: etag, waiting: false, here: true, failed: false });
     }
 
     fn own(&self, uid: &str) -> Option<&Photo> {
@@ -190,7 +195,27 @@ impl Session {
         self.own_photo(card).or_else(|| self.card_directory_photo(card))
     }
 
-    fn own_photo<'a>(&'a self, card: &'a Card) -> Option<&'a Photo> {
+    /// Whether a contact's own picture may be on its server and isn't here yet: never asked for,
+    /// not answered, or the asking failed.
+    pub(in crate::session::pim) fn own_photo_awaited(&self, account: &str, c: &StoredCard) -> bool {
+        c.card.photo.is_none()
+            && self.account(account).is_some_and(keeps_pictures)
+            && (self.photos.to_ask(c) || self.photos.own.get(&c.card.uid).is_some_and(|o| o.waiting || o.failed))
+    }
+
+    /// [`Session::fetch_card_photo`], again when the last asking failed: for what is worth asking
+    /// twice, not for each time they're drawn.
+    pub(in crate::session::pim) fn ask_own_photo(&mut self, uid: &str) {
+        if let Some(own) = self.photos.own.get_mut(uid).filter(|own| own.failed) {
+            own.failed = false;
+            own.asked.clear();
+        }
+        // (Said by what comes, or by its not coming.)
+        let _ = self.fetch_card_photo(uid);
+    }
+
+    /// A contact's own picture: in the card, or read from its server.
+    pub(in crate::session::pim) fn own_photo<'a>(&'a self, card: &'a Card) -> Option<&'a Photo> {
         card.photo.as_ref().or_else(|| self.photos.own(&card.uid))
     }
 
@@ -317,7 +342,8 @@ impl Session {
 
     /// The answer to a picture asked for: a contact's own (`contact`: their item's id), or the
     /// directory's for `email`.
-    pub(crate) fn photo_came(&mut self, email: &str, contact: Option<&str>, photo: Option<Photo>) {
+    pub(crate) fn photo_came(&mut self, email: &str, contact: Option<&str>, photo: Option<Photo>, error: Option<&str>) {
+        let failed = error.is_some_and(|e| !NO_PICTURE.iter().any(|none| e.contains(none)));
         let Some(id) = contact else {
             let email = email.trim().to_ascii_lowercase();
             self.photos.keep(Whose::Address(email.clone()), photo.as_ref());
@@ -332,7 +358,7 @@ impl Session {
         }
         self.photos.keep(Whose::Contact(uid.clone()), photo.as_ref());
         let asked = self.photos.own.remove(&uid).map_or(etag, |o| o.asked);
-        self.photos.own.insert(uid.clone(), Own { photo, asked, waiting: false, here: false });
+        self.photos.own.insert(uid.clone(), Own { photo, asked, waiting: false, here: false, failed });
         // None of their own: the directory's.
         if !self.card_photo_known(&uid) {
             let _ = self.fetch_card_photo(&uid);

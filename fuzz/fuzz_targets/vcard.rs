@@ -12,7 +12,18 @@ fuzz_target!(|data: &[u8]| {
     let text = String::from_utf8_lossy(data);
     // The picture a card left out, found to go back with it.
     let _ = vcard::photo_line(&text);
-    for c in vcard::parse(&text).iter().take(16) {
+    // The same cards one at a time, as a file's are.
+    let cards = vcard::parse(&text);
+    let mut each = Vec::new();
+    let mut file: &[u8] = data;
+    vcard::read_each(&mut file, |card| {
+        each.extend(card);
+        each.len() < 16
+    })
+    .expect("bytes in memory are read");
+    assert!(each.iter().eq(cards.iter().take(each.len())), "read one at a time: {each:?}, whole: {cards:?}");
+    assert_eq!(each.len(), cards.len().min(16));
+    for c in cards.iter().take(16) {
         let _ = c.display();
         let _ = c.matches("a");
         // Their files (R23), as the contact's page lists and opens them.

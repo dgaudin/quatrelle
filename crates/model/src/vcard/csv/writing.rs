@@ -212,7 +212,7 @@ fn end_record(out: &mut String, max: Option<usize>) -> bool {
     true
 }
 
-fn write_impl(cards: &[Card], out: &mut String, max: Option<usize>) -> bool {
+fn write_impl<'a>(cards: impl IntoIterator<Item = &'a Card>, out: &mut String, max: Option<usize>) -> bool {
     for (index, (_, header)) in FIELDS.iter().enumerate() {
         if !push_field(out, header, false, index, max) {
             return false;
@@ -221,7 +221,7 @@ fn write_impl(cards: &[Card], out: &mut String, max: Option<usize>) -> bool {
     if !end_record(out, max) {
         return false;
     }
-    cards.iter().take(MAX_CARDS).all(|card| write_line(card, out, max))
+    cards.into_iter().take(MAX_CARDS).all(|card| write_line(card, out, max))
 }
 
 fn write_line(card: &Card, out: &mut String, max: Option<usize>) -> bool {
@@ -253,10 +253,9 @@ pub fn write(cards: &[Card]) -> String {
 
 /// [`write`], but `None` rather than an output longer than `max_bytes` or past [`MAX_CARDS`].
 /// The mark and every delimiter and line ending count towards the limit.
-pub fn write_bounded(cards: &[Card], max_bytes: usize) -> Option<String> {
-    if cards.len() > MAX_CARDS {
-        return None;
-    }
+pub fn write_bounded<'a>(cards: impl IntoIterator<Item = &'a Card>, max_bytes: usize) -> Option<String> {
     let mut out = String::from("\u{feff}");
-    if write_impl(cards, &mut out, Some(max_bytes)) { Some(out) } else { None }
+    let mut cards = cards.into_iter();
+    let written = write_impl(cards.by_ref(), &mut out, Some(max_bytes));
+    (written && cards.next().is_none()).then_some(out)
 }

@@ -1,14 +1,17 @@
-# Contacts as CSV
+# Contacts in a file
 
-**File › Open & Export › Contacts (CSV)** brings in the contacts another program exported, and
-writes those shown in People to a file Outlook, Google Contacts and Thunderbird read. A `.csv`
-opened with Quatrelle does the same as **Import contacts**. Agents and the command line have
-`file.open`, `file.add` and `contacts.exportCsv`.
+**File › Open & Export › Contacts** brings in the contacts another program exported, and writes those
+shown in People to a file. Two kinds of file:
 
-A CSV holds less than a contact card (`.vcf`). To keep everything someone has on theirs, a picture
-included, **Forward contact** makes their card; an Outlook data file (`.pst`) takes a whole account's.
+| | CSV | Contact cards (`.vcf`) |
+|---|---|---|
+| Read by | Outlook, Google Contacts, Thunderbird, a spreadsheet | most address books, telephones |
+| Holds | what its columns can | everything Quatrelle has: pictures, files, every address, the lines other programs keep |
 
-## 1. Bringing a file in
+A `.csv` or a `.vcf` opened with Quatrelle does the same as **Import contacts**. Agents and the command
+line have `file.open`, `file.add`, `contacts.exportCsv` and `contacts.exportVcf`; agents ask first.
+
+## 1. Bringing a CSV in
 
 The file is read first. A window says how many people it holds and where they would go, and nothing
 is added before **Add**. Nobody there already is changed.
@@ -39,14 +42,15 @@ What has no place on a card isn't lost without a word:
 
 **Someone there already.** A CSV has no identifiers. A person is taken for one in the account's own
 address books when they have an e-mail address and a name in common, or when one of the two has that
-address and no name; without an address, a number and a name; without either, the whole line. Two
+address and no name; without an address, a number and a name; without either, a name and the rest of
+the line, its categories aside. Two
 people of one address (a family, `contact@…`) both come in: having someone twice is better than
 losing them. Names are compared by their words, whatever their order, case or accents.
 
 **Limits:** 16 MB and 50,000 contacts a file. 2,000 people come in at once: opening the file again
 takes the next ones.
 
-## 2. Writing a file
+## 2. Writing a CSV
 
 The people shown are written: those of the search and of the address book chosen. The columns are
 Outlook's, in English, in UTF-8. A few more are Quatrelle's own, which it reads back: the name as it is
@@ -65,9 +69,33 @@ line break inside it, where some spreadsheets cut; Quatrelle takes it off when i
 number (`+33 2 40 00 00 01`) and a line of a list in a note (`- like this`) can do nothing and are
 written as they are.
 
-## 3. What was tried
+## 3. One file of contact cards
 
-Google Contacts' two CSV forms, its own and the one for Outlook, from a real address book (names and
-e-mail addresses only). Files made after the other programs' own columns, and every shape of hostile
-file we could think of (see `fuzz/README.md`, `contacts_csv`). Not tried: a file fresh from Outlook or
-Thunderbird, and bringing our files into any of the three.
+**Export contacts (.vcf)** writes the people shown, of every account or of the address book chosen, one
+card after the other, as **Forward contact** writes one. A contact in two accounts under one
+identifier is there once if both say the same, else twice.
+
+What is still on a server is asked for, and the notice says how many cards it's missing from: a
+contact's own picture on Exchange and Microsoft 365, and the members of an Exchange group. The same
+export a moment later has them (500 pictures are asked for each time). Left out, and said: a contact
+group with a member who has no address or can't be read here (past 500 members on Exchange), and a
+picture too big to be kept on this computer. The others go with all their members, by their
+addresses. The follow-up flag, which is Quatrelle's own, isn't written.
+
+The file is written as it's made and holds at most 256 MB, some eight thousand contacts with a
+picture each: past that it's refused, one address book or one search at a time being less.
+
+**Reading one back**, or another program's: a card is known by its identifier. One without (Google's
+file has none) is known as a CSV's line is. An Exchange or Microsoft 365 account gives its own
+identifiers to what comes in, so there a card is also known by what it says, each one there standing
+for one of the file. 2,000 people, or 64 MB of pictures, come in at once: opening the file again
+takes the next ones. A card cut short, or longer than 16 MB, is counted as one that couldn't be read;
+an e-mail address that isn't one goes to the note. In the browser a file of 16 MB at most is read.
+
+## 4. What was tried
+
+Google Contacts' three exports of a real address book (names and e-mail addresses only): its own CSV,
+the one for Outlook, and its `.vcf`. Files made after the other programs' own columns, and every shape
+of hostile file we could think of (see `fuzz/README.md`, `contacts_csv` and `vcard`). Not tried: a
+file fresh from Outlook or Thunderbird, bringing our files into any of the three, and a real Exchange
+or Microsoft 365 account.

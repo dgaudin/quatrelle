@@ -246,7 +246,7 @@ struct WebServices {
     picked: Picked,
     ctx: egui::Context,
     font: Rc<RefCell<FontFetch>>,
-    /// One contacts CSV picker at a time, so a later answer can't replace the first confirmation.
+    /// One contacts file picker at a time, so a later answer can't replace the first confirmation.
     contacts_picking: Rc<RefCell<bool>>,
 }
 
@@ -302,7 +302,7 @@ impl Services for WebServices {
         }
     }
     fn pick_later(&mut self, purpose: &str) -> bool {
-        if purpose == "contacts-csv" {
+        if purpose == "contacts" {
             if *self.contacts_picking.borrow() {
                 return true;
             }
@@ -311,28 +311,28 @@ impl Services for WebServices {
         let (picked, ctx, purpose, picking) = (self.picked.clone(), self.ctx.clone(), purpose.to_string(), self.contacts_picking.clone());
         let dialog = if purpose == "picture" || purpose == "contact-picture" {
             rfd::AsyncFileDialog::new().add_filter("Pictures", &["png", "jpg", "jpeg", "gif", "webp", "bmp"])
-        } else if purpose == "contacts-csv" {
-            rfd::AsyncFileDialog::new().add_filter(tl!("CSV files"), &["csv"])
+        } else if purpose == "contacts" {
+            rfd::AsyncFileDialog::new().add_filter(tl!("Contacts (.csv, .vcf)"), &["csv", "vcf"])
         } else if purpose.starts_with("certificate:") {
             rfd::AsyncFileDialog::new().add_filter("Certificate with its key", &["p12", "pfx"])
         } else {
             rfd::AsyncFileDialog::new()
         };
         wasm_bindgen_futures::spawn_local(async move {
-            let files = if purpose == "contacts-csv" { dialog.pick_file().await.map(|file| vec![file]) } else { dialog.pick_files().await };
+            let files = if purpose == "contacts" { dialog.pick_file().await.map(|file| vec![file]) } else { dialog.pick_files().await };
             if let Some(files) = files {
                 for file in files {
                     // A browser File is immutable: its size bounds the read that follows. The UI
                     // checks the bytes again before turning them into command JSON.
-                    if purpose == "contacts-csv" && file.inner().size() > quatrelle_engine::model::vcard::csv::MAX_INPUT_BYTES as f64 {
-                        picked.borrow_mut().push(("contacts-csv-too-big".into(), file.file_name(), Vec::new()));
+                    if purpose == "contacts" && file.inner().size() > quatrelle_engine::model::vcard::csv::MAX_INPUT_BYTES as f64 {
+                        picked.borrow_mut().push(("contacts-too-big".into(), file.file_name(), Vec::new()));
                         continue;
                     }
                     let bytes = file.read().await;
                     picked.borrow_mut().push((purpose.clone(), file.file_name(), bytes));
                 }
             }
-            if purpose == "contacts-csv" {
+            if purpose == "contacts" {
                 *picking.borrow_mut() = false;
             }
             ctx.request_repaint();

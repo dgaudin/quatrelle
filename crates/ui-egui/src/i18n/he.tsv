@@ -4876,16 +4876,20 @@ key	Right	חץ ימינה
 	For part of that day, {zone} is {shift} from the hours shown at the side	בחלק מאותו יום, {zone} נבדל ב־{shift} מהשעות שמוצגות בצד
 	An account that keeps nothing on this computer is left as it is.	חשבון שאינו שומר דבר במחשב הזה נשאר כפי שהוא.
 	Export contacts (CSV)	ייצוא אנשי קשר (CSV)
-	Import contacts (CSV)	ייבוא אנשי קשר (CSV)
-	Contacts (CSV)	אנשי קשר (CSV)
-	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	ייבוא או ייצוא אנשי קשר כ-CSV (Outlook, Google Contacts או Thunderbird).
 	Ignored columns: {columns}	עמודות שהושמטו: {columns}
-	CSV files	קובצי CSV
 	Couldn't export contacts: {error}	לא ניתן לייצא את אנשי הקשר: {error}
-	This CSV file is too big to import	קובץ ה-CSV הזה גדול מדי לייבוא
 	Open the file again afterwards to add them.	כדי להוסיף אותם, פתחו שוב את הקובץ לאחר מכן.
-	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	אנשי קשר שיש בהם יותר ממה שקובץ CSV יכול להכיל (תמונה, כתובת דואר אלקטרוני שישית…): {n}. הפקודה “העברת איש קשר” יוצרת כרטיס (‎.vcf) ששומר הכול.
 	Contact groups left out: {n}.	קבוצות אנשי קשר שהושמטו: {n}.
 	a CSV file holds 50,000 contacts at most	קובץ CSV מכיל 50,000 אנשי קשר לכל היותר
 	these contacts make a CSV file of more than 16 MB: choose an address book, or search for some	אנשי הקשר האלה יוצרים קובץ CSV של יותר מ-16 MB: בחרו פנקס כתובות או חפשו חלק מהם
 	none of its columns is a contact's, or it is too big to be read	אף אחת מהעמודות שלו אינה של אנשי קשר, או שהוא גדול מדי לקריאה
+	Import contacts	ייבוא אנשי קשר
+	Export contacts (.vcf)	ייצוא אנשי קשר (‎.vcf)
+	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	ייבאו אנשי קשר מ-Outlook, מ-Google Contacts או מ-Thunderbird (CSV), או כרטיסי איש קשר (‎.vcf). אנשי הקשר המוצגים מיוצאים כ-CSV לאותן תוכנות, או כקובץ ‎.vcf אחד ששומר הכול.
+	Contacts (.csv, .vcf)	אנשי קשר (‎.csv, ‎.vcf)
+	This file is too big to import	הקובץ הזה גדול מדי לייבוא
+	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Export contacts (.vcf)” makes a file that keeps everything.	אנשי קשר שיש בהם יותר ממה שקובץ CSV יכול להכיל (תמונה, כתובת דואר אלקטרוני שישית…): {n}. הפקודה “ייצוא אנשי קשר (‎.vcf)” יוצרת קובץ ששומר הכול.
+	Pictures and contact groups still coming from the server: {n}. Export again in a moment to have them.	תמונות וקבוצות אנשי קשר שעדיין מגיעות מהשרת: {n}. כדי לקבל אותן, ייצאו שוב בעוד רגע.
+	Contact groups left out, with a member who has no address or can't be read here: {n}.	קבוצות אנשי קשר שהושמטו כי לחבר בהן אין כתובת או שלא ניתן לקרוא אותו כאן: {n}.
+	Pictures left out, too big to be kept on this computer: {n}.	תמונות שהושמטו כי הן גדולות מכדי להישמר במחשב הזה: {n}.
+	these contacts make a .vcf file of more than 256 MB: choose an address book, or search for some	אנשי הקשר האלה יוצרים קובץ ‎.vcf של יותר מ-256 MB: בחרו פנקס כתובות או חפשו חלק מהם

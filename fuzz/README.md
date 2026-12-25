@@ -11,7 +11,7 @@ libFuzzer. `.github/workflows/fuzz.yml` runs every target weekly on Linux.
 | `index_text` | a message source read for search: boundaries found, text parts decoded, files counted and named but never decoded, pictures the HTML shows told from files |
 | `html` | an HTML body: text (a MailTip's short piece too), formatted lines, columns, CSS, links and pictures; a mention of the reader looked for outside what it quotes, and mentions written out as they go; Quatrelle's markup |
 | `ical` | an iCalendar file, written back and read again (a guest's kind, `CUTYPE`, kept on its line); a WebDAV `multistatus` answer, the rooms and equipment among its principals within their caps, and a booking turned down in the server's words (SOGo's `409`); a link's shape for the log |
-| `vcard` | a vCard file, each card written back and read again |
+| `vcard` | a vCard file, read whole and one card at a time alike; each card written back and read again |
 | `contacts_csv` | a contacts CSV in any supported encoding or delimiter; its cards written back and read again the same, none lost, and no piece of the file that a spreadsheet could cut a cell at begins a formula |
 | `http` | an HTTP answer read whole and streamed to a file (lengths, chunks, to the end), a download's `Content-Range`; GitHub's release list, `SHA256SUMS.txt`, its quota header and tags |
 | `imap` | everything an IMAP server sends through a session (greeting to MOVE, with a folder sync and a message's text first) |

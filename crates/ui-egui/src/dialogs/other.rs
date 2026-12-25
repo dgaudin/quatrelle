@@ -44,7 +44,7 @@ pub struct FileHolds {
     pub more: u64,
     /// CSV columns nobody recognized, bounded and cleaned before they are shown.
     pub ignored: Vec<String>,
-    /// A browser-picked CSV's bytes, kept for `file.add`; `None` for a native path.
+    /// A browser-picked file's bytes, kept for `file.add`; `None` for a native path.
     pub picked: Option<Vec<u8>>,
     /// The calendar or address book they would go to, and its account.
     pub into: String,
@@ -92,7 +92,7 @@ impl FileHolds {
         }
     }
 
-    /// From a browser-picked CSV's answer, with the bytes `file.add` will need again.
+    /// From a browser-picked contacts file's answer, with the bytes `file.add` will need again.
     pub fn from_picked_answer(v: &serde_json::Value, name: String, data: Vec<u8>) -> FileHolds {
         let mut held = FileHolds::from_answer(v);
         held.path.clear();
@@ -144,7 +144,7 @@ fn add_from_file(ui: &mut Ui, f: &mut FileHolds, t: &Tokens, acts: &mut Vec<Acti
     let (ok, cancel) = buttons(ui, t, "Add", f.count > 0);
     if ok {
         if let Some(data) = f.picked.take() {
-            acts.push(Action::AddPickedContactsCsv(f.name.clone(), data));
+            acts.push(Action::AddPickedContacts(f.name.clone(), data));
         } else {
             acts.push(Action::AddFile(f.path.clone()));
         }

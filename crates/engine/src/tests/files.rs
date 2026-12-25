@@ -6,6 +6,7 @@
 use super::*;
 
 mod contacts_csv;
+mod contacts_vcf;
 
 /// A scratch folder for one test, emptied when the test is over (pass or fail).
 struct TempFolder(std::path::PathBuf);
@@ -139,7 +140,6 @@ fn calendar_and_contacts_files_are_added_once_the_user_says_so() {
         "END:VCARD",
         "BEGIN:VCARD",
         "VERSION:3.0",
-        "FN:Nobody",
         "EMAIL:no at sign here",
         "END:VCARD",
         "",

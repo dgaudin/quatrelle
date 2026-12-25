@@ -9,6 +9,7 @@ use super::*;
 
 mod contacts_csv;
 mod details;
+mod one_at_a_time;
 mod round_trip;
 
 #[test]

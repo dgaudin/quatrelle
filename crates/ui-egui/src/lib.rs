@@ -40,7 +40,7 @@ mod services;
 mod spellcheck;
 mod state;
 
-pub use action::{Action, ContactsCsvScope};
+pub use action::{Action, ContactsScope};
 
 // Each part by its own name, wherever its file sits (`crate::list`, `quatrelle_ui_egui::theme`).
 use dialogs::pim_dialogs;
@@ -644,10 +644,10 @@ impl MailApp {
                 self.insert_picture(json!({"name": name, "data": data}), size);
             } else if purpose == "contact-picture" {
                 self.contact_picture_picked(&name, &data);
-            } else if purpose == "contacts-csv-too-big" {
-                self.session.notice(tl!("This CSV file is too big to import"), true);
-            } else if purpose == "contacts-csv" {
-                self.open_picked_contacts_csv(name, data);
+            } else if purpose == "contacts-too-big" {
+                self.session.notice(tl!("This file is too big to import"), true);
+            } else if purpose == "contacts" {
+                self.open_picked_contacts(name, data);
             } else {
                 self.run("compose.attach", json!({"name": name, "data": data}));
             }

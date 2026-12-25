@@ -226,8 +226,13 @@ impl Session {
         self.create_card_in(Some(&to), Some(book), copy)
     }
 
+    /// Whether a group's server is being asked for its members.
+    pub(in crate::session::pim) fn group_awaited(&mut self, uid: &str) -> bool {
+        self.group_people(uid).is_ok_and(|known| known.loading)
+    }
+
     /// Every member of a group by its address, or why some would be missing.
-    fn whole_group(&mut self, account: &str, uid: &str) -> Result<Vec<EmailAddress>, CmdError> {
+    pub(in crate::session::pim) fn whole_group(&mut self, account: &str, uid: &str) -> Result<Vec<EmailAddress>, CmdError> {
         let here = self.stored_card(uid).filter(|(_, c)| !on_its_server(c)).map(|(_, c)| self.opened(account, &c.card));
         if let Some(o) = here {
             return if o.unread == 0 && o.bare == 0 { Ok(o.people) } else { Err(CmdError::Disabled(NOT_HERE.into())) };

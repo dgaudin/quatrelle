@@ -46,13 +46,21 @@ pub(crate) fn with_none_renaming<T>(look: impl FnOnce() -> T) -> T {
 /// the scratch file is then renamed over `path`. Missing folders are made first. On any failure
 /// the scratch file is removed and `path` keeps what it had.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+    write_atomic_with(path, |file| file.write_all(bytes))
+}
+
+/// [`write_atomic`] for what is written as it's made, never held whole: `fill` is given the
+/// scratch file, and whatever it fails for leaves `path` as it was.
+pub fn write_atomic_with(path: &Path, fill: impl FnOnce(&mut dyn Write) -> std::io::Result<()>) -> Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder).map_err(io_err(folder))?;
     }
-    let (scratch, mut file) = new_scratch(|| scratch_beside(path))?;
+    let (scratch, file) = new_scratch(|| scratch_beside(path))?;
+    let mut file = std::io::BufWriter::with_capacity(1 << 16, file);
     // Flushed before the rename, so a power cut can't leave the new name on an empty file.
-    let filled = file.write_all(bytes).and_then(|()| file.sync_all());
-    drop(file);
+    let filled = fill(&mut file).and_then(|()| file.flush()).and_then(|()| file.get_ref().sync_all());
+    // (Without what is left in the buffer: a file that's going isn't written to again.)
+    drop(file.into_parts());
     // A failure while filling is reported against the scratch file, one while renaming against
     // the target; either way the scratch file goes.
     let outcome = match filled {
@@ -390,6 +398,32 @@ mod tests {
         assert_eq!(kept, b"keep", "the linked file is untouched");
         assert!(!is_link, "the target is a file, not the planted link");
         assert_eq!(written, b"new");
+    }
+
+    /// Written as it's made: whatever stops it, the file there stays whole and nothing half-made is
+    /// left; done, it's all there and its owner's alone.
+    #[test]
+    fn what_stops_halfway_leaves_the_old_file() {
+        let root = std::env::temp_dir().join(format!("quatrelle-halfway-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let target = root.join("contacts.vcf");
+        fs::write(&target, b"old").unwrap();
+        let stopped = write_atomic_with(&target, |file| {
+            file.write_all(&[b'x'; 200_000])?;
+            Err(std::io::Error::other("stopped"))
+        });
+        assert!(stopped.is_err_and(|e| e.to_string().contains("stopped")));
+        assert_eq!((fs::read(&target).unwrap(), fs::read_dir(&root).unwrap().count()), (b"old".to_vec(), 1));
+        write_atomic_with(&target, |file| (0..50_000).try_for_each(|_| file.write_all(b"card"))).unwrap();
+        let written = fs::read(&target).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            assert_eq!(fs::metadata(&target).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!((written.len(), written.starts_with(b"cardcard")), (200_000, true));
     }
 
     /// A taken name is passed over and what's there left as it was; names taken without end give

@@ -10,11 +10,21 @@
 
 use std::collections::HashSet;
 
+use quatrelle_model::pim::is_local_book;
+
 use super::*;
 
 mod csv;
+mod known;
+mod vcf;
 
-pub use csv::{CONTACTS_CSV_REFUSALS, ContactsCsv};
+pub use csv::ContactsCsv;
+pub use vcf::{ContactsVcf, MAX_CONTACTS_FILE};
+
+/// Why a contacts file isn't read, or written: said in the interface's language.
+pub fn contacts_file_refusals() -> impl Iterator<Item = &'static str> {
+    csv::REFUSALS.into_iter().chain(vcf::REFUSALS)
+}
 
 /// Events added from one calendar file, at most.
 pub const MAX_FILE_EVENTS: usize = 500;
@@ -55,6 +65,18 @@ impl<T> FromFile<T> {
             self.items.push(item);
         }
     }
+}
+
+/// The cards of an account's own address books: having someone in one shared with the user takes
+/// nobody out of a file.
+fn own_cards(p: &Pim) -> impl Iterator<Item = &Card> {
+    let shared: HashSet<&str> = p.books.iter().filter(|b| b.read_only).map(|b| b.id.as_str()).collect();
+    p.cards.iter().filter(move |there| !shared.contains(there.book.as_str())).map(|there| &there.card)
+}
+
+/// Those of them that are people: a contact group is none.
+fn own_people(p: &Pim) -> impl Iterator<Item = &Card> {
+    own_cards(p).filter(|card| !card.is_group())
 }
 
 /// An event as a file gives it, made the user's own note of it: nobody is invited to it and
@@ -158,41 +180,45 @@ impl Session {
         (n, first)
     }
 
-    /// What a contacts file's text would add to the address book of the account on screen.
-    pub(crate) fn file_cards(&mut self, text: &str) -> Result<FromFile<Card>, CmdError> {
-        let account = self.pim_account(None)?;
-        let p = self.pim_mut(&account);
-        let book = p.default_book().ok_or_else(|| CmdError::Disabled("no address book to add to".into()))?;
-        let mut held = FromFile::new(account.clone(), book.id.clone(), book.name.clone());
-        let there: HashSet<&str> = p.cards.iter().map(|c| c.card.uid.as_str()).collect();
-        let mut seen: HashSet<String> = HashSet::new();
-        for mut card in quatrelle_model::vcard::parse(text) {
-            without_googles_group(&mut card);
-            if people::check_card(&card).is_err() {
-                held.unreadable = held.unreadable.saturating_add(1);
-                continue;
-            }
-            let uid = card.uid.trim().to_string();
-            let known = !uid.is_empty() && (there.contains(uid.as_str()) || !seen.insert(uid));
-            held.take(card, known, MAX_FILE_CARDS);
-        }
-        Ok(held)
-    }
-
     /// Add what [`Session::file_cards`] read; saved, and sent to the address book's server, once.
+    /// A contact group goes where the account keeps its own (on this computer for Microsoft 365).
     pub(crate) fn add_file_cards(&mut self, held: FromFile<Card>) -> usize {
         let FromFile { items, account, place, .. } = held;
-        let remote = place != LOCAL;
         let n = items.len();
+        let mut remote = false;
         for mut card in items {
             if card.uid.trim().is_empty() {
                 card.uid = self.new_uid();
             }
-            self.pim_mut(&account).cards.push(StoredCard { book: place.clone(), href: String::new(), etag: String::new(), card, dirty: remote });
+            let book = if card.is_group() { self.book_for(&account, &card, None).unwrap_or_else(|_| place.clone()) } else { place.clone() };
+            let dirty = !is_local_book(&book);
+            remote |= dirty;
+            self.pim_mut(&account).cards.push(StoredCard { book, href: String::new(), etag: String::new(), card, dirty });
         }
         if n > 0 {
             self.after_pim_change(&account, remote);
         }
         n
+    }
+
+    /// The people the address books show for `query`, by name, optionally those of exactly one
+    /// account and book, as they are there: an address book with its pictures isn't copied to be
+    /// written to a file.
+    fn shown_people(&self, query: &str, account: Option<&str>, book: Option<&str>) -> Result<Vec<(&str, &StoredCard)>, CmdError> {
+        let scope = match (account, book) {
+            (Some(account), Some(book)) => Some((account, book)),
+            (None, None) => None,
+            _ => return Err(CmdError::Params("`account` and `book` must be given together".into())),
+        };
+        if let Some((account, book)) = scope {
+            if self.account(account).is_none() {
+                return Err(CmdError::Params(format!("no account `{account}`")));
+            }
+            let found = self.pim.get(account).is_some_and(|p| p.books.iter().any(|b| b.id.as_str() == book));
+            if !found {
+                return Err(CmdError::Params(format!("no address book `{book}` in account `{account}`")));
+            }
+        }
+        Ok(self.people_there(query).into_iter().filter(|(a, c)| scope.is_none_or(|(account, book)| *a == account && c.book == book)).collect())
     }
 }

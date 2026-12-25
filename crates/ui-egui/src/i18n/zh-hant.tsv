@@ -4890,16 +4890,20 @@ key	Right	向右鍵
 	For part of that day, {zone} is {shift} from the hours shown at the side	當天的部分時間，{zone} 與側邊顯示的時間相差 {shift}
 	An account that keeps nothing on this computer is left as it is.	不在此電腦上保存任何內容的帳戶保持不變。
 	Export contacts (CSV)	匯出連絡人（CSV）
-	Import contacts (CSV)	匯入連絡人（CSV）
-	Contacts (CSV)	連絡人（CSV）
-	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	將連絡人匯入或匯出為 CSV（Outlook、Google Contacts 或 Thunderbird）。
 	Ignored columns: {columns}	忽略的欄：{columns}
-	CSV files	CSV 檔案
 	Couldn't export contacts: {error}	無法匯出連絡人：{error}
-	This CSV file is too big to import	此 CSV 檔案太大，無法匯入
 	Open the file again afterwards to add them.	之後再次開啟該檔案即可加入其餘項目。
-	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	含有 CSV 檔案無法容納之內容（相片、第六個電子郵件地址等）的連絡人：{n}。「轉寄連絡人」產生的名片（.vcf）會保留全部內容。
 	Contact groups left out: {n}.	略過的連絡人群組：{n}。
 	a CSV file holds 50,000 contacts at most	一個 CSV 檔案最多容納 50,000 個連絡人
 	these contacts make a CSV file of more than 16 MB: choose an address book, or search for some	這些連絡人產生的 CSV 檔案超過 16 MB：請選擇一個通訊錄，或搜尋其中一部分
 	none of its columns is a contact's, or it is too big to be read	其中沒有任何連絡人欄，或檔案太大而無法讀取
+	Import contacts	匯入連絡人
+	Export contacts (.vcf)	匯出連絡人（.vcf）
+	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	從 Outlook、Google Contacts 或 Thunderbird 匯入連絡人（CSV），或匯入連絡人名片（.vcf）。所顯示的連絡人可匯出為供這些程式使用的 CSV，或匯出為保留全部內容的單一 .vcf 檔案。
+	Contacts (.csv, .vcf)	連絡人（.csv、.vcf）
+	This file is too big to import	此檔案太大，無法匯入
+	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Export contacts (.vcf)” makes a file that keeps everything.	含有 CSV 檔案無法容納之內容（相片、第六個電子郵件地址等）的連絡人：{n}。「匯出連絡人（.vcf）」產生的檔案會保留全部內容。
+	Pictures and contact groups still coming from the server: {n}. Export again in a moment to have them.	仍在從伺服器取得的相片和連絡人群組：{n}。請稍後再次匯出以包含它們。
+	Contact groups left out, with a member who has no address or can't be read here: {n}.	因成員沒有地址或無法在此讀取而略過的連絡人群組：{n}。
+	Pictures left out, too big to be kept on this computer: {n}.	因太大而無法保存在此電腦上而略過的相片：{n}。
+	these contacts make a .vcf file of more than 256 MB: choose an address book, or search for some	這些連絡人產生的 .vcf 檔案超過 256 MB：請選擇一個通訊錄，或搜尋其中一部分

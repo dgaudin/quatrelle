@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! The File page: Open & Export — data files, contacts CSV, and the rules as a file.
+//! The File page: Open & Export — data files, contacts, and the rules as a file.
 
 use super::*;
 
-/// Open & Export: data files, contacts CSV, and the rules as a file.
+/// Open & Export: data files, contacts, and the rules as a file.
 pub(super) fn open(s: &Session, st: &UiState, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     heading(ui, t, "Open & Export");
     ui.set_max_width(ui.available_width().min(760.0));
@@ -115,17 +115,21 @@ pub(super) fn open(s: &Session, st: &UiState, t: &Tokens, ui: &mut Ui, acts: &mu
     {
         acts.push(Action::AddToDataFile(id));
     }
-    // Contacts as CSV: the same confirmation as other contact files, and the people view's
-    // current search and address book captured when Export is clicked.
-    let scope = crate::ContactsCsvScope { query: st.people_query.clone(), book: st.people_book.clone() };
+    // Contacts in a file: the same confirmation as for one opened with Quatrelle, and the people
+    // view's current search and address book captured when an export is clicked.
+    let scope = || crate::ContactsScope { query: st.people_query.clone(), book: st.people_book.clone() };
     let any = !crate::panes::people::shown(s, st).is_empty();
-    tile(ui, t, Icon::People, "Contacts", "Contacts (CSV)", "Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).", |ui| {
+    let about = "Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.";
+    tile(ui, t, Icon::People, "Contacts", "Contacts", about, |ui| {
         ui.horizontal_wrapped(|ui| {
-            if ui.button(RichText::new(tl!("Import contacts (CSV)")).small()).clicked() {
-                acts.push(Action::ImportContactsCsv);
+            if ui.button(RichText::new(tl!("Import contacts")).small()).clicked() {
+                acts.push(Action::ImportContacts);
             }
             if ui.add_enabled(any, egui::Button::new(RichText::new(tl!("Export contacts (CSV)")).small())).clicked() {
-                acts.push(Action::ExportContactsCsv(scope));
+                acts.push(Action::ExportContactsCsv(scope()));
+            }
+            if ui.add_enabled(any, egui::Button::new(RichText::new(tl!("Export contacts (.vcf)")).small())).clicked() {
+                acts.push(Action::ExportContactsVcf(scope()));
             }
         });
     });

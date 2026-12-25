@@ -17,7 +17,7 @@ mod writing;
 mod written;
 
 pub use groups::{GroupMember, MAX_GROUP_MEMBERS, MAX_MEMBER_BYTES, bare_uid, member_changes, member_name, plain_address, same_uid};
-pub use reading::{parse, photo_line};
+pub use reading::{parse, photo_line, read_each};
 use writing::esc;
 pub use writing::write;
 use written::{address_key, after_components, components, nth_key, separators, written_key};

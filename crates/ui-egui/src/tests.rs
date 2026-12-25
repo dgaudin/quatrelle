@@ -282,13 +282,13 @@ impl crate::Services for WebLike {
     }
     fn download(&mut self, name: &str, bytes: &[u8]) {
         self.downloads.borrow_mut().push((name.to_string(), bytes.len()));
-        if name.ends_with(".csv") {
+        if name.ends_with(".csv") || name.ends_with(".vcf") {
             self.csv_downloads.borrow_mut().push((name.to_string(), bytes.to_vec()));
         }
     }
     fn pick_later(&mut self, purpose: &str) -> bool {
         self.asked.borrow_mut().push(purpose.to_string());
-        if purpose == "contacts-csv" {
+        if purpose == "contacts" {
             self.picked.push((purpose.to_string(), "contacts.csv".into(), self.csv_picked.clone()));
         } else {
             self.picked.push((purpose.to_string(), "notes.txt".into(), b"remember".to_vec()));
