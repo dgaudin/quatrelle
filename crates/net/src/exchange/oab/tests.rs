@@ -220,3 +220,34 @@ fn it_is_asked_for_only_where_the_account_is() {
         assert_eq!(list("/", attrs, "a.lzx"), None, "{attrs}");
     }
 }
+
+/// The fuzz target's seeds (`fuzz/seeds/address_book`), each after the byte that says what it's
+/// read as. Written again: `cargo test -p quatrelle-net write_address_book_fuzz_seeds -- --ignored`.
+#[test]
+#[ignore = "writes the fuzz target's seeds"]
+fn write_address_book_fuzz_seeds() {
+    use crate::fakes::fake_ews::mapi::nspi;
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fuzz/seeds/address_book");
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |name: &str, kind: u8, body: &[u8]| std::fs::write(dir.join(name), [&[kind], body].concat()).unwrap();
+    let people: Vec<Colleague> = (0..3).map(colleague).collect();
+    let tags = [0x3001_001F, 0x39FE_001F, 0x3A17_001F, 0x3A18_001F, 0x3A19_001F, 0x3A08_001F, 0x3905_0003];
+    write("bind", 0, &[0; 28]);
+    write("rows", 1, &nspi::rows(0, 3, &tags, &people.iter().map(Some).collect::<Vec<_>>()));
+    write("seek", 2, &nspi::rows(1, 3, &tags, &[]));
+    write("oab_example", 5, &packed(&example(), 0x4_0000));
+    write("oab_people", 6, &details(&people));
+    write("copy", 7, b"per\nPerson 00001\tp1@contoso.example\tperson\tEngineer\nZoe Park\tzoe@contoso.example\n");
+    let list =
+        r#"<OAB><OAL dn="/" name="\Global Address List"><Full seq="4" ver="32" size="900" uncompressedsize="2000">a1-data-4.lzx</Full></OAL></OAB>"#;
+    write("manifest", 4, list.as_bytes());
+    let xml = "<Autodiscover><Response><Account><Protocol><Type>EXPR</Type><OABUrl>https://mail.example.com/OAB/a1/</OABUrl></Protocol>\
+               <Protocol Type=\"mapiHttp\" Version=\"1\"><AddressBook><ExternalUrl>https://mail.example.com/mapi/nspi/?MailboxId=a1@example.com</ExternalUrl></AddressBook></Protocol></Account></Response></Autodiscover>";
+    write("autodiscover", 3, xml.as_bytes());
+    let card = "<ResolutionSet IncludesLastItemInRange=\"true\"><Resolution><Mailbox><Name>Ana</Name><EmailAddress>ana@example.com</EmailAddress></Mailbox><Contact><DisplayName>Ana</DisplayName>\
+                <JobTitle>Engineer</JobTitle><Department>Research</Department><PhoneNumbers><Entry Key=\"BusinessPhone\">1</Entry></PhoneNumbers>\
+                <ManagerMailbox><Mailbox><Name>Zoe</Name><EmailAddress>zoe@example.com</EmailAddress></Mailbox></ManagerMailbox>\
+                <DirectReports><Mailbox><Name>Bo</Name><EmailAddress>bo@example.com</EmailAddress></Mailbox></DirectReports></Contact></Resolution></ResolutionSet>";
+    write("people", 8, card.as_bytes());
+    write("card", 9, card.as_bytes());
+}

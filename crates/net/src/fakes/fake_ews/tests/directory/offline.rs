@@ -83,4 +83,16 @@ fn a_copy_that_is_not_whole_is_not_kept() {
     assert!(matches!(say(&mut pool, DirectoryAsk::Copy { known: None }), Err(DirectoryNo::Failed { .. })));
     assert_eq!(find(&dir), None);
     let _ = std::fs::remove_dir_all(&dir);
+
+    // A whole file, another than the one the list tells of.
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.offline_book = offered(6, 100);
+    let size = d.offline_book[1].1.len();
+    let list = String::from_utf8(d.offline_book[0].1.clone()).unwrap();
+    d.offline_book[0].1 = list.replace(&format!(" size=\"{size}\""), &format!(" size=\"{}\"", size + 1)).into_bytes();
+    let server = serve(d);
+    let (mut pool, dir) = running(&server, "oab-other");
+    assert!(matches!(say(&mut pool, DirectoryAsk::Copy { known: None }), Err(DirectoryNo::Failed { why }) if why.contains("another length")));
+    let _ = std::fs::remove_dir_all(&dir);
 }

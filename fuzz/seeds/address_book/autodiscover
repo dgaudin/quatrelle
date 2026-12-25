@@ -1,0 +1,1 @@
+<Autodiscover><Response><Account><Protocol><Type>EXPR</Type><OABUrl>https://mail.example.com/OAB/a1/</OABUrl></Protocol><Protocol Type="mapiHttp" Version="1"><AddressBook><ExternalUrl>https://mail.example.com/mapi/nspi/?MailboxId=a1@example.com</ExternalUrl></AddressBook></Protocol></Account></Response></Autodiscover>

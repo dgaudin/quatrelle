@@ -802,6 +802,8 @@ mod watch;
 mod xml;
 
 #[doc(hidden)]
+pub use directory::cards::{card_of, colleagues_of};
+#[doc(hidden)]
 pub use directory::{certificates_listed, group_listed, members_listed, people_listed, personas_listed};
 #[doc(hidden)]
 pub use mailbox::{changes_listed, items_listed, mailboxes_listed, summary_listed};

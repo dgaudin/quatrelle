@@ -175,6 +175,10 @@ fn hostile_rows_are_read_plain_and_bounded() {
             assert!(people.len() <= 1000);
         }
     }
+    let nobody = vec![None; 1_001];
+    let rows = |n: usize| super::super::super::route::mapi::nspi::rows(0, 9, &[0x3900_0003], &nobody[..n]);
+    assert_eq!(table::rows(&rows(1_000)).unwrap().1.len(), 1_000);
+    assert!(table::rows(&rows(1_001)).is_err(), "more rows than an answer has");
 }
 
 /// The worker answers each question; what isn't offered is said as that.
@@ -217,4 +221,23 @@ fn the_worker_lists_searches_and_opens_a_card() {
     server.data.lock().unwrap().mapi.book.refused = Some(("QueryRows", 0x8004_0102));
     assert_eq!(say(DirectoryAsk::Page { offset: 0 }), Err(DirectoryNo::NotBrowsable));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A card with more phones and reports than anyone has, one of them themself, and an address
+/// that isn't one: cut, and said to be.
+#[test]
+fn a_card_without_end_is_cut() {
+    let many = |n: usize| {
+        (0..n).map(|i| format!("<Mailbox><Name>P{i}</Name><EmailAddress>p{i}@contoso.example</EmailAddress></Mailbox>")).collect::<String>()
+    };
+    let phones: String = (0..500).map(|i| format!("<Entry Key=\"OtherTelephone\">{i}</Entry>")).collect();
+    let xml = format!(
+        "<R><Resolution><Mailbox><Name>P0</Name><EmailAddress>p0@contoso.example</EmailAddress></Mailbox><Contact><PhoneNumbers>{phones}</PhoneNumbers>\
+         <ManagerMailbox><Mailbox><Name>P0</Name><EmailAddress>P0@contoso.example</EmailAddress></Mailbox></ManagerMailbox>\
+         <DirectReports><Mailbox><Name>X</Name><EmailAddress>x@contoso.example&gt;,evil@example.org</EmailAddress></Mailbox>{}</DirectReports></Contact></Resolution></R>",
+        many(1_000)
+    );
+    let card = crate::ews::card_of(&crate::ews::parse(&xml), "p0@contoso.example").unwrap();
+    assert_eq!((card.phones.len(), card.reports.len(), card.more_reports), (20, 198, true), "themself and the one without an address left out");
+    assert_eq!(card.manager, None, "their own manager");
 }
