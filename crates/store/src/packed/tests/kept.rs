@@ -402,3 +402,33 @@ fn a_small_message_is_not_kept_as_its_own_bytes() {
     }
     let _ = std::fs::remove_dir_all(t);
 }
+
+/// A data file copied into an account: its calendar and contacts go in the import's document, with what an import
+/// cut short had left there, never over the account's own, which the session alone writes.
+#[test]
+fn a_data_files_contacts_go_in_the_imports_document() {
+    use quatrelle_model::IMPORT_PIM_DOC;
+    use quatrelle_model::pim::{LOCAL, PIM_DOC, Pim, StoredCard};
+    let card = |uid: &str| {
+        let card = quatrelle_model::vcard::Card { uid: uid.into(), ..Default::default() };
+        Pim { cards: vec![StoredCard { book: LOCAL.into(), card, ..Default::default() }], ..Default::default() }
+    };
+    let t = temp("copied-contacts");
+    let s = Store::open_packed(t.join("app"), t.join("Files")).unwrap();
+    s.save_accounts(&[account("a1", "zoe@studio.example")]).unwrap();
+    s.save_account_doc("a1", PIM_DOC, &card("in the file")).unwrap();
+    s.save_account_doc("a1", IMPORT_PIM_DOC, &card("left by an import")).unwrap();
+    let file = s.data_file("a1").unwrap();
+    drop(s);
+    let other = Store::open_packed(t.join("app2"), t.join("Files2")).unwrap();
+    other.save_accounts(&[account("b1", "ana@example.org")]).unwrap();
+    other.save_account_doc("b1", PIM_DOC, &card("added meanwhile")).unwrap();
+    other.import_data_file("b1", &file).unwrap();
+    let uids = |doc: &str| {
+        let mut uids: Vec<String> = other.load_account_doc::<Pim>("b1", doc).unwrap().cards.into_iter().map(|c| c.card.uid).collect();
+        uids.sort();
+        uids
+    };
+    assert_eq!((uids(PIM_DOC), uids(IMPORT_PIM_DOC)), (vec!["added meanwhile".to_string()], vec!["in the file".into(), "left by an import".into()]));
+    let _ = std::fs::remove_dir_all(&t);
+}

@@ -9,6 +9,7 @@ use quatrelle_model::job::IMPORT_FOLDERS_UNREAD;
 use quatrelle_model::{IMPORT_DOC, IMPORT_FILE_CHANGED, IMPORT_NO_JOURNAL, ImportJournal};
 
 mod new_file;
+mod taking_in;
 
 /// An import running now.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -166,13 +167,12 @@ impl Session {
         if let Some(a) = self.account_mut(account) {
             a.status = SyncStatus::Offline;
         }
-        // The file's contacts, calendar, notes and tasks, written next to its mail.
-        let pim =
-            self.store.clone().and_then(|store| store.load_account_doc::<quatrelle_model::pim::Pim>(account, quatrelle_model::pim::PIM_DOC).ok());
+        // The file's contacts, calendar, notes and tasks, with the account's.
+        self.take_in_import(account);
         // An error after mail or anything else came in is the last save failing: what came in
         // stays (the import used to end there, and the account went with all it had written).
-        let came_in =
-            messages > 0 || pim.as_ref().is_some_and(|p| !(p.cards.is_empty() && p.events.is_empty() && p.notes.is_empty() && p.tasks.is_empty()));
+        let pim = self.pim.get(account);
+        let came_in = messages > 0 || pim.is_some_and(|p| !(p.cards.is_empty() && p.events.is_empty() && p.notes.is_empty() && p.tasks.is_empty()));
         // An account that was waiting for its data file connects now.
         let held = self.held.remove(account);
         let has_held = held.is_some();
@@ -215,15 +215,9 @@ impl Session {
                 self.notice_with("{name}: the import could not go on: {error}", &[("name", &name), ("error", &e)], true);
             }
             error => {
-                // The file's contacts and calendar came in too.
-                if let Some(mut p) = pim {
-                    p.ensure_defaults();
-                    p.events.iter_mut().for_each(|e| e.event.adopt_kept_conference());
-                    self.pim.insert(account.to_string(), p);
-                    self.pim_unread.remove(account);
-                    self.forget_contacts();
-                    self.pim_revision = self.pim_revision.wrapping_add(1);
-                }
+                // Its calendar and address book are there to add to, whatever the file had.
+                self.pim_mut(account);
+                self.pim_revision = self.pim_revision.wrapping_add(1);
                 let counted = messages.to_string();
                 if let Some(e) = error {
                     // The folder list came with the end and is held here: saved again, or the

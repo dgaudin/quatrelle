@@ -101,7 +101,7 @@ fn an_account_goes_into_an_ansi_data_file_and_back() {
     let back = Store::open(dir.join("back")).unwrap();
     let imported = crate::pst::import(&file, &back, "b1", &mut |_| {}).unwrap();
     assert_eq!((imported.messages, imported.contacts, imported.notes, imported.tasks), (5, 4, 2, 4), "{imported:?}");
-    let got: quatrelle_model::pim::Pim = back.load_account_doc("b1", quatrelle_model::pim::PIM_DOC).unwrap();
+    let got: quatrelle_model::pim::Pim = back.load_account_doc("b1", quatrelle_model::IMPORT_PIM_DOC).unwrap();
     super::pim::compare(&got, &super::pim::account());
     let folders = back.load_folders("b1").unwrap();
     let path = |role| folders.iter().find(|f| f.role == role).map(|f| f.path.clone()).unwrap();

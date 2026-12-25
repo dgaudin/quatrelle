@@ -10,13 +10,14 @@ use proptest::prelude::*;
 use quatrelle_mime as mime;
 use quatrelle_model::pim::{Note, PIM_DOC, Pim, StoredCard, StoredEvent, StoredNote};
 use quatrelle_model::{
-    EmailAddress, Flags, Folder, FolderRole, IMPORT_DOC, IMPORT_FILE_CHANGED, IMPORT_NO_JOURNAL, ImportJournal, MessageKey, Summary,
+    EmailAddress, Flags, Folder, FolderRole, IMPORT_DOC, IMPORT_FILE_CHANGED, IMPORT_NO_JOURNAL, IMPORT_PIM_DOC, ImportJournal, MessageKey, Summary,
 };
 use quatrelle_store::{FolderState, PAGE_MESSAGES, Store};
 
 use super::super::{Imported, Progress, Run, import, import_run};
 use super::open::data_file;
 
+mod account;
 mod alongside;
 
 /// The messages of the mailbox below.
@@ -25,6 +26,11 @@ const MAIL: usize = 24;
 /// A data file of three mail folders (one inside another), three contacts, two calendar items
 /// and a note, written by the export.
 fn mailbox(name: &str) -> (PathBuf, PathBuf) {
+    mailbox_with(name, 0)
+}
+
+/// The same with `more` contacts.
+fn mailbox_with(name: &str, more: usize) -> (PathBuf, PathBuf) {
     let dir = std::env::temp_dir().join(format!("quatrelle-pst-resume-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -51,8 +57,9 @@ fn mailbox(name: &str) -> (PathBuf, PathBuf) {
     }
     store.save_folders("a1", &folders).unwrap();
     let mut pim = Pim::default();
-    for (k, name) in ["Ana Exemple", "Ben Okoro", "Cy Tran"].iter().enumerate() {
-        let card = quatrelle_model::vcard::Card { uid: format!("c{k}"), name: (*name).into(), ..Default::default() };
+    let people = ["Ana Exemple", "Ben Okoro", "Cy Tran"].map(str::to_string).into_iter().chain((0..more).map(|n| format!("Person {n}")));
+    for (k, name) in people.enumerate() {
+        let card = quatrelle_model::vcard::Card { uid: format!("c{k}"), name, ..Default::default() };
         pim.cards.push(StoredCard { card, ..Default::default() });
     }
     for (k, what) in ["Screening", "Mix review"].iter().enumerate() {
@@ -93,7 +100,7 @@ fn held(store: &Store, account: &str) -> Held {
             (f.path.clone(), st.uid_next, st.messages, sources)
         })
         .collect();
-    let pim: Pim = store.load_account_doc(account, PIM_DOC).unwrap();
+    let pim: Pim = store.load_account_doc(account, IMPORT_PIM_DOC).unwrap();
     (folders, lists, serde_json::to_string(&pim).unwrap())
 }
 
@@ -150,7 +157,7 @@ fn a_stopped_import_keeps_what_came_in() {
         assert!(folders.iter().any(|f| f.role == FolderRole::Inbox));
         let listed: usize = folders.iter().map(|f| store.load_folder("b1", &f.path).unwrap().messages.len()).sum();
         assert_eq!((listed, folders.iter().map(|f| f.total as usize).sum::<usize>()), (done.messages, done.messages));
-        let pim: Pim = store.load_account_doc("b1", PIM_DOC).unwrap();
+        let pim: Pim = store.load_account_doc("b1", IMPORT_PIM_DOC).unwrap();
         assert_eq!((pim.cards.len(), pim.events.len(), pim.notes.len()), (done.contacts, done.events, done.notes));
         let j = journal(&store, "b1");
         assert!(j.unfinished() && j.ids() == n && j.messages == done.messages && j.total == Some(MAIL), "{j:?}");

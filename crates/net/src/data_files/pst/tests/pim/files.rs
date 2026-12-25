@@ -126,7 +126,7 @@ fn an_occurrence_s_files_go_on_its_event_and_big_ones_are_counted() {
     let done = out.finish();
     assert_eq!((done.events, done.skipped), (1, 1));
     assert_eq!(done.files_left_out.into_iter().collect::<Vec<_>>(), [(FileLeftOut::Link, 1), (FileLeftOut::TooBig, 1)]);
-    let pim: Pim = store.load_account_doc("d1", PIM_DOC).unwrap();
+    let pim: Pim = store.load_account_doc("d1", quatrelle_model::IMPORT_PIM_DOC).unwrap();
     let events: Vec<_> = pim.events.iter().map(|e| &e.event).collect();
     assert_eq!(file_lines(&events[0].extra), ["ATTACH;FMTTYPE=application/pdf;ENCODING=BASE64;VALUE=BINARY;X-FILENAME=\"agenda.pdf\""]);
     assert!(file_lines(&events[1].extra).is_empty());
@@ -164,7 +164,7 @@ fn kept_files_read_back_from_calendar_and_address_book_files() {
     let done = out.finish();
     assert_eq!((done.contacts, done.events), (6, 6));
     let lost = done.files_left_out.get(&FileLeftOut::TooBig).copied().unwrap_or(0);
-    let pim: Pim = store.load_account_doc("d1", PIM_DOC).unwrap();
+    let pim: Pim = store.load_account_doc("d1", quatrelle_model::IMPORT_PIM_DOC).unwrap();
     let vcf: String = pim.cards.iter().map(|c| quatrelle_model::vcard::write(&c.card)).collect();
     let ics = quatrelle_model::ical::write(&pim.events.iter().map(|e| e.event.clone()).collect::<Vec<_>>(), None, 0);
     let cards = quatrelle_model::vcard::parse(&vcf);

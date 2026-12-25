@@ -9,8 +9,11 @@
 
 use std::time::{Duration, Instant};
 
-use quatrelle_model::{IMPORT_DOC, IMPORT_FILE_CHANGED, IMPORT_NO_JOURNAL, ImportJournal, ImportedFolder, MAX_IMPORT_FOLDERS, MAX_IMPORT_IDS};
+use quatrelle_model::{
+    IMPORT_DOC, IMPORT_FILE_CHANGED, IMPORT_NO_JOURNAL, IMPORT_PIM_DOC, ImportJournal, ImportedFolder, MAX_IMPORT_FOLDERS, MAX_IMPORT_IDS,
+};
 
+use super::out::Counts;
 use super::*;
 
 /// A folder's end writes the journal when this many items were dealt with since it was written…
@@ -64,11 +67,6 @@ pub(super) struct Log {
     /// the journal was last written. They are out of the way while the file's folders are made
     /// (one the file has is made again, its list from the start), and back at the end.
     aside: Vec<Folder>,
-    /// Calendar items the account has past those the journal counts: written after it (they
-    /// come in again, and are dropped here then), or made by the user since (they come back at
-    /// the end). And the ids of those it counts: one that comes in again takes its place.
-    events_aside: Vec<StoredEvent>,
-    events_before: std::collections::HashSet<String>,
     /// Item ids in the journal.
     held: usize,
     /// Items dealt with since the journal was written, and when it was.
@@ -86,7 +84,7 @@ fn stamp(path: &Path) -> io::Result<(u64, i64)> {
     Ok((meta.len(), modified))
 }
 
-/// The number in the id an import gave a contact, calendar item, note or task of `account`.
+/// The number in the id an import by 1.14 or before gave a contact, calendar item, note or task of `account`.
 fn pim_number(uid: &str, account: &str) -> Option<usize> {
     uid.strip_prefix("pst-")?.strip_prefix(account)?.strip_prefix('-')?.strip_suffix("@quatrelle.invalid")?.parse().ok()
 }
@@ -161,6 +159,16 @@ impl<'a> Out<'a> {
     /// with what an earlier run wrote taken up again.
     pub(super) fn begin(&mut self, path: &Path, run: &Run<'_>) -> Result<(), String> {
         let now = stamp(path);
+        // What an earlier run brought in that the session hasn't taken in: written with what comes now, never over.
+        self.pim = self.store.load_account_doc(self.account, IMPORT_PIM_DOC).map_err(|e| e.to_string())?;
+        self.there.add(&self.pim);
+        // The account's own, only read: they are the session's to write. One that can't be read says nothing is there
+        // already; the session looks again as it takes in what came.
+        let own: Pim = self.store.load_account_doc_strict(self.account, PIM_DOC).unwrap_or_else(|e| {
+            log::warn!("import: the account's calendar and contacts couldn't be read: {e}");
+            Pim::default()
+        });
+        self.there.add(&own);
         if !run.resume {
             let (size, modified) = now.unwrap_or_default();
             self.log.journal = ImportJournal { path: path.to_string_lossy().into_owned(), size, modified, ..Default::default() };
@@ -179,21 +187,10 @@ impl<'a> Out<'a> {
         let (folders, aside) =
             self.store.load_folders(self.account).map_err(|e| e.to_string())?.into_iter().partition(|f| noted.contains(f.path.as_str()));
         (self.folders, self.log.aside) = (folders, aside);
-        // Contacts, calendar items, notes and tasks written after the journal come in again:
-        // they go first (those the user made since have other ids, and stay).
-        let mut pim: Pim = self.store.load_account_doc(self.account, PIM_DOC).map_err(|e| e.to_string())?;
-        let (account, next) = (self.account, journal.pim_next);
-        let late = |uid: &str| pim_number(uid, account).is_some_and(|n| n >= next);
-        pim.cards.retain(|c| !late(&c.card.uid));
-        pim.events.retain(|e| !late(&e.event.uid));
-        pim.notes.retain(|n| !late(&n.note.uid));
-        pim.tasks.retain(|t| !late(&t.task.uid));
-        // A calendar item may keep the id it had in the file: those past the journal's count
-        // are set aside until the file's have come in.
-        self.log.events_aside = pim.events.split_off(journal.pim_events.min(pim.events.len()));
-        self.log.events_before = pim.events.iter().map(|e| e.event.uid.clone()).collect();
-        self.pim = pim;
-        (self.pim_floor, self.pim_files) = (journal.pim_next, journal.pim_files);
+        let Counts { contacts, events, notes, tasks } = &mut self.brought;
+        (*contacts, *events, *notes, *tasks) = (journal.contacts, journal.events, journal.notes, journal.tasks);
+        self.pim_files = journal.pim_files;
+        self.begun_before(&journal, own);
         (self.imported, self.skipped) = (journal.messages, journal.skipped);
         for (at, f) in journal.folders.iter_mut().enumerate() {
             f.ids.sort_unstable();
@@ -208,6 +205,36 @@ impl<'a> Out<'a> {
         (journal.size, journal.modified, journal.finished) = (size, modified, false);
         self.log.journal = journal;
         Ok(())
+    }
+
+    /// An import begun by 1.14 or before, going on: it wrote its contacts, calendar items, notes and tasks among the
+    /// account's `own`. Those its journal notes are counted from there; those it doesn't come in again, and are known
+    /// by what they are, under a number at or past the journal's.
+    fn begun_before(&mut self, journal: &ImportJournal, own: Pim) {
+        let (account, next) = (self.account, journal.pim_next);
+        let number = |uid: &str| pim_number(uid, account);
+        let late = |uid: &str| number(uid).is_some_and(|n| n >= next);
+        for e in own.events.iter().filter(|e| e.event.recurrence_id.is_none() && late(&e.event.uid)) {
+            self.there.add_unnamed(&Pim { events: vec![e.clone()], ..Default::default() });
+        }
+        for c in own.cards.iter().filter(|c| late(&c.card.uid)) {
+            self.there.add_unnamed(&Pim { cards: vec![c.clone()], ..Default::default() });
+        }
+        for n in own.notes.iter().filter(|n| late(&n.note.uid)) {
+            self.there.add_unnamed(&Pim { notes: vec![n.clone()], ..Default::default() });
+        }
+        for t in own.tasks.iter().filter(|t| late(&t.task.uid)) {
+            self.there.add_unnamed(&Pim { tasks: vec![t.clone()], ..Default::default() });
+        }
+        if next > 0 && self.brought.none() {
+            let noted = |uid: &str| number(uid).is_some_and(|n| n < next);
+            let mut before = own;
+            before.events.truncate(journal.pim_events);
+            before.cards.retain(|c| noted(&c.card.uid));
+            before.notes.retain(|n| noted(&n.note.uid));
+            before.tasks.retain(|t| noted(&t.task.uid));
+            self.brought.add(&before);
+        }
     }
 
     /// The file's folders are about to be read, `total` messages in those that are imported:
@@ -308,14 +335,11 @@ impl<'a> Out<'a> {
                 self.log.set_next(st.node, st.uid_next);
             }
         }
-        if self.pim_changed {
-            match self.save_pim() {
-                Ok(()) => self.pim_changed = false,
-                Err(e) => {
-                    log::warn!("import: {e}");
-                    kept = false;
-                }
-            }
+        if self.pim_changed
+            && let Err(e) = self.save_pim()
+        {
+            log::warn!("import: {e}");
+            kept = false;
         }
         // What couldn't be kept isn't noted as kept: the journal stays as it was.
         if kept {
@@ -326,41 +350,8 @@ impl<'a> Out<'a> {
         }
     }
 
-    /// A calendar item came in (the first of those from `from`): one of the same id that an
-    /// earlier run wrote after its journal, or that the journal counts, gives way to it.
-    pub(super) fn event_again(&mut self, from: usize) {
-        if self.log.events_aside.is_empty() && self.log.events_before.is_empty() {
-            return;
-        }
-        let Some(uid) = self.pim.events.get(from).map(|e| e.event.uid.clone()) else { return };
-        self.log.events_aside.retain(|e| e.event.uid != uid);
-        if self.log.events_before.remove(&uid) {
-            let mut at = 0;
-            self.pim.events.retain(|e| {
-                at += 1;
-                at > from || e.event.uid != uid
-            });
-        }
-    }
-
-    /// The contacts and calendar as they are kept: with the calendar items set aside.
-    fn save_pim(&mut self) -> Result<(), String> {
-        self.pim.ensure_defaults();
-        let saved = if self.log.events_aside.is_empty() {
-            self.store.save_account_doc(self.account, PIM_DOC, &self.pim)
-        } else {
-            let mut all = self.pim.clone();
-            all.events.extend(self.log.events_aside.iter().cloned());
-            self.store.save_account_doc(self.account, PIM_DOC, &all)
-        };
-        saved.map_err(|e| e.to_string())
-    }
-
-    /// The folders set aside while the file's were made come back, those not made again; and
-    /// the calendar items that didn't come in again.
+    /// The folders set aside while the file's were made come back, those not made again.
     pub(super) fn folders_back(&mut self) {
-        let aside = std::mem::take(&mut self.log.events_aside);
-        self.pim.events.extend(aside);
         self.folders = self.all_folders();
         self.log.aside.clear();
     }
@@ -376,8 +367,8 @@ impl<'a> Out<'a> {
             return;
         }
         let j = &mut self.log.journal;
-        (j.messages, j.skipped, j.pim_next, j.pim_files, j.finished) = (self.imported, self.skipped, self.pim_floor, self.pim_files, finished);
-        j.pim_events = self.pim.events.len();
+        (j.messages, j.skipped, j.pim_files, j.finished) = (self.imported, self.skipped, self.pim_files, finished);
+        (j.contacts, j.events, j.notes, j.tasks) = (self.brought.contacts, self.brought.events, self.brought.notes, self.brought.tasks);
         for f in &mut j.folders {
             f.ids.sort_unstable();
         }

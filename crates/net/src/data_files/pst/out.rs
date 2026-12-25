@@ -11,6 +11,7 @@ use super::*;
 mod lists;
 mod pim;
 pub(super) use lists::Open;
+pub(super) use pim::{Counts, There};
 
 /// Message sources written to the cache together (one transaction): at most this many…
 const BATCH_MESSAGES: usize = 2000;
@@ -48,13 +49,15 @@ pub(super) struct Out<'a> {
     pub(super) log: Log,
     /// A page of mail went out since the journal was written.
     pub(super) page_out: bool,
-    /// Contacts, calendar items, notes or tasks came in since they were saved; and the least
-    /// number the next one takes in its id (an import gone on with starts from its journal's).
-    pub(super) pim_changed: bool,
-    pub(super) pim_floor: usize,
-    /// Contacts and calendar items read so far, and the bytes of the files they keep.
+    /// The contacts, calendar items, notes and tasks brought in that aren't among the account's yet
+    /// (`out/pim.rs`), whether some came in since they were saved, how many came in all, and the
+    /// bytes of the files they keep.
     pub(super) pim: Pim,
+    pub(super) pim_changed: bool,
+    pub(super) brought: Counts,
     pub(super) pim_files: usize,
+    /// Those the account had as the import began.
+    pub(super) there: There,
     /// Sources read but not yet written, and their size.
     pub(super) pending: Vec<(MessageKey, Vec<u8>)>,
     pub(super) pending_bytes: usize,
@@ -95,10 +98,11 @@ impl<'a> Out<'a> {
             stopped: false,
             log: Log::default(),
             page_out: false,
-            pim_changed: false,
-            pim_floor: 0,
             pim: Pim::default(),
+            pim_changed: false,
+            brought: Counts::default(),
             pim_files: 0,
+            there: There::default(),
             pending: Vec::new(),
             pending_bytes: 0,
             walked: Walked::default(),
@@ -273,16 +277,10 @@ impl<'a> Out<'a> {
         for p in unsaved {
             self.save_folder(&p);
         }
-        // A changed occurrence of a repeating appointment is an event of its own, not another item.
-        let calendar_items = self.pim.events.iter().filter(|e| e.event.recurrence_id.is_none()).count();
-        let (contacts, events, notes, tasks) = (self.pim.cards.len(), calendar_items, self.pim.notes.len(), self.pim.tasks.len());
-        let mut pim_save = None;
-        if contacts + self.pim.events.len() + notes + tasks > 0 {
-            self.pim.ensure_defaults();
-            if let Err(e) = self.store.save_account_doc(self.account, PIM_DOC, &self.pim) {
-                pim_save = Some(format!("the contacts, calendar, notes and tasks could not be saved ({e})"));
-            }
-        }
+        let pim_save = match self.pim_changed {
+            true => self.save_pim().err().map(|e| format!("the contacts, calendar, notes and tasks could not be saved ({e})")),
+            false => None,
+        };
         // The journal after what it notes, the folder list after it: whatever is cut short, the
         // journal never says more than is kept, and a folder it has can be made again.
         if pim_save.is_none() {
@@ -315,10 +313,10 @@ impl<'a> Out<'a> {
         Imported {
             folders: self.folders,
             messages: self.imported,
-            contacts,
-            events,
-            notes,
-            tasks,
+            contacts: self.brought.contacts,
+            events: self.brought.events,
+            notes: self.brought.notes,
+            tasks: self.brought.tasks,
             skipped: self.skipped,
             total: self.total,
             stopped: self.stopped,

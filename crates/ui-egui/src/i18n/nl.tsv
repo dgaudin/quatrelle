@@ -2398,6 +2398,7 @@ folder	Online Archive	Online-archief
 	{name}: import stopped, {done} of {total} messages are here. Right-click the account to go on with it.	{name}: import gestopt, {done} van {total} berichten zijn er. Klik met de rechtermuisknop op het account om verder te gaan.
 	{name}: import stopped, {done} messages are here. Right-click the account to go on with it.	{name}: import gestopt, {done} berichten zijn er. Klik met de rechtermuisknop op het account om verder te gaan.
 	{name}: what this import had brought in was not noted, so it can't go on. Open the file again to bring it in whole.	{name}: wat deze import al had binnengehaald is niet bijgehouden, dus hij kan niet verder. Open het bestand opnieuw om het helemaal te importeren.
+	{name}: the contacts, calendar, notes and tasks its import had brought in can't be read. Open the file again to bring them in.	{name}: de contactpersonen, de agenda, de notities en de taken die de import had binnengehaald, zijn onleesbaar. Open het bestand opnieuw om ze te importeren.
 	{name}: the import could not go on: {error}	{name}: de import kon niet verder: {error}
 	The file has changed	Het bestand is gewijzigd
 	The file has changed since the import began. Bring in what is new?	Het bestand is gewijzigd sinds de import begon. Wat nieuw is erbij halen?

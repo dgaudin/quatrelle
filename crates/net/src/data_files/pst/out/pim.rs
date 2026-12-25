@@ -10,6 +10,13 @@
 //! `.vcf` that Quatrelle must read back (in full up to 16 MiB each), so the files kept there are
 //! held to [`MAX_FILE`] each and [`MAX_FILES`] in all, and those past either are counted as too
 //! big.
+//!
+//! That document is the session's to write, and the account may be in use: what comes in goes in the
+//! import's own ([`quatrelle_model::IMPORT_PIM_DOC`]), which the session takes in at the end.
+
+use std::collections::HashSet;
+
+use quatrelle_model::IMPORT_PIM_DOC;
 
 use super::super::item::{EXCEPTION, File};
 use super::*;
@@ -20,26 +27,125 @@ const MAX_FILE: usize = 1 << 20;
 /// file is read to, leaving the rest to their text and the folding of their lines.
 const MAX_FILES: usize = 8 << 20;
 
+/// The contacts, calendar items, notes and tasks brought in, earlier runs' among them.
+#[derive(Clone, Copy, Debug, Default)]
+pub(in super::super) struct Counts {
+    pub(in super::super) contacts: usize,
+    pub(in super::super) events: usize,
+    pub(in super::super) notes: usize,
+    pub(in super::super) tasks: usize,
+}
+
+impl Counts {
+    /// Those of `pim` too. A changed occurrence of a repeating appointment is an event of its own, not another item.
+    pub(in super::super) fn add(&mut self, pim: &Pim) {
+        self.contacts = self.contacts.saturating_add(pim.cards.len());
+        self.events = self.events.saturating_add(pim.events.iter().filter(|e| e.event.recurrence_id.is_none()).count());
+        self.notes = self.notes.saturating_add(pim.notes.len());
+        self.tasks = self.tasks.saturating_add(pim.tasks.len());
+    }
+
+    pub(in super::super) fn none(&self) -> bool {
+        self.contacts == 0 && self.events == 0 && self.notes == 0 && self.tasks == 0
+    }
+}
+
+/// What the account had as the import began: one of these that comes in is there already. An earlier run cut
+/// short brought it in, and its journal doesn't say so; or it's a meeting the account has.
+#[derive(Default)]
+pub(in super::super) struct There {
+    /// By their ids (a calendar item's in this computer's calendar, where the file's go).
+    ids: HashSet<String>,
+    /// Those a run by 1.14 or before was cut short on, which gave ids by the order they came in: by what they
+    /// are, without their id ([`unnamed`]), and how many are so.
+    unnamed: HashMap<String, usize>,
+}
+
+impl There {
+    pub(in super::super) fn add(&mut self, pim: &Pim) {
+        self.ids.extend(pim.cards.iter().map(|c| format!("card {}", c.card.uid)));
+        self.ids.extend(pim.events.iter().filter(|e| e.calendar == LOCAL).map(|e| format!("event {}", e.event.uid)));
+        self.ids.extend(pim.notes.iter().map(|n| format!("note {}", n.note.uid)));
+        self.ids.extend(pim.tasks.iter().map(|t| format!("task {}", t.task.uid)));
+    }
+
+    /// One brought in by 1.14 that its journal doesn't note.
+    pub(in super::super) fn add_unnamed(&mut self, item: &Pim) {
+        let n = self.unnamed.entry(unnamed(item)).or_default();
+        *n = n.saturating_add(1);
+    }
+
+    /// Whether `item` (one item: a series with its changed occurrences) is there.
+    fn has(&mut self, item: &Pim) -> bool {
+        let mut own = There::default();
+        own.add(item);
+        if own.ids.iter().any(|id| self.ids.contains(id)) {
+            return true;
+        }
+        if self.unnamed.is_empty() {
+            return false;
+        }
+        match self.unnamed.get_mut(&unnamed(item)).filter(|n| **n > 0) {
+            Some(n) => {
+                *n = n.saturating_sub(1);
+                true
+            }
+            None => false,
+        }
+    }
+}
+
+/// What an item is, whatever its id: its first event, card, note or task, written out without one.
+fn unnamed(item: &Pim) -> String {
+    let json = |v: serde_json::Result<String>| v.unwrap_or_default();
+    if let Some(e) = item.events.first() {
+        let mut e = quatrelle_model::ical::CalEvent { uid: String::new(), ..e.event.clone() };
+        // As the session reads it.
+        e.adopt_kept_conference();
+        json(serde_json::to_string(&e))
+    } else if let Some(c) = item.cards.first() {
+        json(serde_json::to_string(&quatrelle_model::vcard::Card { uid: String::new(), ..c.card.clone() }))
+    } else if let Some(n) = item.notes.first() {
+        json(serde_json::to_string(&Note { uid: String::new(), ..n.note.clone() }))
+    } else if let Some(t) = item.tasks.first() {
+        json(serde_json::to_string(&quatrelle_model::pim::Task { uid: String::new(), ..t.task.clone() }))
+    } else {
+        String::new()
+    }
+}
+
 impl Out<'_> {
     /// A contact, contact group, calendar item, task, note or journal entry (anything else in
     /// their folders is left out).
     pub(in super::super) fn add_pim(&mut self, it: Item) {
-        let (before, events) = (self.pim_len(), self.pim.events.len());
-        self.pim_item(it);
-        // Something came in, under the number worked out for it: the next takes a higher one.
-        if self.pim_len() > before {
-            self.pim_changed = true;
-            self.pim_floor = before.max(self.pim_floor).saturating_add(1);
-            self.event_again(events);
+        let mut came = Pim::default();
+        self.pim_item(it, &mut came);
+        let mut count = Counts::default();
+        count.add(&came);
+        if count.none() {
+            return;
         }
+        self.brought.add(&came);
+        if self.there.has(&came) {
+            return;
+        }
+        self.pim.events.append(&mut came.events);
+        self.pim.cards.append(&mut came.cards);
+        self.pim.notes.append(&mut came.notes);
+        self.pim.tasks.append(&mut came.tasks);
+        self.pim_changed = true;
     }
 
-    /// The contacts, calendar items, notes and tasks held.
-    fn pim_len(&self) -> usize {
-        self.pim.events.len() + self.pim.cards.len() + self.pim.notes.len() + self.pim.tasks.len()
+    /// Keep what came in, in the import's document.
+    pub(in super::super) fn save_pim(&mut self) -> Result<(), String> {
+        self.pim.version = quatrelle_model::pim::PIM_VERSION;
+        self.pim.ensure_defaults();
+        self.store.save_account_doc(self.account, IMPORT_PIM_DOC, &self.pim).map_err(|e| e.to_string())?;
+        self.pim_changed = false;
+        Ok(())
     }
 
-    fn pim_item(&mut self, mut it: Item) {
+    fn pim_item(&mut self, mut it: Item, came: &mut Pim) {
         let Some(x) = it.extra.take() else { return };
         let x = &x;
         // Its files left out as they were read count, whatever becomes of it.
@@ -47,10 +153,8 @@ impl Out<'_> {
             self.lose(reason, n);
         }
         let files = std::mem::take(&mut it.files);
-        // The number of those held, as ever; an import gone on with never takes one again that
-        // an earlier run gave out.
-        let n = self.pim_len().max(self.pim_floor);
-        let uid = format!("pst-{}-{n}@quatrelle.invalid", self.account);
+        // The same in every run, so that one a run cut short brought in is known.
+        let uid = format!("pst-{}-{}.{}@quatrelle.invalid", self.account, self.item_now.0, self.item_now.1);
         let class = it.class.to_ascii_lowercase();
         if class.starts_with("ipm.activity") {
             // Quatrelle has no journal: an entry is a note, saying when it was.
@@ -60,12 +164,12 @@ impl Out<'_> {
                 return;
             }
             let note = Note { uid, text, color: NOTE_YELLOW, modified: x.modified.unwrap_or(it.date), ..Default::default() };
-            self.pim.notes.push(StoredNote { note, ..Default::default() });
+            came.notes.push(StoredNote { note, ..Default::default() });
             self.no_place(&files);
         } else if class.starts_with("ipm.distlist") {
             let mut card = crate::pst_pim::group_of(x, &it.subject, &it.body, uid.clone());
             card.extra.extend(self.card_files(files, &uid));
-            self.pim.cards.push(StoredCard { book: LOCAL.into(), card, ..Default::default() });
+            came.cards.push(StoredCard { book: LOCAL.into(), card, ..Default::default() });
         } else if class.starts_with("ipm.stickynote") {
             // A note's text is its body (its subject is the first line of it).
             let text = if it.body.trim().is_empty() { it.subject.clone() } else { it.body.replace("\r\n", "\n") };
@@ -81,16 +185,16 @@ impl Out<'_> {
                 width: x.note_width,
                 height: x.note_height,
             };
-            self.pim.notes.push(StoredNote { note, ..Default::default() });
+            came.notes.push(StoredNote { note, ..Default::default() });
             self.no_place(&files);
         } else if class.starts_with("ipm.task") {
             let task = crate::pst_pim::task_of(x, &it.subject, &it.body, it.importance, it.date, uid);
-            self.pim.tasks.push(StoredTask { task, ..Default::default() });
+            came.tasks.push(StoredTask { task, ..Default::default() });
             self.no_place(&files);
         } else if class.starts_with("ipm.contact") {
             let mut card = crate::pst_pim::card_of(x, &it.body, uid.clone());
             card.extra.extend(self.card_files(files, &uid));
-            self.pim.cards.push(StoredCard { book: LOCAL.into(), card, ..Default::default() });
+            came.cards.push(StoredCard { book: LOCAL.into(), card, ..Default::default() });
         } else {
             let people: Vec<EmailAddress> = it.to.iter().chain(&it.cc).cloned().collect();
             let Some(mut event) = crate::pst_pim::event_of(x, &it.subject, &it.body, &it.from, &people, uid.clone()) else {
@@ -113,7 +217,7 @@ impl Out<'_> {
                     .collect();
                 crate::pst_pim::changed_events(x, &it.subject, &it.body, &it.from, &people, &uid, &items)
             };
-            self.pim.events.push(StoredEvent { calendar: LOCAL.into(), event, ..Default::default() });
+            came.events.push(StoredEvent { calendar: LOCAL.into(), event, ..Default::default() });
             // Each with the files of its own item.
             let mut own: Vec<Option<Item>> = own.into_iter().map(Some).collect();
             for (mut e, found) in changed {
@@ -124,7 +228,7 @@ impl Out<'_> {
                     let lines = self.event_files(item.files, &uid);
                     with_files(&mut e, lines);
                 }
-                self.pim.events.push(StoredEvent { calendar: LOCAL.into(), event: e, ..Default::default() });
+                came.events.push(StoredEvent { calendar: LOCAL.into(), event: e, ..Default::default() });
             }
             // One that isn't any occurrence (no time of its own, or one taken already) is
             // counted, its files with it.

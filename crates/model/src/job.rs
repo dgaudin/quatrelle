@@ -829,7 +829,8 @@ mod events;
 pub use events::{Event, FileNames, HeldKey, ListChange, Revocation};
 mod importing;
 pub use importing::{
-    IMPORT_DOC, IMPORT_FILE_CHANGED, IMPORT_FOLDERS_UNREAD, IMPORT_NO_JOURNAL, ImportJournal, ImportedFolder, MAX_IMPORT_FOLDERS, MAX_IMPORT_IDS,
+    IMPORT_DOC, IMPORT_FILE_CHANGED, IMPORT_FOLDERS_UNREAD, IMPORT_NO_JOURNAL, IMPORT_PIM_DOC, ImportJournal, ImportedFolder, MAX_IMPORT_FOLDERS,
+    MAX_IMPORT_IDS,
 };
 
 mod check;

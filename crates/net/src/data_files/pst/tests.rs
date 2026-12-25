@@ -92,7 +92,7 @@ fn notes_come_in_as_notes() {
     out.add_pim(note("  ", Some(2)));
     let done = out.finish();
     assert_eq!((done.notes, done.skipped), (2, 1));
-    let pim: Pim = store.load_account_doc("d1", PIM_DOC).unwrap();
+    let pim: Pim = store.load_account_doc("d1", quatrelle_model::IMPORT_PIM_DOC).unwrap();
     let n = &pim.notes[0].note;
     assert_eq!((n.text.as_str(), n.color, n.modified), ("Poster\nAsk about 170 gsm", 1, 1_700_000_500));
     assert_eq!(pim.notes[1].note.color, NOTE_YELLOW, "no colour: Outlook's yellow");
@@ -473,7 +473,7 @@ fn tasks_come_in_as_tasks() {
     out.add_pim(task("Sans date", None, false));
     let done = out.finish();
     assert_eq!((done.tasks, done.events, done.skipped), (3, 0, 0), "tasks, not calendar items");
-    let pim: Pim = store.load_account_doc("d1", PIM_DOC).unwrap();
+    let pim: Pim = store.load_account_doc("d1", quatrelle_model::IMPORT_PIM_DOC).unwrap();
     let t = |i: usize| &pim.tasks[i].task;
     assert_eq!((t(0).subject.as_str(), t(0).due, t(0).notes.as_str()), ("Devis Martin", Some(due.div_euclid(86_400) + 1), "Relancer"));
     assert!(!t(0).is_complete() && t(1).is_complete() && t(1).percent == 100);

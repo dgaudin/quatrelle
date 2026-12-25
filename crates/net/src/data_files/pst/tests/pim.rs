@@ -87,7 +87,7 @@ impl Brought {
 
     /// The contacts, calendar, tasks and notes that came in.
     pub fn pim(&self) -> Pim {
-        self.store.load_account_doc("d1", PIM_DOC).unwrap_or_default()
+        self.store.load_account_doc("d1", quatrelle_model::IMPORT_PIM_DOC).unwrap_or_default()
     }
 
     /// The messages that came in to the folder at `path`, with their sources.

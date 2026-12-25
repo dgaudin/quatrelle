@@ -150,3 +150,55 @@ fn a_first_import_that_fails_with_no_journal_still_goes() {
     assert!(s.account(&id).is_none());
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// What an import brought in, as it leaves it: contacts under these names.
+fn brought(store: &Store, id: &str, names: &[&str]) {
+    let card = |n: &&str| quatrelle_model::pim::StoredCard {
+        book: quatrelle_model::pim::LOCAL.into(),
+        card: quatrelle_model::vcard::Card { uid: format!("pst-{n}"), name: n.to_string(), ..Default::default() },
+        ..Default::default()
+    };
+    let pim = quatrelle_model::pim::Pim { cards: names.iter().map(card).collect(), ..Default::default() };
+    store.save_account_doc(id, quatrelle_model::IMPORT_PIM_DOC, &pim).unwrap();
+}
+
+fn people(s: &Session, id: &str) -> Vec<String> {
+    let mut all: Vec<String> = s.pim[id].cards.iter().map(|c| c.card.name.clone()).collect();
+    all.sort();
+    all
+}
+
+/// An account whose contacts can't be read as Quatrelle starts: what its import left isn't joined to nothing, it
+/// waits on the disk for a start that reads them. The disk refusing to save the two together, the import's stays
+/// too until it's done; then what was deleted since doesn't come back.
+#[test]
+fn what_an_import_left_waits_until_the_accounts_own_is_read_and_saved() {
+    let store = Store::failing();
+    let open = || Session::open(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW, 0));
+    let mut s = open();
+    let id = open_import(&mut s, "waits");
+    s.run("contact.create", &json!({"account": id, "name": "Mine"})).unwrap();
+    drop(s);
+    brought(&store, &id, &["Ana", "Ben"]);
+    let own = format!("{id}/{}", quatrelle_model::pim::PIM_DOC);
+    let left = |store: &Store| store.load_account_doc::<quatrelle_model::pim::Pim>(&id, quatrelle_model::IMPORT_PIM_DOC).unwrap().cards.len();
+    store.fail(Some(&own), None);
+    let mut s = open();
+    s.run("contact.create", &json!({"account": id, "name": "Not kept"})).unwrap();
+    assert_eq!(people(&s, &id), ["Not kept"]);
+    drop(s);
+    store.fail(None, Some(&own));
+    assert_eq!(left(&store), 2, "left where it is");
+    let mut s = open();
+    assert_eq!(people(&s, &id), ["Ana", "Ben", "Mine"], "shown, though not saved");
+    assert_eq!(left(&store), 2);
+    store.fail(None, None);
+    s.run("contact.delete", &json!({"uid": "pst-Ben"})).unwrap();
+    assert_eq!(left(&store), 0, "saved with the account's: no longer needed");
+    drop(s);
+    assert_eq!(people(&open(), &id), ["Ana", "Mine"]);
+    // A session that only reads shows them, and writes nothing.
+    brought(&store, &id, &["Cy"]);
+    assert_eq!(people(&Session::open_reading(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW, 0)), &id), ["Ana", "Cy", "Mine"]);
+    assert_eq!(left(&store), 1);
+}

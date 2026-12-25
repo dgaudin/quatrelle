@@ -2397,6 +2397,7 @@ folder	Online Archive	الأرشيف عبر الإنترنت
 	{name}: import stopped, {done} of {total} messages are here. Right-click the account to go on with it.	{name}: توقّف الاستيراد، وصلت {done} من {total} رسالة. انقر بزر الماوس الأيمن على الحساب لمتابعته.
 	{name}: import stopped, {done} messages are here. Right-click the account to go on with it.	{name}: توقّف الاستيراد، وصلت {done} رسالة. انقر بزر الماوس الأيمن على الحساب لمتابعته.
 	{name}: what this import had brought in was not noted, so it can't go on. Open the file again to bring it in whole.	{name}: لم يُسجَّل ما جلبه هذا الاستيراد، لذلك لا يمكن متابعته. افتح الملف من جديد لاستيراده كاملًا.
+	{name}: the contacts, calendar, notes and tasks its import had brought in can't be read. Open the file again to bring them in.	{name}: تعذّرت قراءة جهات الاتصال والتقويم والملاحظات والمهام التي جلبها استيراده. افتح الملف من جديد لاستيرادها.
 	{name}: the import could not go on: {error}	{name}: تعذّرت متابعة الاستيراد: {error}
 	The file has changed	تغيّر الملف
 	The file has changed since the import began. Bring in what is new?	تغيّر الملف منذ بدء الاستيراد. هل تريد جلب الجديد؟

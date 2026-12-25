@@ -307,6 +307,14 @@ impl Session {
         {
             log::warn!("{account}: the appointments set aside stay on disk too: {e}");
         }
+        // Saved with what an import brought in: it goes from the import's document. Not while one runs, which
+        // writes it.
+        if self.import_taken.contains(account) && !self.importing.contains_key(account) {
+            match store.remove_account_doc(account, quatrelle_model::IMPORT_PIM_DOC) {
+                Ok(()) => drop(self.import_taken.remove(account)),
+                Err(e) => log::warn!("{account}: what its import brought in stays on disk too: {e}"),
+            }
+        }
     }
 
     /// An account's calendars and address books (made on first use).

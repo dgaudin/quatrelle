@@ -644,6 +644,7 @@ fn read_items(store: &dyn PstStore, node: u32, folder: &dyn PstFolder, read: &Re
         if out.seen(node, id) {
             continue;
         }
+        out.item_now = (node, id);
         match store.properties().make_entry_id(NodeId::from(id)).and_then(|e| read(&e)) {
             Ok(i) => out.add_pim(i),
             Err(e) => {

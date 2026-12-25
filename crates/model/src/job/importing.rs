@@ -8,6 +8,9 @@
 use serde::de::{Deserializer, Error as _, SeqAccess, Visitor};
 use serde::{Deserialize, Serialize};
 
+mod brought;
+pub use brought::IMPORT_PIM_DOC;
+
 /// Where an account's import journal is kept in its cache.
 pub const IMPORT_DOC: &str = "import.json";
 /// The most item ids a journal holds, over all its folders…
@@ -42,11 +45,17 @@ pub struct ImportJournal {
     /// Messages written, and items left out, when the journal was last written.
     pub messages: usize,
     pub skipped: usize,
-    /// The number the next contact, calendar item, note or task takes in its id, the bytes of
-    /// the files they keep, and how many calendar items the account held (those after them were
-    /// written after the journal, or made by the user since).
-    pub pim_next: usize,
+    /// The contacts, calendar items, notes and tasks brought in, and the bytes of the files they
+    /// keep.
+    pub contacts: usize,
+    pub events: usize,
+    pub notes: usize,
+    pub tasks: usize,
     pub pim_files: usize,
+    /// Of a journal begun by 1.14 or before, which wrote them among the account's own, each under a
+    /// number: the number the next one took, and how many calendar items the account held. Those past
+    /// them were written after the journal, or made by the user since. 0 in one begun since.
+    pub pim_next: usize,
     pub pim_events: usize,
     /// The file's folders already begun.
     #[serde(deserialize_with = "folders")]

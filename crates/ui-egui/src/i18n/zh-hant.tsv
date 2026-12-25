@@ -2401,6 +2401,7 @@ folder	Online Archive	線上封存
 	{name}: import stopped, {done} of {total} messages are here. Right-click the account to go on with it.	{name}: 匯入已停止，{total} 封郵件中已有 {done} 封。在帳戶上按一下滑鼠右鍵即可繼續。
 	{name}: import stopped, {done} messages are here. Right-click the account to go on with it.	{name}: 匯入已停止，已有 {done} 封郵件。在帳戶上按一下滑鼠右鍵即可繼續。
 	{name}: what this import had brought in was not noted, so it can't go on. Open the file again to bring it in whole.	{name}: 此次匯入已帶入的內容沒有記錄，因此無法繼續。請重新開啟該檔案，完整匯入。
+	{name}: the contacts, calendar, notes and tasks its import had brought in can't be read. Open the file again to bring them in.	{name}: 無法讀取此次匯入帶入的連絡人、行事曆、附註和工作。請重新開啟該檔案以匯入。
 	{name}: the import could not go on: {error}	{name}: 匯入無法繼續: {error}
 	The file has changed	檔案已變更
 	The file has changed since the import began. Bring in what is new?	匯入開始後檔案已變更。要匯入新增的內容嗎？

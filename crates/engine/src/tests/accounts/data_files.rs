@@ -64,7 +64,7 @@ fn a_failed_last_save_is_kept_across_a_restart() {
         card: quatrelle_model::vcard::Card { uid: "c1".into(), name: "Ana Exemple".into(), ..Default::default() },
         ..Default::default()
     });
-    store.save_account_doc(&cards, quatrelle_model::pim::PIM_DOC, &pim).unwrap();
+    store.save_account_doc(&cards, quatrelle_model::IMPORT_PIM_DOC, &pim).unwrap();
     s.apply(Event::Imported {
         account: cards.clone(),
         messages: 0,
@@ -162,7 +162,7 @@ fn outlook_data_files_open_as_accounts_on_this_computer() {
         card: quatrelle_model::vcard::Card { uid: "c1".into(), name: "Ana Exemple".into(), ..Default::default() },
         ..Default::default()
     });
-    s.store.clone().unwrap().save_account_doc(&id, quatrelle_model::pim::PIM_DOC, &pim).unwrap();
+    s.store.clone().unwrap().save_account_doc(&id, quatrelle_model::IMPORT_PIM_DOC, &pim).unwrap();
     s.apply(Event::Imported {
         account: id.clone(),
         messages: 250,

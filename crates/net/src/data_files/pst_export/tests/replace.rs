@@ -118,7 +118,7 @@ fn exported_again_in_place(label: &str, ansi: bool) {
     let back = Store::open(dir.join("back")).unwrap();
     let imported = crate::pst::import(&file, &back, "b1", &mut |_| {}).unwrap();
     assert_eq!((imported.events, imported.contacts, imported.notes, imported.tasks), (2, 2, 2, 2), "{imported:?}");
-    let got: Pim = back.load_account_doc("b1", quatrelle_model::pim::PIM_DOC).unwrap();
+    let got: Pim = back.load_account_doc("b1", quatrelle_model::IMPORT_PIM_DOC).unwrap();
     let sorted = |mut v: Vec<String>| {
         v.sort();
         v

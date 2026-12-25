@@ -23,6 +23,7 @@ impl Session {
         let mut s = Session::unopened(store, clock);
         s.load_documents();
         s.load_pim();
+        s.show_imports();
         s.follow_first_day();
         s
     }
@@ -135,6 +136,7 @@ impl Session {
             read_aside: HashMap::new(),
             files_coming: Default::default(),
             aside_on_disk: HashSet::new(),
+            import_taken: HashSet::new(),
             pending_marks: BTreeMap::new(),
             drafts_done: Vec::new(),
             drafts_kept_there: Vec::new(),
@@ -305,6 +307,7 @@ impl Session {
         s.refresh_outbox();
         s.fetch_signature_pictures();
         s.load_pim();
+        s.take_in_imports();
         s.load_smime();
         s.view = s.default_view();
         s.refresh_list();

@@ -42,7 +42,8 @@ fn a_failed_last_save_keeps_what_came_in() {
     let mut o = out(&store, "d2", &mut progress);
     o.add_folder(None, "Inbox");
     o.pim.notes.push(StoredNote { note: Note { uid: "n1".into(), text: "Call Ana".into(), ..Default::default() }, ..Default::default() });
-    store.fail(None, Some(PIM_DOC));
+    o.pim_changed = true;
+    store.fail(None, Some(quatrelle_model::IMPORT_PIM_DOC));
     let done = o.finish();
     assert!(done.last_save.as_deref().is_some_and(|e| e.contains("contacts")), "{done:?}");
     store.fail(None, None);

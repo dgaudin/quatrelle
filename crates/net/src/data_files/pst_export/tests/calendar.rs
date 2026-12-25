@@ -203,7 +203,7 @@ fn the_calendar_round_trips_inside_a_data_file() {
     let back = Store::open(dir.join("back")).unwrap();
     let imported = crate::pst::import(&file, &back, "b1", &mut |_| {}).unwrap();
     assert_eq!((imported.skipped, imported.files_left_out.len()), (0, 0), "{imported:?}");
-    let got: Pim = back.load_account_doc("b1", quatrelle_model::pim::PIM_DOC).unwrap();
+    let got: Pim = back.load_account_doc("b1", quatrelle_model::IMPORT_PIM_DOC).unwrap();
     let have: Vec<CalEvent> = got.events.iter().map(|e| e.event.clone()).collect();
     assert_eq!(have.len(), 12, "{have:#?}");
     // Each event as it went out (the occurrence called off is a deleted one now, as Outlook keeps
@@ -384,7 +384,7 @@ fn a_monthly_series_on_the_31st_goes_occurrence_by_occurrence_with_its_dates() {
     let back = Store::open(dir.join("back")).unwrap();
     let imported = crate::pst::import(&file, &back, "b1", &mut |_| {}).unwrap();
     assert_eq!(imported.skipped, 0, "{imported:?}");
-    let got: Pim = back.load_account_doc("b1", quatrelle_model::pim::PIM_DOC).unwrap();
+    let got: Pim = back.load_account_doc("b1", quatrelle_model::IMPORT_PIM_DOC).unwrap();
     let mut starts: Vec<i64> = got.events.iter().filter(|x| x.event.uid.starts_with("last@dav.example/")).map(|x| x.event.start).collect();
     starts.sort_unstable();
     assert_eq!(starts, [at31(2026, 10, 31), at31(2026, 12, 31), at31(2027, 1, 31), at31(2027, 3, 31)], "{starts:?}");

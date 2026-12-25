@@ -262,7 +262,7 @@ fn contacts_groups_notes_and_tasks_round_trip_inside_a_data_file() {
     let imported = crate::pst::import(&file, &back, "b1", &mut |_| {}).unwrap();
     assert_eq!((imported.messages, imported.contacts, imported.notes, imported.tasks), (0, 4, 2, 4), "{imported:?}");
     assert_eq!((imported.skipped, imported.files_left_out.len()), (0, 0), "{imported:?}");
-    let got: Pim = back.load_account_doc("b1", quatrelle_model::pim::PIM_DOC).unwrap();
+    let got: Pim = back.load_account_doc("b1", quatrelle_model::IMPORT_PIM_DOC).unwrap();
     compare(&got, &pim);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -325,7 +325,7 @@ fn a_file_added_to_keeps_its_own_contacts() {
         let back = Store::open(dir.join(format!("back{round}"))).unwrap();
         let imported = crate::pst::import(&file, &back, "b1", &mut |_| {}).unwrap();
         assert_eq!((imported.messages, imported.contacts, imported.notes), (2, 2, 1), "{imported:?}");
-        let got: Pim = back.load_account_doc("b1", quatrelle_model::pim::PIM_DOC).unwrap();
+        let got: Pim = back.load_account_doc("b1", quatrelle_model::IMPORT_PIM_DOC).unwrap();
         let mut names: Vec<String> = got.cards.iter().map(|c| c.card.name.clone()).collect();
         names.sort();
         assert_eq!(names, ["Ana Exemple", "Zoe Park"]);
@@ -389,7 +389,7 @@ fn a_file_added_to_takes_the_account_s_items_by_what_they_are() {
     let back = Store::open(dir.join("back")).unwrap();
     let imported = crate::pst::import(&file, &back, "b1", &mut |_| {}).unwrap();
     assert_eq!((imported.messages, imported.contacts, imported.notes, imported.tasks), (2, 2, 1, 2), "{imported:?}");
-    let got: Pim = back.load_account_doc("b1", quatrelle_model::pim::PIM_DOC).unwrap();
+    let got: Pim = back.load_account_doc("b1", quatrelle_model::IMPORT_PIM_DOC).unwrap();
     let mut phones: Vec<Vec<String>> = got.cards.iter().map(|c| c.card.phones.iter().map(|p| p.value.clone()).collect()).collect();
     phones.sort();
     assert_eq!(phones, [vec![], vec!["+1 2".to_string()]]);

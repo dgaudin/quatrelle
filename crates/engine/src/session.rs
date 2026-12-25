@@ -432,6 +432,10 @@ pub struct Session {
     /// calendar not saved with them since: the worker reads them there, and the document is
     /// emptied once the calendar is saved (`pim/parking.rs`).
     aside_on_disk: HashSet<String>,
+    /// Accounts whose import's contacts, calendar items, notes and tasks are among the account's in memory, and
+    /// in the import's own document still ([`quatrelle_model::IMPORT_PIM_DOC`]): it goes once the account's is
+    /// saved with them.
+    import_taken: HashSet<String>,
     /// Previews worked out from sources for list rows that came without one
     /// ([`Session::fill_previews`]).
     previews: HashMap<MessageKey, Preview>,

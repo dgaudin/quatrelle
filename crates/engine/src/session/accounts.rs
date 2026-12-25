@@ -336,6 +336,7 @@ impl Session {
         self.ask_import.retain(|a| a != id);
         // An account added later under the same id has its own calendar and contacts to save.
         self.pim_unread.remove(id);
+        self.import_taken.remove(id);
         self.forget_rooms(id);
         self.forget_work(id);
         self.forget_transfers(id);

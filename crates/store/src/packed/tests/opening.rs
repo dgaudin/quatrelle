@@ -39,7 +39,9 @@ fn an_account_starts_from_an_existing_data_file() {
     let mine = MessageKey { account: "p7".into(), ..k.clone() };
     assert_eq!(st.messages[0].key, mine, "renumbered as this account's");
     assert_eq!(s.read_body(&mine).unwrap(), b"Subject: hi\r\n\r\nhello");
-    assert_eq!(s.load_account_doc::<serde_json::Value>("p7", "pim.json").unwrap(), serde_json::json!({"notes": []}));
+    // Its calendar and contacts are for the session to take in, which alone writes the account's.
+    let doc = |name: &str| s.load_account_doc::<serde_json::Value>("p7", name).unwrap();
+    assert_eq!((doc(quatrelle_model::IMPORT_PIM_DOC), doc("pim.json")), (serde_json::json!({"notes": []}), serde_json::Value::Null));
     assert!(file.exists(), "the file it came from stays");
     assert!(!t.join("app").join(".import-p7.tmp").exists(), "the copy read from is gone");
 

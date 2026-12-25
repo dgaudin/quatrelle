@@ -2400,6 +2400,7 @@ folder	Online Archive	Online-Archiv
 	{name}: import stopped, {done} of {total} messages are here. Right-click the account to go on with it.	{name}: Import angehalten, {done} von {total} Nachrichten sind da. Mit Rechtsklick auf das Konto setzen Sie ihn fort.
 	{name}: import stopped, {done} messages are here. Right-click the account to go on with it.	{name}: Import angehalten, {done} Nachrichten sind da. Mit Rechtsklick auf das Konto setzen Sie ihn fort.
 	{name}: what this import had brought in was not noted, so it can't go on. Open the file again to bring it in whole.	{name}: Was dieser Import schon gebracht hat, wurde nicht vermerkt, er kann deshalb nicht fortgesetzt werden. Öffnen Sie die Datei erneut, um sie ganz zu importieren.
+	{name}: the contacts, calendar, notes and tasks its import had brought in can't be read. Open the file again to bring them in.	{name}: Die Kontakte, der Kalender, die Notizen und die Aufgaben, die der Import gebracht hat, sind nicht lesbar. Öffnen Sie die Datei erneut, um sie zu importieren.
 	{name}: the import could not go on: {error}	{name}: Der Import konnte nicht fortgesetzt werden: {error}
 	The file has changed	Die Datei hat sich geändert
 	The file has changed since the import began. Bring in what is new?	Die Datei hat sich seit Beginn des Imports geändert. Neues importieren?

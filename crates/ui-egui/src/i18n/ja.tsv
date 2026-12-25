@@ -2397,6 +2397,7 @@ folder	Online Archive	オンライン アーカイブ
 	{name}: import stopped, {done} of {total} messages are here. Right-click the account to go on with it.	{name}: インポートを停止しました。{total} 件中 {done} 件のメッセージが取り込まれています。続けるにはアカウントを右クリックしてください。
 	{name}: import stopped, {done} messages are here. Right-click the account to go on with it.	{name}: インポートを停止しました。{done} 件のメッセージが取り込まれています。続けるにはアカウントを右クリックしてください。
 	{name}: what this import had brought in was not noted, so it can't go on. Open the file again to bring it in whole.	{name}: このインポートで取り込んだ分が記録されていないため、続けられません。ファイルをもう一度開いて、最初から取り込んでください。
+	{name}: the contacts, calendar, notes and tasks its import had brought in can't be read. Open the file again to bring them in.	{name}: インポートで取り込んだ連絡先、予定表、メモ、タスクを読み取れません。ファイルをもう一度開いて取り込んでください。
 	{name}: the import could not go on: {error}	{name}: インポートを続けられませんでした: {error}
 	The file has changed	ファイルが変更されています
 	The file has changed since the import began. Bring in what is new?	インポートの開始後にファイルが変更されました。新しい分を取り込みますか?

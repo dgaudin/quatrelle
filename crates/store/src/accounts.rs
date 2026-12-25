@@ -275,11 +275,17 @@ impl Store {
 
     /// Fill an account from an existing Quatrelle data file (`.quatrelle`): its folders, mail,
     /// calendar and contacts, as they were. The file is only read (from a copy). Messages are
-    /// renumbered as this account's; returns how many there are.
+    /// renumbered as this account's; returns how many there are. The calendar and contacts go in
+    /// the import's own document ([`quatrelle_model::IMPORT_PIM_DOC`]), as any import's: the session, which alone
+    /// writes the account's, takes them in.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn import_data_file(&self, account: &str, path: &Path) -> Result<usize> {
+        use quatrelle_model::IMPORT_PIM_DOC;
+        use quatrelle_model::pim::{PIM_DOC, Pim};
         let dir = self.account_dir(account);
         let tmp = self.root.join(format!(".import-{}.tmp", safe_segment(account)));
+        // What an import had brought in there, not among its calendar and contacts yet.
+        let mut brought: Option<Vec<u8>> = None;
         packed::read_data_file(path, &tmp, &mut |batch| {
             // Paths come from a file: kept only when they stay inside the account. The old
             // account's changes still to make on its server, its unsent mail and its mail on the way
@@ -287,10 +293,26 @@ impl Store {
             let items: Vec<(PathBuf, Vec<u8>)> = batch
                 .into_iter()
                 .filter(|(k, _)| k != "ops.json" && !k.starts_with("ops/") && !k.starts_with("outbox/") && !k.starts_with("transfers"))
-                .filter_map(|(k, v)| inner_path(&k).map(|rel| (dir.join(rel), v)))
+                .filter_map(|(k, v)| match k.as_str() {
+                    IMPORT_PIM_DOC => {
+                        brought = Some(v);
+                        None
+                    }
+                    PIM_DOC => Some((dir.join(IMPORT_PIM_DOC), v)),
+                    _ => inner_path(&k).map(|rel| (dir.join(rel), v)),
+                })
                 .collect();
             self.files.write_many(&items)
         })?;
+        let brought = brought.map(|b| serde_json::from_slice::<Pim>(&b)).transpose().unwrap_or_else(|e| {
+            log::warn!("{account}: what an import had brought in to that data file can't be read: {e}");
+            None
+        });
+        if let Some(brought) = brought {
+            let mut pim: Pim = self.load_account_doc(account, IMPORT_PIM_DOC)?;
+            pim.take_in(brought);
+            self.save_account_doc(account, IMPORT_PIM_DOC, &pim)?;
+        }
         // Folders and messages name the account they belong to: this one now.
         let mut folders = self.load_folders(account)?;
         if folders.iter().any(|f| f.account != account) {

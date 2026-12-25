@@ -1227,9 +1227,19 @@ an item that comes in again and is there already (the same Message-ID, date, siz
 as that one, and nothing is written over (`pst/out/lists.rs`). The import may go on beside the
 account: each list is written at the account's turn (below), from what the disk has then, and the
 numbers the import gives are set aside, for nobody else to give (`Store::set_numbers_aside`). Folders the account has that the journal doesn't (made by a later run, or by
-the user) are set aside while the file's are made, and come back at the end; contacts, notes and
-tasks numbered at or past the journal's next number are dropped before they come in again, and a
-calendar item that keeps its id from the file gives way to itself coming in again.
+the user) are set aside while the file's are made, and come back at the end.
+
+The contacts, calendar items, notes and tasks never go in the account's own document from here:
+`pim.json` is the session's to write, whole, from what it holds in memory, and the account may be in
+use. The import keeps them in `import-pim.json`, written before the journal. Once the import ends,
+however it does, and as Quatrelle opens after one cut short, the session joins them to the account's
+(`Pim::take_in`), saves `pim.json`, then removes the import's document: cut in between, they join
+again. What the account has under the same id, in the same calendar, address book or task list, stays
+as it is. An account whose own couldn't be read isn't saved over, and its import's document waits;
+a damaged one is set aside and said. Going on, an item that comes in again and is there already is
+known by its id, which is made of its place in the data file; one an import by 1.14 or before had
+written past its journal (in `pim.json`, under a number) by what it holds. A Quatrelle data file
+copied into an account goes the same way.
 
 ## POP accounts (`crates/net/src/protocols/pop.rs`)
 
