@@ -8,19 +8,20 @@ mod google;
 mod kept;
 mod outlook;
 mod round_trip;
+mod shapes;
 
 #[test]
 fn rfc4180_quotes_line_breaks_and_unread_rows() {
     let input = "First Name,Last Name,E-mail Address,Notes,Mystery\r\n\
 \"Zoë\",\"Park, Jr.\",\"zoe@example.com\",\"first\r\nsecond \"\"quoted\"\"\",x\r\n\
-,,,,\r\n";
+,,,A note alone,\r\n";
     let got = csv::read(input.as_bytes()).unwrap();
     assert_eq!(got.cards.len(), 1);
     let card = got.cards.first().unwrap();
     assert_eq!((card.given.as_str(), card.family.as_str()), ("Zoë", "Park, Jr."));
     assert_eq!(card.emails.first().map(|e| e.value.as_str()), Some("zoe@example.com"));
     assert_eq!(card.note, "first\r\nsecond \"quoted\"");
-    assert_eq!(got.unread, 1, "the empty data row yields no contact");
+    assert_eq!(got.unread, 1, "a note alone is no contact");
     assert_eq!(got.ignored, ["Mystery"]);
 }
 
@@ -200,7 +201,7 @@ Bad,1980-02-30,,\r\n";
 fn no_name_email_or_phone_is_not_a_contact() {
     let got = csv::read(b"Company,Notes\r\nStudio,None\r\n,\r\n").unwrap();
     assert!(got.cards.is_empty());
-    assert_eq!(got.unread, 2);
+    assert_eq!(got.unread, 1, "a line that holds nothing isn't one that can't be read");
     assert!(csv::read(b"Foo,Bar\n1,2\n").is_none());
     assert!(csv::read(b"").is_none());
     let phone = csv::read(b"Mobile Number\n+33 6 12 34 56 78\n").unwrap();

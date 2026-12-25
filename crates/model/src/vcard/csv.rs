@@ -23,7 +23,7 @@ pub const MAX_OUTPUT_BYTES: usize = MAX_INPUT_BYTES;
 pub const MAX_FIELD_BYTES: usize = 1 << 20;
 /// Largest number of columns kept in a record.
 pub const MAX_COLUMNS: usize = 256;
-/// Largest number of data records read.
+/// Largest number of data records read, the blank ones aside.
 pub const MAX_ROWS: usize = 100_000;
 /// Largest number of cards returned, and written.
 pub const MAX_CARDS: usize = 50_000;
@@ -42,6 +42,15 @@ pub struct Read {
     pub cards: Vec<Card>,
     pub unread: usize,
     pub ignored: Vec<String>,
+}
+
+/// The delimiter Excel is told on a first line of its own (`sep=;`), and the text after it.
+fn told(text: &str) -> Option<(char, &str)> {
+    let (line, rest) = text.split_once('\n')?;
+    let line = line.trim_end_matches('\r').trim_matches('"');
+    let mut told = line.get(4..).filter(|_| line.get(..4).is_some_and(|word| word.eq_ignore_ascii_case("sep=")))?.chars();
+    let delimiter = told.next().filter(|c| !c.is_alphanumeric() && *c != '"')?;
+    told.next().is_none().then_some((delimiter, rest))
 }
 
 /// Choose the delimiter with the most recognized headers, then the most columns. Ties keep the
@@ -69,7 +78,11 @@ pub fn read(bytes: &[u8]) -> Option<Read> {
         return None;
     }
     let text = decode::text(bytes);
-    let (delimiter, header) = delimiter(&text)?;
+    let (said_so, text) = told(&text).map_or((None, text.as_str()), |(delimiter, rest)| (Some(delimiter), rest));
+    let (delimiter, header) = said_so
+        .and_then(|delimiter| Some((delimiter, grid::header(text, delimiter)?)))
+        .filter(|(_, header)| columns::recognized(&header.fields) > 0)
+        .or_else(|| delimiter(text))?;
     let columns = columns::columns(&header.fields);
     if columns.iter().all(Option::is_none) {
         return None;
@@ -78,14 +91,14 @@ pub fn read(bytes: &[u8]) -> Option<Read> {
     // The columns, by their place, that hold something no card has.
     let mut left = BTreeSet::new();
     let mut said = 0usize;
-    let mut number = 0usize;
-    let truncated = grid::walk(&text, delimiter, MAX_ROWS.saturating_add(1), |row| {
-        let current = number;
-        number = number.saturating_add(1);
-        if current == 0 {
+    let mut rows = 0usize;
+    grid::walk(text, delimiter, |row| {
+        rows = rows.saturating_add(1);
+        if rows == 1 {
             return true;
         }
-        if row.malformed || row.overflow || read.cards.len() >= MAX_CARDS {
+        // Past the most, a row is only counted.
+        if row.malformed || row.overflow || read.cards.len() >= MAX_CARDS || rows > MAX_ROWS.saturating_add(1) {
             read.unread = read.unread.saturating_add(1);
             return true;
         }
@@ -99,9 +112,6 @@ pub fn read(bytes: &[u8]) -> Option<Read> {
         }
         true
     });
-    if truncated {
-        read.unread = read.unread.saturating_add(1);
-    }
     for place in left {
         let name = header.fields.get(place).map(|name| columns::said(name)).unwrap_or_default();
         let name = if name.is_empty() { format!("#{}", place.saturating_add(1)) } else { name };

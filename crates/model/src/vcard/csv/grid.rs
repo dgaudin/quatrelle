@@ -30,7 +30,6 @@ struct Parser<'a> {
     field: String,
     field_bytes: usize,
     field_overflow: bool,
-    touched: bool,
     overflow: bool,
     malformed: bool,
 }
@@ -45,7 +44,6 @@ impl<'a> Parser<'a> {
             field: String::new(),
             field_bytes: 0,
             field_overflow: false,
-            touched: false,
             overflow: false,
             malformed: false,
         }
@@ -78,28 +76,35 @@ impl<'a> Parser<'a> {
 
     fn end_row(&mut self) -> Row {
         self.end_field();
-        self.touched = false;
         Row { fields: std::mem::take(&mut self.fields), overflow: std::mem::take(&mut self.overflow), malformed: std::mem::take(&mut self.malformed) }
     }
 }
 
-/// The first record, used to choose the delimiter and read the column names.
+/// The first record that says something, used to choose the delimiter and read the column names.
 pub(super) fn header(text: &str, delimiter: char) -> Option<Row> {
     let mut header = None;
-    walk(text, delimiter, 1, |row| {
+    walk(text, delimiter, |row| {
         header = Some(row);
         false
     });
     header
 }
 
-/// Read at most `limit` records, calling `on_row` for each. The answer says whether input was
-/// left unread, either because the limit was reached or the callback stopped the walk.
-pub(super) fn walk(text: &str, delimiter: char, limit: usize, mut on_row: impl FnMut(Row) -> bool) -> bool {
+impl Row {
+    /// Whether it holds nothing at all: a spreadsheet writes such lines (`;;;;`) after the last.
+    fn blank(&self) -> bool {
+        !self.overflow && !self.malformed && self.fields.iter().all(|field| field.trim().is_empty())
+    }
+}
+
+/// Read the records until `on_row` says to stop, the blank ones passed over.
+pub(super) fn walk(text: &str, delimiter: char, mut on_row: impl FnMut(Row) -> bool) {
     let mut parser = Parser::new(text, delimiter);
-    let mut rows = 0usize;
     while let Some(c) = parser.chars.next() {
-        parser.touched = true;
+        // An empty line costs nothing: a file can have millions.
+        if matches!(c, '\r' | '\n') && parser.state == State::Start && parser.fields.is_empty() {
+            continue;
+        }
         if parser.state == State::Quoted {
             match c {
                 '"' if parser.chars.peek() == Some(&'"') => {
@@ -117,13 +122,8 @@ pub(super) fn walk(text: &str, delimiter: char, limit: usize, mut on_row: impl F
                     parser.chars.next();
                 }
                 let row = parser.end_row();
-                rows = rows.saturating_add(1);
-                let more = parser.chars.peek().is_some();
-                if !on_row(row) {
-                    return more;
-                }
-                if rows >= limit {
-                    return more;
+                if !row.blank() && !on_row(row) {
+                    return;
                 }
             }
             c if c == parser.delimiter => parser.end_field(),
@@ -148,12 +148,10 @@ pub(super) fn walk(text: &str, delimiter: char, limit: usize, mut on_row: impl F
     if parser.state == State::Quoted {
         parser.malformed = true;
     }
-    if parser.touched || !parser.fields.is_empty() || !parser.field.is_empty() || parser.state != State::Start {
-        if rows >= limit {
-            return true;
-        }
+    if parser.state != State::Start || !parser.fields.is_empty() {
         let row = parser.end_row();
-        on_row(row);
+        if !row.blank() {
+            on_row(row);
+        }
     }
-    false
 }

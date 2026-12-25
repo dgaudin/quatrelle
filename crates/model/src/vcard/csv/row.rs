@@ -143,7 +143,9 @@ impl Builder {
     }
 
     fn date(&mut self, column: &Column, value: &str, anniversary: bool) {
-        if value.trim().is_empty() {
+        // Outlook writes `0/0/00` for a date nobody gave.
+        let day = value.split_once('T').map_or(value, |(day, _)| day);
+        if day.contains('0') && day.chars().all(|c| c == '0' || !c.is_alphanumeric()) {
             return;
         }
         match parse_date(value) {
