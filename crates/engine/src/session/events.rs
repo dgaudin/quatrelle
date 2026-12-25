@@ -582,6 +582,8 @@ impl Session {
                 // A subject the server wouldn't take: the one it has shown again (issue #392).
                 } else if matches!(op, Op::SetSubject { .. }) {
                     self.subject_failed(&account, &op, &error);
+                } else if op.is_tidying() {
+                    self.tidying_failed(op.keys());
                 } else {
                     self.notice_with("A change wasn't kept: {error}", &[("error", &error)], true);
                 }

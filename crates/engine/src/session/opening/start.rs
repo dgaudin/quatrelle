@@ -137,6 +137,7 @@ impl Session {
             aside_on_disk: HashSet::new(),
             pending_marks: BTreeMap::new(),
             drafts_done: Vec::new(),
+            drafts_kept_there: Vec::new(),
             reply_watches: Vec::new(),
             draft_follow_ups: Vec::new(),
             cache_limit: CACHE_MESSAGES,

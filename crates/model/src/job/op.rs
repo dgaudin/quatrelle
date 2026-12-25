@@ -324,6 +324,12 @@ impl Op {
         matches!(self, Op::CreateFolder { .. } | Op::RenameFolder { .. } | Op::DeleteFolder { .. })
     }
 
+    /// Whether this is Quatrelle's own tidying (a draft's copies done with): nobody's change, so its failure is
+    /// for the log alone.
+    pub fn is_tidying(&self) -> bool {
+        matches!(self, Op::Expunge { tidy: true, .. })
+    }
+
     /// Whether this changes the account's calendars (their list is read again after).
     pub fn is_calendar_op(&self) -> bool {
         matches!(

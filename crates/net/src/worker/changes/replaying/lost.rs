@@ -98,10 +98,7 @@ impl Worker {
         folders.sort_unstable();
         folders.dedup();
         self.mark_to_read_in_full(&folders);
-        // Quatrelle's own tidying is nobody's change.
-        if !matches!(lost.op, Op::Expunge { tidy: true, .. }) {
-            self.sink.emit(Event::OpFailed { account: self.id(), op: lost.op, error: LOST.into() });
-        }
+        self.sink.emit(Event::OpFailed { account: self.id(), op: lost.op, error: LOST.into() });
         folders
     }
 }

@@ -444,6 +444,9 @@ pub struct Session {
     /// `Message-ID` their copies go by): a copy of one listed there goes. Saved to disk, so a
     /// draft kept offline and filed after a restart goes too.
     pub(crate) drafts_done: Vec<(String, String)>,
+    /// Those of these copies the server wouldn't take out of Drafts: left there, not asked for again while
+    /// Quatrelle runs.
+    drafts_kept_there: Vec<MessageKey>,
     /// Mail sent with a follow-up flag, waiting for its copy in Sent, then for a reply.
     pub(crate) reply_watches: Vec<quatrelle_model::organize::sent_follow_up::ReplyWatch>,
     /// The follow-up flag each draft goes with, by the Message-ID its copies share.

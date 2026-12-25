@@ -772,3 +772,4 @@ fn a_draft_opened_again_keeps_its_fonts() {
 pub(super) mod again;
 mod autosave;
 mod sealed;
+mod tidying;

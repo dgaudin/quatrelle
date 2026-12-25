@@ -122,6 +122,7 @@ pub(crate) fn progress(e: &Event) -> Option<String> {
         // A calendar's discovery stopped at another site: the mail goes on, and nothing else says it.
         Event::TrustAsked { site, .. } => format!("{site} isn't allowed for this account"),
         Event::Notice { message, .. } => format!("note: {message}"),
+        Event::OpFailed { op, .. } if op.is_tidying() => return None,
         Event::OpFailed { error, .. } => format!("change refused: {error}"),
         Event::DavSynced { account, sync } => {
             if sync.errors.is_empty() && sync.pushed_events.is_empty() && sync.pushed_cards.is_empty() {
@@ -152,6 +153,7 @@ pub(crate) fn sender_warning_text(w: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use quatrelle_engine::model::job::Op;
     use serde_json::json;
 
     /// `RUST_LOG=trace` does not write what `sspi` and `picky` trace (their returned values hold keys).
@@ -197,6 +199,13 @@ mod tests {
         let asked = Event::TrustAsked { account: "a1".into(), site: "icloud.com".into() };
         assert_eq!(progress(&status).as_deref(), Some("icloud.com isn't allowed for this account"));
         assert_eq!(progress(&asked), progress(&status));
+    }
+
+    /// A deletion refused is said, not Quatrelle's own tidying of Drafts.
+    #[test]
+    fn a_tidying_that_failed_is_not_said() {
+        let failed = |tidy| Event::OpFailed { account: "a1".into(), op: Op::Expunge { keys: Vec::new(), tidy }, error: "no".into() };
+        assert_eq!((progress(&failed(true)), progress(&failed(false))), (None, Some("change refused: no".into())));
     }
 
     /// Each sender warning `message.read` gives is said in a line, one not known yet too.

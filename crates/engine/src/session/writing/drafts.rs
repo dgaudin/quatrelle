@@ -143,12 +143,24 @@ impl Session {
         }
         let done: HashSet<String> =
             self.drafts_done.iter().filter(|(a, m)| a == account && !self.all_composes().any(|c| c.saved_id == *m)).map(|(_, m)| m.clone()).collect();
-        let keys: Vec<MessageKey> =
+        let mut keys: Vec<MessageKey> =
             self.folder_state(account, folder).messages.iter().filter(|m| done.contains(&m.message_id)).map(|m| m.key.clone()).collect();
+        keys.retain(|k| !self.drafts_kept_there.contains(k));
         if !keys.is_empty() {
             log::info!("{account}: {} draft(s) of messages sent or discarded came into Drafts after them, and go", keys.len());
             self.apply_op(account, Op::Expunge { keys, tidy: true });
             self.note_drafts();
+        }
+    }
+
+    /// The server kept the copies `keys` in Drafts: nobody asked for them to go, so nothing is said (the log has
+    /// it). Its refusal has Drafts read again, which would ask for them again, without end: not these any more.
+    pub(in crate::session) fn tidying_failed(&mut self, keys: &[MessageKey]) {
+        for k in keys.iter().filter(|k| !self.drafts_kept_there.contains(k)).cloned().collect::<Vec<_>>() {
+            if self.drafts_kept_there.len() >= MAX_DRAFTS_DONE {
+                self.drafts_kept_there.remove(0);
+            }
+            self.drafts_kept_there.push(k);
         }
     }
 

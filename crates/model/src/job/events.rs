@@ -158,7 +158,8 @@ pub enum Event {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         kept: Option<String>,
     },
-    /// A mailbox change could not be applied on the server (it was rolled back locally).
+    /// A mailbox change could not be applied on the server (it was rolled back locally). Never told to the user
+    /// when it's Quatrelle's own tidying ([`Op::is_tidying`]).
     OpFailed {
         account: String,
         op: Op,
