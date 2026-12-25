@@ -19,7 +19,7 @@ pub(in crate::session::writing) enum Chosen {
 
 /// A message attached whole, less what was its writer's alone ([`mime::given_on`]): an `.eml`
 /// named by its subject.
-pub(in crate::session::writing) fn attached(subject: &str, raw: Vec<u8>) -> OutAttachment {
+pub(in crate::session) fn attached(subject: &str, raw: Vec<u8>) -> OutAttachment {
     let subject = subject.trim();
     let name = format!("{}.eml", if subject.is_empty() { "message" } else { subject });
     OutAttachment::message(name, raw)

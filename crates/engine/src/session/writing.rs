@@ -39,6 +39,7 @@ pub use items::{ItemChoice, ItemKind};
 pub use mailtips::{MailTipsState, mail_tips_recipients};
 pub(crate) use names::NameCheck;
 pub use names::{NAMES_NOT_FOUND, NameChoice, Outcome, Resolved, group_entry};
+pub(super) use quote::attached;
 pub use quote::{Quote, QuotePoint, Written};
 pub use reopen::{AGAIN_FILES_MAX, AGAIN_PEOPLE_MAX, AGAIN_REFUSALS, AgainAsk};
 pub use senders::Sender;
@@ -394,7 +395,7 @@ impl Session {
             (c.signature, c.signature_id) = (sig.clone(), signature_id);
             c.set_text(if sig.is_empty() { String::new() } else { format!("\n\n{sig}") });
             c.quote = None;
-            c.attachments = vec![quote::attached(&subject, raw)];
+            c.attachments = vec![attached(&subject, raw)];
         }
         self.style_signature();
         Ok(out)

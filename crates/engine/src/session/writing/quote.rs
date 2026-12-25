@@ -17,7 +17,7 @@ use super::*;
 mod across;
 mod original;
 pub use across::{QuotePoint, Written};
-pub(super) use original::attached;
+pub(in crate::session) use original::attached;
 
 /// The original under a reply or forward, as it came.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
