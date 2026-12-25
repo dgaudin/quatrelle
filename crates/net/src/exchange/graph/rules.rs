@@ -5,6 +5,15 @@
 
 use super::*;
 
+mod reading;
+mod writing;
+
+use reading::{parts_of, rule_read};
+use writing::{message_rule_changes, message_rule_json};
+
+/// The most rules read of a mailbox.
+const MAX_RULES: usize = 500;
+
 impl Client {
     /// The automatic replies.
     pub fn vacation(&self) -> Result<quatrelle_model::job::Vacation> {
@@ -87,44 +96,23 @@ impl Client {
             .unwrap_or_default())
     }
 
-    /// The Inbox's rules as Graph lists them: id, name and conditions.
+    /// The Inbox's rules as Graph keeps them, whole.
     fn listed_rules(&self) -> Result<Vec<Value>> {
-        let v = self.get("/me/mailFolders/inbox/messageRules?$select=id,displayName,conditions&$top=500")?;
-        Ok(v.get("value").and_then(Value::as_array).cloned().unwrap_or_default())
-    }
-
-    /// The Inbox's rules, as Graph keeps them (made in Outlook on the web, or here).
-    pub fn message_rules(&self) -> Result<Vec<quatrelle_model::organize::ForeignRule>> {
-        let v = self.get("/me/mailFolders/inbox/messageRules?$select=id,displayName,isEnabled&$top=500")?;
-        Ok(v.get("value")
-            .and_then(Value::as_array)
-            .map(|list| {
-                list.iter()
-                    .filter_map(|r| {
-                        Some(quatrelle_model::organize::ForeignRule {
-                            account: String::new(),
-                            id: r.get("id")?.as_str()?.to_string(),
-                            name: r.get("displayName").and_then(Value::as_str).unwrap_or("").to_string(),
-                            enabled: r.get("isEnabled").and_then(Value::as_bool).unwrap_or(true),
-                            runnable: false,
-                            rule: None,
-                            summary: quatrelle_model::organize::RuleSummary {
-                                when: quatrelle_model::organize::RulePart::Unsaid,
-                                then: Vec::new(),
-                                stop: false,
-                            },
-                        })
-                    })
-                    .collect()
-            })
-            .unwrap_or_default())
+        let v = self.get("/me/mailFolders/inbox/messageRules?$top=500")?;
+        Ok(v.get("value").and_then(Value::as_array).map(|l| l.iter().take(MAX_RULES).cloned().collect()).unwrap_or_default())
     }
 
     /// The Inbox's rules with all they do, in Quatrelle's terms where every part can be said
-    /// there: what Quatrelle's own say on the server, after a change it did only in part.
-    pub(crate) fn message_rules_whole(&self) -> Result<Vec<quatrelle_model::organize::ForeignRule>> {
-        let v = self.get("/me/mailFolders/inbox/messageRules?$top=500")?;
-        Ok(v.get("value").and_then(Value::as_array).map(|list| list.iter().take(500).filter_map(rule_read).collect()).unwrap_or_default())
+    /// there: made in Outlook, on the web, or here.
+    pub fn message_rules(&self) -> Result<Vec<quatrelle_model::organize::ForeignRule>> {
+        Ok(self.listed_rules()?.iter().filter_map(rule_read).collect())
+    }
+
+    /// The same list twice: as the dialog shows them, and as the rule watch audits them, every
+    /// action kept, the ones Quatrelle doesn't know too.
+    pub fn message_rules_watch(&self) -> Result<(Vec<quatrelle_model::organize::ForeignRule>, Vec<quatrelle_model::organize::rulewatch::Rule>)> {
+        let listed = self.listed_rules()?;
+        Ok((listed.iter().filter_map(rule_read).collect(), listed.iter().filter_map(reading::watch_rule).collect()))
     }
 
     /// Turn one of the Inbox's rules on or off.
@@ -158,16 +146,25 @@ impl Client {
             let id = r.remote_id.clone().filter(|id| !id.is_empty()).or_else(|| adopted.get(i).cloned().flatten());
             known.push(id.filter(|id| !known.iter().flatten().any(|k| k == id)));
         }
+        // Nothing goes when a rule can't be said whole: sent without one of the people it sends to,
+        // it would do something else.
+        for (i, (r, _)) in wanted.iter().enumerate() {
+            let was = known.get(i).and_then(Option::as_deref).and_then(|id| listed.iter().find(|t| t.get("id").and_then(Value::as_str) == Some(id)));
+            if let Some(who) = crate::exchange::inbox_rules::unreachable(r, &was.map(writing::people_named).unwrap_or_default()) {
+                return Err(NetError::No(format!("“{who}” isn't an address the rule can send to")));
+            }
+        }
         for (i, (r, folder)) in wanted.iter().enumerate() {
             let sequence = r.priority.and_then(|p| usize::try_from(p).ok()).unwrap_or(i + 1);
-            let body = message_rule_json(r, folder.as_deref(), sequence);
             match known.get(i).and_then(Option::as_deref) {
                 Some(id) => {
+                    let was = listed.iter().find(|t| t.get("id").and_then(Value::as_str) == Some(id)).unwrap_or(&Value::Null);
+                    let body = message_rule_changes(r, folder.as_deref(), sequence, was);
                     let path = format!("/me/mailFolders/inbox/messageRules/{}", seg(id));
                     self.send_raw("PATCH", &path, "application/json", serde_json::to_vec(&body).map_err(|e| NetError::Protocol(e.to_string()))?)?;
                 }
                 None => {
-                    self.post("/me/mailFolders/inbox/messageRules", &body)?;
+                    self.post("/me/mailFolders/inbox/messageRules", &message_rule_json(r, folder.as_deref(), sequence))?;
                 }
             }
         }
@@ -216,12 +213,12 @@ fn adopted_rules(wanted: &[(Rule, Option<String>)], listed: &[Value]) -> Vec<Opt
     let mut claimed: Vec<String> = wanted.iter().filter_map(|(r, _)| r.remote_id.clone()).filter(|id| !id.is_empty()).collect();
     let mut out = Vec::with_capacity(wanted.len());
     for (r, folder) in wanted {
-        let ours = (new(r)).then(|| conditions_of(&message_rule_json(r, folder.as_deref(), 0)));
+        let ours = (new(r)).then(|| tests_of(&message_rule_json(r, folder.as_deref(), 0)));
         let found = ours.and_then(|ours| {
             listed.iter().find_map(|t| {
                 let id = t.get("id")?.as_str().filter(|id| !id.is_empty() && !claimed.iter().any(|c| c == id))?;
                 let name = t.get("displayName").and_then(Value::as_str).unwrap_or_default();
-                (name.trim() == r.name.trim() && conditions_of(t) == ours).then(|| id.to_string())
+                (name.trim() == r.name.trim() && tests_of(t) == ours).then(|| id.to_string())
             })
         });
         if let Some(id) = &found {
@@ -233,151 +230,21 @@ fn adopted_rules(wanted: &[(Rule, Option<String>)], listed: &[Value]) -> Vec<Opt
     out
 }
 
-/// A rule as Graph lists it, read back into Quatrelle's terms ([`message_rule_json`] the other way):
-/// its `rule` is `None` when a part of it can't be said there (a condition or an action
-/// Quatrelle doesn't know, an exception). The folder it moves mail to by its id (`id:…`).
-fn rule_read(r: &Value) -> Option<quatrelle_model::organize::ForeignRule> {
-    let id = r.get("id")?.as_str().filter(|id| !id.is_empty())?.to_string();
-    let name = r.get("displayName").and_then(Value::as_str).unwrap_or_default().trim().to_string();
-    let enabled = r.get("isEnabled").and_then(Value::as_bool).unwrap_or(true);
-    let rule = (|| {
-        if !parts_of(r, "exceptions").is_empty() {
-            return None;
-        }
-        let words =
-            |v: &Value| -> Option<Vec<String>> { v.as_array()?.iter().map(|s| s.as_str().map(str::to_string)).collect::<Option<Vec<String>>>() };
-        let one = |mut v: Vec<String>, single: fn(String) -> Condition, any: fn(Vec<String>) -> Condition| match v.len() {
-            1 => v.pop().map(single),
-            _ => Some(any(v)),
-        };
-        let mut conditions = Vec::new();
-        for (k, v) in parts_of(r, "conditions") {
-            conditions.push(match k.as_str() {
-                "subjectContains" => one(words(&v)?, Condition::Subject, Condition::SubjectAny)?,
-                "senderContains" => one(words(&v)?, Condition::From, Condition::FromAny)?,
-                "recipientContains" => one(words(&v)?, Condition::To, Condition::ToAny)?,
-                "hasAttachments" => Condition::HasAttachment,
-                _ => return None,
-            });
-        }
-        let (mut actions, mut stop) = (Vec::new(), false);
-        for (k, v) in parts_of(r, "actions") {
-            match k.as_str() {
-                "moveToFolder" => actions.push(RuleAction::MoveTo(format!("id:{}", v.as_str()?))),
-                "markAsRead" => actions.push(RuleAction::MarkRead),
-                "assignCategories" => actions.extend(words(&v)?.into_iter().map(RuleAction::Categorize)),
-                "delete" => actions.push(RuleAction::Delete),
-                "stopProcessingRules" => stop = true,
-                _ => return None,
-            }
-        }
-        Some(Rule {
-            name: name.clone(),
-            enabled,
-            account: None,
-            conditions,
-            match_all: true,
-            actions,
-            stop,
-            server: true,
-            remote_id: Some(id.clone()),
-            priority: None,
-            refused: None,
-        })
-    })();
-    let summary = quatrelle_model::organize::RuleSummary { when: quatrelle_model::organize::RulePart::Unsaid, then: Vec::new(), stop: false };
-    Some(quatrelle_model::organize::ForeignRule { account: String::new(), id, name, enabled, runnable: rule.is_some(), rule, summary })
+/// A rule's conditions and exceptions, those set, each list in any order.
+fn tests_of(rule: &Value) -> [std::collections::BTreeMap<String, Value>; 2] {
+    [parts_of(rule, "conditions"), parts_of(rule, "exceptions")]
 }
 
-/// A rule's conditions, those set, each list in any order.
-fn conditions_of(rule: &Value) -> std::collections::BTreeMap<String, Value> {
-    parts_of(rule, "conditions")
+/// A rule as Graph lists it, read. For the fuzz target.
+#[doc(hidden)]
+pub fn listed_rule_read(rule: &Value) -> Option<quatrelle_model::organize::ForeignRule> {
+    rule_read(rule)
 }
 
-/// The parts of a rule's `conditions`, `actions` or `exceptions` that are set (not null, false or
-/// empty), each list in any order.
-fn parts_of(rule: &Value, of: &str) -> std::collections::BTreeMap<String, Value> {
-    let Some(all) = rule.get(of).and_then(Value::as_object) else { return std::collections::BTreeMap::new() };
-    all.iter()
-        .filter(|(_, v)| !matches!(v, Value::Null | Value::Bool(false)) && v.as_array().is_none_or(|a| !a.is_empty()))
-        .map(|(k, v)| {
-            let v = match v.as_array() {
-                Some(list) => {
-                    let mut list = list.clone();
-                    list.sort_by_key(Value::to_string);
-                    Value::Array(list)
-                }
-                None => v.clone(),
-            };
-            (k.clone(), v)
-        })
-        .collect()
-}
-
-/// A rule as Graph's `messageRules` hold it. Only the parts Exchange can express are written;
-/// the engine never sends the others (`Rule::server_blockers`).
-fn message_rule_json(r: &Rule, folder: Option<&str>, sequence: usize) -> Value {
-    let mut conditions = serde_json::Map::new();
-    let mut subjects: Vec<String> = Vec::new();
-    let mut senders: Vec<String> = Vec::new();
-    let mut recipients: Vec<String> = Vec::new();
-    for c in &r.conditions {
-        match c {
-            Condition::Subject(t) => subjects.push(t.clone()),
-            Condition::From(t) => senders.push(t.clone()),
-            Condition::To(t) => recipients.push(t.clone()),
-            Condition::SubjectAny(v) => subjects.extend(v.iter().cloned()),
-            Condition::FromAny(v) => senders.extend(v.iter().cloned()),
-            Condition::ToAny(v) => recipients.extend(v.iter().cloned()),
-            Condition::HasAttachment => {
-                conditions.insert("hasAttachments".into(), Value::Bool(true));
-            }
-            Condition::AnyText(_) | Condition::Bulk | Condition::ListId(_) => {}
-        }
-    }
-    if !subjects.is_empty() {
-        conditions.insert("subjectContains".into(), json!(subjects));
-    }
-    if !senders.is_empty() {
-        conditions.insert("senderContains".into(), json!(senders));
-    }
-    if !recipients.is_empty() {
-        conditions.insert("recipientContains".into(), json!(recipients));
-    }
-    let mut actions = serde_json::Map::new();
-    for a in &r.actions {
-        match a {
-            RuleAction::MoveTo(_) | RuleAction::MoveToRole(_) => {
-                if let Some(folder) = folder {
-                    actions.insert("moveToFolder".into(), Value::String(folder.to_string()));
-                }
-            }
-            RuleAction::MarkRead => {
-                actions.insert("markAsRead".into(), Value::Bool(true));
-            }
-            RuleAction::Categorize(c) => {
-                let list = actions.entry("assignCategories").or_insert_with(|| json!([]));
-                if let Some(list) = list.as_array_mut() {
-                    list.push(Value::String(c.clone()));
-                }
-            }
-            RuleAction::Delete => {
-                actions.insert("delete".into(), Value::Bool(true));
-            }
-            // Never sent: the rules sent are those the server can run (`Rule::server_ready`).
-            RuleAction::Flag | RuleAction::Pin | RuleAction::MoveToAccount { .. } => {}
-        }
-    }
-    if r.stop {
-        actions.insert("stopProcessingRules".into(), Value::Bool(true));
-    }
-    json!({
-        "displayName": r.name,
-        "sequence": sequence,
-        "isEnabled": r.enabled,
-        "conditions": Value::Object(conditions),
-        "actions": Value::Object(actions),
-    })
+/// What is sent to change a rule Graph listed. For the fuzz target.
+#[doc(hidden)]
+pub fn rule_changes(rule: &Rule, folder: Option<&str>, was: &Value) -> Value {
+    message_rule_changes(rule, folder, 1, was)
 }
 
 #[cfg(test)]

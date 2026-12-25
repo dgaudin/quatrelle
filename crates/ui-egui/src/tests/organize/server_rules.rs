@@ -25,6 +25,7 @@ fn a_sieve_rule_is_shown_as_managed_on_the_server() {
         remote_id: Some("sieve:filters#0".into()),
         priority: None,
         refused: None,
+        ..Default::default()
     };
     a.session.foreign_rules.push(quatrelle_engine::model::organize::ForeignRule {
         account: "sample".into(),
@@ -251,6 +252,7 @@ fn rules_another_programs_filters_stopped_are_said_and_run_again() {
         remote_id: Some("sieve:Archive invoices".into()),
         priority: None,
         refused: None,
+        ..Default::default()
     };
     a.session.run("rules.set", &json!({ "rules": [rule] })).unwrap();
     a.session.foreign_rules.push(quatrelle_engine::model::organize::ForeignRule {

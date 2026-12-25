@@ -388,6 +388,8 @@ pub(crate) fn interface_strings() -> BTreeSet<String> {
     for t in crate::dialogs::RuleTest::ALL {
         out.insert(t.label().to_string());
     }
+    out.extend(crate::dialogs::RuleDo::ALL.map(|a| a.label().to_string()));
+    out.extend(labels::RULES.iter().map(|s| s.to_string()));
     out.extend(quatrelle_engine::ARRANGE_HEADINGS.map(str::to_string));
     // Every command's name: Keyboard shortcuts lists what each key does, and the Options pages,
     // an AI agent's question and the screen reader name a command (issue #474).

@@ -36,6 +36,7 @@ impl Dialog {
                     | Dialog::SaveChanges
                     | Dialog::SendCheck(_)
                     | Dialog::Again(_)
+                    | Dialog::RuleAsk(_)
                     | Dialog::RiskyAttachment { .. }
                     | Dialog::RiskyComposeAttachment { .. }
                     | Dialog::RiskyItemFile { .. }
@@ -53,7 +54,13 @@ impl Dialog {
     pub(crate) fn lists(&self, d: &Dialog) -> bool {
         match self {
             Dialog::Rules => {
-                matches!(d, Dialog::EditRule(_) | Dialog::ConfirmDeleteServerRule { back: true, .. } | Dialog::ReplaceOutlookRules { back: true, .. })
+                matches!(
+                    d,
+                    Dialog::EditRule(_)
+                        | Dialog::RuleAsk(_)
+                        | Dialog::ConfirmDeleteServerRule { back: true, .. }
+                        | Dialog::ReplaceOutlookRules { back: true, .. }
+                )
             }
             Dialog::FolderProperties { .. } => matches!(d, Dialog::FolderSize { .. }),
             _ => false,

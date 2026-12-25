@@ -8,6 +8,8 @@ use super::*;
 use proptest::prelude::*;
 use quatrelle_model::organize::{Condition, Rule, RuleAction};
 
+mod whole;
+
 /// Ben, named by a directory path as Exchange names its own users, with his name beside it.
 const BEN: &str = "<t:Address><t:Name>Ben Chan</t:Name><t:EmailAddress>/o=Contoso/ou=Exchange Administrative Group/cn=Recipients/cn=ben</t:EmailAddress><t:RoutingType>EX</t:RoutingType><t:MailboxType>Mailbox</t:MailboxType></t:Address>";
 
@@ -47,8 +49,8 @@ fn with_senders(r: &Rule, people: &[&str]) -> Rule {
 }
 
 /// A person Exchange names by a directory path is read by their name, as Outlook shows them; one
-/// said by neither, or a rule with exceptions, is left as the server has it: run here without
-/// them, it would file other mail.
+/// said by neither, in its conditions or its exceptions, is left as the server has it: run here
+/// without them, it would file other mail.
 #[test]
 fn people_are_read_by_their_address_or_their_name() {
     let r = server_rule(&element(&people_rule(&format!("{BEN}{ANN}"), "")));
@@ -63,7 +65,10 @@ fn people_are_read_by_their_address_or_their_name() {
 
     let except = "<t:Exceptions><t:ContainsSubjectStrings><t:String>urgent</t:String></t:ContainsSubjectStrings></t:Exceptions>";
     let r = server_rule(&element(&people_rule(ANN, except)));
-    assert!(!r.runnable && r.rule.is_none(), "a rule with exceptions");
+    assert_eq!(r.rule.unwrap().exceptions, [Condition::Subject("urgent".into())]);
+    let except = format!("<t:Exceptions><t:FromAddresses>{nobody}</t:FromAddresses></t:Exceptions>");
+    let r = server_rule(&element(&people_rule(ANN, &except)));
+    assert!(!r.runnable && r.rule.is_none(), "an exception not read");
 }
 
 /// Changed here, a rule of people goes back written over the server's own: a change of its

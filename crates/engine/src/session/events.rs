@@ -127,6 +127,7 @@ impl Session {
                 // changed) is marked, so its first message counts as arriving, not as the backlog.
                 if matches!(status, SyncStatus::Online { .. }) {
                     self.mark_inbox(&account);
+                    self.mark_sent();
                 }
                 let connected = matches!(status, SyncStatus::Online { .. });
                 let stopped = matches!(status, SyncStatus::Offline);
@@ -138,6 +139,7 @@ impl Session {
                     self.copies_stopped(&account);
                     self.transfers_stopped(&account);
                     self.rules_out_lost(&account);
+                    self.rules_fetch_lost(&account);
                 }
                 // Once a day, mail older than the account's age is looked for (archiving by age).
                 if connected {
@@ -480,6 +482,7 @@ impl Session {
                 self.read_arrived(&key, &raw);
                 self.mentioned_arrived(&key, &raw);
                 self.invitation_body(&key);
+                self.rules_body(&key, &raw);
             }
             Event::Filled { summary } => self.filled(*summary),
             Event::TextFirst { key, raw } => self.show_text_first(&key, &raw),
@@ -495,12 +498,13 @@ impl Session {
                 }
                 self.downloaded(&key, false);
                 self.scam_body(&key, None);
+                self.rules_body_failed(&key);
             }
             Event::Sent { id, .. } => {
                 self.key_attached_sent(id);
                 if let Some(c) = self.compose_by_id(id) {
                     self.finish_sent(&c, true);
-                } else {
+                } else if !self.rule_mail_sent(id) {
                     self.notice("Message sent", false);
                 }
                 // Delivered from the Outbox: set the flag it owed.
@@ -535,11 +539,13 @@ impl Session {
                     c.error = Some(error.clone());
                     c.maybe_sent = unconfirmed;
                 }
-                // The server never said whether it took it: it may have gone, never "Not sent".
-                if unconfirmed {
-                    self.notice_with("It may have been sent: {error}", &[("error", &error)], true);
-                } else {
-                    self.notice_with("Not sent: {error}", &[("error", &error)], true);
+                if !self.rule_mail_failed(id, &error) {
+                    // The server never said whether it took it: it may have gone, never "Not sent".
+                    if unconfirmed {
+                        self.notice_with("It may have been sent: {error}", &[("error", &error)], true);
+                    } else {
+                        self.notice_with("Not sent: {error}", &[("error", &error)], true);
+                    }
                 }
                 self.after_outbox_change();
             }

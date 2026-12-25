@@ -25,6 +25,7 @@ const RULES_MAX: usize = 500;
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct Unsent {
     /// The rules as the server last said it has them, each with its id there.
+    #[serde(with = "quatrelle_model::organize::kept_rules")]
     before: Vec<Rule>,
     /// The ids of those changed here since.
     changed: BTreeSet<String>,
@@ -49,7 +50,7 @@ fn id_of(r: &Rule) -> Option<&str> {
 
 /// What a rule's server is told of it: whether it changed for the server.
 fn said_there(r: &Rule) -> String {
-    format!("{}|{}|{:?}|{:?}|{}", r.name, r.enabled, r.conditions, r.actions, r.stop)
+    format!("{}|{}|{:?}|{}|{:?}|{:?}|{}", r.name, r.enabled, r.conditions, r.match_all, r.exceptions, r.actions, r.stop)
 }
 
 /// Whether the server may have done what it's asked again later: a refusal says no for good.
@@ -149,7 +150,7 @@ impl Session {
         }
         match self.server_kind(account) {
             // Each goes with its place among the account's rules, not among those sent.
-            Some(ServerKind::Exchange) => {
+            Some(kind) if kind.is_exchange() => {
                 for (i, r) in rules.iter_mut().enumerate() {
                     r.priority = r.priority.or_else(|| u32::try_from(i.saturating_add(1)).ok());
                 }
@@ -250,7 +251,10 @@ impl Session {
         let mut out: Vec<Rule> = Vec::with_capacity(before.len());
         for b in before {
             let Some((id, there)) = id_of(b).and_then(|id| Some((id, now.iter().find(|f| f.id == id)?))) else { continue };
-            let known = there.rule.as_ref().filter(|r| !r.actions.iter().any(|a| matches!(a, RuleAction::MoveTo(f) if f.starts_with("id:"))));
+            let known = there
+                .rule
+                .as_ref()
+                .filter(|r| !r.actions.iter().any(|a| matches!(a, RuleAction::MoveTo(f) | RuleAction::CopyTo(f) if f.starts_with("id:"))));
             let Some(rule) = known else {
                 // A part Quatrelle doesn't know: what it does can't be said better than before.
                 out.push(Rule { name: there.name.clone(), enabled: there.enabled, ..b.clone() });
@@ -280,31 +284,19 @@ impl Session {
 
     /// All a rule says, as a server may write it back: its values in any order and any case
     /// (grommunio keeps a sender's in capitals), one list for each field, a folder by its path.
-    fn does(&self, account: &str, r: &Rule) -> (String, bool, bool, BTreeSet<String>, BTreeSet<String>) {
-        let mut conditions = BTreeSet::new();
-        for c in &r.conditions {
-            let (field, values): (&str, &[String]) = match c {
-                Condition::Subject(v) => ("subject", std::slice::from_ref(v)),
-                Condition::From(v) => ("from", std::slice::from_ref(v)),
-                Condition::To(v) => ("to", std::slice::from_ref(v)),
-                Condition::SubjectAny(v) => ("subject", v),
-                Condition::FromAny(v) => ("from", v),
-                Condition::ToAny(v) => ("to", v),
-                other => {
-                    conditions.insert(format!("{other:?}"));
-                    continue;
-                }
-            };
-            conditions.extend(values.iter().map(|v| format!("{field}:{}", v.trim().to_lowercase())));
-        }
+    fn does(&self, account: &str, r: &Rule) -> Does {
         let actions = r.actions.iter().map(|a| match a {
             RuleAction::MoveToRole(role) => {
                 let path = self.account(account).and_then(|x| x.folder(*role)).map(|f| f.path.clone());
                 format!("{:?}", path.map_or_else(|| a.clone(), RuleAction::MoveTo))
             }
+            RuleAction::Forward(to) | RuleAction::ForwardAsAttachment(to) | RuleAction::Redirect(to) => {
+                let to: BTreeSet<String> = to.iter().map(|t| t.trim().to_lowercase()).collect();
+                format!("{:?} {to:?}", std::mem::discriminant(a))
+            }
             a => format!("{a:?}"),
         });
-        (r.name.trim().to_string(), r.enabled, r.stop, conditions, actions.collect())
+        (r.name.trim().to_string(), r.enabled, r.stop, tests(&r.conditions), tests(&r.exceptions), actions.collect())
     }
 
     /// Show the account's rules on its server as it `has` them: each in the place it has here,
@@ -367,4 +359,32 @@ impl Session {
             self.save_unsent_rules(account);
         }
     }
+}
+
+/// All a rule says ([`Session::does`]): its name, whether it's on and stops the others, its
+/// conditions, its exceptions, its actions.
+type Does = (String, bool, bool, BTreeSet<String>, BTreeSet<String>, BTreeSet<String>);
+
+/// Tests as they read whatever their order and their case.
+fn tests(all: &[Condition]) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for c in all {
+        let (field, values): (String, &[String]) = match c {
+            Condition::Subject(v) => ("subject".into(), std::slice::from_ref(v)),
+            Condition::From(v) => ("from".into(), std::slice::from_ref(v)),
+            Condition::To(v) => ("to".into(), std::slice::from_ref(v)),
+            Condition::SubjectAny(v) => ("subject".into(), v),
+            Condition::FromAny(v) => ("from".into(), v),
+            Condition::ToAny(v) => ("to".into(), v),
+            Condition::Body(v) => ("body".into(), v),
+            Condition::SubjectOrBody(v) => ("subject or body".into(), v),
+            Condition::Header { name, any } => (format!("header {}", name.trim().to_lowercase()), any),
+            other => {
+                out.insert(format!("{other:?}"));
+                continue;
+            }
+        };
+        out.extend(values.iter().map(|v| format!("{field}:{}", v.trim().to_lowercase())));
+    }
+    out
 }

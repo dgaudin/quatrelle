@@ -499,6 +499,7 @@ impl MailApp {
         use quatrelle_engine::CmdError;
         self.sync_quote_words();
         let result = self.session.run(id, &params);
+        let kept = dialogs::RuleAsk::may_ask(id).then(|| params.clone());
         // The params may carry what was typed (a password): wiped once the command has read them.
         wipe_strings(&mut params);
         match result {
@@ -515,6 +516,10 @@ impl MailApp {
                 // One opened apart has no dialog of its own: the main window's, brought forward.
                 self.ui.focus_main |= ask.message().is_some_and(|k| self.session.loose(&k).is_some());
                 self.ui.dialog = Some(Dialog::Again(ask));
+            }
+            // A rule would send by itself, or rules run now would: whom to is shown first.
+            Ok(v) if let Some(p) = kept => {
+                self.ask_about_rules(id, &p, &v);
             }
             Ok(_) => {}
             // Not from an account that can send: said over the message, as why it didn't go.

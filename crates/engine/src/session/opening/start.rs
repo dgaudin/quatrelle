@@ -118,6 +118,7 @@ impl Session {
             followed_public: HashMap::new(),
             rules_refused_told: HashMap::new(),
             rules_unsent: HashMap::new(),
+            rules_work: Default::default(),
             rule_changes: 0,
             dav_errors_said: HashMap::new(),
             outlook_rules_copy: HashSet::new(),
@@ -304,6 +305,7 @@ impl Session {
         for id in s.accounts.iter().map(|a| a.config.id.clone()).collect::<Vec<_>>() {
             s.mark_junk(&id);
         }
+        s.mark_sent();
         s.refresh_outbox();
         s.fetch_signature_pictures();
         s.load_pim();

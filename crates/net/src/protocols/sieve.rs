@@ -21,8 +21,8 @@
 use std::io::{BufRead, BufReader, Read, Write};
 
 use quatrelle_model::job::{Vacation, is_day, moment};
-use quatrelle_model::organize::{Condition, ForeignRule, HeaderField, Rule, RuleAction, RulePart, RuleSummary};
-use quatrelle_model::{PINNED, Security, ServerConfig, keyword_for, utf7};
+use quatrelle_model::organize::{Condition, ForeignRule, HeaderField, Rule, RuleAction, RulePart, RuleSummary, rules_from_stored, stored_rules};
+use quatrelle_model::{PINNED, Security, ServerConfig, utf7};
 use zeroize::Zeroizing;
 
 use crate::stream::{self, Stream};
@@ -393,22 +393,14 @@ impl<S: Read + Write> Client<S> {
         };
         let v = &s.vacation;
         let dated = v.from.is_some() || v.until.is_some() || v.starts.is_some() || v.ends.is_some();
-        let files = s.rules.iter().any(|r| r.actions.iter().any(|a| matches!(a, RuleAction::MoveTo(_))));
-        let marks = s
-            .rules
-            .iter()
-            .any(|r| r.actions.iter().any(|a| matches!(a, RuleAction::MarkRead | RuleAction::Flag | RuleAction::Pin | RuleAction::Categorize(_))));
         if s.vacation.enabled && !self.has_extension("vacation") {
             return Err(NetError::No("this server's Sieve has no automatic replies (vacation)".into()));
         }
         if s.vacation.enabled && dated && !self.has_extension("date") {
             return Err(NetError::No("this server can't limit automatic replies to dates".into()));
         }
-        if files && !self.has_extension("fileinto") {
-            return Err(NetError::No("this server's Sieve can't file mail into folders (no fileinto)".into()));
-        }
-        if marks && !self.has_extension("imap4flags") {
-            return Err(NetError::No("this server's Sieve can't mark mail (no imap4flags)".into()));
+        if let Some((_, without)) = rules::extensions(&s.rules).into_iter().find(|(e, _)| !self.has_extension(e)) {
+            return Err(NetError::No(without.into()));
         }
         if theirs.is_some() && s.any() && !self.has_extension("include") {
             return Err(NetError::No(
@@ -495,7 +487,7 @@ pub fn script(s: &Settings, include: Option<&str>, addresses: &[String]) -> Stri
     }
     let mut out = format!("{MARK}{}\r\n", one_line(v));
     if !s.rules.is_empty() {
-        out.push_str(&format!("{RULES_MARK}{}\r\n", one_line(&s.rules)));
+        out.push_str(&format!("{RULES_MARK}{}\r\n", one_line(&stored_rules(&s.rules))));
     }
     if let Some(p) = include {
         out.push_str(&format!("# quatrelle-previous {}\r\n", p.replace(['\r', '\n'], " ")));
@@ -506,11 +498,6 @@ pub fn script(s: &Settings, include: Option<&str>, addresses: &[String]) -> Stri
     let starts = v.starts.as_deref().and_then(moment);
     let ends = v.ends.as_deref().and_then(moment);
     let dated = v.enabled && (from.is_some() || until.is_some() || starts.is_some() || ends.is_some());
-    let files = s.rules.iter().any(|r| r.actions.iter().any(|a| matches!(a, RuleAction::MoveTo(_))));
-    let marks = s
-        .rules
-        .iter()
-        .any(|r| r.actions.iter().any(|a| matches!(a, RuleAction::MarkRead | RuleAction::Flag | RuleAction::Pin | RuleAction::Categorize(_))));
     let mut req: Vec<&str> = Vec::new();
     if v.enabled {
         req.push("vacation");
@@ -521,17 +508,16 @@ pub fn script(s: &Settings, include: Option<&str>, addresses: &[String]) -> Stri
     if dated {
         req.extend(["date", "relational"]);
     }
-    if files {
-        req.push("fileinto");
-    }
-    if marks {
-        req.push("imap4flags");
+    for (e, _) in rules::extensions(&s.rules) {
+        if !req.contains(&e) {
+            req.push(e);
+        }
     }
     if !req.is_empty() {
         out.push_str(&format!("require [{}];\r\n", req.iter().map(|r| sieve_str(r)).collect::<Vec<_>>().join(", ")));
     }
     for r in &s.rules {
-        out.push_str(&rule_script(r, &s.categories));
+        out.push_str(&rules::rule_script(r, &s.categories, addresses));
     }
     if let Some(p) = include {
         out.push_str(&format!("include :personal {};\r\n", sieve_str(p)));
@@ -558,78 +544,6 @@ pub fn script(s: &Settings, include: Option<&str>, addresses: &[String]) -> Stri
     out
 }
 
-/// A rule as Sieve statements (`""` for one that can never match, or that moves mail into
-/// another account: the server can't, and a rule without its move would do something else).
-fn rule_script(r: &Rule, categories: &[(String, String)]) -> String {
-    let mut tests: Vec<String> = r.conditions.iter().filter_map(condition_test).collect();
-    if tests.is_empty() || r.actions.is_empty() || r.actions.iter().any(|a| matches!(a, RuleAction::MoveToAccount { .. })) {
-        return String::new();
-    }
-    let test = match tests.len() {
-        1 => tests.remove(0),
-        _ if r.match_all => format!("allof({})", tests.join(", ")),
-        _ => format!("anyof({})", tests.join(", ")),
-    };
-    let mut actions = String::new();
-    for a in &r.actions {
-        if let Some(line) = action_line(a, categories) {
-            actions.push_str("    ");
-            actions.push_str(&line);
-            actions.push_str("\r\n");
-        }
-    }
-    if actions.is_empty() {
-        return String::new();
-    }
-    if r.stop {
-        actions.push_str("    stop;\r\n");
-    }
-    format!("if {test} {{\r\n{actions}}}\r\n")
-}
-
-/// A condition as a Sieve test (`None`: it can't be one, or an empty text matches nothing).
-fn condition_test(c: &Condition) -> Option<String> {
-    let text = |t: &str| {
-        let t = t.trim();
-        (!t.is_empty()).then(|| sieve_str(t))
-    };
-    let list = |v: &[String]| {
-        let items: Vec<String> = v.iter().filter_map(|t| text(t)).collect();
-        (!items.is_empty()).then(|| format!("[{}]", items.join(", ")))
-    };
-    Some(match c {
-        Condition::From(t) => format!("header :contains \"from\" {}", text(t)?),
-        Condition::To(t) => format!("header :contains [\"to\", \"cc\"] {}", text(t)?),
-        Condition::Subject(t) => format!("header :contains \"subject\" {}", text(t)?),
-        Condition::AnyText(t) => format!("header :contains [\"subject\", \"from\", \"to\", \"cc\"] {}", text(t)?),
-        Condition::ListId(t) => format!("header :contains \"list-id\" {}", text(t)?),
-        Condition::HasAttachment | Condition::Bulk => return None,
-        // A list of values, any of which matches (`header :contains "from" ["a", "b"]`).
-        Condition::FromAny(v) => format!("header :contains \"from\" {}", list(v)?),
-        Condition::ToAny(v) => format!("header :contains [\"to\", \"cc\"] {}", list(v)?),
-        Condition::SubjectAny(v) => format!("header :contains \"subject\" {}", list(v)?),
-    })
-}
-
-/// What an action runs as in Sieve (`None` when only the caller can resolve it: a folder).
-fn action_line(a: &RuleAction, categories: &[(String, String)]) -> Option<String> {
-    Some(match a {
-        RuleAction::MoveTo(path) => format!("fileinto {};", sieve_str(&utf7::decode(path))),
-        RuleAction::MoveToRole(_) | RuleAction::Delete => return None,
-        // Never written: a server files mail in its own mailbox alone (`rule_script`).
-        RuleAction::MoveToAccount { .. } => return None,
-        RuleAction::MarkRead => "addflag \"\\\\Seen\";".into(),
-        RuleAction::Flag => "addflag \"\\\\Flagged\";".into(),
-        RuleAction::Pin => format!("addflag {};", sieve_str(PINNED)),
-        // A category's keyword is the account's (its default "Work" is `$label2`); one made
-        // since is the hash of its name.
-        RuleAction::Categorize(name) => {
-            let keyword = categories.iter().find(|(n, _)| n == name).map(|(_, k)| k.clone()).unwrap_or_else(|| keyword_for(name));
-            format!("addflag {};", sieve_str(&keyword))
-        }
-    })
-}
-
 /// The settings our script was made from.
 pub fn read_script(s: &str) -> Option<Vacation> {
     let first = s.lines().next()?;
@@ -638,7 +552,20 @@ pub fn read_script(s: &str) -> Option<Vacation> {
 
 /// The rules our script was made from.
 pub fn read_rules(s: &str) -> Vec<Rule> {
-    s.lines().take(3).find_map(|l| l.strip_prefix(RULES_MARK)).and_then(|j| serde_json::from_str(j.trim()).ok()).unwrap_or_default()
+    s.lines()
+        .take(3)
+        .find_map(|l| l.strip_prefix(RULES_MARK))
+        .and_then(|j| rules_from_stored(serde_json::from_str(j.trim()).ok()?))
+        .unwrap_or_default()
+}
+
+/// The rules our script `text` runs, when it is, word for word, the one written from the settings
+/// it names (its first lines say them, but it's the statements the server runs: another program
+/// may have changed those). `None` otherwise.
+pub fn own_rules(text: &str, addresses: &[String], categories: &[(String, String)]) -> Option<Vec<Rule>> {
+    let settings = Settings { vacation: read_script(text)?, rules: read_rules(text), categories: categories.to_vec() };
+    let same = |a: &str, b: &str| a.lines().map(str::trim_end).eq(b.lines().map(str::trim_end));
+    same(&script(&settings, read_previous(text).as_deref(), addresses), text).then_some(settings.rules)
 }
 
 fn read_previous(s: &str) -> Option<String> {
@@ -675,6 +602,7 @@ pub fn included_scripts(script: &str) -> Vec<String> {
 
 mod parse;
 mod reply;
+mod rules;
 mod theirs;
 
 pub(crate) use parse::clean;

@@ -13,6 +13,7 @@ mod contact_picture;
 mod contacts_files;
 pub(crate) use contact_picture::PictureAsk;
 mod pictures;
+mod ruling;
 mod signatures;
 mod sound;
 mod submitting;
@@ -25,6 +26,7 @@ impl MailApp {
     pub(crate) fn announce(&mut self, ctx: &egui::Context) {
         self.ask_waiting();
         self.open_files_come();
+        self.announce_rules();
         let news = self.session.take_new_mail();
         if !news.is_empty() {
             // Issue #4: the system keeps its notifications (Windows, in its history): one for an
@@ -628,6 +630,7 @@ impl MailApp {
                 self.submit(id, &p);
                 crate::wipe_strings(&mut p);
             }
+            Action::AgreeRules(ask) => self.agree_rules(*ask),
             Action::SetDark(d) => self.ui.dark = d,
             Action::ShowFormatted(key, on) => self.ui.shown_as.set(&key, on, self.session.prefs.show_html),
             Action::ShowMarkdown(key, on) => self.ui.shown_as.set_markdown(&key, on),

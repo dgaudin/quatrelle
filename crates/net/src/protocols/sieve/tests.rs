@@ -75,6 +75,7 @@ fn rules_become_sieve() {
         remote_id: None,
         priority: None,
         refused: None,
+        ..Default::default()
     };
     let categories = vec![("Work".to_string(), "$label2".to_string())];
     // The script is written with CRLF; the blocks below are read as written.
@@ -229,6 +230,7 @@ fn a_written_script_parses_back_to_the_same_rules() {
         remote_id: None,
         priority: None,
         refused: None,
+        ..Default::default()
     };
     let rules = vec![
         Rule {

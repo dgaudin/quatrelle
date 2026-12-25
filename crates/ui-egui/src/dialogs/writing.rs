@@ -17,7 +17,7 @@ pub(crate) use again::menu_item as again_item;
 pub(crate) use cloud::CloudStep;
 pub use cloud::{BigFileForm, CloudForm, RightsForm};
 pub use properties::PropertiesForm;
-pub(crate) use properties::{options_said, properties_button};
+pub(crate) use properties::{options_said, properties_button, sensitivity_name};
 pub use signatures::SignatureForm;
 pub(crate) use signatures::{SignatureEditor, signature_preview};
 pub use templates::TemplatesForm;

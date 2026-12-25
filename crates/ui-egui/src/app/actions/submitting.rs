@@ -11,6 +11,8 @@ impl MailApp {
     /// carry what was typed (an account's password).
     pub(super) fn submit(&mut self, id: &'static str, p: &Value) {
         match self.session.run(id, p) {
+            // A rule that would send by itself: whom to is shown first.
+            Ok(v) if self.ask_about_rules(id, p, &v) => {}
             Ok(v) => {
                 // A ready-made Quick Step set up: it runs on the selection now.
                 let then = matches!(&self.ui.dialog, Some(Dialog::QuickStep(f)) if f.set_up && id == "quickStep.edit")
@@ -35,6 +37,12 @@ impl MailApp {
                     && let Some(account) = v.get("account").and_then(Value::as_str)
                 {
                     self.account_added(account);
+                }
+                // The rule just kept, run on the mail already there.
+                if id == "rules.set"
+                    && let Some(run) = p.get("thenRun")
+                {
+                    self.run("rules.run", run.clone());
                 }
                 if let Some(name) = then {
                     self.run("quickStep.run", json!({"name": name}));

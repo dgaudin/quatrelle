@@ -13,7 +13,7 @@
 //! is never read as « no rules ».
 
 use super::*;
-use quatrelle_model::organize::rulewatch as rw;
+use quatrelle_model::organize::{Rule, rulewatch as rw};
 
 /// The watch's per-account state in memory (the documents are loaded on first use, like the
 /// scam check's).
@@ -124,6 +124,14 @@ impl Session {
     /// listed; `error` means the read failed.
     pub(crate) fn rulewatch_audit(&mut self, account: &str, watch: Vec<rw::Rule>, error: Option<String>) {
         let now = self.clock.now;
+        // And those run here that send this account's mail on, as a server's would: there alone
+        // on an account whose server keeps no rules (JMAP, POP), whose read is no failure then.
+        let mut watch = watch;
+        let sends = |r: &&Rule| r.sends() && !(r.server && r.remote_id.is_some()) && r.account.as_deref().is_none_or(|a| a == account);
+        let error = error.filter(|_| self.server_kind(account).is_some() || !self.rules.iter().any(|r| sends(&r)));
+        if error.is_none() {
+            watch.extend(self.rules.iter().filter(sends).map(rw::from_here));
+        }
         let trusted = self.watch_doc(account).trusted_domains.clone();
         let own: Vec<String> = match self.account(account) {
             Some(a) => rw::own_domains(&a.config.email, &a.config.username, &trusted),

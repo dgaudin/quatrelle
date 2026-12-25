@@ -5053,3 +5053,142 @@ margins	Normal	רגילים
 	a task on a calendar server moves only to another of its account's lists there	משימה בשרת לוחות שנה עוברת רק לרשימה אחרת של אותו חשבון באותו שרת
 	this is its last time: mark it complete, or delete it	זו הפעם האחרונה: סמן אותה כהושלמה, או מחק אותה
 	this account's server goes on to a task's next time itself: skip this one in Outlook	השרת של חשבון זה עובר בעצמו לפעם הבאה של המשימה: דלג על הפעם הזו ב-Outlook
+# Rules: exceptions, what is looked at and done, and the question before mail leaves by itself.
+	+ Add an exception	+ הוספת חריג
+	+ Add another exception	+ הוספת חריג נוסף
+	A copy goes in a folder of the rule's own account	עותק נשמר בתיקייה של החשבון שהכלל שייך לו
+	A header contains	כותרת כלשהי מכילה
+	A header's name has no space or accent	בשם של כותרת אין רווחים או אותיות עבריות
+	After	אחרי
+	Any header, or its name	כל כותרת, או שמה
+	At least, in KB	לפחות, ב-KB
+	At most, in KB	לכל היותר, ב-KB
+	Before	לפני
+	Forward as an attachment to	העברה כקובץ מצורף אל
+	Has the category	שייכת לקטגוריה
+	I'm in Cc	אני בשדה עותק
+	I'm in To	אני בשדה אל
+	I'm in To or Cc	אני בשדה אל או עותק
+	I'm not in To	אינני בשדה אל
+	If it {condition}, unless it {exception}: {action}	אם היא {condition}, אלא אם היא {exception}: {action}
+	Importance is	החשיבות היא
+	Is a meeting request	זימון לפגישה
+	It will go without asking you again, for as long as the rule is on. If you didn't choose these addresses yourself, cancel.	הדואר יישלח בלי לשאול שוב כל עוד הכלל פעיל. אם לא בחרת את הכתובות האלה בעצמך, יש לבטל.
+	Let it send	לאפשר שליחה
+	Let mail leave by itself?	לאפשר לדואר לצאת מעצמו?
+	Made by a later version of Quatrelle: kept as it is, it doesn't run here	נוצר בגרסה חדשה יותר של Quatrelle: נשמר כפי שהוא ולא פועל כאן
+	Mail I send	דואר שאני שולח
+	Mail I send: {rule}	דואר שאני שולח: {rule}
+	Mail that comes in	דואר נכנס
+	Messages that would be deleted for good, at most: {n}	הודעות שיימחקו לצמיתות, לכל היותר: {n}
+	Messages that would leave, at most: {n}	הודעות שיישלחו, לכל היותר: {n}
+	Messages to read first, to know: {n}	הודעות שיש לקרוא תחילה כדי לדעת: {n}
+	No template yet: My templates, in a message being written, makes them.	אין עדיין תבניות: יוצרים אותן ב„התבניות שלי” בזמן כתיבת הודעה.
+	Not an email address: {who}	לא כתובת דוא"ל: {who}
+	Pick a template	יש לבחור תבנית
+	Received between	התקבלה בין
+	Redirect to	הפניה אל
+	Reply with a template	תשובה לפי תבנית
+	Rules ran on the mail there now: {n} messages matched, {waiting} more are being read	הכללים הופעלו על הדואר הקיים: {n} הודעות תואמות, ועוד {waiting} בקריאה
+	Run	הפעלה
+	Run the rules on this mail?	להפעיל את הכללים על הדואר הזה?
+	Runs on	חל על
+	Say whom it goes to	יש לציין למי לשלוח
+	Sensitivity is	הרגישות היא
+	Sent only to me	נשלחה רק אליי
+	Set the importance	קביעת החשיבות
+	Show a notification	הצגת התראה
+	Size is	הגודל הוא
+	Some of your rules were made by a later version of Quatrelle: they're kept, and don't run here	חלק מהכללים שלך נוצרו בגרסה חדשה יותר של Quatrelle: הם נשמרים ולא פועלים כאן
+	Subject or text contains	הנושא או הטקסט מכילים
+	Text contains	הטקסט מכיל
+	The first day is after the second	היום הראשון מאוחר מהשני
+	The first size is over the second	הגודל הראשון גדול מהשני
+	The header's name	שם הכותרת
+	The list's name or address	שם הרשימה או כתובתה
+	The rule "{rule}" couldn't send a message: {error}	הכלל „{rule}” לא הצליח לשלוח הודעה: {error}
+	The rule "{rule}" sent a message	הכלל „{rule}” שלח הודעה
+	The rule “{name}”:	הכלל „{name}”:
+	The rule “{name}”: {error}	הכלל „{name}”: {error}
+	The server can't run this rule so changed: {why}.	השרת לא יכול להריץ את הכלל עם השינוי הזה: {why}.
+	Their senders would be answered.	השולחים שלהן יקבלו תשובה.
+	These rules send mail by themselves, so they came in turned off: {rules}	הכללים האלה שולחים דואר מעצמם, ולכן יובאו כבויים: {rules}
+	They'd go to	הן יישלחו אל
+	This rule runs on this computer: Quatrelle has to be open.	הכלל הזה פועל במחשב הזה: Quatrelle צריך להיות פתוח.
+	Too much mail for the rules to read at once: {n} messages were left as they are	יותר מדי דואר לקריאה בבת אחת עבור הכללים: {n} הודעות נשארו כפי שהיו
+	Type the day as YYYY-MM-DD	יש להקליד את היום בתבנית YYYY-MM-DD
+	Type the size as a whole number of KB	יש להקליד את הגודל כמספר שלם ב-KB
+	Unless it matches any of these	אלא אם מתקיים אחד מאלה
+	Unless it {exception}: {action}	אלא אם היא {exception}: {action}
+	What it deletes for good can't be brought back.	את מה שהכלל מוחק לצמיתות אי אפשר לשחזר.
+	What it says (else the rule's name)	מה ייכתב בה (אחרת, שם הכלל)
+	Words, separated by commas	מילים, מופרדות בפסיקים
+	Your rules have sent {n} messages in an hour: the others stay here, not sent	הכללים שלך שלחו {n} הודעות בשעה: האחרות נשארות כאן ולא נשלחות
+	a header has “{text}”	באחת הכותרות יש „{text}”
+	a rule for the mail you send can't send mail, nor delete it for good	כלל לדואר שנשלח על ידך לא יכול לשלוח דואר או למחוק אותו לצמיתות
+	a rule for the mail you send runs as it's sent	כלל לדואר שנשלח על ידך פועל בזמן השליחה
+	answering with a template	תשובה לפי תבנית
+	answers each sender with the template “{name}”	עונה לכל שולח לפי התבנית „{name}”
+	came after {when}	הגיעה אחרי {when}
+	came before {when}	הגיעה לפני {when}
+	came between {after} and {before}	הגיעה בין {after} ל-{before}
+	changing the importance	שינוי החשיבות
+	checking for attachments	בדיקת קבצים מצורפים
+	copy to {folder}	העתק אל {folder}
+	copying to several folders	העתקה לכמה תיקיות
+	delete for good	מחק לצמיתות
+	doesn't have me in To	אינני בה בשדה אל
+	except if it {part}	אלא אם היא {part}
+	flagging	סימון בדגל
+	forward as an attachment to {who}	העבר כקובץ מצורף אל {who}
+	forward to {who}	העבר אל {who}
+	forwarding (this server can only redirect)	העברה (השרת הזה יכול רק להפנות)
+	has me in Cc	אני בה בשדה עותק
+	has me in To	אני בה בשדה אל
+	has me in To or Cc	אני בה בשדה אל או עותק
+	header {name} has “{text}”	בכותרת {name} יש „{text}”
+	is a meeting request	זימון לפגישה
+	is at least {n} KB	בגודל {n} KB לפחות
+	is at most {n} KB	בגודל {n} KB לכל היותר
+	is from {min} to {max} KB	בגודל {min} עד {max} KB
+	is in the category “{name}”	בקטגוריה „{name}”
+	is marked {sensitivity}	מסומנת {sensitivity}
+	is of high importance	בחשיבות גבוהה
+	is of low importance	בחשיבות נמוכה
+	is of normal importance	בחשיבות רגילה
+	is sent only to me	נשלחה רק אליי
+	it sends to someone the server alone knows the address of	הוא שולח למי שרק השרת יודע את כתובתו
+	it would send mail back to its own account: {error}	הוא יחזיר דואר לחשבון שלו עצמו: {error}
+	looking in every header at once	חיפוש בכל הכותרות יחד
+	looking in one header by its name	חיפוש בכותרת לפי שמה
+	looking in the subject, sender and recipients at once	חיפוש בנושא, בשולח ובנמענים יחד
+	looking in the text of the message	חיפוש בטקסט ההודעה
+	mail matching any one of its conditions	דואר שעונה על אחד התנאים
+	mail you send	דואר שנשלח על ידך
+	moving mail into another account	העברת דואר לחשבון אחר
+	newsletters and automatic mail	ידיעונים ודואר אוטומטי
+	not an email address: {error}	לא כתובת דוא"ל: {error}
+	notify “{text}”	התרע „{text}”
+	only a rule on the server changes the importance	רק כלל בשרת משנה את החשיבות
+	only a rule on the server redirects an Exchange account's mail	רק כלל בשרת מפנה דואר של חשבון Exchange
+	pinning	הצמדה
+	redirect to {who}	הפנה אל {who}
+	reply with the template “{name}”	השב לפי התבנית „{name}”
+	say whom it sends mail to	יש לציין למי הוא שולח דואר
+	sends each message it matches to	שולח כל הודעה תואמת אל
+	set high importance	קבע חשיבות גבוהה
+	set low importance	קבע חשיבות נמוכה
+	set normal importance	קבע חשיבות רגילה
+	show a notification	הצג התראה
+	showing a notification	הצגת התראה
+	subject or text has “{text}”	בנושא או בטקסט יש „{text}”
+	telling a category	זיהוי קטגוריה
+	telling a mailing list by its List-Id	זיהוי רשימת תפוצה לפי List-Id
+	telling a meeting request	זיהוי זימון לפגישה
+	telling that you are the only recipient	זיהוי שרק אליך נשלחה ההודעה
+	telling when a message was received	זיהוי מועד קבלת ההודעה
+	text has “{text}”	בטקסט יש „{text}”
+	the same test twice	אותה בדיקה פעמיים
+	then deletes the message here	ואז מוחק את ההודעה כאן
+	there is no such template: {error}	אין תבנית כזאת: {error}
+	{who}: {text}	{who}: {text}

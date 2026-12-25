@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Organising mail: categories, pinning, snoozing, inbox rules and the Focused/Other split.
 
-use quatrelle_model::organize::{Category, Rule, RuleAction, Snooze, actions_for};
+use quatrelle_model::organize::{Category, KeptRules, Rule, RuleAction, Snooze};
 use quatrelle_model::{Flags, PINNED, is_keyword};
 
 use super::*;
@@ -17,7 +17,8 @@ mod microsoft365;
 mod outlook_rules;
 pub mod quick_steps;
 mod rules;
-pub(crate) use rules::{Unsent, refused_for_good};
+pub use rules::{RuleAlert, RuleSends, RunAsk};
+pub(crate) use rules::{RulesWork, Unsent, refused_for_good};
 pub mod search_folders;
 
 /// The folder snoozed mail waits in.
@@ -153,8 +154,14 @@ impl Session {
     /// written over with what's shown in its place (nothing): a notice says so.
     pub(super) fn load_rules_and_snoozes(&mut self) {
         let Some(store) = self.store.clone() else { return };
-        match store.load_doc(RULES_DOC) {
-            Ok(r) => self.rules = r,
+        match store.load_doc::<KeptRules>(RULES_DOC) {
+            Ok(KeptRules(rules)) => {
+                let aside = rules.iter().filter(|r| r.aside.is_some()).count();
+                self.rules = rules;
+                if aside > 0 {
+                    self.notice("Some of your rules were made by a later version of Quatrelle: they're kept, and don't run here", true);
+                }
+            }
             Err(e) => {
                 log::warn!("the rules couldn't be read: {e}");
                 self.docs_unread.insert(RULES_DOC);
@@ -282,6 +289,8 @@ impl Session {
         self.talk_expire();
         self.scam_tick();
         self.watch_tick();
+        // Mail whose rules wait for its text.
+        self.rules_step();
         // A Nextcloud check that failed for want of the server, asked again when due.
         self.nextcloud_checks_due();
         // Mail on its way to another account that nobody answers for.
@@ -338,6 +347,7 @@ impl Session {
         let elsewhere = |s: &Self, path: &str| s.accounts.iter().any(|a| a.config.id != account && a.folders.iter().any(|f| f.path == path));
         let moved = |s: &Self, action: &RuleAction, all: bool| match action {
             RuleAction::MoveTo(f) if !(all && elsewhere(s, f)) => quatrelle_model::rebase_path(f, from, to, delimiter).map(RuleAction::MoveTo),
+            RuleAction::CopyTo(f) if !(all && elsewhere(s, f)) => quatrelle_model::rebase_path(f, from, to, delimiter).map(RuleAction::CopyTo),
             _ => None,
         };
         // A move into another account's folder names that account: whoever's mail the rule is
@@ -364,7 +374,7 @@ impl Session {
         if changed {
             self.rules = rules;
             if let Some(store) = &self.store
-                && let Err(e) = store.save_doc(RULES_DOC, &self.rules)
+                && let Err(e) = store.save_doc(RULES_DOC, &KeptRules(self.rules.clone()))
             {
                 log::warn!("the rules couldn't be saved: {e}");
             }
@@ -501,125 +511,6 @@ impl Session {
             }
         }
         gone
-    }
-
-    /// Run the rules on messages: their actions become ordinary changes. Returns the keys the
-    /// rules marked read or sent to Deleted Items or Junk (no need to announce those).
-    pub(super) fn run_rules<M: std::borrow::Borrow<Summary>>(&mut self, msgs: &[M]) -> Vec<MessageKey> {
-        let mut quiet = Vec::new();
-        if self.rules.is_empty() {
-            return quiet;
-        }
-        let rules = self.rules.clone();
-        // Mail for another account's folder: sent there once the rest is done.
-        let mut across: Vec<(String, String, Arc<Summary>)> = Vec::new();
-        for m in msgs.iter().map(M::borrow) {
-            let actions = actions_for(&rules, m);
-            if actions.is_empty() {
-                continue;
-            }
-            let a = m.key.account.clone();
-            let keys = vec![m.key.clone()];
-            // Where it goes: a folder of its own account, or of another, as Outlook's rules can.
-            let mut dest: Option<(String, String)> = None;
-            let own = |path: Option<String>| path.map(|p| (a.clone(), p));
-            for act in actions {
-                let bounded = act.within_bounds();
-                match act {
-                    RuleAction::MarkRead => {
-                        self.apply_op(&a, Op::SetFlag { keys: keys.clone(), flag: Flag::Seen, on: true, all: false });
-                        quiet.push(m.key.clone());
-                    }
-                    RuleAction::Flag => self.apply_op(&a, Op::SetFlag { keys: keys.clone(), flag: Flag::Flagged, on: true, all: false }),
-                    RuleAction::Pin => self.apply_op(&a, Op::SetKeyword { keys: keys.clone(), keyword: PINNED.into(), on: true, name: None }),
-                    RuleAction::Categorize(c) => {
-                        if let Some(c) = self.category(&c).cloned() {
-                            self.apply_op(&a, Op::SetKeyword { keys: keys.clone(), keyword: c.keyword, on: true, name: Some(c.name) });
-                        }
-                    }
-                    RuleAction::MoveTo(f) => dest = own(self.folder(&a, &f).map(|f| f.path.clone())).or(dest),
-                    RuleAction::MoveToRole(r) => dest = own(self.account(&a).and_then(|x| x.folder(r)).map(|f| f.path.clone())).or(dest),
-                    RuleAction::Delete => dest = own(self.account(&a).and_then(|x| x.folder(FolderRole::Trash)).map(|f| f.path.clone())).or(dest),
-                    // A folder a damaged file names out of bounds, or one not here, moves nothing.
-                    RuleAction::MoveToAccount { account, folder } => {
-                        if bounded && self.folder(&account, &folder).is_some_and(|f| f.selectable) {
-                            dest = Some((account, folder));
-                        }
-                    }
-                }
-            }
-            // Moves last, so flags and categories are set on the message before it leaves. Mail
-            // filed in a folder is still new mail (announced, as Outlook does); mail a rule sends
-            // to Deleted Items or Junk isn't.
-            let Some((to_account, to)) = dest.filter(|(acc, to)| *acc != a || *to != m.key.folder) else { continue };
-            if self.read_only_folder(&to_account, &to) || self.read_only_folder(&a, &m.key.folder) {
-                continue;
-            }
-            if to_account != a {
-                across.push((to_account, to, Arc::new(m.clone())));
-                continue;
-            }
-            let role = self.folder(&a, &to).map(|f| f.role);
-            if matches!(role, Some(FolderRole::Trash | FolderRole::Junk)) {
-                quiet.push(m.key.clone());
-            }
-            self.apply_op(&a, Op::Move { keys, to });
-        }
-        if !across.is_empty() {
-            self.rules_move_across(across, &mut quiet);
-        }
-        quiet
-    }
-
-    /// Run the rules (or one) now, on the list on screen, on the mail already in the Inbox of
-    /// the accounts they apply to, or on one folder's, as Outlook's "run this rule now".
-    pub fn run_rules_now(&mut self, only: Option<usize>, scope: RulesScope) -> CmdResult {
-        let saved = self.rules.clone();
-        if let Some(i) = only {
-            let r = saved.get(i).cloned().ok_or_else(|| CmdError::Params(format!("no rule {i}")))?;
-            self.rules = vec![Rule { enabled: true, ..r }];
-        }
-        let only_account = only.and_then(|i| saved.get(i)).and_then(|r| r.account.clone());
-        let folders: Vec<(String, String)> = match &scope {
-            RulesScope::List => Vec::new(),
-            RulesScope::Inbox => self
-                .accounts
-                .iter()
-                .filter(|a| only_account.as_ref().is_none_or(|o| *o == a.config.id))
-                .filter_map(|a| a.folder(FolderRole::Inbox).map(|f| (a.config.id.clone(), f.path.clone())))
-                .collect(),
-            // A rule made from a message in another folder runs on that folder's mail: the
-            // rule's account's, else the one on screen.
-            RulesScope::Folder { account, folder } => {
-                let account = account
-                    .clone()
-                    .or_else(|| only_account.clone())
-                    .or_else(|| self.current_account().map(|a| a.config.id.clone()))
-                    .ok_or_else(|| CmdError::Params("`account` is required".into()))?;
-                if self.folder(&account, folder).is_none() {
-                    self.rules = saved;
-                    return Err(CmdError::Params(format!("no folder `{folder}` in that account")));
-                }
-                vec![(account, folder.clone())]
-            }
-        };
-        let msgs: Vec<Arc<Summary>> = if matches!(scope, RulesScope::List) {
-            self.list.clone()
-        } else {
-            folders
-                .iter()
-                .flat_map(|(a, f)| self.folder_state(a, f).messages.iter().filter(|m| !m.flags.deleted).cloned().collect::<Vec<_>>())
-                .collect()
-        };
-        let n = msgs.iter().filter(|m| !actions_for(&self.rules, m).is_empty()).count();
-        self.run_rules(&msgs);
-        self.rules = saved;
-        if n == 1 {
-            self.notice("Rules ran on the mail there now: 1 message matched", false);
-        } else {
-            self.notice_with("Rules ran on the mail there now: {n} messages matched", &[("n", &n.to_string())], false);
-        }
-        Ok(serde_json::json!({ "matched": n }))
     }
 
     // ----- Focused / Other -----

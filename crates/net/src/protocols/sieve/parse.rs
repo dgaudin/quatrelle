@@ -113,6 +113,7 @@ fn foreign_rule(
         remote_id: Some(id.clone()),
         priority: None,
         refused: None,
+        ..Default::default()
     });
     ForeignRule { account: account.to_string(), id, name, enabled: active, runnable, rule, summary }
 }
@@ -337,6 +338,31 @@ fn parse_block(p: &mut P, categories: &[(String, String)]) -> (Vec<RuleAction>, 
             "discard" => {
                 actions.push(RuleAction::Delete);
                 then.push(RulePart::Delete);
+            }
+            // `redirect` sends the message on; without `:copy` it isn't kept, which no rule of
+            // Quatrelle's does. Whom it goes to is said, for the watch above all.
+            "redirect" => {
+                let copy = matches!(p.peek(), Some(Word::Atom(c)) if c.eq_ignore_ascii_case(":copy"));
+                let mut tagged = false;
+                while matches!(p.peek(), Some(Word::Atom(c)) if c.starts_with(':')) {
+                    p.next();
+                    tagged = true;
+                }
+                match p.next() {
+                    Some(Word::Str(to)) => {
+                        let does = RuleAction::Redirect(vec![clean(&to)]);
+                        then.push(RulePart::Does(does.clone()));
+                        if copy && clean(&to) == to {
+                            actions.push(does);
+                        } else {
+                            ok = false;
+                        }
+                    }
+                    _ => {
+                        ok = false;
+                        then.push(RulePart::Word(if tagged { "redirect …" } else { "redirect" }.into()));
+                    }
+                }
             }
             "stop" => stop = true,
             // Keeping the message is what happens anyway.

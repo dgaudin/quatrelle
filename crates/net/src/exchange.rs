@@ -10,6 +10,7 @@ pub mod ews_sharing;
 pub(crate) mod file_names;
 pub mod graph;
 pub mod graph_pim;
+pub(crate) mod inbox_rules;
 pub mod kerberos;
 pub mod mapi;
 pub mod missed;

@@ -5055,3 +5055,142 @@ margins	Normal	보통
 	a task on a calendar server moves only to another of its account's lists there	일정 서버의 작업은 그 서버에 있는 같은 계정의 다른 목록으로만 이동할 수 있습니다
 	this is its last time: mark it complete, or delete it	이번이 마지막입니다. 완료로 표시하거나 삭제하세요
 	this account's server goes on to a task's next time itself: skip this one in Outlook	이 계정의 서버는 작업의 다음 회차로 스스로 넘어갑니다. 이번은 Outlook에서 건너뛰세요
+# Rules: exceptions, what is looked at and done, and the question before mail leaves by itself.
+	+ Add an exception	+ 예외 추가
+	+ Add another exception	+ 다른 예외 추가
+	A copy goes in a folder of the rule's own account	복사본은 규칙의 계정에 있는 폴더로만 갈 수 있습니다
+	A header contains	헤더에 포함
+	A header's name has no space or accent	헤더 이름에는 공백이나 한글을 쓸 수 없습니다
+	After	이후
+	Any header, or its name	모든 헤더 또는 헤더 이름
+	At least, in KB	최소(KB)
+	At most, in KB	최대(KB)
+	Before	이전
+	Forward as an attachment to	첨부 파일로 전달할 사람
+	Has the category	범주가 있음
+	I'm in Cc	내가 참조에 있음
+	I'm in To	내가 받는 사람에 있음
+	I'm in To or Cc	내가 받는 사람 또는 참조에 있음
+	I'm not in To	내가 받는 사람에 없음
+	If it {condition}, unless it {exception}: {action}	{condition} 경우({exception} 경우 제외): {action}
+	Importance is	중요도
+	Is a meeting request	모임 요청임
+	It will go without asking you again, for as long as the rule is on. If you didn't choose these addresses yourself, cancel.	규칙이 켜져 있는 동안 다시 묻지 않고 전송됩니다. 이 주소를 직접 선택하지 않았다면 취소하세요.
+	Let it send	보내기 허용
+	Let mail leave by itself?	메일이 자동으로 나가게 할까요?
+	Made by a later version of Quatrelle: kept as it is, it doesn't run here	더 새로운 버전의 Quatrelle에서 만든 규칙: 그대로 보관되며 여기서는 실행되지 않습니다
+	Mail I send	내가 보내는 메일
+	Mail I send: {rule}	내가 보내는 메일: {rule}
+	Mail that comes in	들어오는 메일
+	Messages that would be deleted for good, at most: {n}	영구 삭제될 메시지(최대): {n}
+	Messages that would leave, at most: {n}	나갈 메시지(최대): {n}
+	Messages to read first, to know: {n}	확인하려면 먼저 읽어야 할 메시지: {n}
+	No template yet: My templates, in a message being written, makes them.	아직 템플릿이 없습니다. 메시지를 작성할 때 내 템플릿에서 만들 수 있습니다.
+	Not an email address: {who}	메일 주소가 아님: {who}
+	Pick a template	템플릿을 선택하세요
+	Received between	받은 날짜 범위
+	Redirect to	리디렉션할 사람
+	Reply with a template	템플릿으로 회신
+	Rules ran on the mail there now: {n} messages matched, {waiting} more are being read	현재 있는 메일에 규칙을 실행했습니다: {n}개 일치, {waiting}개 더 읽는 중
+	Run	실행
+	Run the rules on this mail?	이 메일에 규칙을 실행할까요?
+	Runs on	적용 대상
+	Say whom it goes to	누구에게 보낼지 입력하세요
+	Sensitivity is	민감도
+	Sent only to me	나에게만 보냄
+	Set the importance	중요도 설정
+	Show a notification	알림 표시
+	Size is	크기
+	Some of your rules were made by a later version of Quatrelle: they're kept, and don't run here	일부 규칙은 더 새로운 버전의 Quatrelle에서 만들어졌습니다. 보관되지만 여기서는 실행되지 않습니다
+	Subject or text contains	제목 또는 본문에 포함
+	Text contains	본문에 포함
+	The first day is after the second	첫 번째 날짜가 두 번째 날짜보다 늦습니다
+	The first size is over the second	첫 번째 크기가 두 번째 크기보다 큽니다
+	The header's name	헤더 이름
+	The list's name or address	목록의 이름 또는 주소
+	The rule "{rule}" couldn't send a message: {error}	"{rule}" 규칙이 메시지를 보내지 못했습니다: {error}
+	The rule "{rule}" sent a message	"{rule}" 규칙이 메시지를 보냈습니다
+	The rule “{name}”:	“{name}” 규칙:
+	The rule “{name}”: {error}	“{name}” 규칙: {error}
+	The server can't run this rule so changed: {why}.	서버에서 이렇게 바꾼 규칙을 실행할 수 없습니다: {why}.
+	Their senders would be answered.	보낸 사람에게 회신이 전송됩니다.
+	These rules send mail by themselves, so they came in turned off: {rules}	이 규칙들은 메일을 자동으로 보내므로 꺼진 상태로 가져왔습니다: {rules}
+	They'd go to	받을 주소
+	This rule runs on this computer: Quatrelle has to be open.	이 규칙은 이 컴퓨터에서 실행됩니다. Quatrelle이 열려 있어야 합니다.
+	Too much mail for the rules to read at once: {n} messages were left as they are	규칙에서 한 번에 읽기에는 메일이 너무 많습니다: {n}개는 그대로 두었습니다
+	Type the day as YYYY-MM-DD	날짜를 YYYY-MM-DD 형식으로 입력하세요
+	Type the size as a whole number of KB	크기를 KB 단위의 정수로 입력하세요
+	Unless it matches any of these	다음 중 하나에 해당하면 제외
+	Unless it {exception}: {action}	{exception} 경우 제외: {action}
+	What it deletes for good can't be brought back.	영구 삭제한 항목은 되돌릴 수 없습니다.
+	What it says (else the rule's name)	알림 문구(비우면 규칙 이름)
+	Words, separated by commas	단어(쉼표로 구분)
+	Your rules have sent {n} messages in an hour: the others stay here, not sent	규칙이 한 시간에 메시지 {n}개를 보냈습니다. 나머지는 보내지 않고 여기에 남습니다
+	a header has “{text}”	헤더에 "{text}"이(가) 있는
+	a rule for the mail you send can't send mail, nor delete it for good	보내는 메일에 대한 규칙은 메일을 보내거나 영구 삭제할 수 없습니다
+	a rule for the mail you send runs as it's sent	보내는 메일에 대한 규칙은 보낼 때 실행됩니다
+	answering with a template	템플릿으로 회신
+	answers each sender with the template “{name}”	보낸 사람마다 템플릿 “{name}”(으)로 회신합니다
+	came after {when}	{when} 이후에 도착한
+	came before {when}	{when} 이전에 도착한
+	came between {after} and {before}	{after}에서 {before} 사이에 도착한
+	changing the importance	중요도 변경
+	checking for attachments	첨부 파일 확인
+	copy to {folder}	{folder}(으)로 복사
+	copying to several folders	여러 폴더로 복사
+	delete for good	영구 삭제
+	doesn't have me in To	내가 받는 사람에 없는
+	except if it {part}	{part} 경우 제외
+	flagging	플래그 지정
+	forward as an attachment to {who}	첨부 파일로 전달: {who}
+	forward to {who}	전달: {who}
+	forwarding (this server can only redirect)	전달(이 서버는 리디렉션만 가능)
+	has me in Cc	내가 참조에 있는
+	has me in To	내가 받는 사람에 있는
+	has me in To or Cc	내가 받는 사람 또는 참조에 있는
+	header {name} has “{text}”	헤더 {name}에 "{text}"이(가) 있는
+	is a meeting request	모임 요청인
+	is at least {n} KB	{n}KB 이상인
+	is at most {n} KB	{n}KB 이하인
+	is from {min} to {max} KB	{min}~{max}KB인
+	is in the category “{name}”	“{name}” 범주에 있는
+	is marked {sensitivity}	민감도가 {sensitivity}인
+	is of high importance	중요도가 높은
+	is of low importance	중요도가 낮은
+	is of normal importance	중요도가 보통인
+	is sent only to me	나에게만 보낸
+	it sends to someone the server alone knows the address of	서버만 주소를 아는 사람에게 보냅니다
+	it would send mail back to its own account: {error}	메일을 자기 계정으로 되돌려 보내게 됩니다: {error}
+	looking in every header at once	모든 헤더를 한꺼번에 검색
+	looking in one header by its name	이름으로 지정한 헤더 검색
+	looking in the subject, sender and recipients at once	제목, 보낸 사람, 받는 사람을 한꺼번에 검색
+	looking in the text of the message	메시지 본문 검색
+	mail matching any one of its conditions	조건 중 하나라도 일치하는 메일
+	mail you send	보내는 메일
+	moving mail into another account	다른 계정으로 메일 이동
+	newsletters and automatic mail	뉴스레터와 자동 메일
+	not an email address: {error}	메일 주소가 아님: {error}
+	notify “{text}”	“{text}” 알림
+	only a rule on the server changes the importance	서버의 규칙만 중요도를 변경할 수 있습니다
+	only a rule on the server redirects an Exchange account's mail	서버의 규칙만 Exchange 계정의 메일을 리디렉션할 수 있습니다
+	pinning	고정
+	redirect to {who}	리디렉션: {who}
+	reply with the template “{name}”	템플릿 “{name}”(으)로 회신
+	say whom it sends mail to	메일을 누구에게 보낼지 입력하세요
+	sends each message it matches to	일치하는 각 메시지를 보낼 주소
+	set high importance	중요도를 높음으로 설정
+	set low importance	중요도를 낮음으로 설정
+	set normal importance	중요도를 보통으로 설정
+	show a notification	알림 표시
+	showing a notification	알림 표시
+	subject or text has “{text}”	제목 또는 본문에 "{text}"이(가) 있는
+	telling a category	범주 확인
+	telling a mailing list by its List-Id	List-Id로 메일링 리스트 확인
+	telling a meeting request	모임 요청 확인
+	telling that you are the only recipient	내가 유일한 받는 사람인지 확인
+	telling when a message was received	메시지를 받은 시각 확인
+	text has “{text}”	본문에 "{text}"이(가) 있는
+	the same test twice	같은 조건이 두 번 있음
+	then deletes the message here	그런 다음 여기에 있는 메시지를 삭제합니다
+	there is no such template: {error}	없는 템플릿입니다: {error}
+	{who}: {text}	{who}: {text}

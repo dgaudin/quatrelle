@@ -275,3 +275,39 @@ pub(super) fn engine_labels() -> Vec<String> {
     }
     out
 }
+
+/// Why a server can't run a rule, and why one is refused: said by the engine, shown through a
+/// variable.
+pub(super) const RULES: &[&str] = &[
+    "looking in the subject, sender and recipients at once",
+    "newsletters and automatic mail",
+    "telling a mailing list by its List-Id",
+    "checking for attachments",
+    "looking in the text of the message",
+    "looking in one header by its name",
+    "looking in every header at once",
+    "telling a category",
+    "telling that you are the only recipient",
+    "telling a meeting request",
+    "telling when a message was received",
+    "moving mail into another account",
+    "flagging",
+    "pinning",
+    "forwarding (this server can only redirect)",
+    "answering with a template",
+    "changing the importance",
+    "showing a notification",
+    "mail matching any one of its conditions",
+    "mail you send",
+    "the same test twice",
+    "copying to several folders",
+    "not an email address: {error}",
+    "it would send mail back to its own account: {error}",
+    "there is no such template: {error}",
+    "say whom it sends mail to",
+    "only a rule on the server changes the importance",
+    "only a rule on the server redirects an Exchange account's mail",
+    "it sends to someone the server alone knows the address of",
+    "a rule for the mail you send can't send mail, nor delete it for good",
+    "a rule for the mail you send runs as it's sent",
+];

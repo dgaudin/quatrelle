@@ -21,6 +21,7 @@ mod new_folder;
 mod row_buttons;
 mod rules_across;
 mod rules_undo;
+mod rules_whole;
 mod server_rules;
 mod step_folders;
 
@@ -90,7 +91,7 @@ fn organising_renders_and_rules_save() {
     a.ui.dialog = Some(Dialog::rule_from("zoe@studio.example", None, false, None));
     frame(&ctx, &mut a, vec![]);
     if let Some(Dialog::EditRule(f)) = a.ui.dialog.as_mut() {
-        f.actions = vec![crate::dialogs::RuleAct { action: crate::dialogs::RuleDo::Categorize, target: "Work".into(), account: None }];
+        f.actions = vec![crate::dialogs::RuleAct { action: crate::dialogs::RuleDo::Categorize, target: "Work".into(), ..Default::default() }];
     }
     a.act(crate::Action::Submit(
         "rules.set",
@@ -187,10 +188,13 @@ fn a_rule_made_from_a_folder_runs_there() {
     let Some(Dialog::EditRule(mut f)) = a.ui.dialog.clone() else { panic!("the rule editor is open") };
     assert_eq!(f.run_in.as_deref(), Some("Archive"));
     assert_eq!(f.run_now_folder(&a.session).as_deref(), Some("Archive"), "named as the folder pane names it");
-    f.actions = vec![crate::dialogs::RuleAct { action: crate::dialogs::RuleDo::Flag, target: String::new(), account: None }];
+    f.actions = vec![crate::dialogs::RuleAct { action: crate::dialogs::RuleDo::Flag, ..Default::default() }];
     let acts = f.save_actions(&a.session).unwrap();
-    assert!(matches!(&acts[0], crate::Action::Submit("rules.set", _)));
-    assert!(matches!(&acts[1], crate::Action::Run("rules.run", p) if p["index"] == 0 && p["account"] == "sample" && p["folder"] == "Archive"));
+    let run = |acts: &[crate::Action]| match acts {
+        [crate::Action::Submit("rules.set", p)] => p["thenRun"].clone(),
+        other => panic!("one command, the run with it, not {}", other.len()),
+    };
+    assert_eq!(run(&acts), json!({"index": 0, "account": "sample", "folder": "Archive"}));
     for act in acts {
         a.act(act);
     }
@@ -201,8 +205,8 @@ fn a_rule_made_from_a_folder_runs_there() {
     assert_eq!(inbox.run_now_folder(&a.session), None);
     // A folder that's gone: the Inbox. No account: no folder to run in.
     let mut gone = rule_form(Dialog::rule_from("zoe@studio.example", Some("sample"), false, Some("Gone")));
-    gone.actions = vec![crate::dialogs::RuleAct { action: crate::dialogs::RuleDo::Flag, target: String::new(), account: None }];
-    assert!(matches!(&gone.save_actions(&a.session).unwrap()[1], crate::Action::Run("rules.run", p) if p["inbox"] == true));
+    gone.actions = vec![crate::dialogs::RuleAct { action: crate::dialogs::RuleDo::Flag, ..Default::default() }];
+    assert_eq!(run(&gone.save_actions(&a.session).unwrap())["inbox"], true);
     assert_eq!(rule_form(Dialog::rule_from("zoe@studio.example", None, false, Some("Archive"))).run_in, None);
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -509,12 +513,12 @@ fn rule_with(conditions: Vec<RuleCond>) -> Dialog {
     let Dialog::EditRule(mut f) = Dialog::rule_from("", Some("sample"), false, None) else { panic!("the rule editor") };
     f.name = "People".into();
     f.conditions = conditions;
-    f.actions = vec![crate::dialogs::RuleAct { action: crate::dialogs::RuleDo::Flag, target: String::new(), account: None }];
+    f.actions = vec![crate::dialogs::RuleAct { action: crate::dialogs::RuleDo::Flag, ..Default::default() }];
     Dialog::EditRule(f)
 }
 
 fn cond(test: RuleTest, text: &str) -> RuleCond {
-    RuleCond { test, text: text.into() }
+    RuleCond { test, text: text.into(), ..Default::default() }
 }
 
 /// A rule's From conditions take addresses alone — `Doe, John <j@x.fr>` is `j@x.fr` — and any other
@@ -567,6 +571,7 @@ fn saved(conditions: Vec<Condition>) -> Rule {
         remote_id: None,
         priority: None,
         refused: None,
+        ..Default::default()
     }
 }
 

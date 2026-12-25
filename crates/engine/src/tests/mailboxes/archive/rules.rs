@@ -253,6 +253,7 @@ fn a_server_rule_into_another_account_is_refused_before_the_server() {
         remote_id: Some("R3".into()),
         priority: Some(7),
         refused: None,
+        ..Default::default()
     };
     let summary = quatrelle_model::organize::RuleSummary::default();
     s.foreign_rules.push(ForeignRule {

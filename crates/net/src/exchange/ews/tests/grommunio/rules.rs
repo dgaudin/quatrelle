@@ -22,6 +22,7 @@ fn rule(name: &str, subject: &str) -> Rule {
         remote_id: None,
         priority: None,
         refused: None,
+        ..Default::default()
     }
 }
 

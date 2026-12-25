@@ -290,37 +290,59 @@ fn default_interval() -> u64 {
 /// (`runnable`), its conditions and actions are mapped; anything else becomes `Other` — so a
 /// source whose parser is lossy reports a partial watch rather than missing a rule.
 pub fn from_foreign(f: &crate::organize::ForeignRule) -> Rule {
-    use crate::organize::{Condition as C, RuleAction as A};
+    use crate::organize::RuleAction as A;
     let (conditions, actions) = match &f.rule {
-        Some(r) => {
-            let conditions = r
-                .conditions
-                .iter()
-                .map(|c| match c {
-                    C::From(t) => Condition::FromContains(vec![t.clone()]),
-                    C::FromAny(t) => Condition::FromContains(t.clone()),
-                    C::Subject(t) => Condition::SubjectContains(vec![t.clone()]),
-                    C::SubjectAny(t) => Condition::SubjectContains(t.clone()),
-                    C::AnyText(t) => Condition::BodyContains(vec![t.clone()]),
-                    other => Condition::Other(format!("{other:?}")),
-                })
-                .collect();
-            let actions = r
-                .actions
-                .iter()
-                .map(|a| match a {
-                    A::MoveTo(path) => Action::MoveTo(path.clone()),
-                    A::MoveToRole(role) => Action::MoveTo(role.code().to_string()),
-                    A::MarkRead => Action::MarkRead,
-                    A::Delete => Action::Delete,
-                    other => Action::Other(format!("{other:?}")),
-                })
-                .collect();
-            (conditions, actions)
+        Some(r) => parts(r),
+        // Whom it sends mail to is known all the same, when it's said.
+        None => {
+            let sends = f.summary.then.iter().filter_map(|p| match p {
+                crate::organize::RulePart::Does(A::Forward(to) | A::ForwardAsAttachment(to)) => Some(Action::Forward(to.clone())),
+                crate::organize::RulePart::Does(A::Redirect(to)) => Some(Action::Redirect(to.clone())),
+                _ => None,
+            });
+            (Vec::new(), sends.chain([Action::Other("the server wouldn't say what it does".into())]).collect())
         }
-        None => (Vec::new(), vec![Action::Other("the server wouldn't say what it does".into())]),
     };
     Rule { id: f.id.clone(), name: f.name.clone(), enabled: f.enabled, unsupported: !f.runnable && f.rule.is_none(), conditions, actions }
+}
+
+/// The conditions and the actions of a rule in Quatrelle's terms, as the watch looks at them.
+fn parts(r: &crate::organize::Rule) -> (Vec<Condition>, Vec<Action>) {
+    use crate::organize::{Condition as C, RuleAction as A};
+    let conditions = r.conditions.iter().map(|c| match c {
+        C::From(t) => Condition::FromContains(vec![t.clone()]),
+        C::FromAny(t) => Condition::FromContains(t.clone()),
+        C::Subject(t) => Condition::SubjectContains(vec![t.clone()]),
+        C::SubjectAny(t) => Condition::SubjectContains(t.clone()),
+        C::AnyText(t) => Condition::BodyContains(vec![t.clone()]),
+        C::Body(t) | C::SubjectOrBody(t) => Condition::BodyContains(t.clone()),
+        other => Condition::Other(format!("{other:?}")),
+    });
+    // An exception narrows a rule: said, so that a change to it is one the watch sees.
+    let exceptions = r.exceptions.iter().map(|c| Condition::Other(format!("except {c:?}")));
+    let actions = r.actions.iter().map(|a| match a {
+        A::MoveTo(path) => Action::MoveTo(path.clone()),
+        A::MoveToRole(role) => Action::MoveTo(role.code().to_string()),
+        A::MarkRead => Action::MarkRead,
+        A::Delete => Action::Delete,
+        A::DeleteForGood => Action::PermanentDelete,
+        A::Forward(to) | A::ForwardAsAttachment(to) => Action::Forward(to.clone()),
+        A::Redirect(to) => Action::Redirect(to.clone()),
+        other => Action::Other(format!("{other:?}")),
+    });
+    (conditions.chain(exceptions).collect(), actions.collect())
+}
+
+/// What the id of a rule run on this computer starts with, in the watch's list.
+pub const HERE: &str = "here:";
+
+/// A rule this computer runs, for the watch: one that forwards mail from here is as telling as
+/// one the server runs. Known by its name (it has no other id), and what the watch has no word
+/// for is known all the same: it doesn't make the watch partial.
+pub fn from_here(r: &crate::organize::Rule) -> Rule {
+    let (conditions, mut actions) = parts(r);
+    actions.retain(|a| !matches!(a, Action::Other(_)));
+    Rule { id: format!("{HERE}{}", r.name), name: r.name.clone(), enabled: r.enabled, unsupported: false, conditions, actions }
 }
 
 const SENSITIVE_KEYWORDS: &[&str] =

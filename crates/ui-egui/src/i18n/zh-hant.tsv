@@ -5067,3 +5067,142 @@ margins	Normal	標準
 	a task on a calendar server moves only to another of its account's lists there	行事曆伺服器上的工作只能移至同一帳戶在該伺服器上的其他清單
 	this is its last time: mark it complete, or delete it	這是最後一次：請將其標示為完成，或將其刪除
 	this account's server goes on to a task's next time itself: skip this one in Outlook	此帳戶的伺服器會自行進入工作的下一次：請在 Outlook 中略過這一次
+# Rules: exceptions, what is looked at and done, and the question before mail leaves by itself.
+	+ Add an exception	+ 新增例外
+	+ Add another exception	+ 再新增一個例外
+	A copy goes in a folder of the rule's own account	複本只能放入規則所屬帳戶的資料夾
+	A header contains	某個郵件標頭包含
+	A header's name has no space or accent	標頭名稱不能含空格或非英文字元
+	After	晚於
+	Any header, or its name	任何標頭，或其名稱
+	At least, in KB	至少（KB）
+	At most, in KB	至多（KB）
+	Before	早於
+	Forward as an attachment to	以附件轉寄給
+	Has the category	屬於類別
+	I'm in Cc	我在副本中
+	I'm in To	我在收件者中
+	I'm in To or Cc	我在收件者或副本中
+	I'm not in To	我不在收件者中
+	If it {condition}, unless it {exception}: {action}	如果{condition}，除非{exception}: {action}
+	Importance is	重要性為
+	Is a meeting request	是會議邀請
+	It will go without asking you again, for as long as the rule is on. If you didn't choose these addresses yourself, cancel.	只要規則開啟，郵件就會直接寄出，不再詢問。如果這些地址不是您自己選擇的，請取消。
+	Let it send	允許傳送
+	Let mail leave by itself?	允許郵件自動寄出？
+	Made by a later version of Quatrelle: kept as it is, it doesn't run here	由較新版本的 Quatrelle 建立：原樣保留，在此不執行
+	Mail I send	我寄出的郵件
+	Mail I send: {rule}	我寄出的郵件：{rule}
+	Mail that comes in	收到的郵件
+	Messages that would be deleted for good, at most: {n}	將永久刪除的郵件，至多：{n}
+	Messages that would leave, at most: {n}	將寄出的郵件，至多：{n}
+	Messages to read first, to know: {n}	需先讀取才能判斷的郵件：{n}
+	No template yet: My templates, in a message being written, makes them.	尚無範本：撰寫郵件時可在「我的範本」中建立。
+	Not an email address: {who}	不是電子郵件地址：{who}
+	Pick a template	請選擇範本
+	Received between	收到時間介於
+	Redirect to	重新導向給
+	Reply with a template	以範本回覆
+	Rules ran on the mail there now: {n} messages matched, {waiting} more are being read	規則已套用至現有郵件：{n} 封符合，另有 {waiting} 封正在讀取
+	Run	執行
+	Run the rules on this mail?	對這些郵件執行規則？
+	Runs on	適用於
+	Say whom it goes to	請填寫寄送對象
+	Sensitivity is	敏感度為
+	Sent only to me	只寄給我
+	Set the importance	設定重要性
+	Show a notification	顯示通知
+	Size is	大小為
+	Some of your rules were made by a later version of Quatrelle: they're kept, and don't run here	您的部分規則由較新版本的 Quatrelle 建立：它們會保留，但在此不執行
+	Subject or text contains	主旨或內文包含
+	Text contains	內文包含
+	The first day is after the second	第一個日期晚於第二個日期
+	The first size is over the second	第一個大小大於第二個大小
+	The header's name	標頭的名稱
+	The list's name or address	郵寄清單的名稱或地址
+	The rule "{rule}" couldn't send a message: {error}	規則「{rule}」無法傳送郵件：{error}
+	The rule "{rule}" sent a message	規則「{rule}」寄出了一封郵件
+	The rule “{name}”:	規則「{name}」：
+	The rule “{name}”: {error}	規則「{name}」：{error}
+	The server can't run this rule so changed: {why}.	伺服器無法執行這樣變更後的規則：{why}。
+	Their senders would be answered.	寄件者將收到回覆。
+	These rules send mail by themselves, so they came in turned off: {rules}	這些規則會自動寄出郵件，因此匯入後為關閉狀態：{rules}
+	They'd go to	它們將寄往
+	This rule runs on this computer: Quatrelle has to be open.	此規則在這台電腦上執行：Quatrelle 必須保持開啟。
+	Too much mail for the rules to read at once: {n} messages were left as they are	郵件太多，規則無法一次讀完：{n} 封郵件保持原樣
+	Type the day as YYYY-MM-DD	請以 YYYY-MM-DD 格式輸入日期
+	Type the size as a whole number of KB	請輸入以 KB 為單位的整數大小
+	Unless it matches any of these	除非符合下列任一項
+	Unless it {exception}: {action}	除非{exception}: {action}
+	What it deletes for good can't be brought back.	它永久刪除的內容無法復原。
+	What it says (else the rule's name)	通知內容（留空則為規則名稱）
+	Words, separated by commas	字詞，以逗號分隔
+	Your rules have sent {n} messages in an hour: the others stay here, not sent	您的規則在一小時內寄出了 {n} 封郵件：其餘的留在此處，未寄出
+	a header has “{text}”	某個標頭含有「{text}」
+	a rule for the mail you send can't send mail, nor delete it for good	針對您寄出的郵件的規則不能傳送郵件，也不能將其永久刪除
+	a rule for the mail you send runs as it's sent	針對您寄出的郵件的規則在寄出時執行
+	answering with a template	以範本回覆
+	answers each sender with the template “{name}”	以範本「{name}」回覆每位寄件者
+	came after {when}	在 {when} 之後收到
+	came before {when}	在 {when} 之前收到
+	came between {after} and {before}	在 {after} 與 {before} 之間收到
+	changing the importance	變更重要性
+	checking for attachments	檢查附件
+	copy to {folder}	複製到 {folder}
+	copying to several folders	複製到多個資料夾
+	delete for good	永久刪除
+	doesn't have me in To	收件者中沒有我
+	except if it {part}	除非{part}
+	flagging	加上旗標
+	forward as an attachment to {who}	以附件轉寄給 {who}
+	forward to {who}	轉寄給 {who}
+	forwarding (this server can only redirect)	轉寄（此伺服器只能重新導向）
+	has me in Cc	副本中有我
+	has me in To	收件者中有我
+	has me in To or Cc	收件者或副本中有我
+	header {name} has “{text}”	標頭 {name} 含有「{text}」
+	is a meeting request	是會議邀請
+	is at least {n} KB	至少 {n} KB
+	is at most {n} KB	至多 {n} KB
+	is from {min} to {max} KB	大小為 {min} 至 {max} KB
+	is in the category “{name}”	屬於類別「{name}」
+	is marked {sensitivity}	標示為{sensitivity}
+	is of high importance	重要性高
+	is of low importance	重要性低
+	is of normal importance	重要性普通
+	is sent only to me	只寄給我
+	it sends to someone the server alone knows the address of	它會寄給只有伺服器知道地址的人
+	it would send mail back to its own account: {error}	它會把郵件寄回自己的帳戶：{error}
+	looking in every header at once	同時在所有標頭中尋找
+	looking in one header by its name	依名稱在某個標頭中尋找
+	looking in the subject, sender and recipients at once	同時在主旨、寄件者和收件者中尋找
+	looking in the text of the message	在郵件內文中尋找
+	mail matching any one of its conditions	符合任一條件的郵件
+	mail you send	您寄出的郵件
+	moving mail into another account	將郵件移到其他帳戶
+	newsletters and automatic mail	電子報和自動郵件
+	not an email address: {error}	不是電子郵件地址：{error}
+	notify “{text}”	通知「{text}」
+	only a rule on the server changes the importance	只有伺服器上的規則能變更重要性
+	only a rule on the server redirects an Exchange account's mail	只有伺服器上的規則能重新導向 Exchange 帳戶的郵件
+	pinning	釘選
+	redirect to {who}	重新導向給 {who}
+	reply with the template “{name}”	以範本「{name}」回覆
+	say whom it sends mail to	請填寫它把郵件寄給誰
+	sends each message it matches to	將每封符合的郵件寄給
+	set high importance	設為高重要性
+	set low importance	設為低重要性
+	set normal importance	設為普通重要性
+	show a notification	顯示通知
+	showing a notification	顯示通知
+	subject or text has “{text}”	主旨或內文含有「{text}」
+	telling a category	辨識類別
+	telling a mailing list by its List-Id	依 List-Id 辨識郵寄清單
+	telling a meeting request	辨識會議邀請
+	telling that you are the only recipient	判斷您是否為唯一收件者
+	telling when a message was received	判斷郵件的收到時間
+	text has “{text}”	內文含有「{text}」
+	the same test twice	同一條件出現兩次
+	then deletes the message here	然後在此處刪除該郵件
+	there is no such template: {error}	沒有這個範本：{error}
+	{who}: {text}	{who}：{text}

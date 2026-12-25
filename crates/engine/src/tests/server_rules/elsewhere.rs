@@ -30,6 +30,7 @@ pub(super) fn invoices(account: &str, word: &str, id: Option<&str>) -> Rule {
         remote_id: id.map(str::to_string),
         priority: None,
         refused: None,
+        ..Default::default()
     }
 }
 
@@ -157,7 +158,7 @@ fn a_refusal_is_its_own_changes_not_the_one_before() {
         rule: None,
         summary: quatrelle_model::organize::RuleSummary::default(),
     });
-    s.set_server_rule_enabled(&account, "R8", false).unwrap();
+    s.set_server_rule_enabled(&account, "R8", false, false).unwrap();
     let off = last(&s);
     s.run("rules.set", &json!({ "rules": [invoices(&account, "invoice due", Some("R1"))] })).unwrap();
     let due = last(&s);

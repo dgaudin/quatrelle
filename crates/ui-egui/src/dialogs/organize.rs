@@ -11,11 +11,13 @@ use quatrelle_engine::model::search::from_people;
 mod deleted;
 mod follow_up;
 mod quick_step;
+mod rule_ask;
 mod rule_form;
 mod views;
 
 pub use follow_up::*;
 pub use quick_step::*;
+pub use rule_ask::*;
 pub use rule_form::*;
 pub use views::*;
 
@@ -213,11 +215,14 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
                             egui::UiBuilder::new().max_rect(row.shrink2(vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)),
                         );
                         let ui = &mut inner;
-                        changed |= ui.checkbox(&mut r.enabled, "").on_hover_text(tl!("On / off")).changed();
+                        // One a later version made is kept, and does nothing here: not to turn
+                        // on, change or run.
+                        let ours = r.aside.is_none();
+                        changed |= ui.add_enabled(ours, egui::Checkbox::without_text(&mut r.enabled)).on_hover_text(tl!("On / off")).changed();
                         // The account's server can run it while Quatrelle is closed (Exchange's
                         // inbox rules, or an IMAP account's Sieve script; the dialog says when it
                         // can't).
-                        let can_server = r.account.as_deref().is_some_and(|a| s.server_kind(a).is_some());
+                        let can_server = ours && !r.sent && r.account.as_deref().is_some_and(|a| s.server_kind(a).is_some());
                         if can_server {
                             changed |= ui.checkbox(&mut r.server, "").on_hover_text(tl!("Also run on the server")).changed();
                         }
@@ -227,10 +232,10 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
                             if widgets::tiny_icon_button(ui, Icon::Delete, "Delete", t).clicked() {
                                 remove = Some(i);
                             }
-                            if widgets::tiny_icon_button(ui, Icon::Drafts, "Edit", t).clicked() {
+                            if ours && widgets::tiny_icon_button(ui, Icon::Drafts, "Edit", t).clicked() {
                                 acts.push(Action::Dialog(Dialog::EditRule(Box::new(RuleForm::from_rule(i, r)))));
                             }
-                            if widgets::tiny_icon_button(ui, Icon::Sync, "Run now", t).clicked() {
+                            if ours && !r.sent && widgets::tiny_icon_button(ui, Icon::Sync, "Run now", t).clicked() {
                                 acts.push(Action::Run("rules.run", json!({"index": i, "inbox": true})));
                             }
                             let last = i + 1 >= s.rules.len();
@@ -416,6 +421,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
             close_row(ui)
         }
         Dialog::EditRule(f) => rule_form::edit_rule(ui, f, s, people, t, acts),
+        Dialog::RuleAsk(f) => rule_ask::draw(ui, f, t, acts),
         Dialog::SearchFolder(f) => {
             ui.set_width(460.0);
             title(ui, t, if f.original.is_some() { "Edit Search Folder" } else { "New Search Folder" });

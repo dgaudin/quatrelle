@@ -5056,3 +5056,142 @@ margins	Normal	Normales
 	a task on a calendar server moves only to another of its account's lists there	una tarea de un servidor de calendarios solo se mueve a otra lista de su cuenta en él
 	this is its last time: mark it complete, or delete it	es la última vez: márquela como completada o elimínela
 	this account's server goes on to a task's next time itself: skip this one in Outlook	el servidor de esta cuenta pasa por sí mismo a la siguiente vez de una tarea: omita esta en Outlook
+# Rules: exceptions, what is looked at and done, and the question before mail leaves by itself.
+	+ Add an exception	+ Añadir una excepción
+	+ Add another exception	+ Añadir otra excepción
+	A copy goes in a folder of the rule's own account	Una copia va a una carpeta de la cuenta de la regla
+	A header contains	Un encabezado contiene
+	A header's name has no space or accent	El nombre de un encabezado no lleva espacios ni tildes
+	After	Después de
+	Any header, or its name	Cualquier encabezado, o su nombre
+	At least, in KB	Como mínimo, en KB
+	At most, in KB	Como máximo, en KB
+	Before	Antes de
+	Forward as an attachment to	Reenviar como dato adjunto a
+	Has the category	Tiene la categoría
+	I'm in Cc	Estoy en CC
+	I'm in To	Estoy en Para
+	I'm in To or Cc	Estoy en Para o CC
+	I'm not in To	No estoy en Para
+	If it {condition}, unless it {exception}: {action}	Si {condition}, salvo si {exception}: {action}
+	Importance is	La importancia es
+	Is a meeting request	Es una convocatoria de reunión
+	It will go without asking you again, for as long as the rule is on. If you didn't choose these addresses yourself, cancel.	Saldrá sin volver a preguntarle mientras la regla esté activada. Si no ha elegido usted estas direcciones, cancele.
+	Let it send	Dejar que envíe
+	Let mail leave by itself?	¿Dejar que el correo salga solo?
+	Made by a later version of Quatrelle: kept as it is, it doesn't run here	Creada por una versión posterior de Quatrelle: se conserva tal cual y no se ejecuta aquí
+	Mail I send	El correo que envío
+	Mail I send: {rule}	Correo que envío: {rule}
+	Mail that comes in	El correo que llega
+	Messages that would be deleted for good, at most: {n}	Mensajes que se eliminarían para siempre, como máximo: {n}
+	Messages that would leave, at most: {n}	Mensajes que saldrían, como máximo: {n}
+	Messages to read first, to know: {n}	Mensajes que hay que leer antes para saberlo: {n}
+	No template yet: My templates, in a message being written, makes them.	Aún no hay plantillas: se crean en Mis plantillas, al escribir un mensaje.
+	Not an email address: {who}	No es una dirección de correo: {who}
+	Pick a template	Elija una plantilla
+	Received between	Recibido entre
+	Redirect to	Redirigir a
+	Reply with a template	Responder con una plantilla
+	Rules ran on the mail there now: {n} messages matched, {waiting} more are being read	Las reglas se han aplicado al correo que ya había: {n} mensajes coinciden y se están leyendo {waiting} más
+	Run	Ejecutar
+	Run the rules on this mail?	¿Ejecutar las reglas en este correo?
+	Runs on	Se aplica a
+	Say whom it goes to	Indique a quién va
+	Sensitivity is	La confidencialidad es
+	Sent only to me	Enviado solo a mí
+	Set the importance	Establecer la importancia
+	Show a notification	Mostrar una notificación
+	Size is	El tamaño es
+	Some of your rules were made by a later version of Quatrelle: they're kept, and don't run here	Algunas de sus reglas las creó una versión posterior de Quatrelle: se conservan y no se ejecutan aquí
+	Subject or text contains	El asunto o el texto contiene
+	Text contains	El texto contiene
+	The first day is after the second	El primer día es posterior al segundo
+	The first size is over the second	El primer tamaño es mayor que el segundo
+	The header's name	El nombre del encabezado
+	The list's name or address	El nombre o la dirección de la lista
+	The rule "{rule}" couldn't send a message: {error}	La regla «{rule}» no ha podido enviar un mensaje: {error}
+	The rule "{rule}" sent a message	La regla «{rule}» ha enviado un mensaje
+	The rule “{name}”:	La regla «{name}»:
+	The rule “{name}”: {error}	La regla «{name}»: {error}
+	The server can't run this rule so changed: {why}.	El servidor no puede ejecutar la regla con este cambio: {why}.
+	Their senders would be answered.	Sus remitentes recibirían una respuesta.
+	These rules send mail by themselves, so they came in turned off: {rules}	Estas reglas envían correo por sí solas, así que se han importado desactivadas: {rules}
+	They'd go to	Irían a
+	This rule runs on this computer: Quatrelle has to be open.	Esta regla se ejecuta en este equipo: Quatrelle tiene que estar abierto.
+	Too much mail for the rules to read at once: {n} messages were left as they are	Demasiado correo para que las reglas lo lean de una vez: {n} mensajes se han dejado como estaban
+	Type the day as YYYY-MM-DD	Escriba el día como AAAA-MM-DD
+	Type the size as a whole number of KB	Escriba el tamaño en KB, como número entero
+	Unless it matches any of these	Salvo si cumple alguna de estas
+	Unless it {exception}: {action}	Salvo si {exception}: {action}
+	What it deletes for good can't be brought back.	Lo que elimina para siempre no se puede recuperar.
+	What it says (else the rule's name)	Lo que dice (si no, el nombre de la regla)
+	Words, separated by commas	Palabras, separadas por comas
+	Your rules have sent {n} messages in an hour: the others stay here, not sent	Sus reglas han enviado {n} mensajes en una hora: los demás se quedan aquí, sin enviar
+	a header has “{text}”	tiene «{text}» en un encabezado
+	a rule for the mail you send can't send mail, nor delete it for good	una regla para el correo que envía no puede enviar correo ni eliminarlo para siempre
+	a rule for the mail you send runs as it's sent	una regla para el correo que envía se ejecuta al enviarlo
+	answering with a template	responder con una plantilla
+	answers each sender with the template “{name}”	responde a cada remitente con la plantilla «{name}»
+	came after {when}	llegó después de {when}
+	came before {when}	llegó antes de {when}
+	came between {after} and {before}	llegó entre {after} y {before}
+	changing the importance	cambiar la importancia
+	checking for attachments	comprobar si hay datos adjuntos
+	copy to {folder}	copiar a {folder}
+	copying to several folders	copiar a varias carpetas
+	delete for good	eliminar para siempre
+	doesn't have me in To	no me tiene en Para
+	except if it {part}	salvo si {part}
+	flagging	marcar para seguimiento
+	forward as an attachment to {who}	reenviar como dato adjunto a {who}
+	forward to {who}	reenviar a {who}
+	forwarding (this server can only redirect)	reenviar (este servidor solo puede redirigir)
+	has me in Cc	me tiene en CC
+	has me in To	me tiene en Para
+	has me in To or Cc	me tiene en Para o CC
+	header {name} has “{text}”	tiene «{text}» en el encabezado {name}
+	is a meeting request	es una convocatoria de reunión
+	is at least {n} KB	ocupa al menos {n} KB
+	is at most {n} KB	ocupa como máximo {n} KB
+	is from {min} to {max} KB	ocupa entre {min} y {max} KB
+	is in the category “{name}”	está en la categoría «{name}»
+	is marked {sensitivity}	está marcado como {sensitivity}
+	is of high importance	es de importancia alta
+	is of low importance	es de importancia baja
+	is of normal importance	es de importancia normal
+	is sent only to me	se envió solo a mí
+	it sends to someone the server alone knows the address of	envía a alguien cuya dirección solo conoce el servidor
+	it would send mail back to its own account: {error}	devolvería el correo a su propia cuenta: {error}
+	looking in every header at once	buscar en todos los encabezados a la vez
+	looking in one header by its name	buscar en un encabezado por su nombre
+	looking in the subject, sender and recipients at once	buscar a la vez en el asunto, el remitente y los destinatarios
+	looking in the text of the message	buscar en el texto del mensaje
+	mail matching any one of its conditions	el correo que cumple una cualquiera de sus condiciones
+	mail you send	el correo que envía
+	moving mail into another account	mover correo a otra cuenta
+	newsletters and automatic mail	los boletines y el correo automático
+	not an email address: {error}	no es una dirección de correo: {error}
+	notify “{text}”	notificar «{text}»
+	only a rule on the server changes the importance	solo una regla del servidor cambia la importancia
+	only a rule on the server redirects an Exchange account's mail	solo una regla del servidor redirige el correo de una cuenta de Exchange
+	pinning	anclar
+	redirect to {who}	redirigir a {who}
+	reply with the template “{name}”	responder con la plantilla «{name}»
+	say whom it sends mail to	indique a quién envía correo
+	sends each message it matches to	envía cada mensaje que coincide a
+	set high importance	poner importancia alta
+	set low importance	poner importancia baja
+	set normal importance	poner importancia normal
+	show a notification	mostrar una notificación
+	showing a notification	mostrar una notificación
+	subject or text has “{text}”	tiene «{text}» en el asunto o el texto
+	telling a category	reconocer una categoría
+	telling a mailing list by its List-Id	reconocer una lista de correo por su List-Id
+	telling a meeting request	reconocer una convocatoria de reunión
+	telling that you are the only recipient	saber que usted es el único destinatario
+	telling when a message was received	saber cuándo se recibió un mensaje
+	text has “{text}”	tiene «{text}» en el texto
+	the same test twice	dos veces el mismo criterio
+	then deletes the message here	después elimina el mensaje aquí
+	there is no such template: {error}	esa plantilla no existe: {error}
+	{who}: {text}	{who}: {text}

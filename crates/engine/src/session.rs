@@ -71,7 +71,7 @@ pub use opening::{
     BodyWork, HELD_SOURCE_MAX, HeldSource, Loose, MAX_LOOSE, NOT_DOWNLOADED, PreparedBody, SOURCE_SHOWN, STILL_DOWNLOADING, SourceView, Toward,
     attached_key,
 };
-pub use organize::{RulesScope, junk, quick_steps, search_folders};
+pub use organize::{RuleAlert, RuleSends, RulesScope, RunAsk, junk, quick_steps, search_folders};
 pub use prefs::{
     AGENTS_ALWAYS_MAX, ALL_DAY_REMINDER, AgreedWork, CalendarLook, ChatNotify, CtrlEnter, DayHours, Defaults, LIST_COLUMNS, ListLayout, Look,
     MARGIN_MAX, MEETINGS_PROFILE, NORMAL_TEXT, NotesOrder, Notifying, Original, OwnView, PAGE_TEXT_MAX, PEOPLE_COLUMNS_AT_FIRST, PRINT_STYLES,
@@ -395,6 +395,8 @@ pub struct Session {
     /// The changes to each account's own rules its server hasn't answered for good, and what it
     /// had before them ([`Session::send_own_rules`]).
     rules_unsent: HashMap<String, organize::Unsent>,
+    /// What the rules run here have under way: mail waiting for its text, what they sent.
+    rules_work: organize::RulesWork,
     /// The number of the last change to a server's rules, of any account.
     pub(crate) rule_changes: u64,
     /// The DAV (calendar/contacts/tasks) sync errors already told this session, per account:

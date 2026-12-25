@@ -2,11 +2,12 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Whom a command an agent asks for writes to, besides the message being written
 //! (`compose.send`, which the window says whole): an invitation, a meeting changed or called off,
-//! an answer to its organizer, a vote, the Outbox. Mail that leaves with no message shown: the
+//! an answer to its organizer, a vote, the Outbox, a rule that sends mail on. Mail that leaves with no message shown: the
 //! question names those it goes to, and it is asked whatever the user always allows.
 
 use quatrelle_model::MessageKey;
 use quatrelle_model::ical::{Attendee, CalEvent};
+use quatrelle_model::organize::Rule;
 use serde_json::Value;
 
 use crate::session::Undo;
@@ -55,6 +56,13 @@ impl Session {
             }
             "outbox.send" => self.told_from_the_outbox(p::str(v, "key")),
             "edit.undo" => self.told_of_a_move_back(),
+            "rules.add" | "rules.server.save" => rules_in(v.get("rule")).map(|r| self.rules_write_to(&r)).unwrap_or_default(),
+            "rules.set" => rules_in(v.get("rules")).map(|r| self.rules_write_to(&r)).unwrap_or_default(),
+            "rules.run" => self.rules_run_writes_to(p::u64(v, "index").and_then(|i| usize::try_from(i).ok())),
+            "rules.server.run" => self.server_rule_writes_to(p::str(v, "account").unwrap_or_default(), p::str(v, "id").unwrap_or_default()),
+            "rules.server.enabled" if !no(v, "enabled") => {
+                self.server_rule_writes_to(p::str(v, "account").unwrap_or_default(), p::str(v, "id").unwrap_or_default())
+            }
             _ => Vec::new(),
         };
         let mut seen = std::collections::HashSet::new();
@@ -107,6 +115,14 @@ impl Session {
 
     fn organizer_of(&self, e: &CalEvent) -> Vec<String> {
         e.organizer.iter().filter(|o| !o.email.trim().is_empty() && !self.is_my_address(&o.email)).map(address).collect()
+    }
+}
+
+/// The rules given in a command's params, or the one.
+fn rules_in(v: Option<&Value>) -> Option<Vec<Rule>> {
+    match v? {
+        Value::Array(list) => list.iter().map(|r| serde_json::from_value(r.clone()).ok()).collect(),
+        one => serde_json::from_value(one.clone()).ok().map(|r| vec![r]),
     }
 }
 

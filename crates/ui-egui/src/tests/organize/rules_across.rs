@@ -35,7 +35,7 @@ fn a_rule_from_one_accounts_mail_into_anothers_folder_stays_its() {
     let (a, dir) = with_second_account("rule-across-form");
     let mut f = rule_form(Dialog::rule_from("zoe@studio.example", Some("sample"), false, None));
     f.name = "Zoe".into();
-    f.actions = vec![RuleAct { action: RuleDo::MoveTo, target: "Projects".into(), account: Some("b2".into()) }];
+    f.actions = vec![RuleAct { action: RuleDo::MoveTo, target: "Projects".into(), account: Some("b2".into()), ..Default::default() }];
     let rule = f.to_rule().unwrap();
     assert_eq!(rule.account.as_deref(), Some("sample"), "for the mail it was made from");
     assert_eq!(rule.actions, vec![RuleAction::MoveToAccount { account: "b2".into(), folder: "Projects".into() }]);
@@ -45,17 +45,17 @@ fn a_rule_from_one_accounts_mail_into_anothers_folder_stays_its() {
     let said = crate::dialogs::describe(&a.session, &rule);
     assert!(said.contains("Projects (me@home.example)"), "{said}");
     // Into its own account's folder: the move as it was always written.
-    f.actions[0] = RuleAct { action: RuleDo::MoveTo, target: "Archive".into(), account: Some("sample".into()) };
+    f.actions[0] = RuleAct { action: RuleDo::MoveTo, target: "Archive".into(), account: Some("sample".into()), ..Default::default() };
     assert_eq!(f.to_rule().unwrap().actions, vec![RuleAction::MoveTo("Archive".into())]);
     // Made every account's mail, into b2's folder: it names b2's folder.
     f.account = None;
-    f.actions[0] = RuleAct { action: RuleDo::MoveTo, target: "Projects".into(), account: Some("b2".into()) };
+    f.actions[0] = RuleAct { action: RuleDo::MoveTo, target: "Projects".into(), account: Some("b2".into()), ..Default::default() };
     let every = f.to_rule().unwrap();
     assert_eq!((every.account, every.actions[0].clone()), (None, RuleAction::MoveToAccount { account: "b2".into(), folder: "Projects".into() }));
     // A rule the dialog made the folder's account's can be made the other's again.
     let mut made = rule_form(Dialog::rule_from("zoe@studio.example", Some("b2"), false, None));
     made.name = "Zoe".into();
-    made.actions = vec![RuleAct { action: RuleDo::MoveTo, target: "Projects".into(), account: Some("b2".into()) }];
+    made.actions = vec![RuleAct { action: RuleDo::MoveTo, target: "Projects".into(), account: Some("b2".into()), ..Default::default() }];
     assert_eq!(made.to_rule().unwrap().actions, vec![RuleAction::MoveTo("Projects".into())]);
     made.account = Some("sample".into());
     assert_eq!(made.to_rule().unwrap().actions, vec![RuleAction::MoveToAccount { account: "b2".into(), folder: "Projects".into() }]);
@@ -68,7 +68,7 @@ fn a_rule_into_any_account_is_saved() {
     let (a, dir) = with_second_account("rule-across-saved-form");
     let mut f = rule_form(Dialog::rule_from("zoe@studio.example", Some("sample"), false, None));
     f.name = "Zoe".into();
-    f.actions = vec![RuleAct { action: RuleDo::MoveTo, target: "Projects".into(), account: Some("b2".into()) }];
+    f.actions = vec![RuleAct { action: RuleDo::MoveTo, target: "Projects".into(), account: Some("b2".into()), ..Default::default() }];
     assert!(f.save_actions(&a.session).is_ok());
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -92,6 +92,7 @@ fn the_rule_dialogs_draw_a_move_into_another_account() {
         remote_id: None,
         priority: None,
         refused: None,
+        ..Default::default()
     };
     let long = Rule { actions: vec![RuleAction::MoveToAccount { account: "z".repeat(5000), folder: "y".repeat(5000) }], ..rule.clone() };
     assert!(crate::dialogs::describe(&a.session, &long).chars().count() < 400, "cut to a line");

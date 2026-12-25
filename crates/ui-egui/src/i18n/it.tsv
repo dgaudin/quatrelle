@@ -5055,3 +5055,142 @@ margins	Normal	Normali
 	a task on a calendar server moves only to another of its account's lists there	un’attività su un server di calendari si sposta solo in un altro elenco del suo account su quel server
 	this is its last time: mark it complete, or delete it	è l’ultima volta: segnala come completata o eliminala
 	this account's server goes on to a task's next time itself: skip this one in Outlook	il server di questo account passa da solo alla volta successiva di un’attività: salta questa in Outlook
+# Rules: exceptions, what is looked at and done, and the question before mail leaves by itself.
+	+ Add an exception	+ Aggiungi un'eccezione
+	+ Add another exception	+ Aggiungi un'altra eccezione
+	A copy goes in a folder of the rule's own account	Una copia va in una cartella dell'account della regola
+	A header contains	Un'intestazione contiene
+	A header's name has no space or accent	Il nome di un'intestazione non ha spazi né accenti
+	After	Dopo
+	Any header, or its name	Qualsiasi intestazione, o il suo nome
+	At least, in KB	Almeno, in KB
+	At most, in KB	Al massimo, in KB
+	Before	Prima
+	Forward as an attachment to	Inoltra come allegato a
+	Has the category	Ha la categoria
+	I'm in Cc	Sono in Cc
+	I'm in To	Sono in A
+	I'm in To or Cc	Sono in A o Cc
+	I'm not in To	Non sono in A
+	If it {condition}, unless it {exception}: {action}	Se {condition}, a meno che {exception}: {action}
+	Importance is	L'importanza è
+	Is a meeting request	È una convocazione di riunione
+	It will go without asking you again, for as long as the rule is on. If you didn't choose these addresses yourself, cancel.	Partirà senza chiedere di nuovo, finché la regola è attiva. Se non ha scelto personalmente questi indirizzi, annulli.
+	Let it send	Lascia inviare
+	Let mail leave by itself?	Lasciare che la posta parta da sola?
+	Made by a later version of Quatrelle: kept as it is, it doesn't run here	Creata da una versione successiva di Quatrelle: conservata così com'è, qui non viene eseguita
+	Mail I send	La posta che invio
+	Mail I send: {rule}	Posta che invio: {rule}
+	Mail that comes in	La posta in arrivo
+	Messages that would be deleted for good, at most: {n}	Messaggi che verrebbero eliminati per sempre, al massimo: {n}
+	Messages that would leave, at most: {n}	Messaggi che partirebbero, al massimo: {n}
+	Messages to read first, to know: {n}	Messaggi da leggere prima, per saperlo: {n}
+	No template yet: My templates, in a message being written, makes them.	Ancora nessun modello: si creano in I miei modelli, mentre si scrive un messaggio.
+	Not an email address: {who}	Non è un indirizzo email: {who}
+	Pick a template	Scelga un modello
+	Received between	Ricevuto tra
+	Redirect to	Reindirizza a
+	Reply with a template	Rispondi con un modello
+	Rules ran on the mail there now: {n} messages matched, {waiting} more are being read	Le regole sono state applicate alla posta presente: {n} messaggi corrispondono, altri {waiting} sono in lettura
+	Run	Esegui
+	Run the rules on this mail?	Eseguire le regole su questa posta?
+	Runs on	Si applica a
+	Say whom it goes to	Indichi a chi va
+	Sensitivity is	La riservatezza è
+	Sent only to me	Inviato solo a me
+	Set the importance	Imposta l'importanza
+	Show a notification	Mostra una notifica
+	Size is	La dimensione è
+	Some of your rules were made by a later version of Quatrelle: they're kept, and don't run here	Alcune regole sono state create da una versione successiva di Quatrelle: sono conservate e qui non vengono eseguite
+	Subject or text contains	L'oggetto o il testo contiene
+	Text contains	Il testo contiene
+	The first day is after the second	Il primo giorno è dopo il secondo
+	The first size is over the second	La prima dimensione supera la seconda
+	The header's name	Il nome dell'intestazione
+	The list's name or address	Il nome o l'indirizzo della lista
+	The rule "{rule}" couldn't send a message: {error}	La regola «{rule}» non è riuscita a inviare un messaggio: {error}
+	The rule "{rule}" sent a message	La regola «{rule}» ha inviato un messaggio
+	The rule “{name}”:	La regola «{name}»:
+	The rule “{name}”: {error}	La regola «{name}»: {error}
+	The server can't run this rule so changed: {why}.	Il server non può eseguire la regola così modificata: {why}.
+	Their senders would be answered.	I loro mittenti riceverebbero una risposta.
+	These rules send mail by themselves, so they came in turned off: {rules}	Queste regole inviano posta da sole, quindi sono state importate disattivate: {rules}
+	They'd go to	Andrebbero a
+	This rule runs on this computer: Quatrelle has to be open.	Questa regola viene eseguita su questo computer: Quatrelle deve essere aperto.
+	Too much mail for the rules to read at once: {n} messages were left as they are	Troppa posta da leggere in una volta per le regole: {n} messaggi sono rimasti com'erano
+	Type the day as YYYY-MM-DD	Scriva il giorno come AAAA-MM-GG
+	Type the size as a whole number of KB	Scriva la dimensione in KB, come numero intero
+	Unless it matches any of these	A meno che soddisfi una di queste
+	Unless it {exception}: {action}	A meno che {exception}: {action}
+	What it deletes for good can't be brought back.	Ciò che elimina per sempre non si può recuperare.
+	What it says (else the rule's name)	Che cosa dice (altrimenti il nome della regola)
+	Words, separated by commas	Parole, separate da virgole
+	Your rules have sent {n} messages in an hour: the others stay here, not sent	Le regole hanno inviato {n} messaggi in un'ora: gli altri restano qui, non inviati
+	a header has “{text}”	ha «{text}» in un'intestazione
+	a rule for the mail you send can't send mail, nor delete it for good	una regola per la posta inviata non può inviare posta né eliminarla per sempre
+	a rule for the mail you send runs as it's sent	una regola per la posta inviata viene eseguita all'invio
+	answering with a template	rispondere con un modello
+	answers each sender with the template “{name}”	risponde a ogni mittente con il modello «{name}»
+	came after {when}	è arrivato dopo {when}
+	came before {when}	è arrivato prima di {when}
+	came between {after} and {before}	è arrivato tra {after} e {before}
+	changing the importance	cambiare l'importanza
+	checking for attachments	verificare la presenza di allegati
+	copy to {folder}	copia in {folder}
+	copying to several folders	copiare in più cartelle
+	delete for good	elimina per sempre
+	doesn't have me in To	non ha me in A
+	except if it {part}	a meno che {part}
+	flagging	contrassegnare
+	forward as an attachment to {who}	inoltra come allegato a {who}
+	forward to {who}	inoltra a {who}
+	forwarding (this server can only redirect)	inoltrare (questo server può solo reindirizzare)
+	has me in Cc	ha me in Cc
+	has me in To	ha me in A
+	has me in To or Cc	ha me in A o Cc
+	header {name} has “{text}”	ha «{text}» nell'intestazione {name}
+	is a meeting request	è una convocazione di riunione
+	is at least {n} KB	è di almeno {n} KB
+	is at most {n} KB	è di al massimo {n} KB
+	is from {min} to {max} KB	è tra {min} e {max} KB
+	is in the category “{name}”	è nella categoria «{name}»
+	is marked {sensitivity}	è contrassegnato come {sensitivity}
+	is of high importance	è di importanza alta
+	is of low importance	è di importanza bassa
+	is of normal importance	è di importanza normale
+	is sent only to me	è inviato solo a me
+	it sends to someone the server alone knows the address of	invia a qualcuno di cui solo il server conosce l'indirizzo
+	it would send mail back to its own account: {error}	rimanderebbe la posta al proprio account: {error}
+	looking in every header at once	cercare in tutte le intestazioni insieme
+	looking in one header by its name	cercare in un'intestazione in base al nome
+	looking in the subject, sender and recipients at once	cercare insieme in oggetto, mittente e destinatari
+	looking in the text of the message	cercare nel testo del messaggio
+	mail matching any one of its conditions	la posta che soddisfa una qualsiasi delle condizioni
+	mail you send	la posta inviata
+	moving mail into another account	spostare la posta in un altro account
+	newsletters and automatic mail	le newsletter e la posta automatica
+	not an email address: {error}	non è un indirizzo email: {error}
+	notify “{text}”	notifica «{text}»
+	only a rule on the server changes the importance	solo una regola sul server cambia l'importanza
+	only a rule on the server redirects an Exchange account's mail	solo una regola sul server reindirizza la posta di un account Exchange
+	pinning	fissare in alto
+	redirect to {who}	reindirizza a {who}
+	reply with the template “{name}”	rispondi con il modello «{name}»
+	say whom it sends mail to	indichi a chi invia la posta
+	sends each message it matches to	invia ogni messaggio corrispondente a
+	set high importance	imposta importanza alta
+	set low importance	imposta importanza bassa
+	set normal importance	imposta importanza normale
+	show a notification	mostra una notifica
+	showing a notification	mostrare una notifica
+	subject or text has “{text}”	ha «{text}» nell'oggetto o nel testo
+	telling a category	riconoscere una categoria
+	telling a mailing list by its List-Id	riconoscere una lista di distribuzione dal suo List-Id
+	telling a meeting request	riconoscere una convocazione di riunione
+	telling that you are the only recipient	sapere di essere l'unico destinatario
+	telling when a message was received	sapere quando un messaggio è stato ricevuto
+	text has “{text}”	ha «{text}» nel testo
+	the same test twice	due volte lo stesso criterio
+	then deletes the message here	poi elimina il messaggio qui
+	there is no such template: {error}	questo modello non esiste: {error}
+	{who}: {text}	{who}: {text}

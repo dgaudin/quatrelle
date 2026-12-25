@@ -331,6 +331,7 @@ impl Session {
         self.subjects_account_gone(id);
         self.pim.remove(id);
         self.rules_unsent.remove(id);
+        self.forget_rules_work(id);
         self.importing.remove(id);
         self.unfinished_imports.remove(id);
         self.ask_import.retain(|a| a != id);

@@ -46,6 +46,7 @@ fn the_inbox_rules_go_to_exchange_and_come_back() {
         remote_id: id.map(str::to_string),
         priority: None,
         refused: None,
+        ..Default::default()
     };
     // Created: the server's id comes back, found by name (creating answers none).
     let ids = c.set_inbox_rules(&[(rule("Invoices", None), Some("F-INVOICES".into()))], &[]).unwrap();
@@ -388,6 +389,7 @@ fn a_rule_is_written_as_exchange_reads_it() {
         remote_id: None,
         priority: None,
         refused: None,
+        ..Default::default()
     };
     let x = inbox_rule_xml(&r, Some("F1"), 3, None);
     for empty in ["<t:Delete/>", "<t:MarkAsRead/>", "<t:StopProcessingRules/>"] {
@@ -416,27 +418,26 @@ fn a_rule_is_written_as_exchange_reads_it() {
     assert_eq!(x.matches("ContainsSenderStrings>").count(), 2, "one sender test: {x}");
 }
 
-/// A server rule is described as far as Quatrelle can say it, and the rest is kept as text:
-/// a body condition (which Quatrelle's rules don't have) makes it one it can't run here.
+/// A server rule is described as far as Quatrelle can say it, and the rest is kept as text: a
+/// test Quatrelle's rules don't have makes it one it can't run here, nor write back.
 #[test]
 fn a_server_rule_is_read_as_far_as_quatrelle_can_say_it() {
     use quatrelle_model::organize::{Condition, RuleAction};
     let doc = parse(
         "<t:Rule><t:RuleId>AgAABUdELrU=</t:RuleId><t:DisplayName>GRC:</t:DisplayName><t:Priority>1</t:Priority>\
-         <t:IsEnabled>true</t:IsEnabled><t:Conditions><t:ContainsBodyStrings><t:String>DGA</t:String></t:ContainsBodyStrings>\
+         <t:IsEnabled>true</t:IsEnabled><t:Conditions><t:MessageClassifications><t:String>Audit</t:String></t:MessageClassifications>\
          <t:ContainsSubjectStrings><t:String>GRC:</t:String></t:ContainsSubjectStrings></t:Conditions>\
          <t:Actions><t:Delete>true</t:Delete><t:StopProcessingRules>true</t:StopProcessingRules></t:Actions></t:Rule>",
     );
     let r = server_rule(&doc.kids[0]);
     assert_eq!((r.id.as_str(), r.name.as_str(), r.enabled), ("AgAABUdELrU=", "GRC:", true));
-    assert!(!r.runnable, "a body condition isn't one Quatrelle can run");
+    assert!(!r.runnable, "its classification isn't something Quatrelle looks at");
     assert_eq!(r.rule, None);
     let quatrelle_model::organize::RulePart::All(parts) = &r.summary.when else { panic!("{:?}", r.summary) };
     assert!(
-        matches!(&parts[0], quatrelle_model::organize::RulePart::Header { fields, values, .. } if fields == &["body".to_string()] && values == &["DGA".to_string()])
-    );
-    assert!(
-        matches!(&parts[1], quatrelle_model::organize::RulePart::Field { field: quatrelle_model::organize::HeaderField::Subject, values, .. } if values == &["GRC:".to_string()])
+        parts.iter().any(|p| matches!(p, quatrelle_model::organize::RulePart::Field { field: quatrelle_model::organize::HeaderField::Subject, values, .. } if values == &["GRC:".to_string()]))
+            && parts.len() == 2,
+        "{parts:?}"
     );
     assert!(r.summary.then.contains(&quatrelle_model::organize::RulePart::Delete) && r.summary.stop, "{:?}", r.summary);
 
@@ -638,6 +639,7 @@ fn outlooks_copy_of_the_rules_is_replaced_only_when_asked() {
         remote_id: None,
         priority: None,
         refused: None,
+        ..Default::default()
     };
     // Known from the list of the rules (issue #214), so a change is asked about first.
     assert_eq!(c.outlook_rules_copy(), None, "not before a read");

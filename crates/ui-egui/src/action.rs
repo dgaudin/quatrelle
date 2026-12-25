@@ -187,6 +187,8 @@ pub enum Action {
     SaveSelected,
     /// These messages as `.eml` files (Save As on those selected, once the place is said).
     SaveMessages(Vec<MessageKey>),
+    /// A yes to what a rules command asked first (whom mail would leave to).
+    AgreeRules(Box<crate::dialogs::RuleAsk>),
     /// The rules to a file, or rules from one (Outlook's Export and Import Rules).
     ExportRules,
     ImportRules,

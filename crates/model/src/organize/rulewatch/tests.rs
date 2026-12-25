@@ -200,6 +200,7 @@ fn from_foreign_maps_a_rule_quatrelle_knows_whole() {
             remote_id: Some("s1".into()),
             priority: None,
             refused: None,
+            ..Default::default()
         }),
         summary: Default::default(),
     };

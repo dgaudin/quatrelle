@@ -18,7 +18,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use quatrelle_mime as mime;
-use quatrelle_model::organize::{Condition, Rule, RuleAction};
+use quatrelle_model::organize::Rule;
 use quatrelle_model::{Flags, FolderRole, MessageKey, MessageKind, Op, Sensitivity, Smime, Summary, expiry, sort_newest_first, utf7, voting};
 use quatrelle_store::{FolderState, Store};
 use serde_json::{Value, json};
@@ -651,6 +651,7 @@ mod requests;
 mod sorting;
 pub(crate) use requests::gone_on_404;
 mod rules;
+pub use rules::{listed_rule_read, rule_changes};
 mod sync;
 mod text_first;
 mod transfer;

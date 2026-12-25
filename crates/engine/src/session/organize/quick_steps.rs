@@ -88,6 +88,9 @@ impl Session {
             return Err(CmdError::Params("a Quick Step moves mail to one place at most".into()));
         }
         for a in &actions {
+            if a.once() || matches!(a, RuleAction::DeleteForGood | RuleAction::SetImportance(_)) {
+                return Err(CmdError::Params("only a mail rule does that, not a Quick Step".into()));
+            }
             match a {
                 RuleAction::Categorize(c) if self.category(c).is_none() => return Err(CmdError::Params(format!("no category `{c}`"))),
                 RuleAction::MoveTo(f) if !self.accounts.iter().any(|a| a.folders.iter().any(|x| x.path == *f)) => {
@@ -185,7 +188,8 @@ impl Session {
         let first = self.selection.first().cloned();
         let goes = |a: &RuleAction| match a {
             RuleAction::MoveTo(_) | RuleAction::MoveToRole(_) | RuleAction::MoveToAccount { .. } | RuleAction::Delete => true,
-            RuleAction::MarkRead | RuleAction::Flag | RuleAction::Pin | RuleAction::Categorize(_) => false,
+            // (What only a rule does: no Quick Step has it, [`Session::checked_quick_step`].)
+            _ => false,
         };
         // One that takes them away takes the row as it is; one that only marks, what was chosen.
         if q.actions.iter().any(goes) {
@@ -229,7 +233,7 @@ impl Session {
                 RuleAction::MoveTo(f) => target = Some(MoveTarget::Folder(f.clone())),
                 RuleAction::MoveToRole(r) => target = Some(MoveTarget::Role(*r)),
                 RuleAction::Delete => target = Some(MoveTarget::Role(FolderRole::Trash)),
-                RuleAction::MoveToAccount { .. } => {}
+                _ => {}
             }
         }
         if q.complete {

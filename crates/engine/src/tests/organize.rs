@@ -11,6 +11,7 @@ mod named;
 mod quick_steps;
 mod root_folder;
 mod row_buttons;
+mod rules;
 mod subject;
 mod updating;
 mod view;

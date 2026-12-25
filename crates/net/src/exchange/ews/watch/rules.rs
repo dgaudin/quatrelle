@@ -4,8 +4,11 @@
 
 use super::*;
 
+mod reading;
 mod refused;
 mod writing;
+
+use reading::read_rule;
 
 pub use refused::rule_update_checked;
 pub(crate) use writing::inbox_rule_xml;
@@ -46,159 +49,15 @@ pub(crate) fn server_rule(r: &El) -> quatrelle_model::organize::ForeignRule {
 fn same_doing(a: Option<&quatrelle_model::organize::Rule>, b: Option<&quatrelle_model::organize::Rule>) -> bool {
     match (a, b) {
         (Some(a), Some(b)) => {
-            a.match_all == b.match_all && a.stop == b.stop && same_conditions(&a.conditions, &b.conditions) && a.actions == b.actions
+            a.match_all == b.match_all
+                && a.stop == b.stop
+                && same_conditions(&a.conditions, &b.conditions)
+                && same_conditions(&a.exceptions, &b.exceptions)
+                && a.actions == b.actions
         }
         (None, None) => true,
         _ => false,
     }
-}
-
-/// A rule element read as the server keeps it, without the damaged-XML check of [`server_rule`].
-fn read_rule(r: &El) -> quatrelle_model::organize::ForeignRule {
-    use quatrelle_model::organize::{Condition, ForeignRule, HeaderField, Rule, RuleAction, RulePart, RuleSummary};
-    let id = rule_id(r);
-    let name = r.text_of("DisplayName").unwrap_or("").trim().to_string();
-    let enabled = r.text_of("IsEnabled") != Some("false");
-    let strings = |el: &El| -> Vec<String> { el.children("String").map(|s| s.text.trim().to_string()).filter(|s| !s.is_empty()).collect() };
-    let mut conditions = Vec::new();
-    let mut actions = Vec::new();
-    let mut stop = false;
-    let mut runnable = true;
-    let (mut when, mut then): (Vec<RulePart>, Vec<RulePart>) = (Vec::new(), Vec::new());
-    if let Some(c) = r.child("Conditions") {
-        for k in &c.kids {
-            match k.name.as_str() {
-                "ContainsSubjectStrings" => {
-                    let v = strings(k);
-                    when.push(RulePart::Field { field: HeaderField::Subject, values: v.clone(), list: v.len() > 1 });
-                    match v.len() {
-                        1 => conditions.push(Condition::Subject(v[0].clone())),
-                        0 => runnable = false,
-                        _ => conditions.push(Condition::SubjectAny(v)),
-                    }
-                }
-                "ContainsSenderStrings" => {
-                    let v = strings(k);
-                    when.push(RulePart::Field { field: HeaderField::From, values: v.clone(), list: v.len() > 1 });
-                    match v.len() {
-                        1 => conditions.push(Condition::From(v[0].clone())),
-                        0 => runnable = false,
-                        _ => conditions.push(Condition::FromAny(v)),
-                    }
-                }
-                "ContainsRecipientStrings" => {
-                    let v = strings(k);
-                    when.push(RulePart::Field { field: HeaderField::To, values: v.clone(), list: v.len() > 1 });
-                    match v.len() {
-                        1 => conditions.push(Condition::To(v[0].clone())),
-                        0 => runnable = false,
-                        _ => conditions.push(Condition::ToAny(v)),
-                    }
-                }
-                // "From these people" / "sent to these people": addresses as Exchange keeps
-                // them, which Quatrelle reads by their address, or their name where the server
-                // names them by a directory path; one said by neither (or anything else in the
-                // list) leaves the rule as the server has it: run without that person, it would
-                // match other mail (issue #214).
-                "FromAddresses" | "SentToAddresses" => {
-                    let who = k.name == "FromAddresses";
-                    let people: Vec<String> = k.children("Address").filter_map(address_text).collect();
-                    if people.len() != k.kids.len() {
-                        runnable = false;
-                    }
-                    when.push(RulePart::Field {
-                        field: if who { HeaderField::From } else { HeaderField::To },
-                        values: people.clone(),
-                        list: people.len() > 1,
-                    });
-                    match (who, people.len()) {
-                        (true, 1) => conditions.push(Condition::From(people[0].clone())),
-                        (false, 1) => conditions.push(Condition::To(people[0].clone())),
-                        (true, 0) | (false, 0) => runnable = false,
-                        (true, _) => conditions.push(Condition::FromAny(people)),
-                        (false, _) => conditions.push(Condition::ToAny(people)),
-                    }
-                }
-                "HasAttachments" if k.text.trim() == "true" => {
-                    conditions.push(Condition::HasAttachment);
-                    when.push(RulePart::HasAttachment);
-                }
-                "ContainsBodyStrings" => {
-                    // Quatrelle's rules look at the subject and the addresses, not the body.
-                    when.push(RulePart::Header { fields: vec!["body".into()], values: strings(k), list: true });
-                    runnable = false;
-                }
-                other => {
-                    when.push(RulePart::Word(other.to_string()));
-                    runnable = false;
-                }
-            }
-        }
-    }
-    // What a rule leaves out isn't said in Quatrelle's rules: one with exceptions is left as the
-    // server has it (run here without them, it filed the mail they keep out; issue #214).
-    if r.child("Exceptions").is_some_and(|e| !e.kids.is_empty()) {
-        when.push(RulePart::Word("Exceptions".into()));
-        runnable = false;
-    }
-    if let Some(a) = r.child("Actions") {
-        for k in &a.kids {
-            match k.name.as_str() {
-                "Delete" if k.text.trim() == "true" => {
-                    actions.push(RuleAction::Delete);
-                    then.push(RulePart::Delete);
-                }
-                "MarkAsRead" if k.text.trim() == "true" => {
-                    actions.push(RuleAction::MarkRead);
-                    then.push(RulePart::MarkRead);
-                }
-                "AssignCategories" => {
-                    for c in strings(k) {
-                        actions.push(RuleAction::Categorize(c.clone()));
-                        then.push(RulePart::Categorise(c));
-                    }
-                }
-                "MoveToFolder" => {
-                    // The folder by the id the server knows it by; the account's folders turn it
-                    // into a path on the way in (see `worker::path_of_folder_id`).
-                    let id = k.child("FolderId").and_then(|f| f.attr("Id")).unwrap_or("").to_string();
-                    if id.is_empty() {
-                        runnable = false;
-                        then.push(RulePart::Word("move".into()));
-                    } else {
-                        actions.push(RuleAction::MoveTo(format!("id:{id}")));
-                        // The folder by the id the server knows it by isn't a name to say.
-                        then.push(RulePart::Word("move to one of its folders".into()));
-                    }
-                }
-                "StopProcessingRules" if k.text.trim() == "true" => stop = true,
-                other => {
-                    then.push(RulePart::Word(other.to_string()));
-                    runnable = false;
-                }
-            }
-        }
-    }
-    let when = match when.len() {
-        0 => RulePart::EveryMessage,
-        1 => when.pop().unwrap_or(RulePart::EveryMessage),
-        _ => RulePart::All(when),
-    };
-    let summary = RuleSummary { when, then, stop };
-    let rule = runnable.then(|| Rule {
-        name: name.clone(),
-        enabled,
-        account: None,
-        conditions,
-        match_all: true,
-        actions,
-        stop,
-        server: true,
-        remote_id: Some(id.clone()),
-        priority: r.text_of("Priority").and_then(|p| p.trim().parse().ok()),
-        refused: None,
-    });
-    ForeignRule { account: String::new(), id, name, enabled, runnable, rule, summary }
 }
 
 /// One rule element as the rule watch reads it: the actions kept one by one — the forward and
@@ -402,6 +261,12 @@ impl Client {
         let mut names: Vec<String> = Vec::new();
         for (i, (r, folder)) in wanted.iter().enumerate() {
             let known = known.get(i).and_then(Option::as_deref);
+            // Nothing of the request goes when a rule can't be said whole: sent without one of
+            // the people it sends to, it would do something else.
+            let named = known.and_then(|id| listed.iter().find(|e| rule_id(e) == id)).map(writing::people_named).unwrap_or_default();
+            if let Some(who) = crate::exchange::inbox_rules::unreachable(r, &named) {
+                return Err(NetError::No(format!("“{who}” isn't an address the rule can send to")));
+            }
             let rule = match known.and_then(|id| listed.iter().find(|e| rule_id(e) == id).map(|e| (id, e))) {
                 Some((id, was)) => writing::inbox_rule_over(r, folder.as_deref(), i + 1, id, was),
                 None => inbox_rule_xml(r, folder.as_deref(), i + 1, known),
@@ -491,7 +356,7 @@ fn adopted_rules(wanted: &[(Rule, Option<String>)], listed: &[El]) -> Vec<Option
         let found = theirs.iter().filter(|_| new(r)).find(|t| {
             !claimed.contains(&t.id.as_str())
                 && t.name == r.name.trim()
-                && t.rule.as_ref().is_some_and(|t| same_conditions(&t.conditions, &r.conditions))
+                && t.rule.as_ref().is_some_and(|t| same_conditions(&t.conditions, &r.conditions) && same_conditions(&t.exceptions, &r.exceptions))
         });
         if let Some(t) = found {
             log::info!("the rule {} is on the server already ({}): written over, not made again", r.name, t.id);

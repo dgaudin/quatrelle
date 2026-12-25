@@ -221,6 +221,15 @@ impl QuickStepForm {
                 RuleAction::MoveTo(p) => f.move_to = StepMove::Folder(p.clone()),
                 RuleAction::MoveToRole(r) => f.move_to = StepMove::Role(*r),
                 RuleAction::Delete => f.move_to = StepMove::Role(FolderRole::Trash),
+                // A rule's alone: no Quick Step has them.
+                RuleAction::Forward(_)
+                | RuleAction::ForwardAsAttachment(_)
+                | RuleAction::Redirect(_)
+                | RuleAction::Reply(_)
+                | RuleAction::DeleteForGood
+                | RuleAction::CopyTo(_)
+                | RuleAction::SetImportance(_)
+                | RuleAction::Notify(_) => {}
                 RuleAction::MoveToAccount { account, folder } => {
                     f.move_to = StepMove::Account { account: account.clone(), folder: folder.clone() };
                 }

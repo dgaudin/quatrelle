@@ -379,6 +379,12 @@ pub fn error(s: &str) -> String {
         if let Some(whole) = catalog.get(rest) {
             break whole.as_str();
         }
+        // About one rule (`rule {name}: {error}`): said with its name, whatever that holds.
+        if around.is_empty()
+            && let Some((name, why)) = about_a_rule(rest, catalog)
+        {
+            return fmt(t("The rule “{name}”: {error}"), &[("name", name), ("error", &error(why))]);
+        }
         let Some((head, tail)) = rest.split_once(": ") else { break rest };
         // A server's text can say "x: y: z" as often as it likes: only so many wordings are
         // looked for.
@@ -391,6 +397,17 @@ pub fn error(s: &str) -> String {
         }
     };
     around.iter().rev().fold(inner.to_string(), |acc, t| fmt(t, &[("error", &acc)]))
+}
+
+/// The rule an error is about and what it says of it, when what it says is known: its name may
+/// hold a `: ` of its own.
+fn about_a_rule<'a>(said: &'a str, catalog: &std::collections::HashMap<String, String>) -> Option<(&'a str, &'a str)> {
+    let rest = said.strip_prefix("rule ")?;
+    let known = |why: &str| {
+        let head = why.split_once(": ").map(|(h, _)| format!("{h}: {{error}}"));
+        !why.starts_with("rule ") && (catalog.contains_key(why) || head.is_some_and(|h| catalog.contains_key(&h)))
+    };
+    rest.match_indices(": ").take(8).filter_map(|(i, _)| Some((rest.get(..i)?, rest.get(i + 2..)?))).find(|(_, why)| known(why))
 }
 
 /// Separates a context from the English in catalog keys.

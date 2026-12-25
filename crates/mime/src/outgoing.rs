@@ -9,9 +9,11 @@
 
 mod given;
 mod photos;
+mod ruled;
 pub use given::given_on;
 pub(crate) use given::is_message;
 pub use photos::without_location;
+pub use ruled::{Ruled, redirected, ruled, sent_by_rule};
 
 use super::*;
 

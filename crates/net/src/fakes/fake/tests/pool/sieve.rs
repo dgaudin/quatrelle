@@ -117,6 +117,7 @@ fn rules_reach_an_imap_accounts_sieve_script() {
         remote_id: None,
         priority: None,
         refused: None,
+        ..Default::default()
     };
     pool.submit(Job::SetServerRules { account: "a1".into(), rules: vec![rule.clone()], delete: Vec::new(), categories: Vec::new(), change: 1 });
     let seen = until(&pool, "rules written", |e| matches!(e, Event::ServerRules { ids, error: None, .. } if !ids.is_empty()));
@@ -463,6 +464,7 @@ fn another_programs_reply_is_shown_and_never_doubled() {
         remote_id: None,
         priority: None,
         refused: None,
+        ..Default::default()
     };
     let set = || Job::SetServerRules { account: "a1".into(), rules: vec![rule.clone()], delete: Vec::new(), categories: Vec::new(), change: 1 };
     pool.submit(set());

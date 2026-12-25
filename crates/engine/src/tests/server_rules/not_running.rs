@@ -29,6 +29,7 @@ fn rules_another_program_stopped_run_again_only_when_asked() {
         remote_id: Some("sieve:Shop".into()),
         priority: None,
         refused: None,
+        ..Default::default()
     };
     s.run("rules.set", &json!({ "rules": [rule] })).unwrap();
     s.take_jobs();

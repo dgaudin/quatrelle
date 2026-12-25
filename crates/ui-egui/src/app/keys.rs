@@ -56,13 +56,16 @@ impl MailApp {
                 }
                 // My templates: Escape is its Cancel, what it changed put back.
                 let mut back = Vec::new();
-                if let Some(Dialog::Templates(f)) = &self.ui.dialog {
-                    f.put_back(&self.session, &mut back);
+                match &mut self.ui.dialog {
+                    Some(Dialog::Templates(f)) => f.put_back(&self.session, &mut back),
+                    // A question about a rule: a no, the rule's form back.
+                    Some(Dialog::RuleAsk(f)) => f.put_back(&mut back),
+                    _ => {}
                 }
+                self.ui.dialog = None;
                 for a in back {
                     self.act(a);
                 }
-                self.ui.dialog = None;
             }
             return;
         }

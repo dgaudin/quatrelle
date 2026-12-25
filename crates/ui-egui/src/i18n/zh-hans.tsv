@@ -5064,3 +5064,142 @@ margins	Normal	普通
 	a task on a calendar server moves only to another of its account's lists there	日历服务器上的任务只能移动到同一帐户在该服务器上的其他列表
 	this is its last time: mark it complete, or delete it	这是最后一次：请将其标记为完成，或将其删除
 	this account's server goes on to a task's next time itself: skip this one in Outlook	此帐户的服务器会自行进入任务的下一次：请在 Outlook 中跳过这一次
+# Rules: exceptions, what is looked at and done, and the question before mail leaves by itself.
+	+ Add an exception	+ 添加例外
+	+ Add another exception	+ 再添加一个例外
+	A copy goes in a folder of the rule's own account	副本只能放入规则所属帐户的文件夹
+	A header contains	某个邮件头包含
+	A header's name has no space or accent	邮件头名称不能含空格或非英文字符
+	After	晚于
+	Any header, or its name	任意邮件头，或其名称
+	At least, in KB	至少（KB）
+	At most, in KB	至多（KB）
+	Before	早于
+	Forward as an attachment to	作为附件转发给
+	Has the category	属于类别
+	I'm in Cc	我在抄送中
+	I'm in To	我在收件人中
+	I'm in To or Cc	我在收件人或抄送中
+	I'm not in To	我不在收件人中
+	If it {condition}, unless it {exception}: {action}	如果{condition}，除非{exception}: {action}
+	Importance is	重要性为
+	Is a meeting request	是会议邀请
+	It will go without asking you again, for as long as the rule is on. If you didn't choose these addresses yourself, cancel.	只要规则处于启用状态，邮件就会直接发出，不再询问。如果这些地址不是您本人选择的，请取消。
+	Let it send	允许发送
+	Let mail leave by itself?	允许邮件自动发出？
+	Made by a later version of Quatrelle: kept as it is, it doesn't run here	由更高版本的 Quatrelle 创建：原样保留，在此不运行
+	Mail I send	我发送的邮件
+	Mail I send: {rule}	我发送的邮件：{rule}
+	Mail that comes in	收到的邮件
+	Messages that would be deleted for good, at most: {n}	将被永久删除的邮件，至多：{n}
+	Messages that would leave, at most: {n}	将发出的邮件，至多：{n}
+	Messages to read first, to know: {n}	需要先读取才能判断的邮件：{n}
+	No template yet: My templates, in a message being written, makes them.	还没有模板：撰写邮件时可在“我的模板”中创建。
+	Not an email address: {who}	不是电子邮件地址：{who}
+	Pick a template	请选择模板
+	Received between	接收时间介于
+	Redirect to	重定向给
+	Reply with a template	用模板答复
+	Rules ran on the mail there now: {n} messages matched, {waiting} more are being read	规则已应用于现有邮件：{n} 封匹配，另有 {waiting} 封正在读取
+	Run	运行
+	Run the rules on this mail?	对这些邮件运行规则？
+	Runs on	适用于
+	Say whom it goes to	请填写发送对象
+	Sensitivity is	敏感度为
+	Sent only to me	仅发送给我
+	Set the importance	设置重要性
+	Show a notification	显示通知
+	Size is	大小为
+	Some of your rules were made by a later version of Quatrelle: they're kept, and don't run here	您的部分规则由更高版本的 Quatrelle 创建：它们会保留，但在此不运行
+	Subject or text contains	主题或正文包含
+	Text contains	正文包含
+	The first day is after the second	第一个日期晚于第二个日期
+	The first size is over the second	第一个大小大于第二个大小
+	The header's name	邮件头的名称
+	The list's name or address	邮件列表的名称或地址
+	The rule "{rule}" couldn't send a message: {error}	规则“{rule}”无法发送邮件：{error}
+	The rule "{rule}" sent a message	规则“{rule}”发送了一封邮件
+	The rule “{name}”:	规则“{name}”：
+	The rule “{name}”: {error}	规则“{name}”：{error}
+	The server can't run this rule so changed: {why}.	服务器无法运行这样更改后的规则：{why}。
+	Their senders would be answered.	发件人将收到答复。
+	These rules send mail by themselves, so they came in turned off: {rules}	这些规则会自动发送邮件，因此导入后处于关闭状态：{rules}
+	They'd go to	它们将发往
+	This rule runs on this computer: Quatrelle has to be open.	此规则在此计算机上运行：Quatrelle 必须保持打开。
+	Too much mail for the rules to read at once: {n} messages were left as they are	邮件太多，规则无法一次读完：{n} 封邮件保持原样
+	Type the day as YYYY-MM-DD	请按 YYYY-MM-DD 格式输入日期
+	Type the size as a whole number of KB	请输入以 KB 为单位的整数大小
+	Unless it matches any of these	除非符合以下任一项
+	Unless it {exception}: {action}	除非{exception}: {action}
+	What it deletes for good can't be brought back.	被它永久删除的内容无法恢复。
+	What it says (else the rule's name)	通知内容（留空则为规则名称）
+	Words, separated by commas	词语，以逗号分隔
+	Your rules have sent {n} messages in an hour: the others stay here, not sent	您的规则在一小时内发送了 {n} 封邮件：其余的留在此处，未发送
+	a header has “{text}”	某个邮件头含有“{text}”
+	a rule for the mail you send can't send mail, nor delete it for good	针对您发送的邮件的规则不能发送邮件，也不能将其永久删除
+	a rule for the mail you send runs as it's sent	针对您发送的邮件的规则在发送时运行
+	answering with a template	用模板答复
+	answers each sender with the template “{name}”	用模板“{name}”答复每位发件人
+	came after {when}	在 {when} 之后收到
+	came before {when}	在 {when} 之前收到
+	came between {after} and {before}	在 {after} 与 {before} 之间收到
+	changing the importance	更改重要性
+	checking for attachments	检查附件
+	copy to {folder}	复制到 {folder}
+	copying to several folders	复制到多个文件夹
+	delete for good	永久删除
+	doesn't have me in To	收件人中没有我
+	except if it {part}	除非{part}
+	flagging	标记
+	forward as an attachment to {who}	作为附件转发给 {who}
+	forward to {who}	转发给 {who}
+	forwarding (this server can only redirect)	转发（此服务器只能重定向）
+	has me in Cc	抄送中有我
+	has me in To	收件人中有我
+	has me in To or Cc	收件人或抄送中有我
+	header {name} has “{text}”	邮件头 {name} 含有“{text}”
+	is a meeting request	是会议邀请
+	is at least {n} KB	至少 {n} KB
+	is at most {n} KB	至多 {n} KB
+	is from {min} to {max} KB	大小为 {min} 至 {max} KB
+	is in the category “{name}”	属于类别“{name}”
+	is marked {sensitivity}	标记为{sensitivity}
+	is of high importance	重要性高
+	is of low importance	重要性低
+	is of normal importance	重要性普通
+	is sent only to me	仅发送给我
+	it sends to someone the server alone knows the address of	它会发送给只有服务器知道地址的人
+	it would send mail back to its own account: {error}	它会把邮件发回自己的帐户：{error}
+	looking in every header at once	同时在所有邮件头中查找
+	looking in one header by its name	按名称在某个邮件头中查找
+	looking in the subject, sender and recipients at once	同时在主题、发件人和收件人中查找
+	looking in the text of the message	在邮件正文中查找
+	mail matching any one of its conditions	符合任一条件的邮件
+	mail you send	您发送的邮件
+	moving mail into another account	将邮件移动到其他帐户
+	newsletters and automatic mail	新闻通讯和自动邮件
+	not an email address: {error}	不是电子邮件地址：{error}
+	notify “{text}”	通知“{text}”
+	only a rule on the server changes the importance	只有服务器上的规则能更改重要性
+	only a rule on the server redirects an Exchange account's mail	只有服务器上的规则能重定向 Exchange 帐户的邮件
+	pinning	固定
+	redirect to {who}	重定向给 {who}
+	reply with the template “{name}”	用模板“{name}”答复
+	say whom it sends mail to	请填写它把邮件发送给谁
+	sends each message it matches to	将每封匹配的邮件发送给
+	set high importance	设为高重要性
+	set low importance	设为低重要性
+	set normal importance	设为普通重要性
+	show a notification	显示通知
+	showing a notification	显示通知
+	subject or text has “{text}”	主题或正文含有“{text}”
+	telling a category	识别类别
+	telling a mailing list by its List-Id	按 List-Id 识别邮件列表
+	telling a meeting request	识别会议邀请
+	telling that you are the only recipient	判断您是否为唯一收件人
+	telling when a message was received	判断邮件的接收时间
+	text has “{text}”	正文含有“{text}”
+	the same test twice	同一条件出现两次
+	then deletes the message here	然后在此处删除该邮件
+	there is no such template: {error}	没有这个模板：{error}
+	{who}: {text}	{who}：{text}

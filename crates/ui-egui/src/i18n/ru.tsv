@@ -5057,3 +5057,142 @@ margins	Normal	Обычные
 	a task on a calendar server moves only to another of its account's lists there	задачу на сервере календарей можно переместить только в другой список той же учётной записи на нём
 	this is its last time: mark it complete, or delete it	это последний раз: отметьте задачу как выполненную или удалите её
 	this account's server goes on to a task's next time itself: skip this one in Outlook	сервер этой учётной записи сам переходит к следующему разу задачи: пропустите этот раз в Outlook
+# Rules: exceptions, what is looked at and done, and the question before mail leaves by itself.
+	+ Add an exception	+ Добавить исключение
+	+ Add another exception	+ Добавить ещё исключение
+	A copy goes in a folder of the rule's own account	Копия помещается в папку учётной записи правила
+	A header contains	Заголовок содержит
+	A header's name has no space or accent	В имени заголовка нет пробелов и букв с диакритикой
+	After	После
+	Any header, or its name	Любой заголовок или его имя
+	At least, in KB	Не менее, КБ
+	At most, in KB	Не более, КБ
+	Before	До
+	Forward as an attachment to	Переслать как вложение
+	Has the category	Имеет категорию
+	I'm in Cc	Я в поле «Копия»
+	I'm in To	Я в поле «Кому»
+	I'm in To or Cc	Я в поле «Кому» или «Копия»
+	I'm not in To	Меня нет в поле «Кому»
+	If it {condition}, unless it {exception}: {action}	Если оно {condition}, кроме случаев, когда оно {exception}: {action}
+	Importance is	Важность
+	Is a meeting request	Это приглашение на собрание
+	It will go without asking you again, for as long as the rule is on. If you didn't choose these addresses yourself, cancel.	Почта будет уходить без повторного вопроса, пока правило включено. Если вы не выбирали эти адреса сами, нажмите «Отмена».
+	Let it send	Разрешить отправку
+	Let mail leave by itself?	Разрешить почте уходить самой?
+	Made by a later version of Quatrelle: kept as it is, it doesn't run here	Создано более новой версией Quatrelle: сохранено как есть, здесь не выполняется
+	Mail I send	Почта, которую я отправляю
+	Mail I send: {rule}	Почта, которую я отправляю: {rule}
+	Mail that comes in	Входящая почта
+	Messages that would be deleted for good, at most: {n}	Будет удалено навсегда, не более: {n}
+	Messages that would leave, at most: {n}	Будет отправлено, не более: {n}
+	Messages to read first, to know: {n}	Сначала нужно прочитать, чтобы узнать: {n}
+	No template yet: My templates, in a message being written, makes them.	Шаблонов пока нет: их создают в «Мои шаблоны» при написании письма.
+	Not an email address: {who}	Это не адрес электронной почты: {who}
+	Pick a template	Выберите шаблон
+	Received between	Получено между
+	Redirect to	Перенаправить
+	Reply with a template	Ответить по шаблону
+	Rules ran on the mail there now: {n} messages matched, {waiting} more are being read	Правила применены к имеющейся почте: подходит писем — {n}, ещё читается — {waiting}
+	Run	Выполнить
+	Run the rules on this mail?	Выполнить правила для этой почты?
+	Runs on	Действует на
+	Say whom it goes to	Укажите, кому отправлять
+	Sensitivity is	Конфиденциальность
+	Sent only to me	Отправлено только мне
+	Set the importance	Задать важность
+	Show a notification	Показать уведомление
+	Size is	Размер
+	Some of your rules were made by a later version of Quatrelle: they're kept, and don't run here	Некоторые ваши правила созданы более новой версией Quatrelle: они сохранены и здесь не выполняются
+	Subject or text contains	Тема или текст содержит
+	Text contains	Текст содержит
+	The first day is after the second	Первый день позже второго
+	The first size is over the second	Первый размер больше второго
+	The header's name	Имя заголовка
+	The list's name or address	Имя или адрес рассылки
+	The rule "{rule}" couldn't send a message: {error}	Правило «{rule}» не смогло отправить письмо: {error}
+	The rule "{rule}" sent a message	Правило «{rule}» отправило письмо
+	The rule “{name}”:	Правило «{name}»:
+	The rule “{name}”: {error}	Правило «{name}»: {error}
+	The server can't run this rule so changed: {why}.	Сервер не может выполнить правило с таким изменением: {why}.
+	Their senders would be answered.	Их отправители получат ответ.
+	These rules send mail by themselves, so they came in turned off: {rules}	Эти правила сами отправляют почту, поэтому импортированы выключенными: {rules}
+	They'd go to	Они уйдут на адреса
+	This rule runs on this computer: Quatrelle has to be open.	Это правило выполняется на этом компьютере: Quatrelle должен быть открыт.
+	Too much mail for the rules to read at once: {n} messages were left as they are	Слишком много почты, чтобы прочитать её для правил сразу: оставлено без изменений писем — {n}
+	Type the day as YYYY-MM-DD	Введите день в виде ГГГГ-ММ-ДД
+	Type the size as a whole number of KB	Введите размер целым числом в КБ
+	Unless it matches any of these	Кроме случаев, когда подходит одно из этих
+	Unless it {exception}: {action}	Кроме случаев, когда оно {exception}: {action}
+	What it deletes for good can't be brought back.	Удалённое навсегда вернуть нельзя.
+	What it says (else the rule's name)	Что сказать (иначе — имя правила)
+	Words, separated by commas	Слова через запятую
+	Your rules have sent {n} messages in an hour: the others stay here, not sent	Ваши правила отправили за час писем: {n}. Остальные остаются здесь, не отправлены
+	a header has “{text}”	содержит «{text}» в одном из заголовков
+	a rule for the mail you send can't send mail, nor delete it for good	правило для отправляемой почты не может отправлять почту или удалять её навсегда
+	a rule for the mail you send runs as it's sent	правило для отправляемой почты выполняется при отправке
+	answering with a template	ответ по шаблону
+	answers each sender with the template “{name}”	отвечает каждому отправителю по шаблону «{name}»
+	came after {when}	пришло после {when}
+	came before {when}	пришло до {when}
+	came between {after} and {before}	пришло между {after} и {before}
+	changing the importance	изменение важности
+	checking for attachments	проверка вложений
+	copy to {folder}	копировать в {folder}
+	copying to several folders	копирование в несколько папок
+	delete for good	удалить навсегда
+	doesn't have me in To	не содержит меня в поле «Кому»
+	except if it {part}	кроме случаев, когда {part}
+	flagging	пометка флажком
+	forward as an attachment to {who}	переслать как вложение: {who}
+	forward to {who}	переслать: {who}
+	forwarding (this server can only redirect)	пересылка (этот сервер умеет только перенаправлять)
+	has me in Cc	содержит меня в поле «Копия»
+	has me in To	содержит меня в поле «Кому»
+	has me in To or Cc	содержит меня в поле «Кому» или «Копия»
+	header {name} has “{text}”	содержит «{text}» в заголовке {name}
+	is a meeting request	это приглашение на собрание
+	is at least {n} KB	имеет размер не менее {n} КБ
+	is at most {n} KB	имеет размер не более {n} КБ
+	is from {min} to {max} KB	имеет размер от {min} до {max} КБ
+	is in the category “{name}”	относится к категории «{name}»
+	is marked {sensitivity}	имеет пометку «{sensitivity}»
+	is of high importance	высокой важности
+	is of low importance	низкой важности
+	is of normal importance	обычной важности
+	is sent only to me	отправлено только мне
+	it sends to someone the server alone knows the address of	оно отправляет тому, чей адрес знает только сервер
+	it would send mail back to its own account: {error}	оно вернуло бы почту в свою же учётную запись: {error}
+	looking in every header at once	поиск сразу во всех заголовках
+	looking in one header by its name	поиск в заголовке по его имени
+	looking in the subject, sender and recipients at once	поиск сразу в теме, отправителе и получателях
+	looking in the text of the message	поиск в тексте письма
+	mail matching any one of its conditions	почта, подходящая под любое одно из условий
+	mail you send	отправляемая вами почта
+	moving mail into another account	перемещение почты в другую учётную запись
+	newsletters and automatic mail	рассылки и автоматические письма
+	not an email address: {error}	это не адрес электронной почты: {error}
+	notify “{text}”	уведомить: «{text}»
+	only a rule on the server changes the importance	важность меняет только правило на сервере
+	only a rule on the server redirects an Exchange account's mail	почту учётной записи Exchange перенаправляет только правило на сервере
+	pinning	закрепление
+	redirect to {who}	перенаправить: {who}
+	reply with the template “{name}”	ответить по шаблону «{name}»
+	say whom it sends mail to	укажите, кому оно отправляет почту
+	sends each message it matches to	отправляет каждое подходящее письмо на адреса
+	set high importance	задать высокую важность
+	set low importance	задать низкую важность
+	set normal importance	задать обычную важность
+	show a notification	показать уведомление
+	showing a notification	показ уведомления
+	subject or text has “{text}”	содержит «{text}» в теме или тексте
+	telling a category	распознавание категории
+	telling a mailing list by its List-Id	распознавание рассылки по List-Id
+	telling a meeting request	распознавание приглашения на собрание
+	telling that you are the only recipient	проверка, что вы единственный получатель
+	telling when a message was received	проверка времени получения письма
+	text has “{text}”	содержит «{text}» в тексте
+	the same test twice	одна и та же проверка дважды
+	then deletes the message here	затем удаляет письмо здесь
+	there is no such template: {error}	такого шаблона нет: {error}
+	{who}: {text}	{who}: {text}

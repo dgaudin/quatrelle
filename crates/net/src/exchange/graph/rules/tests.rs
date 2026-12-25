@@ -7,6 +7,8 @@ use serde_json::json;
 
 use crate::fakes::fake_graph::{self, Data, TOKEN};
 
+mod whole;
+
 /// A mailbox with its Inbox, as the client connects to.
 fn mailbox() -> Data {
     let mut data = Data::default();
@@ -28,6 +30,7 @@ fn news(name: &str, from: &str) -> Rule {
         remote_id: None,
         priority: None,
         refused: None,
+        ..Default::default()
     }
 }
 
@@ -194,7 +197,10 @@ fn a_change_refused_in_the_middle_is_answered_with_what_the_server_has() {
     assert_eq!(sender("R1"), Some(Condition::From("daily@example.org".into())), "changed before the refusal");
     assert_eq!(sender("rule-1"), Some(Condition::From("shop@example.org".into())), "made before it");
     assert_eq!(sender("R2"), Some(Condition::From("letters@example.org".into())), "the one refused, as it was");
-    assert!(now.iter().any(|f| f.id == "R3" && f.rule.is_none()), "{now:?}");
+    assert!(
+        now.iter().any(|f| f.id == "R3" && f.rule.as_ref().is_some_and(|r| r.exceptions == [Condition::From("ana@example.org".into())])),
+        "{now:?}"
+    );
     drop(pool);
     let _ = std::fs::remove_dir_all(store.root());
 }

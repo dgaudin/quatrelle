@@ -33,7 +33,7 @@ pub use recovering::RecoverForm;
 pub(crate) use recovering::{link as recover_link, open as open_recovery, recover_blocked};
 pub(crate) mod pim_dialogs;
 mod writing;
-pub(crate) use writing::{options_said, properties_button};
+pub(crate) use writing::{options_said, properties_button, sensitivity_name};
 
 pub use accounts::*;
 pub(crate) use calendars::CalendarGroupForm;
@@ -420,6 +420,9 @@ pub enum Dialog {
         back: bool,
     },
     EditRule(Box<RuleForm>),
+    /// A rule would send mail by itself, or rules run now would send or delete for good: whom to,
+    /// and how much (`organize/rule_ask.rs`).
+    RuleAsk(Box<RuleAsk>),
     /// A Search Folder made or changed (Outlook's New Search Folder).
     SearchFolder(Box<SearchFolderForm>),
     /// A Quick Step made or changed.
@@ -700,6 +703,13 @@ pub(crate) fn show(
     {
         f.put_back(s, acts);
     }
+    // A question about a rule: Escape is a no, its form back.
+    if closing
+        && keep
+        && let Dialog::RuleAsk(f) = d
+    {
+        f.put_back(acts);
+    }
     // The question about purging: Escape or a click outside is a no, back to the list.
     if closing && let Dialog::Recover(f) = d {
         if f.confirming.take().is_some() {
@@ -763,6 +773,7 @@ fn body(
         | Dialog::SearchFolder(..)
         | Dialog::QuickStep(..)
         | Dialog::FollowUp(..)
+        | Dialog::RuleAsk(..)
         | Dialog::SaveView(..)
         | Dialog::ManageViews(..)
         | Dialog::ViewSettings(..) => organize::draw(ui, d, s, people, t, acts),

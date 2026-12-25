@@ -137,6 +137,7 @@ fn a_server_rule_into_another_account_is_never_sent() {
         remote_id: Some("R1".into()),
         priority: None,
         refused: None,
+        ..Default::default()
     };
     pool.submit(Job::SetServerRule { account: "a1".into(), id: "R1".into(), rule, ours: Vec::new(), categories: Vec::new(), change: 1 });
     let seen = until(&pool, "refused", |e| matches!(e, Event::ServerRules { error: Some(_), .. }));
@@ -172,6 +173,7 @@ fn a_rule_gone_from_the_server_is_made_anew_with_what_it_says_now() {
         remote_id: Some("R-gone".into()),
         priority: None,
         refused: None,
+        ..Default::default()
     };
     let job = Job::SetServerRules { account: "a1".into(), rules: vec![rule], delete: vec!["R-old-gone".into()], categories: Vec::new(), change: 1 };
     pool.submit(job);

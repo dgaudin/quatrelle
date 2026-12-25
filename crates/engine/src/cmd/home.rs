@@ -7,6 +7,8 @@ use quatrelle_model::organize::sent_follow_up::SentFollowUp;
 
 use super::*;
 
+mod rules;
+
 /// `mail.editSubject`: message `key` (else the one open) given `subject` (adapted from upstream
 /// 8b0e7fa). The window asks for the subject; this only changes it.
 fn edit_subject(s: &mut Session, v: &Value) -> CmdResult {
@@ -172,89 +174,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"name": string, "color"?: number}"#),
         CommandSpec::new("category.delete", "Delete category", "Home › Tags › Categorize", |s, v| s.remove_category(p::req_str(v, "name")?))
             .params(r#"{"name": string}"#),
-        // Rules
-        CommandSpec::new("rules.list", "Rules", "Home › Rules", |s, _| Ok(json!(s.rules))),
-        CommandSpec::new("rules.set", "Replace rules", "Home › Rules", |s, v| {
-            let rules = v.get("rules").cloned().ok_or_else(|| CmdError::Params("`rules` is required".into()))?;
-            let rules = serde_json::from_value(rules).map_err(|e| CmdError::Params(format!("rules: {e}")))?;
-            s.set_rules(rules)
-        })
-        .params(r#"{"rules": [Rule]} (see rules.add)"#).asks(),
-        CommandSpec::new("rules.replaceOutlookCopy", "Replace Outlook's copy of the rules", "Home › Rules", |s, v| {
-            s.replace_outlook_rules(p::req_str(v, "account")?)
-        })
-        .params(r#"{"account": string} (an Exchange account; the rules Outlook runs only on its computer are lost)"#).asks(),
-        CommandSpec::new("rules.add", "New rule", "Home › Rules", |s, v| {
-            let rule = v.get("rule").cloned().ok_or_else(|| CmdError::Params("`rule` is required".into()))?;
-            let rule = serde_json::from_value(rule).map_err(|e| CmdError::Params(format!("rule: {e}")))?;
-            let mut rules = s.rules.clone();
-            rules.push(rule);
-            s.set_rules(rules)
-        })
-        .params(
-            r#"{"rule": {"name": string, "conditions": [{"if": "from"|"to"|"subject"|"anyText", "value": string} | {"if": "hasAttachment"|"bulk"}], "matchAll"?: bool, "actions": [{"do": "moveTo", "value": folder (its path, or its full name as it reads)} | {"do": "moveToAccount", "value": {"account": string, "folder": string}} (another account's folder) | {"do": "moveToRole", "value": "archive"|…} | {"do": "categorize", "value": name} | {"do": "markRead"|"flag"|"pin"|"delete"}], "account"?: string (whose mail it's for), "stop"?: bool, "enabled"?: bool}}"#,
-        ).asks(),
-        CommandSpec::new("rules.delete", "Delete rule", "Home › Rules", |s, v| {
-            let i = p::u64(v, "index").and_then(|i| usize::try_from(i).ok()).ok_or_else(|| CmdError::Params("`index` is required".into()))?;
-            if i >= s.rules.len() {
-                return Err(CmdError::Params(format!("no rule {i}")));
-            }
-            let mut rules = s.rules.clone();
-            rules.remove(i);
-            s.set_rules(rules)
-        })
-        .params(r#"{"index": number}"#)
-        // A rule the user made may be what files away the mail they don't want to see.
-        .asks(),
-        CommandSpec::new("rules.server.enabled", "Turn a server rule on or off", "Rules", |s, v| {
-            s.set_server_rule_enabled(p::req_str(v, "account")?, p::req_str(v, "id")?, p::bool(v, "enabled").unwrap_or(true))
-        })
-        .params(r#"{"account": string, "id": string, "enabled": bool}"#).asks(),
-        // It can't be undone: the interface asks first (naming the rule) and says so here.
-        CommandSpec::new("rules.server.delete", "Remove a server rule", "Rules", |s, v| {
-            if !p::bool(v, "confirmed").unwrap_or(false) {
-                return Err(CmdError::Disabled("a rule removed from the server can't be brought back: confirm it first (`confirmed`)".into()));
-            }
-            s.delete_server_rule(p::req_str(v, "account")?, p::req_str(v, "id")?)
-        })
-        .params(r#"{"account": string, "id": string, "confirmed": bool (asked first: it can't be undone)}"#).asks(),
-        CommandSpec::new("rules.server.save", "Change a server rule", "Rules", |s, v| {
-            let rule = v.get("rule").cloned().ok_or_else(|| CmdError::Params("`rule` is required".into()))?;
-            let rule = serde_json::from_value(rule).map_err(|e| CmdError::Params(format!("rule: {e}")))?;
-            s.save_server_rule(p::req_str(v, "account")?, p::req_str(v, "id")?, rule)
-        })
-        .params(r#"{"account": string, "id": string, "rule": Rule}"#).asks(),
-        CommandSpec::new("rules.server.run", "Run a server rule now", "Rules", |s, v| {
-            s.run_server_rule(p::req_str(v, "account")?, p::req_str(v, "id")?)
-        })
-        .params(r#"{"account": string, "id": string}"#).asks(),
-        CommandSpec::new("rules.server.resume", "Run my rules again", "File › Info", |s, v| s.resume_server_rules(p::req_str(v, "account")?))
-            .params(r#"{"account": string (an IMAP account whose rules another program's filters stopped)}"#).asks(),
-        CommandSpec::new("rules.export", "Export rules", "Home › Rules › Options", |s, v| {
-            let path = p::req_str(v, "path")?;
-            let bytes = s.rules_file()?;
-            std::fs::write(path, bytes).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
-            Ok(json!({ "rules": s.rules.len(), "path": path }))
-        })
-        .params(r#"{"path": string}"#).asks(),
-        CommandSpec::new("rules.import", "Import rules", "Home › Rules › Options", |s, v| {
-            let path = p::req_str(v, "path")?;
-            let bytes = read_capped(path, 4 << 20)?;
-            s.import_rules(&bytes, p::bool(v, "replace").unwrap_or(false))
-        })
-        .params(r#"{"path": string, "replace"?: bool (in place of the rules here; else added after them)}"#).asks(),
-        CommandSpec::new("rules.run", "Run rules now", "Home › Rules", |s, v| {
-            let only = p::u64(v, "index").and_then(|i| usize::try_from(i).ok());
-            let scope = match p::str(v, "folder").map(str::trim).filter(|f| !f.is_empty()) {
-                Some(folder) => RulesScope::Folder { account: p::str(v, "account").map(str::to_string), folder: folder.to_string() },
-                None if p::bool(v, "inbox").unwrap_or(false) => RulesScope::Inbox,
-                None => RulesScope::List,
-            };
-            s.run_rules_now(only, scope)
-        })
-        .params(r#"{"index"?: number, "inbox"?: bool (the mail already in the Inbox, not the list on screen), "folder"?: string and "account"?: string (the mail already in that folder — the rule's account's, or the current one, when `account` isn't given)}"#)
-            .when(has_account).asks(),
     ]
+    .into_iter()
+    .chain(rules::commands())
+    .collect()
 }
 
 pub(super) fn new_mail(s: &mut Session, v: &Value) -> CmdResult {

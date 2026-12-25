@@ -4,9 +4,17 @@
 //! Inbox rules: the list kept on this computer, the ones a server runs too (Sieve, Exchange),
 //! and a rules file brought in or taken out.
 
+use quatrelle_model::organize::KeptRules;
+
 use super::*;
 
+mod asked;
+mod running;
+mod sending;
 mod unsent;
+pub use asked::{RuleSends, RunAsk};
+pub use running::RuleAlert;
+pub(crate) use running::RulesWork;
 pub(crate) use unsent::{Unsent, refused_for_good};
 
 /// What a server would be told for these rules (Quatrelle's ids left out): comparing it says
@@ -15,7 +23,7 @@ fn server_shape(rules: &[Rule], kind: &impl Fn(&str) -> Option<ServerKind>) -> V
     rules
         .iter()
         .filter(|r| r.server && r.account.as_deref().and_then(kind).is_some_and(|k| r.server_ready_for(k)))
-        .map(|r| format!("{:?}|{}|{}|{:?}|{:?}|{}", r.account, r.name, r.enabled, r.conditions, r.actions, r.stop))
+        .map(|r| format!("{:?}|{}|{}|{:?}|{}|{:?}|{:?}|{}", r.account, r.name, r.enabled, r.conditions, r.match_all, r.exceptions, r.actions, r.stop))
         .collect()
 }
 
@@ -25,7 +33,7 @@ impl Session {
     fn rule_folders_as_kept(&self, rule: &mut Rule) {
         for a in &mut rule.actions {
             let (account, folder) = match a {
-                RuleAction::MoveTo(folder) => (rule.account.as_deref(), folder),
+                RuleAction::MoveTo(folder) | RuleAction::CopyTo(folder) => (rule.account.as_deref(), folder),
                 RuleAction::MoveToAccount { account, folder } => (Some(account.as_str()), folder),
                 _ => continue,
             };
@@ -44,17 +52,23 @@ impl Session {
             self.rule_folders_as_kept(r);
         }
         for r in &rules {
+            // One of another version's is kept as it came.
+            if r.aside.is_some() {
+                continue;
+            }
             if r.name.trim().is_empty() {
                 return Err(CmdError::Params("every rule needs a name".into()));
             }
+            if !r.within_bounds() {
+                return Err(CmdError::Params(format!("rule {}: it says too much, or names an account or a folder too long", r.name)));
+            }
+            self.sending_refusal(r)?;
+            self.sent_rule_refusal(r)?;
             for a in &r.actions {
                 if let RuleAction::Categorize(c) = a
                     && self.category(c).is_none()
                 {
                     return Err(CmdError::Params(format!("rule {}: no category called {c}", r.name)));
-                }
-                if !a.within_bounds() {
-                    return Err(CmdError::Params(format!("rule {}: the account or the folder it moves mail into is too long", r.name)));
                 }
             }
         }
@@ -68,6 +82,9 @@ impl Session {
                 r.server = false;
                 kept_home.push(r.name.clone());
             }
+        }
+        for r in rules.iter().filter(|r| !r.server && r.aside.is_none()) {
+            self.runs_here_refusal(r)?;
         }
         match kept_home.as_slice() {
             [] => {}
@@ -98,10 +115,11 @@ impl Session {
         let before = server_shape(&self.rules, &|a| self.server_kind(a));
         let was = std::mem::replace(&mut self.rules, rules);
         if let Some(store) = &self.store
-            && let Err(e) = store.save_doc(RULES_DOC, &self.rules)
+            && let Err(e) = store.save_doc(RULES_DOC, &KeptRules(self.rules.clone()))
         {
             return Err(CmdError::Failed(format!("the rules couldn't be saved: {e}")));
         }
+        self.mark_sent();
         // Tell each server, when there is something to say: a change to what runs there, or a
         // rule to remove there.
         if before != server_shape(&self.rules, &|a| self.server_kind(a)) || !delete.is_empty() {
@@ -124,6 +142,15 @@ impl Session {
         Ok(serde_json::json!({ "rules": self.rules.len() }))
     }
 
+    /// Why a rule for sent mail can't be kept, if it can't: it files, marks or copies the copy in
+    /// Sent, and does nothing else.
+    fn sent_rule_refusal(&self, r: &Rule) -> Result<(), CmdError> {
+        if r.sent && (r.sends() || r.actions.iter().any(|a| matches!(a, RuleAction::DeleteForGood | RuleAction::SetImportance(_)))) {
+            return Err(CmdError::Params(format!("rule {}: a rule for the mail you send can't send mail, nor delete it for good", r.name)));
+        }
+        Ok(())
+    }
+
     /// The categories by name, with the keyword each is kept as (a rule run by a server adds
     /// the keyword of the category it files mail in).
     pub(crate) fn rule_keywords(&self) -> Vec<(String, String)> {
@@ -134,7 +161,9 @@ impl Session {
     /// rules at all — JMAP, POP). An IMAP account's are its Sieve script, through ManageSieve.
     pub fn server_kind(&self, account: &str) -> Option<ServerKind> {
         let a = self.account(account)?;
-        if a.config.graph.is_some() || a.config.ews.is_some() {
+        if a.config.graph.is_some() {
+            Some(ServerKind::Graph)
+        } else if a.config.ews.is_some() {
             Some(ServerKind::Exchange)
         } else if a.config.jmap.is_some() || a.config.pop.is_some() {
             None
@@ -151,7 +180,7 @@ impl Session {
             return;
         }
         if let Some(store) = &self.store
-            && let Err(e) = store.save_doc(RULES_DOC, &self.rules)
+            && let Err(e) = store.save_doc(RULES_DOC, &KeptRules(self.rules.clone()))
         {
             self.notice_with("the rules couldn't be saved: {error}", &[("error", &e.to_string())], true);
         }
@@ -201,7 +230,7 @@ impl Session {
     /// changed.
     pub(crate) fn rules_cleared(&mut self, account: &str, cleared: &[String], ids: &[(String, String)], read: bool) -> bool {
         let gone = |r: &Rule| r.remote_id.as_deref().is_some_and(|id| cleared.iter().any(|c| c == id) && !ids.iter().any(|(_, i)| i == id));
-        let elsewhere = read && matches!(self.server_kind(account), Some(ServerKind::Exchange)) && !self.own_rules_out(account);
+        let elsewhere = read && self.server_kind(account).is_some_and(ServerKind::is_exchange) && !self.own_rules_out(account);
         self.unsent_rules_gone(account, cleared);
         let before = self.rules.len();
         if elsewhere {
@@ -248,13 +277,17 @@ impl Session {
     }
 
     /// Turn one of the server's own rules (made in Outlook, on a web page) on or off, there.
-    pub fn set_server_rule_enabled(&mut self, account: &str, id: &str, enabled: bool) -> CmdResult {
-        let found = self.foreign_rules.iter().any(|r| r.account == account && r.id == id);
-        if !found {
+    pub fn set_server_rule_enabled(&mut self, account: &str, id: &str, enabled: bool, confirmed: bool) -> CmdResult {
+        let Some(f) = self.foreign_rules.iter().find(|r| r.account == account && r.id == id) else {
             return Err(CmdError::Params(format!("no rule `{id}` on that server")));
-        }
+        };
+        let (rule, was_on) = (f.name.clone(), f.enabled);
         if let Some(e) = sieve_guard(id) {
             return Err(e);
+        }
+        let to = self.server_rule_writes_to(account, id);
+        if enabled && !was_on && !confirmed && !to.is_empty() {
+            return Ok(serde_json::json!({ "ask": [RuleSends { rule, to, reply: None, deletes: false }] }));
         }
         let ours = self.our_server_ids(account);
         let (change, categories) = (self.next_rule_change(), self.rule_keywords());
@@ -279,7 +312,7 @@ impl Session {
 
     /// Change one of the server's own rules: its name, whether it runs, what it looks at and
     /// what it does — nothing else (its place among the server's rules stays).
-    pub fn save_server_rule(&mut self, account: &str, id: &str, mut rule: quatrelle_model::organize::Rule) -> CmdResult {
+    pub fn save_server_rule(&mut self, account: &str, id: &str, mut rule: Rule, confirmed: bool) -> CmdResult {
         let Some(f) = self.foreign_rules.iter().find(|r| r.account == account && r.id == id) else {
             return Err(CmdError::Params(format!("no rule `{id}` on that server")));
         };
@@ -289,6 +322,7 @@ impl Session {
         if !f.runnable {
             return Err(CmdError::Failed(format!("Quatrelle doesn't know every part of \"{}\" yet", f.name)));
         }
+        let (known, was) = (f.name.clone(), f.rule.clone());
         // The server files mail in its own mailbox alone: said, and nothing sent there.
         if rule.actions.iter().any(|a| matches!(a, RuleAction::MoveToAccount { .. })) {
             return Err(CmdError::Disabled(quatrelle_model::organize::ACROSS_ON_SERVER.into()));
@@ -296,8 +330,11 @@ impl Session {
         if rule.name.trim().is_empty() {
             return Err(CmdError::Params("a rule needs a name".into()));
         }
-        if rule.conditions.is_empty() || rule.actions.is_empty() {
+        if !rule.is_complete() || !rule.within_bounds() {
             return Err(CmdError::Params("a rule needs a condition and an action".into()));
+        }
+        if let Some(why) = self.server_kind(account).and_then(|k| rule.server_blockers_for(k).first().copied()) {
+            return Err(CmdError::Disabled(format!("the server can't run \"{known}\" so changed: {why}")));
         }
         // What the server keeps: its id, its place, and that it runs there.
         rule.remote_id = Some(id.to_string());
@@ -305,36 +342,22 @@ impl Session {
         rule.server = true;
         rule.account = Some(account.to_string());
         self.rule_folders_as_kept(&mut rule);
+        // Whom it sends to, unless it did already: those a server knows by a name alone stay as
+        // they are (the network layer sends them back untouched).
+        let was: Vec<Rule> = was.into_iter().map(|w| Rule { account: Some(account.to_string()), ..w }).collect();
+        for to in rule.recipients().iter().filter(|a| asked::address(a).is_none()) {
+            if !was.iter().any(|w| w.recipients().contains(to)) {
+                return Err(CmdError::Params(format!("not an email address: {to}")));
+            }
+        }
+        let asks = asked::new_sendings(&was, std::slice::from_ref(&rule));
+        if !confirmed && !asks.is_empty() {
+            return Ok(serde_json::json!({ "ask": asks }));
+        }
         let ours = self.our_server_ids(account);
         let (change, categories) = (self.next_rule_change(), self.rule_keywords());
         self.jobs.push(Job::SetServerRule { account: account.to_string(), id: id.to_string(), rule, ours, categories, change });
         Ok(serde_json::json!({ "saved": id }))
-    }
-
-    /// Run one of the server's own rules on the mail already in the Inbox (Outlook's "Run this
-    /// rule now"): only for a rule every part of which Quatrelle knows.
-    pub fn run_server_rule(&mut self, account: &str, id: &str) -> CmdResult {
-        let f = self
-            .foreign_rules
-            .iter()
-            .find(|r| r.account == account && r.id == id)
-            .ok_or_else(|| CmdError::Params(format!("no rule `{id}` on that server")))?;
-        let rule = f.rule.clone().ok_or_else(|| {
-            CmdError::Disabled("Quatrelle can't run this rule here: it uses a condition or an action Quatrelle doesn't know".into())
-        })?;
-        let inbox = self.account(account).and_then(|a| a.folder(FolderRole::Inbox)).map(|x| x.path.clone());
-        let Some(inbox) = inbox else { return Err(CmdError::Disabled("that account has no Inbox yet".into())) };
-        let msgs: Vec<Arc<Summary>> = self.folder_state(account, &inbox).messages.iter().filter(|m| !m.flags.deleted).cloned().collect();
-        let saved = std::mem::replace(&mut self.rules, vec![Rule { enabled: true, account: Some(account.to_string()), ..rule }]);
-        let n = msgs.iter().filter(|m| !actions_for(&self.rules, m).is_empty()).count();
-        self.run_rules(&msgs);
-        self.rules = saved;
-        if n == 1 {
-            self.notice("The rule ran on the mail there now: 1 message matched", false);
-        } else {
-            self.notice_with("The rule ran on the mail there now: {n} messages matched", &[("n", &n.to_string())], false);
-        }
-        Ok(serde_json::json!({ "matched": n }))
     }
 
     /// The rules' moves into other accounts' folders, once the rest of what they do is done:
@@ -361,11 +384,16 @@ impl Session {
             .rules
             .iter()
             .map(|r| {
-                let mut v = serde_json::to_value(r).unwrap_or_default();
-                if let (Some(id), Some(o)) = (&r.account, v.as_object_mut()) {
+                let mut v = r.stored();
+                // In the rule as an earlier version reads it, and in the whole of it.
+                if let Some(id) = &r.account {
                     let email = self.account(id).map(|a| a.config.email.clone()).unwrap_or_default();
-                    o.insert("account".into(), serde_json::Value::Null);
-                    o.insert("accountEmail".into(), serde_json::Value::String(email));
+                    for part in [true, false] {
+                        if let Some(o) = if part { Some(&mut v) } else { v.get_mut("whole") }.and_then(serde_json::Value::as_object_mut) {
+                            o.insert("account".into(), serde_json::Value::Null);
+                            o.insert("accountEmail".into(), serde_json::Value::String(email.clone()));
+                        }
+                    }
                 }
                 // A move into another account's folder names that account by its address too.
                 for to in moves_across(&mut v) {
@@ -399,6 +427,7 @@ impl Session {
         };
         let mut rules = if replace { Vec::new() } else { self.rules.clone() };
         let (mut added, mut off) = (0usize, 0usize);
+        let mut sending: Vec<String> = Vec::new();
         for (i, mut v) in list.into_iter().take(500).enumerate() {
             let email = v.get("accountEmail").and_then(serde_json::Value::as_str).map(str::to_string);
             // A move into another account's folder: the account here with that address, never
@@ -412,16 +441,27 @@ impl Session {
                 let id = found.map(|a| a.config.id.clone()).unwrap_or_default();
                 to.insert("account".into(), serde_json::Value::String(id));
             }
+            let whole = v.as_object_mut().and_then(|o| o.remove("whole")).unwrap_or(v);
             let mut rule: Rule =
-                serde_json::from_value(v).map_err(|e| CmdError::Failed(format!("not a Quatrelle rules file: rule {}: {e}", i + 1)))?;
+                serde_json::from_value(whole).map_err(|e| CmdError::Failed(format!("not a Quatrelle rules file: rule {}: {e}", i + 1)))?;
+            // What another computer's server knew it by is nothing here, and what it would send
+            // by itself goes nowhere before the person turned it on (which asks).
+            rule.aside = None;
+            if rule.sends() {
+                sending.push(rule.name.clone());
+                if std::mem::replace(&mut rule.enabled, false) {
+                    off += 1;
+                }
+            }
             rule.account = None;
             if let Some(email) = email.filter(|e| !e.is_empty()) {
                 match self.accounts.iter().find(|a| a.config.email.eq_ignore_ascii_case(&email)) {
                     Some(a) => rule.account = Some(a.config.id.clone()),
                     // Kept for that account only: off until it's chosen again.
                     None => {
-                        rule.enabled = false;
-                        off += 1;
+                        if std::mem::replace(&mut rule.enabled, false) {
+                            off += 1;
+                        }
                     }
                 }
             }
@@ -442,14 +482,18 @@ impl Session {
             }
         }
         self.set_rules(rules)?;
-        Ok(serde_json::json!({ "added": added, "turnedOff": off, "rules": self.rules.len() }))
+        if !sending.is_empty() {
+            self.notice_with("These rules send mail by themselves, so they came in turned off: {rules}", &[("rules", &sending.join(", "))], true);
+        }
+        Ok(serde_json::json!({ "added": added, "turnedOff": off, "rules": self.rules.len(), "sending": sending }))
     }
 }
 
 /// The values of a rule's moves into another account's folder (`{"account", "folder"}`), in a
 /// rule as a rules file has it.
 fn moves_across(rule: &mut serde_json::Value) -> impl Iterator<Item = &mut serde_json::Map<String, serde_json::Value>> {
-    rule.get_mut("actions")
+    let rule = if rule.get("whole").is_some() { rule.get_mut("whole") } else { Some(rule) };
+    rule.and_then(|r| r.get_mut("actions"))
         .and_then(serde_json::Value::as_array_mut)
         .into_iter()
         .flatten()

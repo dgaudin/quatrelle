@@ -5054,3 +5054,142 @@ margins	Normal	Normaal
 	a task on a calendar server moves only to another of its account's lists there	een taak op een agendaserver gaat alleen naar een andere lijst van het account op die server
 	this is its last time: mark it complete, or delete it	dit is de laatste keer: markeer de taak als voltooid of verwijder die
 	this account's server goes on to a task's next time itself: skip this one in Outlook	de server van dit account gaat zelf door naar de volgende keer van een taak: sla deze keer over in Outlook
+# Rules: exceptions, what is looked at and done, and the question before mail leaves by itself.
+	+ Add an exception	+ Uitzondering toevoegen
+	+ Add another exception	+ Nog een uitzondering toevoegen
+	A copy goes in a folder of the rule's own account	Een kopie gaat naar een map van het account van de regel
+	A header contains	Een berichtkop bevat
+	A header's name has no space or accent	De naam van een berichtkop heeft geen spaties of accenten
+	After	Na
+	Any header, or its name	Elke berichtkop, of de naam ervan
+	At least, in KB	Minstens, in KB
+	At most, in KB	Hoogstens, in KB
+	Before	Vóór
+	Forward as an attachment to	Doorsturen als bijlage naar
+	Has the category	Heeft de categorie
+	I'm in Cc	Ik sta in CC
+	I'm in To	Ik sta in Aan
+	I'm in To or Cc	Ik sta in Aan of CC
+	I'm not in To	Ik sta niet in Aan
+	If it {condition}, unless it {exception}: {action}	Als het bericht {condition}, tenzij het {exception}: {action}
+	Importance is	Urgentie is
+	Is a meeting request	Is een vergaderverzoek
+	It will go without asking you again, for as long as the rule is on. If you didn't choose these addresses yourself, cancel.	Het gaat weg zonder het u nog te vragen, zolang de regel aanstaat. Hebt u deze adressen niet zelf gekozen, annuleer dan.
+	Let it send	Laten verzenden
+	Let mail leave by itself?	Mail vanzelf laten weggaan?
+	Made by a later version of Quatrelle: kept as it is, it doesn't run here	Gemaakt door een nieuwere versie van Quatrelle: ongewijzigd bewaard, hij werkt hier niet
+	Mail I send	Mail die ik verzend
+	Mail I send: {rule}	Mail die ik verzend: {rule}
+	Mail that comes in	Mail die binnenkomt
+	Messages that would be deleted for good, at most: {n}	Berichten die definitief verwijderd zouden worden, hoogstens: {n}
+	Messages that would leave, at most: {n}	Berichten die weg zouden gaan, hoogstens: {n}
+	Messages to read first, to know: {n}	Berichten die eerst gelezen moeten worden om het te weten: {n}
+	No template yet: My templates, in a message being written, makes them.	Nog geen sjabloon: maak er een met Mijn sjablonen, terwijl u een bericht schrijft.
+	Not an email address: {who}	Geen e-mailadres: {who}
+	Pick a template	Kies een sjabloon
+	Received between	Ontvangen tussen
+	Redirect to	Omleiden naar
+	Reply with a template	Beantwoorden met een sjabloon
+	Rules ran on the mail there now: {n} messages matched, {waiting} more are being read	De regels zijn toegepast op de aanwezige mail: {n} berichten voldoen, {waiting} andere worden gelezen
+	Run	Uitvoeren
+	Run the rules on this mail?	De regels op deze mail uitvoeren?
+	Runs on	Geldt voor
+	Say whom it goes to	Geef op naar wie het gaat
+	Sensitivity is	Gevoeligheid is
+	Sent only to me	Alleen aan mij verzonden
+	Set the importance	De urgentie instellen
+	Show a notification	Een melding tonen
+	Size is	Grootte is
+	Some of your rules were made by a later version of Quatrelle: they're kept, and don't run here	Sommige van uw regels zijn gemaakt door een nieuwere versie van Quatrelle: ze worden bewaard en werken hier niet
+	Subject or text contains	Onderwerp of tekst bevat
+	Text contains	Tekst bevat
+	The first day is after the second	De eerste dag valt na de tweede
+	The first size is over the second	De eerste grootte is hoger dan de tweede
+	The header's name	De naam van de berichtkop
+	The list's name or address	De naam of het adres van de lijst
+	The rule "{rule}" couldn't send a message: {error}	De regel “{rule}” kon een bericht niet verzenden: {error}
+	The rule "{rule}" sent a message	De regel “{rule}” heeft een bericht verzonden
+	The rule “{name}”:	De regel “{name}”:
+	The rule “{name}”: {error}	De regel “{name}”: {error}
+	The server can't run this rule so changed: {why}.	De server kan de regel met deze wijziging niet uitvoeren: {why}.
+	Their senders would be answered.	De afzenders zouden antwoord krijgen.
+	These rules send mail by themselves, so they came in turned off: {rules}	Deze regels verzenden vanzelf mail en zijn daarom uitgeschakeld geïmporteerd: {rules}
+	They'd go to	Ze zouden gaan naar
+	This rule runs on this computer: Quatrelle has to be open.	Deze regel werkt op deze computer: Quatrelle moet open zijn.
+	Too much mail for the rules to read at once: {n} messages were left as they are	Te veel mail om in één keer voor de regels te lezen: {n} berichten zijn gelaten zoals ze waren
+	Type the day as YYYY-MM-DD	Typ de dag als JJJJ-MM-DD
+	Type the size as a whole number of KB	Typ de grootte als geheel getal in KB
+	Unless it matches any of these	Tenzij het aan een van deze voldoet
+	Unless it {exception}: {action}	Tenzij het bericht {exception}: {action}
+	What it deletes for good can't be brought back.	Wat hij definitief verwijdert, kan niet worden teruggehaald.
+	What it says (else the rule's name)	Wat de melding zegt (anders de naam van de regel)
+	Words, separated by commas	Woorden, gescheiden door komma's
+	Your rules have sent {n} messages in an hour: the others stay here, not sent	Uw regels hebben in een uur {n} berichten verzonden: de andere blijven hier, niet verzonden
+	a header has “{text}”	“{text}” in een berichtkop heeft
+	a rule for the mail you send can't send mail, nor delete it for good	een regel voor mail die u verzendt, kan geen mail verzenden of definitief verwijderen
+	a rule for the mail you send runs as it's sent	een regel voor mail die u verzendt, werkt bij het verzenden
+	answering with a template	beantwoorden met een sjabloon
+	answers each sender with the template “{name}”	beantwoordt elke afzender met het sjabloon “{name}”
+	came after {when}	na {when} is binnengekomen
+	came before {when}	vóór {when} is binnengekomen
+	came between {after} and {before}	tussen {after} en {before} is binnengekomen
+	changing the importance	de urgentie wijzigen
+	checking for attachments	controleren op bijlagen
+	copy to {folder}	kopiëren naar {folder}
+	copying to several folders	kopiëren naar meerdere mappen
+	delete for good	definitief verwijderen
+	doesn't have me in To	mij niet in Aan heeft
+	except if it {part}	tenzij het {part}
+	flagging	markeren
+	forward as an attachment to {who}	als bijlage doorsturen naar {who}
+	forward to {who}	doorsturen naar {who}
+	forwarding (this server can only redirect)	doorsturen (deze server kan alleen omleiden)
+	has me in Cc	mij in CC heeft
+	has me in To	mij in Aan heeft
+	has me in To or Cc	mij in Aan of CC heeft
+	header {name} has “{text}”	“{text}” in de berichtkop {name} heeft
+	is a meeting request	een vergaderverzoek is
+	is at least {n} KB	minstens {n} KB groot is
+	is at most {n} KB	hoogstens {n} KB groot is
+	is from {min} to {max} KB	{min} tot {max} KB groot is
+	is in the category “{name}”	in de categorie “{name}” zit
+	is marked {sensitivity}	als {sensitivity} is gemarkeerd
+	is of high importance	van hoge urgentie is
+	is of low importance	van lage urgentie is
+	is of normal importance	van normale urgentie is
+	is sent only to me	alleen aan mij is verzonden
+	it sends to someone the server alone knows the address of	hij verzendt naar iemand van wie alleen de server het adres kent
+	it would send mail back to its own account: {error}	hij zou mail terugsturen naar zijn eigen account: {error}
+	looking in every header at once	in alle berichtkoppen tegelijk zoeken
+	looking in one header by its name	in één berichtkop op naam zoeken
+	looking in the subject, sender and recipients at once	tegelijk in onderwerp, afzender en ontvangers zoeken
+	looking in the text of the message	in de tekst van het bericht zoeken
+	mail matching any one of its conditions	mail die aan een willekeurige voorwaarde voldoet
+	mail you send	mail die u verzendt
+	moving mail into another account	mail naar een ander account verplaatsen
+	newsletters and automatic mail	nieuwsbrieven en automatische mail
+	not an email address: {error}	geen e-mailadres: {error}
+	notify “{text}”	melden: “{text}”
+	only a rule on the server changes the importance	alleen een regel op de server wijzigt de urgentie
+	only a rule on the server redirects an Exchange account's mail	alleen een regel op de server leidt mail van een Exchange-account om
+	pinning	vastmaken
+	redirect to {who}	omleiden naar {who}
+	reply with the template “{name}”	beantwoorden met het sjabloon “{name}”
+	say whom it sends mail to	geef op naar wie hij mail verzendt
+	sends each message it matches to	stuurt elk bericht dat voldoet naar
+	set high importance	hoge urgentie instellen
+	set low importance	lage urgentie instellen
+	set normal importance	normale urgentie instellen
+	show a notification	een melding tonen
+	showing a notification	een melding tonen
+	subject or text has “{text}”	“{text}” in onderwerp of tekst heeft
+	telling a category	een categorie herkennen
+	telling a mailing list by its List-Id	een mailinglijst aan de List-Id herkennen
+	telling a meeting request	een vergaderverzoek herkennen
+	telling that you are the only recipient	weten dat u de enige ontvanger bent
+	telling when a message was received	weten wanneer een bericht is ontvangen
+	text has “{text}”	“{text}” in de tekst heeft
+	the same test twice	twee keer dezelfde voorwaarde
+	then deletes the message here	verwijdert het bericht daarna hier
+	there is no such template: {error}	dit sjabloon bestaat niet: {error}
+	{who}: {text}	{who}: {text}

@@ -5053,3 +5053,142 @@ margins	Normal	標準
 	a task on a calendar server moves only to another of its account's lists there	予定表サーバーのタスクは、同じアカウントのそのサーバー上の別のリストにのみ移動できます
 	this is its last time: mark it complete, or delete it	これが最後の回です。完了にするか、削除してください
 	this account's server goes on to a task's next time itself: skip this one in Outlook	このアカウントのサーバーは、タスクの次の回へ自動的に進みます。今回をスキップするには Outlook を使ってください
+# Rules: exceptions, what is looked at and done, and the question before mail leaves by itself.
+	+ Add an exception	+ 例外を追加
+	+ Add another exception	+ 例外をさらに追加
+	A copy goes in a folder of the rule's own account	コピー先は、ルールのアカウントのフォルダーにしてください
+	A header contains	ヘッダーに次を含む
+	A header's name has no space or accent	ヘッダー名に空白や全角文字は使えません
+	After	これ以降
+	Any header, or its name	任意のヘッダー、またはヘッダー名
+	At least, in KB	最小 (KB)
+	At most, in KB	最大 (KB)
+	Before	これ以前
+	Forward as an attachment to	添付ファイルとして転送
+	Has the category	次の分類がある
+	I'm in Cc	自分が CC に入っている
+	I'm in To	自分が宛先に入っている
+	I'm in To or Cc	自分が宛先または CC に入っている
+	I'm not in To	自分が宛先に入っていない
+	If it {condition}, unless it {exception}: {action}	{condition}場合 ({exception}場合を除く): {action}
+	Importance is	重要度
+	Is a meeting request	会議の招待
+	It will go without asking you again, for as long as the rule is on. If you didn't choose these addresses yourself, cancel.	ルールがオンの間は、確認なしで送信されます。このアドレスを自分で選んだのでなければ、キャンセルしてください。
+	Let it send	送信を許可
+	Let mail leave by itself?	メールが自動で送信されるようにしますか?
+	Made by a later version of Quatrelle: kept as it is, it doesn't run here	新しいバージョンの Quatrelle で作成されたルール: そのまま保存され、ここでは実行されません
+	Mail I send	自分が送信するメール
+	Mail I send: {rule}	自分が送信するメール: {rule}
+	Mail that comes in	受信するメール
+	Messages that would be deleted for good, at most: {n}	完全に削除されるメッセージ (最大): {n}
+	Messages that would leave, at most: {n}	送信されるメッセージ (最大): {n}
+	Messages to read first, to know: {n}	確認のため先に読み込むメッセージ: {n}
+	No template yet: My templates, in a message being written, makes them.	テンプレートがまだありません。メッセージの作成中に「マイ テンプレート」で作成できます。
+	Not an email address: {who}	メール アドレスではありません: {who}
+	Pick a template	テンプレートを選んでください
+	Received between	受信日時の範囲
+	Redirect to	リダイレクト先
+	Reply with a template	テンプレートで返信
+	Rules ran on the mail there now: {n} messages matched, {waiting} more are being read	今あるメールにルールを実行しました: {n} 件が一致、さらに {waiting} 件を読み込み中
+	Run	実行
+	Run the rules on this mail?	このメールにルールを実行しますか?
+	Runs on	対象
+	Say whom it goes to	送信先を指定してください
+	Sensitivity is	秘密度
+	Sent only to me	自分だけに送信された
+	Set the importance	重要度を設定
+	Show a notification	通知を表示
+	Size is	サイズ
+	Some of your rules were made by a later version of Quatrelle: they're kept, and don't run here	一部のルールは新しいバージョンの Quatrelle で作成されました。保存されますが、ここでは実行されません
+	Subject or text contains	件名または本文に次を含む
+	Text contains	本文に次を含む
+	The first day is after the second	最初の日が 2 番目の日より後です
+	The first size is over the second	最初のサイズが 2 番目より大きくなっています
+	The header's name	ヘッダー名
+	The list's name or address	メーリング リストの名前またはアドレス
+	The rule "{rule}" couldn't send a message: {error}	ルール「{rule}」はメッセージを送信できませんでした: {error}
+	The rule "{rule}" sent a message	ルール「{rule}」がメッセージを送信しました
+	The rule “{name}”:	ルール「{name}」:
+	The rule “{name}”: {error}	ルール「{name}」: {error}
+	The server can't run this rule so changed: {why}.	この変更をしたルールはサーバーで実行できません: {why}。
+	Their senders would be answered.	差出人に返信が送られます。
+	These rules send mail by themselves, so they came in turned off: {rules}	これらのルールは自動でメールを送信するため、オフの状態で取り込まれました: {rules}
+	They'd go to	送信先
+	This rule runs on this computer: Quatrelle has to be open.	このルールはこのコンピューターで実行されます。Quatrelle を開いておく必要があります。
+	Too much mail for the rules to read at once: {n} messages were left as they are	ルールで一度に読み込むにはメールが多すぎます: {n} 件はそのままにしました
+	Type the day as YYYY-MM-DD	日付は YYYY-MM-DD の形式で入力してください
+	Type the size as a whole number of KB	サイズは KB 単位の整数で入力してください
+	Unless it matches any of these	次のいずれかに一致する場合を除く
+	Unless it {exception}: {action}	{exception}場合を除く: {action}
+	What it deletes for good can't be brought back.	完全に削除したものは元に戻せません。
+	What it says (else the rule's name)	通知の文面 (空の場合はルール名)
+	Words, separated by commas	語句 (コンマ区切り)
+	Your rules have sent {n} messages in an hour: the others stay here, not sent	ルールが 1 時間に {n} 件のメッセージを送信しました。残りは送信せず、ここに残します
+	a header has “{text}”	ヘッダーに「{text}」を含む
+	a rule for the mail you send can't send mail, nor delete it for good	送信するメールのルールでは、メールの送信や完全な削除はできません
+	a rule for the mail you send runs as it's sent	送信するメールのルールは、送信時に実行されます
+	answering with a template	テンプレートでの返信
+	answers each sender with the template “{name}”	各差出人にテンプレート「{name}」で返信します
+	came after {when}	{when} より後に届いた
+	came before {when}	{when} より前に届いた
+	came between {after} and {before}	{after} から {before} の間に届いた
+	changing the importance	重要度の変更
+	checking for attachments	添付ファイルの確認
+	copy to {folder}	{folder} にコピーする
+	copying to several folders	複数のフォルダーへのコピー
+	delete for good	完全に削除する
+	doesn't have me in To	宛先に自分が入っていない
+	except if it {part}	{part}場合を除く
+	flagging	フラグの設定
+	forward as an attachment to {who}	添付ファイルとして {who} に転送する
+	forward to {who}	{who} に転送する
+	forwarding (this server can only redirect)	転送 (このサーバーではリダイレクトのみ可能)
+	has me in Cc	CC に自分が入っている
+	has me in To	宛先に自分が入っている
+	has me in To or Cc	宛先または CC に自分が入っている
+	header {name} has “{text}”	ヘッダー {name} に「{text}」を含む
+	is a meeting request	会議の招待である
+	is at least {n} KB	{n} KB 以上の
+	is at most {n} KB	{n} KB 以下の
+	is from {min} to {max} KB	{min} ～ {max} KB の
+	is in the category “{name}”	分類「{name}」の
+	is marked {sensitivity}	秘密度が「{sensitivity}」の
+	is of high importance	重要度が高い
+	is of low importance	重要度が低い
+	is of normal importance	重要度が標準の
+	is sent only to me	自分だけに送信された
+	it sends to someone the server alone knows the address of	サーバーだけがアドレスを知っている相手に送信します
+	it would send mail back to its own account: {error}	自分のアカウントにメールを送り返すことになります: {error}
+	looking in every header at once	すべてのヘッダーをまとめて調べること
+	looking in one header by its name	名前で指定したヘッダーを調べること
+	looking in the subject, sender and recipients at once	件名、差出人、宛先をまとめて調べること
+	looking in the text of the message	メッセージの本文を調べること
+	mail matching any one of its conditions	条件のいずれかに一致するメール
+	mail you send	送信するメール
+	moving mail into another account	別のアカウントへのメールの移動
+	newsletters and automatic mail	ニュースレターと自動送信メール
+	not an email address: {error}	メール アドレスではありません: {error}
+	notify “{text}”	「{text}」と通知する
+	only a rule on the server changes the importance	重要度を変更できるのはサーバー上のルールだけです
+	only a rule on the server redirects an Exchange account's mail	Exchange アカウントのメールをリダイレクトできるのはサーバー上のルールだけです
+	pinning	ピン留め
+	redirect to {who}	{who} にリダイレクトする
+	reply with the template “{name}”	テンプレート「{name}」で返信する
+	say whom it sends mail to	メールの送信先を指定してください
+	sends each message it matches to	一致した各メッセージの送信先:
+	set high importance	重要度を高にする
+	set low importance	重要度を低にする
+	set normal importance	重要度を標準にする
+	show a notification	通知を表示する
+	showing a notification	通知の表示
+	subject or text has “{text}”	件名または本文に「{text}」を含む
+	telling a category	分類の判定
+	telling a mailing list by its List-Id	List-Id によるメーリング リストの判定
+	telling a meeting request	会議の招待の判定
+	telling that you are the only recipient	自分だけが宛先かどうかの判定
+	telling when a message was received	受信日時の判定
+	text has “{text}”	本文に「{text}」を含む
+	the same test twice	同じ条件が 2 つあること
+	then deletes the message here	その後、ここにあるメッセージを削除します
+	there is no such template: {error}	そのテンプレートはありません: {error}
+	{who}: {text}	{who}: {text}

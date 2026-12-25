@@ -282,6 +282,12 @@ impl Session {
         if matches!(id, "mail.resend" | "mail.editAsNew") && crate::p::bool(params, "confirmed") == Some(true) {
             return Err("only the user says whether to go on with someone else's message, or one that loses its encryption: run it without `confirmed`, and the window asks them".into());
         }
+        // Nor whom a rule may send mail to by itself, seen by the user alone.
+        if id.starts_with("rules.") && id != "rules.server.delete" && crate::p::bool(params, "confirmed") == Some(true) {
+            return Err(
+                "only the user says whether a rule may send mail, or delete it for good: run it without `confirmed`, and the window asks them".into(),
+            );
+        }
         let hidden = match self.prefs.agents_hidden.is_empty() {
             true => None,
             false => self.agent_hidden_in(params, 0).or_else(|| self.agent_talk_hidden(id, params)),

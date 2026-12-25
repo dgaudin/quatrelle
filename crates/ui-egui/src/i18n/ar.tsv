@@ -5061,3 +5061,142 @@ margins	Normal	عادية
 	a task on a calendar server moves only to another of its account's lists there	لا تنتقل مهمة على خادم تقويم إلا إلى قائمة أخرى من قوائم حسابها على ذلك الخادم
 	this is its last time: mark it complete, or delete it	هذه هي المرة الأخيرة: ضع عليها علامة مكتملة، أو احذفها
 	this account's server goes on to a task's next time itself: skip this one in Outlook	خادم هذا الحساب ينتقل بنفسه إلى المرة التالية للمهمة: تخطَّ هذه المرة في Outlook
+# Rules: exceptions, what is looked at and done, and the question before mail leaves by itself.
+	+ Add an exception	+ إضافة استثناء
+	+ Add another exception	+ إضافة استثناء آخر
+	A copy goes in a folder of the rule's own account	تذهب النسخة إلى مجلد في حساب القاعدة نفسه
+	A header contains	إحدى الترويسات تحتوي على
+	A header's name has no space or accent	لا مسافات ولا أحرف غير لاتينية في اسم الترويسة
+	After	بعد
+	Any header, or its name	أي ترويسة، أو اسمها
+	At least, in KB	على الأقل، بالكيلوبايت
+	At most, in KB	على الأكثر، بالكيلوبايت
+	Before	قبل
+	Forward as an attachment to	إعادة توجيه كمرفق إلى
+	Has the category	لها الفئة
+	I'm in Cc	أنا في نسخة
+	I'm in To	أنا في إلى
+	I'm in To or Cc	أنا في إلى أو نسخة
+	I'm not in To	لست في إلى
+	If it {condition}, unless it {exception}: {action}	إذا كانت {condition}، إلا إذا كانت {exception}: {action}
+	Importance is	الأهمية هي
+	Is a meeting request	طلب اجتماع
+	It will go without asking you again, for as long as the rule is on. If you didn't choose these addresses yourself, cancel.	سيُرسل دون سؤالك مجددًا ما دامت القاعدة مفعّلة. إذا لم تختر هذه العناوين بنفسك، فألغِ.
+	Let it send	السماح بالإرسال
+	Let mail leave by itself?	هل تسمح بخروج البريد تلقائيًا؟
+	Made by a later version of Quatrelle: kept as it is, it doesn't run here	أنشأها إصدار أحدث من Quatrelle: محفوظة كما هي ولا تعمل هنا
+	Mail I send	البريد الذي أرسله
+	Mail I send: {rule}	البريد الذي أرسله: {rule}
+	Mail that comes in	البريد الوارد
+	Messages that would be deleted for good, at most: {n}	رسائل ستُحذف نهائيًا، على الأكثر: {n}
+	Messages that would leave, at most: {n}	رسائل ستُرسل، على الأكثر: {n}
+	Messages to read first, to know: {n}	رسائل يجب قراءتها أولًا لمعرفة ذلك: {n}
+	No template yet: My templates, in a message being written, makes them.	لا قوالب بعد: تُنشأ من «قوالبي» أثناء كتابة رسالة.
+	Not an email address: {who}	ليس عنوان بريد إلكتروني: {who}
+	Pick a template	اختر قالبًا
+	Received between	استُلمت بين
+	Redirect to	إعادة إرسال إلى
+	Reply with a template	الرد بقالب
+	Rules ran on the mail there now: {n} messages matched, {waiting} more are being read	طُبّقت القواعد على البريد الموجود: {n} رسائل مطابقة، ويجري قراءة {waiting} أخرى
+	Run	تشغيل
+	Run the rules on this mail?	هل تريد تشغيل القواعد على هذا البريد؟
+	Runs on	تسري على
+	Say whom it goes to	حدّد إلى من تُرسل
+	Sensitivity is	الحساسية هي
+	Sent only to me	مرسلة إليّ وحدي
+	Set the importance	تعيين الأهمية
+	Show a notification	إظهار إشعار
+	Size is	الحجم هو
+	Some of your rules were made by a later version of Quatrelle: they're kept, and don't run here	بعض قواعدك أنشأها إصدار أحدث من Quatrelle: هي محفوظة ولا تعمل هنا
+	Subject or text contains	الموضوع أو النص يحتوي على
+	Text contains	النص يحتوي على
+	The first day is after the second	اليوم الأول بعد الثاني
+	The first size is over the second	الحجم الأول أكبر من الثاني
+	The header's name	اسم الترويسة
+	The list's name or address	اسم القائمة أو عنوانها
+	The rule "{rule}" couldn't send a message: {error}	تعذّر على القاعدة «{rule}» إرسال رسالة: {error}
+	The rule "{rule}" sent a message	أرسلت القاعدة «{rule}» رسالة
+	The rule “{name}”:	القاعدة «{name}»:
+	The rule “{name}”: {error}	القاعدة «{name}»: {error}
+	The server can't run this rule so changed: {why}.	لا يستطيع الخادم تشغيل القاعدة بعد هذا التغيير: {why}.
+	Their senders would be answered.	سيتلقى مرسلوها ردًا.
+	These rules send mail by themselves, so they came in turned off: {rules}	هذه القواعد ترسل البريد تلقائيًا، لذلك استُوردت متوقفة: {rules}
+	They'd go to	ستذهب إلى
+	This rule runs on this computer: Quatrelle has to be open.	تعمل هذه القاعدة على هذا الكمبيوتر: يجب أن يكون Quatrelle مفتوحًا.
+	Too much mail for the rules to read at once: {n} messages were left as they are	البريد أكثر من أن تقرأه القواعد دفعة واحدة: تُركت {n} رسائل كما هي
+	Type the day as YYYY-MM-DD	اكتب اليوم بالصيغة YYYY-MM-DD
+	Type the size as a whole number of KB	اكتب الحجم عددًا صحيحًا بالكيلوبايت
+	Unless it matches any of these	إلا إذا طابقت أيًا من هذه
+	Unless it {exception}: {action}	إلا إذا كانت {exception}: {action}
+	What it deletes for good can't be brought back.	ما تحذفه نهائيًا لا يمكن استرجاعه.
+	What it says (else the rule's name)	نص الإشعار (وإلا فاسم القاعدة)
+	Words, separated by commas	كلمات تفصل بينها فواصل
+	Your rules have sent {n} messages in an hour: the others stay here, not sent	أرسلت قواعدك {n} رسائل في ساعة: تبقى الرسائل الأخرى هنا دون إرسال
+	a header has “{text}”	في إحدى ترويساتها «{text}»
+	a rule for the mail you send can't send mail, nor delete it for good	لا يمكن لقاعدة خاصة بالبريد الذي ترسله أن ترسل بريدًا أو تحذفه نهائيًا
+	a rule for the mail you send runs as it's sent	القاعدة الخاصة بالبريد الذي ترسله تعمل عند إرساله
+	answering with a template	الرد بقالب
+	answers each sender with the template “{name}”	ترد على كل مرسل بالقالب «{name}»
+	came after {when}	وصلت بعد {when}
+	came before {when}	وصلت قبل {when}
+	came between {after} and {before}	وصلت بين {after} و{before}
+	changing the importance	تغيير الأهمية
+	checking for attachments	التحقق من المرفقات
+	copy to {folder}	انسخه إلى {folder}
+	copying to several folders	النسخ إلى عدة مجلدات
+	delete for good	حذف نهائي
+	doesn't have me in To	لست فيها ضمن إلى
+	except if it {part}	إلا إذا كانت {part}
+	flagging	وضع علامة متابعة
+	forward as an attachment to {who}	أعد توجيهه كمرفق إلى {who}
+	forward to {who}	أعد توجيهه إلى {who}
+	forwarding (this server can only redirect)	إعادة التوجيه (هذا الخادم يستطيع إعادة الإرسال فقط)
+	has me in Cc	أنا فيها ضمن نسخة
+	has me in To	أنا فيها ضمن إلى
+	has me in To or Cc	أنا فيها ضمن إلى أو نسخة
+	header {name} has “{text}”	في الترويسة {name} «{text}»
+	is a meeting request	طلب اجتماع
+	is at least {n} KB	حجمها {n} كيلوبايت على الأقل
+	is at most {n} KB	حجمها {n} كيلوبايت على الأكثر
+	is from {min} to {max} KB	حجمها من {min} إلى {max} كيلوبايت
+	is in the category “{name}”	في الفئة «{name}»
+	is marked {sensitivity}	موسومة بأنها {sensitivity}
+	is of high importance	عالية الأهمية
+	is of low importance	منخفضة الأهمية
+	is of normal importance	عادية الأهمية
+	is sent only to me	مرسلة إليّ وحدي
+	it sends to someone the server alone knows the address of	ترسل إلى شخص لا يعرف عنوانه إلا الخادم
+	it would send mail back to its own account: {error}	ستعيد البريد إلى حسابها نفسه: {error}
+	looking in every header at once	البحث في كل الترويسات معًا
+	looking in one header by its name	البحث في ترويسة باسمها
+	looking in the subject, sender and recipients at once	البحث في الموضوع والمرسل والمستلمين معًا
+	looking in the text of the message	البحث في نص الرسالة
+	mail matching any one of its conditions	البريد الذي يطابق أيًا من شروطها
+	mail you send	البريد الذي ترسله
+	moving mail into another account	نقل البريد إلى حساب آخر
+	newsletters and automatic mail	النشرات والبريد التلقائي
+	not an email address: {error}	ليس عنوان بريد إلكتروني: {error}
+	notify “{text}”	أشعِر بـ «{text}»
+	only a rule on the server changes the importance	لا تغيّر الأهمية إلا قاعدة على الخادم
+	only a rule on the server redirects an Exchange account's mail	لا تعيد إرسال بريد حساب Exchange إلا قاعدة على الخادم
+	pinning	التثبيت
+	redirect to {who}	أعد إرساله إلى {who}
+	reply with the template “{name}”	رُدّ بالقالب «{name}»
+	say whom it sends mail to	حدّد إلى من ترسل البريد
+	sends each message it matches to	ترسل كل رسالة مطابقة إلى
+	set high importance	اجعل الأهمية عالية
+	set low importance	اجعل الأهمية منخفضة
+	set normal importance	اجعل الأهمية عادية
+	show a notification	أظهر إشعارًا
+	showing a notification	إظهار إشعار
+	subject or text has “{text}”	في الموضوع أو النص «{text}»
+	telling a category	تمييز فئة
+	telling a mailing list by its List-Id	تمييز قائمة بريدية من List-Id
+	telling a meeting request	تمييز طلب اجتماع
+	telling that you are the only recipient	معرفة أنك المستلم الوحيد
+	telling when a message was received	معرفة وقت استلام الرسالة
+	text has “{text}”	في النص «{text}»
+	the same test twice	الشرط نفسه مرتين
+	then deletes the message here	ثم تحذف الرسالة هنا
+	there is no such template: {error}	لا يوجد قالب بهذا الاسم: {error}
+	{who}: {text}	{who}: {text}

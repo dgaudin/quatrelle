@@ -347,6 +347,13 @@ impl MailApp {
     /// only the reading tools leave that account out.
     fn agent_run(&mut self, command: &str, params: &Value) -> Result<Value, String> {
         let ran = self.session.run_for_agent(command, params);
+        // A rule that would send, or rules run now that would: the user is asked, each address
+        // shown.
+        if let Ok(v) = &ran
+            && self.ui.dialog.is_none()
+        {
+            self.ask_about_rules(command, params, v);
+        }
         self.agent_ran(command, ran)
     }
 

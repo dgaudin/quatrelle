@@ -37,6 +37,7 @@ fn a_server_rule_is_changed_where_it_lives() {
         remote_id: Some("R3".into()),
         priority: Some(7),
         refused: None,
+        ..Default::default()
     };
     s.foreign_rules.push(ForeignRule {
         account: id.clone(),
@@ -98,6 +99,7 @@ fn server_rules_go_to_the_server_and_keep_their_id() {
         remote_id: None,
         priority: None,
         refused: None,
+        ..Default::default()
     };
     s.run("rules.set", &json!({ "rules": [rule] })).unwrap();
     let sent: Vec<(String, Vec<Rule>, Vec<String>)> = s
@@ -253,6 +255,7 @@ fn a_rule_given_again_without_its_id_keeps_the_one_the_server_gave_back() {
         remote_id: None,
         priority: None,
         refused: None,
+        ..Default::default()
     };
     s.run("rules.set", &json!({ "rules": [rule.clone()] })).unwrap();
     let answer = |cleared: Vec<String>| quatrelle_model::Event::ServerRules {
@@ -304,6 +307,7 @@ fn a_refused_rule_waits_to_be_changed() {
         remote_id: None,
         priority: None,
         refused: None,
+        ..Default::default()
     };
     s.run("rules.set", &json!({ "rules": [rule] })).unwrap();
     let sets = |s: &mut Session| s.take_jobs().into_iter().filter(|j| matches!(j, quatrelle_model::Job::SetServerRules { .. })).count();
@@ -401,6 +405,7 @@ fn a_read_of_the_rules_that_fails_is_no_refusal() {
         remote_id: None,
         priority: None,
         refused: None,
+        ..Default::default()
     };
     s.run("rules.set", &json!({ "rules": [rule] })).unwrap();
     s.take_jobs();
@@ -447,6 +452,7 @@ fn sieve_rules_go_to_an_imap_account() {
         remote_id: None,
         priority: None,
         refused: None,
+        ..Default::default()
     };
     assert!(!rule.server_ready() && rule.sieve_ready(), "Exchange can't, Sieve can");
     s.run("rules.set", &json!({ "rules": [rule] })).unwrap();
@@ -494,6 +500,7 @@ fn outlooks_copy_of_the_rules_is_replaced_when_the_user_says_so() {
         remote_id: None,
         priority: None,
         refused: None,
+        ..Default::default()
     };
     s.run("rules.set", &json!({ "rules": [rule] })).unwrap();
     s.take_jobs();
@@ -540,6 +547,7 @@ fn a_sieve_rule_is_refused_before_any_job_is_sent() {
         remote_id: Some("sieve:filters#0".into()),
         priority: None,
         refused: None,
+        ..Default::default()
     };
     s.foreign_rules.push(ForeignRule {
         account: account.clone(),

@@ -13,6 +13,8 @@ const MAX_RULE_FOLDERS_LOOKED: usize = 500;
 /// No folder id is longer: a longer one a rule names is never looked for.
 const MAX_RULE_FOLDER_ID: usize = 1024;
 
+mod going;
+
 /// The answer to the change `change` of `account`'s rules when it failed, and why; `read`: the
 /// server refused nothing (the change is made, or never went); `now`, the rules read again.
 pub(crate) fn rules_failed(account: &str, change: u64, why: String, read: bool, now: Option<Vec<quatrelle_model::organize::ForeignRule>>) -> Event {
@@ -54,7 +56,7 @@ impl Worker {
     fn rules_now(&mut self) -> Option<Vec<quatrelle_model::organize::ForeignRule>> {
         let read = match self.conn.as_ref() {
             Some(Conn::Ews(c)) => c.inbox_rules(),
-            Some(Conn::Graph(c)) => c.message_rules_whole(),
+            Some(Conn::Graph(c)) => c.message_rules(),
             _ => return None,
         };
         match read {
@@ -78,7 +80,6 @@ impl Worker {
         categories: Vec<(String, String)>,
         change: u64,
     ) {
-        use quatrelle_model::organize::RuleAction;
         let r =
             (|| -> Result<(Vec<(String, String)>, Vec<quatrelle_model::organize::ForeignRule>, Vec<quatrelle_model::organize::rulewatch::Rule>)> {
                 if rules.is_empty() && delete.is_empty() {
@@ -124,31 +125,22 @@ impl Worker {
                         active.as_deref() == Some(n) || (active.as_deref() == Some(crate::sieve::SCRIPT) && included.iter().any(|i| i == n))
                     };
                     let others = foreign_rules(&self.acc.id, &names, &bodies, is_on, &categories);
-                    let watch = watch_scripts(&self.acc.id, &names, &bodies, own_body.as_deref(), is_on, &categories);
+                    let mut watch = watch_scripts(&self.acc.id, &names, &bodies, is_on, &categories);
+                    watch.extend(self.watch_own_script(own_body.as_deref(), is_on(crate::sieve::SCRIPT), &categories));
                     self.tell_rules_not_running(own_body.as_deref(), active.as_deref());
                     return Ok((ids, others, watch));
                 }
                 // The folder each rule files mail into, by the id the server knows it by.
                 let mut wanted: Vec<(quatrelle_model::organize::Rule, Option<String>)> = Vec::new();
-                for rule in rules.iter().filter(|r| r.server && r.server_ready()) {
-                    let folder: Option<&str> = rule.actions.iter().find_map(|a| match a {
-                        RuleAction::MoveTo(path) => Some(path.as_str()),
-                        RuleAction::MoveToRole(role) => self.folders.iter().find(|f| f.role == *role && f.mailbox.is_none()).map(|f| f.path.as_str()),
-                        _ => None,
-                    });
-                    let moves = rule.actions.iter().any(|a| matches!(a, RuleAction::MoveTo(_) | RuleAction::MoveToRole(_)));
-                    let id = match folder.map(|path| self.jstate.mailbox(path).map(str::to_string)) {
-                        Some(Ok(id)) => Some(id),
+                let kind = self.rules_kind();
+                for rule in rules.iter().filter(|r| r.server && r.server_ready_for(kind)) {
+                    match self.with_folder_ids(rule) {
+                        Ok(there) => wanted.push(there),
                         // Its folder isn't on the server (any more), or the mailbox has none of that
                         // kind (no Archive): keeping the rule here is better than filing mail nowhere —
                         // sent without its move, it reached the server doing nothing.
-                        Some(Err(_)) | None if moves => {
-                            self.notice(format!("the rule \"{}\" waits: its folder isn't on the server", rule.name));
-                            continue;
-                        }
-                        Some(Err(_)) | None => None,
-                    };
-                    wanted.push((rule.clone(), id));
+                        Err(_) => self.notice(format!("the rule \"{}\" waits: its folder isn't on the server", rule.name)),
+                    }
                 }
                 let ids = match self.conn.as_mut() {
                     Some(Conn::Ews(c)) => c.set_inbox_rules(&wanted, &delete),
@@ -159,11 +151,7 @@ impl Worker {
                 // every rule the server listed, Quatrelle's own included.
                 let (all, mut watch) = match self.conn.as_ref() {
                     Some(Conn::Ews(c)) => c.inbox_rules_watch()?,
-                    Some(Conn::Graph(c)) => {
-                        let all = c.message_rules()?;
-                        let watch = all.iter().map(quatrelle_model::organize::rulewatch::from_foreign).collect();
-                        (all, watch)
-                    }
+                    Some(Conn::Graph(c)) => c.message_rules_watch()?,
                     _ => (Vec::new(), Vec::new()),
                 };
                 self.tell_outlook_rules_copy();
@@ -244,7 +232,8 @@ impl Worker {
             let is_on =
                 |n: &str| active.as_deref() == Some(n) || (active.as_deref() == Some(crate::sieve::SCRIPT) && included.iter().any(|i| i == n));
             let others = foreign_rules(&self.acc.id, &names, &bodies, is_on, categories);
-            let watch = watch_scripts(&self.acc.id, &names, &bodies, own_body.as_deref(), is_on, categories);
+            let mut watch = watch_scripts(&self.acc.id, &names, &bodies, is_on, categories);
+            watch.extend(self.watch_own_script(own_body.as_deref(), is_on(crate::sieve::SCRIPT), categories));
             self.tell_rules_not_running(own_body.as_deref(), active.as_deref());
             return Ok((ids, others, cleared, watch));
         }
@@ -252,11 +241,7 @@ impl Worker {
         // included: an attacker's rule must not hide behind the split.
         let (all, mut watch) = match self.conn.as_ref() {
             Some(Conn::Ews(c)) => c.inbox_rules_watch()?,
-            Some(Conn::Graph(c)) => {
-                let all = c.message_rules()?;
-                let watch = all.iter().map(quatrelle_model::organize::rulewatch::from_foreign).collect();
-                (all, watch)
-            }
+            Some(Conn::Graph(c)) => c.message_rules_watch()?,
             _ => return Err(NetError::No("this server keeps no inbox rules".into())),
         };
         self.tell_outlook_rules_copy();
@@ -305,7 +290,7 @@ impl Worker {
         for f in rules.iter_mut() {
             let Some(rule) = &mut f.rule else { continue };
             for a in &mut rule.actions {
-                if let quatrelle_model::organize::RuleAction::MoveTo(path) = a
+                if let quatrelle_model::organize::RuleAction::MoveTo(path) | quatrelle_model::organize::RuleAction::CopyTo(path) = a
                     && let Some(id) = path.strip_prefix("id:")
                     && let Some(found) = self.path_of_folder_id(id)
                 {
@@ -331,7 +316,7 @@ impl Worker {
         self.resolve_rule_folders(others);
         self.resolve_watch_folders(watch);
         let named = others.iter().filter_map(|f| f.rule.as_ref()).flat_map(|r| &r.actions).filter_map(|a| match a {
-            RuleAction::MoveTo(path) => path.strip_prefix("id:"),
+            RuleAction::MoveTo(path) | RuleAction::CopyTo(path) => path.strip_prefix("id:"),
             _ => None,
         });
         let watched = watch.iter().flat_map(|r| &r.actions).filter_map(|a| match a {
@@ -394,18 +379,11 @@ impl Worker {
             let mut rule = rule.clone();
             rule.remote_id = Some(id.to_string());
             rule.server = true;
-            let folder: Option<String> = match rule.actions.iter().find_map(|a| match a {
-                RuleAction::MoveTo(path) => Some(path.clone()),
-                RuleAction::MoveToRole(role) => self.folders.iter().find(|f| f.role == *role && f.mailbox.is_none()).map(|f| f.path.clone()),
-                _ => None,
-            }) {
-                Some(path) => Some(match path.strip_prefix("id:") {
-                    Some(id) => id.to_string(),
-                    None => self.jstate.mailbox(&path)?.to_string(),
-                }),
-                None => None,
-            };
-            let wanted = [(rule, folder)];
+            // What the server can't do is said, never left out.
+            if let Some(why) = rule.server_blockers_for(self.rules_kind()).first() {
+                return Err(NetError::No(format!("the server's rules can't do this: {why}")));
+            }
+            let wanted = [self.with_folder_ids(&rule)?];
             match self.conn.as_mut() {
                 Some(Conn::Ews(c)) => c.set_inbox_rules(&wanted, &[]).map(|_| ()),
                 Some(Conn::Graph(c)) => c.set_message_rules(&wanted, &[]).map(|_| ()),
@@ -501,7 +479,7 @@ impl Worker {
             let mut missing = false;
             for a in &rule.actions {
                 match a {
-                    RuleAction::MoveTo(path) => {
+                    RuleAction::MoveTo(path) | RuleAction::CopyTo(path) => {
                         if self.folders.iter().any(|f| &f.path == path) {
                             actions.push(a.clone());
                         } else {
@@ -608,19 +586,20 @@ fn foreign_rules(
     rules
 }
 
-/// Every script the server lists — Quatrelle's own included — as the rule watch reads them.
+/// The scripts the server lists as the rule watch reads them, but Quatrelle's own
+/// (`Worker::watch_own_script`).
 fn watch_scripts(
     account: &str,
     names: &[String],
     bodies: &[(String, String)],
-    own_body: Option<&str>,
     is_on: impl Fn(&str) -> bool,
     categories: &[(String, String)],
 ) -> Vec<quatrelle_model::organize::rulewatch::Rule> {
     names
         .iter()
+        .filter(|n| n.as_str() != crate::sieve::SCRIPT)
         .flat_map(|n| {
-            let body = if n.as_str() == crate::sieve::SCRIPT { own_body } else { bodies.iter().find(|(b, _)| b == n).map(|(_, b)| b.as_str()) };
+            let body = bodies.iter().find(|(b, _)| b == n).map(|(_, b)| b.as_str());
             foreign_script(account, n, body, is_on(n), categories)
         })
         .map(|r| quatrelle_model::organize::rulewatch::from_foreign(&r))
