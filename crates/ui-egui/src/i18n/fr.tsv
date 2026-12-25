@@ -4878,7 +4878,7 @@ key	Right	Droite
 	That day, {zone} is {shift} from the hours shown at the side	Ce jour-là, {zone} a {shift} d’écart avec les heures affichées sur le côté
 	For part of that day, {zone} is {shift} from the hours shown at the side	Une partie de ce jour-là, {zone} a {shift} d’écart avec les heures affichées sur le côté
 	An account that keeps nothing on this computer is left as it is.	Un compte qui ne garde rien sur cet ordinateur n’est pas touché.
-	Export contacts (CSV)	Exporter des contacts (CSV)
+	Export contacts (CSV)	Exporter les contacts (CSV)
 	Import contacts (CSV)	Importer des contacts (CSV)
 	Contacts (CSV)	Contacts (CSV)
 	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	Importez ou exportez des contacts au format CSV (Outlook, Google Contacts ou Thunderbird).
@@ -4889,3 +4889,6 @@ key	Right	Droite
 	Open the file again afterwards to add them.	Rouvrez ensuite le fichier pour les ajouter.
 	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	Contacts qui ont plus que ce qu’un fichier CSV peut contenir (une photo, une sixième adresse de messagerie…) : {n}. « Transférer le contact » en fait une fiche (.vcf) qui garde tout.
 	Contact groups left out: {n}.	Groupes de contacts laissés de côté : {n}.
+	a CSV file holds 50,000 contacts at most	un fichier CSV contient 50 000 contacts au plus
+	these contacts make a CSV file of more than 16 MB: choose an address book, or search for some	ces contacts font un fichier CSV de plus de 16 Mo : choisissez un carnet d’adresses, ou recherchez-en quelques-uns
+	none of its columns is a contact's, or it is too big to be read	aucune de ses colonnes n’est celle d’un contact, ou il est trop volumineux pour être lu

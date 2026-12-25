@@ -4888,3 +4888,6 @@ key	Right	Direita
 	Open the file again afterwards to add them.	Depois, abra o arquivo novamente para adicioná-los.
 	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	Contatos com mais do que um arquivo CSV comporta (uma foto, um sexto endereço de e-mail…): {n}. “Encaminhar contato” cria um cartão (.vcf) que guarda tudo.
 	Contact groups left out: {n}.	Grupos de contatos deixados de fora: {n}.
+	a CSV file holds 50,000 contacts at most	um arquivo CSV comporta no máximo 50.000 contatos
+	these contacts make a CSV file of more than 16 MB: choose an address book, or search for some	estes contatos formam um arquivo CSV de mais de 16 MB: escolha um catálogo de endereços ou pesquise alguns
+	none of its columns is a contact's, or it is too big to be read	nenhuma das colunas é de contatos, ou ele é grande demais para ser lido

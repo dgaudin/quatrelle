@@ -9,6 +9,13 @@ use quatrelle_model::vcard::csv;
 
 use super::*;
 
+/// Why a file isn't read as contacts, or some aren't written ([`csv::MAX_CARDS`],
+/// [`csv::MAX_OUTPUT_BYTES`]): said in the interface's language.
+const NOT_CONTACTS: &str = "none of its columns is a contact's, or it is too big to be read";
+const TOO_MANY: &str = "a CSV file holds 50,000 contacts at most";
+const TOO_BIG: &str = "these contacts make a CSV file of more than 16 MB: choose an address book, or search for some";
+pub const CONTACTS_CSV_REFUSALS: [&str; 3] = [NOT_CONTACTS, TOO_MANY, TOO_BIG];
+
 /// Contacts written as a CSV ([`Session::contacts_csv`]).
 #[derive(Debug)]
 pub struct ContactsCsv {
@@ -153,7 +160,7 @@ impl Session {
         let p = self.pim_mut(&account);
         let book = p.default_book().ok_or_else(|| CmdError::Disabled("no address book to add to".into()))?;
         let mut held = FromFile::new(account.clone(), book.id.clone(), book.name.clone());
-        let read = csv::read(bytes).ok_or_else(|| CmdError::Params("no contact columns could be read as CSV".into()))?;
+        let read = csv::read(bytes).ok_or_else(|| CmdError::Params(NOT_CONTACTS.into()))?;
         let csv::Read { cards, unread, ignored } = read;
         held.unreadable = unread;
         held.ignored = ignored;
@@ -202,12 +209,11 @@ impl Session {
         people.retain(|person| !person.card.is_group());
         let groups = found.saturating_sub(people.len());
         if people.len() > csv::MAX_CARDS {
-            return Err(CmdError::Params(format!("too many contacts to export as CSV: {} at most", csv::MAX_CARDS)));
+            return Err(CmdError::Params(TOO_MANY.into()));
         }
         let contacts = people.len();
         let cards: Vec<Card> = people.into_iter().map(|person| person.card).collect();
-        let text = csv::write_bounded(&cards, csv::MAX_OUTPUT_BYTES)
-            .ok_or_else(|| CmdError::Params(format!("contacts CSV export is too big: {} bytes at most", csv::MAX_OUTPUT_BYTES)))?;
+        let text = csv::write_bounded(&cards, csv::MAX_OUTPUT_BYTES).ok_or_else(|| CmdError::Params(TOO_BIG.into()))?;
         let incomplete = cards.iter().filter(|card| !csv::whole(card)).count();
         Ok(ContactsCsv { bytes: text.into_bytes(), contacts, incomplete, groups })
     }

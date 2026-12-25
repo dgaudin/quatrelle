@@ -4883,10 +4883,13 @@ key	Right	Вправо
 	Import contacts (CSV)	Импорт контактов (CSV)
 	Contacts (CSV)	Контакты (CSV)
 	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	Импортируйте или экспортируйте контакты в формате CSV (Outlook, Google Contacts или Thunderbird).
-	Ignored columns: {columns}	Игнорированные столбцы: {columns}
+	Ignored columns: {columns}	Пропущенные столбцы: {columns}
 	CSV files	Файлы CSV
 	Couldn't export contacts: {error}	Не удалось экспортировать контакты: {error}
 	This CSV file is too big to import	Этот CSV-файл слишком велик для импорта
 	Open the file again afterwards to add them.	Чтобы добавить остальное, затем откройте файл ещё раз.
 	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	Контакты, в которых больше, чем вмещает файл CSV (фотография, шестой адрес электронной почты…): {n}. Команда «Переслать контакт» создаёт карточку (.vcf), в которой сохраняется всё.
 	Contact groups left out: {n}.	Пропущено групп контактов: {n}.
+	a CSV file holds 50,000 contacts at most	в файле CSV помещается не более 50 000 контактов
+	these contacts make a CSV file of more than 16 MB: choose an address book, or search for some	эти контакты дают файл CSV больше 16 МБ: выберите адресную книгу или найдите только некоторые
+	none of its columns is a contact's, or it is too big to be read	ни один из столбцов не относится к контактам, или файл слишком велик для чтения

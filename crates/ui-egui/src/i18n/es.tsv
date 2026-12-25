@@ -4881,7 +4881,7 @@ key	Right	Derecha
 	Export contacts (CSV)	Exportar contactos (CSV)
 	Import contacts (CSV)	Importar contactos (CSV)
 	Contacts (CSV)	Contactos (CSV)
-	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	Importa o exporta contactos como CSV (Outlook, Google Contacts o Thunderbird).
+	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	Importe o exporte contactos en formato CSV (Outlook, Google Contacts o Thunderbird).
 	Ignored columns: {columns}	Columnas ignoradas: {columns}
 	CSV files	Archivos CSV
 	Couldn't export contacts: {error}	No se pudieron exportar los contactos: {error}
@@ -4889,3 +4889,6 @@ key	Right	Derecha
 	Open the file again afterwards to add them.	Abra después el archivo otra vez para añadirlos.
 	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	Contactos con más de lo que cabe en un archivo CSV (una imagen, una sexta dirección de correo…): {n}. «Reenviar contacto» crea una tarjeta (.vcf) que lo conserva todo.
 	Contact groups left out: {n}.	Grupos de contactos omitidos: {n}.
+	a CSV file holds 50,000 contacts at most	un archivo CSV contiene 50.000 contactos como máximo
+	these contacts make a CSV file of more than 16 MB: choose an address book, or search for some	estos contactos forman un archivo CSV de más de 16 MB: elija una libreta de direcciones o busque algunos
+	none of its columns is a contact's, or it is too big to be read	ninguna de sus columnas es de contactos, o es demasiado grande para leerlo

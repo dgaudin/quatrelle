@@ -3,7 +3,7 @@
 //! Engine tests: contacts CSV bytes, conservative repeat-import identity, and scoped export.
 
 use quatrelle_model::pim::{LOCAL, StoredCard};
-use quatrelle_model::vcard::Card;
+use quatrelle_model::vcard::{Card, csv};
 
 use super::*;
 
@@ -358,9 +358,9 @@ fn an_export_says_what_it_leaves_out() {
     s.run("contact.create", &json!({"name": "Left Ben 4d2", "emails": emails})).unwrap();
     s.run("contact.create", &json!({"name": "Left Cleo 4d2", "ims": ["cleo@chat.example"]})).unwrap();
     s.run("group.create", &json!({"name": "Left Group 4d2", "members": ["ana@example.com"]})).unwrap();
-    let csv = s.contacts_csv("4d2", None, None).unwrap();
-    assert_eq!((csv.contacts, csv.incomplete, csv.groups), (3, 2, 1));
-    let text = String::from_utf8(csv.bytes).unwrap();
+    let out = s.contacts_csv("4d2", None, None).unwrap();
+    assert_eq!((out.contacts, out.incomplete, out.groups), (3, 2, 1));
+    let text = String::from_utf8(out.bytes).unwrap();
     assert!(text.contains("Left Ana") && !text.contains("Left Group"), "a group isn't written as a person");
     let scratch = TempFolder::new("csv-left-out");
     let path = scratch.0.join("contacts.csv").display().to_string();
@@ -396,27 +396,22 @@ fn export_replaces_a_link_without_following_it_and_a_failed_rename_keeps_the_old
 
 #[test]
 fn export_output_has_an_exact_byte_bound() {
-    let csv = quatrelle_model::vcard::csv::write(&[]);
-    assert_eq!(quatrelle_model::vcard::csv::write_bounded(&[], csv.len()).as_deref(), Some(csv.as_str()));
-    assert!(quatrelle_model::vcard::csv::write_bounded(&[], csv.len() - 1).is_none(), "one byte less refuses the same output");
+    let text = csv::write(&[]);
+    assert_eq!(csv::write_bounded(&[], text.len()).as_deref(), Some(text.as_str()));
+    assert!(csv::write_bounded(&[], text.len() - 1).is_none(), "one byte less refuses the same output");
 
     let mut s = sample_session("csv-export-bytes");
     let p = s.pim_mut("sample");
-    let cards = quatrelle_model::vcard::csv::MAX_OUTPUT_BYTES / quatrelle_model::vcard::csv::MAX_FIELD_BYTES + 1;
+    let cards = csv::MAX_OUTPUT_BYTES / csv::MAX_FIELD_BYTES + 1;
     for n in 0..cards {
         p.cards.push(StoredCard {
             book: LOCAL.into(),
-            card: Card {
-                uid: format!("csv-bytes-{n}"),
-                name: format!("CSV Huge {n}"),
-                note: "x".repeat(quatrelle_model::vcard::csv::MAX_FIELD_BYTES),
-                ..Default::default()
-            },
+            card: Card { uid: format!("csv-bytes-{n}"), name: format!("CSV Huge {n}"), note: "x".repeat(csv::MAX_FIELD_BYTES), ..Default::default() },
             ..Default::default()
         });
     }
     let error = s.contacts_csv("CSV Huge", None, None).unwrap_err().to_string();
-    assert!(error.contains("too big") && error.contains("16777216"), "{error}");
+    assert!(error.contains("more than 16 MB") && csv::MAX_OUTPUT_BYTES == 16 << 20, "{error}");
     done(s);
 }
 
@@ -424,7 +419,7 @@ fn export_output_has_an_exact_byte_bound() {
 fn export_refuses_to_silently_truncate_past_the_model_cap() {
     let mut s = sample_session("csv-export-cap");
     let p = s.pim_mut("sample");
-    for n in 0..=quatrelle_model::vcard::csv::MAX_CARDS {
+    for n in 0..=csv::MAX_CARDS {
         p.cards.push(StoredCard {
             book: LOCAL.into(),
             card: Card { uid: format!("csv-cap-{n}"), name: format!("CSV Cap {n}"), ..Default::default() },
@@ -432,6 +427,6 @@ fn export_refuses_to_silently_truncate_past_the_model_cap() {
         });
     }
     let error = s.contacts_csv("CSV Cap", None, None).unwrap_err().to_string();
-    assert!(error.contains("50000"), "{error}");
+    assert!(error.contains("50,000 contacts at most") && csv::MAX_CARDS == 50_000, "{error}");
     done(s);
 }

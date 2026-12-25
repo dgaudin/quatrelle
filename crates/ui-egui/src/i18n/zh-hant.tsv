@@ -4889,14 +4889,17 @@ key	Right	向右鍵
 	That day, {zone} is {shift} from the hours shown at the side	當天，{zone} 與側邊顯示的時間相差 {shift}
 	For part of that day, {zone} is {shift} from the hours shown at the side	當天的部分時間，{zone} 與側邊顯示的時間相差 {shift}
 	An account that keeps nothing on this computer is left as it is.	不在此電腦上保存任何內容的帳戶保持不變。
-	Export contacts (CSV)	匯出聯絡人（CSV）
-	Import contacts (CSV)	匯入聯絡人（CSV）
-	Contacts (CSV)	聯絡人（CSV）
-	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	將聯絡人匯入或匯出為 CSV（Outlook、Google Contacts 或 Thunderbird）。
+	Export contacts (CSV)	匯出連絡人（CSV）
+	Import contacts (CSV)	匯入連絡人（CSV）
+	Contacts (CSV)	連絡人（CSV）
+	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	將連絡人匯入或匯出為 CSV（Outlook、Google Contacts 或 Thunderbird）。
 	Ignored columns: {columns}	忽略的欄：{columns}
 	CSV files	CSV 檔案
-	Couldn't export contacts: {error}	無法匯出聯絡人：{error}
+	Couldn't export contacts: {error}	無法匯出連絡人：{error}
 	This CSV file is too big to import	此 CSV 檔案太大，無法匯入
 	Open the file again afterwards to add them.	之後再次開啟該檔案即可加入其餘項目。
-	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	含有 CSV 檔案無法容納之內容（相片、第六個電子郵件地址等）的聯絡人：{n}。「轉寄連絡人」產生的名片（.vcf）會保留全部內容。
+	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	含有 CSV 檔案無法容納之內容（相片、第六個電子郵件地址等）的連絡人：{n}。「轉寄連絡人」產生的名片（.vcf）會保留全部內容。
 	Contact groups left out: {n}.	略過的連絡人群組：{n}。
+	a CSV file holds 50,000 contacts at most	一個 CSV 檔案最多容納 50,000 個連絡人
+	these contacts make a CSV file of more than 16 MB: choose an address book, or search for some	這些連絡人產生的 CSV 檔案超過 16 MB：請選擇一個通訊錄，或搜尋其中一部分
+	none of its columns is a contact's, or it is too big to be read	其中沒有任何連絡人欄，或檔案太大而無法讀取

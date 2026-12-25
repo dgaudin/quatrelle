@@ -4897,3 +4897,6 @@ key	Right	向右键
 	Open the file again afterwards to add them.	之后再次打开该文件即可添加其余项。
 	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	含有 CSV 文件无法容纳的内容（照片、第六个电子邮件地址等）的联系人：{n}。“转发联系人”生成的名片（.vcf）会保留全部内容。
 	Contact groups left out: {n}.	略过的联系人组：{n}。
+	a CSV file holds 50,000 contacts at most	一个 CSV 文件最多容纳 50,000 个联系人
+	these contacts make a CSV file of more than 16 MB: choose an address book, or search for some	这些联系人生成的 CSV 文件超过 16 MB：请选择一个通讯簿，或搜索其中一部分
+	none of its columns is a contact's, or it is too big to be read	其中没有任何联系人列，或文件太大而无法读取

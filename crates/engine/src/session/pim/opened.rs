@@ -14,7 +14,7 @@ use super::*;
 
 mod csv;
 
-pub use csv::ContactsCsv;
+pub use csv::{CONTACTS_CSV_REFUSALS, ContactsCsv};
 
 /// Events added from one calendar file, at most.
 pub const MAX_FILE_EVENTS: usize = 500;

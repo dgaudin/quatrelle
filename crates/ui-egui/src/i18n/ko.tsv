@@ -4888,3 +4888,6 @@ key	Right	오른쪽 화살표
 	Open the file again afterwards to add them.	나머지는 나중에 파일을 다시 열어 추가하세요.
 	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	CSV 파일에 다 담을 수 없는 내용(사진, 여섯 번째 전자 메일 주소 등)이 있는 연락처: {n}. ‘연락처 전달’로 만드는 카드(.vcf)에는 모든 내용이 남습니다.
 	Contact groups left out: {n}.	제외된 연락처 그룹: {n}.
+	a CSV file holds 50,000 contacts at most	CSV 파일에는 연락처를 최대 50,000개까지 넣을 수 있습니다
+	these contacts make a CSV file of more than 16 MB: choose an address book, or search for some	이 연락처로 만드는 CSV 파일은 16MB를 넘습니다. 주소록을 선택하거나 일부만 검색하세요
+	none of its columns is a contact's, or it is too big to be read	연락처에 해당하는 열이 없거나 너무 커서 읽을 수 없습니다

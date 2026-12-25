@@ -559,7 +559,10 @@ impl MailApp {
             Err(CmdError::Disabled(_)) => {
                 self.session.notice(tl!("Add an account first: events and people are kept with an account.").to_string(), true)
             }
-            Err(e) => self.session.notice(tf!("Couldn't open {file}: {error}", file = name, error = e.to_string()), true),
+            Err(e) => {
+                let why = crate::i18n::error(e.to_string().trim_start_matches("bad parameters: "));
+                self.session.notice(tf!("Couldn't open {file}: {error}", file = name, error = why), true);
+            }
         }
     }
 

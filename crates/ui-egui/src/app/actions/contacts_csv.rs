@@ -25,6 +25,11 @@ impl ContactsCsvScope {
     }
 }
 
+/// A refusal in the interface's language, without the engine's word for it.
+fn why(error: &quatrelle_engine::CmdError) -> String {
+    crate::i18n::error(error.to_string().trim_start_matches("bad parameters: "))
+}
+
 impl MailApp {
     /// Ask for a CSV natively, or for the browser's byte-backed picker.
     pub(crate) fn import_contacts_csv(&mut self) {
@@ -56,7 +61,7 @@ impl MailApp {
                     self.ui.dialog = Some(Dialog::preview(&v, &self.session.clock));
                 }
             }
-            Err(e) => self.session.notice(tf!("Couldn't open {file}: {error}", file = name, error = e.to_string()), true),
+            Err(e) => self.session.notice(tf!("Couldn't open {file}: {error}", file = name, error = why(&e)), true),
         }
     }
 
@@ -91,7 +96,7 @@ impl MailApp {
                 };
                 self.session.notice(format!("{added}{left_out}"), false);
             }
-            Err(e) => self.session.notice(tf!("Couldn't open {file}: {error}", file = name, error = e.to_string()), true),
+            Err(e) => self.session.notice(tf!("Couldn't open {file}: {error}", file = name, error = why(&e)), true),
         }
     }
 
@@ -140,6 +145,6 @@ impl MailApp {
     }
 
     fn contacts_csv_error(&mut self, error: quatrelle_engine::CmdError) {
-        self.session.notice(tf!("Couldn't export contacts: {error}", error = error.to_string()), true);
+        self.session.notice(tf!("Couldn't export contacts: {error}", error = why(&error)), true);
     }
 }

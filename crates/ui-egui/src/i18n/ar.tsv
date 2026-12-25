@@ -4889,8 +4889,11 @@ key	Right	سهم لليمين
 	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	استيراد جهات الاتصال أو تصديرها بتنسيق CSV (Outlook أو Google Contacts أو Thunderbird).
 	Ignored columns: {columns}	الأعمدة التي تم تجاهلها: {columns}
 	CSV files	ملفات CSV
-	Couldn't export contacts: {error}	تعذر تصدير جهات الاتصال: {error}
+	Couldn't export contacts: {error}	تعذّر تصدير جهات الاتصال: {error}
 	This CSV file is too big to import	حجم ملف CSV هذا كبير جدًا بحيث لا يمكن استيراده
 	Open the file again afterwards to add them.	افتح الملف مرة أخرى بعد ذلك لإضافتها.
 	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	جهات اتصال تحتوي على أكثر مما يتسع له ملف CSV (صورة، عنوان بريد إلكتروني سادس…): {n}. ينشئ الأمر «إعادة توجيه جهة الاتصال» بطاقة (.vcf) تحتفظ بكل شيء.
 	Contact groups left out: {n}.	مجموعات جهات الاتصال المستبعدة: {n}.
+	a CSV file holds 50,000 contacts at most	يتسع ملف CSV لـ 50,000 جهة اتصال على الأكثر
+	these contacts make a CSV file of more than 16 MB: choose an address book, or search for some	تُكوّن جهات الاتصال هذه ملف CSV يتجاوز 16 م.ب: اختر دفتر عناوين أو ابحث عن بعضها
+	none of its columns is a contact's, or it is too big to be read	لا يخص أيٌّ من أعمدته جهات الاتصال، أو أنه كبير جدًا بحيث تتعذر قراءته
