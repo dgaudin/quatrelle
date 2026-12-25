@@ -6,8 +6,8 @@
 use std::io::BufRead;
 
 use super::written::{
-    address_key, address_of, charset_of, im_of, keep_written, kind, name_of, nickname_of, note_of, nth_key, org_of, params_of, private_of, prop_of,
-    quoted_printable, quoted_printable_line, reread_head, split_line, text_of, uri_of, written_key,
+    address_key, address_of, charset_of, im_of, keep_written, kind, later_line, name_of, nickname_of, note_of, nth_key, org_of, params_of,
+    private_of, prop_of, quoted_printable, quoted_printable_line, reread_head, split_line, text_of, uri_of, written_key,
 };
 use super::*;
 
@@ -134,6 +134,8 @@ pub fn photo_line(text: &str) -> Option<String> {
 #[derive(Default)]
 struct Assembler {
     cur: Option<Card>,
+    /// It's a vCard 2.1, whose lines no later version has as they are ([`later_line`]).
+    old: bool,
     /// Those of [`ONE_EACH`] read into the card's fields, and its `CATEGORIES` lines read.
     read: Vec<&'static str>,
     category_lines: usize,
@@ -168,10 +170,14 @@ impl Assembler {
             "END" if value.trim().eq_ignore_ascii_case("VCARD") => return self.cur.take(),
             _ => {
                 let c = self.cur.as_mut()?;
+                let later = if self.old { later_line(head, value, &params) } else { None };
+                let raw = later.as_deref().unwrap_or(raw);
                 let one = ONE_EACH.iter().copied().find(|p| *p == name).filter(|p| !self.read.contains(p) && !says_nothing(p, value, &params));
                 let first = one.is_some();
                 match name.as_str() {
                     "VERSION" if value.trim() == "3.0" => c.version = "3.0".into(),
+                    // Written again as 3.0, which has all that 2.1 does.
+                    "VERSION" if value.trim() == "2.1" => (c.version, self.old) = ("3.0".into(), true),
                     "VERSION" | "PRODID" | "REV" => {}
                     "UID" => c.uid = crate::ical::stored_uid(value),
                     "FN" if first => c.name = text_of(value),

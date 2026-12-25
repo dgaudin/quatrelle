@@ -170,6 +170,32 @@ pub(super) fn params_of(head: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// A line of a vCard 2.1 as 3.0 has it: its value `value` as decoded, on one line, and its bare
+/// types (`WORK;PREF`) named; no character set, no encoding but base64's. `None`: it's the same.
+pub(super) fn later_line(head: &str, value: &str, params: &[(String, String)]) -> Option<String> {
+    let plain = |(k, v): &(String, String)| !v.is_empty() && !matches!(k.as_str(), "CHARSET" | "ENCODING");
+    if params.iter().all(plain) && !value.contains(['\r', '\n']) {
+        return None;
+    }
+    let encoding = |word: &str| matches!(word, "QUOTED-PRINTABLE" | "BASE64" | "B" | "7BIT" | "8BIT");
+    let is_base64 = |word: &str| matches!(word.trim().to_ascii_uppercase().as_str(), "BASE64" | "B");
+    let (mut types, mut rest, mut base64) = (Vec::new(), String::new(), false);
+    for (k, v) in params {
+        match k.as_str() {
+            "CHARSET" => {}
+            "ENCODING" => base64 |= is_base64(v),
+            _ if v.is_empty() && encoding(k) => base64 |= is_base64(k),
+            _ if v.is_empty() => types.push(k.as_str()),
+            "TYPE" => types.push(v.as_str()),
+            _ => rest.push_str(&format!(";{k}={v}")),
+        }
+    }
+    let name = head.split(';').next().unwrap_or_default();
+    let types = if types.is_empty() { String::new() } else { format!(";TYPE={}", types.join(",")) };
+    let value = value.replace("\r\n", "\n").replace(['\r', '\n'], "\\n");
+    Some(format!("{name}{types}{rest}{}:{value}", if base64 { ";ENCODING=b" } else { "" }))
+}
+
 /// Where an address's or number's line as written is kept ([`Card::as_written`]).
 pub(super) fn written_key(prop: &str, value: &str) -> String {
     format!("{prop}:{value}")

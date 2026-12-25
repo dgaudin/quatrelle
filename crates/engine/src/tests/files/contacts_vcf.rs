@@ -360,3 +360,36 @@ BEGIN:VCARD\r\nUID:n\r\nTITLE:Nobody\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:Cut\r\nBE
     assert!(added < 110 && added + more == 110, "so many bytes at once: {first}");
     assert_eq!(add_path(&mut s, &path).unwrap()["added"].as_u64(), Some(more), "then the rest");
 }
+
+/// Classic Outlook's two exports of one person, in French: the CSV has every address, with a
+/// birthday of this century or the last by today's date, and its card, vCard 2.1, adds nobody and
+/// goes out again as what any program reads.
+#[test]
+fn outlooks_two_exports_are_one_person() {
+    let (mut s, id) = plain("vcf-outlook");
+    let csv = "\u{feff}\"Prénom\",\"Nom\",\"Adresse de courrier\",\"Type de courrier\",\"Nom complet de l'adresse de courrier\",\"Anniversaire\",\"Notes\",\"Sexe\"\r\n\
+\"Zoé\",\"Martin 8c\",\"zoe8c@studio.example\",\"SMTP\",\"Zoé Martin 8c (zoe8c@studio.example)\",\"3/4/80\",\"Une note\n\n\"\r\n\r\n";
+    let params = json!({"name": "contacts.CSV", "data": csv.as_bytes()});
+    let held = s.run("file.open", &params).unwrap();
+    assert_eq!(
+        (held["count"].as_u64(), held["unreadable"].as_u64(), held["ignored"].as_array().map(Vec::len)),
+        (Some(1), Some(0), Some(0)),
+        "{held}"
+    );
+    s.run("file.add", &params).unwrap();
+    let zoe = &s.people("Martin 8c")[0].card;
+    assert_eq!((zoe.emails[0].value.as_str(), zoe.birthday.as_str(), zoe.note.as_str()), ("zoe8c@studio.example", "1980-04-03", "Une note"));
+
+    let card = "BEGIN:VCARD\r\nVERSION:2.1\r\nN;LANGUAGE=fr;CHARSET=utf-8:Martin 8c;Zoé\r\nFN;CHARSET=utf-8:Zoé Martin 8c\r\nADR;WORK;PREF:;;1 rue du Four;Nantes;;44000;France\r\n\
+LABEL;WORK;PREF;ENCODING=QUOTED-PRINTABLE:1 rue du Four=0D=0A=\r\n44000 Nantes=0D=0A=\r\nFrance\r\nEMAIL;PREF;INTERNET:zoe8c@studio.example\r\nEND:VCARD\r\n";
+    let params = json!({"name": "Zoé.vcf", "data": card.as_bytes()});
+    assert_eq!(s.run("file.add", &params).unwrap()["already"], 1);
+    s.pim_mut(&id).cards.clear();
+    assert_eq!(s.run("file.add", &params).unwrap()["added"], 1);
+    let scratch = TempFolder::new("vcf-outlook");
+    let path = scratch.0.join("contacts.vcf");
+    export(&mut s, &path, json!({}));
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("LABEL;TYPE=WORK,PREF:1 rue du Four\\n44000 Nantes\\nFrance\r\n") && text.contains("VERSION:3.0\r\n"), "{text}");
+    assert!(!text.contains("QUOTED") && !text.contains("CHARSET"), "{text}");
+}

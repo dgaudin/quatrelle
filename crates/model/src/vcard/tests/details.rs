@@ -171,3 +171,45 @@ item1.X-ABLabel:\r\nCATEGORIES:myContacts\r\nEND:VCARD\r\n";
     }
     assert!(first.contains("item1.EMAIL;TYPE=INTERNET:ana@example.com\r\n"), "{first}");
 }
+
+/// A card as classic Outlook writes it, vCard 2.1: all of it is read, and it's written again
+/// without what only 2.1 has (quoted-printable, a character set, types without `TYPE=`), its
+/// picture byte for byte, its other lines decoded, the same however often it goes round.
+#[test]
+fn outlooks_own_card_goes_out_as_a_valid_one() {
+    let picture = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 0xFF, 0xD9];
+    let text = format!(
+        "BEGIN:VCARD\r\nVERSION:2.1\r\nN;LANGUAGE=fr;CHARSET=utf-8:Martin;Zoé;;M.\r\nFN;CHARSET=utf-8:M. Zoé Martin\r\nORG:Studio;Image\r\n\
+TEL;WORK;VOICE:02 40 00 00 01\r\nADR;WORK;PREF:;;1 rue du Four;Nantes;;44000;France\r\n\
+LABEL;WORK;PREF;ENCODING=QUOTED-PRINTABLE:1 rue du Four=0D=0A=\r\n44000 Nantes=0D=0A=\r\nFrance\r\n\
+X-MS-OL-DEFAULT-POSTAL-ADDRESS:2\r\nEMAIL;PREF;INTERNET:zoe@studio.example\r\n\
+PHOTO;TYPE=JPEG;ENCODING=BASE64:\r\n {}\r\n\r\nLOGO;PNG;BASE64:aGk=\r\n\
+X-MS-OL-DESIGN;CHARSET=utf-8:<card xmlns=\"http://schemas.example/cards\" ver=\"1.0\"><fld name=\"é\"/></card>\r\nREV:20261225T100000Z\r\nEND:VCARD\r\n",
+        base64_encode(&picture)
+    );
+    let card = parse(&text).remove(0);
+    let first = write(&card);
+    for card in [card, parse(&first).remove(0)] {
+        assert_eq!((card.given.as_str(), card.family.as_str(), card.emails.len(), card.phones[0].kind.as_str()), ("Zoé", "Martin", 1, "work"));
+        assert_eq!(card.photo.as_ref().and_then(|p| p.bytes(100)).as_deref(), Some(&picture[..]));
+        assert_eq!(card.addresses[0].one_line(), "1 rue du Four, 44000 Nantes, France");
+        assert_eq!(write(&card), first);
+    }
+    let lines = first.replace("\r\n ", "");
+    for wrong in ["QUOTED-PRINTABLE", "CHARSET", "BASE64", "=0D", ";PREF:", ";VOICE", "LABEL;WORK"] {
+        assert!(!lines.contains(wrong), "{wrong}: {lines}");
+    }
+    for right in [
+        "VERSION:3.0\r\n",
+        "LABEL;TYPE=WORK,PREF:1 rue du Four\\n44000 Nantes\\nFrance\r\n",
+        "X-MS-OL-DEFAULT-POSTAL-ADDRESS:2\r\n",
+        "X-MS-OL-DESIGN:<card xmlns=\"http://schemas.example/cards\" ver=\"1.0\"><fld name=\"é\"/></card>\r\n",
+        "LOGO;TYPE=PNG;ENCODING=b:aGk=\r\n",
+        "PHOTO;ENCODING=b;TYPE=JPEG:",
+    ] {
+        assert!(lines.contains(right), "{right}: {lines}");
+    }
+    // A server's own card is given back as it wrote it.
+    let theirs = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:a\r\nFN:Ana\r\nX-ODD;CHARSET=utf-8;BARE:é\r\nEND:VCARD\r\n";
+    assert!(write(&parse(theirs)[0]).contains("X-ODD;CHARSET=utf-8;BARE:é\r\n"));
+}
