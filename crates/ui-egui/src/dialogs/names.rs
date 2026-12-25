@@ -4,10 +4,17 @@
 //! Outlook's address book: what's typed to find someone, the book looked in and who's found,
 //! shared by Select Names (a message's To, Cc and Bcc, here) and Select Attendees and Resources
 //! (a meeting's, over its window). An Exchange account's directory (the Global Address List) is
-//! one of the books: it's asked on the server for the name typed.
+//! one of the books: listed as it's scrolled to, and searched, by the server ([`directory`]), with
+//! a colleague's card a click away ([`colleague`]).
+
+pub(crate) mod colleague;
+mod directory;
 
 use quatrelle_engine::FieldId;
 use quatrelle_engine::model::EmailAddress;
+
+pub use colleague::ColleagueForm;
+pub use directory::Listing;
 
 use super::people_field::{BOOK_FIELDS, PeopleFields, accepts_of};
 use super::*;
@@ -30,11 +37,8 @@ pub struct AddressSearch {
     /// again as it fills in.
     pub revision: u64,
     pub selected: Option<usize>,
-    /// The directory (`directory:<account>`): still being asked, has more than it gave, or
-    /// couldn't be asked.
-    pub searching: bool,
-    pub more: bool,
-    pub error: Option<String>,
+    /// The directory (`directory:<account>`): its rows, in place of `list`.
+    pub listing: Listing,
 }
 
 impl AddressSearch {
@@ -47,6 +51,15 @@ impl AddressSearch {
     /// the book did (it's read a slice a frame, the first time). The first time, with the book
     /// to open with (one gone is everyone).
     pub fn refresh(&mut self, s: &mut Session) {
+        // The directory's rows are what's in sight of it: looked at each frame, as it scrolls.
+        if let Some(account) = self.source.strip_prefix("directory:").map(str::to_string) {
+            if std::mem::take(&mut self.stale) {
+                self.listing.restart();
+                self.list.clear();
+            }
+            self.listing.refresh(s, &account, &self.query);
+            return;
+        }
         if !self.stale && self.revision == s.contacts_revision() {
             return;
         }
@@ -55,22 +68,25 @@ impl AddressSearch {
             self.default_source = s.prefs.address_book.clone();
             let known = self.default_source == "people" || self.books.iter().any(|(b, _, _)| *b == self.default_source);
             self.source = if known { self.default_source.clone() } else { "all".into() };
+            if self.source.starts_with("directory:") {
+                return self.refresh(s);
+            }
         }
         self.list = s.address_book_now(&self.source, &self.query);
-        (self.searching, self.more, self.error) = match self.source.strip_prefix("directory:") {
-            Some(account) => {
-                let found = s.directory_found(account, &self.query);
-                (s.directory_searching(account, &self.query), found.is_some_and(|f| f.more), found.and_then(|f| f.error.clone()))
-            }
-            None => (false, false, None),
-        };
         self.revision = s.contacts_revision();
         self.stale = false;
     }
 
     /// The person picked in the list.
     pub fn picked(&self) -> Option<&EmailAddress> {
+        if self.in_directory() {
+            return self.listing.picked.as_ref().map(|(_, a)| a);
+        }
         self.selected.and_then(|i| self.list.get(i))
+    }
+
+    fn in_directory(&self) -> bool {
+        self.source.starts_with("directory:")
     }
 }
 
@@ -104,9 +120,14 @@ pub(crate) fn add_to(field: &mut String, a: &EmailAddress) {
 /// (`id`: the dialog's, two can be open in different windows). `true`: one was double-clicked
 /// (to go to the field the dialog was opened from).
 pub(crate) fn search(ui: &mut Ui, id: egui::Id, f: &mut AddressSearch, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    ui.horizontal(|ui| {
+    // On two lines in a narrow window.
+    ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new(tl!("Search")).strong());
-        let r = ui.add(egui::TextEdit::singleline(&mut f.query).desired_width(240.0).hint_text(tl!("Name or address")));
+        let r = ui.add(
+            egui::TextEdit::singleline(&mut f.query)
+                .desired_width(240.0_f32.min(ui.available_width() - 20.0).max(80.0))
+                .hint_text(tl!("Name or address")),
+        );
         if ui.memory(|m| m.focused().is_none()) {
             r.request_focus();
         }
@@ -136,7 +157,7 @@ pub(crate) fn search(ui: &mut Ui, id: egui::Id, f: &mut AddressSearch, t: &Token
                 "" | "Contacts" => tl!("Contacts").to_string(),
                 _ => name.clone(),
             };
-            let tip = if directory { tl!("Your organisation's directory, searched on the server for the name typed") } else { "" };
+            let tip = if directory { tl!("Your organisation's directory, listed and searched on the server") } else { "" };
             choices.push((source.clone(), if accounts > 1 { format!("{name} ({account})") } else { name }, tip));
         }
         let shown = choices.iter().find(|(s, _, _)| *s == f.source).map_or_else(|| tl!("All addresses").to_string(), |(_, l, _)| l.clone());
@@ -157,7 +178,7 @@ pub(crate) fn search(ui: &mut Ui, id: egui::Id, f: &mut AddressSearch, t: &Token
     // Outlook's "Show this address list first".
     if !f.source.is_empty() && f.source != f.default_source {
         ui.horizontal(|ui| {
-            ui.add_space(ui.available_width() - 260.0);
+            ui.add_space((ui.available_width() - 260.0).max(0.0));
             if ui.link(RichText::new(tl!("Always open with this address book")).small()).clicked() {
                 acts.push(Action::Run("contact.defaultBook", json!({"source": f.source})));
                 f.default_source = f.source.clone();
@@ -168,21 +189,18 @@ pub(crate) fn search(ui: &mut Ui, id: egui::Id, f: &mut AddressSearch, t: &Token
     let mut chosen = false;
     egui::Frame::new().stroke(egui::Stroke::new(1.0, t.border)).corner_radius(4).show(ui, |ui| {
         ui.set_min_size(vec2(ui.available_width(), 230.0));
+        if f.in_directory() {
+            chosen = directory::list(ui, id, &mut f.listing, &f.query, t);
+            return;
+        }
         egui::Grid::new(id.with("names-head")).num_columns(2).min_col_width(250.0).show(ui, |ui| {
             ui.label(RichText::new(tl!("Name")).color(t.dim).small());
             ui.label(RichText::new(tl!("Email Address")).color(t.dim).small());
         });
         ui.separator();
         egui::ScrollArea::vertical().id_salt(id.with("names")).max_height(210.0).auto_shrink([false, false]).show(ui, |ui| {
-            let directory = f.source.starts_with("directory:");
             if f.list.is_empty() && !f.stale {
-                let said = match &f.error {
-                    _ if directory && f.query.trim().is_empty() => tl!("Type a name or an address to search the directory.").to_string(),
-                    _ if f.searching => tl!("Searching the directory…").to_string(),
-                    Some(e) => tf!("The directory couldn't be searched: {error}", error = e),
-                    None => tl!("No one found.").to_string(),
-                };
-                ui.label(RichText::new(said).color(t.faint));
+                ui.label(RichText::new(tl!("No one found.")).color(t.faint));
             }
             for (i, a) in f.list.iter().enumerate() {
                 let on = f.selected == Some(i);
@@ -224,9 +242,6 @@ pub(crate) fn search(ui: &mut Ui, id: egui::Id, f: &mut AddressSearch, t: &Token
                     chosen = true;
                 }
             }
-            if directory && f.more && !f.list.is_empty() {
-                ui.label(RichText::new(tl!("More people match: type more of the name.")).color(t.faint).small());
-            }
         });
     });
     chosen
@@ -234,19 +249,24 @@ pub(crate) fn search(ui: &mut Ui, id: egui::Id, f: &mut AddressSearch, t: &Token
 
 /// The address book on its own (Home › Address book): the person picked written to, their
 /// contact opened in People, or a contact made for them. A double-click opens their contact, or
-/// makes one. Whether it stays open.
+/// makes one; in the organisation's directory, their details there. Whether it stays open.
 pub(super) fn address_book(ui: &mut Ui, f: &mut AddressSearch, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    ui.set_width(620.0);
+    ui.set_width((ui.ctx().content_rect().width() - 80.0).clamp(280.0, 760.0));
     title(ui, t, "Address book");
     let chosen = search(ui, egui::Id::unique("address-book"), f, t, acts);
+    if f.in_directory() {
+        directory::copy(ui, &f.listing, t, acts);
+    }
     ui.add_space(10.0);
     let picked = f.picked().cloned();
+    let details = f.in_directory().then(|| f.listing.account.clone()).filter(|_| picked.is_some());
     // A contact group is found by its reference (it has no address).
     let contact = picked.as_ref().and_then(|a| match quatrelle_engine::model::addr::parse_group_ref(&a.email) {
         Some(id) => s.kept_groups(None).into_iter().find(|g| g.who.item_id == id).map(|g| g.uid),
         None => s.person_by_email(&a.email).map(|p| p.card.uid),
     });
     let mut stays = true;
+    let narrow = ui.available_width() < 460.0;
     button_row(ui, |ui| {
         if ui.button(tl!("Close")).clicked() {
             stays = false;
@@ -258,7 +278,16 @@ pub(super) fn address_book(ui: &mut Ui, f: &mut AddressSearch, s: &Session, t: &
             stays = false;
         }
         let label = if contact.is_some() || picked.is_none() { "Open contact" } else { "Add to contacts" };
-        if ui.add_enabled(picked.is_some(), egui::Button::new(tl!(label))).clicked() || (chosen && picked.is_some()) {
+        if let (Some(account), Some(a)) = (&details, &picked)
+            && (ui.button(tl!("Details")).clicked() || chosen)
+        {
+            let mut card = ColleagueForm::new(account, a.clone());
+            card.book = Some(Box::new(std::mem::take(f)));
+            colleague::open(card, acts);
+            stays = false;
+        } else if details.is_some() && narrow {
+            // No room for a fourth button: their details have it.
+        } else if ui.add_enabled(picked.is_some(), egui::Button::new(tl!(label))).clicked() || (chosen && picked.is_some()) {
             match (&contact, &picked) {
                 (Some(uid), _) => acts.push(Action::PersonWindow { uid: uid.clone(), people: true }),
                 (None, Some(a)) => acts.push(Action::Dialog(Dialog::contact_from(a))),

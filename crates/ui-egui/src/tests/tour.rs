@@ -379,6 +379,7 @@ line two"
         a.session.apply(MailEvent::Status { account: "sample".into(), status: st });
         frame(&ctx, &mut a, vec![]);
     }
+    super::pim::contact_card::directory::tour(&ctx, &mut a);
     let _ = std::fs::remove_dir_all(dir);
 }
 

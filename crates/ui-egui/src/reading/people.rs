@@ -204,6 +204,13 @@ pub(super) fn contact_card(
             ui.data_mut(|d| d.insert_temp(actions, !with_actions));
         }
     });
+    // Someone of the organisation: their details in its address book, asked when it's clicked.
+    if s.colleague_account(None, &a.email).is_some() {
+        ui.add_space(4.0);
+        if crate::dialogs::colleague::button(ui, s, t, None, a, acts) {
+            ui.close();
+        }
+    }
     if with_actions {
         ui.add_space(6.0);
         ui.separator();

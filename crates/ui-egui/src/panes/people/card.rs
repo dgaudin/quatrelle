@@ -79,6 +79,10 @@ pub(crate) fn person(s: &Session, t: &Tokens, ui: &mut Ui, p: quatrelle_engine::
                                 acts.push(Action::Run("contact.favorite", json!({"email": e.value, "on": !on})));
                             }
                         }
+                        if let Some(e) = c.emails.first() {
+                            let who = quatrelle_engine::model::EmailAddress::new(name.clone(), e.value.clone());
+                            crate::dialogs::colleague::button(ui, s, &t, None, &who, acts);
+                        }
                         // Someone in a shared address book (an organisation's) is only read.
                         if s.person_read_only(&c.uid) {
                             ui.label(RichText::new(tl!("In a shared address book: read-only")).color(t.faint).small());

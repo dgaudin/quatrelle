@@ -4910,3 +4910,28 @@ key	Right	向右键
 	Only those of the address book {book}.	仅限通讯簿 {book} 中的联系人。
 	Pictures the server didn't give, though asked more than once: {n}.	多次请求后服务器仍未提供的照片：{n}。
 	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	因超出一次可保留的数量而略过的照片：{n}。要包含它们，请一次导出一个通讯簿，或搜索其中一部分联系人。
+# The organisation's address book: its window, a colleague's card, the copy kept here.
+	No email address	无电子邮件地址
+	What you allowed Quatrelle in Microsoft 365 covers your mail, calendar and contacts, not your organisation's address book.	你在 Microsoft 365 中授予 Quatrelle 的权限涵盖你的邮件、日历和联系人，不包括组织的通讯簿。
+	This server doesn't list its address book: type a name to search it.	此服务器不列出其通讯簿：请输入姓名进行搜索。
+	The address book couldn't be reached: {error}	无法访问通讯簿：{error}
+	People seen before, up to {date}, kept on this computer	以前看到过的人员（截至 {date}），保存在此计算机上
+	Copy of {date} on this computer ({n})	此计算机上 {date} 的副本（{n}）
+	Taking a copy…	正在获取副本…
+	The copy couldn't be taken: {error}	无法获取副本：{error}
+	This server offers no copy of its address book. The people you see are kept instead.	此服务器不提供其通讯簿的副本。改为保存你看到的人员。
+	To look someone up without the server, and as you type a name. Compared with the server's once a day.	用于在没有服务器时查找人员，以及在你键入姓名时使用。每天与服务器上的副本比较一次。
+	Take it again	重新获取
+	Keep a copy on this computer	在此计算机上保留副本
+	Remove the copy	删除副本
+	Organisation details	组织详细信息
+	The organisation's address book has no one at this address.	组织的通讯簿中没有使用此地址的人员。
+	This server doesn't give its people's details.	此服务器不提供人员的详细信息。
+	As it was on {date}, kept on this computer	截至 {date} 的信息，保存在此计算机上
+	People they manage ({n})	其管理的人员（{n}）
+	The server has others.	服务器上还有其他人员。
+	Your organisation's directory, listed and searched on the server	你的组织的目录，在服务器上列出和搜索
+	Organisation's address book	组织的通讯簿
+	Colleague's details	同事的详细信息
+	Keep a copy of the address book	保留通讯簿的副本
+	Remove the copy of the address book	删除通讯簿的副本

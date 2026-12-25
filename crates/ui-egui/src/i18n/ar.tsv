@@ -4907,3 +4907,28 @@ key	Right	سهم لليمين
 	Only those of the address book {book}.	فقط ما في دفتر العناوين {book}.
 	Pictures the server didn't give, though asked more than once: {n}.	صور لم يقدّمها الخادم رغم طلبها أكثر من مرة: {n}.
 	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	صور مستبعدة لأنها أكثر مما يمكن حفظه دفعة واحدة: {n}. للحصول عليها، صدّر دفتر عناوين واحدًا في كل مرة أو ابحث عن بعض جهات الاتصال.
+# The organisation's address book: its window, a colleague's card, the copy kept here.
+	No email address	لا يوجد عنوان بريد إلكتروني
+	What you allowed Quatrelle in Microsoft 365 covers your mail, calendar and contacts, not your organisation's address book.	ما سمحت به لـ Quatrelle في Microsoft 365 يشمل بريدك وتقويمك وجهات اتصالك، ولا يشمل دفتر عناوين مؤسستك.
+	This server doesn't list its address book: type a name to search it.	لا يعرض هذا الخادم قائمة دفتر عناوينه: اكتب اسمًا للبحث فيه.
+	The address book couldn't be reached: {error}	تعذّر الوصول إلى دفتر العناوين: {error}
+	People seen before, up to {date}, kept on this computer	أشخاص سبقت رؤيتهم، حتى {date}، محفوظون على هذا الكمبيوتر
+	Copy of {date} on this computer ({n})	نسخة {date} على هذا الكمبيوتر ({n})
+	Taking a copy…	جارٍ أخذ نسخة…
+	The copy couldn't be taken: {error}	تعذّر أخذ النسخة: {error}
+	This server offers no copy of its address book. The people you see are kept instead.	لا يوفّر هذا الخادم نسخة من دفتر عناوينه. يُحفظ بدلًا منها الأشخاص الذين تراهم.
+	To look someone up without the server, and as you type a name. Compared with the server's once a day.	للعثور على شخص من دون الخادم، وأثناء كتابة اسم. تُقارن بنسخة الخادم مرة في اليوم.
+	Take it again	أخذها من جديد
+	Keep a copy on this computer	الاحتفاظ بنسخة على هذا الكمبيوتر
+	Remove the copy	إزالة النسخة
+	Organisation details	تفاصيل المؤسسة
+	The organisation's address book has no one at this address.	لا يوجد في دفتر عناوين المؤسسة أحد بهذا العنوان.
+	This server doesn't give its people's details.	لا يقدّم هذا الخادم تفاصيل الأشخاص.
+	As it was on {date}, kept on this computer	كما كانت في {date}، محفوظة على هذا الكمبيوتر
+	People they manage ({n})	الأشخاص تحت إدارته ({n})
+	The server has others.	لدى الخادم آخرون.
+	Your organisation's directory, listed and searched on the server	دليل مؤسستك، يُعرض ويُبحث فيه على الخادم
+	Organisation's address book	دفتر عناوين المؤسسة
+	Colleague's details	تفاصيل زميل
+	Keep a copy of the address book	الاحتفاظ بنسخة من دفتر العناوين
+	Remove the copy of the address book	إزالة نسخة دفتر العناوين

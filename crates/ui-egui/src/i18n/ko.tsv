@@ -4901,3 +4901,28 @@ key	Right	오른쪽 화살표
 	Only those of the address book {book}.	주소록 {book}의 연락처만입니다.
 	Pictures the server didn't give, though asked more than once: {n}.	여러 번 요청했지만 서버에서 받지 못한 사진: {n}.
 	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	한 번에 보관할 수 있는 양을 넘어 제외된 사진: {n}. 포함하려면 주소록을 하나씩 내보내거나 일부 연락처만 검색하세요.
+# The organisation's address book: its window, a colleague's card, the copy kept here.
+	No email address	전자 메일 주소 없음
+	What you allowed Quatrelle in Microsoft 365 covers your mail, calendar and contacts, not your organisation's address book.	Microsoft 365에서 Quatrelle에 허용한 범위는 메일, 일정, 연락처이며 조직의 주소록은 포함되지 않습니다.
+	This server doesn't list its address book: type a name to search it.	이 서버는 주소록 목록을 표시하지 않습니다. 이름을 입력하여 검색하세요.
+	The address book couldn't be reached: {error}	주소록에 연결할 수 없습니다: {error}
+	People seen before, up to {date}, kept on this computer	이전에 본 사람({date}까지), 이 컴퓨터에 보관됨
+	Copy of {date} on this computer ({n})	이 컴퓨터에 있는 {date} 복사본({n})
+	Taking a copy…	복사본을 가져오는 중…
+	The copy couldn't be taken: {error}	복사본을 가져올 수 없습니다: {error}
+	This server offers no copy of its address book. The people you see are kept instead.	이 서버는 주소록 복사본을 제공하지 않습니다. 대신 표시된 사람이 보관됩니다.
+	To look someone up without the server, and as you type a name. Compared with the server's once a day.	서버 없이 사람을 찾거나 이름을 입력할 때 사용합니다. 하루에 한 번 서버의 복사본과 비교합니다.
+	Take it again	다시 가져오기
+	Keep a copy on this computer	이 컴퓨터에 복사본 보관
+	Remove the copy	복사본 제거
+	Organisation details	조직 세부 정보
+	The organisation's address book has no one at this address.	조직의 주소록에 이 주소를 가진 사람이 없습니다.
+	This server doesn't give its people's details.	이 서버는 사람의 세부 정보를 제공하지 않습니다.
+	As it was on {date}, kept on this computer	{date} 기준, 이 컴퓨터에 보관됨
+	People they manage ({n})	관리하는 사람({n})
+	The server has others.	서버에 더 있습니다.
+	Your organisation's directory, listed and searched on the server	서버에서 나열하고 검색하는 조직의 디렉터리
+	Organisation's address book	조직의 주소록
+	Colleague's details	동료 세부 정보
+	Keep a copy of the address book	주소록 복사본 보관
+	Remove the copy of the address book	주소록 복사본 제거

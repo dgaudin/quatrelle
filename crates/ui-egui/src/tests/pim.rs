@@ -14,7 +14,7 @@ mod calendar_look;
 pub(super) mod calendar_menu;
 mod calendar_removed;
 mod calendar_selection;
-mod contact_card;
+pub(super) mod contact_card;
 mod conversations;
 mod item_files;
 mod new_item_keys;

@@ -44,7 +44,8 @@ pub use folder_sizes::SizeSort;
 pub(crate) use folders::open_permissions;
 pub use mailbox::*;
 pub use moving::MoveForm;
-pub use names::{AddressSearch, NamesForm};
+pub(crate) use names::colleague;
+pub use names::{AddressSearch, ColleagueForm, NamesForm};
 pub use organize::*;
 pub use other::{FileHolds, PrintForm, ShortcutList};
 pub use writing::*;
@@ -81,6 +82,8 @@ pub enum Dialog {
     /// The address book on its own (Home › Address book): someone found, written to, or their
     /// contact shown.
     AddressBook(Box<AddressSearch>),
+    /// A colleague's card, from their organisation's address book.
+    Colleague(Box<ColleagueForm>),
     /// Outlook's Attach Item: a message, a contact or an appointment, to go along as a file.
     AttachItem(Box<ItemForm>),
     /// The properties of the message being written.
@@ -496,7 +499,12 @@ pub enum Dialog {
 }
 
 pub(crate) fn title(ui: &mut Ui, t: &Tokens, s: &str) {
-    let r = ui.label(RichText::new(tl!(s)).font(theme::bold(18.0)).color(t.text));
+    title_as(ui, t, tl!(s));
+}
+
+/// A title that's someone's or something's name: as it is.
+pub(crate) fn title_as(ui: &mut Ui, t: &Tokens, s: &str) {
+    let r = ui.label(RichText::new(s).font(theme::bold(18.0)).color(t.text));
     // What the dialog is called, to a screen reader ([`show`] names the dialog after it).
     ui.ctx().data_mut(|d| d.insert_temp(title_id(), Some(r.id)));
     ui.add_space(6.0);
@@ -761,6 +769,7 @@ fn body(
         | Dialog::ManageViews(..)
         | Dialog::ViewSettings(..) => organize::draw(ui, d, s, people, t, acts),
         Dialog::AddressBook(f) => names::address_book(ui, f, s, t, acts),
+        Dialog::Colleague(f) => colleague::draw(ui, f, s, t, acts),
         Dialog::SelectNames(..)
         | Dialog::AttachItem(..)
         | Dialog::SaveChanges

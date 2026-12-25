@@ -4899,3 +4899,28 @@ key	Right	→
 	Only those of the address book {book}.	アドレス帳 {book} のものだけです。
 	Pictures the server didn't give, though asked more than once: {n}.	何度か求めてもサーバーから得られなかった写真: {n}。
 	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	一度に保持できる量を超えたため除外した写真: {n}。含めるには、アドレス帳を 1 つずつエクスポートするか、検索で絞り込んでください。
+# The organisation's address book: its window, a colleague's card, the copy kept here.
+	No email address	メール アドレスなし
+	What you allowed Quatrelle in Microsoft 365 covers your mail, calendar and contacts, not your organisation's address book.	Microsoft 365 で Quatrelle に許可した範囲は、メール、予定表、連絡先です。組織のアドレス帳は含まれていません。
+	This server doesn't list its address book: type a name to search it.	このサーバーはアドレス帳の一覧を表示しません。名前を入力して検索してください。
+	The address book couldn't be reached: {error}	アドレス帳に接続できませんでした: {error}
+	People seen before, up to {date}, kept on this computer	以前に表示したユーザー ({date} まで)。このコンピューターに保存されています
+	Copy of {date} on this computer ({n})	このコンピューター上の {date} のコピー ({n})
+	Taking a copy…	コピーを取得中…
+	The copy couldn't be taken: {error}	コピーを取得できませんでした: {error}
+	This server offers no copy of its address book. The people you see are kept instead.	このサーバーはアドレス帳のコピーを提供していません。代わりに、表示したユーザーが保存されます。
+	To look someone up without the server, and as you type a name. Compared with the server's once a day.	サーバーに接続せずにユーザーを探すときや、名前を入力するときに使います。1 日 1 回、サーバーのものと比較されます。
+	Take it again	もう一度取得
+	Keep a copy on this computer	このコンピューターにコピーを保存
+	Remove the copy	コピーを削除
+	Organisation details	組織での詳細
+	The organisation's address book has no one at this address.	組織のアドレス帳に、このアドレスのユーザーはいません。
+	This server doesn't give its people's details.	このサーバーはユーザーの詳細を提供していません。
+	As it was on {date}, kept on this computer	{date} 時点の情報。このコンピューターに保存されています
+	People they manage ({n})	部下 ({n})
+	The server has others.	サーバーにはほかにもいます。
+	Your organisation's directory, listed and searched on the server	組織のディレクトリ。サーバーで一覧表示と検索をします
+	Organisation's address book	組織のアドレス帳
+	Colleague's details	同僚の詳細
+	Keep a copy of the address book	アドレス帳のコピーを保存
+	Remove the copy of the address book	アドレス帳のコピーを削除

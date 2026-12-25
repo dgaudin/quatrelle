@@ -4900,3 +4900,28 @@ key	Right	Rechts
 	Only those of the address book {book}.	Alleen die uit het adresboek {book}.
 	Pictures the server didn't give, though asked more than once: {n}.	Foto's die de server niet gaf, hoewel er meer dan eens om is gevraagd: {n}.
 	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	Weggelaten foto's, meer dan er tegelijk bewaard kunnen worden: {n}. Exporteer één adresboek tegelijk of zoek enkele contactpersonen om ze te krijgen.
+# The organisation's address book: its window, a colleague's card, the copy kept here.
+	No email address	Geen e-mailadres
+	What you allowed Quatrelle in Microsoft 365 covers your mail, calendar and contacts, not your organisation's address book.	Wat u Quatrelle in Microsoft 365 hebt toegestaan, omvat uw e-mail, agenda en contactpersonen, niet het adresboek van uw organisatie.
+	This server doesn't list its address book: type a name to search it.	Deze server toont geen lijst van zijn adresboek: typ een naam om erin te zoeken.
+	The address book couldn't be reached: {error}	Het adresboek was niet bereikbaar: {error}
+	People seen before, up to {date}, kept on this computer	Eerder geziene personen, tot {date}, op deze computer bewaard
+	Copy of {date} on this computer ({n})	Kopie van {date} op deze computer ({n})
+	Taking a copy…	Kopie wordt opgehaald…
+	The copy couldn't be taken: {error}	De kopie kon niet worden opgehaald: {error}
+	This server offers no copy of its address book. The people you see are kept instead.	Deze server biedt geen kopie van zijn adresboek aan. In plaats daarvan worden de personen bewaard die u ziet.
+	To look someone up without the server, and as you type a name. Compared with the server's once a day.	Om iemand zonder de server te vinden, en terwijl u een naam typt. Wordt eenmaal per dag met die van de server vergeleken.
+	Take it again	Opnieuw ophalen
+	Keep a copy on this computer	Een kopie op deze computer bewaren
+	Remove the copy	Kopie verwijderen
+	Organisation details	Gegevens van de organisatie
+	The organisation's address book has no one at this address.	Het adresboek van de organisatie heeft niemand op dit adres.
+	This server doesn't give its people's details.	Deze server geeft geen gegevens van zijn personen.
+	As it was on {date}, kept on this computer	Zoals op {date}, op deze computer bewaard
+	People they manage ({n})	Personen onder hun leiding ({n})
+	The server has others.	De server heeft er meer.
+	Your organisation's directory, listed and searched on the server	De adreslijst van uw organisatie, op de server getoond en doorzocht
+	Organisation's address book	Adresboek van de organisatie
+	Colleague's details	Gegevens van een collega
+	Keep a copy of the address book	Een kopie van het adresboek bewaren
+	Remove the copy of the address book	Kopie van het adresboek verwijderen

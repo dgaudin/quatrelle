@@ -4902,3 +4902,28 @@ key	Right	Droite
 	Only those of the address book {book}.	Seulement ceux du carnet d’adresses {book}.
 	Pictures the server didn't give, though asked more than once: {n}.	Photos que le serveur n’a pas données, bien que demandées plusieurs fois : {n}.
 	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	Photos laissées de côté, plus nombreuses que ce qui peut être gardé à la fois : {n}. Pour les avoir, exportez un carnet d’adresses à la fois, ou recherchez quelques contacts.
+# The organisation's address book: its window, a colleague's card, the copy kept here.
+	No email address	Pas d’adresse e-mail
+	What you allowed Quatrelle in Microsoft 365 covers your mail, calendar and contacts, not your organisation's address book.	Ce que vous avez autorisé à Quatrelle dans Microsoft 365 couvre votre courrier, votre calendrier et vos contacts, pas le carnet d’adresses de votre organisation.
+	This server doesn't list its address book: type a name to search it.	Ce serveur ne donne pas la liste de son carnet d’adresses : tapez un nom pour y chercher.
+	The address book couldn't be reached: {error}	Le carnet d’adresses n’a pas pu être joint : {error}
+	People seen before, up to {date}, kept on this computer	Personnes déjà vues, jusqu’au {date}, conservées sur cet ordinateur
+	Copy of {date} on this computer ({n})	Copie du {date} sur cet ordinateur ({n})
+	Taking a copy…	Copie en cours…
+	The copy couldn't be taken: {error}	La copie n’a pas pu être prise : {error}
+	This server offers no copy of its address book. The people you see are kept instead.	Ce serveur ne propose pas de copie de son carnet d’adresses. Les personnes que vous voyez sont conservées à la place.
+	To look someone up without the server, and as you type a name. Compared with the server's once a day.	Pour trouver quelqu’un sans le serveur, et quand vous tapez un nom. Comparée à celle du serveur une fois par jour.
+	Take it again	La reprendre
+	Keep a copy on this computer	Garder une copie sur cet ordinateur
+	Remove the copy	Supprimer la copie
+	Organisation details	Fiche de l’organisation
+	The organisation's address book has no one at this address.	Le carnet d’adresses de l’organisation n’a personne à cette adresse.
+	This server doesn't give its people's details.	Ce serveur ne donne pas la fiche de ses personnes.
+	As it was on {date}, kept on this computer	Telle qu’elle était le {date}, conservée sur cet ordinateur
+	People they manage ({n})	Personnes sous sa responsabilité ({n})
+	The server has others.	Le serveur en a d’autres.
+	Your organisation's directory, listed and searched on the server	L’annuaire de votre organisation, parcouru et interrogé sur le serveur
+	Organisation's address book	Carnet d’adresses de l’organisation
+	Colleague's details	Fiche d’un collègue
+	Keep a copy of the address book	Garder une copie du carnet d’adresses
+	Remove the copy of the address book	Supprimer la copie du carnet d’adresses

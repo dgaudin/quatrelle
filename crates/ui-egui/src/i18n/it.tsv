@@ -4901,3 +4901,28 @@ key	Right	Destra
 	Only those of the address book {book}.	Solo quelli della rubrica {book}.
 	Pictures the server didn't give, though asked more than once: {n}.	Immagini che il server non ha fornito, anche se richieste più volte: {n}.
 	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	Immagini escluse, più di quante se ne possano conservare insieme: {n}. Per averle, esporta una rubrica alla volta o cerca alcuni contatti.
+# The organisation's address book: its window, a colleague's card, the copy kept here.
+	No email address	Nessun indirizzo e-mail
+	What you allowed Quatrelle in Microsoft 365 covers your mail, calendar and contacts, not your organisation's address book.	Ciò che hai consentito a Quatrelle in Microsoft 365 riguarda la posta, il calendario e i contatti, non la rubrica della tua organizzazione.
+	This server doesn't list its address book: type a name to search it.	Questo server non elenca la sua rubrica: digita un nome per cercarvi.
+	The address book couldn't be reached: {error}	Impossibile raggiungere la rubrica: {error}
+	People seen before, up to {date}, kept on this computer	Persone già viste, fino al {date}, conservate su questo computer
+	Copy of {date} on this computer ({n})	Copia del {date} su questo computer ({n})
+	Taking a copy…	Copia in corso…
+	The copy couldn't be taken: {error}	Impossibile ottenere la copia: {error}
+	This server offers no copy of its address book. The people you see are kept instead.	Questo server non offre una copia della sua rubrica. Al suo posto vengono conservate le persone che vedi.
+	To look someone up without the server, and as you type a name. Compared with the server's once a day.	Per trovare qualcuno senza il server e mentre digiti un nome. Confrontata con quella del server una volta al giorno.
+	Take it again	Ottienila di nuovo
+	Keep a copy on this computer	Conserva una copia su questo computer
+	Remove the copy	Rimuovi la copia
+	Organisation details	Scheda dell’organizzazione
+	The organisation's address book has no one at this address.	La rubrica dell’organizzazione non ha nessuno a questo indirizzo.
+	This server doesn't give its people's details.	Questo server non fornisce i dettagli delle sue persone.
+	As it was on {date}, kept on this computer	Com’era il {date}, conservata su questo computer
+	People they manage ({n})	Persone che dirige ({n})
+	The server has others.	Il server ne ha altre.
+	Your organisation's directory, listed and searched on the server	La directory della tua organizzazione, elencata e interrogata sul server
+	Organisation's address book	Rubrica dell’organizzazione
+	Colleague's details	Scheda di un collega
+	Keep a copy of the address book	Conserva una copia della rubrica
+	Remove the copy of the address book	Rimuovi la copia della rubrica

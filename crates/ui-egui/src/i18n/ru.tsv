@@ -4903,3 +4903,28 @@ key	Right	Вправо
 	Only those of the address book {book}.	Только те, что в адресной книге {book}.
 	Pictures the server didn't give, though asked more than once: {n}.	Фотографии, которые сервер не отдал, хотя их запрашивали не раз: {n}.
 	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	Пропущено фотографий сверх того, что можно хранить одновременно: {n}. Чтобы получить их, экспортируйте адресные книги по одной или найдите только некоторые контакты.
+# The organisation's address book: its window, a colleague's card, the copy kept here.
+	No email address	Нет адреса электронной почты
+	What you allowed Quatrelle in Microsoft 365 covers your mail, calendar and contacts, not your organisation's address book.	То, что вы разрешили Quatrelle в Microsoft 365, охватывает вашу почту, календарь и контакты, но не адресную книгу вашей организации.
+	This server doesn't list its address book: type a name to search it.	Этот сервер не показывает список своей адресной книги: введите имя для поиска в ней.
+	The address book couldn't be reached: {error}	Не удалось получить доступ к адресной книге: {error}
+	People seen before, up to {date}, kept on this computer	Люди, которых вы видели раньше, по {date}, сохранены на этом компьютере
+	Copy of {date} on this computer ({n})	Копия от {date} на этом компьютере ({n})
+	Taking a copy…	Копирование…
+	The copy couldn't be taken: {error}	Не удалось получить копию: {error}
+	This server offers no copy of its address book. The people you see are kept instead.	Этот сервер не предоставляет копию своей адресной книги. Вместо этого сохраняются люди, которых вы видите.
+	To look someone up without the server, and as you type a name. Compared with the server's once a day.	Чтобы найти кого-либо без сервера и при вводе имени. Сверяется с копией на сервере раз в день.
+	Take it again	Получить заново
+	Keep a copy on this computer	Хранить копию на этом компьютере
+	Remove the copy	Удалить копию
+	Organisation details	Сведения организации
+	The organisation's address book has no one at this address.	В адресной книге организации никого нет с этим адресом.
+	This server doesn't give its people's details.	Этот сервер не предоставляет сведения о людях.
+	As it was on {date}, kept on this computer	По состоянию на {date}, сохранено на этом компьютере
+	People they manage ({n})	Подчинённые ({n})
+	The server has others.	На сервере есть и другие.
+	Your organisation's directory, listed and searched on the server	Справочник вашей организации: список и поиск на сервере
+	Organisation's address book	Адресная книга организации
+	Colleague's details	Сведения о коллеге
+	Keep a copy of the address book	Хранить копию адресной книги
+	Remove the copy of the address book	Удалить копию адресной книги

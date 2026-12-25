@@ -4898,3 +4898,28 @@ key	Right	Rechts
 	Only those of the address book {book}.	Nur die aus dem Adressbuch {book}.
 	Pictures the server didn't give, though asked more than once: {n}.	Bilder, die der Server trotz mehrfacher Anfrage nicht geliefert hat: {n}.
 	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	Ausgelassene Bilder, mehr als auf einmal behalten werden können: {n}. Exportieren Sie ein Adressbuch nach dem anderen, oder suchen Sie nach einigen Kontakten, um sie zu erhalten.
+# The organisation's address book: its window, a colleague's card, the copy kept here.
+	No email address	Keine E-Mail-Adresse
+	What you allowed Quatrelle in Microsoft 365 covers your mail, calendar and contacts, not your organisation's address book.	Was Sie Quatrelle in Microsoft 365 erlaubt haben, umfasst Ihre E-Mails, Ihren Kalender und Ihre Kontakte, nicht das Adressbuch Ihrer Organisation.
+	This server doesn't list its address book: type a name to search it.	Dieser Server listet sein Adressbuch nicht auf: Geben Sie einen Namen ein, um darin zu suchen.
+	The address book couldn't be reached: {error}	Das Adressbuch war nicht erreichbar: {error}
+	People seen before, up to {date}, kept on this computer	Früher gesehene Personen, bis {date}, auf diesem Computer aufbewahrt
+	Copy of {date} on this computer ({n})	Kopie vom {date} auf diesem Computer ({n})
+	Taking a copy…	Kopie wird erstellt…
+	The copy couldn't be taken: {error}	Die Kopie konnte nicht erstellt werden: {error}
+	This server offers no copy of its address book. The people you see are kept instead.	Dieser Server bietet keine Kopie seines Adressbuchs an. Stattdessen werden die Personen aufbewahrt, die Sie sehen.
+	To look someone up without the server, and as you type a name. Compared with the server's once a day.	Um jemanden ohne den Server zu finden und während Sie einen Namen eingeben. Wird einmal am Tag mit der des Servers verglichen.
+	Take it again	Neu erstellen
+	Keep a copy on this computer	Eine Kopie auf diesem Computer behalten
+	Remove the copy	Kopie entfernen
+	Organisation details	Angaben der Organisation
+	The organisation's address book has no one at this address.	Das Adressbuch der Organisation enthält niemanden mit dieser Adresse.
+	This server doesn't give its people's details.	Dieser Server gibt keine Angaben zu seinen Personen heraus.
+	As it was on {date}, kept on this computer	Stand vom {date}, auf diesem Computer aufbewahrt
+	People they manage ({n})	Unterstellte Personen ({n})
+	The server has others.	Der Server hat weitere.
+	Your organisation's directory, listed and searched on the server	Das Verzeichnis Ihrer Organisation, auf dem Server aufgelistet und durchsucht
+	Organisation's address book	Adressbuch der Organisation
+	Colleague's details	Angaben zu einem Kollegen oder einer Kollegin
+	Keep a copy of the address book	Eine Kopie des Adressbuchs behalten
+	Remove the copy of the address book	Kopie des Adressbuchs entfernen

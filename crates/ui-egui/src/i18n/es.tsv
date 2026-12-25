@@ -4902,3 +4902,28 @@ key	Right	Derecha
 	Only those of the address book {book}.	Solo los de la libreta de direcciones {book}.
 	Pictures the server didn't give, though asked more than once: {n}.	Imágenes que el servidor no dio, aunque se pidieron más de una vez: {n}.
 	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	Imágenes omitidas, más de las que se pueden guardar a la vez: {n}. Para tenerlas, exporte una libreta de direcciones cada vez o busque algunos contactos.
+# The organisation's address book: its window, a colleague's card, the copy kept here.
+	No email address	Sin dirección de correo
+	What you allowed Quatrelle in Microsoft 365 covers your mail, calendar and contacts, not your organisation's address book.	Lo que permitió a Quatrelle en Microsoft 365 abarca su correo, su calendario y sus contactos, no la libreta de direcciones de su organización.
+	This server doesn't list its address book: type a name to search it.	Este servidor no muestra la lista de su libreta de direcciones: escriba un nombre para buscar en ella.
+	The address book couldn't be reached: {error}	No se pudo acceder a la libreta de direcciones: {error}
+	People seen before, up to {date}, kept on this computer	Personas vistas antes, hasta el {date}, guardadas en este equipo
+	Copy of {date} on this computer ({n})	Copia del {date} en este equipo ({n})
+	Taking a copy…	Obteniendo una copia…
+	The copy couldn't be taken: {error}	No se pudo obtener la copia: {error}
+	This server offers no copy of its address book. The people you see are kept instead.	Este servidor no ofrece una copia de su libreta de direcciones. En su lugar se guardan las personas que usted ve.
+	To look someone up without the server, and as you type a name. Compared with the server's once a day.	Para encontrar a alguien sin el servidor y mientras escribe un nombre. Se compara con la del servidor una vez al día.
+	Take it again	Obtenerla de nuevo
+	Keep a copy on this computer	Guardar una copia en este equipo
+	Remove the copy	Quitar la copia
+	Organisation details	Datos de la organización
+	The organisation's address book has no one at this address.	La libreta de direcciones de la organización no tiene a nadie en esta dirección.
+	This server doesn't give its people's details.	Este servidor no da los datos de sus personas.
+	As it was on {date}, kept on this computer	Tal como estaba el {date}, guardado en este equipo
+	People they manage ({n})	Personas a su cargo ({n})
+	The server has others.	El servidor tiene más.
+	Your organisation's directory, listed and searched on the server	El directorio de su organización, recorrido y consultado en el servidor
+	Organisation's address book	Libreta de direcciones de la organización
+	Colleague's details	Datos de un compañero o compañera
+	Keep a copy of the address book	Guardar una copia de la libreta de direcciones
+	Remove the copy of the address book	Quitar la copia de la libreta de direcciones

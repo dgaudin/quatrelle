@@ -23,6 +23,8 @@ const SEEN_DOC: &str = "directory-seen.json";
 const SEEN_BYTES: u64 = 4 << 20;
 /// The most people seen kept: the oldest go first.
 const SEEN: usize = 2_000;
+/// The most addresses whose answer is kept at hand.
+const LOOKED: usize = 200;
 /// The file is written this long after a change (seconds), not at each answer.
 const SAVE_AFTER: i64 = 10;
 /// The copy is compared with the server's this often (seconds).
@@ -67,6 +69,9 @@ pub(crate) struct Kept {
     no: Option<DirectoryNo>,
     /// The last search of the copy.
     last: std::cell::RefCell<Option<(String, Vec<Colleague>, bool)>>,
+    /// Who was looked for by address, [`LOOKED`] at most: what's drawn asks at each frame, and the
+    /// copy is read through each time.
+    looked_for: std::cell::RefCell<HashMap<String, Option<(Colleague, i64)>>>,
 }
 
 /// What a person is told of the copy.
@@ -93,8 +98,21 @@ impl Kept {
 
     pub(super) fn person(&self, address: &str) -> Option<(Colleague, i64)> {
         let address = address.trim();
+        if self.copy.is_none() && self.doc.people.is_empty() {
+            return None;
+        }
+        let mut looked_for = self.looked_for.borrow_mut();
+        if let Some(known) = looked_for.get(address) {
+            return known.clone();
+        }
         let copied = self.copy.as_ref().and_then(|b| b.by_address(address).map(|c| (c, b.taken())));
-        copied.or_else(|| self.doc.people.iter().rev().find(|p| p.who.address.eq_ignore_ascii_case(address)).map(|p| (p.who.clone(), p.at)))
+        let seen = || self.doc.people.iter().rev().find(|p| p.who.address.eq_ignore_ascii_case(address)).map(|p| (p.who.clone(), p.at));
+        let found = copied.or_else(seen);
+        if looked_for.len() >= LOOKED {
+            looked_for.clear();
+        }
+        looked_for.insert(address.to_string(), found.clone());
+        found
     }
 
     /// The people seen, for the suggestions.
@@ -139,6 +157,7 @@ impl Kept {
     /// People seen now, the last seen last. A manager's or a report's bare line (a name, an
     /// address) doesn't take the place of a fuller one.
     fn saw(&mut self, people: Vec<Colleague>, now: i64) {
+        self.looked_for.borrow_mut().clear();
         let mut new: HashMap<String, Colleague> = people.into_iter().map(|c| (c.address.to_ascii_lowercase(), c)).collect();
         self.doc.people.retain(|p| {
             let key = p.who.address.to_ascii_lowercase();
@@ -293,6 +312,7 @@ impl Session {
                 k.copy = Some(book);
                 k.doc.copy = true;
                 *k.last.borrow_mut() = None;
+                k.looked_for.borrow_mut().clear();
                 k.changed = Some(0);
             }
             Ok(DirectorySaid::NoBook) => {

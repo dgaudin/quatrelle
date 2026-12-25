@@ -150,8 +150,9 @@ impl Session {
         let mut missing = None;
         for i in from..end {
             let start = u32::try_from(i.checked_div(page).unwrap_or(0).saturating_mul(page)).unwrap_or(u32::MAX);
-            let kept = b.pages.get(&start).filter(|(_, at)| now.saturating_sub(*at) < FRESH);
-            if kept.is_none() && missing.is_none() {
+            // One a little old is shown while it's asked again.
+            let kept = b.pages.get(&start);
+            if missing.is_none() && !kept.is_some_and(|(_, at)| now.saturating_sub(*at) < FRESH) {
                 missing = Some(start);
             }
             shown.push(kept.map(|(p, _)| p.get(i.checked_rem(page).unwrap_or(0)).cloned().unwrap_or_default()));

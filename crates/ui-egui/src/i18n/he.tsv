@@ -4899,3 +4899,28 @@ key	Right	חץ ימינה
 	Only those of the address book {book}.	רק אלה שבפנקס הכתובות {book}.
 	Pictures the server didn't give, though asked more than once: {n}.	תמונות שהשרת לא סיפק, אף שהתבקשו יותר מפעם אחת: {n}.
 	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	תמונות שהושמטו כי הן יותר ממה שאפשר לשמור בבת אחת: {n}. כדי לקבל אותן, ייצאו פנקס כתובות אחד בכל פעם או חפשו כמה אנשי קשר.
+# The organisation's address book: its window, a colleague's card, the copy kept here.
+	No email address	אין כתובת דואר אלקטרוני
+	What you allowed Quatrelle in Microsoft 365 covers your mail, calendar and contacts, not your organisation's address book.	מה שהתרת ל-Quatrelle ב-Microsoft 365 כולל את הדואר, היומן ואנשי הקשר שלך, ולא את פנקס הכתובות של הארגון.
+	This server doesn't list its address book: type a name to search it.	שרת זה אינו מציג את רשימת פנקס הכתובות שלו: יש להקליד שם כדי לחפש בו.
+	The address book couldn't be reached: {error}	לא ניתן היה להגיע לפנקס הכתובות: {error}
+	People seen before, up to {date}, kept on this computer	אנשים שנראו בעבר, עד {date}, שמורים במחשב זה
+	Copy of {date} on this computer ({n})	עותק מ-{date} במחשב זה ({n})
+	Taking a copy…	העותק נלקח…
+	The copy couldn't be taken: {error}	לא ניתן היה לקחת את העותק: {error}
+	This server offers no copy of its address book. The people you see are kept instead.	שרת זה אינו מציע עותק של פנקס הכתובות שלו. במקומו נשמרים האנשים שמוצגים לך.
+	To look someone up without the server, and as you type a name. Compared with the server's once a day.	כדי למצוא מישהו בלי השרת, ובזמן הקלדת שם. מושווה לעותק שבשרת פעם ביום.
+	Take it again	לקיחת עותק מחדש
+	Keep a copy on this computer	שמירת עותק במחשב זה
+	Remove the copy	הסרת העותק
+	Organisation details	פרטים מהארגון
+	The organisation's address book has no one at this address.	אין בפנקס הכתובות של הארגון אף אחד בכתובת זו.
+	This server doesn't give its people's details.	שרת זה אינו מוסר את פרטי האנשים שלו.
+	As it was on {date}, kept on this computer	כפי שהיה ב-{date}, שמור במחשב זה
+	People they manage ({n})	אנשים בניהולו ({n})
+	The server has others.	בשרת יש נוספים.
+	Your organisation's directory, listed and searched on the server	ספריית הארגון שלך, מוצגת ונחפשת בשרת
+	Organisation's address book	פנקס הכתובות של הארגון
+	Colleague's details	פרטי עמית לעבודה
+	Keep a copy of the address book	שמירת עותק של פנקס הכתובות
+	Remove the copy of the address book	הסרת העותק של פנקס הכתובות
