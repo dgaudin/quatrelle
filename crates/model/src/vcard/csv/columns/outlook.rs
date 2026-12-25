@@ -40,6 +40,11 @@ pub(super) fn simple(name: &str) -> Option<Binding> {
     })
 }
 
+/// Whether a date's column is one of the French names above.
+pub(super) fn french_date(name: &str) -> bool {
+    matches!(name, "datedenaissance" | "anniversaire" | "anniversairedemariage" | "anniversairedemariageoufete")
+}
+
 /// E-mail addresses, numbers and web pages whose kind is in the column name.
 pub(super) fn typed(name: &str) -> Option<Binding> {
     use Binding::*;

@@ -125,3 +125,15 @@ pub(super) fn columns(header: &[String]) -> Vec<Option<Column>> {
         })
         .collect()
 }
+
+/// The columns that hold dates, by their place, and whether one of them is named in French.
+pub(super) fn dated(header: &[String]) -> (Vec<usize>, bool) {
+    let mut french = false;
+    let places = header.iter().enumerate().filter(|(_, name)| {
+        let date = matches!(binding(name), Some(Binding::Birthday | Binding::Anniversary));
+        french |= date && outlook::french_date(&normalized(name));
+        date
+    });
+    let places = places.map(|(at, _)| at).collect();
+    (places, french)
+}

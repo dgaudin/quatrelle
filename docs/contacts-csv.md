@@ -21,7 +21,10 @@ is added before **Add**. Nobody there already is changed.
   the job.
 - **Several values in one cell**, as Google writes them (`a@x.example ::: b@x.example`), are as many.
   Its own groups (`* myContacts`) aren't made categories.
-- **Dates:** one that could be read two ways (`03/04/1980`) isn't guessed: it goes to the note.
+- **Dates:** `03/04/1980` is April or March as the computer that wrote it was set. The file says
+  which when one of its dates can be read one way only (`25/12/2001`, `12/25/2001`), in any line and
+  either column; else Outlook's columns in French mean the day comes first. A file with both orders,
+  or that says nothing, leaves such a date in the note, and so does a year of two digits.
 
 What has no place on a card isn't lost without a word:
 

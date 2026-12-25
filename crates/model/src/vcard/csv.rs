@@ -3,6 +3,7 @@
 //! Contacts CSV (RFC 4180): Outlook, Google Contacts and Thunderbird, read and written safely.
 
 mod columns;
+mod dates;
 mod decode;
 mod grid;
 mod marks;
@@ -75,6 +76,24 @@ fn delimiter(text: &str) -> Option<(char, grid::Row)> {
     best
 }
 
+/// How the file writes a date that can be read two ways: a look at every line's dates, before any
+/// is read (a big file comes in over several times, and says the same each time).
+fn date_order(text: &str, delimiter: char, header: &[String]) -> Option<dates::Order> {
+    let (places, french) = columns::dated(header);
+    if places.is_empty() {
+        return None;
+    }
+    let mut said = dates::Said::default();
+    let mut names = true;
+    grid::walk(text, delimiter, |row| {
+        if std::mem::take(&mut names) || row.malformed || row.overflow {
+            return true;
+        }
+        places.iter().filter_map(|at| row.fields.get(*at)).all(|value| said.by(value))
+    });
+    said.order(french)
+}
+
 /// Read a contacts CSV. `None` means that no header names a contact field we know.
 pub fn read(bytes: &[u8]) -> Option<Read> {
     if bytes.len() > MAX_INPUT_BYTES {
@@ -90,6 +109,7 @@ pub fn read(bytes: &[u8]) -> Option<Read> {
     if columns.iter().all(Option::is_none) {
         return None;
     }
+    let order = date_order(text, delimiter, &header.fields);
     let mut read = Read { cards: Vec::new(), unread: 0, ignored: Vec::new() };
     // The columns, by their place, that hold something no card has.
     let mut left = BTreeSet::new();
@@ -105,7 +125,7 @@ pub fn read(bytes: &[u8]) -> Option<Read> {
             read.unread = read.unread.saturating_add(1);
             return true;
         }
-        match row::card(&row.fields, &columns) {
+        match row::card(&row.fields, &columns, order) {
             Some((card, record)) if said.saturating_add(record.said) <= MAX_SAID => {
                 said = said.saturating_add(record.said);
                 read.cards.push(card);

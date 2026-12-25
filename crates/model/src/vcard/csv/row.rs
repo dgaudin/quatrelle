@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use super::super::{Card, MAX_CARD_ADDRESSES, MAX_CARD_EMAILS, MAX_CARD_LINKS, MAX_CARD_PHONES, PostalAddress, Typed, card_categories};
 use super::columns::{Binding, Column, Kind, Part, Target};
+use super::dates::{self, Order};
 use super::{marks, text};
 use crate::addr::is_valid_email;
 
@@ -76,6 +77,8 @@ struct Builder {
     file_as: Option<(usize, String)>,
     /// What the card has no place for, with its column's name: the end of its note.
     notes: Vec<String>,
+    /// How the file writes a date that can be read two ways.
+    order: Option<Order>,
     read: Record,
 }
 
@@ -147,7 +150,7 @@ impl Builder {
         if day.contains('0') && day.chars().all(|c| c == '0' || !c.is_alphanumeric()) {
             return;
         }
-        match parse_date(value) {
+        match dates::read(value, self.order) {
             Some(date) => self.once(column, date, |b| if anniversary { &mut b.card.anniversary } else { &mut b.card.birthday }),
             None => self.note(&column.name, value),
         }
@@ -348,8 +351,8 @@ impl Builder {
 }
 
 /// Read one record: its card, and what is left out of it. Label columns are collected first, so they can follow their values.
-pub(super) fn card(fields: &[String], columns: &[Option<Column>]) -> Option<(Card, Record)> {
-    let mut builder = Builder::default();
+pub(super) fn card(fields: &[String], columns: &[Option<Column>], order: Option<Order>) -> Option<(Card, Record)> {
+    let mut builder = Builder { order, ..Default::default() };
     for (value, column) in fields.iter().zip(columns) {
         let Some(column) = column else { continue };
         if let Binding::Label(target, slot) = column.binding {
@@ -365,75 +368,4 @@ pub(super) fn card(fields: &[String], columns: &[Option<Column>]) -> Option<(Car
         }
     }
     builder.finish()
-}
-
-fn number(value: &str) -> Option<u32> {
-    if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) { None } else { value.parse().ok() }
-}
-
-fn date_parts(year: Option<u32>, month: u32, day: u32) -> Option<String> {
-    if !(1..=12).contains(&month) || day == 0 {
-        return None;
-    }
-    let leap_year = year.unwrap_or(2000);
-    let leap = leap_year.is_multiple_of(4) && (!leap_year.is_multiple_of(100) || leap_year.is_multiple_of(400));
-    let days = match month {
-        2 if leap => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    };
-    if day > days || year.is_some_and(|y| !(1..=9999).contains(&y)) {
-        return None;
-    }
-    // Exchange's placeholder year means that only the day and month were entered.
-    let year = year.filter(|y| *y != 1604);
-    Some(match year {
-        Some(year) => format!("{year:04}-{month:02}-{day:02}"),
-        None => format!("--{month:02}-{day:02}"),
-    })
-}
-
-/// A date only when its field order is known. Ambiguous day/month order stays in the note.
-fn parse_date(value: &str) -> Option<String> {
-    let value = value.trim();
-    let day = value.split('T').next().unwrap_or(value);
-    if let Some(rest) = day.strip_prefix("--") {
-        if rest.len() == 4 && rest.bytes().all(|b| b.is_ascii_digit()) {
-            return date_parts(None, number(rest.get(..2)?)?, number(rest.get(2..4)?)?);
-        }
-        let mut parts = rest.split('-');
-        let month = number(parts.next()?)?;
-        let day = number(parts.next()?)?;
-        if parts.next().is_some() {
-            return None;
-        }
-        return date_parts(None, month, day);
-    }
-    if day.len() == 8 && day.bytes().all(|b| b.is_ascii_digit()) {
-        return date_parts(Some(number(day.get(..4)?)?), number(day.get(4..6)?)?, number(day.get(6..8)?)?);
-    }
-    let parts = day.split(['-', '/', '.']).take(4).collect::<Vec<_>>();
-    if parts.len() != 3 {
-        return None;
-    }
-    let first = parts.first().copied().unwrap_or_default();
-    let second = parts.get(1).copied().unwrap_or_default();
-    let third = parts.get(2).copied().unwrap_or_default();
-    if first.len() == 4 && first.bytes().all(|b| b.is_ascii_digit()) {
-        return date_parts(Some(number(first)?), number(second)?, number(third)?);
-    }
-    if third.len() != 4 {
-        return None;
-    }
-    let a = number(first)?;
-    let b = number(second)?;
-    let year = number(third)?;
-    if a > 12 && b <= 12 {
-        date_parts(Some(year), b, a)
-    } else if b > 12 && a <= 12 {
-        date_parts(Some(year), a, b)
-    } else {
-        None
-    }
 }

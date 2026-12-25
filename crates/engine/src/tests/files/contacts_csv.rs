@@ -224,6 +224,27 @@ fn name_only_and_phone_only_cards_use_their_exact_projection() {
     done(s);
 }
 
+/// Which of a date's numbers is the day is said by the whole file, so by each import of a big one
+/// the same, though the line that says it comes in with the second only.
+#[test]
+fn each_import_of_a_big_file_reads_its_dates_alike() {
+    let mut s = sample_session("csv-dates");
+    let people = crate::cmd::MAX_FILE_CARDS + 10;
+    let mut text = String::from("Display Name,E-mail Address,Birthday\r\n");
+    for n in 0..people {
+        text.push_str(&format!("Dated {n},dated{n}@example.com,03/04/1980\r\n"));
+    }
+    text.push_str("Dated last,dated@example.com,25/12/1980\r\n");
+    let params = json!({"name": "dates.csv", "data": text.as_bytes()});
+    for added in [crate::cmd::MAX_FILE_CARDS, 11, 0] {
+        assert_eq!(s.run("file.add", &params).unwrap()["added"].as_u64(), Some(added as u64));
+        let dated = s.people("Dated ");
+        assert!(dated.iter().all(|p| matches!(p.card.birthday.as_str(), "1980-04-03" | "1980-12-25") && p.card.note.is_empty()), "{added}");
+    }
+    assert_eq!(s.people("Dated ").len(), people + 1);
+    done(s);
+}
+
 /// A big address book comes in over several times, as a `.vcf` does: each takes the next ones.
 #[test]
 fn a_big_file_goes_on_where_it_stopped() {
