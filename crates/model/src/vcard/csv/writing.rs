@@ -205,17 +205,24 @@ fn write_impl(cards: &[Card], out: &mut String, max: Option<usize>) -> bool {
     if !end_record(out, max) {
         return false;
     }
-    for card in cards.iter().take(MAX_CARDS) {
-        for (index, (field, _)) in FIELDS.iter().enumerate() {
-            if !push_field(out, &value(card, *field), field.is_name(), index == 0, max) {
-                return false;
-            }
-        }
-        if !end_record(out, max) {
+    cards.iter().take(MAX_CARDS).all(|card| write_line(card, out, max))
+}
+
+fn write_line(card: &Card, out: &mut String, max: Option<usize>) -> bool {
+    for (index, (field, _)) in FIELDS.iter().enumerate() {
+        if !push_field(out, &value(card, *field), field.is_name(), index == 0, max) {
             return false;
         }
     }
-    true
+    end_record(out, max)
+}
+
+/// A card's line alone, without the columns' names: what a file says of it, to tell whether
+/// another line says the same.
+pub fn line(card: &Card) -> String {
+    let mut out = String::new();
+    write_line(card, &mut out, None);
+    out
 }
 
 /// Write cards in the common Outlook shape. A CSV has no place for a vCard UID, photo or unknown

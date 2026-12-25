@@ -5,8 +5,8 @@
 //! [`Session::file_csv`]); it is added only once the user says so. What is added invites nobody
 //! (an event's guests and organizer stay in the file, so no server sends anything in the user's
 //! name), replaces nothing (one already there is left as it is, and counted), and is bounded
-//! ([`MAX_FILE_EVENTS`], [`MAX_FILE_CARDS`]). CSV identity is conservative: an address, or a
-//! number and name together, or the exact projection when neither is enough.
+//! ([`MAX_FILE_EVENTS`], [`MAX_FILE_CARDS`]). A CSV has no identifiers: a person is there
+//! already by an address and a name, or a number and a name ([`csv`]).
 
 use std::collections::HashSet;
 

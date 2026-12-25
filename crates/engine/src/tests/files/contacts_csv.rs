@@ -66,25 +66,110 @@ fn a_browser_csv_keeps_windows_1252_bytes_and_validates_its_source() {
 }
 
 #[test]
-fn email_identity_ignores_case_and_surrounding_space_without_replacing_the_card() {
+fn someone_is_known_by_an_address_and_a_name_and_never_replaced() {
     let mut s = sample_session("csv-email-identity");
-    s.run("contact.create", &json!({"name": "Existing Name", "emails": ["Person@Example.com"]})).unwrap();
+    s.run("contact.create", &json!({"name": "Zoé Martin", "emails": ["Person@Example.com"], "org": "Studio"})).unwrap();
     let scratch = TempFolder::new("csv-email-identity");
     let path = scratch.put(
         "people.csv",
-        b"Display Name,E-mail Address\r\nNew Name, person@example.com \r\nNew Name,PERSON@example.com\r\nOther Person,other@example.com\r\n",
+        "Display Name,E-mail Address,First Name,Last Name,Company\r\nZOE MARTIN, person@example.com ,,,Other\r\n\"Martin, Zoe\",PERSON@example.com,,,\r\n,person@example.com,Zoé,Martin,\r\n,person@example.com,,,\r\nperson@example.com,person@example.com,,,\r\nOther Person,other@example.com,,,\r\n"
+            .as_bytes(),
     );
     let held = open_path(&mut s, &path).unwrap();
-    assert_eq!((held["count"].as_u64(), held["already"].as_u64()), (Some(1), Some(2)), "{held}");
+    assert_eq!((held["count"].as_u64(), held["already"].as_u64()), (Some(1), Some(5)), "{held}");
     let added = add_path(&mut s, &path).unwrap();
-    assert_eq!((added["added"].as_u64(), added["already"].as_u64()), (Some(1), Some(2)), "{added}");
+    assert_eq!((added["added"].as_u64(), added["already"].as_u64()), (Some(1), Some(5)), "{added}");
     let matching: Vec<_> = s
         .people("")
         .into_iter()
         .filter(|person| person.card.emails.iter().any(|email| email.value.trim().eq_ignore_ascii_case("person@example.com")))
         .collect();
     assert_eq!(matching.len(), 1);
-    assert_eq!(matching[0].card.display(), "Existing Name", "the card already there stays as it was");
+    assert_eq!(matching[0].card.display(), "Zoé Martin", "the card already there stays as it was");
+    assert_eq!(matching[0].card.org, "Studio");
+    done(s);
+}
+
+/// A family's address, or `contact@`, is several people's: two names are two people, and those
+/// the file gives once are there once however often it's brought in.
+#[test]
+fn two_people_who_share_an_address_are_two() {
+    let mut s = sample_session("csv-shared-address");
+    let scratch = TempFolder::new("csv-shared-address");
+    let path = scratch.put(
+        "p.csv",
+        b"First Name,Last Name,E-mail Address,Mobile Phone,Suffix\r\nMaud,Riviere,famille@example.com,0600000001,\r\nLeo,Riviere,famille@example.com,0600000002,\r\n\
+Ina,Blanc,contact@example.com,,\r\nTom,Noir,contact@example.com,,\r\nSam,Okafor,okafor@example.com,,Sr.\r\nSam,Okafor,okafor@example.com,,Jr.\r\n",
+    );
+    let before = s.people("").len();
+    let held = open_path(&mut s, &path).unwrap();
+    assert_eq!((held["count"].as_u64(), held["already"].as_u64()), (Some(6), Some(0)), "{held}");
+    assert_eq!(add_path(&mut s, &path).unwrap()["added"], 6);
+    let again = add_path(&mut s, &path).unwrap();
+    assert_eq!((again["added"].as_u64(), again["already"].as_u64()), (Some(0), Some(6)), "{again}");
+    assert_eq!(s.people("").len(), before + 6);
+    done(s);
+}
+
+/// An address alone is the first person with a name who has it, and only them.
+#[test]
+fn an_address_without_a_name_is_one_persons() {
+    let mut s = sample_session("csv-nameless");
+    let scratch = TempFolder::new("csv-nameless");
+    let path = scratch.put(
+        "p.csv",
+        b"Display Name,E-mail Address\r\n,contact@example.com\r\nIna Blanc,contact@example.com\r\nTom Noir,contact@example.com\r\n,contact@example.com\r\n",
+    );
+    for (added, already) in [(2, 2), (0, 4), (0, 4)] {
+        let answer = add_path(&mut s, &path).unwrap();
+        assert_eq!((answer["added"].as_u64(), answer["already"].as_u64()), (Some(added), Some(already)), "{answer}");
+    }
+    assert!(s.people("").iter().any(|p| p.card.display() == "Tom Noir"));
+    done(s);
+}
+
+/// Someone in an address book shared with the user, and a contact group of the same name, take
+/// nobody out of the file.
+#[test]
+fn a_shared_address_book_or_a_group_takes_nobody_out() {
+    let mut s = sample_session("csv-shared-book");
+    let p = s.pim_mut("sample");
+    p.books.push(quatrelle_model::pim::BookInfo { id: "public".into(), name: "Directory".into(), read_only: true, ..Default::default() });
+    let card = Card {
+        uid: "their-zoe".into(),
+        name: "Zoe Park Csv".into(),
+        emails: vec![quatrelle_model::vcard::Typed { value: "zoe-csv@example.com".into(), kind: String::new() }],
+        ..Default::default()
+    };
+    p.cards.push(StoredCard { book: "public".into(), card, ..Default::default() });
+    let mut group = Card { uid: "group-csv".into(), name: "Atelier Csv".into(), ..Default::default() };
+    group.mark_group();
+    p.cards.push(StoredCard { book: LOCAL.into(), card: group, ..Default::default() });
+    let data = b"Display Name,E-mail Address\r\nZoe Park Csv,zoe-csv@example.com\r\nAtelier Csv,\r\n".to_vec();
+    let added = s.run("file.add", &json!({"name": "p.csv", "data": data})).unwrap();
+    assert_eq!((added["added"].as_u64(), added["already"].as_u64()), (Some(2), Some(0)), "{added}");
+    done(s);
+}
+
+/// The same number and name are the same person though one of the two has an address too, and a
+/// company is known by its own; names of a megabyte with fifty addresses each don't fill the memory.
+#[test]
+fn a_number_and_a_name_are_enough_and_long_names_are_not_copied() {
+    let mut s = sample_session("csv-number-name");
+    s.run("contact.create", &json!({"name": "Ina Csv", "emails": ["ina-csv@example.com"], "phones": ["02 40 00 00 01"]})).unwrap();
+    let text = "Display Name,Business Phone,Company\r\nIna Csv,0240000001,\r\n,02 40 00 00 02,Garage Martin\r\n,0240000002,GARAGE MARTIN\r\n,0240000002,Studio\r\n";
+    let held = s.run("file.open", &json!({"name": "p.csv", "data": text.as_bytes()})).unwrap();
+    assert_eq!((held["count"].as_u64(), held["already"].as_u64()), (Some(2), Some(2)), "{held}");
+
+    let addresses = |n: usize| (0..50).map(|i| format!("a{n}x{i}@example.com")).collect::<Vec<_>>().join(" ::: ");
+    let mut text = String::from("Display Name,E-mail Address\r\n");
+    for n in 0..15 {
+        text.push_str(&format!("{n}{},{}\r\n", "x".repeat(1_000_000), addresses(n)));
+    }
+    let started = std::time::Instant::now();
+    let held = s.file_csv(text.as_bytes()).unwrap();
+    assert_eq!((held.items.len(), held.already), (15, 0));
+    assert!(started.elapsed() < std::time::Duration::from_secs(30), "took {:?}", started.elapsed());
     done(s);
 }
 

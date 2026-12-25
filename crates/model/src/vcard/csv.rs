@@ -9,7 +9,7 @@ mod row;
 mod text;
 mod writing;
 
-pub use writing::{write, write_bounded};
+pub use writing::{line, write, write_bounded};
 
 use std::collections::BTreeSet;
 

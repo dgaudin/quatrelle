@@ -3,16 +3,35 @@
 //! Contacts CSV opened as bytes, repeat-import identity, and the displayed people written back.
 
 use std::collections::HashSet;
+use std::hash::{BuildHasher, RandomState};
 
 use quatrelle_model::vcard::csv;
 
 use super::*;
 
-/// The person's own name, without the address or number `Card::display` can fall back to.
-fn person_name(card: &Card) -> String {
-    let name = if card.name.trim().is_empty() { format!("{} {}", card.given.trim(), card.family.trim()) } else { card.name.clone() };
-    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
-    quatrelle_model::search::fold_word(&name).into_owned()
+/// A name as it's compared: its words, folded, in one order (`Martin, Zoé` is `Zoe Martin`).
+/// An address written as a name is none.
+fn name_key(name: &str) -> Option<String> {
+    let folded = quatrelle_model::search::fold_word(name);
+    if folded.trim().is_empty() || addr::is_valid_email(name) {
+        return None;
+    }
+    let mut words: Vec<&str> = folded.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty()).collect();
+    words.sort_unstable();
+    Some(if words.is_empty() { folded.trim().to_string() } else { words.join(" ") })
+}
+
+/// The names a person has: the one shown, and the one its parts make (a file gives either).
+/// Someone with neither is called by their nickname.
+fn names(card: &Card) -> Vec<String> {
+    let [additional, _, suffix] = card.name_extras();
+    let parts = [card.given.as_str(), &additional, &card.family, &suffix].join(" ");
+    let mut names: Vec<String> = [card.name.as_str(), &parts].into_iter().filter_map(name_key).collect();
+    if names.is_empty() {
+        names.extend(name_key(&card.nickname));
+    }
+    names.dedup();
+    names
 }
 
 /// A phone only when its punctuation can be removed without discarding letters or an extension.
@@ -25,27 +44,93 @@ fn phone_number(value: &str) -> Option<String> {
     (digits.len() >= 3).then_some(digits)
 }
 
-/// Conservative identities for one card. An address identifies a card on its own; without one,
-/// a number and the folded name must agree. Name-only and number-only cards compare the exact
-/// CSV projection instead, so two different people who share a name or a number stay distinct.
-fn identity_keys(card: &Card) -> Vec<String> {
-    let mut keys: Vec<String> = card
-        .emails
-        .iter()
-        .map(|email| email.value.trim().to_lowercase())
-        .filter(|email| !email.is_empty())
-        .map(|email| format!("email:{email}"))
-        .collect();
-    if !keys.is_empty() {
-        return keys;
+/// Who is there already, as a file without identifiers can tell. Someone is the same person when
+/// an address and a name are both the same, or when one of the two has the address and no name:
+/// a family, or `contact@`, has one address for several people, and losing someone is worse than
+/// having them twice. Without an address, a number and a name must agree; without either, the
+/// whole line. Each is kept as its hash: a long name isn't copied for each address it has.
+#[derive(Default)]
+struct Known {
+    hasher: RandomState,
+    /// Every address there is.
+    addresses: HashSet<u64>,
+    /// Those of someone without a name, until one with a name is taken for them.
+    nameless: HashSet<u64>,
+    /// Each address with each name it has.
+    named: HashSet<u64>,
+    /// Each number with each name it has.
+    numbers: HashSet<u64>,
+    /// The lines of those with neither.
+    lines: HashSet<u64>,
+}
+
+/// What tells who someone is, as [`Known`] keeps it.
+struct Who {
+    /// Each address, and the address with each name.
+    addresses: Vec<(u64, Vec<u64>)>,
+    numbers: Vec<u64>,
+    line: Option<u64>,
+}
+
+impl Known {
+    fn who(&self, card: &Card) -> Who {
+        let hash = |what: &str, name: &str| self.hasher.hash_one((what, name));
+        let mut names = names(card);
+        let addresses: Vec<(u64, Vec<u64>)> = card
+            .emails
+            .iter()
+            .map(|e| e.value.trim().to_lowercase())
+            .filter(|e| !e.is_empty())
+            .map(|e| (hash(&e, ""), names.iter().map(|name| hash(&e, name)).collect()))
+            .collect();
+        // A company has a number as a person does.
+        if names.is_empty() {
+            names.extend(name_key(&card.org));
+        }
+        let numbers: Vec<u64> = card
+            .phones
+            .iter()
+            .filter_map(|phone| phone_number(&phone.value))
+            .flat_map(|number| names.iter().map(|name| hash(&number, name)).collect::<Vec<_>>())
+            .collect();
+        let line = (addresses.is_empty() && numbers.is_empty()).then(|| hash(&csv::line(card), ""));
+        Who { addresses, numbers, line }
     }
-    let name = person_name(card);
-    let phones: Vec<String> = card.phones.iter().filter_map(|phone| phone_number(&phone.value)).collect();
-    if !name.is_empty() && !phones.is_empty() {
-        keys = phones.into_iter().map(|phone| format!("phone-name:{phone}:{name}")).collect();
-        return keys;
+
+    fn add(&mut self, who: Who) {
+        for (address, named) in who.addresses {
+            if named.is_empty() {
+                self.nameless.insert(address);
+            }
+            self.addresses.insert(address);
+            self.named.extend(named);
+        }
+        self.numbers.extend(who.numbers);
+        self.lines.extend(who.line);
     }
-    vec![format!("projection:{}", csv::write(std::slice::from_ref(card)))]
+
+    /// Whether `card` is someone there already; if not, they are from now on.
+    fn seen(&mut self, card: &Card) -> bool {
+        let who = self.who(card);
+        let there = if who.addresses.is_empty() {
+            who.numbers.iter().any(|number| self.numbers.contains(number)) || who.line.is_some_and(|line| self.lines.contains(&line))
+        } else if who.addresses.iter().all(|(_, named)| named.is_empty()) {
+            who.addresses.iter().any(|(address, _)| self.addresses.contains(address))
+        } else {
+            who.addresses.iter().flat_map(|(_, named)| named).any(|named| self.named.contains(named))
+        };
+        if there {
+            return true;
+        }
+        // The one without a name is this person, and nobody else after them.
+        if let Some((address, named)) = who.addresses.iter().find(|(address, _)| self.nameless.contains(address)) {
+            self.nameless.remove(address);
+            self.named.extend(named);
+            return true;
+        }
+        self.add(who);
+        false
+    }
 }
 
 impl Session {
@@ -60,7 +145,13 @@ impl Session {
         let csv::Read { cards, unread, ignored } = read;
         held.unreadable = unread;
         held.ignored = ignored;
-        let mut seen: HashSet<String> = p.cards.iter().flat_map(|stored| identity_keys(&stored.card)).collect();
+        // Those of an address book shared with the user aren't theirs: having someone there takes
+        // nobody out of the file. A contact group is no person.
+        let shared: HashSet<&str> = p.books.iter().filter(|b| b.read_only).map(|b| b.id.as_str()).collect();
+        let mut known = Known::default();
+        for there in p.cards.iter().filter(|there| !shared.contains(there.book.as_str()) && !there.card.is_group()) {
+            known.add(known.who(&there.card));
+        }
         let mut readable = 0usize;
         for card in cards {
             if people::check_card(&card).is_err() {
@@ -75,14 +166,8 @@ impl Session {
                 held.more = held.more.saturating_add(1);
                 continue;
             }
-            let keys = identity_keys(&card);
-            let known = keys.iter().any(|key| seen.contains(key));
-            // Only a card inside the file's contribution can identify a later row. An invalid
-            // row or one past the cap adds no identity of its own.
-            if !known {
-                seen.extend(keys);
-            }
-            held.take(card, known, MAX_FILE_CARDS);
+            let seen = known.seen(&card);
+            held.take(card, seen, MAX_FILE_CARDS);
         }
         Ok(held)
     }
