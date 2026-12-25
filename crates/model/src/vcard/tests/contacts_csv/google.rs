@@ -70,3 +70,20 @@ fn a_cell_of_many_values_is_bounded() {
     assert!(card.note.starts_with("Phone 2 - Value: 49, 50, "), "{:.60}", card.note);
     assert!(started.elapsed() < std::time::Duration::from_secs(20), "took {:?}", started.elapsed());
 }
+
+/// A long label beside a cell of many values: it's read for the values kept, not for each one;
+/// and what someone made up for one is said on one line.
+#[test]
+fn a_label_is_read_for_the_values_kept() {
+    let label = "a ::: ".repeat(600);
+    let mut text = String::from("First Name,Phone 1 - Label,Phone 1 - Value,Address 1 - Label,Address 1 - City\r\n");
+    for _ in 0..7 {
+        text.push_str(&format!("Sam,{label},{},{label},{}\r\n", "1 ::: ".repeat(170_000), "x ::: ".repeat(170_000)));
+    }
+    let started = std::time::Instant::now();
+    let read = csv::read(text.as_bytes()).unwrap();
+    assert_eq!(read.cards.len(), 7);
+    assert!(started.elapsed() < std::time::Duration::from_secs(5), "took {:?}", started.elapsed());
+    let card = first("First Name,Phone 1 - Label,Phone 1 - Value\r\nSam,\"Ca\u{202e}bin\nNotes\",0240000001\r\n");
+    assert_eq!(card.note, "CabinNotes: 0240000001");
+}

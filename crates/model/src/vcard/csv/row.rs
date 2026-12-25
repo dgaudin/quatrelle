@@ -169,21 +169,15 @@ impl Builder {
     fn typed(&mut self, column: &Column, target: Target, slot: usize, rule: Kind, cell: &str) {
         let mut over = Vec::new();
         for (nth, value) in values(cell) {
-            if !self.keep(target, slot, self.kind(rule, nth), value) {
+            if !self.keep(target, slot, rule, nth, value) {
                 over.push(value.trim());
             }
         }
         self.note(&column.name, &over.join(", "));
     }
 
-    /// Whether `value` is on the card, put there or there already.
-    fn keep(&mut self, target: Target, slot: usize, (kind, label): (String, Option<String>), value: &str) -> bool {
-        let (map, max) = match target {
-            Target::Email => (&mut self.emails, MAX_CARD_EMAILS),
-            Target::Phone => (&mut self.phones, MAX_CARD_PHONES),
-            Target::Web => (&mut self.web, MAX_CARD_LINKS),
-            Target::Address => return false,
-        };
+    /// Whether `value`, the `nth` of its cell, is on the card, put there or there already.
+    fn keep(&mut self, target: Target, slot: usize, rule: Kind, nth: usize, value: &str) -> bool {
         if value.trim().is_empty() {
             return true;
         }
@@ -192,14 +186,29 @@ impl Builder {
         if target == Target::Email && !is_valid_email(value) {
             return false;
         }
-        if map.range((slot, 0)..=(slot, usize::MAX)).any(|(_, t)| t.value == value) {
+        let (there, most) = match target {
+            Target::Email => (&self.emails, MAX_CARD_EMAILS),
+            Target::Phone => (&self.phones, MAX_CARD_PHONES),
+            Target::Web => (&self.web, MAX_CARD_LINKS),
+            Target::Address => return false,
+        };
+        let here = there.range((slot, 0)..=(slot, usize::MAX));
+        let place = (slot, here.clone().count());
+        if here.map(|(_, typed)| typed).any(|typed| typed.value == value) {
             return true;
         }
-        if map.len() >= max {
+        if there.len() >= most {
             return false;
         }
-        let nth = map.range((slot, 0)..=(slot, usize::MAX)).count();
-        map.insert((slot, nth), Typed { value: value.to_string(), kind });
+        // The label is looked at for a value that is kept, not for each of a long cell.
+        let (kind, label) = self.kind(rule, nth);
+        let typed = Typed { value: value.to_string(), kind };
+        match target {
+            Target::Email => self.emails.insert(place, typed),
+            Target::Phone => self.phones.insert(place, typed),
+            Target::Web => self.web.insert(place, typed),
+            Target::Address => None,
+        };
         if let Some(label) = label {
             self.note(&label, value);
         }
@@ -344,7 +353,7 @@ pub(super) fn card(fields: &[String], columns: &[Option<Column>]) -> Option<(Car
     for (value, column) in fields.iter().zip(columns) {
         let Some(column) = column else { continue };
         if let Binding::Label(target, slot) = column.binding {
-            let label = text::clean(&marks::unprotect(value), false).chars().take(MAX_LABEL * MAX_CARD_PHONES).collect();
+            let label = text::clean(&marks::unprotect(value), true).chars().take(MAX_LABEL * MAX_CARD_PHONES).collect();
             builder.labels.insert((target, slot), label);
         }
     }
