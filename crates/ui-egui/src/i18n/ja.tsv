@@ -4883,3 +4883,4 @@ key	Right	→
 	CSV files	CSVファイル
 	Couldn't export contacts: {error}	連絡先をエクスポートできませんでした: {error}
 	This CSV file is too big to import	このCSVファイルは大きすぎるためインポートできません
+	Open the file again afterwards to add them.	残りは、あとでもう一度ファイルを開くと追加できます。

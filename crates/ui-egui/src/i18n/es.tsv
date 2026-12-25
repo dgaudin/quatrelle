@@ -4886,3 +4886,4 @@ key	Right	Derecha
 	CSV files	Archivos CSV
 	Couldn't export contacts: {error}	No se pudieron exportar los contactos: {error}
 	This CSV file is too big to import	Este archivo CSV es demasiado grande para importarlo
+	Open the file again afterwards to add them.	Abra después el archivo otra vez para añadirlos.

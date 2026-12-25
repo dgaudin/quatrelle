@@ -4884,3 +4884,4 @@ key	Right	Rechts
 	CSV files	CSV-bestanden
 	Couldn't export contacts: {error}	Kan contacten niet exporteren: {error}
 	This CSV file is too big to import	Dit CSV-bestand is te groot om te importeren
+	Open the file again afterwards to add them.	Open het bestand daarna opnieuw om ze toe te voegen.

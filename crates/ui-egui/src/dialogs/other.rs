@@ -128,6 +128,7 @@ fn add_from_file(ui: &mut Ui, f: &mut FileHolds, t: &Tokens, acts: &mut Vec<Acti
     }
     if f.more > 0 {
         ui.label(RichText::new(tf!("Left out because one file adds {max} at most: {n}", max = most, n = f.more)).color(t.dim).small());
+        ui.label(RichText::new(tl!("Open the file again afterwards to add them.")).color(t.dim).small());
     }
     if !f.ignored.is_empty() {
         let columns = f.ignored.join(", ");

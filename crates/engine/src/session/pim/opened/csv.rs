@@ -152,18 +152,9 @@ impl Session {
         for there in p.cards.iter().filter(|there| !shared.contains(there.book.as_str()) && !there.card.is_group()) {
             known.add(known.who(&there.card));
         }
-        let mut readable = 0usize;
         for card in cards {
             if people::check_card(&card).is_err() {
                 held.unreadable = held.unreadable.saturating_add(1);
-                continue;
-            }
-            // The same rows form the contribution on every reading: a repeat can't accept the
-            // tail that the first one left past the cap just because the first rows are now known.
-            let past = readable >= MAX_FILE_CARDS;
-            readable = readable.saturating_add(1);
-            if past {
-                held.more = held.more.saturating_add(1);
                 continue;
             }
             let seen = known.seen(&card);

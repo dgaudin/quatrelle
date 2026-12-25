@@ -4897,3 +4897,4 @@ key	Right	向右鍵
 	CSV files	CSV 檔案
 	Couldn't export contacts: {error}	無法匯出聯絡人：{error}
 	This CSV file is too big to import	此 CSV 檔案太大，無法匯入
+	Open the file again afterwards to add them.	之後再次開啟該檔案即可加入其餘項目。

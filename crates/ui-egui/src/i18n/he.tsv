@@ -4883,3 +4883,4 @@ key	Right	חץ ימינה
 	CSV files	קובצי CSV
 	Couldn't export contacts: {error}	לא ניתן לייצא אנשי קשר: {error}
 	This CSV file is too big to import	קובץ ה-CSV הזה גדול מדי לייבוא
+	Open the file again afterwards to add them.	כדי להוסיף אותם, פתחו שוב את הקובץ לאחר מכן.

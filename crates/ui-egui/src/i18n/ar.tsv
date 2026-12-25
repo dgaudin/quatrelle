@@ -4891,3 +4891,4 @@ key	Right	سهم لليمين
 	CSV files	ملفات CSV
 	Couldn't export contacts: {error}	تعذر تصدير جهات الاتصال: {error}
 	This CSV file is too big to import	حجم ملف CSV هذا كبير جدًا بحيث لا يمكن استيراده
+	Open the file again afterwards to add them.	افتح الملف مرة أخرى بعد ذلك لإضافتها.
