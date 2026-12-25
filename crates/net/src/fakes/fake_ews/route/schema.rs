@@ -49,6 +49,7 @@ const TASK_ORDER: &[&str] = &[
     "CompleteDate",
     "DueDate",
     "PercentComplete",
+    "Recurrence",
     "StartDate",
     "Status",
 ];

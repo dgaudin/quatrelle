@@ -119,8 +119,8 @@ fn a_task_keeps_its_start_status_progress_and_day_done() {
     assert_eq!((invoice.percent, invoice.completed), (100, Some(done_on.div_euclid(86_400))), "done that day, not the day it was due");
 }
 
-/// A task that repeats every Monday, ten times (R25): the fork's tasks don't repeat, so its rule
-/// is kept with it, as the data file had it, and nothing else changes.
+/// A task that repeats every Monday, ten times (R25): its rule comes with it, as the
+/// data file had it; one counted from the day it was done says so.
 #[test]
 fn a_repeating_task_keeps_how_it_repeats() {
     use quatrelle_model::dates::days_from_civil;
@@ -129,6 +129,18 @@ fn a_repeating_task_keeps_how_it_repeats() {
     let mut pattern = crate::pst_pim::tests::blob(0x200B, 0x0001, 1, &[0b10], (0x2022, 10), &[], &[], first);
     pattern.truncate(pattern.len() - 3 * 4);
     let start = days_from_civil(2026, 11, 23) * 86_400;
+    let mut sliding = pattern.clone();
+    sliding[18] = 1;
+    let after = [
+        named(TASK, 0x8104, V::Time(filetime(start))),
+        named(TASK, 0x8105, V::Time(filetime(start))),
+        named(TASK, 0x8116, V::Binary(&sliding)),
+        named(TASK, 0x8126, V::Boolean(true)),
+    ];
+    let brought = Brought::of("task-sliding", &[Put::new(&["Tasks"], "IPF.Task", item("IPM.Task", "Change the filter", "", &after))]);
+    let pim = brought.pim();
+    let t = &pim.tasks.first().unwrap().task;
+    assert_eq!((t.rrule.as_deref(), t.after_done), (Some("FREQ=WEEKLY;INTERVAL=1;COUNT=10"), true));
     let weekly = [
         named(TASK, 0x8104, V::Time(filetime(start))),
         named(TASK, 0x8105, V::Time(filetime(start))),
@@ -139,5 +151,6 @@ fn a_repeating_task_keeps_how_it_repeats() {
     let pim = brought.pim();
     let t = &pim.tasks.first().unwrap().task;
     assert_eq!(t.rrule.as_deref(), Some("FREQ=WEEKLY;INTERVAL=1;BYDAY=MO;COUNT=10"));
+    assert!(!t.after_done);
     assert_eq!((t.start, t.due, t.status), (Some(start / 86_400), Some(start / 86_400), TaskStatus::NotStarted));
 }

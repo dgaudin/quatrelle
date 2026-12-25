@@ -18,7 +18,8 @@ mod reading;
 mod writing;
 
 pub(super) use lists::{ToDoList, list_of, lists};
-pub(super) use reading::{moment, read, recurrence_keeps, task_of};
+pub(crate) use reading::recurrence_keeps;
+pub(super) use reading::{moment, read, task_of};
 #[cfg(test)]
 pub(super) use writing::task_json;
 pub(super) use writing::{push, push_deletions};

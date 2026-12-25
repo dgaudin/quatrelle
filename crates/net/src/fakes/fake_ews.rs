@@ -79,6 +79,9 @@ pub struct Data {
     pub items: Vec<It>,
     /// Appointments and contacts: (id, folder, the element as created).
     pub pim: Vec<(String, String, El)>,
+    /// A repeating task marked complete stays as it is, no next made (a server that isn't
+    /// Exchange); otherwise the server makes it, as Exchange does.
+    pub leaves_series_done: bool,
     /// MIME sources sent.
     pub sent: Vec<Vec<u8>>,
     /// The same as their recipients receive them (a server may take header fields off).
@@ -502,6 +505,7 @@ pub const PF_GUID: &str = "1ec2a236-ed93-4f88-b9c6-33e63fa4aa44";
 impl Default for Data {
     fn default() -> Data {
         let mut d = Data {
+            leaves_series_done: false,
             unread_copies: Vec::new(),
             folders: Vec::new(),
             items: Vec::new(),

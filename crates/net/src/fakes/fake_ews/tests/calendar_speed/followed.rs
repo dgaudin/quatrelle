@@ -118,7 +118,19 @@ pub(super) fn kept_after(pim: &Pim, sync: &DavSync) -> Pim {
         Some(t) => (t.clone(), sync.tasks_state.clone()),
         None => (pim.tasks.clone(), pim.tasks_state.clone()),
     };
-    Pim { calendars, events, books, cards, notes, tasks, notes_state, tasks_state, shared: pim.shared.clone(), ..Default::default() }
+    Pim {
+        calendars,
+        events,
+        books,
+        cards,
+        notes,
+        tasks,
+        notes_state,
+        tasks_state,
+        tasks_read_as: quatrelle_model::pim::tasks::TASKS_READ_AS,
+        shared: pim.shared.clone(),
+        ..Default::default()
+    }
 }
 
 /// What's kept of the four, to compare: Ana's appointments, the public contacts, the tasks and the

@@ -13,6 +13,8 @@ use quatrelle_model::pim::{StoredTask, Task, TaskStatus, Tombstone};
 
 use super::*;
 
+mod repeating;
+
 /// Outlook's "complete" flag (PidLidTaskComplete, [MS-OXOTASK] 2.2.2.2.20), what it ticks and
 /// strikes a task through by. Exchange sets it with a Completed status but leaves it set when the
 /// status goes back, so it's written both ways.
@@ -42,6 +44,18 @@ pub(super) const TASK_FIELDS: &str = concat!(
     r#"<t:FieldURI FieldURI="item:ReminderDueBy"/>"#,
     r#"<t:FieldURI FieldURI="task:StartDate"/>"#,
     r#"<t:FieldURI FieldURI="task:CompleteDate"/>"#
+);
+
+/// [`TASK_FIELDS`] and how it repeats, asked by its name as well: a server that refuses that field
+/// is asked for the others alone.
+pub(super) const TASK_FIELDS_AND_REPEAT: &str = concat!(
+    r#"<t:FieldURI FieldURI="item:Categories"/>"#,
+    r#"<t:FieldURI FieldURI="item:Importance"/>"#,
+    r#"<t:FieldURI FieldURI="item:ReminderIsSet"/>"#,
+    r#"<t:FieldURI FieldURI="item:ReminderDueBy"/>"#,
+    r#"<t:FieldURI FieldURI="task:StartDate"/>"#,
+    r#"<t:FieldURI FieldURI="task:CompleteDate"/>"#,
+    r#"<t:FieldURI FieldURI="task:Recurrence"/>"#
 );
 
 /// The element that names a field in an update: EWS's own (`task:Status`), or a MAPI property.
@@ -74,6 +88,7 @@ pub fn task_of(it: &El) -> Option<StoredTask> {
         .child("Categories")
         .map(|c| c.children("String").map(|s| s.text.trim().to_string()).filter(|s| !s.is_empty()).collect())
         .unwrap_or_default();
+    let (rrule, after_done, unread) = repeating::read(it);
     let task = Task {
         uid: href.clone(),
         subject: text(it, "Subject"),
@@ -92,14 +107,15 @@ pub fn task_of(it: &El) -> Option<StoredTask> {
         categories,
         private: private_kind(it).is_some(),
         private_kind: private_kind(it).unwrap_or_default(),
-        // How an Exchange task repeats isn't read: the fork's tasks don't repeat.
-        rrule: None,
+        rrule,
+        after_done,
         modified: it.text_of("LastModifiedTime").and_then(quatrelle_jmap::utc_date).unwrap_or(0),
         // Exchange keeps the message a task was made from in it, as a file: no link is read.
         message: String::new(),
         ..Default::default()
     };
-    Some(StoredTask { href, etag: id.attr("ChangeKey").unwrap_or("").to_string(), task, dirty: false, list: String::new(), ..Default::default() })
+    let cut = quatrelle_model::pim::tasks::TaskCut { recurrence: unread, ..Default::default() };
+    Some(StoredTask { href, etag: id.attr("ChangeKey").unwrap_or("").to_string(), task, cut, ..Default::default() })
 }
 
 /// A task's fields in the order EWS's schema wants them (the item's, then the task's), each
@@ -149,8 +165,10 @@ pub(super) fn task_fields(t: &Task) -> (Vec<(&'static str, String)>, Vec<&'stati
 /// A new task in the folder `folder` names (the mailbox's Tasks, or another list's). Its
 /// reminder's time is set again once it's made: a server may keep only that it has one when a
 /// task is made (grommunio), and keeps the time an update sets; Exchange keeps it either way.
-fn create_task(c: &Client, t: &Task, folder: &str) -> Result<(String, String)> {
-    let body: String = task_fields(t).0.iter().map(|(_, x)| x.as_str()).collect();
+fn create_task(c: &Client, s: &StoredTask, folder: &str) -> Result<(String, String)> {
+    let t = &s.task;
+    let whole = StoredTask { task: t.clone(), changed: quatrelle_model::pim::tasks::CH_ALL, ..Default::default() };
+    let body: String = repeating::fields_of(&whole)?.0.iter().map(|(_, x)| x.as_str()).collect();
     let (id, key) = c
         .call_one(&format!(
             "<m:CreateItem><m:SavedItemFolderId>{folder}</m:SavedItemFolderId>\
@@ -181,12 +199,14 @@ fn create_task(c: &Client, t: &Task, folder: &str) -> Result<(String, String)> {
 /// A task changed field by field, over whatever the server has (as an appointment is when no
 /// one is to be told). One not done loses Outlook's flag marks of a done one ([`FLAG_MARKS`]); a
 /// server that won't have them taken off takes the rest of the change without them.
-fn update_task(c: &Client, id: &str, t: &Task) -> Result<(String, String)> {
-    let (fields, absent) = task_fields(t);
+fn update_task(c: &Client, id: &str, s: &StoredTask) -> Result<(String, String)> {
+    let t = &s.task;
+    let (fields, absent) = repeating::fields_of(s)?;
+    let status = fields.iter().any(|(uri, _)| *uri == "task:Status");
     let delete = |uri: &str| format!("<t:DeleteItemField>{}</t:DeleteItemField>", path(uri));
     let mut updates: String = fields.iter().map(|(uri, x)| format!("<t:SetItemField>{}<t:Task>{x}</t:Task></t:SetItemField>", path(uri))).collect();
     updates.extend(absent.into_iter().map(delete));
-    let marks: String = if t.status == TaskStatus::Completed { String::new() } else { FLAG_MARKS.into_iter().map(delete).collect() };
+    let marks: String = if t.status == TaskStatus::Completed || !status { String::new() } else { FLAG_MARKS.into_iter().map(delete).collect() };
     // Deleted on the server: said as such (`NetError::Gone`).
     let send = |marks: &str| {
         super::push::call_item(
@@ -217,8 +237,11 @@ fn update_task(c: &Client, id: &str, t: &Task) -> Result<(String, String)> {
 /// move refused once it's changed is said in `errors` and waits for the next sync.
 fn send_task(c: &Client, pim: &Pim, s: &StoredTask, id: &str, errors: &mut Vec<String>) -> Result<(String, String, String)> {
     let (mut id, mut etag) = (id.to_string(), s.etag.clone());
-    if s.dirty {
-        (id, etag) = update_task(c, &id, &s.task)?;
+    if s.dirty && repeating::completes(s) {
+        let there = pim.task_moves.get(&s.href).unwrap_or(&s.list);
+        (id, etag) = repeating::complete(c, s, &id, &super::task_folders::folder_of(there), errors)?;
+    } else if s.dirty {
+        (id, etag) = update_task(c, &id, s)?;
     }
     let Some(there) = pim.task_moves.get(&s.href).filter(|there| **there != s.list) else { return Ok((id, etag, s.list.clone())) };
     match super::move_item(c, &id, &super::task_folders::folder_of(&s.list)) {
@@ -238,10 +261,13 @@ fn send_task(c: &Client, pim: &Pim, s: &StoredTask, id: &str, errors: &mut Vec<S
 /// keeps tasks on this computer.
 pub(super) fn read_tasks(c: &Client, pim: &Pim, refused: &[Tombstone], out: &mut DavSync) {
     super::task_folders::apply_changes(c, pim, out);
+    // Items to read again whatever changed: deletions refused, and series done, on the server as
+    // they are after.
+    let mut again: Vec<Tombstone> = refused.to_vec();
     for s in pim.tasks.iter().filter(|s| s.dirty || pim.task_moves.contains_key(&s.href)) {
         let r = match s.href.strip_prefix("task:") {
             Some(id) => send_task(c, pim, s, id, &mut out.errors),
-            None => create_task(c, &s.task, &super::task_folders::folder_of(&s.list)).map(|(id, etag)| (id, etag, s.list.clone())),
+            None => create_task(c, s, &super::task_folders::folder_of(&s.list)).map(|(id, etag)| (id, etag, s.list.clone())),
         };
         match r {
             // Deleted in Outlook meanwhile: the server wins, as for appointments (the owner's
@@ -251,14 +277,17 @@ pub(super) fn read_tasks(c: &Client, pim: &Pim, refused: &[Tombstone], out: &mut
                 out.gone_tasks.push(s.href.clone());
             }
             Ok((id, etag, list)) => {
+                if repeating::completes(s) {
+                    again.push(Tombstone { href: format!("task:{id}"), calendar: list.clone(), ..Default::default() });
+                }
                 out.pushed_tasks.push(StoredTask { href: format!("task:{id}"), etag, task: s.task.clone(), dirty: false, list, ..Default::default() })
             }
             Err(x) => out.errors.push(format!("{}: {x}", s.task.subject)),
         }
     }
-    match super::changes::tasks_read(c, pim, &super::task_folders::again_in(refused, "")) {
+    match super::changes::tasks_read(c, pim, &super::task_folders::again_in(&again, "")) {
         Ok((mut list, state)) => {
-            out.task_lists = super::task_folders::read_all(c, pim, refused, &mut list);
+            out.task_lists = super::task_folders::read_all(c, pim, &again, &mut list);
             out.tasks = Some(list);
             out.tasks_state = state;
         }

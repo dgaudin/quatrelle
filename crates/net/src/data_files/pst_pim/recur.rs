@@ -91,6 +91,8 @@ pub(crate) struct Changed {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Pattern {
     pub rule: String,
+    /// Counted from the day the last one was done (a task's: SlidingFlag, MS-OXOCAL 2.2.1.44.1).
+    pub sliding: bool,
     /// The occurrences deleted, and those changed.
     pub exdates: Vec<i64>,
     pub changed: Vec<Changed>,
@@ -119,7 +121,7 @@ pub(crate) fn pattern(blob: &[u8], start: i64, tzid: &str) -> Option<Pattern> {
     let _calendar = b.u16()?;
     let _first = b.u32()?;
     let period = i64::from(b.u32()?);
-    let _sliding = b.u32()?;
+    let sliding = b.u32()? != 0;
     let (mut a, mut c) = (0, 0);
     match pattern {
         0x0001 | 0x0002 | 0x0004 | 0x000A | 0x000C => a = b.u32()?,
@@ -202,7 +204,7 @@ pub(crate) fn pattern(blob: &[u8], start: i64, tzid: &str) -> Option<Pattern> {
     let shift = start.saturating_sub(local_first);
     // Sanity: a first day far from the start means the blob isn't what it says.
     if shift.saturating_abs() > 2 * 86_400 {
-        return Some(Pattern { rule, ..Default::default() });
+        return Some(Pattern { rule, sliding, ..Default::default() });
     }
     let zone = quatrelle_model::zone::Zone::named(tzid).filter(|_| !tzid.trim().is_empty());
     let utc = |local_minutes: i64| {
@@ -227,7 +229,7 @@ pub(crate) fn pattern(blob: &[u8], start: i64, tzid: &str) -> Option<Pattern> {
             Changed { original: utc(c.original), start, end: utc(c.end).max(start), ..c }
         })
         .collect();
-    Some(Pattern { rule, exdates, changed })
+    Some(Pattern { rule, sliding, exdates, changed })
 }
 
 /// The changed occurrences after a pattern's start offset (`b` at its end offset), their times in

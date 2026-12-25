@@ -392,7 +392,7 @@ pub(super) fn field_uri_is_known(uri: &str) -> bool {
         "LegacyFreeBusyStatus",
         "TimeZone",
     ];
-    const TASK: [&str; 5] = ["DueDate", "StartDate", "PercentComplete", "Status", "CompleteDate"];
+    const TASK: [&str; 6] = ["DueDate", "StartDate", "PercentComplete", "Status", "CompleteDate", "Recurrence"];
     let Some((kind, name)) = uri.split_once(':') else { return false };
     match kind {
         "item" => !CALENDAR.contains(&name) && !TASK.contains(&name),

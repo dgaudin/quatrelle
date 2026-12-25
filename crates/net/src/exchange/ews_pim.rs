@@ -346,6 +346,13 @@ fn get_batch(c: &Client, chunk: &[String], shape: Shape) -> Result<Vec<El>> {
         Shape::Appointment if c.fields_refused() => Shape::All(""),
         shape => shape,
     };
+    // A task's repeat, asked by its name: without it on a server that refuses it.
+    if matches!(shape, Shape::All(extra) if extra == tasks::TASK_FIELDS) {
+        match ask_batch(c, chunk, Shape::All(tasks::TASK_FIELDS_AND_REPEAT)) {
+            Err(NetError::No(e)) => log::info!("ews: how a task repeats refused by its name ({e}): the rest asked"),
+            r => return r,
+        }
+    }
     match ask_batch(c, chunk, shape) {
         Err(NetError::No(e)) if matches!(shape, Shape::Appointment) => {
             log::info!("ews: an appointment's fields asked by name refused ({e}): all their properties asked");
@@ -395,7 +402,8 @@ fn ask_batch(c: &Client, chunk: &[String], shape: Shape) -> Result<Vec<El>> {
         }
     }
     // Every one refused for a field asked: the fields are what the server refuses.
-    if matches!(shape, Shape::Appointment) && out.is_empty() && !refused.is_empty() && refused.keys().all(|k| FIELD_REFUSED.contains(&k.as_str())) {
+    let by_name = matches!(shape, Shape::Appointment) || matches!(shape, Shape::All(extra) if extra == tasks::TASK_FIELDS_AND_REPEAT);
+    if by_name && out.is_empty() && !refused.is_empty() && refused.keys().all(|k| FIELD_REFUSED.contains(&k.as_str())) {
         return Err(NetError::No(refused.keys().cloned().collect::<Vec<_>>().join(", ")));
     }
     if !refused.is_empty() {

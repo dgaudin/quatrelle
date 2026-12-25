@@ -46,7 +46,13 @@ fn other_task_lists_are_read_written_made_renamed_and_deleted() {
     assert_eq!(list_of("Not a list of the user's"), None);
 
     // A task typed in Errands goes to its folder; read again by the changes, those kept stay.
-    let mut pim = Pim { tasks: read.clone(), task_lists: lists.clone(), tasks_state: first.tasks_state.clone(), ..Default::default() };
+    let mut pim = Pim {
+        tasks: read.clone(),
+        task_lists: lists.clone(),
+        tasks_state: first.tasks_state.clone(),
+        tasks_read_as: quatrelle_model::pim::tasks::TASKS_READ_AS,
+        ..Default::default()
+    };
     let typed = Task { uid: "t-local".into(), subject: "Post the parcel".into(), ..Default::default() };
     pim.tasks.push(StoredTask { task: typed, list: list_id.clone(), dirty: true, ..Default::default() });
     let second = crate::ews_pim::sync(&c, &pim, 1_792_000_000).unwrap();

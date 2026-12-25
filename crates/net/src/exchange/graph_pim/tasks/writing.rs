@@ -4,6 +4,7 @@
 
 use super::reading::{has_parts_unread, importance_name, recurrence_of_task, status_code};
 use super::*;
+use quatrelle_model::pim::tasks::{CH_REMINDER, CH_STATUS};
 
 /// Delete a To Do task; one already gone on the server counts as done.
 pub(crate) fn push_deletions(c: &Client, pim: &Pim, out: &mut DavSync) {
@@ -22,7 +23,7 @@ pub(crate) fn push_deletions(c: &Client, pim: &Pim, out: &mut DavSync) {
 /// rest), so a change made elsewhere (a phone) to another field isn't overwritten. A field the
 /// read cut (`cut`) is never sent back, so a write doesn't send the server a truncated copy.
 pub(crate) fn task_json(task: &Task, patch: bool, changed: u32, cut: quatrelle_model::pim::tasks::TaskCut) -> Result<Value> {
-    use quatrelle_model::pim::tasks::{CH_CATEGORIES, CH_DUE, CH_IMPORTANCE, CH_NOTES, CH_REMINDER, CH_START, CH_STATUS, CH_SUBJECT};
+    use quatrelle_model::pim::tasks::{CH_CATEGORIES, CH_DUE, CH_IMPORTANCE, CH_NOTES, CH_REMINDER, CH_REPEAT, CH_START, CH_STATUS, CH_SUBJECT};
     // On a PATCH, only the fields changed here; on a create, all of them.
     let send = |bit: u32| !patch || changed & bit != 0;
     // Days go back as their UTC midnight; a reminder as the moment it comes. On a create a date
@@ -58,17 +59,29 @@ pub(crate) fn task_json(task: &Task, patch: bool, changed: u32, cut: quatrelle_m
     if send(CH_CATEGORIES) && !cut.categories {
         value["categories"] = json!(task.categories);
     }
-    // A repeat rule goes with a create (a move copies it too); never a null on a PATCH — a rule
+    // A repeat rule goes with a create (a move copies it too), and when it was changed here; one
     // the read couldn't make out never clears the server's.
-    if !patch
+    if patch && changed & CH_REPEAT != 0 && !cut.recurrence && task.rrule.is_none() {
+        value["recurrence"] = Value::Null;
+    }
+    if send(CH_REPEAT)
         && !cut.recurrence
         && let Some(rule) = &task.rrule
     {
+        // It has no pattern that counts from the day a task was done.
+        if task.after_done {
+            return Err(NetError::No("Microsoft To Do can't repeat a task from the day it was done".into()));
+        }
         let at = task.due.or(task.start).map(|d| d.saturating_mul(86_400)).unwrap_or(task.modified);
         value["recurrence"] =
             recurrence_of_task(rule, at).ok_or_else(|| NetError::No(format!("Microsoft To Do can't keep this task's repeat rule: {rule}")))?;
     }
     Ok(value)
+}
+
+/// Whether a task on To Do that repeats was marked complete here.
+fn completes(t: &StoredTask) -> bool {
+    !t.href.is_empty() && t.changed & CH_STATUS != 0 && t.task.is_complete() && t.task.rrule.is_some()
 }
 
 /// What a task moved to another list is made of there: the server's copy `now` (the fields a
@@ -134,6 +147,31 @@ pub(crate) fn push(c: &Client, pim: &Pim, lists: &[ToDoList], out: &mut DavSync)
             }
             continue;
         };
+        // One that repeats, marked complete here: To Do makes the next (a supposition: its
+        // documentation doesn't say who does). Done already, or on another day, it was elsewhere,
+        // and marking it complete would do the next one as well.
+        let mut done_elsewhere = None;
+        if completes(stored)
+            && let Some(was) = &stored.was
+        {
+            match task_path(&stored.href).and_then(|p| c.get_item(&p)) {
+                Ok(now) => {
+                    let there = super::reading::task_of(&now, &raw, &stored.list, None).map(|t| t.task);
+                    if there.is_some_and(|t| t.is_complete() || t.first_day() != was.first_day()) {
+                        done_elsewhere = Some(StoredTask { changed: stored.changed & !(CH_STATUS | CH_REMINDER), ..stored.clone() });
+                    }
+                }
+                Err(e) if crate::gone(&e) => {
+                    out.gone_tasks.push(stored.href.clone());
+                    continue;
+                }
+                Err(e) => {
+                    out.errors.push(format!("{}: {}", stored.task.subject, refusal(&e)));
+                    continue;
+                }
+            }
+        }
+        let stored = done_elsewhere.as_ref().unwrap_or(stored);
         // Moved here to another list? Then the write is a full create in the new one, not a PATCH.
         let moving = !stored.href.is_empty() && pim.task_moves.get(&stored.href).is_some_and(|there| *there != stored.list);
         let body = match task_json(&stored.task, !stored.href.is_empty() && !moving, stored.changed, stored.cut) {

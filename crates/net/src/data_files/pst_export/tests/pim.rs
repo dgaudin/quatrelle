@@ -153,6 +153,24 @@ pub(super) fn account() -> Pim {
             modified: 1_790_000_000,
             ..Default::default()
         },
+        Task {
+            uid: "t5".into(),
+            subject: "Oil the hinges".into(),
+            due: Some(nov(5)),
+            rrule: Some("FREQ=MONTHLY;INTERVAL=3".into()),
+            after_done: true,
+            modified: 1_790_000_000,
+            ..Default::default()
+        },
+        // No day to count from: its repeat in its text.
+        Task {
+            uid: "t6".into(),
+            subject: "Print the lists".into(),
+            rrule: Some("FREQ=DAILY;INTERVAL=9".into()),
+            after_done: true,
+            modified: 1_790_000_000,
+            ..Default::default()
+        },
     ];
     let notes = vec![
         Note { uid: "n1".into(), text: "Shopping\nLenses\nTape".into(), color: 1, modified: 1_790_000_000, width: 320, height: 240 },
@@ -214,7 +232,7 @@ fn contacts_groups_notes_and_tasks_round_trip_inside_a_data_file() {
     // No mail at all: the file is made for them.
     let file = dir.join("People.pst");
     let done = export(&store, "a1", "People", &file, NONE, &mut |_| {}).unwrap();
-    assert_eq!(done, Exported { contacts: 4, notes: 2, tasks: 4, ..Default::default() });
+    assert_eq!(done, Exported { contacts: 4, notes: 2, tasks: 6, ..Default::default() });
     assert!(!dir.join("People Contacts.vcf").exists() && !dir.join("People Calendar.ics").exists());
 
     // Outlook's folders, recorded as the file's own.
@@ -260,7 +278,7 @@ fn contacts_groups_notes_and_tasks_round_trip_inside_a_data_file() {
     // Read back by the import: every field.
     let back = Store::open(dir.join("back")).unwrap();
     let imported = crate::pst::import(&file, &back, "b1", &mut |_| {}).unwrap();
-    assert_eq!((imported.messages, imported.contacts, imported.notes, imported.tasks), (0, 4, 2, 4), "{imported:?}");
+    assert_eq!((imported.messages, imported.contacts, imported.notes, imported.tasks), (0, 4, 2, 6), "{imported:?}");
     assert_eq!((imported.skipped, imported.files_left_out.len()), (0, 0), "{imported:?}");
     let got: Pim = back.load_account_doc("b1", quatrelle_model::IMPORT_PIM_DOC).unwrap();
     compare(&got, &pim);

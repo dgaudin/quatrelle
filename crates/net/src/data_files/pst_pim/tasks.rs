@@ -5,7 +5,7 @@
 //! priority (the item's importance), categories, privacy and reminder (R23, R25), read as
 //! `712d7336` of the project it was forked from reads them, into the fork's own task. How it
 //! repeats (PidLidTaskRecurrence, the RecurrencePattern a repeating appointment's starts with) is
-//! read into an RFC 5545 rule and kept with it: the fork's tasks don't repeat, so it isn't shown.
+//! read into an RFC 5545 rule, and whether it counts from the day the last one was done.
 //! A rule no pattern says, which an export keeps in the task's text (`rest`), comes back from there.
 
 use quatrelle_model::pim::{Task, TaskStatus};
@@ -29,6 +29,10 @@ fn status(n: i64) -> Option<TaskStatus> {
     })
 }
 
+/// Beside a rule an export kept in a task's text ([`super::rest`]): it counts from the day the
+/// last one was done.
+pub(crate) const AFTER_DONE_LINE: &str = "X-QUATRELLE-TASK-REPEAT:AFTER-DONE";
+
 /// The task, `importance` its item's (-1 low, 0 normal, 1 high), `date` when the item was (its day
 /// done when the task is done and says no day of its own, nor a due day).
 pub(crate) fn task_of(x: &Extra, subject: &str, body: &str, importance: i8, date: i64, uid: String) -> Task {
@@ -44,10 +48,19 @@ pub(crate) fn task_of(x: &Extra, subject: &str, body: &str, importance: i8, date
     let from = start.or(due).unwrap_or(0).saturating_mul(86_400);
     // A rule said with a control character (a lone carriage return kept inside the line) isn't
     // one: written out it would end its iCalendar line early. The item's pattern stands then.
+    let pattern = (!x.task_recurrence.is_empty()).then(|| recur::pattern(&x.task_recurrence, from, "")).flatten();
+    let after_done = pattern.as_ref().is_some_and(|p| p.sliding) || rest.iter().any(|l| l.trim().eq_ignore_ascii_case(AFTER_DONE_LINE));
     let rrule = match said.filter(|r| !r.is_empty() && !r.contains(char::is_control)) {
         Some(rule) => Some(rule.to_string()),
-        None => (!x.task_recurrence.is_empty()).then(|| recur::pattern(&x.task_recurrence, from, "").map(|p| p.rule)).flatten(),
+        // From the day it was done, every so many days, weeks, months or years: the day of the
+        // week or month the pattern names isn't one it keeps to.
+        None if after_done => pattern.map(|p| {
+            let kept = |x: &&str| ["FREQ=", "INTERVAL=", "COUNT=", "UNTIL="].iter().any(|k| x.starts_with(k));
+            p.rule.split(';').filter(kept).collect::<Vec<_>>().join(";")
+        }),
+        None => pattern.map(|p| p.rule),
     };
+    let after_done = after_done && rrule.is_some();
     let mut task = Task {
         uid,
         subject: subject.to_string(),
@@ -66,6 +79,7 @@ pub(crate) fn task_of(x: &Extra, subject: &str, body: &str, importance: i8, date
         private: x.sensitivity != 0,
         private_kind: private_kind(x.sensitivity),
         rrule,
+        after_done,
         modified: x.modified.unwrap_or(date),
         ..Default::default()
     };

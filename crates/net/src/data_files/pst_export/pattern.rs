@@ -181,6 +181,14 @@ pub(super) fn write_with(rule: &str, from: i64, deleted: &[u32], modified: &[u32
     Some(out)
 }
 
+/// Makes the pattern `p` count from the day the last one was done (SlidingFlag, after its
+/// versions, frequency, type, calendar, FirstDateTime and Period).
+pub(super) fn set_sliding(p: &mut [u8]) {
+    if let Some(flag) = p.get_mut(18) {
+        *flag = 1;
+    }
+}
+
 /// Minutes from 1601 to the start of `day` (days since 1970), as a pattern keeps a day.
 pub(super) fn minutes(day: i64) -> Option<u32> {
     u32::try_from(day.checked_mul(1440)?.checked_add(EPOCH_MINUTES)?).ok()

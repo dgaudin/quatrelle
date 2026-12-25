@@ -560,3 +560,56 @@ fn a_move_keeps_what_changed_on_the_server_since_the_read() {
         assert!(!data.tasks.iter().any(|t| t["list"] == "TL3"), "gone from the old list");
     }
 }
+
+/// A repeating task marked complete here is so on To Do once: done or gone on to another day
+/// there meanwhile, its status isn't sent. A repeat changed here is written, one taken off too,
+/// and one To Do has no pattern for is said.
+#[test]
+fn a_repeating_task_is_done_once_and_its_repeat_is_written() {
+    use quatrelle_model::pim::StoredTask;
+    use quatrelle_model::pim::tasks::{CH_REPEAT, CH_STATUS, CH_SUBJECT};
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.task_lists.push(("TL1".into(), "Tasks".into()));
+    d.well_known_lists = vec![("TL1".into(), "defaultList".into())];
+    d.tasks.push(json!({
+        "id": "T1", "list": "TL1", "title": "Rent", "status": "notStarted", "importance": "normal",
+        "dueDateTime": {"dateTime": "2026-10-27T00:00:00.0000000", "timeZone": "UTC"},
+        "recurrence": {"pattern": {"type": "daily", "interval": 2}, "range": {"type": "noEnd", "startDate": "2026-10-27"}},
+    }));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let sync = |t: Option<&StoredTask>| {
+        crate::graph_pim::sync(&c, &Pim { tasks: t.cloned().into_iter().collect(), ..Default::default() }, 1_792_000_000).unwrap()
+    };
+    let read = sync(None).tasks.unwrap().remove(0);
+    assert_eq!(read.task.rrule.as_deref(), Some("FREQ=DAILY;INTERVAL=2"));
+    let changed = |bits: u32, f: &dyn Fn(&mut StoredTask)| {
+        let mut t = StoredTask { dirty: true, changed: bits, was: Some(Box::new(read.task.clone())), ..read.clone() };
+        f(&mut t);
+        t
+    };
+    let field = |name: &str| server.data.lock().unwrap().tasks[0].get(name).cloned().unwrap_or_default();
+
+    let s = sync(Some(&changed(CH_REPEAT, &|t| t.task.rrule = Some("FREQ=DAILY;INTERVAL=5".into()))));
+    assert!(s.errors.is_empty(), "{:?}", s.errors);
+    assert_eq!(field("recurrence")["pattern"]["interval"], 5);
+    let s = sync(Some(&changed(CH_REPEAT, &|t| t.task.after_done = true)));
+    assert!(s.errors.iter().any(|e| e.contains("from the day it was done")), "{:?}", s.errors);
+    assert_eq!(field("recurrence")["pattern"]["interval"], 5, "left as it was");
+    sync(Some(&changed(CH_REPEAT, &|t| t.task.rrule = None)));
+    assert!(field("recurrence").is_null());
+
+    // Gone on to its next day by another device: not done again.
+    let due = read.task.due.unwrap();
+    let ticked = changed(CH_STATUS | CH_SUBJECT, &|t| {
+        t.task.set_complete(true, due);
+        t.task.subject = "Rent and charges".into();
+    });
+    server.data.lock().unwrap().tasks[0]["dueDateTime"]["dateTime"] = json!("2026-10-29T00:00:00.0000000");
+    sync(Some(&ticked));
+    assert_eq!((field("status"), field("title")), (json!("notStarted"), json!("Rent and charges")));
+    server.data.lock().unwrap().tasks[0]["dueDateTime"]["dateTime"] = json!("2026-10-27T00:00:00.0000000");
+    sync(Some(&ticked));
+    assert_eq!(field("status"), "completed");
+}

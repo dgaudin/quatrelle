@@ -300,6 +300,7 @@ mod reminders;
 pub mod scheduling;
 mod tasks;
 #[doc(hidden)]
+pub(crate) use tasks::recurrence_keeps;
 pub use tasks::{list_of_fuzz, moment_fuzz, recurrence_keeps_fuzz, task_of_fuzz};
 
 pub use files::attachment;

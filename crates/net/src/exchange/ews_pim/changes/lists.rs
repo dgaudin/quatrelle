@@ -72,6 +72,8 @@ pub(in crate::exchange::ews_pim) fn tasks_read_in(
     again: &[String],
 ) -> Result<(Vec<StoredTask>, String)> {
     let mine = |t: &StoredTask| t.list == list;
+    // Kept by a version that read less of a task: read whole once.
+    let kept = if pim.tasks_read_as == quatrelle_model::pim::tasks::TASKS_READ_AS { kept } else { "" };
     let here = pim.tasks.iter().any(|t| mine(t) && t.href.starts_with("task:"));
     let label = if list.is_empty() { "the tasks" } else { "a task list" };
     let (found, touched, state) = read_list(c, element, label, kept, here, &ids(again, "task:"), Shape::All(TASK_FIELDS))?;

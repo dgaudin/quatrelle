@@ -51,17 +51,27 @@ pub(super) fn item(t: &Task, now: i64) -> Item {
     }
     props.extend(keywords(&t.categories));
     let mut rest: Vec<String> = Vec::new();
+    let after_done = |rest: &mut Vec<String>| {
+        if t.after_done {
+            rest.push(crate::pst_pim::AFTER_DONE_LINE.to_string());
+        }
+    };
     if let Some(rule) = t.rrule.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
         // The pattern counts from the task's first day, as the import reads it.
         let from = t.start.or(t.due).map(|d| d.saturating_mul(86_400));
         match from.and_then(|from| super::pattern::write(rule, from).map(|p| (from, p))) {
-            Some((from, p)) => {
-                if !super::pattern::says(&p, from, rule) {
+            Some((from, mut p)) => {
+                if t.after_done {
+                    super::pattern::set_sliding(&mut p);
+                } else if !super::pattern::says(&p, from, rule) {
                     rest.push(format!("RRULE:{rule}"));
                 }
                 props.extend([lid(PSETID_TASK, 0x8116, Value::Bin(p)), lid(PSETID_TASK, 0x8126, Value::Bool(true))]);
             }
-            None => rest.push(format!("RRULE:{rule}")),
+            None => {
+                rest.push(format!("RRULE:{rule}"));
+                after_done(&mut rest);
+            }
         }
     }
     Item {

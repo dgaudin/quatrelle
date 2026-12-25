@@ -37,7 +37,7 @@ pub(crate) use recur::{Own, changed_events};
 pub(crate) use recur::{recurrence, recurrence_in};
 pub(crate) use rest::{split_rest, with_rest};
 pub(crate) use sharing::{put_before, sharing_lines};
-pub(crate) use tasks::task_of;
+pub(crate) use tasks::{AFTER_DONE_LINE, task_of};
 
 pub(crate) type GuidKey = (u32, u16, u16, [u8; 8]);
 const OLE: [u8; 8] = [0xC0, 0, 0, 0, 0, 0, 0, 0x46];

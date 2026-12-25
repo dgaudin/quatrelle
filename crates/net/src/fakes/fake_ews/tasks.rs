@@ -61,3 +61,31 @@ pub(super) fn after_create(task: &mut El) {
         after_update(task, &u);
     }
 }
+
+/// A repeating task just marked complete: the task itself goes on to its next day, and the copy
+/// Exchange leaves of the one done, which doesn't repeat.
+pub(super) fn regenerate(task: &mut El) -> Option<El> {
+    if task.name != "Task" || task.text_of("Status").map(str::trim) != Some("Completed") {
+        return None;
+    }
+    let mut read = task.clone();
+    read.kids.push(El { name: "ItemId".into(), attrs: vec![("Id".into(), "x".into())], ..Default::default() });
+    let t = crate::ews_pim::task_of(&read)?.task;
+    let next = t.next_occurrence(t.first_day()?, &quatrelle_model::dates::Clock::new(0, 0))?;
+    let mut copy = task.clone();
+    copy.kids.retain(|k| k.name != "Recurrence");
+    let day = |d: i64| {
+        let (y, m, d) = quatrelle_model::dates::civil_from_days(d);
+        format!("{y:04}-{m:02}-{d:02}T00:00:00Z")
+    };
+    for (name, d) in [("StartDate", next.start), ("DueDate", next.due)] {
+        if let Some(d) = d {
+            set_kid(task, name, &day(d));
+        }
+    }
+    task.kids.retain(|k| k.name != "CompleteDate");
+    set_kid(task, "Status", "NotStarted");
+    set_kid(task, "PercentComplete", "0");
+    set_kid(task, "IsComplete", "false");
+    Some(copy)
+}
