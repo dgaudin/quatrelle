@@ -4,7 +4,8 @@
 //! Outlook's Tasks: each account's, kept with its calendar and address book (Exchange's Tasks
 //! folder), or on this computer.
 
-use quatrelle_model::pim::{DavSync, HeldKind, StoredTask, Task, TaskStatus};
+use quatrelle_model::pim::tasks::{CH_ALL, TASKS_READ_AS, changed_fields};
+use quatrelle_model::pim::{DavSync, HeldKind, StoredTask, Task, TaskStatus, is_dav_task_list};
 
 use super::*;
 
@@ -14,6 +15,8 @@ mod grouping;
 mod linked;
 mod lists;
 mod moving;
+mod repeating;
+mod steps;
 mod todo;
 pub use daily::{DAILY_TASKS_MAX, due_by_day};
 pub(crate) use disk_scan::DiskScan;
@@ -21,6 +24,7 @@ pub use grouping::{CATEGORY_HEADINGS_MAX, TASK_FOLDS_MAX, TASK_HEADINGS, TaskHea
 pub(crate) use linked::LinkLook;
 pub use linked::{LinkWork, TASK_MESSAGE_GONE};
 pub use lists::{TaskListRefusal, TaskListServer};
+pub use steps::STEP_DEPTH_MAX;
 pub use todo::{FlaggedMail, TaskList, TodoRef};
 
 /// A task with the account it's in, and the account's list it's in (empty: its own).
@@ -62,12 +66,19 @@ pub struct TaskChange {
     pub notes: Option<String>,
     pub start: Option<Option<i64>>,
     pub due: Option<Option<i64>>,
+    /// The minute of the day it's due by, with the day it's due (`Some(None)`: any time that day).
+    pub due_time: Option<Option<u16>>,
     pub status: Option<TaskStatus>,
     pub percent: Option<u8>,
     pub importance: Option<i8>,
     pub reminder: Option<Option<i64>>,
     pub categories: Option<Vec<String>>,
     pub private: Option<bool>,
+    /// How it repeats: a rule by days, weeks, months or years (RFC 5545), and whether it counts
+    /// from the day the last one was done; `Some(None)`: no more.
+    pub repeat: Option<Option<(String, bool)>>,
+    /// The task it's a step of, by its uid in the same list; empty: none.
+    pub parent: Option<String>,
     /// A new task made from a message: the message's `Message-ID`, kept as the task's link
     /// where the account's tasks are kept on this computer, never in an Exchange account's
     /// ([`Session::task_keeps_link`]). A change leaves the link as it is.
@@ -76,6 +87,16 @@ pub struct TaskChange {
 
 /// Why a To Do task's Private, or a % Complete between 0 and 100, can't be set.
 pub const TODO_DOESNT_KEEP: &str = "Microsoft To Do keeps neither Private nor a % Complete other than 0 or 100";
+
+/// Why a task's time, or a repeat counted from the day it was done, can't be set.
+pub const DAYS_ALONE: &str = "this account's server keeps the day a task is due, not a time";
+pub const TODO_COUNTS_FROM_DUE: &str = "Microsoft To Do repeats a task from the day it was due, not from the day it was done";
+
+/// Said of a change to a field its read cut short.
+const CUT_ON_READ: &str = "cut on read, too long to edit here: edit it on its server";
+
+/// Said of a change to a list its server lets be read alone.
+pub const LIST_READ_ONLY: &str = "that list can only be read: its server lets no one change it from this account";
 
 /// Most tasks an account keeps, most characters in a subject and in the notes.
 const MAX_TASKS: usize = 10_000;
@@ -126,19 +147,71 @@ impl Session {
         self.task_ref(uid).map(|r| r.account.to_string()).ok_or_else(|| CmdError::Params(format!("no task `{uid}`")))
     }
 
-    /// Tasks go to the server only where it keeps them (Exchange's Tasks folder).
-    /// Whether the account's tasks sync with its server (Exchange, or Microsoft To Do through
-    /// Graph once its lists were read): those kept on this computer don't.
-    fn tasks_sync(&self, account: &str) -> bool {
+    /// Whether the tasks of the account's list `list` (empty: its own) sync with its server:
+    /// Exchange's, Microsoft To Do's once its lists were read, and a CalDAV server's own lists;
+    /// those kept on this computer don't.
+    fn list_syncs(&self, account: &str, list: &str) -> bool {
+        match self.task_list_server(account) {
+            Some(TaskListServer::Exchange | TaskListServer::Graph) => true,
+            Some(TaskListServer::Dav) => is_dav_task_list(list),
+            Some(TaskListServer::Here) | None => false,
+        }
+    }
+
+    /// Whether a task in `account` keeps its link to the message it was made from: not in an
+    /// Exchange account (Outlook keeps the message in the task as a file, which Quatrelle doesn't
+    /// write, and what Exchange sends back replaces the task). On this computer it's kept with
+    /// it, on a CalDAV server as its `URL`.
+    pub fn task_keeps_link(&self, account: &str) -> bool {
+        self.account(account).is_some() && !self.server_repeats(account)
+    }
+
+    /// Whether the account's server makes a repeating task's next occurrence itself as it's marked
+    /// complete (Exchange, Microsoft To Do), so Quatrelle doesn't too. A CalDAV server keeps what
+    /// it's given.
+    fn server_repeats(&self, account: &str) -> bool {
         matches!(self.task_list_server(account), Some(TaskListServer::Exchange | TaskListServer::Graph))
     }
 
-    /// Whether a task in `account` keeps its link to the message it was made from: where its
-    /// tasks are kept on this computer, not in an Exchange account (Outlook keeps the message
-    /// in the task as a file, which Quatrelle doesn't write, and what Exchange sends back
-    /// replaces the task).
-    pub fn task_keeps_link(&self, account: &str) -> bool {
-        self.account(account).is_some() && !self.tasks_sync(account)
+    /// Whether the account's list `list` can only be read.
+    fn list_read_only(&self, account: &str, list: &str) -> bool {
+        self.pim.get(account).is_some_and(|p| p.task_lists.iter().any(|l| l.id == list && l.read_only))
+    }
+
+    /// An error for a task in a list its server lets be read alone.
+    fn may_change(&self, uid: &str) -> Result<(), CmdError> {
+        if self.task_ref(uid).is_some_and(|t| self.list_read_only(t.account, t.list)) {
+            return Err(CmdError::Disabled(LIST_READ_ONLY.into()));
+        }
+        Ok(())
+    }
+
+    /// The list a new task with none named goes to: the account's own (Exchange's Tasks folder, To
+    /// Do's default list, the one kept here), or the first of its CalDAV server's that it can
+    /// write to, one of tasks alone before a calendar's.
+    pub fn default_task_list(&self, account: &str) -> String {
+        let lists = self.pim.get(account).map(|p| p.task_lists.as_slice()).unwrap_or_default();
+        let theirs = || lists.iter().filter(|l| is_dav_task_list(&l.id) && !l.read_only);
+        theirs().find(|l| !l.shared_kind).or_else(|| theirs().next()).map(|l| l.id.clone()).unwrap_or_default()
+    }
+
+    /// What this task's server doesn't keep of a change, said why.
+    fn not_kept(&self, account: &str, list: &str, change: &TaskChange) -> Result<(), CmdError> {
+        let refused = |why: &str| Err(CmdError::Disabled(why.into()));
+        if !self.server_repeats(account) || quatrelle_model::pim::is_local_task_list(list) {
+            return Ok(());
+        }
+        if matches!(change.due_time, Some(Some(_))) {
+            return refused(DAYS_ALONE);
+        }
+        if change.parent.as_deref().is_some_and(|p| !p.is_empty()) {
+            return refused(steps::NO_STEPS);
+        }
+        let after_done = matches!(change.repeat, Some(Some((_, true))));
+        if after_done && matches!(self.task_list_server(account), Some(TaskListServer::Graph)) {
+            return refused(TODO_COUNTS_FROM_DUE);
+        }
+        Ok(())
     }
 
     /// Whether task `uid` is on Microsoft To Do (a Microsoft 365 account's, in a list that isn't
@@ -156,12 +229,19 @@ impl Session {
             return Err(CmdError::Params("a task needs a subject".into()));
         }
         let account = self.pim_account(account)?;
+        if self.list_read_only(&account, list) {
+            return Err(CmdError::Disabled(LIST_READ_ONLY.into()));
+        }
+        self.not_kept(&account, list, &change)?;
+        if let Some(parent) = &change.parent {
+            self.may_be_step("", &account, list, parent)?;
+        }
         let today = quatrelle_model::dates::today(&self.clock);
         let mut task = Task { uid: self.new_uid(), modified: self.clock.now, ..Default::default() };
         let message = change.message.clone();
         apply_change(&mut task, change, today);
         let uid = task.uid.clone();
-        let remote = self.tasks_sync(&account);
+        let remote = self.list_syncs(&account, list);
         // Made from a message: linked to it where the link is kept (an id that can't be one
         // links nothing, and the task is made all the same).
         if let Some(id) = message.filter(|_| self.task_keeps_link(&account)) {
@@ -174,7 +254,8 @@ impl Session {
         if !list.is_empty() && !p.task_lists.iter().any(|l| l.id == list) {
             return Err(CmdError::Params(format!("no task list `{list}` in that account")));
         }
-        p.tasks.push(StoredTask { task, dirty: remote, list: list.to_string(), changed: quatrelle_model::pim::tasks::CH_ALL, ..Default::default() });
+        p.tasks.push(StoredTask { task, dirty: remote, list: list.to_string(), changed: CH_ALL, ..Default::default() });
+        self.task_lists_changed();
         self.after_pim_change(&account, remote);
         Ok(serde_json::json!({"uid": uid, "account": account}))
     }
@@ -185,9 +266,17 @@ impl Session {
             return Err(CmdError::Params("a task needs a subject".into()));
         }
         let account = self.task_account(uid)?;
-        let remote = self.tasks_sync(&account);
+        self.may_change(uid)?;
+        let list = self.task_ref(uid).map(|t| t.list.to_string()).unwrap_or_default();
+        self.not_kept(&account, &list, &change)?;
+        if let Some(parent) = change.parent.as_deref() {
+            self.may_be_step(uid, &account, &list, parent)?;
+        }
+        let remote = self.list_syncs(&account, &list);
         let to_do = self.task_on_to_do(uid);
-        let (now, today) = (self.clock.now, quatrelle_model::dates::today(&self.clock));
+        let makes_next = !self.server_repeats(&account) || quatrelle_model::pim::is_local_task_list(&list);
+        let clock = self.clock;
+        let (now, today) = (clock.now, quatrelle_model::dates::today(&clock));
         let p = self.pim_mut(&account);
         let Some(t) = p.tasks.iter_mut().find(|t| t.task.uid == uid) else { return Err(CmdError::Params(format!("no task `{uid}`"))) };
         // What To Do doesn't keep: taken, the next read undid it without a word. (It reads a
@@ -197,13 +286,17 @@ impl Session {
         {
             return Err(CmdError::Disabled(TODO_DOESNT_KEEP.into()));
         }
+        let too_long = if to_do { "cut on read, too long to edit here: edit it in Microsoft To Do" } else { CUT_ON_READ };
         // A field the read cut (a To Do task read past its bound) isn't editable here: the write
         // would send the server the truncated copy. The other fields stay editable.
         if t.cut.notes && change.notes.is_some() {
-            return Err(CmdError::Disabled("cut on read, too long to edit here: edit it in Microsoft To Do".into()));
+            return Err(CmdError::Disabled(too_long.into()));
         }
         if t.cut.categories && change.categories.is_some() {
-            return Err(CmdError::Disabled("cut on read, too long to edit here: edit it in Microsoft To Do".into()));
+            return Err(CmdError::Disabled(too_long.into()));
+        }
+        if t.cut.recurrence && change.repeat.is_some() {
+            return Err(CmdError::Disabled("its repeat couldn't be read, so it isn't changed here: edit it on its server".into()));
         }
         let before = t.task.clone();
         apply_change(&mut t.task, change.clone(), today);
@@ -211,14 +304,26 @@ impl Session {
             return Ok(serde_json::json!({"uid": uid, "changed": false}));
         }
         t.task.modified = now;
+        // An occurrence done: a copy of it left done, and the task on its next.
+        let done = if makes_next && !before.is_complete() { repeating::go_on(&mut t.task, today, &clock) } else { None };
         // The fields changed here, as bits (found by comparing the copies, as a change moves more
         // than it names: a start moves the due day, a status the completion): a PATCH to the
         // server sends only those.
         let bits = changed_fields(&before, &t.task);
+        // As it was read, until the change went: what the server changed since is told from it.
+        if remote && !t.dirty && !t.href.is_empty() {
+            t.was = Some(Box::new(before));
+        }
         t.changed |= bits;
         t.dirty |= remote;
+        let mut said = serde_json::json!({"uid": uid});
+        if let Some(copy) = done {
+            said["done"] = copy.uid.as_str().into();
+            said["next"] = t.task.first_day().into();
+            repeating::leave_done(p, copy, &list, remote);
+        }
         self.after_pim_change(&account, remote);
-        Ok(serde_json::json!({"uid": uid}))
+        Ok(said)
     }
 
     /// Mark a task complete, or not complete again (Outlook's Mark Complete, its tick).
@@ -232,6 +337,7 @@ impl Session {
     }
 
     pub fn delete_task(&mut self, uid: &str) -> CmdResult {
+        self.may_change(uid)?;
         let (account, _, remote) = self.take_task(uid)?;
         self.after_pim_change(&account, remote);
         Ok(serde_json::json!({"deleted": uid}))
@@ -241,7 +347,7 @@ impl Session {
     /// task as it was, and whether the server has anything to learn.
     fn take_task(&mut self, uid: &str) -> Result<(String, StoredTask, bool), CmdError> {
         let account = self.task_account(uid)?;
-        let synced = self.tasks_sync(&account);
+        let synced = self.task_ref(uid).is_some_and(|t| self.list_syncs(t.account, t.list));
         let p = self.pim_mut(&account);
         let mut remote = false;
         let was = p.tasks.iter().find(|t| t.task.uid == uid).cloned().unwrap_or_default();
@@ -258,6 +364,7 @@ impl Session {
             }
         }
         p.tasks.retain(|t| t.task.uid != uid);
+        self.task_lists_changed();
         Ok((account, was, remote))
     }
 }
@@ -278,6 +385,10 @@ pub(crate) fn apply_change(t: &mut Task, c: TaskChange, today: i64) {
     }
     if let Some(d) = c.due {
         t.due = d;
+        t.due_time = None;
+    }
+    if let Some(m) = c.due_time {
+        t.due_time = m.map(|m| m.min(1439));
     }
     if let (Some(s), Some(d)) = (t.start, t.due)
         && s > d
@@ -287,6 +398,19 @@ pub(crate) fn apply_change(t: &mut Task, c: TaskChange, today: i64) {
         } else {
             t.start = Some(d);
         }
+    }
+    if let Some(r) = c.repeat {
+        (t.rrule, t.after_done) = r.map_or((None, false), |(rule, after)| (Some(rule), after));
+        // A repeat counts from a day: today when it has none.
+        if t.rrule.is_some() && t.first_day().is_none() {
+            t.due = Some(today);
+        }
+    }
+    if t.due.is_none() {
+        t.due_time = None;
+    }
+    if let Some(p) = c.parent {
+        t.parent = p;
     }
     if let Some(i) = c.importance {
         t.importance = i.clamp(-1, 1);
@@ -311,27 +435,6 @@ pub(crate) fn apply_change(t: &mut Task, c: TaskChange, today: i64) {
         t.percent = p;
         t.settle(true, today);
     }
-}
-
-/// The fields that differ between two copies of a task, as `CH_*` bits: what a PATCH has to send.
-pub(crate) fn changed_fields(before: &Task, after: &Task) -> u32 {
-    use quatrelle_model::pim::tasks::{CH_CATEGORIES, CH_DUE, CH_IMPORTANCE, CH_NOTES, CH_REMINDER, CH_START, CH_STATUS, CH_SUBJECT};
-    let mut bits = 0;
-    for (differs, bit) in [
-        (before.subject != after.subject, CH_SUBJECT),
-        (before.notes != after.notes, CH_NOTES),
-        (before.start != after.start, CH_START),
-        (before.due != after.due, CH_DUE),
-        (before.status != after.status || before.percent != after.percent || before.completed != after.completed, CH_STATUS),
-        (before.importance != after.importance, CH_IMPORTANCE),
-        (before.reminder != after.reminder, CH_REMINDER),
-        (before.categories != after.categories, CH_CATEGORIES),
-    ] {
-        if differs {
-            bits |= bit;
-        }
-    }
-    bits
 }
 
 /// Merge the tasks a sync found: those stored on the server get their item there and are no
@@ -360,6 +463,7 @@ pub(super) fn merge_tasks(p: &mut Pim, sync: &DavSync) -> usize {
             // A task changed again while it was going keeps the bits of what differs from the copy
             // sent: that change is still to send.
             t.changed = if same { 0 } else { changed_fields(&x.task, &t.task) };
+            t.was = (!same).then(|| Box::new(x.task.clone()));
             // In the list the server now has it in; moved again here meanwhile (or a move the
             // server didn't make), still to move there.
             p.task_moves.remove(&was);
@@ -376,12 +480,24 @@ pub(super) fn merge_tasks(p: &mut Pim, sync: &DavSync) -> usize {
         let moving = &p.task_moves;
         let unread = &sync.tasks_unread_lists;
         p.tasks.retain(|t| t.dirty || t.href.is_empty() || moving.contains_key(&t.href) || unread.contains(&t.list));
+        let mut uids: std::collections::HashSet<String> = p.tasks.iter().map(|t| t.task.uid.clone()).collect();
         for x in server {
             // Deleted here, the server not told yet (offline): it stays deleted.
             let deleting = p.deleted.iter().any(|d| d.href == x.href);
             if !deleting && !left.contains(&x.href) && !p.tasks.iter().any(|t| !t.href.is_empty() && t.href == x.href) {
-                p.tasks.push(x.clone());
+                let mut x = x.clone();
+                // Another of the account's has its uid (a CalDAV server's uids are its clients' to
+                // choose, a stranger's among them): known by its address, never taken for it.
+                if is_dav_task_list(&x.list) && uids.contains(x.task.uid.as_str()) {
+                    x.task.uid.clone_from(&x.href);
+                }
+                uids.insert(x.task.uid.clone());
+                p.tasks.push(x);
             }
+        }
+        // All of them read as this version reads them, but those it couldn't this time.
+        if p.tasks_read_as == TASKS_READ_AS || sync.tasks_unread_lists.is_empty() {
+            p.tasks_read_as = TASKS_READ_AS;
         }
     }
     lists::after_sync(p, sync);

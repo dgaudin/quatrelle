@@ -329,6 +329,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "task.create",
             "task.update",
             "task.complete",
+            "task.skip",
             "task.categorize",
             "taskList.create",
             "taskList.rename",

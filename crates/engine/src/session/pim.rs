@@ -75,8 +75,9 @@ pub(crate) use reminders::is_chat_key;
 pub use reminders::{ChatReminder, DueReminder};
 pub(crate) use tasks::apply_change;
 pub use tasks::{
-    CATEGORY_HEADINGS_MAX, DAILY_TASKS_MAX, FlaggedMail, LinkWork, TASK_FOLDS_MAX, TASK_HEADINGS, TASK_MESSAGE_GONE, TODO_DOESNT_KEEP, TaskAt,
-    TaskChange, TaskHeading, TaskLine, TaskList, TaskListRefusal, TaskListServer, TaskRef, TodoRef, due_by_day,
+    CATEGORY_HEADINGS_MAX, DAILY_TASKS_MAX, DAYS_ALONE, FlaggedMail, LIST_READ_ONLY, LinkWork, STEP_DEPTH_MAX, TASK_FOLDS_MAX, TASK_HEADINGS,
+    TASK_MESSAGE_GONE, TODO_COUNTS_FROM_DUE, TODO_DOESNT_KEEP, TaskAt, TaskChange, TaskHeading, TaskLine, TaskList, TaskListRefusal, TaskListServer,
+    TaskRef, TodoRef, due_by_day,
 };
 pub(crate) use tasks::{DiskScan, LinkLook};
 pub use webex::{WebexAsk, WebexState};
@@ -261,6 +262,11 @@ impl Session {
                 // Caches written before the changed-fields bits: a task waiting to be sent has
                 // none, and would be acknowledged without a PATCH. Every field is taken for changed
                 // (the fields the read cut still don't go).
+                // Changed or made in a CalDAV server's list by a version that kept tasks here alone:
+                // it goes now.
+                if !t.dirty && t.changed != 0 && quatrelle_model::pim::is_dav_task_list(&t.list) {
+                    t.dirty = true;
+                }
                 if t.dirty && !t.href.is_empty() && t.changed == 0 {
                     t.changed = quatrelle_model::pim::tasks::CH_ALL;
                 }
@@ -327,7 +333,7 @@ impl Session {
     }
 
     /// The account new events and people go to: the one on screen, else the first.
-    pub(super) fn pim_account(&self, wanted: Option<&str>) -> Result<String, CmdError> {
+    pub(crate) fn pim_account(&self, wanted: Option<&str>) -> Result<String, CmdError> {
         match wanted {
             Some(a) if self.account(a).is_some() => Ok(a.to_string()),
             Some(a) => Err(CmdError::Params(format!("no account `{a}`"))),

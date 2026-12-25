@@ -46,8 +46,8 @@ pub enum TaskLine {
     /// under it, and whether they're folded away (then none follows).
     Heading { heading: TaskHeading, key: String, count: usize, folded: bool },
     /// A row: its place among the rows the list was made from (a row in two categories is
-    /// under both, twice).
-    Row(usize),
+    /// under both, twice), and how deep it is under the task it's a step of (0: under none).
+    Row(usize, u8),
 }
 
 /// A group of the list, in the order they come: only one arrangement's at a time, and
@@ -166,20 +166,22 @@ impl Session {
         let arrange = self.task_arrangement(list);
         let today = quatrelle_model::dates::today(&self.clock);
         let mut headed: HashSet<String> = HashSet::new();
-        let mut groups: BTreeMap<Group, Vec<usize>> = BTreeMap::new();
-        let mut plain: Vec<usize> = Vec::new();
-        for (i, r) in rows.iter().enumerate() {
+        let mut groups: BTreeMap<Group, Vec<(usize, u8)>> = BTreeMap::new();
+        let mut plain: Vec<(usize, u8)> = Vec::new();
+        // A task's steps go where it goes, under it.
+        let nested = steps::Nested::new(rows);
+        for (i, r) in rows.iter().enumerate().filter(|(i, _)| nested.top.get(*i).copied().unwrap_or(true)) {
             let gs = self.todo_groups(r, arrange, today, &mut headed);
             if gs.is_empty() {
-                plain.push(i);
+                plain.extend(nested.with_steps(i));
             }
             for g in gs {
-                groups.entry(g).or_default().push(i);
+                groups.entry(g).or_default().extend(nested.with_steps(i));
             }
         }
-        let mut out: Vec<TaskLine> = plain.into_iter().map(TaskLine::Row).collect();
+        let mut out: Vec<TaskLine> = plain.into_iter().map(|(i, depth)| TaskLine::Row(i, depth)).collect();
         let completed = groups.remove(&Group::Completed);
-        let mut ordered: Vec<(Group, Vec<usize>)> = groups.into_iter().collect();
+        let mut ordered: Vec<(Group, Vec<(usize, u8)>)> = groups.into_iter().collect();
         if self.task_reversed(list) {
             ordered.reverse();
         }
@@ -189,7 +191,7 @@ impl Session {
             let folded = self.prefs.task_folded.contains(&Self::task_fold_key(arrange, &key));
             out.push(TaskLine::Heading { heading, key, count: members.len(), folded });
             if !folded {
-                out.extend(members.into_iter().map(TaskLine::Row));
+                out.extend(members.into_iter().map(|(i, depth)| TaskLine::Row(i, depth)));
             }
         }
         out
@@ -203,7 +205,7 @@ impl Session {
             .into_iter()
             .filter_map(|l| match l {
                 TaskLine::Heading { key, .. } => Some(key),
-                TaskLine::Row(_) => None,
+                TaskLine::Row(..) => None,
             })
             .collect()
     }

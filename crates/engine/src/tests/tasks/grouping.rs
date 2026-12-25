@@ -28,7 +28,7 @@ fn counts_agree(ls: &[TaskLine]) -> bool {
     let mut i = 0;
     while let Some(l) = ls.get(i) {
         if let TaskLine::Heading { count, folded, .. } = l {
-            let rows = ls.iter().skip(i + 1).take_while(|l| matches!(l, TaskLine::Row(_))).count();
+            let rows = ls.iter().skip(i + 1).take_while(|l| matches!(l, TaskLine::Row(..))).count();
             if rows != if *folded { 0 } else { *count } {
                 return false;
             }

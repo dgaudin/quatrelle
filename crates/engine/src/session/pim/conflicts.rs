@@ -120,6 +120,20 @@ pub(super) fn drop_gone_tasks(p: &mut Pim, gone: &[String], now: i64) -> Vec<Dro
     out
 }
 
+/// The tasks whose change the server's copy won over (`set_aside`, by uid), each as it was here, to
+/// keep a copy and say so: no longer to send, and the server's copy taken in its place, in this
+/// sync or the next (its version isn't kept).
+pub(super) fn set_aside_tasks(p: &mut Pim, set_aside: &[String], now: i64) -> Vec<Dropped> {
+    let mut out = Vec::new();
+    for t in p.tasks.iter_mut().filter(|t| t.dirty && set_aside.contains(&t.task.uid)) {
+        let place = p.task_lists.iter().find(|l| l.id == t.list).map(|l| l.name.clone()).unwrap_or_default();
+        out.push(Dropped { name: t.task.subject.clone(), place, file: ical::write_task(&t.task, now), card: false, kept: true });
+        (t.dirty, t.changed, t.was) = (false, 0, None);
+        t.etag.clear();
+    }
+    out
+}
+
 /// The appointments whose change the server's copy won over (`set_aside`, by UID, occurrence and
 /// calendar), each meeting as it was here, to keep a copy and say so (the server's copy, read in
 /// the same sync, comes back in its place); and the names of the meetings whose messages waited

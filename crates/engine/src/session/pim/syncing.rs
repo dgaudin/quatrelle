@@ -73,6 +73,7 @@ impl Session {
         // Dropped, the server no longer having them: a copy of each is kept (below).
         let mut gone = conflicts::drop_gone_events(p, &sync.gone_events, now);
         gone.extend(conflicts::drop_gone_tasks(p, &sync.gone_tasks, now));
+        gone.extend(conflicts::set_aside_tasks(p, &sync.tasks_set_aside, now));
         // Changes the server's copy won over: set aside (a copy kept, below), and the meeting
         // messages that waited for them not sent with the server's copy.
         let (set_aside, unsent) = conflicts::set_aside_events(p, &sync.set_aside, now);

@@ -259,7 +259,7 @@ fn a_task_refuses_what_makes_no_sense() {
         json!({}),
         // (Follow Up's presets, `tomorrow`…, name a day: a word that isn't one doesn't.)
         json!({"subject": "x", "due": "someday"}),
-        json!({"subject": "x", "due": "2026-10-16T09:00"}),
+        json!({"subject": "x", "start": "2026-10-16T09:00"}),
         json!({"subject": "x", "percent": 120}),
         json!({"subject": "x", "status": "Done"}),
         json!({"subject": "x", "importance": "urgent"}),
@@ -576,8 +576,10 @@ fn favorite_people_read_from_disk_are_capped() {
     assert_eq!(p.favorite_people, vec!["ok@x.example".to_string()], "empty and over-long addresses left out");
 }
 
+mod calendar_server;
 mod grouping;
 mod linked;
 mod lists;
+mod repeating;
 mod todo_disk;
 mod todo_graph;

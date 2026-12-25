@@ -10,7 +10,7 @@ use super::*;
 /// What a task.create or task.update can say, as their params describe it.
 macro_rules! fields {
     () => {
-        r#""subject"?: string, "notes"?: string, "start"?: "YYYY-MM-DD" | "today"|"tomorrow"|"thisWeek"|"nextWeek" | "none" | null, "due"?: (as "start"), "status"?: "NotStarted"|"InProgress"|"Completed"|"WaitingOnOthers"|"Deferred", "percent"?: 0-100, "importance"?: "high"|"normal"|"low", "reminder"?: "YYYY-MM-DD[THH:MM]" (8:00 when no time) | null, "categories"?: [string] | "Work, Clients", "private"?: bool"#
+        r#""subject"?: string, "notes"?: string, "start"?: "YYYY-MM-DD" | "today"|"tomorrow"|"thisWeek"|"nextWeek" | "none" | null, "due"?: (as "start", or "YYYY-MM-DDTHH:MM" to say a time too, where the server keeps one), "status"?: "NotStarted"|"InProgress"|"Completed"|"WaitingOnOthers"|"Deferred", "percent"?: 0-100, "importance"?: "high"|"normal"|"low", "reminder"?: "YYYY-MM-DD[THH:MM]" (8:00 when no time) | null, "categories"?: [string] | "Work, Clients", "private"?: bool, "repeat"?: string (an RFC 5545 rule by days, weeks, months or years: "FREQ=WEEKLY;BYDAY=MO") | null (no more), "repeatFrom"?: "due"|"done" (counted from the day it was due, or the day it was done; with "repeat"), "parent"?: string (the uid of the task it's a step of, in the same list) | null"#
     };
 }
 
@@ -88,7 +88,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 Some(id) => {
                     let list = s.task_list(id).ok_or_else(|| CmdError::Params(format!("no task list `{id}`")))?;
                     if list.read_only {
-                        return Err(CmdError::Disabled(crate::ARCHIVE_READ_ONLY.into()));
+                        let why = if list.archive { crate::ARCHIVE_READ_ONLY } else { crate::LIST_READ_ONLY };
+                        return Err(CmdError::Disabled(why.into()));
+                    }
+                    // The To-Do List gathers every account's: where a new task goes with none named.
+                    if list.id == "todo" {
+                        let account = s.pim_account(p::str(v, "account"))?;
+                        let own = s.default_task_list(&account);
+                        return s.create_task(Some(&account), &own, change);
                     }
                     // A shared mailbox's list: its tasks aren't kept in the account's own.
                     if list.mailbox.is_some() {
@@ -98,7 +105,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                     }
                     (list.account, list.list.unwrap_or_default())
                 }
-                None => (p::str(v, "account").map(str::to_string), String::new()),
+                // A step goes where its task is; any other, to the account's list for new tasks.
+                None => match change.parent.as_deref().filter(|p| !p.is_empty()).and_then(|p| s.task_ref(p)) {
+                    Some(t) => (Some(t.account.to_string()), t.list.to_string()),
+                    None => {
+                        let account = s.pim_account(p::str(v, "account"))?;
+                        let list = s.default_task_list(&account);
+                        (Some(account), list)
+                    }
+                },
             };
             s.create_task(account.as_deref(), &own, change)
         })
@@ -116,7 +131,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("task.complete", "Mark complete", "Tasks", |s, v| {
             s.complete_task(p::req_str(v, "uid")?, p::bool(v, "done").unwrap_or(true))
         })
-        .params(r#"{"uid": string, "done"?: bool (false: not complete again; default true)}"#),
+        .params(r#"{"uid": string, "done"?: bool (false: not complete again; default true)} (a task that repeats goes on to its next occurrence, a copy of this one left complete: "done" is the copy's uid, "next" the day)"#),
+        CommandSpec::new("task.skip", "Skip occurrence", "Tasks", |s, v| s.skip_task(p::req_str(v, "uid")?))
+            .params(r#"{"uid": string} (a task that repeats goes on to its next occurrence, this one neither done nor kept)"#),
         CommandSpec::new("task.delete", "Delete task", "Tasks", |s, v| s.delete_task(p::req_str(v, "uid")?)).params(r#"{"uid": string}"#).asks(),
         CommandSpec::new("task.move", "Move task", "Tasks › Home › Actions", |s, v| s.move_task(p::req_str(v, "uid")?, p::req_str(v, "list")?))
             .params(r#"{"uid": string, "list": string (a task.lists id: an account's own list or one of its others)} (where its server keeps it, or to another account, the task gets a uid of its own)"#),
@@ -144,7 +161,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                         };
                         Some(json!({"heading": text, "group": key, "count": count, "folded": folded}))
                     }
-                    crate::TaskLine::Row(i) => rows.get(i).map(|r| json!({"uid": r.uid(), "subject": r.subject(), "task": r.task().is_some()})),
+                    crate::TaskLine::Row(i, depth) => {
+                        rows.get(i).map(|r| json!({"uid": r.uid(), "subject": r.subject(), "task": r.task().is_some(), "depth": depth}))
+                    }
                 })
                 .collect();
             Ok(json!({"list": list, "lines": lines}))
@@ -196,6 +215,8 @@ fn task_json(r: &crate::TaskRef) -> Value {
     json!({
         "uid": t.uid, "subject": t.subject, "notes": t.notes, "start": day(t.start), "due": day(t.due), "status": t.status.name(),
         "percent": t.percent, "completed": day(t.completed), "importance": t.importance, "reminder": t.reminder,
+        "dueTime": t.due_time.filter(|_| t.due.is_some()).map(|m| format!("{:02}:{:02}", m / 60, m % 60)),
+        "repeat": t.rrule, "repeatFrom": t.rrule.as_ref().map(|_| if t.after_done { "done" } else { "due" }), "parent": t.parent,
         "categories": t.categories, "private": t.private, "account": r.account, "list": r.list, "message": t.message_id(),
     })
 }
@@ -213,6 +234,8 @@ pub(super) fn change_of(v: &Value, clock: &quatrelle_model::dates::Clock) -> Res
             }
             Some(Value::String(x)) => match parse_local(x, clock) {
                 Some((t, true)) => Ok(Some(Some(t.div_euclid(86_400)))),
+                // The time beside the day is `due_time`.
+                Some((t, false)) if k == "due" => Ok(Some(Some(clock.local(t).div_euclid(86_400)))),
                 _ => Err(CmdError::Params(format!("`{k}` is a day, YYYY-MM-DD, or today, tomorrow, thisWeek, nextWeek or none"))),
             },
             Some(_) => Err(CmdError::Params(format!("`{k}` is a day, YYYY-MM-DD"))),
@@ -250,11 +273,46 @@ pub(super) fn change_of(v: &Value, clock: &quatrelle_model::dates::Clock) -> Res
             _ => return Err(CmdError::Params("`importance` is high, normal or low".into())),
         }),
     };
+    let due = date("due")?;
+    let due_time = match v.get("due").and_then(Value::as_str).and_then(|x| parse_local(x, clock)) {
+        Some((t, false)) => Some(u16::try_from(clock.local(t).rem_euclid(86_400) / 60).ok()),
+        _ => None,
+    };
+    let after_done = match v.get("repeatFrom") {
+        None | Some(Value::Null) => false,
+        Some(x) => match x.as_str() {
+            Some("done") => true,
+            Some("due") => false,
+            _ => return Err(CmdError::Params("`repeatFrom` is due or done".into())),
+        },
+    };
+    let repeat = match v.get("repeat") {
+        None => None,
+        Some(Value::Null) => Some(None),
+        Some(Value::String(rule)) if rule.trim().is_empty() || rule.trim().eq_ignore_ascii_case("none") => Some(None),
+        Some(Value::String(rule)) => {
+            let rule = rule.trim().trim_start_matches("RRULE:").to_string();
+            if !quatrelle_model::pim::tasks::repeat::followed(&rule) {
+                return Err(CmdError::Params("`repeat` is a rule by days, weeks, months or years: FREQ=WEEKLY;BYDAY=MO".into()));
+            }
+            Some(Some((rule, after_done)))
+        }
+        Some(_) => return Err(CmdError::Params("`repeat` is a rule: FREQ=WEEKLY;BYDAY=MO, or null".into())),
+    };
+    let parent = match v.get("parent") {
+        None => None,
+        Some(Value::Null) => Some(String::new()),
+        Some(Value::String(uid)) => Some(uid.trim().to_string()),
+        Some(_) => return Err(CmdError::Params("`parent` is a task's uid, or null".into())),
+    };
     Ok(TaskChange {
         subject: p::str(v, "subject").map(str::to_string),
         notes: p::str(v, "notes").map(str::to_string),
         start: date("start")?,
-        due: date("due")?,
+        due,
+        due_time,
+        repeat,
+        parent,
         status,
         percent,
         importance,

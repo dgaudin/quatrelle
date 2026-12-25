@@ -165,8 +165,8 @@ pub(crate) fn shown_headings(s: &Session, st: &mut UiState) -> (Vec<ShownHeading
     for l in lines {
         match l {
             TaskLine::Heading { key, folded, .. } => out.push((key.clone(), *folded)),
-            TaskLine::Row(i) if picked.is_none() && Some(*i) == at => picked = out.last().cloned(),
-            TaskLine::Row(_) => {}
+            TaskLine::Row(i, _) if picked.is_none() && Some(*i) == at => picked = out.last().cloned(),
+            TaskLine::Row(..) => {}
         }
     }
     // Folded away, its row isn't listed: the heading it's under is found again.
@@ -176,7 +176,7 @@ pub(crate) fn shown_headings(s: &Session, st: &mut UiState) -> (Vec<ShownHeading
         let one = [r.clone()];
         picked = s.task_lines(&list, &one).into_iter().find_map(|l| match l {
             TaskLine::Heading { key, folded, .. } => Some((key, folded)),
-            TaskLine::Row(_) => None,
+            TaskLine::Row(..) => None,
         });
     }
     (out, picked)
@@ -393,7 +393,7 @@ fn list_pane(
         for (n, l) in lines.iter().enumerate() {
             match l {
                 TaskLine::Heading { heading, key, count, folded } => heading_line(t, ui, list_id, (heading, key, *count, *folded), acts),
-                TaskLine::Row(i) => {
+                TaskLine::Row(i, _) => {
                     let Some(r) = list.get(*i) else { continue };
                     ui.push_id(("task-line", n), |ui| {
                         if view == TaskView::Detailed {

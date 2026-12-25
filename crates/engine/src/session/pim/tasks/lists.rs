@@ -10,7 +10,8 @@
 //! are never renamed or deleted from here.
 
 use quatrelle_model::pim::{
-    LOCAL_TASK_LIST, MAX_TASK_LIST_CHANGES, MAX_TASK_LISTS, TASK_LIST_NAME_CHARS, TaskListChange, TaskListInfo, is_local_task_list, plain_name,
+    LOCAL_TASK_LIST, MAX_TASK_LIST_CHANGES, MAX_TASK_LISTS, TASK_LIST_NAME_CHARS, TaskListChange, TaskListInfo, is_dav_task_list, is_local_task_list,
+    plain_name,
 };
 
 use super::*;
@@ -20,6 +21,9 @@ use super::*;
 pub enum TaskListServer {
     /// On this computer alone (an account whose server keeps no tasks).
     Here,
+    /// On its CalDAV server, once its lists were looked for: collections of tasks. The account's
+    /// own list, and those made here before, stay on this computer all the same.
+    Dav,
     /// On-premises Exchange (EWS): folders of tasks under its Tasks.
     Exchange,
     /// Microsoft To Do, through Microsoft Graph: To Do's lists, once its To Do was read — the
@@ -43,6 +47,10 @@ pub enum TaskListRefusal {
     Shared,
     /// Someone else's Tasks, opened by their address.
     Colleague,
+    /// A calendar that takes tasks too: its appointments would go with it.
+    WithCalendar,
+    /// Its server lets it be read alone.
+    ReadOnly,
     /// Not one of the account's.
     Unknown,
     /// Too many changes waiting for a sync.
@@ -60,6 +68,8 @@ impl TaskListRefusal {
             TaskListRefusal::Archive => "the online archive's tasks are read on the server, never changed here",
             TaskListRefusal::Shared => "a shared mailbox's tasks aren't changed from here",
             TaskListRefusal::Colleague => "someone else's tasks are read here, never changed",
+            TaskListRefusal::WithCalendar => "these tasks are kept in one of the account's calendars: it's changed as a calendar",
+            TaskListRefusal::ReadOnly => LIST_READ_ONLY,
             TaskListRefusal::Unknown => "no such task list",
             TaskListRefusal::Waiting => "too many changes to task lists are waiting: try again after the next sync",
             TaskListRefusal::Full => "this account has as many task lists as Quatrelle keeps",
@@ -83,7 +93,7 @@ fn typed_name(name: &str) -> Result<String, CmdError> {
 impl Session {
     /// The My Tasks lists to work out again: their memo goes by the mail stamp, which a command
     /// moves before it runs, not after it changed them.
-    fn task_lists_changed(&mut self) {
+    pub(super) fn task_lists_changed(&mut self) {
         self.mail_stamp = self.mail_stamp.wrapping_add(1);
     }
 
@@ -101,7 +111,9 @@ impl Session {
             let read = self.pim.get(account).is_some_and(|p| p.todo_read);
             return Some(if read { TaskListServer::Graph } else { TaskListServer::Here });
         }
-        Some(TaskListServer::Here)
+        // A CalDAV server whose collections were read for tasks.
+        let dav = self.pim.get(account).is_some_and(|p| p.tasks_read_as != 0 && p.caldav_home.as_deref().is_some_and(is_dav_task_list));
+        Some(if dav { TaskListServer::Dav } else { TaskListServer::Here })
     }
 
     /// Whether a task list can be made in `account`. Decided here alone: the ribbon greys what
@@ -142,6 +154,13 @@ impl Session {
         // renamed or deleted from here.
         if self.pim.get(&account).is_some_and(|p| p.task_lists.iter().any(|l| l.id == own && l.foreign)) {
             return Err(TaskListRefusal::Colleague);
+        }
+        let info = self.pim.get(&account).and_then(|p| p.task_lists.iter().find(|l| l.id == own));
+        if info.is_some_and(|l| l.shared_kind) {
+            return Err(TaskListRefusal::WithCalendar);
+        }
+        if info.is_some_and(|l| l.read_only) {
+            return Err(TaskListRefusal::ReadOnly);
         }
         let server = self.task_list_server(&account).ok_or(TaskListRefusal::NoAccount)?;
         let waiting = self.pim.get(&account).map_or(0, |p| p.task_list_changes.len());

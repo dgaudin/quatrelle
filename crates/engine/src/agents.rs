@@ -560,6 +560,7 @@ impl Session {
                     "list": t.list,
                     "title": t.task.subject,
                     "due": t.task.due,
+                    "repeats": t.task.repeats(),
                     "done": t.task.is_complete(),
                     "notes": t.task.notes.chars().take(4000).collect::<String>(),
                 })

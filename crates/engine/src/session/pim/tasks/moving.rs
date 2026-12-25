@@ -25,7 +25,10 @@ impl Session {
             return Some("the To-Do List gathers every list's tasks: pick one of an account's lists");
         }
         if list.read_only {
-            return Some(crate::ARCHIVE_READ_ONLY);
+            return Some(if list.archive { crate::ARCHIVE_READ_ONLY } else { LIST_READ_ONLY });
+        }
+        if self.list_read_only(t.account, t.list) {
+            return Some(LIST_READ_ONLY);
         }
         if list.mailbox.is_some() {
             return Some("a shared mailbox's tasks aren't changed from here");
@@ -36,7 +39,13 @@ impl Session {
         }
         // Made again elsewhere, an Exchange task would lose what Quatrelle doesn't read of it.
         let kept = self.pim.get(t.account).and_then(|p| p.tasks.iter().find(|s| s.task.uid == uid)).is_some_and(|s| !s.href.is_empty());
-        if account != t.account && kept && self.tasks_sync(t.account) {
+        // A CalDAV server's task stays on it, in one of its lists: elsewhere, the lines Quatrelle
+        // doesn't know would be lost.
+        let to = list.list.as_deref().unwrap_or_default();
+        if is_dav_task_list(t.list) && (account != t.account || !is_dav_task_list(to)) {
+            return Some("a task on a calendar server moves only to another of its account's lists there");
+        }
+        if account != t.account && kept && self.list_syncs(t.account, t.list) {
             return Some("an Exchange task moves only to another of its mailbox's lists: elsewhere, how it repeats and its files would be lost");
         }
         // A To Do task stays on To Do: moved to a list kept on this computer, it stayed on the
@@ -67,9 +76,25 @@ impl Session {
         let list = target.list.clone().unwrap_or_default();
         let same = account == from.account;
         if same {
-            let remote = self.tasks_sync(&account);
+            let remote = self.list_syncs(&account, &list);
+            // Its steps go with it; a step moved alone is a step no more.
+            let mut going: std::collections::HashSet<String> = self.steps_under(&account, uid).into_iter().collect();
+            going.insert(uid.to_string());
+            let dav = is_dav_task_list(&list);
             let p = self.pim_mut(&account);
-            for t in p.tasks.iter_mut().filter(|t| t.task.uid == uid) {
+            for t in p.tasks.iter_mut().filter(|t| going.contains(&t.task.uid)) {
+                if !t.task.parent.is_empty() && !going.contains(&t.task.parent) {
+                    if remote && !t.dirty && !t.href.is_empty() {
+                        t.was = Some(Box::new(t.task.clone()));
+                    }
+                    t.task.parent.clear();
+                    t.changed |= quatrelle_model::pim::tasks::CH_PARENT;
+                    t.dirty |= remote;
+                }
+                // Kept here until now: the user's move is what sends it.
+                if dav && t.href.is_empty() {
+                    (t.dirty, t.changed) = (true, CH_ALL);
+                }
                 // Where the server has it, kept from the first move not yet made there.
                 if remote && !t.href.is_empty() && !p.task_moves.contains_key(&t.href) {
                     p.task_moves.insert(t.href.clone(), t.list.clone());
@@ -79,13 +104,22 @@ impl Session {
             // Moved back to where the server has it: nothing to move.
             let tasks = &p.tasks;
             p.task_moves.retain(|href, there| tasks.iter().any(|t| t.href == *href && t.list != *there));
+            self.task_lists_changed();
             self.after_pim_change(&account, remote);
             return Ok(serde_json::json!({"uid": uid, "account": account, "list": to}));
         }
         let (src, was, src_remote) = self.take_task(uid)?;
         let new_uid = self.new_uid();
-        let remote = self.tasks_sync(&account);
+        let remote = self.list_syncs(&account, &list);
         let mut task = was.task;
+        // Its parent isn't there; nor what that server doesn't keep.
+        task.parent.clear();
+        if self.server_repeats(&account) {
+            task.due_time = None;
+            if matches!(self.task_list_server(&account), Some(TaskListServer::Graph)) {
+                task.after_done = false;
+            }
+        }
         task.uid.clone_from(&new_uid);
         task.modified = self.clock.now;
         // Into an Exchange account, the link to the message it was made from isn't kept.
@@ -93,7 +127,8 @@ impl Session {
             task.message.clear();
         }
         let p = self.pim_mut(&account);
-        p.tasks.push(StoredTask { task, list, dirty: remote, ..Default::default() });
+        p.tasks.push(StoredTask { task, list, dirty: remote, changed: CH_ALL, ..Default::default() });
+        self.task_lists_changed();
         self.after_pim_change(&src, src_remote);
         self.after_pim_change(&account, remote);
         Ok(serde_json::json!({"uid": new_uid, "account": account, "list": to}))

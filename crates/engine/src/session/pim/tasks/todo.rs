@@ -28,6 +28,10 @@ pub struct TaskList {
     pub colleague: Option<String>,
     /// One of the account's other lists: its id there ([`Pim::task_lists`]); none for its own.
     pub list: Option<String>,
+    /// Its color on its server (`0xRRGGBB`), when it has one.
+    pub color: Option<u32>,
+    /// The account's own list, kept on this computer beside its server's.
+    pub here: bool,
 }
 
 /// The My Tasks id of `account`'s other list `list`.
@@ -62,7 +66,13 @@ impl Session {
             // By its address, as the folder pane heads the account: several accounts carry the
             // same person's name.
             let name = if a.config.email.trim().is_empty() { a.config.name.clone() } else { a.config.email.clone() };
-            out.push(TaskList { id: a.config.id.clone(), name, account: Some(a.config.id.clone()), ..Default::default() });
+            // Beside a CalDAV server's lists, the one kept here shows while it holds something.
+            let p = self.pim.get(&a.config.id);
+            let server = p.is_some_and(|p| p.task_lists.iter().any(|l| quatrelle_model::pim::is_dav_task_list(&l.id)));
+            let known = |list: &str| p.is_some_and(|p| p.task_lists.iter().any(|l| l.id == list));
+            if !server || p.is_some_and(|p| p.tasks.iter().any(|t| !known(&t.list))) {
+                out.push(TaskList { id: a.config.id.clone(), name, account: Some(a.config.id.clone()), here: server, ..Default::default() });
+            }
             // Its other lists, by name, as Outlook lists the folders of tasks under its Tasks.
             let mut others: Vec<&quatrelle_model::pim::TaskListInfo> =
                 self.pim.get(&a.config.id).map(|p| p.task_lists.iter().collect()).unwrap_or_default();
@@ -73,6 +83,8 @@ impl Session {
                     name: l.name.clone(),
                     account: Some(a.config.id.clone()),
                     list: Some(l.id.clone()),
+                    color: l.color,
+                    read_only: l.read_only,
                     ..Default::default()
                 });
             }
