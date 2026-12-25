@@ -630,6 +630,7 @@ impl Session {
             if let Some(folder) = sent_folder.as_ref().filter(|_| options.copy != quatrelle_model::SentCopy::None) {
                 self.file_locally(&c.account, folder, &raw, true)?;
                 self.follow_up_reloaded(&c.account, folder);
+                self.sent_arrived(&c.account, folder);
             }
             self.finish_sent(c, true);
             return Ok(serde_json::json!({ "sent": c.id, "local": true }));
