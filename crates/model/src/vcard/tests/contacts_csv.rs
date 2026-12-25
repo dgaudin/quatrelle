@@ -209,6 +209,10 @@ fn no_name_email_or_phone_is_not_a_contact() {
     assert!(csv::read(b"").is_none());
     let phone = csv::read(b"Mobile Number\n+33 6 12 34 56 78\n").unwrap();
     assert_eq!(phone.cards.len(), 1);
+    // A company with an address is a contact by its own name, as in Outlook; a title is no name.
+    let company = csv::read(b"Company,Business City,Title,Job Title\r\nGarage Martin,Nantes,,\r\n,Nantes,,\r\n,,Dr.,\r\n").unwrap();
+    assert_eq!(company.cards.iter().map(Card::display).collect::<Vec<_>>(), ["Garage Martin"]);
+    assert_eq!(company.unread, 2);
 }
 
 #[test]

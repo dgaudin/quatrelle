@@ -324,9 +324,14 @@ impl Builder {
         self.card.phones = self.phones.into_values().collect();
         self.card.web_pages = self.web.into_values().collect();
         self.card.addresses = self.addresses.into_values().map(Address::finish).collect();
-        // The engine uses this same display value to accept a card: no CSV-only name form is
-        // accepted here only to be rejected as unread when the file is opened.
-        if self.card.display().trim().is_empty() {
+        // Nobody without a name, an address or a number: a company alone is no contact, and one
+        // with an address goes by its own name. (Each has a name to show, or the engine would
+        // refuse the card.)
+        let c = &self.card;
+        let somebody = [&c.name, &c.given, &c.family, &self.additional, &c.nickname].iter().any(|name| !name.trim().is_empty())
+            || !(c.emails.is_empty() && c.phones.is_empty())
+            || c.addresses.iter().any(|address| !address.is_empty());
+        if !somebody || c.display().is_empty() {
             return None;
         }
         Some((self.card, self.read))

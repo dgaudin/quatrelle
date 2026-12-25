@@ -253,21 +253,37 @@ fn a_big_file_goes_on_where_it_stopped() {
     done(s);
 }
 
+/// Whoever the model reads has a name to show; what comes before or after a name isn't one.
 #[test]
-fn every_csv_name_form_the_model_accepts_has_a_display_value() {
+fn everyone_read_has_a_name_to_show() {
     let mut s = sample_session("csv-name-forms");
-    let bytes = concat!("Middle Name,Nickname,Name Prefix,Name Suffix\r\n", "Middle,,,,\r\n", ",Nick,,\r\n", ",,Dr.,Jr.\r\n",).as_bytes().to_vec();
-    let params = json!({"name": "names.csv", "data": bytes});
+    let text = "Middle Name,Nickname,Name Prefix,Name Suffix,Company,Business Phone\r\nMiddle,,,,,\r\n,Nick,,,,\r\n,,Dr.,Jr.,,\r\n,,,,Garage 9f1,0240000009\r\n,,,,,0240000010\r\n";
+    let params = json!({"name": "names.csv", "data": text.as_bytes()});
     let held = s.run("file.open", &params).unwrap();
-    assert_eq!((held["count"].as_u64(), held["unreadable"].as_u64()), (Some(3), Some(0)), "{held}");
-    for name in ["Middle", "Nick", "Dr."] {
-        assert!(held["titles"].as_array().is_some_and(|titles| titles.iter().any(|title| title == name)), "{name}: {held}");
-    }
+    assert_eq!((held["count"].as_u64(), held["unreadable"].as_u64()), (Some(4), Some(1)), "{held}");
+    assert_eq!(held["titles"], json!(["Middle", "Nick", "Garage 9f1", "0240000010"]), "{held}");
     let added = s.run("file.add", &params).unwrap();
-    assert_eq!(added["added"], 3, "{added}");
-    for name in ["Middle", "Nick", "Dr."] {
+    assert_eq!(added["added"], 4, "{added}");
+    for name in ["Middle", "Nick", "Garage 9f1", "0240000010"] {
         assert!(s.people("").iter().any(|person| person.card.display() == name), "{name}");
     }
+    assert_eq!(s.people("garage 9f1").len(), 1, "and is found by it");
+    done(s);
+}
+
+/// The nickname someone is given here isn't told to others: their address goes without a name.
+#[test]
+fn a_nickname_isnt_written_to_others() {
+    let mut s = sample_session("csv-nickname");
+    let text = "Nickname,Title,Job Title,E-mail Address,Company\r\nLittle Bear 3c,Dr.,,bear-3c@example.com,Studio\r\n";
+    s.run("file.add", &json!({"name": "p.csv", "data": text.as_bytes()})).unwrap();
+    let person = s.person_by_email("bear-3c@example.com").expect("the contact");
+    assert_eq!((person.card.nickname.as_str(), person.card.display().as_str()), ("Little Bear 3c", "bear-3c@example.com"));
+    let uid = person.card.uid.clone();
+    let group = s.run("group.create", &json!({"name": "Bears 3c", "members": [{"uid": uid}]})).unwrap();
+    assert!(
+        !group.to_string().contains("Little Bear") && !s.people("Bears 3c").iter().any(|p| format!("{:?}", p.card.extra).contains("Little Bear"))
+    );
     done(s);
 }
 

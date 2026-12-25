@@ -356,24 +356,20 @@ pub fn base64_encode(data: &[u8]) -> String {
 }
 
 impl Card {
-    /// The name to show: `FN`, else the parts of `N`, else the first address or phone number.
+    /// The name to show: `FN`, else the parts of `N`, else the first address. A card with none of
+    /// these goes by a middle name, a nickname, its company, then a number. Those come after the
+    /// address: the name is written with it in the messages sent to them, and is one the warnings
+    /// know them by, which neither a nickname of the user's own nor a company is.
     pub fn display(&self) -> String {
-        if !self.name.trim().is_empty() {
-            return self.name.trim().to_string();
-        }
-        let n = format!("{} {}", self.given.trim(), self.family.trim()).trim().to_string();
-        if !n.is_empty() {
-            return n;
-        }
-        for part in self.name_extras() {
-            if !part.trim().is_empty() {
-                return part.trim().to_string();
-            }
-        }
-        if !self.nickname.trim().is_empty() {
-            return self.nickname.trim().to_string();
-        }
-        self.emails.first().map(|e| e.value.clone()).or_else(|| self.phones.first().map(|p| p.value.clone())).unwrap_or_default()
+        let [additional, _, _] = self.name_extras();
+        let names = format!("{} {}", self.given.trim(), self.family.trim());
+        let value = |list: &[Typed]| list.iter().map(|x| x.value.trim()).find(|v| !v.is_empty()).unwrap_or_default().to_string();
+        [self.name.clone(), names, value(&self.emails), additional, self.nickname.clone(), self.org.clone(), value(&self.phones)]
+            .iter()
+            .map(|name| name.trim())
+            .find(|name| !name.is_empty())
+            .unwrap_or_default()
+            .to_string()
     }
 
     /// The parts of the name beyond the first and family names, as plain text: the additional

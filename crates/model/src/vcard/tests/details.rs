@@ -120,3 +120,35 @@ fn a_card_cached_with_one_web_page_reads_as_a_list() {
     let again: Card = serde_json::from_str(&serde_json::to_string(&old).unwrap()).unwrap();
     assert_eq!(again, old);
 }
+
+/// The name a card goes by. What comes after the address is only for a card without one: it's
+/// written with it to others, who aren't told a nickname, and `Dr.` is nobody's name.
+#[test]
+fn a_card_goes_by_its_name_then_its_address_then_what_it_has() {
+    let one = |value: &str| vec![Typed { value: value.into(), kind: String::new() }];
+    let mut card = Card {
+        name: "Zoe Park".into(),
+        given: "Zoé".into(),
+        family: "Parc".into(),
+        nickname: "Zozo".into(),
+        org: "Studio".into(),
+        emails: one("zoe@studio.example"),
+        phones: vec![Typed::default(), Typed { value: "+33 2 40".into(), kind: "work".into() }],
+        ..Default::default()
+    };
+    card.set_name_extras("Marie", "Dr.", "Jr.");
+    let steps: [(&str, fn(&mut Card)); 8] = [
+        ("Zoe Park", |c| c.name = " ".into()),
+        ("Zoé Parc", |c| (c.given, c.family) = Default::default()),
+        ("zoe@studio.example", |c| c.emails.clear()),
+        ("Marie", |c| c.set_name_extras("", "Dr.", "Jr.")),
+        ("Zozo", |c| c.nickname.clear()),
+        ("Studio", |c| c.org.clear()),
+        ("+33 2 40", |c| c.phones.clear()),
+        ("", |_| {}),
+    ];
+    for (name, without) in steps {
+        assert_eq!(card.display(), name);
+        without(&mut card);
+    }
+}
