@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use super::super::{Card, MAX_CARD_ADDRESSES, MAX_CARD_EMAILS, MAX_CARD_LINKS, MAX_CARD_PHONES, PostalAddress, Typed, card_categories};
 use super::columns::{Binding, Column, Kind, Part, Target};
-use super::text;
+use super::{marks, text};
 use crate::addr::is_valid_email;
 
 /// A postal address as its columns give it: the street's lines by their number, and the box.
@@ -339,13 +339,13 @@ pub(super) fn card(fields: &[String], columns: &[Option<Column>]) -> Option<(Car
     for (value, column) in fields.iter().zip(columns) {
         let Some(column) = column else { continue };
         if let Binding::Label(target, slot) = column.binding {
-            let label = text::clean(text::unprotect(value), false).chars().take(MAX_LABEL * MAX_CARD_PHONES).collect();
+            let label = text::clean(&marks::unprotect(value), false).chars().take(MAX_LABEL * MAX_CARD_PHONES).collect();
             builder.labels.insert((target, slot), label);
         }
     }
     for (at, value) in fields.iter().enumerate() {
         match columns.get(at).and_then(Option::as_ref) {
-            Some(column) => builder.value(at, column, text::unprotect(value)),
+            Some(column) => builder.value(at, column, &marks::unprotect(value)),
             None if value.trim().is_empty() => {}
             None => builder.read.left.push(at),
         }

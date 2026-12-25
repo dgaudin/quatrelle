@@ -5,10 +5,10 @@
 use std::borrow::Cow;
 
 use super::super::Card;
-use super::MAX_CARDS;
 use super::columns::Part;
+use super::marks::{self, At};
 use super::places::Places;
-use super::text;
+use super::{MAX_CARDS, MAX_FIELD_BYTES, text};
 
 #[derive(Clone, Copy)]
 enum Field {
@@ -167,9 +167,19 @@ fn room(out: &str, max: Option<usize>, added: usize) -> bool {
 
 /// Write one case, quoting exactly what RFC 4180 requires and marking spreadsheet formulas first.
 /// False means the output cap would be exceeded; nothing of this case is appended then.
-fn push_field(out: &mut String, value: &str, name: bool, first: bool, max: Option<usize>) -> bool {
+fn push_field(out: &mut String, value: &str, name: bool, column: usize, max: Option<usize>) -> bool {
     let cleaned = text::clean(value, name);
-    let protected = text::protect(&cleaned);
+    let first = column == 0;
+    let at = match column.saturating_add(1) {
+        1 => At::First,
+        n if n >= FIELDS.len() => At::Last,
+        _ => At::Between,
+    };
+    let mut protected = marks::protect(&cleaned, at);
+    // The marks can make a cell longer than is read back.
+    if protected.len() > MAX_FIELD_BYTES {
+        protected = Cow::Owned(text::bounded(&protected));
+    }
     let quoted = protected.contains([',', '"', '\r', '\n']);
     let quotes = protected.chars().filter(|c| *c == '"').count();
     let added = protected.len().saturating_add(quotes).saturating_add(if quoted { 2 } else { 0 }).saturating_add(if first { 0 } else { 1 });
@@ -204,7 +214,7 @@ fn end_record(out: &mut String, max: Option<usize>) -> bool {
 
 fn write_impl(cards: &[Card], out: &mut String, max: Option<usize>) -> bool {
     for (index, (_, header)) in FIELDS.iter().enumerate() {
-        if !push_field(out, header, false, index == 0, max) {
+        if !push_field(out, header, false, index, max) {
             return false;
         }
     }
@@ -217,7 +227,7 @@ fn write_impl(cards: &[Card], out: &mut String, max: Option<usize>) -> bool {
 fn write_line(card: &Card, out: &mut String, max: Option<usize>) -> bool {
     let places = Places::of(card);
     for (index, (field, header)) in FIELDS.iter().enumerate() {
-        if !push_field(out, &value(card, &places, *field, header), field.is_name(), index == 0, max) {
+        if !push_field(out, &value(card, &places, *field, header), field.is_name(), index, max) {
             return false;
         }
     }

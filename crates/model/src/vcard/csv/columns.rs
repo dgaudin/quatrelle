@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Outlook, Google Contacts and Thunderbird column names, folded to one alphabet.
 
-use super::text;
+use super::{marks, text};
 
 mod google;
 mod outlook;
@@ -74,7 +74,7 @@ const MAX_COLUMN_NAME: usize = 100;
 
 /// A column's name as it's said, in a note or among those left out.
 pub(super) fn said(name: &str) -> String {
-    text::clean(text::unprotect(name), true).trim().chars().take(MAX_COLUMN_NAME).collect()
+    text::clean(&marks::unprotect(name), true).trim().chars().take(MAX_COLUMN_NAME).collect()
 }
 
 pub(super) struct Column {

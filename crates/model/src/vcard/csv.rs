@@ -5,6 +5,7 @@
 mod columns;
 mod decode;
 mod grid;
+mod marks;
 mod places;
 mod row;
 mod text;
