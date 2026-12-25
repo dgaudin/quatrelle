@@ -825,8 +825,9 @@ servers that don't offer IMAP. Every call is SOAP over HTTPS.
   back as the server wrote them, its exceptions too; the people of `FromAddresses` and
   `SentToAddresses` still named keep their entries (a person inside the organization, named by a
   directory path, is read by their name), a new one goes by address, and a word among them makes
-  the test words. A rule with exceptions, or with a person said by neither address nor name, is
-  listed but neither run nor changed here: without them it would file other mail.
+  the test words. The exceptions are read and written the same way. A rule with a part Quatrelle doesn't
+  know, or with a person said by neither address nor name, is listed but neither run nor changed here:
+  without it, it would file other mail.
 - **Rules changed here and the server's answer:** see *Changes of the server's rules* below.
 - **A server rule's folder** comes by the id the server knows; the folder list here turns it into
   a path. One the list doesn't have (the account just added, its folders not listed yet, or the
