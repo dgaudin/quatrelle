@@ -13,6 +13,9 @@ use quatrelle_model::job::transfer::JMAP_ONE_PER_MESSAGE_ID;
 
 use super::*;
 
+mod found;
+pub use found::{Found, LookedFor};
+
 /// The most messages of one Message-ID a mailbox is looked through for.
 pub const FOUND_LIKE_MAX: usize = 100;
 
@@ -72,15 +75,19 @@ pub async fn brief<H: Http>(c: &Client<H>, id: &str) -> Result<Option<Brief>> {
     Ok(Some(Brief { mailboxes, size: e.get("size").and_then(Value::as_u64).unwrap_or(0) }))
 }
 
-/// The messages of `mailbox` with the Message-ID `mid` (no angle brackets): each its id and size.
-pub async fn by_message_id<H: Http>(c: &Client<H>, mailbox: &str, mid: &str) -> Result<Vec<(String, u64)>> {
+/// The messages of `mailbox` with the Message-ID `mid` (no angle brackets), with what tells them apart.
+pub async fn by_message_id<H: Http>(c: &Client<H>, mailbox: &str, mid: &str) -> Result<Vec<Found>> {
     let ids = c.search(mailbox, &json!({"header": ["Message-ID", format!("<{mid}>")]}), FOUND_LIKE_MAX).await?;
     if ids.is_empty() {
         return Ok(Vec::new());
     }
-    let size = |e: &Value| e.get("size").and_then(Value::as_u64).unwrap_or(0);
-    let read = c.emails(&ids, &["id", "size"]).await?;
-    Ok(read.iter().filter_map(|e| Some((e.get("id")?.as_str()?.to_string(), size(e)))).take(FOUND_LIKE_MAX).collect())
+    let read = c.emails(&ids, &["id", "size", "receivedAt", "sentAt"]).await?;
+    let at = |e: &Value, field: &str| e.get(field).and_then(Value::as_str).and_then(utc_date).unwrap_or(0);
+    let found = |e: &Value| {
+        let size = e.get("size").and_then(Value::as_u64).unwrap_or(0);
+        Some(Found { id: e.get("id")?.as_str()?.to_string(), received: at(e, "receivedAt"), sent: at(e, "sentAt"), size, subject: None })
+    };
+    Ok(read.iter().filter_map(found).take(FOUND_LIKE_MAX).collect())
 }
 
 /// Copy messages (their ids) into `mailbox`, each made from the source the server has, with its

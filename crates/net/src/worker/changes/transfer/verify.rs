@@ -30,8 +30,8 @@ impl Worker {
                 let sizes = c.uid_fetch(&crate::imap::uid_set(&newest), "UID RFC822.SIZE", "")?;
                 Ok(newest.into_iter().map(|u| (u.to_string(), sizes.iter().find(|f| f.uid == u).map_or(0, |f| u64::from(f.size)))).collect())
             }
-            Some(Conn::Jmap(c)) => jmap::by_message_id(c, &self.jstate, folder, mid),
-            Some(Conn::Graph(c)) => crate::graph::like(c, &self.jstate, folder, mid).map(unsized_ids),
+            Some(Conn::Jmap(c)) => Ok(jmap::by_message_id(c, &self.jstate, folder, mid)?.into_iter().map(|m| (m.id, m.size)).collect()),
+            Some(Conn::Graph(c)) => crate::graph::like(c, &self.jstate, folder, mid).map(|l| unsized_ids(l.into_iter().map(|m| m.id).collect())),
             Some(Conn::Ews(c)) => crate::ews::like(c, &self.jstate, folder, mid).map(unsized_ids),
             Some(Conn::Pop) | None => Err(NetError::Closed("not connected".into())),
         }

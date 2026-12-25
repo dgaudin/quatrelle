@@ -7,6 +7,7 @@
 //! properties; one too big for that (files over 3 MB together) goes the old way, as a draft.
 
 use super::*;
+use crate::jmap::Found;
 
 /// The most attachment bytes sent inline with the message (Graph takes a request up to 4 MB).
 const INLINE_MAX: usize = 3 * 1024 * 1024;
@@ -141,15 +142,22 @@ impl Client {
         if mid.is_empty() {
             return Ok(None);
         }
-        Ok(self.like(me, folder, mid)?.into_iter().next())
+        Ok(self.like(me, folder, mid)?.into_iter().next().map(|m| m.id))
     }
 
     /// The messages of `folder` (of the mailbox at `me`) with the Message-ID `mid` (as written,
-    /// angle brackets kept), a hundred at most.
-    pub(super) fn like(&self, me: &str, folder: &str, mid: &str) -> Result<Vec<String>> {
+    /// angle brackets kept), a hundred at most, with what tells them apart (Graph says no size).
+    pub(super) fn like(&self, me: &str, folder: &str, mid: &str) -> Result<Vec<Found>> {
         let filter = http::pct(&format!("internetMessageId eq '{}'", mid.replace('\'', "''")));
-        let found = self.get(&format!("{me}/mailFolders/{}/messages?$filter={filter}&$select=id&$top=100", seg(folder)))?;
-        let ids = found.get("value").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
-        Ok(ids.iter().filter_map(|m| m.get("id").and_then(Value::as_str)).take(100).map(str::to_string).collect())
+        let found = self
+            .get(&format!("{me}/mailFolders/{}/messages?$filter={filter}&$select=id,subject,receivedDateTime,sentDateTime&$top=100", seg(folder)))?;
+        let there = found.get("value").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+        let text = |m: &Value, field: &str| m.get(field).and_then(Value::as_str).map(str::to_string);
+        let at = |m: &Value, field: &str| text(m, field).as_deref().and_then(quatrelle_jmap::utc_date).unwrap_or(0);
+        let found = |m: &Value| {
+            let subject = Some(text(m, "subject").unwrap_or_default());
+            Some(Found { id: text(m, "id")?, received: at(m, "receivedDateTime"), sent: at(m, "sentDateTime"), size: 0, subject })
+        };
+        Ok(there.iter().filter_map(found).take(100).collect())
     }
 }

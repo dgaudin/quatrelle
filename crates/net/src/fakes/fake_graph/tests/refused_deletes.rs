@@ -286,6 +286,46 @@ fn a_change_whose_ids_were_lost_is_made_or_said() {
     pool.shutdown_and_wait();
 }
 
+/// The message of a change moved out of its folder meanwhile, its id lost here, and another with its Message-ID
+/// come there after it (a mailing list's): that one isn't changed. Its subject changed here, one still there is
+/// found under the one it had (Graph says no size).
+#[test]
+fn a_message_sent_back_by_a_list_isnt_changed_for_the_one_lost() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    let trash = d.folder("Deleted Items", None, Some("deleteditems"));
+    let raw = |n: &str| format!("From: a@x.example\r\nSubject: {n}\r\nMessage-ID: <{n}@x.example>\r\n\r\nx\r\n").into_bytes();
+    d.deliver(&inbox, &raw("first"), false, "2024-05-01T09:00:00Z");
+    let away = Away::after_reading("lost-sent-back", d, "INBOX", 1);
+    let before: Value = away.store.load_account_doc("a1", "jmap.json").unwrap();
+    let ids: Vec<String> = {
+        let mut d = away.server.data.lock().unwrap();
+        ["left", "renamed"].iter().map(|n| d.deliver(&inbox, &raw(n), false, "2024-05-02T09:00:00Z")).collect()
+    };
+    let pool = away.online();
+    eventually("the folder listed", || away.listed("INBOX").len() == 3);
+    pool.shutdown_and_wait();
+    away.store.save_account_doc("a1", "jmap.json", &before).unwrap();
+    let key = |n: &str| away.store.load_folder("a1", "INBOX").unwrap().messages.into_iter().find(|m| m.subject == n).unwrap().key;
+    let (left, renamed) = (key("left"), key("renamed"));
+    let back = {
+        let mut d = away.server.data.lock().unwrap();
+        d.messages.iter_mut().filter(|m| m.id == ids[0]).for_each(|m| m.folder.clone_from(&trash));
+        d.deliver(&inbox, &raw("left"), false, "2024-05-02T09:01:00Z")
+    };
+    let read = |k: &quatrelle_model::MessageKey| Op::SetFlag { keys: vec![k.clone()], flag: quatrelle_model::Flag::Seen, on: true, all: false };
+    for op in [read(&left), read(&renamed), Op::SetSubject { key: renamed.clone(), subject: "New name".into(), was: "renamed".into() }] {
+        away.store.apply_op("a1", &op).unwrap();
+        away.store.add_op("a1", op).unwrap();
+    }
+    let pool = away.online();
+    let seen = until(&pool, "a whole sync", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    let is_read = |id: &str| away.server.data.lock().unwrap().messages.iter().any(|m| m.id == id && m.read);
+    let said: Vec<&Op> = seen.iter().filter_map(|e| if let Event::OpFailed { op, .. } = e { Some(op) } else { None }).collect();
+    assert_eq!((is_read(&back), is_read(&ids[1]), said), (false, true, vec![&read(&left)]), "{seen:?}");
+    pool.shutdown_and_wait();
+}
+
 /// The server never answers about one message (it breaks on it: HTTP 503 each time), and answers all the rest:
 /// the deletion that names it waits, and the change after it behind. After a day, over two starts here, it's
 /// given up and said, its messages are back, and the one after it goes.

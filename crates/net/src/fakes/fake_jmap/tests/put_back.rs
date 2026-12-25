@@ -163,3 +163,70 @@ fn a_change_to_a_message_whose_number_was_lost_is_made_or_said() {
     pool.shutdown_and_wait();
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Messages whose numbers were lost, moved out of the Inbox on another device meanwhile, where a mailing list sent
+/// each back under its Message-ID: another message, by its size or by when it came. Nothing is done to it, and the
+/// change is said. With the message still there beside the one sent back, it's the one changed.
+#[test]
+fn another_message_with_the_message_id_of_one_lost_is_left_alone() {
+    let mut d = Data::default();
+    let inbox = d.mailbox("Inbox", None, Some("inbox"));
+    let trash = d.mailbox("Trash", None, Some("trash"));
+    let (at, later) = ("2024-05-06T09:00:00Z", "2024-05-06T09:01:00Z");
+    d.deliver(&inbox, &mail("Known", "k"), &[], at);
+    let server = serve(d);
+    let data = server.data.clone();
+    let dir = std::env::temp_dir().join(format!("quatrelle-jmap-sent-back-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let store = Store::open(&dir).unwrap();
+    let account = AccountConfig { id: "a1".into(), email: USER.into(), username: USER.into(), jmap: Some(server.base.clone()), ..Default::default() };
+    let listed = || store.load_folder("a1", "INBOX").map(|f| f.messages).unwrap_or_default();
+    let run = |count: usize| {
+        let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+        pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from(PASSWORD)) });
+        eventually("the Inbox listed", || listed().len() == count);
+        pool.shutdown_and_wait();
+    };
+    run(1);
+    let before: serde_json::Value = store.load_account_doc("a1", "jmap.json").unwrap();
+    let subjects = ["By its size", "By when it came", "By its source", "Beside it"];
+    let raw = |n: &str| [b"Date: Mon, 06 May 2024 08:59:00 +0000\r\n".to_vec(), mail(n, &n.replace(' ', ""))].concat();
+    let own: Vec<String> = {
+        let mut d = data.lock().unwrap();
+        subjects.iter().map(|n| d.deliver(&inbox, &raw(n), &[], at)).collect()
+    };
+    run(5);
+    store.save_account_doc("a1", "jmap.json", &before).unwrap();
+    let key = |subject: &str| listed().into_iter().find(|m| m.subject == subject).unwrap().key;
+    let sent_back: Vec<String> = {
+        let mut d = data.lock().unwrap();
+        d.emails.iter_mut().filter(|e| own[..3].contains(&e.id)).for_each(|e| e.mailboxes = [trash.clone()].into());
+        let footer = |n: &str| [raw(n), b"-- \r\nThe list\r\n".to_vec()].concat();
+        let n = subjects;
+        [(footer(n[0]), at), (raw(n[1]), later), (footer(n[2]), later), (footer(n[3]), later)]
+            .map(|(raw, at)| d.deliver(&inbox, &raw, &[], at))
+            .to_vec()
+    };
+    store.write_body(&key(subjects[2]), &raw(subjects[2])).unwrap();
+    let flag = |keys| Op::SetFlag { keys, flag: quatrelle_model::Flag::Flagged, on: true, all: false };
+    for op in [flag(vec![key(subjects[0]), key(subjects[1]), key(subjects[3])]), Op::Move { keys: vec![key(subjects[2])], to: "Trash".into() }] {
+        store.apply_op("a1", &op).unwrap();
+        store.add_op("a1", op).unwrap();
+    }
+
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from(PASSWORD)) });
+    let seen = until(&pool, "a whole sync", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    assert!(store.load_ops("a1").unwrap().is_empty());
+    let said: Vec<usize> = seen.iter().filter_map(|e| if let Event::OpFailed { op, .. } = e { Some(op.keys().len()) } else { None }).collect();
+    let d = data.lock().unwrap();
+    for id in &sent_back {
+        let e = d.email(id).unwrap();
+        assert!(!e.keywords.contains("$flagged") && e.mailboxes.contains(&inbox), "sent back, it's another message: {e:?}");
+    }
+    assert!(d.email(&own[3]).unwrap().keywords.contains("$flagged"), "found beside the one sent back");
+    assert_eq!(said, [2, 1], "{seen:?}");
+    drop(d);
+    pool.shutdown_and_wait();
+    let _ = std::fs::remove_dir_all(&dir);
+}

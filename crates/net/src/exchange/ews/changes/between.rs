@@ -11,6 +11,7 @@
 use quatrelle_model::job::transfer::{TransferMarks, plain_message_id};
 
 use super::*;
+use crate::jmap::Found;
 
 /// The most copies of one message (by its Message-ID) a folder is looked through for.
 pub const COPIES_LOOKED_AT: usize = 100;
@@ -156,6 +157,48 @@ pub(super) fn copy_across(c: &Client, id: &str, from: &str, dest: &str) -> Resul
 pub(super) fn like(c: &Client, dest: &str, mid: &str) -> Result<Vec<String>> {
     let there = mailbox_of(c, dest);
     Ok(at(c, there.as_deref(), || copies_in(c, dest, mid))?.into_iter().map(|(id, _)| id).collect())
+}
+
+/// The messages of `folder` (wherever its mailbox) with the Message-ID `mid` (no angle brackets: Exchange keeps
+/// them, and it's looked for with and without), with what tells them apart.
+pub(in crate::exchange::ews) fn alike(c: &Client, folder: &str, mid: &str) -> Result<Vec<Found>> {
+    let there = mailbox_of(c, folder);
+    for want in [format!("<{mid}>"), mid.to_string()] {
+        let m = at(c, there.as_deref(), || {
+            c.call_one(&format!(
+                "<m:FindItem Traversal=\"Shallow\"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>\
+                 <t:FieldURI FieldURI=\"item:Subject\"/><t:FieldURI FieldURI=\"item:DateTimeReceived\"/><t:FieldURI FieldURI=\"item:Size\"/>\
+                 <t:FieldURI FieldURI=\"item:DateTimeSent\"/></t:AdditionalProperties></m:ItemShape>\
+                 <m:IndexedPageItemView MaxEntriesReturned=\"{COPIES_LOOKED_AT}\" Offset=\"0\" BasePoint=\"Beginning\"/>\
+                 <m:Restriction><t:IsEqualTo><t:FieldURI FieldURI=\"message:InternetMessageId\"/>\
+                 <t:FieldURIOrConstant><t:Constant Value=\"{}\"/></t:FieldURIOrConstant></t:IsEqualTo></m:Restriction>\
+                 <m:ParentFolderIds><t:FolderId Id=\"{}\"/></m:ParentFolderIds></m:FindItem>",
+                esc(&want),
+                esc(folder)
+            ))
+        })?;
+        let time = |it: &El, field: &str| it.text_of(field).and_then(jmap::utc_date).unwrap_or(0);
+        let found: Vec<Found> = m
+            .find("Items")
+            .map(|i| i.kids.as_slice())
+            .unwrap_or_default()
+            .iter()
+            .take(COPIES_LOOKED_AT)
+            .filter_map(|it| {
+                Some(Found {
+                    id: it.child("ItemId").and_then(|i| i.attr("Id")).filter(|i| !i.is_empty())?.to_string(),
+                    received: time(it, "DateTimeReceived"),
+                    sent: time(it, "DateTimeSent"),
+                    size: it.text_of("Size").and_then(|s| s.trim().parse().ok()).unwrap_or(0),
+                    subject: Some(it.text_of("Subject").unwrap_or_default().to_string()),
+                })
+            })
+            .collect();
+        if !found.is_empty() {
+            return Ok(found);
+        }
+    }
+    Ok(Vec::new())
 }
 
 /// The flag of a message brought from another account, as Outlook writes it ([MS-OXOFLAG]

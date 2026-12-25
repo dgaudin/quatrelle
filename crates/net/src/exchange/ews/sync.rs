@@ -553,24 +553,15 @@ fn download(
     Ok(written)
 }
 
-/// The item id of the message whose `Message-ID` is `mid`, in a folder (Exchange keeps it with
-/// its angle brackets; both are tried).
-fn id_by_message_id(c: &Client, folder_id: &str, mid: &str) -> Result<Option<String>> {
-    for want in [format!("<{mid}>"), mid.to_string()] {
-        let m = c.call_one(&format!(
-            "<m:FindItem Traversal=\"Shallow\"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape></m:ItemShape>\
-             <m:IndexedPageItemView MaxEntriesReturned=\"1\" Offset=\"0\" BasePoint=\"Beginning\"/>\
-             <m:ParentFolderIds><t:FolderId Id=\"{}\"/></m:ParentFolderIds>\
-             <m:Restriction><t:IsEqualTo><t:FieldURI FieldURI=\"message:InternetMessageId\"/>\
-             <t:FieldURIOrConstant><t:Constant Value=\"{}\"/></t:FieldURIOrConstant></t:IsEqualTo></m:Restriction></m:FindItem>",
-            esc(folder_id),
-            esc(&want)
-        ))?;
-        if let Some(id) = m.find("Items").and_then(|items| items.kids.first()).and_then(|it| it.child("ItemId")).and_then(|i| i.attr("Id")) {
-            return Ok(Some(id.to_string()));
-        }
+/// The messages of a folder that are the one listed here as `key`, by its Message-ID and what tells it from
+/// another that has it ([`jmap::LookedFor::is`]): a copy a mailing list sent back is another message.
+fn same_there(c: &Client, folder_id: &str, store: &Store, key: &MessageKey) -> Result<Vec<String>> {
+    let row = store.load_folder(&key.account, &key.folder).ok().and_then(|f| f.find(key.uid).map(jmap::LookedFor::listed)).unwrap_or_default();
+    if row.message_id.trim().is_empty() {
+        return Ok(Vec::new());
     }
-    Ok(None)
+    let there = super::changes::between::alike(c, folder_id, &row.message_id)?;
+    Ok(there.into_iter().filter(|m| row.is(m)).map(|m| m.id).collect())
 }
 
 /// A message's server id found by its Message-ID in its folder (`mailboxes`: each folder path's
@@ -583,11 +574,7 @@ pub fn find_by_message_id(
     key: &MessageKey,
 ) -> Result<Option<String>> {
     let Some(folder_id) = mailboxes.get(&key.folder).filter(|_| key.validity == VALIDITY) else { return Ok(None) };
-    let mid = store.load_folder(&key.account, &key.folder).ok().and_then(|f| f.find(key.uid).map(|m| m.message_id.clone())).unwrap_or_default();
-    if mid.trim().is_empty() {
-        return Ok(None);
-    }
-    id_by_message_id(c, folder_id, &mid)
+    Ok(same_there(c, folder_id, store, key)?.into_iter().next())
 }
 
 /// Download one message's source (and cache it), with its summary as its folder now has it, filled
@@ -604,20 +591,23 @@ pub fn fetch_body(c: &Client, st: &mut State, store: &Store, key: &MessageKey) -
 
 /// The server's id for a cached message. When the numbering no longer has it (a state reloaded,
 /// a folder listed under another numbering, a reader's numbers lost with a quit mid-sync), it's
-/// still there and the cache knows its Message-ID: found again and numbered as it was, rather
-/// than an old message said to be gone, or a change to it never made on the server. `None`:
-/// not found.
+/// still there and the cache knows its Message-ID: found again ([`same_there`]) and numbered as it
+/// was, rather than an old message said to be gone, or a change to it never made on the server; read
+/// only, not numbered, when the server's has another number here (that row's). `None`: not found.
 pub fn server_id(c: &Client, st: &mut State, store: &Store, key: &MessageKey) -> Result<Option<String>> {
     if let Some(id) = st.id(key.uid).filter(|_| key.validity == VALIDITY) {
         return Ok(Some(id.to_string()));
     }
-    let mid = store.load_folder(&key.account, &key.folder).ok().and_then(|f| f.find(key.uid).map(|m| m.message_id.clone())).unwrap_or_default();
-    let folder_id = st.mailbox(&key.folder).ok().map(str::to_string);
-    let again = match (mid.is_empty(), folder_id) {
-        (false, Some(folder_id)) => id_by_message_id(c, &folder_id, &mid)?,
-        _ => None,
+    let there = match st.mailbox(&key.folder) {
+        Ok(folder_id) => same_there(c, folder_id, store, key)?,
+        Err(_) => Vec::new(),
     };
+    let unnumbered = there.iter().find(|id| st.known(id).is_none());
+    let again = unnumbered.or(there.first()).cloned();
     match &again {
+        Some(id) if unnumbered.is_none() => {
+            log::info!("{}: {} #{} is numbered otherwise: read by its Message-ID", key.account, utf7::decode(&key.folder), key.uid);
+        }
         Some(id) => {
             log::info!("{}: {} #{} wasn't in the numbering: found again by its Message-ID", key.account, utf7::decode(&key.folder), key.uid);
             st.set_number(id, key.uid);

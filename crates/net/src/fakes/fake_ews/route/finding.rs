@@ -157,6 +157,10 @@ impl Data {
                     if asked("item:DisplayTo") {
                         x = x.replace("</t:Message>", &format!("<t:DisplayTo>{}</t:DisplayTo></t:Message>", esc(&display_to(i))));
                     }
+                    let sent = if asked("item:DateTimeSent") { quatrelle_mime::parse(&i.raw).map_or(0, |p| p.date) } else { 0 };
+                    if sent > 0 && !x.contains("<t:DateTimeSent>") {
+                        x = x.replace("</t:Message>", &format!("<t:DateTimeSent>{}</t:DateTimeSent></t:Message>", crate::graph::utc(sent)));
+                    }
                     return x;
                 }
                 // The Message-ID, when asked for (as Exchange keeps it, in angle brackets).

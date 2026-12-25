@@ -10,8 +10,8 @@ use quatrelle_store::Store;
 use zeroize::Zeroizing;
 
 pub use quatrelle_jmap::{
-    FOUND_MAX, FolderMark, Imported, Mailbox, NUMBERING_UNREAD, Said, State, UNSAID, VALIDITY, block_on, folders, mark_of, name_special, session_url,
-    utc_date,
+    FOUND_MAX, FolderMark, Found, Imported, LookedFor, Mailbox, NUMBERING_UNREAD, Said, State, UNSAID, VALIDITY, block_on, folders, mark_of,
+    name_special, session_url, utc_date,
 };
 
 use crate::sync::{SyncOptions, SyncReport};
@@ -193,8 +193,8 @@ pub fn still_in(c: &Client, st: &State, folder: &str, ids: &[String]) -> Result<
     Ok(block_on(quatrelle_jmap::still_in(&c.0, &mailbox, ids))?)
 }
 
-/// The messages of `folder` with the Message-ID `mid` (no angle brackets): each its id and size.
-pub fn by_message_id(c: &Client, st: &State, folder: &str, mid: &str) -> Result<Vec<(String, u64)>> {
+/// The messages of `folder` with the Message-ID `mid` (no angle brackets), with what tells them apart.
+pub fn by_message_id(c: &Client, st: &State, folder: &str, mid: &str) -> Result<Vec<Found>> {
     Ok(block_on(quatrelle_jmap::by_message_id(&c.0, st.mailbox(folder)?, mid))?)
 }
 

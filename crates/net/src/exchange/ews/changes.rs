@@ -7,7 +7,7 @@ use quatrelle_model::job::transfer::TransferMarks;
 
 use super::*;
 
-mod between;
+pub(super) mod between;
 mod copy;
 mod delayed;
 
@@ -261,6 +261,11 @@ pub(crate) fn copy_messages(c: &Client, st: &State, keys: &[MessageKey], to: &st
 /// The messages of the folder `path` with the Message-ID `mid` (no angle brackets).
 pub(crate) fn like(c: &Client, st: &State, path: &str, mid: &str) -> Result<Vec<String>> {
     between::like(c, st.mailbox(path)?, &format!("<{mid}>"))
+}
+
+/// [`like`], with what tells them apart.
+pub(crate) fn alike(c: &Client, st: &State, path: &str, mid: &str) -> Result<Vec<jmap::Found>> {
+    between::alike(c, st.mailbox(path)?, mid)
 }
 
 /// A message brought from another account filed in the folder `path` with its marks, as received

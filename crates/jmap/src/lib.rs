@@ -44,7 +44,7 @@ mod search;
 mod session;
 mod state;
 mod syncing;
-pub use filing::{Brief, FOUND_LIKE_MAX, Imported, brief, by_message_id, copy_emails, import_dated};
+pub use filing::{Brief, FOUND_LIKE_MAX, Found, Imported, LookedFor, brief, by_message_id, copy_emails, import_dated};
 pub use replace::{NOT_NOTED, Replacement, SUBJECT_TRIES, SubjectTry, forget_subject_try, note_subject_try, set_subject, subject_try};
 pub use search::*;
 use session::*;

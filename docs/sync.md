@@ -470,7 +470,10 @@ method calls, signed in with Basic authentication or an OAuth bearer token.
   mailbox) later, and Quatrelle closing gives its accounts' threads two seconds for it once its window is
   gone (`pool::Ending`): cut in between, the lists had numbers the numbering didn't know, and gave again
   to other messages. A change made offline to a message whose number was lost is made on the one with its
-  Message-ID in that folder; not found, or two of them, it isn't made for that message, which is said, and
+  Message-ID in that folder, when that one also came at the same time and has the same size, or the same
+  subject where the server's size can change or isn't said (`jmap/src/filing/found.rs`): a mailing list sends a
+  message back under its Message-ID, and the message itself may have left the folder. Not found, or two that
+  nothing tells apart, it isn't made for that message, which is said, and
   the folder is read again (`worker/changes/replaying/lost.rs`). Numbers are set aside 10,000 at a time in `<account>/numbers.json` (some 30
   bytes), written before the first of them is given, and a start goes on past the last block. A
   list with a number the numbering doesn't know (`State::lost_any`) is listed whole, not by its

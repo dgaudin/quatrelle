@@ -402,6 +402,9 @@ impl Data {
             "hasAttachments": p.as_ref().is_some_and(|p| !p.attachments.is_empty()),
             "internetMessageId": p.as_ref().map(|p| format!("<{}>", p.message_id)),
         });
+        if let Some(p) = p.as_ref().filter(|p| p.date > 0) {
+            v["sentDateTime"] = json!(crate::graph::utc(p.date));
+        }
         if self.invitations.contains(&m.id) {
             v["@odata.type"] = json!("#microsoft.graph.eventMessage");
         }

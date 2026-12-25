@@ -9,6 +9,7 @@ use super::*;
 mod archive;
 mod between;
 mod gone_marks;
+mod lost_ids;
 mod permissions;
 mod public_pages;
 mod rules;

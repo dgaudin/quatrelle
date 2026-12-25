@@ -221,6 +221,7 @@ impl Data {
             "keywords": e.keywords.iter().map(|k| (k.clone(), Value::Bool(true))).collect::<Map<_, _>>(),
             "size": self.size_said.unwrap_or(raw.len()),
             "receivedAt": e.received,
+            "sentAt": sent_at(&raw),
             "subject": quatrelle_mime::summary_from_header(&raw, Default::default(), Default::default(), 0, 0).subject,
             "preview": body.chars().take(60).collect::<String>(),
             "hasAttachment": text.contains("Content-Disposition: attachment"),
@@ -457,6 +458,11 @@ pub struct Server {
     pub data: Arc<Mutex<Data>>,
     /// Ends the listening thread when the server is dropped.
     pub(crate) _stop: Stop,
+}
+
+/// When a message says it was sent (`sentAt`, its `Date`), null without one.
+fn sent_at(raw: &[u8]) -> Value {
+    quatrelle_mime::parse(raw).filter(|p| p.date > 0).map_or(Value::Null, |p| Value::String(quatrelle_jmap::utc_date_string(p.date)))
 }
 
 fn respond(s: &mut impl Write, status: u16, body: &[u8], kind: &str) {

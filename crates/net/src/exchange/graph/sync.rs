@@ -466,8 +466,8 @@ pub(crate) fn copy_message(c: &Client, st: &State, key: &MessageKey, to: &str) -
 }
 
 /// The messages of the folder `path` with the Message-ID `mid` (no angle brackets), a hundred at
-/// most.
-pub(crate) fn like(c: &Client, st: &State, path: &str, mid: &str) -> Result<Vec<String>> {
+/// most, with what tells them apart.
+pub(crate) fn like(c: &Client, st: &State, path: &str, mid: &str) -> Result<Vec<jmap::Found>> {
     c.like(&who(st.owner(path)), st.mailbox(path)?, &format!("<{mid}>"))
 }
 
