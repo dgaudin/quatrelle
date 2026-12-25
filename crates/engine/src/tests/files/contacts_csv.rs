@@ -283,9 +283,9 @@ fn export_uses_the_exact_scope_asks_for_disk_and_changes_no_contact() {
     s.run("contact.move", &json!({"uid": beta["uid"].clone(), "book": book.clone()})).unwrap();
     let alpha_uid = alpha["uid"].as_str().unwrap();
     assert!(s.find_person(alpha_uid).is_some());
-    assert_eq!(s.contacts_csv("CSV Scope", None, None).unwrap().1, 2, "both books without a scope");
-    assert_eq!(s.contacts_csv("CSV Scope", Some("sample"), Some(&book)).unwrap().1, 1);
-    assert_eq!(s.contacts_csv("Alpha", Some("sample"), Some(&book)).unwrap().1, 0, "query and book both apply");
+    assert_eq!(s.contacts_csv("CSV Scope", None, None).unwrap().contacts, 2, "both books without a scope");
+    assert_eq!(s.contacts_csv("CSV Scope", Some("sample"), Some(&book)).unwrap().contacts, 1);
+    assert_eq!(s.contacts_csv("Alpha", Some("sample"), Some(&book)).unwrap().contacts, 0, "query and book both apply");
 
     let (asked, documented) = s.registry().get("contacts.exportCsv").map(|spec| (spec.asks.is_some(), spec.params)).unwrap();
     assert!(asked, "writing to disk always asks an agent first");
@@ -330,6 +330,26 @@ fn export_uses_the_exact_scope_asks_for_disk_and_changes_no_contact() {
     let missing = scratch.0.join("missing/contacts.csv");
     assert!(s.run("contacts.exportCsv", &json!({"path": missing.display().to_string(), "query": "CSV Scope"})).is_err());
     assert!(!scratch.0.join("missing").exists(), "a failed export creates no parent directory");
+    done(s);
+}
+
+/// What a CSV can't hold is said: the contacts with something else on their card, and the groups.
+#[test]
+fn an_export_says_what_it_leaves_out() {
+    let mut s = sample_session("csv-left-out");
+    s.run("contact.create", &json!({"name": "Left Ana 4d2", "emails": ["ana@example.com"]})).unwrap();
+    let emails: Vec<String> = (0..6).map(|n| format!("ben{n}@example.com")).collect();
+    s.run("contact.create", &json!({"name": "Left Ben 4d2", "emails": emails})).unwrap();
+    s.run("contact.create", &json!({"name": "Left Cleo 4d2", "ims": ["cleo@chat.example"]})).unwrap();
+    s.run("group.create", &json!({"name": "Left Group 4d2", "members": ["ana@example.com"]})).unwrap();
+    let csv = s.contacts_csv("4d2", None, None).unwrap();
+    assert_eq!((csv.contacts, csv.incomplete, csv.groups), (3, 2, 1));
+    let text = String::from_utf8(csv.bytes).unwrap();
+    assert!(text.contains("Left Ana") && !text.contains("Left Group"), "a group isn't written as a person");
+    let scratch = TempFolder::new("csv-left-out");
+    let path = scratch.0.join("contacts.csv").display().to_string();
+    let saved = s.run("contacts.exportCsv", &json!({"path": path, "query": "4d2"})).unwrap();
+    assert_eq!((saved["contacts"].as_u64(), saved["incomplete"].as_u64(), saved["groups"].as_u64()), (Some(3), Some(2), Some(1)), "{saved}");
     done(s);
 }
 

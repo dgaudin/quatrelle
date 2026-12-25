@@ -4888,3 +4888,5 @@ key	Right	Вправо
 	Couldn't export contacts: {error}	Не удалось экспортировать контакты: {error}
 	This CSV file is too big to import	Этот CSV-файл слишком велик для импорта
 	Open the file again afterwards to add them.	Чтобы добавить остальное, затем откройте файл ещё раз.
+	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	Контакты, в которых больше, чем вмещает файл CSV (фотография, шестой адрес электронной почты…): {n}. Команда «Переслать контакт» создаёт карточку (.vcf), в которой сохраняется всё.
+	Contact groups left out: {n}.	Пропущено групп контактов: {n}.

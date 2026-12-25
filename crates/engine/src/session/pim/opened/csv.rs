@@ -9,6 +9,18 @@ use quatrelle_model::vcard::csv;
 
 use super::*;
 
+/// Contacts written as a CSV ([`Session::contacts_csv`]).
+#[derive(Debug)]
+pub struct ContactsCsv {
+    pub bytes: Vec<u8>,
+    /// How many contacts are in it.
+    pub contacts: usize,
+    /// Those of them with something no column holds: only a `.vcf` has it.
+    pub incomplete: usize,
+    /// The contact groups left out.
+    pub groups: usize,
+}
+
 /// A name as it's compared: its words, folded, in one order (`Martin, Zoé` is `Zoe Martin`).
 /// An address written as a name is none.
 fn name_key(name: &str) -> Option<String> {
@@ -163,10 +175,11 @@ impl Session {
         Ok(held)
     }
 
-    /// The people matching `query`, optionally in exactly one account and book, as CSV bytes and
-    /// their number. This is the same explicit, limited projection as `vcard::csv::write`, not a
-    /// full vCard serialization. More than its card or output-byte cap is refused, never cut.
-    pub fn contacts_csv(&self, query: &str, account: Option<&str>, book: Option<&str>) -> Result<(Vec<u8>, usize), CmdError> {
+    /// The people matching `query`, optionally in exactly one account and book, as a CSV. It holds
+    /// what its columns can and no more: the answer says how many contacts have something else, and
+    /// how many contact groups, which are no person, were left out. More than its card or
+    /// output-byte cap is refused, never cut.
+    pub fn contacts_csv(&self, query: &str, account: Option<&str>, book: Option<&str>) -> Result<ContactsCsv, CmdError> {
         let scope = match (account, book) {
             (Some(account), Some(book)) => Some((account, book)),
             (None, None) => None,
@@ -185,6 +198,9 @@ impl Session {
         if let Some((account, book)) = scope {
             people.retain(|person| person.account == account && person.book == book);
         }
+        let found = people.len();
+        people.retain(|person| !person.card.is_group());
+        let groups = found.saturating_sub(people.len());
         if people.len() > csv::MAX_CARDS {
             return Err(CmdError::Params(format!("too many contacts to export as CSV: {} at most", csv::MAX_CARDS)));
         }
@@ -192,7 +208,7 @@ impl Session {
         let cards: Vec<Card> = people.into_iter().map(|person| person.card).collect();
         let text = csv::write_bounded(&cards, csv::MAX_OUTPUT_BYTES)
             .ok_or_else(|| CmdError::Params(format!("contacts CSV export is too big: {} bytes at most", csv::MAX_OUTPUT_BYTES)))?;
-        let bytes = text.into_bytes();
-        Ok((bytes, contacts))
+        let incomplete = cards.iter().filter(|card| !csv::whole(card)).count();
+        Ok(ContactsCsv { bytes: text.into_bytes(), contacts, incomplete, groups })
     }
 }

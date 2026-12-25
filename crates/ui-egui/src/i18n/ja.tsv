@@ -4884,3 +4884,5 @@ key	Right	→
 	Couldn't export contacts: {error}	連絡先をエクスポートできませんでした: {error}
 	This CSV file is too big to import	このCSVファイルは大きすぎるためインポートできません
 	Open the file again afterwards to add them.	残りは、あとでもう一度ファイルを開くと追加できます。
+	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	CSV ファイルに収まらない情報（写真、6 件目のメール アドレスなど）がある連絡先: {n}。「連絡先を転送」で作られるカード (.vcf) にはすべてが残ります。
+	Contact groups left out: {n}.	除外した連絡先グループ: {n}。

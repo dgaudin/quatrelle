@@ -142,6 +142,50 @@ fn native_csv_export_keeps_the_buttons_scope_while_the_dialog_is_open() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The export says what a CSV can't hold: a contact with a picture, and a contact group; and
+/// says nothing more when it holds everything.
+#[test]
+fn an_export_says_what_it_leaves_out() {
+    let (mut a, dir) = app("csv-left-out");
+    let ctx = egui::Context::default();
+    let desk = desk(&mut a);
+    a.session.run("contact.create", &json!({"name": "Ana 5e1", "emails": ["ana@example.com"]})).unwrap();
+    a.session.run("contact.create", &json!({"name": "Ben 5e1", "ims": ["ben@chat.example"]})).unwrap();
+    a.session.run("group.create", &json!({"name": "Atelier 5e1", "members": ["ana@example.com"]})).unwrap();
+    frame(&ctx, &mut a, vec![]);
+    let export = |a: &mut MailApp, query: &str| {
+        a.session.notices.clear();
+        a.act(Action::ExportContactsCsv(crate::ContactsCsvScope { query: query.into(), book: None }));
+        answer(&desk, dir.join("people.csv"));
+        frame(&ctx, a, vec![]);
+        a.session.notices.iter().map(|n| n.text.clone()).collect::<Vec<_>>()
+    };
+    let said = export(&mut a, "5e1");
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(said[0].starts_with("Saved "), "{said:?}");
+    assert!(said[1].contains("can hold") && said[1].contains(": 1. ") && said[1].ends_with("Contact groups left out: 1."), "{said:?}");
+    assert!(said[1].contains(".vcf"), "and where everything is kept: {said:?}");
+    assert_eq!(export(&mut a, "Ana 5e1").len(), 1, "saved, and nothing left out");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A file with more people than go in at once says to open it again.
+#[test]
+fn a_big_file_says_to_open_it_again() {
+    let (mut a, dir) = app("csv-big");
+    let ctx = egui::Context::default();
+    let mut text = String::from("Display Name,E-mail Address\r\n");
+    for n in 0..=quatrelle_engine::MAX_FILE_CARDS {
+        text.push_str(&format!("Bulk {n},bulk{n}@example.com\r\n"));
+    }
+    let path = dir.join("big.csv");
+    std::fs::write(&path, text).unwrap();
+    a.open_handed(&path.display().to_string());
+    let size = egui::vec2(1280.0, 800.0);
+    assert!(settled_text_at(&ctx, &mut a, "Open the file again afterwards to add them.", size).is_some());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn browser_csv_import_keeps_bytes_and_export_downloads_the_displayed_scope() {
     let store = Store::memory();

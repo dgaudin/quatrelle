@@ -4884,3 +4884,5 @@ key	Right	חץ ימינה
 	Couldn't export contacts: {error}	לא ניתן לייצא אנשי קשר: {error}
 	This CSV file is too big to import	קובץ ה-CSV הזה גדול מדי לייבוא
 	Open the file again afterwards to add them.	כדי להוסיף אותם, פתחו שוב את הקובץ לאחר מכן.
+	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	אנשי קשר שיש בהם יותר ממה שקובץ CSV יכול להכיל (תמונה, כתובת דוא״ל שישית…): {n}. הפקודה “העברת איש קשר” יוצרת כרטיס (‎.vcf) ששומר הכול.
+	Contact groups left out: {n}.	קבוצות אנשי קשר שהושמטו: {n}.

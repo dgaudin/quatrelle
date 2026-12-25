@@ -4892,3 +4892,5 @@ key	Right	سهم لليمين
 	Couldn't export contacts: {error}	تعذر تصدير جهات الاتصال: {error}
 	This CSV file is too big to import	حجم ملف CSV هذا كبير جدًا بحيث لا يمكن استيراده
 	Open the file again afterwards to add them.	افتح الملف مرة أخرى بعد ذلك لإضافتها.
+	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	جهات اتصال تحتوي على أكثر مما يتسع له ملف CSV (صورة، عنوان بريد إلكتروني سادس…): {n}. ينشئ الأمر «إعادة توجيه جهة الاتصال» بطاقة (.vcf) تحتفظ بكل شيء.
+	Contact groups left out: {n}.	مجموعات جهات الاتصال المستبعدة: {n}.

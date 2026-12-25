@@ -41,7 +41,9 @@ pub(super) fn numbered_column(name: &str) -> Option<Binding> {
             return match suffix {
                 "value" => Some(value(target, slot, Kind::Label(target, slot))),
                 "label" | "type" => Some(Binding::Label(target, slot)),
+                // `Web Page 3`, `E-mail 4 Address`.
                 "" if target == Target::Web => Some(value(target, slot, Kind::Fixed(""))),
+                "" | "address" if target == Target::Email => Some(value(target, slot, Kind::Fixed(""))),
                 _ => None,
             };
         }

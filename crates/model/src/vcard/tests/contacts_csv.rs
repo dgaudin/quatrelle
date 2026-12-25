@@ -4,6 +4,7 @@
 
 use super::*;
 
+mod export;
 mod google;
 mod kept;
 mod outlook;
@@ -116,6 +117,7 @@ fn full_card() -> Card {
         ("+33 1 00 00 00 02", "home"),
         ("+33 1 00 00 00 03", "work"),
         ("+33 1 00 00 00 04", "work"),
+        ("+33 1 00 00 00 12", "work"),
         ("+33 6 00 00 00 05", "cell"),
         ("+33 6 00 00 00 06", "cell"),
         ("+33 1 00 00 00 07", "fax"),
@@ -129,7 +131,7 @@ fn full_card() -> Card {
     .collect();
     card.web_pages =
         ["https://zoe.example", "https://studio.example"].into_iter().map(|value| Typed { value: value.into(), kind: String::new() }).collect();
-    card.addresses = ["work", "home", "other"]
+    card.addresses = ["work", "home", ""]
         .into_iter()
         .map(|kind| PostalAddress {
             kind: kind.into(),

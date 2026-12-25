@@ -4895,3 +4895,5 @@ key	Right	向右键
 	Couldn't export contacts: {error}	无法导出联系人：{error}
 	This CSV file is too big to import	此 CSV 文件太大，无法导入
 	Open the file again afterwards to add them.	之后再次打开该文件即可添加其余项。
+	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	含有 CSV 文件无法容纳的内容（照片、第六个电子邮件地址等）的联系人：{n}。“转发联系人”生成的名片（.vcf）会保留全部内容。
+	Contact groups left out: {n}.	略过的联系人组：{n}。

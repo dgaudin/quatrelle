@@ -4886,3 +4886,5 @@ key	Right	Destra
 	Couldn't export contacts: {error}	Impossibile esportare i contatti: {error}
 	This CSV file is too big to import	Questo file CSV è troppo grande per essere importato
 	Open the file again afterwards to add them.	Apri di nuovo il file in seguito per aggiungerli.
+	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.	Contatti con più di quanto un file CSV possa contenere (un’immagine, un sesto indirizzo e-mail…): {n}. “Inoltra contatto” crea una scheda (.vcf) che conserva tutto.
+	Contact groups left out: {n}.	Gruppi di contatti esclusi: {n}.

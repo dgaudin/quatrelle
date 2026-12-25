@@ -100,9 +100,10 @@ impl MailApp {
     pub(crate) fn export_contacts_csv(&mut self, scope: ContactsCsvScope) {
         if self.services.downloads() {
             match self.session.contacts_csv(&scope.query, scope.account(), scope.book()) {
-                Ok((bytes, _)) => {
+                Ok(csv) => {
                     // The browser shows its own download; this service has no failure answer to report.
-                    self.services.download("contacts.csv", &bytes);
+                    self.services.download("contacts.csv", &csv.bytes);
+                    self.say_left_out(csv.incomplete as u64, csv.groups as u64);
                 }
                 Err(e) => self.contacts_csv_error(e),
             }
@@ -111,9 +112,30 @@ impl MailApp {
         let again = Action::ExportContactsCsv(scope.clone());
         if let Some(path) = self.file_answer_one(FileAsk::Save("contacts.csv".into()), again) {
             match self.session.run("contacts.exportCsv", &scope.params(&path)) {
-                Ok(_) => self.session.notice(tf!("Saved {path}", path = path.display()), false),
+                Ok(v) => {
+                    let count = |field: &str| v.get(field).and_then(Value::as_u64).unwrap_or(0);
+                    self.session.notice(tf!("Saved {path}", path = path.display()), false);
+                    self.say_left_out(count("incomplete"), count("groups"));
+                }
                 Err(e) => self.contacts_csv_error(e),
             }
+        }
+    }
+
+    /// Say what an export couldn't take: a notice of its own, which stays as an error's does.
+    fn say_left_out(&mut self, incomplete: u64, groups: u64) {
+        let mut said = Vec::new();
+        if incomplete > 0 {
+            said.push(tf!(
+                "Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Forward contact” makes a card (.vcf) that keeps everything.",
+                n = incomplete
+            ));
+        }
+        if groups > 0 {
+            said.push(tf!("Contact groups left out: {n}.", n = groups));
+        }
+        if !said.is_empty() {
+            self.session.notice(said.join(" "), true);
         }
     }
 

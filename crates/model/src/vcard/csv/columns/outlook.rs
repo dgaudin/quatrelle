@@ -3,6 +3,7 @@
 //! Outlook's column names in English and in French, and Thunderbird's, which are close to them.
 //! Every name is [folded](super::normalized) first: `Dép/Région (bureau)` is `depregionbureau`.
 
+use super::super::super::MAX_CARD_EMAILS;
 use super::{Binding, Kind, Part};
 
 /// The fields written once, whatever the program.
@@ -47,8 +48,8 @@ pub(super) fn typed(name: &str) -> Option<Binding> {
         "email" | "emailaddress" | "email1address" | "primaryemail" | "adressedemessagerie" | "adressemail" | "courriel" => Email(0, Fixed("")),
         "email2address" | "secondaryemail" | "adressedemessagerie2" | "adressemessagerie2" => Email(1, Fixed("")),
         "email3address" | "adressedemessagerie3" | "adressemessagerie3" => Email(2, Fixed("")),
-        "workemail" | "businessemail" | "adressemessagerieprofessionnelle" => Email(3, Fixed("work")),
-        "homeemail" | "personalemail" | "adressemessageriepersonnelle" => Email(4, Fixed("home")),
+        "workemail" | "businessemail" | "adressemessagerieprofessionnelle" => Email(MAX_CARD_EMAILS, Fixed("work")),
+        "homeemail" | "personalemail" | "adressemessageriepersonnelle" => Email(MAX_CARD_EMAILS + 1, Fixed("home")),
         // Each column a place of its own, in the order the card has them.
         "homephone" | "homephone1" | "tldomicile" => Phone(0, Fixed("home")),
         "homephone2" | "tldomicile2" => Phone(1, Fixed("home")),
@@ -59,8 +60,8 @@ pub(super) fn typed(name: &str) -> Option<Binding> {
             Phone(5, Fixed("cell"))
         }
         "mobilephone2" | "tlmobile2" | "telmobile2" => Phone(6, Fixed("cell")),
-        "homefax" | "faxnumber" | "telecopie" => Phone(7, Fixed("fax")),
-        "businessfax" | "workfax" => Phone(8, Fixed("fax")),
+        "businessfax" | "workfax" | "faxnumber" | "telecopie" => Phone(7, Fixed("fax")),
+        "homefax" => Phone(8, Fixed("fax")),
         "otherfax" => Phone(9, Fixed("fax")),
         "pager" | "pagernumber" | "teleavertisseur" | "recepteurderadiomessagerie" | "radiomessagerie" => Phone(10, Fixed("pager")),
         // Those a card has no kind for are other numbers, as when Exchange gives them.
@@ -85,7 +86,8 @@ pub(super) fn typed(name: &str) -> Option<Binding> {
 /// The three places an address or a number is of: its slot among the addresses, and its kind.
 const WORK: (usize, &str) = (0, "work");
 const HOME: (usize, &str) = (1, "home");
-const OTHER: (usize, &str) = (2, "other");
+/// (The other address has no kind, as on the contact form and from Exchange.)
+const OTHER: (usize, &str) = (2, "");
 
 fn address((slot, kind): (usize, &'static str), part: Part) -> Option<Binding> {
     Some(Binding::Address(slot, Kind::Fixed(kind), part))

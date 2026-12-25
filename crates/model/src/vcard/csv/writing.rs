@@ -7,6 +7,7 @@ use std::borrow::Cow;
 use super::super::Card;
 use super::MAX_CARDS;
 use super::columns::Part;
+use super::places::Places;
 use super::text;
 
 #[derive(Clone, Copy)]
@@ -27,7 +28,8 @@ enum Field {
     Nickname,
     Spouse,
     Address(&'static str, Part),
-    Phone(&'static str, usize),
+    /// A number, under the column that has its header ([`PHONES`]).
+    Phone,
     Email(usize),
     Web(usize),
     Birthday,
@@ -63,25 +65,33 @@ const FIELDS: &[(Field, &str)] = &[
     (Field::Address("home", Part::Region), "Home State"),
     (Field::Address("home", Part::Postcode), "Home Postal Code"),
     (Field::Address("home", Part::Country), "Home Country/Region"),
-    (Field::Address("other", Part::Street(0)), "Other Street"),
-    (Field::Address("other", Part::City), "Other City"),
-    (Field::Address("other", Part::Region), "Other State"),
-    (Field::Address("other", Part::Postcode), "Other Postal Code"),
-    (Field::Address("other", Part::Country), "Other Country/Region"),
-    (Field::Phone("home", 0), "Home Phone"),
-    (Field::Phone("home", 1), "Home Phone 2"),
-    (Field::Phone("work", 0), "Business Phone"),
-    (Field::Phone("work", 1), "Business Phone 2"),
-    (Field::Phone("cell", 0), "Mobile Phone"),
-    (Field::Phone("cell", 1), "Mobile Phone 2"),
-    (Field::Phone("fax", 0), "Home Fax"),
-    (Field::Phone("fax", 1), "Business Fax"),
-    (Field::Phone("pager", 0), "Pager"),
-    (Field::Phone("", 0), "Other Phone"),
-    (Field::Phone("", 1), "Other Phone 2"),
+    (Field::Address("", Part::Street(0)), "Other Street"),
+    (Field::Address("", Part::City), "Other City"),
+    (Field::Address("", Part::Region), "Other State"),
+    (Field::Address("", Part::Postcode), "Other Postal Code"),
+    (Field::Address("", Part::Country), "Other Country/Region"),
+    (Field::Phone, "Home Phone"),
+    (Field::Phone, "Home Phone 2"),
+    (Field::Phone, "Business Phone"),
+    (Field::Phone, "Business Phone 2"),
+    (Field::Phone, "Company Main Phone"),
+    (Field::Phone, "Mobile Phone"),
+    (Field::Phone, "Mobile Phone 2"),
+    (Field::Phone, "Business Fax"),
+    (Field::Phone, "Home Fax"),
+    (Field::Phone, "Other Fax"),
+    (Field::Phone, "Pager"),
+    (Field::Phone, "Other Phone"),
+    (Field::Phone, "Other Phone 2"),
+    (Field::Phone, "Primary Phone"),
+    (Field::Phone, "Callback"),
+    (Field::Phone, "Car Phone"),
+    (Field::Phone, "Radio Phone"),
     (Field::Email(0), "E-mail Address"),
     (Field::Email(1), "E-mail 2 Address"),
     (Field::Email(2), "E-mail 3 Address"),
+    (Field::Email(3), "E-mail 4 Address"),
+    (Field::Email(4), "E-mail 5 Address"),
     (Field::Web(0), "Web Page"),
     (Field::Web(1), "Web Page 2"),
     (Field::Birthday, "Birthday"),
@@ -120,7 +130,7 @@ fn address_part(address: &super::super::PostalAddress, part: Part) -> &str {
     }
 }
 
-fn value<'a>(card: &'a Card, field: Field) -> Cow<'a, str> {
+fn value<'a>(card: &'a Card, places: &Places<'a>, field: Field, header: &str) -> Cow<'a, str> {
     match field {
         Field::Given => Cow::Borrowed(&card.given),
         Field::Family => Cow::Borrowed(&card.family),
@@ -137,14 +147,10 @@ fn value<'a>(card: &'a Card, field: Field) -> Cow<'a, str> {
         Field::Additional => Cow::Owned(card.name_extras().first().cloned().unwrap_or_default()),
         Field::Prefix => Cow::Owned(card.name_extras().get(1).cloned().unwrap_or_default()),
         Field::Suffix => Cow::Owned(card.name_extras().get(2).cloned().unwrap_or_default()),
-        Field::Address(kind, part) => {
-            Cow::Borrowed(card.addresses.iter().find(|address| address.kind == kind).map(|address| address_part(address, part)).unwrap_or_default())
-        }
-        Field::Phone(kind, nth) => {
-            Cow::Borrowed(card.phones.iter().filter(|phone| phone.kind == kind).nth(nth).map(|phone| phone.value.as_str()).unwrap_or_default())
-        }
-        Field::Email(index) => Cow::Borrowed(card.emails.get(index).map(|email| email.value.as_str()).unwrap_or_default()),
-        Field::Web(index) => Cow::Borrowed(card.web_pages.get(index).map(|page| page.value.as_str()).unwrap_or_default()),
+        Field::Address(kind, part) => Cow::Borrowed(places.address(kind).map(|address| address_part(address, part)).unwrap_or_default()),
+        Field::Phone => Cow::Borrowed(places.phone(header)),
+        Field::Email(index) => Cow::Borrowed(places.emails.get(index).copied().unwrap_or_default()),
+        Field::Web(index) => Cow::Borrowed(places.web_pages.get(index).copied().unwrap_or_default()),
         Field::Birthday => Cow::Borrowed(&card.birthday),
         Field::Anniversary => Cow::Borrowed(&card.anniversary),
         // Said only of those that are: an address book shared with others doesn't show them.
@@ -209,8 +215,9 @@ fn write_impl(cards: &[Card], out: &mut String, max: Option<usize>) -> bool {
 }
 
 fn write_line(card: &Card, out: &mut String, max: Option<usize>) -> bool {
-    for (index, (field, _)) in FIELDS.iter().enumerate() {
-        if !push_field(out, &value(card, *field), field.is_name(), index == 0, max) {
+    let places = Places::of(card);
+    for (index, (field, header)) in FIELDS.iter().enumerate() {
+        if !push_field(out, &value(card, &places, *field, header), field.is_name(), index == 0, max) {
             return false;
         }
     }
@@ -225,8 +232,9 @@ pub fn line(card: &Card) -> String {
     out
 }
 
-/// Write cards in the common Outlook shape. A CSV has no place for a vCard UID, photo or unknown
-/// properties; those are deliberately not invented here. At most [`MAX_CARDS`] are written.
+/// Write cards in the common Outlook shape, with a few columns of our own after Outlook's (a name
+/// as it's shown, a fourth address). What has no column is left out: [`whole`](super::whole) says
+/// of which cards. At most [`MAX_CARDS`] are written.
 pub fn write(cards: &[Card]) -> String {
     let mut out = String::from("\u{feff}");
     write_impl(cards, &mut out, None);

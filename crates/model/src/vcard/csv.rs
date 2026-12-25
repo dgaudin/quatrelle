@@ -5,10 +5,12 @@
 mod columns;
 mod decode;
 mod grid;
+mod places;
 mod row;
 mod text;
 mod writing;
 
+pub use places::whole;
 pub use writing::{line, write, write_bounded};
 
 use std::collections::BTreeSet;

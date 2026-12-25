@@ -96,13 +96,12 @@ fn fold(word: &str) -> String {
 /// The kind a label says, `None` when it's a name someone made up.
 fn kind_of(label: &str) -> Option<&'static str> {
     Some(match fold(label).as_str() {
-        "" => "",
+        "" | "other" | "autre" | "main" | "principal" => "",
         "work" | "business" | "voice" | "professionnel" | "professionnelle" | "travail" => "work",
         "home" | "personal" | "domicile" | "personnel" | "personnelle" => "home",
         "cell" | "mobile" | "portable" => "cell",
         "fax" | "telecopie" | "workfax" | "homefax" | "mainfax" | "otherfax" => "fax",
         "pager" | "teleavertisseur" => "pager",
-        "other" | "autre" | "main" | "principal" => "other",
         _ => return None,
     })
 }
@@ -118,7 +117,7 @@ impl Builder {
                 let label = labels.split(BETWEEN).nth(nth).or_else(|| labels.split(BETWEEN).next()).unwrap_or_default();
                 match kind_of(label) {
                     Some(kind) => (kind.to_string(), None),
-                    None => ("other".into(), Some(label.trim().chars().take(MAX_LABEL).collect())),
+                    None => (String::new(), Some(label.trim().chars().take(MAX_LABEL).collect())),
                 }
             }
         }

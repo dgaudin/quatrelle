@@ -22,7 +22,7 @@ fn optional_string<'a>(v: &'a Value, key: &str) -> Result<Option<&'a str>, CmdEr
 pub(super) fn command() -> CommandSpec {
     CommandSpec::new("contacts.exportCsv", "Export contacts (CSV)", "File › Open & Export", export)
         .params(
-            r#"{"path": string (required), "query"?: string (the people search), "account"?: string, "book"?: string (account and book together, exact ids; neither: every book)} → {"saved", "bytes", "contacts"}"#,
+            r#"{"path": string (required), "query"?: string (the people search), "account"?: string, "book"?: string (account and book together, exact ids; neither: every book)} → {"saved", "bytes", "contacts", "incomplete" (contacts with something a CSV has no column for: a picture, a sixth address; their .vcf has it), "groups" (contact groups, left out)}"#,
         )
         .when(disk_available)
         .asks()
@@ -38,11 +38,11 @@ fn export(s: &mut Session, v: &Value) -> CmdResult {
     if !parent.is_dir() {
         return Err(CmdError::Params(format!("{path}: the parent folder isn't a directory")));
     }
-    let (bytes, contacts) = s.contacts_csv(query, account, book)?;
+    let csv = s.contacts_csv(query, account, book)?;
     // The parent must already exist: an export never creates a directory hierarchy of its own.
     // The store's writer fills an owner-only scratch file beside the destination, flushes it,
     // then renames it over the destination. A link is replaced, never followed, and a failure
     // leaves the old file whole. The new file keeps the scratch file's private permissions.
-    crate::store::write_atomic(destination, &bytes).map_err(|e| CmdError::Failed(e.to_string()))?;
-    Ok(json!({"saved": path, "bytes": bytes.len(), "contacts": contacts}))
+    crate::store::write_atomic(destination, &csv.bytes).map_err(|e| CmdError::Failed(e.to_string()))?;
+    Ok(json!({"saved": path, "bytes": csv.bytes.len(), "contacts": csv.contacts, "incomplete": csv.incomplete, "groups": csv.groups}))
 }

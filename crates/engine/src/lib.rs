@@ -57,9 +57,9 @@ pub use session::{
     pim::{
         ACCOUNT_COLOR, ActionGroup, AgendaItem, AgentTalk, AgentTalkDoes, AgentTalkField, AgentTalkSaid, Announced, BookRefusal, BookServer,
         CALENDAR_COPY_MAX, CALENDAR_MAIL_DAYS, CALENDAR_MAIL_EVENTS, CATEGORY_HEADINGS_MAX, CONFLICTS, CalMode, CalendarRefusal, CalendarWay,
-        ChatAction, ChatActionId, ChatMembers, ChatReminder, ChatService, ConflictWords, CopyRefusal, DAILY_TASKS_MAX, DueReminder, EVENT_HITS_MAX,
-        EventHit, EventWhen, FlagChange, FlaggedMail, GROUPS_BOOK, GroupChange, GroupNews, GroupPeople, GroupRefusal, GroupRow, Groups,
-        IDLE_AWAY_SECS, KeptGroup, LinkWork, MAX_CONTACT_FLAGS, MAX_FILE_CARDS, MAX_FILE_EVENTS, MAX_GROUP_NAME, MAX_GROUP_NOTE, Module,
+        ChatAction, ChatActionId, ChatMembers, ChatReminder, ChatService, ConflictWords, ContactsCsv, CopyRefusal, DAILY_TASKS_MAX, DueReminder,
+        EVENT_HITS_MAX, EventHit, EventWhen, FlagChange, FlaggedMail, GROUPS_BOOK, GroupChange, GroupNews, GroupPeople, GroupRefusal, GroupRow,
+        Groups, IDLE_AWAY_SECS, KeptGroup, LinkWork, MAX_CONTACT_FLAGS, MAX_FILE_CARDS, MAX_FILE_EVENTS, MAX_GROUP_NAME, MAX_GROUP_NOTE, Module,
         NextcloudAccount, NextcloudState, NoteRef, OpenThread, PALETTE_COLOR, PALETTE_COLORS, PICTURE_BYTES_MAX, PICTURES_MAX, PRESENCE_MAX, Person,
         PersonRef, PollMaking, Polls, PrivateReply, RemovalRefusal, RingChange, SYNC_ISSUES, Settling, ShownReaction, TALK_ASKS_MAX,
         TALK_INVITATIONS_MAX, TALK_KNOWN_MAX, TALK_NEEDS_NETWORK, TALK_NO_CHAT, TALK_ONLY_ONE, TALK_SEARCH_AGAIN, TALK_TOO_LONG, TASK_FOLDS_MAX,
