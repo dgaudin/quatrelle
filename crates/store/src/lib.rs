@@ -315,6 +315,8 @@ pub struct Store {
     noting: Arc<Mutex<folders::Notings>>,
     /// Which folders' lists were written since it opened ([`Store::list_stamp`]).
     stamps: Arc<Mutex<folders::Stamps>>,
+    /// The message numbers set aside ([`Store::set_numbers_aside`]).
+    aside: Arc<Mutex<folders::Aside>>,
     /// The message sources written since the window last took them ([`Store::take_arrivals`]).
     arrivals: Arc<Mutex<bodies::Arrivals>>,
 }
@@ -334,6 +336,7 @@ impl Store {
             reads: Arc::default(),
             noting: Arc::default(),
             stamps: Arc::default(),
+            aside: Arc::default(),
             arrivals: Arc::default(),
         })
     }
@@ -357,6 +360,7 @@ impl Store {
             reads: Arc::default(),
             noting: Arc::default(),
             stamps: Arc::default(),
+            aside: Arc::default(),
             arrivals: Arc::default(),
         })
     }
@@ -374,6 +378,7 @@ impl Store {
             reads: Arc::default(),
             noting: Arc::default(),
             stamps: Arc::default(),
+            aside: Arc::default(),
             arrivals: Arc::default(),
         }
     }
@@ -401,6 +406,7 @@ impl Store {
             reads: Arc::default(),
             noting: Arc::default(),
             stamps: Arc::default(),
+            aside: Arc::default(),
             arrivals: Arc::default(),
         }
     }
@@ -779,7 +785,7 @@ use atomic::private_dir;
 pub use atomic::{check_writable, patient, write_atomic};
 pub use bodies::{ARRIVALS_MAX, Handed};
 use files::{Files, Routed};
-pub use folders::{NOTED_MAX, NoteGuard, Noted, ThreadIds, message_ids, subject_id};
+pub use folders::{Lists, NOTED_MAX, NoteGuard, Noted, NumbersAside, ThreadIds, lists, message_ids, subject_id};
 #[cfg(not(target_arch = "wasm32"))]
 pub use scratch::handed::clear_scratch;
 #[cfg(not(target_arch = "wasm32"))]

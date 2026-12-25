@@ -716,6 +716,8 @@ impl Session {
         // The folder read after the marks made before.
         self.finish_local_marks();
         let failed = |e: quatrelle_store::StoreError| CmdError::Failed(format!("The message couldn't be kept in {folder}: {e}"));
+        let lists = quatrelle_store::lists(account);
+        let turn = lists.hold();
         let mut st = store.load_folder(account, folder).map_err(failed)?;
         if st.validity == 0 {
             st.validity = 1;
@@ -731,6 +733,7 @@ impl Session {
         st.messages.push(s);
         sort_newest_first(&mut st.messages);
         store.save_folder(account, folder, &st).map_err(failed)?;
+        drop(turn);
         self.reload_folder(account, folder);
         self.recount_local(account, Some(&[folder.to_string()]));
         self.refresh_list();

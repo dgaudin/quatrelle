@@ -20,6 +20,9 @@ mod noted;
 pub(crate) use noted::Notings;
 
 pub use noted::{NOTED_MAX, NoteGuard, Noted};
+mod turns;
+pub(crate) use turns::Aside;
+pub use turns::{Lists, NumbersAside, lists};
 
 impl Store {
     pub fn load_folder(&self, account: &str, folder: &str) -> Result<FolderState> {
@@ -27,7 +30,8 @@ impl Store {
         let file: StateFile = self.read_json(&dir.join("state.json"))?;
         let mut st = FolderState {
             validity: file.validity,
-            uid_next: file.uid_next,
+            // Past the numbers an import is giving ([`Store::set_numbers_aside`]).
+            uid_next: file.uid_next.max(self.past_aside(account, folder)),
             highest_modseq: file.highest_modseq,
             messages: file.messages,
             window: file.window,

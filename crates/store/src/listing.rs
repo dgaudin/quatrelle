@@ -20,6 +20,8 @@ pub struct ListWriter {
     page: Vec<Summary>,
     total: usize,
     unread: u32,
+    /// The last number handed over.
+    last: u32,
     /// Going on with a list kept before: the marks beside its pages still hold.
     resumed: bool,
 }
@@ -34,6 +36,7 @@ impl ListWriter {
             page: Vec::new(),
             total: 0,
             unread: 0,
+            last: 0,
             resumed: false,
         }
     }
@@ -42,6 +45,7 @@ impl ListWriter {
     pub fn push(&mut self, store: &Store, messages: Vec<Summary>) -> Result<()> {
         for m in messages {
             self.count(&m.flags);
+            self.last = self.last.max(m.key.uid);
             self.page.push(m);
             if self.page.len() == PAGE_MESSAGES {
                 let hash = self.put_page(store)?;
@@ -60,6 +64,16 @@ impl ListWriter {
         }
     }
 
+    /// The number after every one it has.
+    pub fn next_number(&self) -> u32 {
+        self.last.saturating_add(1)
+    }
+
+    /// Its messages: the unread, and all.
+    pub fn counts(&self) -> (u32, u32) {
+        (self.unread, u32::try_from(self.total).unwrap_or(u32::MAX))
+    }
+
     /// Write the messages not yet in a page as the next one: its hash.
     fn put_page(&self, store: &Store) -> Result<u64> {
         let path = store.folder_dir(&self.account, &self.folder).join(format!("state-{}.json", self.pages.len()));
@@ -73,7 +87,7 @@ impl ListWriter {
     /// in it, and go on: its (unread, total). An import does so as it goes, so a quit or a crash
     /// leaves a list that can be read.
     pub fn save(&self, store: &Store, head: &FolderState) -> Result<(u32, u32)> {
-        let counts = (self.unread, u32::try_from(self.total).unwrap_or(u32::MAX));
+        let counts = self.counts();
         if self.pages.is_empty() {
             // Small: kept whole, as save_folder keeps it.
             let mut st = FolderState { messages: self.page.clone(), ..head.clone() };
@@ -130,50 +144,64 @@ impl Store {
         ListWriter::new(account, folder)
     }
 
-    /// Go on with the list a folder has (an import stopped part-way): the messages it keeps
-    /// numbered under `uid_next` stay, those from there on are written again by what is handed
-    /// over next. A full page that stays isn't written again, nor held: only read.
-    pub fn list_writer_from(&self, account: &str, folder: &str, uid_next: u32) -> Result<ListWriter> {
+    /// Go on with the list a folder has (none: from nothing). All of it stays, whoever filed it, and what is
+    /// handed over next goes after it, numbered from [`ListWriter::next_number`] on. A full page isn't written
+    /// again, nor held: only read. A list whose pages aren't as this writer leaves them (one missing or
+    /// damaged, numbers out of order) is saved again first, with all that can be read of it.
+    pub fn list_writer_from(&self, account: &str, folder: &str) -> Result<ListWriter> {
+        if let Some(w) = self.go_on(account, folder)? {
+            return Ok(w);
+        }
+        let whole = self.load_folder(account, folder)?;
+        self.save_folder(account, folder, &whole)?;
+        let path = || self.folder_dir(account, folder).join("state.json").display().to_string();
+        self.go_on(account, folder)?.ok_or_else(|| StoreError::Damaged { path: path() })
+    }
+
+    /// The list a folder has, taken up as its pages are; `None` when they aren't as they should be.
+    fn go_on(&self, account: &str, folder: &str) -> Result<Option<ListWriter>> {
         let dir = self.folder_dir(account, folder);
         let head: StateFile = self.read_json(&dir.join("state.json"))?;
         let mut w = ListWriter::new(account, folder);
         w.resumed = true;
         if head.pages.is_empty() {
-            let mut kept: Vec<Summary> = head.messages.into_iter().filter(|m| m.key.uid < uid_next).collect();
+            let mut kept = head.messages;
             kept.sort_by_key(|m| m.key.uid);
             w.push(self, kept)?;
-            return Ok(w);
+            return Ok(Some(w));
         }
         // The flags marked since the pages were written, which stay beside them.
         let marks: HashMap<u32, Flags> = self.read_json::<Vec<(u32, Flags)>>(&dir.join(folders::MARKS))?.into_iter().collect();
-        for i in 0..head.pages.len() {
+        let last = head.pages.len().saturating_sub(1);
+        for i in 0..=last {
             let path = dir.join(format!("state-{i}.json"));
             let bytes = match self.files.read(&path) {
                 Ok(b) => b,
-                Err(e) if e.kind() == io::ErrorKind::NotFound => break,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
                 Err(e) => return Err(io_err(&path)(e)),
             };
-            // A damaged page ends the list there, like a missing one.
-            let Ok(page) = serde_json::from_slice::<Vec<Summary>>(&bytes) else { break };
-            if page.len() == PAGE_MESSAGES && page.iter().all(|m| m.key.uid < uid_next) {
+            let Ok(mut page) = serde_json::from_slice::<Vec<Summary>>(&bytes) else { return Ok(None) };
+            let rising = page.first().is_none_or(|m| m.key.uid > w.last) && page.is_sorted_by(|a, b| a.key.uid < b.key.uid);
+            if !rising || (page.len() != PAGE_MESSAGES && i != last) || page.len() > PAGE_MESSAGES {
+                return Ok(None);
+            }
+            if page.len() == PAGE_MESSAGES {
                 for m in &page {
                     w.count(marks.get(&m.key.uid).unwrap_or(&m.flags));
                 }
+                w.last = page.last().map_or(w.last, |m| m.key.uid);
                 w.pages.push(page_hash(&bytes));
                 w.firsts.push(page.first().map_or(0, |m| m.key.uid));
                 continue;
             }
-            // The page the list goes on in: the pages after it hold higher numbers only.
-            let mut kept: Vec<Summary> = page.into_iter().filter(|m| m.key.uid < uid_next).collect();
-            for m in &mut kept {
+            // The page the list goes on in.
+            for m in &mut page {
                 if let Some(f) = marks.get(&m.key.uid) {
                     m.flags.clone_from(f);
                 }
             }
-            kept.sort_by_key(|m| m.key.uid);
-            w.push(self, kept)?;
-            break;
+            w.push(self, page)?;
         }
-        Ok(w)
+        Ok(Some(w))
     }
 }

@@ -17,6 +17,8 @@ use quatrelle_store::{FolderState, PAGE_MESSAGES, Store};
 use super::super::{Imported, Progress, Run, import, import_run};
 use super::open::data_file;
 
+mod alongside;
+
 /// The messages of the mailbox below.
 const MAIL: usize = 24;
 
@@ -190,7 +192,7 @@ proptest! {
 }
 
 /// A journal a page behind what was written (a crash between a page of mail and the journal),
-/// in a folder kept in pages: going on writes the unnoted messages over themselves, and the
+/// in a folder kept in pages: going on knows the unnoted messages as they come in again, and the
 /// folder ends as the one of an import in one go.
 #[test]
 fn a_journal_a_page_behind_brings_nothing_in_twice() {

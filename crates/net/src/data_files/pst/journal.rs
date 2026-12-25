@@ -4,14 +4,13 @@
 //! account document) notes the data file and, folder by folder, the items dealt with. It is
 //! written after each page of mail (and each folder, when enough came in since), after the lists
 //! and the contacts and calendar, so a quit or a crash leaves at most items written but not
-//! noted; going on, those are written again over themselves (their folder's next number is the
-//! journal's), so nothing comes in twice.
+//! noted; going on, each of those is known as it comes in again (`out/lists.rs`), so nothing comes
+//! in twice, and what came in those folders some other way stays.
 
 use std::time::{Duration, Instant};
 
 use quatrelle_model::{IMPORT_DOC, IMPORT_FILE_CHANGED, IMPORT_NO_JOURNAL, ImportJournal, ImportedFolder, MAX_IMPORT_FOLDERS, MAX_IMPORT_IDS};
 
-use super::out::Open;
 use super::*;
 
 /// A folder's end writes the journal when this many items were dealt with since it was written…
@@ -95,6 +94,11 @@ fn pim_number(uid: &str, account: &str) -> Option<usize> {
 impl Log {
     fn on(&self) -> bool {
         self.journal.is_some()
+    }
+
+    /// The folders set aside while the file's are made.
+    pub(super) fn aside(&self) -> &[Folder] {
+        &self.aside
     }
 
     /// The folder the data file's folder `node` became in an earlier run, and its next number.
@@ -258,7 +262,7 @@ impl<'a> Out<'a> {
                     // Its list was written, the folder list not yet: the folder is made again.
                     let role = self.role_for(parent, &self.clean(name));
                     self.push_folder(&path, role);
-                    self.reopen(&path, node, next);
+                    self.open_list(&path, Some(node), next);
                 }
                 path
             }
@@ -276,16 +280,6 @@ impl<'a> Out<'a> {
         self.folder_now.clone_from(&path);
         self.tell(true);
         path
-    }
-
-    /// Open again the list of a folder an earlier run began, to go on from number `next`.
-    pub(super) fn reopen(&mut self, path: &str, node: u32, next: u32) {
-        match self.store.list_writer_from(self.account, path, next) {
-            Ok(list) => {
-                self.states.insert(path.to_string(), Open { node: Some(node), uid_next: next, waiting: Vec::new(), list });
-            }
-            Err(e) => log::warn!("import: a folder's list could not be gone on with: {e}"),
-        }
     }
 
     /// Say how far the import has come (`folder`: a folder was begun, told only to who follows
@@ -308,20 +302,10 @@ impl<'a> Out<'a> {
         let mut kept = true;
         let paths: Vec<String> = self.states.keys().cloned().collect();
         for path in paths {
-            self.list_out(&path);
-            let Some(st) = self.states.get(&path) else { continue };
-            let head = FolderState { validity: 1, uid_next: st.uid_next, ..Default::default() };
-            match st.list.save(self.store, &head) {
-                Ok((unread, total)) => {
-                    self.log.set_next(st.node, st.uid_next);
-                    if let Some(f) = self.folders.iter_mut().find(|f| f.path == path) {
-                        (f.unread, f.total) = (unread, total);
-                    }
-                }
-                Err(e) => {
-                    log::warn!("import: {e}");
-                    kept = false;
-                }
+            if !self.list_out(&path) {
+                kept = false;
+            } else if let Some(st) = self.states.get(&path) {
+                self.log.set_next(st.node, st.uid_next);
             }
         }
         if self.pim_changed {
@@ -337,9 +321,7 @@ impl<'a> Out<'a> {
         if kept {
             self.write_journal(false);
         }
-        let mut all = self.folders.clone();
-        all.extend(self.log.aside.iter().filter(|f| !self.folders.iter().any(|o| o.path == f.path)).cloned());
-        if let Err(e) = self.store.save_folders(self.account, &all) {
+        if let Err(e) = self.store.save_folders(self.account, &self.all_folders()) {
             log::warn!("import: {e}");
         }
     }
@@ -379,11 +361,8 @@ impl<'a> Out<'a> {
     pub(super) fn folders_back(&mut self) {
         let aside = std::mem::take(&mut self.log.events_aside);
         self.pim.events.extend(aside);
-        for f in std::mem::take(&mut self.log.aside) {
-            if !self.folders.iter().any(|o| o.path == f.path) {
-                self.folders.push(f);
-            }
-        }
+        self.folders = self.all_folders();
+        self.log.aside.clear();
     }
 
     /// A folder's list is finished: its next number, for the journal.

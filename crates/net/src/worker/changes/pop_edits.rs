@@ -313,6 +313,24 @@ mod tests {
         assert_eq!(listed(&store, "Deleted Items"), ["Old"]);
     }
 
+    /// A message taken out of the Inbox while mail comes down, the change's note refused by the disk: the download
+    /// had it still in its own copy of the list, and put its row back, with no source behind it.
+    #[test]
+    fn what_left_the_inbox_as_mail_comes_down_isnt_put_back() {
+        let store = Store::failing();
+        crate::pop::folders(&store, "p1").unwrap();
+        let old = crate::pop::file_locally(&store, "p1", "INBOX", &mail("Old"), Default::default(), 1).unwrap();
+        download(&store, 3, |asked| {
+            if asked == 2 {
+                store.fail(None, Some("0000001.json|0000000.json"));
+                let made = make_here(&store, "p1", store.removals("p1"), Op::Expunge { keys: vec![old.clone()], tidy: false });
+                assert!(!made.errors.is_empty(), "its note refused");
+                store.fail(None, None);
+            }
+        });
+        assert_eq!(listed(&store, "INBOX"), ["New 1", "New 2", "New 3"]);
+    }
+
     /// The Inbox emptied while mail comes down: what was in it goes, not what comes after, now and when its list
     /// is made again from the changes queued.
     #[test]

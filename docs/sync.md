@@ -1217,10 +1217,14 @@ the journal has that can't be made again. It is hostile input like any cache fil
 `Job::ResumeImport { account, path, allow_changed }` goes on from the journal, never by itself.
 The file must have the journal's size and date, else it ends with `IMPORT_FILE_CHANGED` and
 nothing imported, unless `allow_changed` (then what the journal doesn't have comes in). Items in
-the journal are skipped without being read. A folder of the journal goes on from its next number
-(`Store::list_writer_from`: its list is opened again at its first new message, full pages read
-but not written again, the marks made since kept), so an item written but not noted is written
-again over itself. Folders the account has that the journal doesn't (made by a later run, or by
+the journal are skipped without being read. A folder's list is opened again at its first new message
+(`Store::list_writer_from`: all of it stays, full pages read but not written again, the marks made
+since kept). What it has past the journal's next number was written and not noted, or came there some
+other way (a POP account's own mail, downloaded since the import stopped; a message filed by hand):
+an item that comes in again and is there already (the same Message-ID, date, size and subject) counts
+as that one, and nothing is written over (`pst/out/lists.rs`). The import may go on beside the
+account: each list is written at the account's turn (below), from what the disk has then, and the
+numbers the import gives are set aside, for nobody else to give (`Store::set_numbers_aside`). Folders the account has that the journal doesn't (made by a later run, or by
 the user) are set aside while the file's are made, and come back at the end; contacts, notes and
 tasks numbered at or past the journal's next number are dropped before they come in again, and a
 calendar item that keeps its id from the file gives way to itself coming in again.
@@ -1239,7 +1243,14 @@ account stops, or as Quatrelle closes, is made by the edit writer instead, and s
 while working offline, or while the account's password is awaited (`worker/changes/pop_edits.rs`); a
 worker that starts waits for those handed over before it. `quatrelle-cli run` makes them with the same
 code (`pop_change_here`), as it ends with nothing left running to make them; one that can't be made is
-said, and the message stays where it was. `account.add` with `pst` holds the account's first
+said, and the message stays where it was.
+
+An account's lists, when its mail is on this computer alone, are changed by one thread at a time, from the
+reading of a list to its saving (`quatrelle_store::lists`): the worker filing what it downloads, the edit
+writer, a transfer, an import, the window. The mark that a message mentions its reader is made at that turn
+on the list the disk has (`Store::mark_mentioned`), never by saving the window's copy of it.
+
+`account.add` with `pst` holds the account's first
 connection until that data file has come into it (Outlook's "use an existing data file").
 
 ## In the browser (`apps/quatrelle-web`)

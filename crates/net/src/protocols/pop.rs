@@ -11,9 +11,9 @@
 //!
 //! Answers are hostile input: line lengths, message sizes and counts are capped.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use quatrelle_mime as mime;
 use quatrelle_model::{AccountConfig, Flags, Folder, FolderRole, MessageKey, Security, ServerConfig, sort_newest_first};
@@ -69,28 +69,7 @@ impl Keep {
 
 type State = BTreeMap<String, Kept>;
 
-/// The folders' lists of an account whose mail is on this computer alone, changed by one thread at a time: the
-/// edit writer files a message, or takes one out, while the account's thread downloads others, and a list read
-/// before and saved after is that message lost, its number given to another. Held from the reading of a list to
-/// its saving (and the change queued with it), by whoever takes a number in it; never while a server is waited
-/// for. It's taken before any other lock (the record's, the store's), and by no one who holds it already.
-pub(crate) struct Lists(Arc<Mutex<u64>>);
-
-impl Lists {
-    /// Whose turn it is, counted: a list read at one and not at the last may have changed since.
-    pub(crate) fn hold(&self) -> MutexGuard<'_, u64> {
-        let mut turn = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        *turn = turn.wrapping_add(1);
-        turn
-    }
-}
-
-/// `account`'s [`Lists`].
-pub(crate) fn lists(account: &str) -> Lists {
-    static ALL: Mutex<BTreeMap<String, Arc<Mutex<u64>>>> = Mutex::new(BTreeMap::new());
-    let mut all = ALL.lock().unwrap_or_else(PoisonError::into_inner);
-    Lists(Arc::clone(all.entry(account.to_string()).or_default()))
-}
+pub(crate) use quatrelle_store::lists;
 
 /// Held while the record is read, changed and written again: the edit writer notes changes in it while the
 /// account's thread downloads.
@@ -377,7 +356,7 @@ pub fn fetch_new<S: Read + Write>(c: &mut Client<S>, store: &Store, account: &st
         let raw = c.retr(*n)?;
         let turn = lists.hold();
         if *turn != seen.wrapping_add(1) {
-            fs = with_ours(store.load_folder(account, inbox)?, fs);
+            fs = read_again(store.load_folder(account, inbox)?, &fs);
         }
         seen = *turn;
         let mut next = fs.free_uid(account, inbox)?;
@@ -406,11 +385,9 @@ pub fn fetch_new<S: Read + Write>(c: &mut Client<S>, store: &Store, account: &st
     Ok(SyncReport { new: report.new, ..local_counts(store, account, inbox)? })
 }
 
-/// The list as others left it since a download last saw it (`ours`), with what that one had and this one hasn't.
-/// A message that left the folder meanwhile is taken out again as the list is saved: its change is queued.
-fn with_ours(mut now: FolderState, ours: FolderState) -> FolderState {
-    let here: HashSet<u32> = now.messages.iter().map(|m| m.key.uid).collect();
-    now.messages.extend(ours.messages.into_iter().filter(|m| !here.contains(&m.key.uid)));
+/// The list as others left it since a download last saw it, numbered on from the furthest of the two. All that
+/// download had filed was saved in it: what it hasn't any more left the folder since.
+fn read_again(mut now: FolderState, ours: &FolderState) -> FolderState {
     now.validity = now.validity.max(ours.validity);
     now.uid_next = now.uid_next.max(ours.uid_next);
     now

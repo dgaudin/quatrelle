@@ -607,6 +607,7 @@ fn visit_one(store: &dyn PstStore, node: u32, parent: Option<&str>, read: &ReadI
             #[cfg(test)]
             tests::fault(&name);
             let item = store.properties().make_entry_id(NodeId::from(id)).and_then(|e| read(&e));
+            out.item_now = (node, id);
             match item {
                 // Thrown away: only counted.
                 Ok(i) if at.trash && out::is_pim(&i.class) => out.skipped += 1,

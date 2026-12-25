@@ -5,7 +5,6 @@
 //! Mentioned filter keeps it. Worked out once per message, bounded, and kept with the folder
 //! on disk.
 
-use std::collections::HashSet;
 use std::sync::Arc;
 
 use super::*;
@@ -87,12 +86,13 @@ impl Session {
         }
         Arc::make_mut(slot).mentioned = true;
         let now = slot.clone();
-        let mut changed = HashSet::new();
-        changed.insert(key.uid);
-        if let Some(store) = &store
-            && let Err(e) = store.save_folder_changed(&key.account, &key.folder, st, &changed)
-        {
-            log::warn!("a mention mark couldn't be kept on disk: {e}");
+        // On the list as the disk has it, at the account's turn: what was filed in it since this one was read stays.
+        if let Some(store) = &store {
+            let lists = quatrelle_store::lists(&key.account);
+            let _turn = lists.hold();
+            if let Err(e) = store.mark_mentioned(key) {
+                log::warn!("a mention mark couldn't be kept on disk: {e}");
+            }
         }
         match self.index_of(key) {
             Some(i) => {

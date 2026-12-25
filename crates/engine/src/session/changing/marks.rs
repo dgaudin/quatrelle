@@ -62,7 +62,12 @@ impl Shared {
                     }
                 }
             };
-            if let Err(e) = store.apply_marks(&next.account, &next.op, &next.counts) {
+            let lists = quatrelle_store::lists(&next.account);
+            let written_now = {
+                let _turn = lists.hold();
+                store.apply_marks(&next.account, &next.op, &next.counts)
+            };
+            if let Err(e) = written_now {
                 log::warn!("{}: a mark couldn't be kept: {e}", next.account);
                 lock(&self.queue).errors.push(e.to_string());
             }

@@ -211,3 +211,33 @@ fn a_mention_a_sync_writes_over_is_marked_again() {
     assert!(s.summary(&key).is_some_and(|m| m.mentioned), "and in memory");
     done(s);
 }
+
+/// The mark is made on the list as the disk has it: a message filed in the folder since (a POP account's, by its
+/// own thread), that the window wasn't told of yet, stays in it. The window's copy of the list, saved, took it out.
+/// In a big folder, kept in pages, the mark is there once it's read again: only flags were kept beside the pages.
+#[test]
+fn a_mention_marked_leaves_the_rest_of_the_list_as_it_is_on_the_disk() {
+    for before in [0u32, quatrelle_store::PAGE_MESSAGES as u32 + 10] {
+        let (mut s, store, account) = kept_ahead("mention-disk");
+        let add = |uids: std::ops::Range<u32>| {
+            let mut st = store.load_folder(&account, "INBOX").unwrap();
+            let key = |uid| MessageKey { account: account.clone(), folder: "INBOX".into(), validity: 1, uid };
+            st.messages.extend(uids.map(|uid| Summary { key: key(uid), subject: "Filed".into(), ..Default::default() }));
+            store.save_folder(&account, "INBOX", &st).unwrap();
+            st.messages.len()
+        };
+        add(3..4 + before);
+        s.apply(Event::FolderChanged { account: account.clone(), folder: "INBOX".into() });
+        // One more, not told yet; then the source of one comes.
+        let all = add(20_000..20_001);
+        let key = MessageKey { account: account.clone(), folder: "INBOX".into(), validity: 1, uid: 3 };
+        s.apply(Event::Body { key: key.clone(), raw: OUTLOOK.as_bytes().to_vec() });
+        assert!(s.summary(&key).is_some_and(|m| m.mentioned), "{before}: in the list in memory");
+        let now = store.load_folder(&account, "INBOX").unwrap().messages;
+        assert_eq!(now.len(), all, "{before}: what was filed meanwhile stays");
+        let mut marked = marked_on_disk(&store, &account);
+        marked.sort_unstable();
+        assert_eq!(marked, [1, 3], "{before}: marked, on the disk");
+        done(s);
+    }
+}

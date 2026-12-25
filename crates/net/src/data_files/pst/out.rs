@@ -8,22 +8,14 @@ use super::journal::{Log, Tell};
 use super::rebuild::{message, summary_of};
 use super::*;
 
+mod lists;
 mod pim;
+pub(super) use lists::Open;
 
 /// Message sources written to the cache together (one transaction): at most this many…
 const BATCH_MESSAGES: usize = 2000;
 /// …or this many bytes.
 const BATCH_BYTES: usize = 16 << 20;
-
-/// A folder being read.
-pub(super) struct Open {
-    /// The folder's node in the data file (none: a folder the file doesn't have).
-    pub(super) node: Option<u32>,
-    pub(super) uid_next: u32,
-    /// Messages whose sources may not be written yet (they go to the list once they are).
-    pub(super) waiting: Vec<quatrelle_model::Summary>,
-    pub(super) list: quatrelle_store::ListWriter,
-}
 
 /// What has been written so far.
 pub(super) struct Out<'a> {
@@ -33,6 +25,8 @@ pub(super) struct Out<'a> {
     /// The folders being read: their next number, and their list going out a page at a time
     /// (a folder of hundreds of thousands isn't held whole; written ones keep only their counts).
     pub(super) states: HashMap<String, Open>,
+    /// The lists written, as they were then ([`Store::folder_version`]).
+    pub(super) written: HashMap<String, u64>,
     pub(super) imported: usize,
     pub(super) skipped: usize,
     pub(super) charset_unsupported: usize,
@@ -44,8 +38,9 @@ pub(super) struct Out<'a> {
     pub(super) tell: Tell<'a>,
     /// The messages of the folders that are imported, when the file's counts could be read.
     pub(super) total: Option<usize>,
-    /// The folder being read.
+    /// The folder being read, and the item: its folder's node and its own.
     pub(super) folder_now: String,
+    pub(super) item_now: (u32, u32),
     /// Asked before each item whether to stop; and whether it said so.
     pub(super) stop: Option<&'a (dyn Fn() -> bool + 'a)>,
     pub(super) stopped: bool,
@@ -85,6 +80,7 @@ impl<'a> Out<'a> {
             account,
             folders: Vec::new(),
             states: HashMap::new(),
+            written: HashMap::new(),
             imported: 0,
             skipped: 0,
             charset_unsupported: 0,
@@ -94,6 +90,7 @@ impl<'a> Out<'a> {
             tell,
             total: None,
             folder_now: String::new(),
+            item_now: (0, 0),
             stop: None,
             stopped: false,
             log: Log::default(),
@@ -152,7 +149,7 @@ impl<'a> Out<'a> {
             n += 1;
         }
         self.push_folder(&path, role);
-        self.states.insert(path.clone(), Open { node: None, uid_next: 1, waiting: Vec::new(), list: self.store.list_writer(self.account, &path) });
+        self.open_list(&path, None, 0);
         path
     }
 
@@ -173,14 +170,14 @@ impl<'a> Out<'a> {
         if !self.states.contains_key(path)
             && let Some((node, next)) = self.log.resumed.remove(path)
         {
-            self.reopen(path, node, next);
+            self.open_list(path, Some(node), next);
         }
         let Some(st) = self.states.get_mut(path) else {
             self.skipped += 1;
             return;
         };
-        let uid = st.uid_next;
-        let fallback = format!("pst.{}.{}.{uid}@quatrelle.invalid", self.account, self.imported);
+        // The same in every run: a message with no Message-ID of its own that a run cut short brought in is known.
+        let fallback = format!("pst.{}.{}.{}@quatrelle.invalid", self.account, self.item_now.0, self.item_now.1);
         // What the import counts, read before the item goes into its message.
         let (charset_unsupported, body_not_converted) = (it.charset_unsupported, it.body_not_converted);
         let left_out = std::mem::take(&mut it.left_out);
@@ -203,11 +200,26 @@ impl<'a> Out<'a> {
             let c = self.files_left_out.entry(*reason).or_default();
             *c = c.saturating_add(*n);
         }
-        let key = MessageKey { account: self.account.to_string(), folder: path.to_string(), validity: 1, uid };
-        st.uid_next = uid.saturating_add(1);
+        let key = MessageKey { account: self.account.to_string(), folder: path.to_string(), validity: 1, uid: 0 };
         let size = u32::try_from(raw.len()).unwrap_or(u32::MAX);
-        st.waiting.push(summary_of(&raw, glance, key.clone(), size));
-        let page_full = st.waiting.len() >= quatrelle_store::PAGE_MESSAGES;
+        let mut row = summary_of(&raw, glance, key, size);
+        // Here already: an earlier run brought it in, and was cut before its journal said so.
+        if st.has(&row) {
+            self.imported += 1;
+            return;
+        }
+        row.key.uid = match st.number(self.store, self.account, path) {
+            Ok(uid) => uid,
+            Err(e) => {
+                log::warn!("import: {e}");
+                self.skipped += 1;
+                self.log.off = true;
+                return;
+            }
+        };
+        let key = row.key.clone();
+        st.waiting.push(row);
+        let page_full = st.waiting.len().is_multiple_of(quatrelle_store::PAGE_MESSAGES);
         self.imported += 1;
         self.pending_bytes += raw.len();
         self.pending.push((key, raw));
@@ -246,36 +258,6 @@ impl<'a> Out<'a> {
         }
     }
 
-    /// Hand a folder's messages whose sources are written to its list (full pages go out).
-    pub(super) fn list_out(&mut self, path: &str) {
-        let Some(st) = self.states.get_mut(path) else { return };
-        let ready = std::mem::take(&mut st.waiting);
-        if let Err(e) = st.list.push(self.store, ready) {
-            log::warn!("import: {e}");
-        }
-    }
-
-    /// Write a finished folder's list and counts, then let go of it (only the counts are needed
-    /// from here).
-    pub(super) fn save_folder(&mut self, path: &str) {
-        self.flush();
-        self.list_out(path);
-        let Some(st) = self.states.remove(path) else { return };
-        self.closed(st.node, st.uid_next);
-        let head = FolderState { validity: 1, uid_next: st.uid_next, ..Default::default() };
-        let (unread, total) = match st.list.finish(self.store, &head) {
-            Ok(c) => c,
-            Err(e) => {
-                log::warn!("import: {e}");
-                (0, 0)
-            }
-        };
-        if let Some(f) = self.folders.iter_mut().find(|f| f.path == path) {
-            f.unread = unread;
-            f.total = total;
-        }
-    }
-
     /// The rest written out. A last save that fails doesn't take back what came in before it:
     /// it's said, with the counts, and the account is kept.
     pub(super) fn finish(mut self) -> Imported {
@@ -306,6 +288,8 @@ impl<'a> Out<'a> {
         if pim_save.is_none() {
             self.write_journal(!self.stopped);
         }
+        self.folders = self.all_folders();
+        self.recount();
         let mut last_save = self.store.save_folders(self.account, &self.folders).err().map(|e| format!("the folder list could not be saved ({e})"));
         if last_save.is_none() {
             last_save = pim_save;

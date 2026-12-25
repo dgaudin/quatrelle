@@ -281,6 +281,9 @@ impl Session {
         }
         // Anything else after the marks made before it.
         self.finish_local_marks();
+        // At the account's turn: mail may be coming into its lists from a data file, or from another account.
+        let lists = quatrelle_store::lists(account);
+        let _turn = lists.hold();
         // A subject changed here: its source too, as the list has it, all or nothing.
         if let Op::SetSubject { key, subject, was } = op {
             let made = store.apply_op(account, op).and_then(|changed| match store.rewrite_body(key, |raw| mime::with_subject(raw, subject)) {

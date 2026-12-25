@@ -83,6 +83,50 @@ impl Store {
         Ok(true)
     }
 
+    /// A message that mentions the account marked so ([`Summary::mentioned`]) in its folder's list as it is on the
+    /// disk: one written from a caller's copy of the list took out of it what was filed there since. In a big
+    /// folder the page it's in alone is read and written: the marks beside the pages are flags, and this one,
+    /// saved as they are, was nowhere once the folder was read again. Whether it's marked now and wasn't. The
+    /// account's [`Lists`] are the caller's to hold.
+    pub fn mark_mentioned(&self, key: &MessageKey) -> Result<bool> {
+        let _held = self.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = self.folder_dir(&key.account, &key.folder);
+        let path = dir.join("state.json");
+        let json = |p: &Path, source| StoreError::Json { path: p.display().to_string(), source };
+        let mut head: StateFile = self.read_json(&path)?;
+        if head.validity != key.validity {
+            return Ok(false);
+        }
+        let mark = |list: &mut Vec<Summary>| list.iter_mut().find(|m| m.key.uid == key.uid && !m.mentioned).map(|m| m.mentioned = true).is_some();
+        let mut writes = Vec::new();
+        // The page it's in: the last whose first number isn't past it; any, for a head from before.
+        let pages = if head.firsts.len() == head.pages.len() {
+            head.firsts.partition_point(|&f| f <= key.uid).checked_sub(1).map(|i| i..i.saturating_add(1)).unwrap_or_default()
+        } else {
+            0..head.pages.len()
+        };
+        for i in pages {
+            let file = dir.join(format!("state-{i}.json"));
+            let mut page: Vec<Summary> = self.read_json(&file)?;
+            if mark(&mut page) {
+                let bytes = serde_json::to_vec(&page).map_err(|e| json(&file, e))?;
+                if let Some(hash) = head.pages.get_mut(i) {
+                    *hash = page_hash(&bytes);
+                }
+                writes.push((file, bytes));
+                break;
+            }
+        }
+        if writes.is_empty() && !mark(&mut head.messages) {
+            return Ok(false);
+        }
+        let bytes = serde_json::to_vec(&head).map_err(|e| json(&path, e))?;
+        writes.push((path, bytes));
+        self.write_files(&writes)?;
+        self.list_written(&key.account, &key.folder);
+        Ok(true)
+    }
+
     /// A flag or category changed on a local account's messages (no server to send it to, no
     /// journal), and the counts of the folders it touched as they are now (path, unread, total):
     /// the marks and the account's `folders.json`, when its counts differ, written in one
