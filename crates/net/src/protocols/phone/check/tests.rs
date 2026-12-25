@@ -85,7 +85,8 @@ fn run_with(server: &Cucm, how: How<'_>) -> Run {
     }
     for l in &lines {
         assert!(l.is_ascii() && !l.bytes().any(|b| b.is_ascii_control()), "{l:?}");
-        // The documentation is Quatrelle's own words.
+        // The documentation is Quatrelle's own words; the port, drawn at random, can hold a line's number.
+        let l = l.replace(&format!("port {}", server.port), "port");
         for p in &private {
             assert!(!l.contains(p), "{p:?} in {l:?}");
         }
