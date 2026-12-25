@@ -15,8 +15,6 @@ mod writing;
 pub use places::whole;
 pub use writing::{line, write, write_bounded};
 
-use std::collections::BTreeSet;
-
 use super::Card;
 
 /// Largest input read, before decoding. The rest is never scanned or allocated.
@@ -118,7 +116,7 @@ pub fn read_on(bytes: &[u8], today: Option<(u32, u32, u32)>) -> Option<Read> {
     let dates = dates::Dates { order: date_order(text, delimiter, &header.fields), today };
     let mut read = Read { cards: Vec::new(), unread: 0, ignored: Vec::new() };
     // The columns, by their place, that hold something no card has.
-    let mut left = BTreeSet::new();
+    let mut left = [false; MAX_COLUMNS];
     let mut said = 0usize;
     let mut rows = 0usize;
     grid::walk(text, delimiter, |row| {
@@ -135,13 +133,13 @@ pub fn read_on(bytes: &[u8], today: Option<(u32, u32, u32)>) -> Option<Read> {
             Some((card, record)) if said.saturating_add(record.said) <= MAX_SAID => {
                 said = said.saturating_add(record.said);
                 read.cards.push(card);
-                left.extend(record.left);
+                record.left.iter().for_each(|at| left.get_mut(*at).into_iter().for_each(|left| *left = true));
             }
             _ => read.unread = read.unread.saturating_add(1),
         }
         true
     });
-    for place in left {
+    for place in left.iter().enumerate().filter_map(|(place, left)| left.then_some(place)) {
         let name = header.fields.get(place).map(|name| columns::said(name)).unwrap_or_default();
         let name = if name.is_empty() { format!("#{}", place.saturating_add(1)) } else { name };
         if !read.ignored.contains(&name) && read.ignored.len() < MAX_IGNORED {

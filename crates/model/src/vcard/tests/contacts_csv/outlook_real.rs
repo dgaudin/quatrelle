@@ -243,6 +243,17 @@ Zoé,Martin,zoe@studio.example,SMTP,\"Martin, Zoé (zoe@studio.example)\",SMTP,U
     );
 }
 
+/// A note reads back as it's written, whatever ends it: its own blanks, or those of a value put
+/// in it.
+#[test]
+fn a_note_ends_with_its_last_word() {
+    for text in ["First Name,Notes\r\nZoé,\"Une note \n \n\"\r\n", "First Name,Notes,Birthday\r\nZoé,Une note,\"? \"\r\n"] {
+        let card = csv::read(text.as_bytes()).unwrap().cards.remove(0);
+        assert!(card.note.starts_with("Une note") && card.note == card.note.trim_end(), "{:?}", card.note);
+        assert_eq!(csv::read(csv::write(std::slice::from_ref(&card)).as_bytes()).unwrap().cards, [card]);
+    }
+}
+
 /// A year of two digits is the last one that isn't to come, once the order is known; without it,
 /// or without today's date, it's noted.
 #[test]

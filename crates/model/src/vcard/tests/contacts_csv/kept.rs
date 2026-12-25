@@ -78,6 +78,14 @@ fn past_what_a_card_holds_the_rest_is_in_the_note() {
     assert_eq!((card.categories.len(), card.note.as_str()), (20, "Categories: c21, c22"));
 }
 
+/// A title longer than a card keeps (a file read askew) isn't cut: it's noted whole.
+#[test]
+fn a_long_part_of_a_name_is_noted_whole() {
+    let long = "Dr, ".repeat(100);
+    let card = first(&format!("First Name,Name Prefix,Name Suffix\r\nSam,\"{long}\",Jr.\r\n"));
+    assert_eq!((card.name_extras(), card.note), (["", "", "Jr."].map(String::from), format!("Name Prefix: {}", long.trim_end())));
+}
+
 /// The columns left out are those that hold something: an Outlook export has thirty others, all
 /// empty. A value past the last column's name is said by its place.
 #[test]

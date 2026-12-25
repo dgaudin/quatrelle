@@ -74,6 +74,10 @@ impl Address {
 /// What Google puts between the values of one cell.
 const BETWEEN: &str = " ::: ";
 
+/// The longest middle name, title or suffix kept as one, in bytes: a third of what a card keeps of
+/// them ([`Card::name_rest`]) holds it even with each character escaped.
+const MAX_PART: usize = 160;
+
 /// The longest name of a number's or an address's kind kept, in characters.
 const MAX_LABEL: usize = 64;
 
@@ -330,6 +334,8 @@ impl Builder {
             return;
         }
         match binding {
+            // A name's other parts are short on a card, which would cut a longer one.
+            Binding::Additional | Binding::Prefix | Binding::Suffix if value.len() > MAX_PART => self.note(&column.name, &value),
             Binding::DisplayName => self.once(column, value, |b| &mut b.card.name),
             Binding::FileAs => self.file_as = Some((at, value)),
             Binding::Given => self.once(column, value, |b| &mut b.card.given),
@@ -422,6 +428,8 @@ impl Builder {
             let lines: Vec<String> = Some(own).filter(|note| !note.is_empty()).into_iter().chain(std::mem::take(&mut self.notes)).collect();
             self.card.note = text::bounded(&lines.join("\n"));
         }
+        // As a note is read: what was added to it can end with blanks too.
+        self.card.note.truncate(self.card.note.trim_end().len());
         self.card.emails = self.emails.into_values().collect();
         self.card.phones = self.phones.into_values().collect();
         self.card.web_pages = self.web.into_values().collect();
