@@ -171,7 +171,7 @@ fn spreadsheet_formulas_are_marked_and_unmarked() {
         };
         let text = csv::write(std::slice::from_ref(&card));
         assert!(text.contains(&format!("'{prefix}")), "no mark for {prefix:?}: {text:?}");
-        assert!(text.contains("'+33 1 23 45 67 89"), "a phone stays readable as text");
+        assert!(text.contains(",+33 1 23 45 67 89,"), "a number is no formula");
         let got = csv::read(text.as_bytes()).unwrap();
         let back = got.cards.first().unwrap();
         assert_eq!(back.note, card.note, "round trip for {prefix:?}");

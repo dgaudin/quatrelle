@@ -56,7 +56,7 @@ fn a_formula_after_a_separator_is_marked() {
 /// A list in a note stays as it was written; a line of it that could do something is marked.
 #[test]
 fn a_list_in_a_note_is_left_alone() {
-    let list = "À voir :\n- un point\n- l'appeler, zoe@studio.example !\r\n  - et 2 – « déjà » + dit\n-12,5\n- fin";
+    let list = "À voir :\n- un point\n- l'appeler, zoe@studio.example !\r\n  - et 2 – « déjà » + dit\n---\n-12,5\n- fin";
     let card = |note: &str| Card { name: "Sam".into(), note: note.into(), ..Default::default() };
     let text = written(&card(list));
     assert!(text.contains(&format!("\"{}\"", list.replace("-12,5", "'-12,5"))), "{text}");
@@ -77,6 +77,29 @@ fn a_list_in_a_note_is_left_alone() {
         assert!(text.contains(&format!("\n'{}", line.replace('"', "\"\""))), "{line}: {text}");
         assert_eq!(first(&text).note, format!("À voir :\n{line}\nfin"));
     }
+}
+
+/// A number is written as it is, wherever it goes: Outlook and Google would keep the mark. One
+/// that someone else marked is read without it.
+#[test]
+fn a_number_stays_a_number() {
+    for number in ["+33 2 40 00 00 01", "+33 (0)2-40.00.00/01", "-12.5", "+33\u{a0}2\u{202f}40"] {
+        let card =
+            Card { name: "Sam".into(), phones: vec![Typed { value: number.into(), kind: "cell".into() }], note: number.into(), ..Default::default() };
+        let text = written(&card);
+        let line = text.lines().nth(1).unwrap_or_default();
+        assert!(line.contains(&format!(",{number},")) && line.ends_with(&format!(",{number}")) && !line.contains('\''), "{line}");
+        assert_eq!(first(&text), card);
+        let marked = first(&format!("First Name,Mobile Phone\r\nSam,'{number}\r\n"));
+        assert_eq!(marked.phones.first().map(|p| p.value.as_str()), Some(number));
+    }
+    for more in ["+33 2 40=1", "+a", "-1+cmd|' /C calc'!A0"] {
+        let text = written(&Card { name: "Sam".into(), title: more.into(), ..Default::default() });
+        assert!(text.contains(&format!(",'{more},")), "{text}");
+    }
+    // At a line's start, what follows in the other columns is in the same cell elsewhere.
+    let text = written(&Card { given: "+1".into(), family: "cmd|' /C calc'!A0".into(), ..Default::default() });
+    assert!(text.contains("\r\n'+1,"), "{text}");
 }
 
 proptest! {

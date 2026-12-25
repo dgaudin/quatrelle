@@ -6,8 +6,8 @@
 //! A spreadsheet cuts the lines at its own separator, whatever ours: a French one cuts at `;`,
 //! and our quotes, no longer at a cell's start, hold nothing together. So a formula can begin
 //! after a `;`, a tab or a line break inside a value as well as at its start, and each of these
-//! pieces is marked on its own. A line of a list (`- like this`) can't be one, and is left as it is:
-//! Outlook and Google keep the apostrophe.
+//! pieces is marked on its own. One that begins as a formula does and can't be one, a number or
+//! a line of a list, is left as it is: Outlook and Google keep the apostrophe.
 
 use std::borrow::Cow;
 
@@ -24,6 +24,13 @@ fn breaks(c: char) -> bool {
 /// Whether a piece begins as a formula does, past the quotes and spaces that can be taken off it.
 fn begins(piece: &str) -> bool {
     piece.trim_start_matches(['"', ' ']).starts_with(['=', '+', '-', '@'])
+}
+
+/// `+33 2 40 00 00 01`, `-12.5`, `---`: signs and digits, nothing that could name or run anything.
+fn number(piece: &str) -> bool {
+    piece
+        .strip_prefix(['+', '-'])
+        .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit() || c.is_whitespace() || matches!(c, '.' | '-' | '/' | '(' | ')')))
 }
 
 /// A line of a list, `- like this one`: words, with none of what a formula needs to do something
@@ -78,7 +85,7 @@ fn marked(piece: &str, first: bool, at: At) -> bool {
     let text = cut.unwrap_or(piece);
     // Whether the piece is the whole of a cell, however the line is cut.
     let whole = cut.is_some() || at == At::Last || (first && at == At::Between);
-    begins(text) && !(whole && listed(text))
+    begins(text) && !(whole && (number(text) || listed(text)))
 }
 
 /// `value` with the mark before each piece that needs one.
