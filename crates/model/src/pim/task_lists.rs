@@ -55,6 +55,21 @@ pub struct TaskListInfo {
     /// never renamed or deleted from here.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub foreign: bool,
+    /// Its color on its server (`0xRRGGBB`), when it has one (CalDAV).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<u32>,
+    /// Its tasks are read here, never changed (a CalDAV list the account may only read).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub read_only: bool,
+    /// The collection holds more than tasks (a calendar that takes both): it's never renamed or
+    /// deleted as a list, its appointments would go with it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shared_kind: bool,
+}
+
+/// Whether a task list is a collection of a CalDAV server: its id is the collection's address.
+pub fn is_dav_task_list(id: &str) -> bool {
+    id.starts_with("https://") || id.starts_with("http://")
 }
 
 /// A change to an account's task lists made here, done on its server by the next sync, which

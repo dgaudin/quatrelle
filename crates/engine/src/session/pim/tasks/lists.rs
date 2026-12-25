@@ -168,7 +168,7 @@ impl Session {
         if server == TaskListServer::Here {
             let own = format!("{LOCAL_TASK_LIST}{}", self.new_uid());
             let p = self.pim_mut(account);
-            p.task_lists.push(TaskListInfo { id: own.clone(), name: name.clone(), state: String::new(), foreign: false });
+            p.task_lists.push(TaskListInfo { id: own.clone(), name: name.clone(), ..Default::default() });
             self.task_lists_changed();
             self.after_pim_change(account, false);
             return Ok(serde_json::json!({"account": account, "list": todo::list_id(account, &own), "name": name}));

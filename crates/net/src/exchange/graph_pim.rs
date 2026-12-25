@@ -589,7 +589,7 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
             lists
                 .iter()
                 .filter(|l| !l.id.is_empty())
-                .map(|l| TaskListInfo { id: l.id.clone(), name: l.name.clone(), state: String::new(), foreign: l.foreign })
+                .map(|l| TaskListInfo { id: l.id.clone(), name: l.name.clone(), state: String::new(), foreign: l.foreign, ..Default::default() })
                 .collect(),
         );
     }

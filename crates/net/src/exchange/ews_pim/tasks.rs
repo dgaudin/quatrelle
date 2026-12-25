@@ -97,6 +97,7 @@ pub fn task_of(it: &El) -> Option<StoredTask> {
         modified: it.text_of("LastModifiedTime").and_then(quatrelle_jmap::utc_date).unwrap_or(0),
         // Exchange keeps the message a task was made from in it, as a file: no link is read.
         message: String::new(),
+        ..Default::default()
     };
     Some(StoredTask { href, etag: id.attr("ChangeKey").unwrap_or("").to_string(), task, dirty: false, list: String::new(), ..Default::default() })
 }

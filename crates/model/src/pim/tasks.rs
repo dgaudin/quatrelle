@@ -10,6 +10,8 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod repeat;
+
 /// Where a task stands, as Outlook's Status has it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -67,6 +69,10 @@ pub struct Task {
     pub start: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub due: Option<i64>,
+    /// The time of the day it's due by, in minutes from midnight where the user is (a CalDAV
+    /// server's task may have one, or a task kept here); `None`: any time that day, as Outlook's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub due_time: Option<u16>,
     pub status: TaskStatus,
     /// How far along it is, 0 to 100 (100 once it's complete).
     pub percent: u8,
@@ -85,11 +91,18 @@ pub struct Task {
     /// Which kind of private it is, while it's private.
     #[serde(skip_serializing_if = "crate::ical::PrivateKind::is_plain")]
     pub private_kind: crate::ical::PrivateKind,
-    /// How it repeats (an RFC 5545 rule), as an Outlook data file had it (R25). The fork's tasks
-    /// don't repeat: it's kept with the task, neither shown nor followed (marking it complete
-    /// makes no next one).
+    /// How it repeats (an RFC 5545 rule): this task is the occurrence to do, and marked complete
+    /// it goes on to the next ([`repeat`]). A rule Quatrelle can't follow is kept as it came.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rrule: Option<String>,
+    /// Its rule's periods count from the day the last one was done (Outlook's "regenerate"), not
+    /// from the days it was due.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub after_done: bool,
+    /// The task it's a step of (its uid in the same account), on a CalDAV server or kept here;
+    /// one not found, or a loop, makes it a task like any other.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub parent: String,
     /// When it was last changed (Unix seconds).
     pub modified: i64,
     /// The message it was made from (Create task): its `Message-ID`, without its `<>`
@@ -233,8 +246,36 @@ pub const CH_STATUS: u32 = 1 << 4;
 pub const CH_IMPORTANCE: u32 = 1 << 5;
 pub const CH_REMINDER: u32 = 1 << 6;
 pub const CH_CATEGORIES: u32 = 1 << 7;
+pub const CH_PRIVATE: u32 = 1 << 8;
+/// How it repeats: its rule, or that it counts from the day it was done.
+pub const CH_REPEAT: u32 = 1 << 9;
+pub const CH_PARENT: u32 = 1 << 10;
 /// Every field: a task made here is sent whole.
-pub const CH_ALL: u32 = (1 << 8) - 1;
+pub const CH_ALL: u32 = (1 << 11) - 1;
+
+/// The fields that differ between two copies of a task, as `CH_*` bits: what a change to one
+/// field of it has to send.
+pub fn changed_fields(before: &Task, after: &Task) -> u32 {
+    let mut bits = 0;
+    for (differs, bit) in [
+        (before.subject != after.subject, CH_SUBJECT),
+        (before.notes != after.notes, CH_NOTES),
+        (before.start != after.start, CH_START),
+        ((before.due, before.due_time) != (after.due, after.due_time), CH_DUE),
+        (before.status != after.status || before.percent != after.percent || before.completed != after.completed, CH_STATUS),
+        (before.importance != after.importance, CH_IMPORTANCE),
+        (before.reminder != after.reminder, CH_REMINDER),
+        (before.categories != after.categories, CH_CATEGORIES),
+        ((before.private, before.private_kind) != (after.private, after.private_kind), CH_PRIVATE),
+        ((&before.rrule, before.after_done) != (&after.rrule, after.after_done), CH_REPEAT),
+        (before.parent != after.parent, CH_PARENT),
+    ] {
+        if differs {
+            bits |= bit;
+        }
+    }
+    bits
+}
 
 /// A task with where it lives: `href` is its item on the server (Exchange's Tasks folder,
 /// or a Microsoft To Do task), empty for one kept on this computer only.
@@ -257,6 +298,11 @@ pub struct StoredTask {
     /// The fields changed here since the read, as [`CH_SUBJECT`] and the rest's bits.
     #[serde(default, skip_serializing_if = "changed_is_zero")]
     pub changed: u32,
+    /// The task as it was read from its server, kept while a change made here waits to go: a
+    /// field changed there too since is told from one that wasn't (CalDAV), and an occurrence
+    /// done elsewhere meanwhile isn't done twice (Exchange).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub was: Option<Box<Task>>,
     /// Legacy flag of caches written before `cut`: read, mapped to `cut` when the account's PIM
     /// is loaded, never written.
     #[serde(default, skip_serializing)]

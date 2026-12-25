@@ -1,80 +1,57 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! A task as a calendar file (`VTODO`, RFC 5545 §3.6.2): the copy of one kept when the server
-//! no longer had it (Sync Issues › Conflicts), with the message it was made from as its `URL`.
+//! Tasks as calendar files (`VTODO`, RFC 5545 §3.6.2): read from a CalDAV server's item
+//! ([`read_task`]), written into it one field at a time, every line Quatrelle doesn't know left as
+//! it came ([`patch_task`]), or as a file of its own: a new item ([`new_task`]), and the copy of
+//! one kept when the server no longer had it (Sync Issues › Conflicts, [`write_task`]), with the
+//! message it was made from as its `URL`.
+//!
+//! What iCalendar has no word for goes in lines of Quatrelle's own, which other programs leave
+//! alone: waiting on someone else, or deferred ([`X_STATUS`]); a repeat counted from the day the
+//! last one was done ([`X_REPEAT`]), whose `RRULE` says the same periods to the others.
 
-use super::{day, escape, fold, stamp};
-use crate::pim::{Task, TaskStatus};
+use super::*;
 
-/// A calendar file published with this one task, stamped `now`. Its days (start, due,
-/// completed) are written as dates.
-pub fn write_task(t: &Task, now: i64) -> String {
-    let mut lines: Vec<String> = vec![
-        "BEGIN:VCALENDAR".into(),
-        "VERSION:2.0".into(),
-        "PRODID:-//Quatrelle//Quatrelle//EN".into(),
-        "METHOD:PUBLISH".into(),
-        "BEGIN:VTODO".into(),
-        format!("UID:{}", t.uid.replace(['\r', '\n'], "")),
-        format!("DTSTAMP:{}", stamp(now)),
-        format!("SUMMARY:{}", escape(&t.subject)),
-    ];
-    if !t.notes.is_empty() {
-        lines.push(format!("DESCRIPTION:{}", escape(&t.notes)));
+mod reading;
+mod writing;
+pub use reading::{ReadTask, read_task};
+pub use writing::{new_task, patch_task, task_uid_in, write_task};
+
+/// The most characters of a task's subject and notes read.
+const SUBJECT_KEPT: usize = 1_000;
+const NOTES_KEPT: usize = 100_000;
+
+/// `WAITING` or `DEFERRED`, beside `STATUS:NEEDS-ACTION`.
+const X_STATUS: &str = "X-QUATRELLE-TASK-STATUS";
+/// `AFTER-DONE`, beside its `RRULE`.
+const X_REPEAT: &str = "X-QUATRELLE-TASK-REPEAT";
+
+/// When a task's alarm (its `VALARM`'s lines) rings: at a moment, or so long from the task's start
+/// (its due day when it has none) or, `RELATED=END`, from when it's due. `None`: it doesn't (an
+/// alarm of `ACTION:NONE`), was dismissed (`ACKNOWLEDGED`, RFC 9074), or can't be read.
+fn alarm_moment<'a>(alarm: impl Iterator<Item = &'a Line> + Clone, zones: &FileZones, start: Option<&Line>, due: Option<&Line>) -> Option<i64> {
+    let get = |name: &str| alarm.clone().find(|l| l.name == name);
+    if get("ACTION").is_some_and(|l| l.value.trim().eq_ignore_ascii_case("NONE")) {
+        return None;
     }
-    let date = |d: i64| day(d.saturating_mul(86_400));
-    if let Some(d) = t.start {
-        lines.push(format!("DTSTART;VALUE=DATE:{}", date(d)));
-    }
-    if let Some(d) = t.due {
-        lines.push(format!("DUE;VALUE=DATE:{}", date(d)));
-    }
-    if let Some(d) = t.completed {
-        lines.push(format!("COMPLETED:{}", stamp(d.saturating_mul(86_400))));
-    }
-    let status = match t.status {
-        TaskStatus::Completed => "COMPLETED",
-        TaskStatus::InProgress => "IN-PROCESS",
-        _ => "NEEDS-ACTION",
+    let trigger = get("TRIGGER")?;
+    let moment = |l: &Line| zones.time(l, "").map(|(t, all_day, _)| if all_day { zones.local.to_utc(t) } else { t });
+    let at = if trigger.value.trim().get(..4).is_some_and(|y| y.bytes().all(|b| b.is_ascii_digit())) {
+        moment(trigger)?
+    } else {
+        let end = trigger.param("RELATED").is_some_and(|r| r.eq_ignore_ascii_case("END"));
+        let from = if end { due.or(start) } else { start.or(due) };
+        moment(from?)?.checked_add(duration(&trigger.value)?)?
     };
-    lines.push(format!("STATUS:{status}"));
-    lines.push(format!("PERCENT-COMPLETE:{}", t.percent.min(100)));
-    // RFC 5545's priorities: 1 the highest, 9 the lowest, 5 the middle.
-    lines.push(format!(
-        "PRIORITY:{}",
-        match t.importance.signum() {
-            1 => 1,
-            -1 => 9,
-            _ => 5,
-        }
-    ));
-    if !t.categories.is_empty() {
-        lines.push(format!("CATEGORIES:{}", t.categories.iter().map(|c| escape(c)).collect::<Vec<_>>().join(",")));
-    }
-    if t.private {
-        lines.push("CLASS:PRIVATE".into());
-    }
-    // The message it was made from, as a `mid:` address (RFC 2392): another program shows it
-    // as the task's link.
-    if let Some(id) = t.message_id() {
-        lines.push(format!("URL:{}", crate::pim::tasks::mid_url(id)));
-    }
-    // How it repeats, as kept from an Outlook data file (the fork's tasks don't repeat).
-    if let Some(rule) = t.rrule.as_deref().map(|r| r.replace(['\r', '\n'], "")).filter(|r| !r.trim().is_empty()) {
-        lines.push(format!("RRULE:{rule}"));
-    }
-    lines.push("END:VTODO".into());
-    lines.push("END:VCALENDAR".into());
-    let mut out = String::new();
-    for l in lines {
-        fold(&l, &mut out);
-    }
-    out
+    (!get("ACKNOWLEDGED").and_then(moment).is_some_and(|seen| seen >= at)).then_some(at)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pim::Task;
+    use crate::pim::TaskStatus;
+    use crate::zone::Zone;
 
     #[test]
     fn a_task_is_written_as_a_vtodo() {
@@ -142,7 +119,170 @@ mod tests {
         assert_eq!(url_of(&write_task(&Task { uid: "u".into(), ..Default::default() }, 0)), None);
     }
 
+    fn paris() -> Zone {
+        Zone::named("Europe/Paris").unwrap_or_default()
+    }
+
+    fn d(y: i64, m: u32, day: u32) -> i64 {
+        crate::dates::days_from_civil(y, m, day)
+    }
+
+    /// As Nextcloud Tasks and Tasks.org write one, with lines Quatrelle doesn't know.
+    const THEIRS: &str = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Nextcloud Tasks\r\nBEGIN:VTODO\r\nUID:n1\r\nCREATED:20261201T080000Z\r\n\
+DTSTAMP:20261201T080000Z\r\nLAST-MODIFIED:20261201T080000Z\r\nSUMMARY:Devis\\, Martin\r\nDESCRIPTION:Relancer\\nvendredi\r\n\
+DTSTART;TZID=Europe/Paris:20261224T090000\r\nDUE;TZID=Europe/Paris:20261228T173000\r\nPRIORITY:1\r\nSTATUS:IN-PROCESS\r\n\
+PERCENT-COMPLETE:40\r\nCATEGORIES:Clients,Paris\r\nCATEGORIES:Urgent\r\nRELATED-TO:parent-1\r\nRELATED-TO;RELTYPE=SIBLING:other\r\n\
+RRULE:FREQ=WEEKLY;BYDAY=MO\r\nX-APPLE-SORT-ORDER:42\r\nX-OC-HIDESUBTASKS:1\r\nATTACH;FMTTYPE=text/plain:https://files.example/a-very-long-a\r\n ddress-folded-over-two-lines.txt\r\n\
+BEGIN:VALARM\r\nACTION:DISPLAY\r\nX-WR-ALARMUID:A1\r\nTRIGGER;RELATED=END:-PT1H\r\nEND:VALARM\r\n\
+BEGIN:VALARM\r\nACTION:AUDIO\r\nTRIGGER;VALUE=DATE-TIME:20261228T162500Z\r\nEND:VALARM\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+
+    #[test]
+    fn a_servers_task_is_read_whole() {
+        let r = read_task(THEIRS, paris()).unwrap();
+        let t = &r.task;
+        assert!(r.cut.is_empty());
+        assert_eq!((t.uid.as_str(), t.subject.as_str(), t.notes.as_str()), ("n1", "Devis, Martin", "Relancer\nvendredi"));
+        assert_eq!((t.start, t.due, t.due_time), (Some(d(2026, 12, 24)), Some(d(2026, 12, 28)), Some(17 * 60 + 30)));
+        assert_eq!((t.status, t.percent, t.importance), (TaskStatus::InProgress, 40, 1));
+        assert_eq!(t.categories, ["Clients", "Paris", "Urgent"]);
+        assert_eq!((t.parent.as_str(), t.rrule.as_deref(), t.after_done), ("parent-1", Some("FREQ=WEEKLY;BYDAY=MO"), false));
+        assert_eq!(t.reminder, Some(paris().to_utc(d(2026, 12, 28) * 86_400 + 16 * 3600 + 1800)), "the first of its alarms");
+        // Days alone; a start and a length; a uid is needed.
+        let days = "BEGIN:VTODO\nUID:a\nDTSTART;VALUE=DATE:20261224\nDURATION:P2D\nEND:VTODO";
+        let t = read_task(days, paris()).unwrap().task;
+        assert_eq!((t.start, t.due, t.due_time), (Some(d(2026, 12, 24)), Some(d(2026, 12, 26)), None));
+        assert!(read_task("BEGIN:VTODO\nSUMMARY:x\nEND:VTODO", paris()).is_none());
+        assert!(read_task("BEGIN:VEVENT\nUID:x\nEND:VEVENT", paris()).is_none());
+        // An evening due in another zone falls on the user's own day.
+        let late = "BEGIN:VTODO\nUID:a\nDUE:20261224T233000Z\nEND:VTODO";
+        let t = read_task(late, paris()).unwrap().task;
+        assert_eq!((t.due, t.due_time), (Some(d(2026, 12, 25)), Some(30)));
+    }
+
+    /// The lines of `a` that `b` hasn't, and the other way round.
+    fn differences(a: &str, b: &str) -> (Vec<String>, Vec<String>) {
+        let raw = |x: &str| crate::ical::lines(x).into_iter().map(|l| l.raw).collect::<Vec<_>>();
+        let (a, b) = (raw(a), raw(b));
+        (a.iter().filter(|l| !b.contains(l)).cloned().collect(), b.iter().filter(|l| !a.contains(l)).cloned().collect())
+    }
+
+    #[test]
+    fn one_field_changed_leaves_every_other_line() {
+        use crate::pim::tasks::{CH_DUE, CH_PARENT, CH_REMINDER, CH_STATUS, CH_SUBJECT};
+        let now = 1_798_200_000;
+        let read = read_task(THEIRS, paris()).unwrap().task;
+        let mut t = Task { subject: "Autre".into(), ..read.clone() };
+        let out = patch_task(THEIRS, &t, CH_SUBJECT, now, paris()).unwrap();
+        let (gone, new) = differences(THEIRS, &out);
+        assert_eq!(gone, ["DTSTAMP:20261201T080000Z", "LAST-MODIFIED:20261201T080000Z", "SUMMARY:Devis\\, Martin"]);
+        assert_eq!(new.len(), 3, "{new:?}");
+        assert!(out.contains("X-APPLE-SORT-ORDER:42") && out.contains("RELATED-TO;RELTYPE=SIBLING:other") && out.contains("X-WR-ALARMUID:A1"));
+        assert!(out.lines().all(|l| l.trim_end().len() <= 75), "folded");
+        // Its due day: in the zone it was written in, the start's own time of day kept.
+        t = Task { due: Some(d(2026, 12, 29)), ..read.clone() };
+        let out = patch_task(THEIRS, &t, CH_DUE, now, paris()).unwrap();
+        assert!(out.contains("DUE;TZID=Europe/Paris:20261229T173000") && out.contains("DTSTART;TZID=Europe/Paris:20261224T090000"), "{out}");
+        // No time any more: both days are dates (RFC 5545: the same kind).
+        t.due_time = None;
+        let out = patch_task(THEIRS, &t, CH_DUE, now, paris()).unwrap();
+        assert!(out.contains("DUE;VALUE=DATE:20261229") && out.contains("DTSTART;VALUE=DATE:20261224"), "{out}");
+        // Its reminder off: only the alarm it was read from goes.
+        t = Task { reminder: None, ..read.clone() };
+        let out = patch_task(THEIRS, &t, CH_REMINDER, now, paris()).unwrap();
+        assert!(!out.contains("X-WR-ALARMUID:A1") && out.contains("ACTION:AUDIO"), "{out}");
+        // Done; its parent taken off, its sibling staying.
+        t = read.clone();
+        t.set_complete(true, d(2026, 12, 25));
+        t.parent.clear();
+        let out = patch_task(THEIRS, &t, CH_STATUS | CH_PARENT, now, paris()).unwrap();
+        assert!(out.contains("STATUS:COMPLETED") && out.contains("PERCENT-COMPLETE:100") && out.contains("\r\nCOMPLETED:"), "{out}");
+        assert!(!out.contains("parent-1") && out.contains("SIBLING:other"));
+    }
+
+    /// The series moved on: an alarm set so long before it's due needs no other.
+    #[test]
+    fn a_series_moves_on_in_its_own_item() {
+        use crate::pim::tasks::changed_fields;
+        let clock = crate::dates::Clock::new(0, 0).in_zone(Some(paris()));
+        let one = THEIRS.replace("BEGIN:VALARM\r\nACTION:AUDIO\r\nTRIGGER;VALUE=DATE-TIME:20261228T162500Z\r\nEND:VALARM\r\n", "");
+        let read = read_task(&one, paris()).unwrap().task;
+        let next = read.next_occurrence(d(2026, 12, 25), &clock).unwrap();
+        assert_eq!((next.start, next.due), (Some(d(2026, 12, 28)), Some(d(2027, 1, 1))));
+        let out = patch_task(&one, &next, changed_fields(&read, &next), 0, paris()).unwrap();
+        assert!(out.contains("TRIGGER;RELATED=END:-PT1H") && !out.contains("VALUE=DATE-TIME"), "{out}");
+        let again = read_task(&out, paris()).unwrap().task;
+        assert_eq!(Task { modified: 0, ..again }, Task { modified: 0, ..next });
+    }
+
+    /// Thunderbird writes the occurrences done as items of their own: the one to do shows.
+    #[test]
+    fn occurrences_dealt_with_are_passed_over() {
+        let file = "BEGIN:VCALENDAR\nBEGIN:VTODO\nUID:s\nRECURRENCE-ID;VALUE=DATE:20261221\nSTATUS:COMPLETED\nEND:VTODO\n\
+BEGIN:VTODO\nUID:s\nSUMMARY:Bins\nDTSTART;VALUE=DATE:20261221\nDUE;VALUE=DATE:20261222\nRRULE:FREQ=WEEKLY;COUNT=4\nEXDATE;VALUE=DATE:20261228\nEND:VTODO\nEND:VCALENDAR";
+        let t = read_task(file, paris()).unwrap().task;
+        assert_eq!((t.subject.as_str(), t.start, t.due), ("Bins", Some(d(2027, 1, 4)), Some(d(2027, 1, 5))));
+        assert_eq!(t.rrule.as_deref(), Some("FREQ=WEEKLY;COUNT=2"));
+        // Written, it's the series that changes, not the occurrence before it.
+        let out = patch_task(file, &Task { subject: "Bacs".into(), ..t }, crate::pim::tasks::CH_SUBJECT, 0, paris()).unwrap();
+        assert_eq!(out.matches("SUMMARY:Bacs").count(), 1);
+        assert!(out.find("RECURRENCE-ID") < out.find("SUMMARY:Bacs"), "{out}");
+        // All dealt with: done.
+        let t = read_task(&file.replace("COUNT=4", "COUNT=2"), paris()).unwrap().task;
+        assert!(t.is_complete());
+    }
+
+    #[test]
+    fn hostile_items_are_bounded() {
+        let many = format!("BEGIN:VTODO\nUID:a\nDTSTART:20260101T000000Z\nRRULE:FREQ=DAILY\n{}END:VTODO", "EXDATE:20260101T000000Z\n".repeat(20_000));
+        let deep = format!("BEGIN:VTODO\nUID:a\n{}SUMMARY:in\nEND:VTODO", "BEGIN:X\n".repeat(50_000));
+        let long = format!(
+            "BEGIN:VTODO\nUID:a\nSUMMARY:{}\nDESCRIPTION:{}\nCATEGORIES:{}\nEND:VTODO",
+            "s".repeat(9_000),
+            "n".repeat(300_000),
+            "c,d".repeat(900)
+        );
+        let r = read_task(&long, paris()).unwrap();
+        assert_eq!((r.task.subject.len(), r.task.notes.len(), r.cut.notes), (SUBJECT_KEPT, NOTES_KEPT, true));
+        for x in [many.as_str(), deep.as_str(), "BEGIN:VTODO", "END:VTODO", "", "BEGIN:VTODO\nUID:a\nBEGIN:VALARM\nEND:VTODO\nEND:VTODO"] {
+            if let Some(r) = read_task(x, paris()) {
+                let _ = patch_task(x, &r.task, crate::pim::tasks::CH_ALL, 0, paris());
+            }
+        }
+        // A line break in a rule or a uid can't add a line.
+        let t =
+            Task { uid: "a\r\nATTACH:x".into(), rrule: Some("FREQ=DAILY\r\nATTACH:y".into()), parent: "p\nATTACH:z".into(), ..Default::default() };
+        assert!(!new_task(&t, 0, paris()).lines().any(|l| l.starts_with("ATTACH")));
+    }
+
     proptest::proptest! {
+        /// A task made here reads back from its server's item as it was, and one field changed
+        /// in it changes that field alone.
+        #[test]
+        fn a_task_survives_its_servers_item(
+            subject in "[a-zA-Zé;,\\\\ ]{0,30}", notes in "[a-zA-Zé;,\\\\\n ]{0,60}", start in proptest::option::of(10_000i64..30_000),
+            due in proptest::option::of(10_000i64..30_000), time in proptest::option::of(0u16..1440), status in 0usize..5, percent in 1u8..100,
+            importance in -1i8..=1, remind in proptest::option::of(20_000_000i64..40_000_000), categories in proptest::collection::vec("[a-zé,;]{1,9}", 0..4),
+            private in 0usize..4, weekly in 0usize..3, parent in "[a-z]{0,5}", other in "[a-z]{1,9}",
+        ) {
+            use crate::ical::PrivateKind::{Confidential, Personal, Private};
+            let mut t = Task {
+                uid: "u-1".into(), subject: subject.trim().to_string(), notes, start, due, due_time: time.filter(|_| due.is_some()),
+                status: TaskStatus::ALL[status], percent, importance, reminder: remind.map(|m| m * 60), private: private > 0,
+                private_kind: [Private, Private, Confidential, Personal][private], rrule: (weekly > 0).then(|| "FREQ=WEEKLY".to_string()),
+                after_done: weekly > 1, parent, ..Default::default()
+            };
+            for c in categories {
+                if !t.categories.contains(&c) { t.categories.push(c); }
+            }
+            t.settle(false, 20_000);
+            let file = new_task(&t, 1_800_000_000, paris());
+            let read = |f: &str| read_task(f, paris()).map(|r| Task { modified: 0, ..r.task });
+            proptest::prop_assert_eq!(read(&file), Some(t.clone()), "{}", file);
+            t.subject = other;
+            let file = patch_task(&file, &t, crate::pim::tasks::CH_SUBJECT, 1_800_000_100, paris()).unwrap_or_default();
+            proptest::prop_assert_eq!(read(&file), Some(t), "{}", file);
+        }
+
         /// Any message id a task is linked to reads back the same from the file written (or,
         /// one no message has, links nothing), and linked again to what it reads, it's the
         /// same link.

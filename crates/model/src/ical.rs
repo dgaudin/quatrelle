@@ -51,7 +51,7 @@ use recurrence::*;
 pub use recurrence::*;
 pub use scheduling::{GUEST_COPY, is_guest_copy, mark_guest_copy};
 pub use text::*;
-pub use todo::write_task;
+pub use todo::{ReadTask, new_task, patch_task, read_task, task_uid_in, write_task};
 use whole::*;
 use write::{day, fold, stamp, trigger};
 pub use write::{write, write_event, write_for_server};
