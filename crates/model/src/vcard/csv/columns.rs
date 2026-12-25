@@ -56,6 +56,8 @@ pub(super) enum Binding {
     Spouse,
     Note,
     Categories,
+    /// Google's groups, its own among them.
+    Labels,
     Birthday,
     Anniversary,
     Private,

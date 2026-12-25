@@ -13,6 +13,8 @@ use crate::addr::is_valid_email;
 #[derive(Default)]
 struct Address {
     kind: String,
+    /// The whole of it as Google writes it once more, for a file that has no more than that.
+    formatted: String,
     lines: BTreeMap<u8, String>,
     po_box: String,
     city: String,
@@ -30,6 +32,9 @@ impl Address {
             let number = !self.po_box.chars().any(char::is_alphabetic);
             lines.push(if number { format!("PO Box {}", self.po_box.trim()) } else { self.po_box });
         }
+        if lines.is_empty() && [&self.city, &self.region, &self.postcode, &self.country].iter().all(|part| part.is_empty()) {
+            lines.push(self.formatted);
+        }
         PostalAddress {
             kind: self.kind,
             street: text::bounded(&lines.join("\n")),
@@ -39,6 +44,18 @@ impl Address {
             country: self.country,
         }
     }
+}
+
+/// What Google puts between the values of one cell.
+const BETWEEN: &str = " ::: ";
+
+/// The longest name of a number's or an address's kind kept, in characters.
+const MAX_LABEL: usize = 64;
+
+/// The values of a cell, each by its order there: one as it's written, or several.
+fn values(cell: &str) -> impl Iterator<Item = (usize, &str)> {
+    let several = cell.contains(BETWEEN);
+    cell.split(BETWEEN).map(move |value| if several { value.trim() } else { value }).enumerate().filter(|(_, value)| !value.is_empty())
 }
 
 /// Values by their column's place, then by their order there: two columns of one place, or
@@ -51,7 +68,7 @@ struct Builder {
     emails: Places,
     phones: Places,
     web: Places,
-    addresses: BTreeMap<usize, Address>,
+    addresses: BTreeMap<(usize, usize), Address>,
     labels: BTreeMap<(Target, usize), String>,
     additional: String,
     prefix: String,
@@ -83,23 +100,25 @@ fn kind_of(label: &str) -> Option<&'static str> {
         "work" | "business" | "voice" | "professionnel" | "professionnelle" | "travail" => "work",
         "home" | "personal" | "domicile" | "personnel" | "personnelle" => "home",
         "cell" | "mobile" | "portable" => "cell",
-        "fax" | "telecopie" => "fax",
+        "fax" | "telecopie" | "workfax" | "homefax" | "mainfax" | "otherfax" => "fax",
         "pager" | "teleavertisseur" => "pager",
-        "other" | "autre" => "other",
+        "other" | "autre" | "main" | "principal" => "other",
         _ => return None,
     })
 }
 
 impl Builder {
-    /// The kind of a value, and the label it has when that says none we know.
-    fn kind(&self, rule: Kind) -> (String, Option<String>) {
+    /// The kind of a cell's `nth` value, and the label it has when that says none we know.
+    fn kind(&self, rule: Kind, nth: usize) -> (String, Option<String>) {
         match rule {
             Kind::Fixed(kind) => (kind.to_string(), None),
             Kind::Label(target, slot) => {
-                let label = self.labels.get(&(target, slot)).map(String::as_str).unwrap_or_default();
+                let labels = self.labels.get(&(target, slot)).map(String::as_str).unwrap_or_default();
+                // A label for each value, or one for all.
+                let label = labels.split(BETWEEN).nth(nth).or_else(|| labels.split(BETWEEN).next()).unwrap_or_default();
                 match kind_of(label) {
                     Some(kind) => (kind.to_string(), None),
-                    None => ("other".into(), Some(label.trim().to_string())),
+                    None => ("other".into(), Some(label.trim().chars().take(MAX_LABEL).collect())),
                 }
             }
         }
@@ -134,74 +153,100 @@ impl Builder {
     }
 
     /// The card's categories; what it can't hold, too many or too long, goes to the note.
-    fn categories(&mut self, column: &Column, value: &str) {
+    /// Google's own groups, written with a star (`* myContacts`), say nothing of the person.
+    fn categories(&mut self, column: &Column, value: &str, groups: bool) {
         let old = std::mem::take(&mut self.card.categories);
-        let named = || value.split([',', ';']).flat_map(|part| part.split(":::")).map(str::trim).filter(|name| !name.is_empty());
+        let own = |name: &&str| !name.is_empty() && !(groups && name.starts_with('*'));
+        let named = || value.split([',', ';']).flat_map(|part| part.split(BETWEEN.trim())).map(str::trim).filter(own);
         self.card.categories = card_categories(old.iter().map(String::as_str).chain(named()));
         let kept = &self.card.categories;
         let over: Vec<&str> = named().filter(|name| !kept.iter().any(|k| k.eq_ignore_ascii_case(name))).collect();
         self.note(&column.name, &over.join(", "));
     }
 
-    fn typed(&mut self, column: &Column, target: Target, slot: usize, rule: Kind, value: String) {
-        if value.trim().is_empty() {
-            return;
+    /// A cell's addresses, numbers or web pages; those that can't be the card's go to the note.
+    fn typed(&mut self, column: &Column, target: Target, slot: usize, rule: Kind, cell: &str) {
+        let mut over = Vec::new();
+        for (nth, value) in values(cell) {
+            if !self.keep(target, slot, self.kind(rule, nth), value) {
+                over.push(value.trim());
+            }
         }
-        let (kind, label) = self.kind(rule);
-        let (map, max, value) = match target {
-            Target::Email => (&mut self.emails, MAX_CARD_EMAILS, value.trim().to_string()),
-            Target::Phone => (&mut self.phones, MAX_CARD_PHONES, value),
-            Target::Web => (&mut self.web, MAX_CARD_LINKS, value),
-            Target::Address => return,
-        };
-        // An address nobody can be written to (Exchange's own, `/o=…/cn=…`) would have the whole
-        // card refused.
-        if map.len() >= max || (target == Target::Email && !is_valid_email(&value)) {
-            self.note(&column.name, &value);
-            return;
-        }
-        if map.range((slot, 0)..=(slot, usize::MAX)).any(|(_, t)| t.value == value) {
-            return;
-        }
-        let nth = map.range((slot, 0)..=(slot, usize::MAX)).count();
-        map.insert((slot, nth), Typed { value: value.clone(), kind });
-        if let Some(label) = label {
-            self.note(&label, &value);
-        }
+        self.note(&column.name, &over.join(", "));
     }
 
-    fn address(&mut self, column: &Column, slot: usize, rule: Kind, part: Part, value: String) {
-        if value.is_empty() {
-            return;
-        }
-        if matches!(part, Part::Formatted) && self.addresses.get(&slot).is_some_and(|address| !address.lines.is_empty()) {
-            self.note(&column.name, &value);
-            return;
-        }
-        if !self.addresses.contains_key(&slot) && self.addresses.len() >= MAX_CARD_ADDRESSES {
-            self.note(&column.name, &value);
-            return;
-        }
-        let value = value.replace("\r\n", "\n");
-        let (kind, _) = self.kind(rule);
-        let address = self.addresses.entry(slot).or_default();
-        if !kind.is_empty() {
-            address.kind = kind;
-        }
-        let place = match part {
-            Part::Street(line) => address.lines.entry(line).or_default(),
-            Part::Formatted => address.lines.entry(0).or_default(),
-            Part::PoBox => &mut address.po_box,
-            Part::City => &mut address.city,
-            Part::Region => &mut address.region,
-            Part::Postcode => &mut address.postcode,
-            Part::Country => &mut address.country,
+    /// Whether `value` is on the card, put there or there already.
+    fn keep(&mut self, target: Target, slot: usize, (kind, label): (String, Option<String>), value: &str) -> bool {
+        let (map, max) = match target {
+            Target::Email => (&mut self.emails, MAX_CARD_EMAILS),
+            Target::Phone => (&mut self.phones, MAX_CARD_PHONES),
+            Target::Web => (&mut self.web, MAX_CARD_LINKS),
+            Target::Address => return false,
         };
-        if place.is_empty() {
-            *place = value;
-        } else if *place != value {
-            self.note(&column.name, &value);
+        if value.trim().is_empty() {
+            return true;
         }
+        // What isn't an address (Exchange's own, `/o=…/cn=…`) would have the whole card refused.
+        let value = if target == Target::Email { value.trim() } else { value };
+        if target == Target::Email && !is_valid_email(value) {
+            return false;
+        }
+        if map.range((slot, 0)..=(slot, usize::MAX)).any(|(_, t)| t.value == value) {
+            return true;
+        }
+        if map.len() >= max {
+            return false;
+        }
+        let nth = map.range((slot, 0)..=(slot, usize::MAX)).count();
+        map.insert((slot, nth), Typed { value: value.to_string(), kind });
+        if let Some(label) = label {
+            self.note(&label, value);
+        }
+        true
+    }
+
+    /// A part of a cell's addresses: the first of each part make the first address.
+    fn address(&mut self, column: &Column, slot: usize, rule: Kind, part: Part, cell: &str) {
+        let cell = cell.replace("\r\n", "\n");
+        let mut over = Vec::new();
+        for (nth, value) in values(&cell) {
+            if !self.addresses.contains_key(&(slot, nth)) && self.addresses.len() >= MAX_CARD_ADDRESSES {
+                over.push(value);
+                continue;
+            }
+            let (kind, _) = self.kind(rule, nth);
+            let address = self.addresses.entry((slot, nth)).or_default();
+            if !kind.is_empty() {
+                address.kind = kind;
+            }
+            let place = match part {
+                Part::Street(line) => address.lines.entry(line).or_default(),
+                Part::Formatted => &mut address.formatted,
+                Part::PoBox => &mut address.po_box,
+                Part::City => &mut address.city,
+                Part::Region => &mut address.region,
+                Part::Postcode => &mut address.postcode,
+                Part::Country => &mut address.country,
+            };
+            if place.is_empty() {
+                *place = value.to_string();
+            } else if *place != value {
+                over.push(value);
+            }
+        }
+        self.note(&column.name, &over.join(", "));
+    }
+
+    /// A field that holds one value, from a cell that may hold several.
+    fn first_of(&mut self, column: &Column, cell: &str, place: impl FnOnce(&mut Self) -> &mut String) {
+        if !cell.contains(BETWEEN) {
+            return self.once(column, cell.to_string(), place);
+        }
+        let mut all = values(cell).map(|(_, value)| value);
+        let first = all.next().unwrap_or_default().to_string();
+        let others = all.collect::<Vec<_>>().join(", ");
+        self.once(column, first, place);
+        self.note(&column.name, &others);
     }
 
     fn value(&mut self, at: usize, column: &Column, raw: &str) {
@@ -236,9 +281,9 @@ impl Builder {
             Binding::Family => self.once(column, value, |b| &mut b.card.family),
             Binding::Prefix => self.once(column, value, |b| &mut b.prefix),
             Binding::Suffix => self.once(column, value, |b| &mut b.suffix),
-            Binding::Org => self.once(column, value, |b| &mut b.card.org),
-            Binding::Department => self.once(column, value, |b| &mut b.card.department),
-            Binding::Title | Binding::AnyTitle => self.once(column, value, |b| &mut b.card.title),
+            Binding::Org => self.first_of(column, &value, |b| &mut b.card.org),
+            Binding::Department => self.first_of(column, &value, |b| &mut b.card.department),
+            Binding::Title | Binding::AnyTitle => self.first_of(column, &value, |b| &mut b.card.title),
             Binding::Profession => self.once(column, value, |b| &mut b.card.profession),
             Binding::Office => self.once(column, value, |b| &mut b.card.office),
             Binding::Manager => self.once(column, value, |b| &mut b.card.manager),
@@ -246,15 +291,16 @@ impl Builder {
             Binding::Nickname => self.once(column, value, |b| &mut b.card.nickname),
             Binding::Spouse => self.once(column, value, |b| &mut b.card.spouse),
             Binding::Note => self.once(column, value, |b| &mut b.card.note),
-            Binding::Categories => self.categories(column, &value),
+            Binding::Categories => self.categories(column, &value, false),
+            Binding::Labels => self.categories(column, &value, true),
             Binding::Birthday => self.date(column, &value, false),
             Binding::Anniversary => self.date(column, &value, true),
             Binding::Private => self.card.private |= matches!(fold(&value).as_str(), "true" | "vrai" | "yes" | "oui" | "1"),
             Binding::Sensitivity => self.card.private |= matches!(fold(&value).as_str(), "private" | "prive" | "confidential" | "confidentiel"),
-            Binding::Email(slot, kind) => self.typed(column, Target::Email, slot, kind, value),
-            Binding::Phone(slot, kind) => self.typed(column, Target::Phone, slot, kind, value),
-            Binding::Web(slot, kind) => self.typed(column, Target::Web, slot, kind, value),
-            Binding::Address(slot, kind, part) => self.address(column, slot, kind, part, value),
+            Binding::Email(slot, kind) => self.typed(column, Target::Email, slot, kind, &value),
+            Binding::Phone(slot, kind) => self.typed(column, Target::Phone, slot, kind, &value),
+            Binding::Web(slot, kind) => self.typed(column, Target::Web, slot, kind, &value),
+            Binding::Address(slot, kind, part) => self.address(column, slot, kind, part, &value),
             Binding::Label(_, _) => {}
         }
     }
@@ -292,7 +338,7 @@ pub(super) fn card(fields: &[String], columns: &[Option<Column>]) -> Option<(Car
     for (value, column) in fields.iter().zip(columns) {
         let Some(column) = column else { continue };
         if let Binding::Label(target, slot) = column.binding {
-            let label = text::clean(text::unprotect(value), false).chars().take(64).collect();
+            let label = text::clean(text::unprotect(value), false).chars().take(MAX_LABEL * MAX_CARD_PHONES).collect();
             builder.labels.insert((target, slot), label);
         }
     }

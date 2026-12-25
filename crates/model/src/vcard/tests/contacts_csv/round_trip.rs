@@ -8,8 +8,9 @@ use proptest::prelude::*;
 const NOTE_CHARS: &[char] = &['a', 'Z', '0', ' ', 'é', ',', ';', '"', '\\', '\'', '=', '+', '-', '@', '\t', '\r', '\n', '(', ')'];
 const DATES: &[&str] = &["", "1980-04-03", "--02-29", "2000-02-29", "1999-12-31"];
 
+/// Any text on one line, but for what Google puts between two values (` ::: `): it's read as two.
 fn ascii() -> impl Strategy<Value = String> {
-    "[ -~]{0,32}"
+    "[ -~]{0,32}".prop_map(|text| text.replace(":::", "::"))
 }
 
 fn address_of_someone() -> impl Strategy<Value = String> {
