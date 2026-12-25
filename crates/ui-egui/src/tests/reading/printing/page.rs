@@ -290,6 +290,13 @@ fn the_attachments_are_printed_too() {
     // The PDF attached went in as pictures of its pages: none of its own objects.
     assert!(raw.matches("/Subtype /Image").count() >= 4 && !text.contains("(Budget)"));
     assert_eq!(pdf.pages, 1 + 1 + 3 + 1 + 1, "the message, the picture, the PDF's three pages, the text, the message inside");
+    // The list chosen instead: they aren't printed after it.
+    if let What::Mail { table, .. } = &mut shown(&mut a).what {
+        *table = true;
+    }
+    shown(&mut a).changed = true;
+    settle(&ctx, &mut a);
+    assert!(!printed_text(&mut a).0.contains("(First note)"));
     let _ = std::fs::remove_dir_all(dir);
 }
 

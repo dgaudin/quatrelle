@@ -373,7 +373,9 @@ impl MailApp {
         };
         doc.setup = s.setup_as(&page.setup, &doc.title);
         doc.setup.paper = page.paper_used();
+        // Only with the message by itself: not after the list, once that's chosen.
         if page.files
+            && page.what.with_files().is_some()
             && let Attached::Made(made) = &page.attached
         {
             doc.blocks.extend(made.blocks.iter().cloned());
