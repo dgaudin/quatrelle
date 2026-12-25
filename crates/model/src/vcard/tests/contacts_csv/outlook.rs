@@ -83,3 +83,25 @@ Zoé,L3,L1,L2,Nantes,44,44000,France,1,2,3,4,BP 12,40001,CS 7,True,Amis\r\n";
     assert!(first("Prénom;Critère de diffusion\r\nZoé;Privé\r\n").private);
     assert!(!first("First Name,Sensitivity,Private\r\nZoé,Normal,False\r\n").private);
 }
+
+/// Outlook's `Title` is `Dr.` where the job has a column of its own, and the job in a file that
+/// has no other.
+#[test]
+fn a_title_is_before_the_name_when_the_job_has_its_column() {
+    let title = |text: &str| {
+        let card = first(text);
+        let [_, prefix, _] = card.name_extras();
+        (prefix, card.title)
+    };
+    let said = |prefix: &str, job: &str| (prefix.to_string(), job.to_string());
+    assert_eq!(title(FRENCH), said("M.", "Monteuse"));
+    assert_eq!(title("Title,First Name,Last Name,Job Title\r\nDr.,Sam,Okafor,Editor\r\n"), said("Dr.", "Editor"));
+    assert_eq!(title("Title,First Name,Last Name,Job Title\r\nDr.,Sam,Okafor,\r\n"), said("Dr.", ""), "an empty job leaves it before the name");
+    assert_eq!(title("Titre;Prénom;Nom;Fonction\r\nM.;Sam;Okafor;Monteur\r\n"), said("M.", "Monteur"));
+    assert_eq!(title("First Name,Title\r\nSam,Editor\r\n"), said("", "Editor"));
+    let mut card = Card { given: "Sam".into(), title: "Editor".into(), ..Default::default() };
+    card.set_name_extras("", "Dr.", "Jr.");
+    let text = csv::write(std::slice::from_ref(&card));
+    assert!(text.contains(",Title,Suffix,") && text.contains(",Job Title,"), "under the names Outlook reads: {text}");
+    assert_eq!(first(&text), card);
+}

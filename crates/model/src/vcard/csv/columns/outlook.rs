@@ -18,7 +18,8 @@ pub(super) fn simple(name: &str) -> Option<Binding> {
         "company" | "companyname" | "organization" | "organisation" | "organizationname" | "organisationname" | "employer" | "societe"
         | "nomdelasociete" => Org,
         "department" | "departmentname" | "service" => Department,
-        "jobtitle" | "title" | "titre" | "fonction" | "position" => Title,
+        "jobtitle" | "fonction" | "position" => Title,
+        "title" | "titre" => AnyTitle,
         "profession" | "role" | "metier" => Profession,
         "office" | "officelocation" | "bureau" => Office,
         "manager" | "managersname" | "responsable" | "nomduresponsable" => Manager,

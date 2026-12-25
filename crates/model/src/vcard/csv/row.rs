@@ -194,7 +194,7 @@ impl Builder {
             Binding::Suffix => self.suffix = value,
             Binding::Org => self.card.org = value,
             Binding::Department => self.card.department = value,
-            Binding::Title => self.card.title = value,
+            Binding::Title | Binding::AnyTitle => self.card.title = value,
             Binding::Profession => self.card.profession = value,
             Binding::Office => self.card.office = value,
             Binding::Manager => self.card.manager = value,

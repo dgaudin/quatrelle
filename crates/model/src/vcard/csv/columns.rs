@@ -44,6 +44,8 @@ pub(super) enum Binding {
     Org,
     Department,
     Title,
+    /// `Title` alone: the job, or what comes before the name ([`columns`] says which).
+    AnyTitle,
     Profession,
     Office,
     Manager,
@@ -88,6 +90,25 @@ pub(super) fn recognized(header: &[String]) -> usize {
 }
 
 /// Align recognized bindings with the header, keeping the original name for notes and notices.
+/// Outlook's `Title` is what comes before the name (`Dr.`) when the job has a column of its own:
+/// `Job Title`, or a second `Titre`, as its French export has.
 pub(super) fn columns(header: &[String]) -> Vec<Option<Column>> {
-    header.iter().map(|name| binding(name).map(|binding| Column { name: text::clean(text::unprotect(name), false), binding })).collect()
+    let bindings: Vec<Option<Binding>> = header.iter().map(|name| binding(name)).collect();
+    let job = bindings.iter().any(|b| matches!(b, Some(Binding::Title)));
+    let mut titles = bindings.iter().filter(|b| matches!(b, Some(Binding::AnyTitle))).count();
+    header
+        .iter()
+        .zip(bindings)
+        .map(|(name, binding)| {
+            let binding = match binding? {
+                Binding::AnyTitle => {
+                    let before_the_name = job || titles > 1;
+                    titles = 0;
+                    if before_the_name { Binding::Prefix } else { Binding::Title }
+                }
+                other => other,
+            };
+            Some(Column { name: text::clean(text::unprotect(name), false), binding })
+        })
+        .collect()
 }
