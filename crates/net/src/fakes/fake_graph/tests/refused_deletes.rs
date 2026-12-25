@@ -353,10 +353,23 @@ fn a_delete_the_server_never_answers_about_is_given_up_after_a_day() {
     seen.extend(whole(&pool));
     assert_eq!((away.waiting(), is_read(), seen.iter().filter(|e| refused(e)).count()), (2, false, 0), "it waits, and the next behind it");
     pool.shutdown_and_wait();
+    // Quatrelle closed for three days (or the clock put forward): not a time it waited. Asked twice since, it isn't
+    // given up (it went by when it first was, as this noted it).
+    let held = || -> Value { away.store.load_account_doc("a1", "held-change.json").unwrap() };
+    let mut before = held();
+    before["since"] = json!(crate::worker::now() - 3 * 24 * 3600);
+    away.store.save_account_doc("a1", "held-change.json", &before).unwrap();
+    let mut pool = away.online();
+    let mut seen = whole(&pool);
+    pool.submit(Job::SyncAll { account: "a1".into() });
+    seen.extend(whole(&pool));
+    assert_eq!((away.waiting(), seen.iter().filter(|e| refused(e)).count()), (2, 0), "{seen:?}");
+    pool.shutdown_and_wait();
+    assert!(held()["waited"].as_u64().is_some_and(|ms| ms < 60_000), "only what it waited: {}", held());
     // It has waited a day.
-    let mut held: Value = away.store.load_account_doc("a1", "held-change.json").unwrap();
-    held["since"] = json!(held["since"].as_i64().unwrap() - 24 * 3600);
-    away.store.save_account_doc("a1", "held-change.json", &held).unwrap();
+    let mut day = held();
+    day["waited"] = json!(24 * 3600 * 1000);
+    away.store.save_account_doc("a1", "held-change.json", &day).unwrap();
     let mut pool = away.online();
     let seen = whole(&pool);
     assert_eq!((away.waiting(), seen.iter().filter(|e| refused(e)).count()), (2, 0), "not before the server is seen to answer the rest");
@@ -366,6 +379,5 @@ fn a_delete_the_server_never_answers_about_is_given_up_after_a_day() {
     assert!(ids.iter().all(|id| away.there(id)) && away.asked("DELETE") == 0, "nothing deleted");
     assert_eq!(away.listed("Deleted Items").len(), 3, "they are back");
     pool.shutdown_and_wait();
-    let held: Value = away.store.load_account_doc("a1", "held-change.json").unwrap();
-    assert!(held["op"].is_null(), "deleted again, they wait a day of their own");
+    assert!(held()["op"].is_null(), "deleted again, they wait a day of their own");
 }

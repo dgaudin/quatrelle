@@ -388,6 +388,8 @@ pub(crate) struct Worker {
     whole_at: Option<Instant>,
     /// Whether a change's wait is noted (`changes/replaying/held.rs`); `None`: not looked at yet.
     held_noted: Option<bool>,
+    /// When the change waiting was last asked, since Quatrelle started.
+    held_seen: Option<Instant>,
     /// Not connecting again until asked (Send / Receive, a new start): the sign-in was refused,
     /// or the server said no to the account itself.
     auth_failed: bool,
@@ -599,6 +601,7 @@ impl Worker {
             last_full: None,
             whole_at: None,
             held_noted: None,
+            held_seen: None,
             auth_failed: false,
             token_retried: false,
             renewals: connect::Renewals::default(),

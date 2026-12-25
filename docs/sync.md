@@ -209,8 +209,10 @@ sign-in) leaves it waiting too, the account asking for the password.
 
 On JMAP, Exchange and Microsoft 365, a change the server gives no clear answer about (an HTTP 500 on one
 damaged message each time) waits, with every change made after it. Once the server has answered everything
-else for a day, over several starts of Quatrelle if need be (`held-change.json`), it's dropped as refused, and
-those after it go (`worker/changes/replaying/held.rs`).
+else for a day, it's dropped as refused, and
+those after it go (`worker/changes/replaying/held.rs`). The day is what it waited while Quatrelle was open and
+the server answered, added up over several starts (`held-change.json`): not the time Quatrelle was closed, the
+computer asleep or the connection lost, and the clock put forward counts for nothing.
 
 Folder changes (create, rename, move, delete) are pending actions too: `CREATE` + `SUBSCRIBE`,
 `RENAME` (subfolders follow; the cache directories move with them), `DELETE`. Deleting a folder
