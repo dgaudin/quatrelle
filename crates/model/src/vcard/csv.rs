@@ -96,6 +96,12 @@ fn date_order(text: &str, delimiter: char, header: &[String]) -> Option<dates::O
 
 /// Read a contacts CSV. `None` means that no header names a contact field we know.
 pub fn read(bytes: &[u8]) -> Option<Read> {
+    read_on(bytes, None)
+}
+
+/// [`read`] on a day (year, month, day): a date whose year has two digits is the last one that
+/// isn't to come.
+pub fn read_on(bytes: &[u8], today: Option<(u32, u32, u32)>) -> Option<Read> {
     if bytes.len() > MAX_INPUT_BYTES {
         return None;
     }
@@ -109,7 +115,7 @@ pub fn read(bytes: &[u8]) -> Option<Read> {
     if columns.iter().all(Option::is_none) {
         return None;
     }
-    let order = date_order(text, delimiter, &header.fields);
+    let dates = dates::Dates { order: date_order(text, delimiter, &header.fields), today };
     let mut read = Read { cards: Vec::new(), unread: 0, ignored: Vec::new() };
     // The columns, by their place, that hold something no card has.
     let mut left = BTreeSet::new();
@@ -125,7 +131,7 @@ pub fn read(bytes: &[u8]) -> Option<Read> {
             read.unread = read.unread.saturating_add(1);
             return true;
         }
-        match row::card(&row.fields, &columns, order) {
+        match row::card(&row.fields, &columns, dates) {
             Some((card, record)) if said.saturating_add(record.said) <= MAX_SAID => {
                 said = said.saturating_add(record.said);
                 read.cards.push(card);

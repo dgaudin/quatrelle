@@ -48,7 +48,7 @@ fn the_columns_language_says_it_when_the_file_doesnt() {
 /// What isn't a date says nothing of the others, and a year of two digits is still not read.
 #[test]
 fn only_a_real_date_says_the_order() {
-    for other in ["99/12/1980", "31/02/1980", "13/13/1980", "25/12/80", "80/12/25", "25/12", "1980/25/12", "25/12/1980/1", "x25/12/1980"] {
+    for other in ["99/12/1980", "31/02/1980", "13/13/1980", "25/12/03", "80/12/25", "25/12", "1980/25/12", "25/12/1980/1", "x25/12/1980"] {
         let read = dates(&format!("First Name,Birthday\r\nSam,03/04/1980\r\nIna,{other}\r\n"));
         assert_eq!(read, [said("", "", "Birthday: 03/04/1980"), said("", "", &format!("Birthday: {other}"))], "{other}");
     }

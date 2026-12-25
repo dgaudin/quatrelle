@@ -97,7 +97,7 @@ impl Known {
         let mut lines = Vec::new();
         if addresses.is_empty() && numbers.is_empty() {
             let unnamed = Card { name: String::new(), given: String::new(), family: String::new(), name_rest: String::new(), ..card.clone() };
-            let rest = csv::line(&Card { categories: Vec::new(), ..unnamed });
+            let rest = csv::line(&Card { categories: Vec::new(), note: card.note.trim_end().to_string(), ..unnamed });
             if names.is_empty() {
                 names.push(String::new());
             }

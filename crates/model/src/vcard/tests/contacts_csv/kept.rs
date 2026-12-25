@@ -82,8 +82,8 @@ fn past_what_a_card_holds_the_rest_is_in_the_note() {
 /// empty. A value past the last column's name is said by its place.
 #[test]
 fn only_columns_that_hold_something_are_said_to_be_left_out() {
-    let read = csv::read(b"First Name,Hobby,Language,,File As\r\nSam,,,,Sam\r\nIna,Chess,,x,\"Blanc, Ina\",y\r\n").unwrap();
-    assert_eq!(read.ignored, ["Hobby", "#4", "File As", "#6"]);
+    let read = csv::read(b"First Name,Account,Directory Server,,File As\r\nSam,,,,Sam\r\nIna,Chess,,x,\"Blanc, Ina\",y\r\n").unwrap();
+    assert_eq!(read.ignored, ["Account", "#4", "File As", "#6"]);
     assert_eq!(read.cards.first().map(|c| c.given.as_str()), Some("Sam"));
     let filed = first("File As,Company\r\nStudio Lantern,Lantern\r\n");
     assert_eq!(filed.name, "Studio Lantern", "a contact that has no other name");

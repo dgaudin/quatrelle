@@ -9,7 +9,7 @@ use libfuzzer_sys::fuzz_target;
 use quatrelle_model::vcard;
 
 fuzz_target!(|data: &[u8]| {
-    let Some(read) = vcard::csv::read(data) else { return };
+    let Some(read) = vcard::csv::read_on(data, Some((2026, 12, 25))) else { return };
     let cards = read.cards.iter().filter(|card| vcard::csv::whole(card)).take(16).cloned().collect::<Vec<_>>();
     let written = vcard::csv::write(&cards);
     let again = vcard::csv::read(written.as_bytes()).expect("our own columns are known");

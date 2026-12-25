@@ -22,7 +22,7 @@ fn category() -> impl Strategy<Value = String> {
 }
 
 fn note() -> impl Strategy<Value = String> {
-    prop::collection::vec(prop::sample::select(NOTE_CHARS), 0..64).prop_map(|v| v.into_iter().collect())
+    prop::collection::vec(prop::sample::select(NOTE_CHARS), 0..64).prop_map(|v| v.into_iter().collect::<String>().trim_end().to_string())
 }
 
 fn typed(values: Vec<String>, kind: &str) -> Vec<Typed> {

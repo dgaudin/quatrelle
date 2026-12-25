@@ -52,8 +52,7 @@ fn a_french_export_has_its_addresses_and_numbers() {
     assert_eq!(card.emails.iter().map(|e| e.value.as_str()).collect::<Vec<_>>(), ["zoe@studio.example", "z@maison.example"]);
     assert_eq!((card.birthday.as_str(), card.anniversary.as_str()), ("1980-04-03", "2001-07-14"));
     assert_eq!((card.office.as_str(), card.spouse.as_str(), card.assistant.as_str(), card.manager.as_str()), ("B12", "Sam", "Ana", "Jun"));
-    let ignored = csv::read(FRENCH.as_bytes()).unwrap().ignored;
-    assert_eq!(ignored, ["Type de messagerie", "Nom complet de l'adresse de messagerie", "Initiales"]);
+    assert!(csv::read(FRENCH.as_bytes()).unwrap().ignored.is_empty());
     assert_eq!((card.note.as_str(), card.categories.join(",")), ("Note", "Amis".into()));
 }
 
@@ -108,14 +107,14 @@ fn a_title_is_before_the_name_when_the_job_has_its_column() {
     assert_eq!(first(&text), card);
 }
 
-/// Outlook fills the initials in for everyone: nobody's nickname is `S.O.`, and the column is
-/// said to be left out.
+/// Outlook fills the initials in for everyone: nobody's nickname is `S.O.`, and there's nothing to
+/// say of it.
 #[test]
 fn initials_are_no_nickname() {
     for text in ["First Name,Last Name,Initials\r\nSam,Okafor,S.O.\r\n", "Prénom;Nom;Initiales\r\nSam;Okafor;S.O.\r\n"] {
         let read = csv::read(text.as_bytes()).unwrap();
         assert_eq!(read.cards.first().map(|c| c.nickname.as_str()), Some(""));
-        assert_eq!(read.ignored.len(), 1, "{:?}", read.ignored);
+        assert_eq!((read.ignored.len(), read.cards.first().map(|c| c.note.as_str())), (0, Some("")), "{:?}", read.ignored);
     }
     assert_eq!(first("First Name,Nickname,Initials\r\nSam,Sammy,S.O.\r\n").nickname, "Sammy");
 }

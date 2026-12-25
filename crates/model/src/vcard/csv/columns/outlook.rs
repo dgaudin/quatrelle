@@ -4,7 +4,7 @@
 //! Every name is [folded](super::normalized) first: `Dép/Région (bureau)` is `depregionbureau`.
 
 use super::super::super::MAX_CARD_EMAILS;
-use super::{Binding, Kind, Part};
+use super::{Binding, Kind, Part, Target};
 
 /// The fields written once, whatever the program.
 pub(super) fn simple(name: &str) -> Option<Binding> {
@@ -26,8 +26,9 @@ pub(super) fn simple(name: &str) -> Option<Binding> {
         "office" | "officelocation" | "bureau" => Office,
         "manager" | "managersname" | "responsable" | "nomduresponsable" => Manager,
         "assistant" | "assistantsname" | "assistante" | "nomdelassistante" | "nomdelassistant" => Assistant,
-        // Not `Initials`: Outlook fills them in for everyone, and nobody is called by them.
         "nickname" | "surnom" => Nickname,
+        // (Outlook fills them in for everyone: nobody is called by them.)
+        "initials" | "initiales" => Initials,
         "spouse" | "conjoint" | "conjointe" | "nomduconjoint" => Spouse,
         "note" | "notes" | "comments" | "commentaires" | "remarques" => Note,
         "category" | "categories" | "keywords" | "categorie" | "categoriesdivers" | "motscles" => Categories,
@@ -36,6 +37,34 @@ pub(super) fn simple(name: &str) -> Option<Binding> {
         "anniversary" | "weddinganniversary" | "anniversairedemariage" | "anniversairedemariageoufete" => Anniversary,
         "private" | "prive" => Private,
         "sensitivity" | "criteredediffusion" => Sensitivity,
+        // What a card has no field for is noted; not what Outlook writes for everyone.
+        "priority" | "priorite" => Noted(&["normal", "normale"]),
+        "gender" | "sexe" => Noted(&["unspecified", "nonspecifie"]),
+        "children"
+        | "enfants"
+        | "hobby"
+        | "hobbies"
+        | "passetemps"
+        | "loisirs"
+        | "location"
+        | "emplacement"
+        | "language"
+        | "langue"
+        | "referredby"
+        | "recommandepar"
+        | "billinginformation"
+        | "informationsfacturation"
+        | "informationsdefacturation"
+        | "mileage"
+        | "kilometrage"
+        | "user1"
+        | "user2"
+        | "user3"
+        | "user4"
+        | "utilisateur1"
+        | "utilisateur2"
+        | "utilisateur3"
+        | "utilisateur4" => Noted(&[]),
         _ => return None,
     })
 }
@@ -50,9 +79,19 @@ pub(super) fn typed(name: &str) -> Option<Binding> {
     use Binding::*;
     use Kind::Fixed;
     Some(match name {
-        "email" | "emailaddress" | "email1address" | "primaryemail" | "adressedemessagerie" | "adressemail" | "courriel" => Email(0, Fixed("")),
-        "email2address" | "secondaryemail" | "adressedemessagerie2" | "adressemessagerie2" => Email(1, Fixed("")),
-        "email3address" | "adressedemessagerie3" | "adressemessagerie3" => Email(2, Fixed("")),
+        // (`Adresse de courrier` as classic Outlook writes it, `Adresse de messagerie` as others do.)
+        "email" | "emailaddress" | "email1address" | "primaryemail" | "adressedecourrier" | "adressedemessagerie" | "adressemail" | "courriel" => {
+            Email(0, Fixed(""))
+        }
+        "email2address" | "secondaryemail" | "adressedecourrier2" | "adressedemessagerie2" | "adressemessagerie2" => Email(1, Fixed("")),
+        "email3address" | "adressedecourrier3" | "adressedemessagerie3" | "adressemessagerie3" => Email(2, Fixed("")),
+        // `SMTP` or `EX`: which it is shows in the address.
+        "emailtype" | "typedecourrier" | "typedemessagerie" => Label(Target::Email, 0),
+        "typedecourrier2" | "typedemessagerie2" => Label(Target::Email, 1),
+        "typedecourrier3" | "typedemessagerie3" => Label(Target::Email, 2),
+        "emaildisplayname" | "nomcompletdeladressedecourrier" | "nomcompletdeladressedemessagerie" => EmailName(0),
+        "email2displayname" | "nomcompletdeladressedecourrier2" | "nomcompletdeladressedemessagerie2" => EmailName(1),
+        "email3displayname" | "nomcompletdeladressedecourrier3" | "nomcompletdeladressedemessagerie3" => EmailName(2),
         "workemail" | "businessemail" | "adressemessagerieprofessionnelle" => Email(MAX_CARD_EMAILS, Fixed("work")),
         "homeemail" | "personalemail" | "adressemessageriepersonnelle" => Email(MAX_CARD_EMAILS + 1, Fixed("home")),
         // Each column a place of its own, in the order the card has them.

@@ -10,6 +10,15 @@ pub(super) enum Order {
     MonthFirst,
 }
 
+/// What is known of a file's dates before one is read.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Dates {
+    /// How the file writes a date that can be read two ways.
+    pub(super) order: Option<Order>,
+    /// The day it is (year, month, day): a year of two digits is the last one that isn't to come.
+    pub(super) today: Option<(u32, u32, u32)>,
+}
+
 /// What a file's dates say of their order: `25/12/2001` the day first, `12/25/2001` the month.
 #[derive(Default)]
 pub(super) struct Said {
@@ -23,6 +32,10 @@ impl Said {
         if let Some((first, second, year)) = year_last(date_alone(value)) {
             self.day_first |= first > 12 && second <= 12 && day(Some(year), second, first).is_some();
             self.month_first |= second > 12 && first <= 12 && day(Some(year), first, second).is_some();
+        } else if let Some((first, second, year)) = short_year(date_alone(value)) {
+            // (`25/12/03` may have the year first; `25/12/80` can't.)
+            self.day_first |= first > 12 && second <= 12 && year > 31 && day(None, second, first).is_some();
+            self.month_first |= second > 12 && first <= 12 && day(None, first, second).is_some();
         }
         !(self.day_first && self.month_first)
     }
@@ -82,9 +95,34 @@ fn year_last(date: &str) -> Option<(u32, u32, u32)> {
     Some((number(first)?, number(second)?, number(year)?))
 }
 
+/// The three numbers of a date whose year is last, in two digits, as Outlook writes it.
+fn short_year(date: &str) -> Option<(u32, u32, u32)> {
+    let mut parts = date.split(['-', '/', '.']);
+    let (first, second, year) = (parts.next()?, parts.next()?, parts.next()?);
+    if parts.next().is_some() || year.len() != 2 || first.len() > 2 || second.len() > 2 {
+        return None;
+    }
+    Some((number(first)?, number(second)?, number(year)?))
+}
+
+impl Dates {
+    /// [`read`], and a date whose year has two digits when its order and today's are known.
+    pub(super) fn read(self, value: &str) -> Option<String> {
+        let Some((first, second, short)) = short_year(date_alone(value)) else { return read(value, self.order) };
+        let (month, of_month) = match self.order? {
+            Order::DayFirst => (second, first),
+            Order::MonthFirst => (first, second),
+        };
+        let today = self.today?;
+        let recent = today.0.checked_div(100)?.checked_mul(100)?.checked_add(short)?;
+        let year = if (recent, month, of_month) > today { recent.checked_sub(100)? } else { recent };
+        day(Some(year), month, of_month)
+    }
+}
+
 /// A date as a card has it (`1980-04-03`, or `--04-03` without its year), when it can be read one
 /// way only, or `order` says which.
-pub(super) fn read(value: &str, order: Option<Order>) -> Option<String> {
+fn read(value: &str, order: Option<Order>) -> Option<String> {
     let date = date_alone(value);
     if let Some(rest) = date.strip_prefix("--") {
         if rest.len() == 4 && rest.bytes().all(|b| b.is_ascii_digit()) {

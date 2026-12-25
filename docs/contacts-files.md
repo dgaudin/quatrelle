@@ -20,6 +20,10 @@ is added before **Add**. Nobody there already is changed.
   ones), Thunderbird. The columns are known by their name, whatever their order.
 - **Form:** commas, semicolons or tabs, or the separator Excel is told on a first line (`sep=;`);
   UTF-8, UTF-16, or Windows-1252 as older Outlooks write.
+- **Outlook's own columns:** what it writes for everyone (`SMTP`, `Normal`, `Unspecified`, `False`,
+  the initials, an address shown by the name and itself) is passed over. What a card has no field for
+  (children, hobby, language, location, referred by, the four of the user's own…) goes to the note
+  with its name. An address given by Exchange's internal name is read from the name it's shown by.
 - **Title:** beside a column for the job, `Title` is what comes before the name (`Dr.`); alone, it is
   the job.
 - **Several values in one cell**, as Google writes them (`a@x.example ::: b@x.example`), are as many.
@@ -30,7 +34,8 @@ is added before **Add**. Nobody there already is changed.
 - **Dates:** `03/04/1980` is April or March as the computer that wrote it was set. The file says
   which when one of its dates can be read one way only (`25/12/2001`, `12/25/2001`), in any line and
   either column; else Outlook's columns in French mean the day comes first. A file with both orders,
-  or that says nothing, leaves such a date in the note, and so does a year of two digits.
+  or that says nothing, leaves such a date in the note. A year of two digits, as Outlook writes it, is
+  the last one that isn't to come, once the order is known.
 
 What has no place on a card isn't lost without a word:
 
@@ -95,7 +100,8 @@ an e-mail address that isn't one goes to the note. In the browser a file of 16 M
 ## 4. What was tried
 
 Google Contacts' three exports of a real address book (names and e-mail addresses only): its own CSV,
-the one for Outlook, and its `.vcf`. Files made after the other programs' own columns, and every shape
+the one for Outlook, and its `.vcf`. Classic Outlook in French: its CSV of ninety-two columns, for one
+made-up contact, and its own card (vCard 2.1) with a picture. Files made after the other programs' own columns, and every shape
 of hostile file we could think of (see `fuzz/README.md`, `contacts_csv` and `vcard`). Not tried: a
-file fresh from Outlook or Thunderbird, bringing our files into any of the three, and a real Exchange
+file fresh from Outlook in another language or from Thunderbird, bringing our files into any of the three, and a real Exchange
 or Microsoft 365 account.

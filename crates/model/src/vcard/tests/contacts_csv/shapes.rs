@@ -66,6 +66,11 @@ fn a_full_file_is_read_in_a_bounded_time() {
         ("a quote never closed", [head.clone(), b"\"".to_vec(), vec![b'a'; most - head.len() - 1]].concat()),
         ("quotes", fill(b"\"\"\"\",")),
         ("wide rows", fill(format!("{}\n", "x,".repeat(csv::MAX_COLUMNS)).as_bytes())),
+        ("names shown", {
+            let words = "ab ".repeat(170_000);
+            let row = format!("{words},x@y.example,{words}\n");
+            format!("First Name,E-mail Address,E-mail Display Name\n{}", row.repeat((most - 60) / row.len())).into_bytes()
+        }),
         ("dates that say nothing", [b"First Name,Birthday\n".to_vec(), b"x,03/04/1980\n".repeat((most - 20) / 13)].concat()),
         ("values in a cell", fill(b"x,,1 ::: 2 ::: 3 ::: 4 ::: 5\n")),
     ] {

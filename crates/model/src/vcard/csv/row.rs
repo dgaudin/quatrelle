@@ -2,11 +2,11 @@
 // Copyright (c) 2026 Didier Gaudin
 //! One CSV record becomes one card, with typed values collected by their Google slot.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use super::super::{Card, MAX_CARD_ADDRESSES, MAX_CARD_EMAILS, MAX_CARD_LINKS, MAX_CARD_PHONES, PostalAddress, Typed, card_categories};
 use super::columns::{Binding, Column, Kind, Part, Target};
-use super::dates::{self, Order};
+use super::dates::Dates;
 use super::{marks, text};
 use crate::addr::is_valid_email;
 
@@ -99,10 +99,12 @@ struct Builder {
     prefix: String,
     suffix: String,
     file_as: Option<(usize, String)>,
+    initials: Option<(String, String)>,
+    /// How each address is shown, by its slot, with its column's name.
+    email_names: BTreeMap<usize, (String, String)>,
     /// What the card has no place for, with its column's name: the end of its note.
     notes: Vec<String>,
-    /// How the file writes a date that can be read two ways.
-    order: Option<Order>,
+    dates: Dates,
     read: Record,
 }
 
@@ -118,6 +120,12 @@ pub(super) struct Record {
 /// A word as it's compared: its letters and digits, without case or accents.
 fn fold(word: &str) -> String {
     crate::search::fold_word(word).chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
+/// The address at the end of a name it's shown by, between brackets.
+fn in_brackets(shown: &str) -> Option<&str> {
+    let (_, last) = shown.trim_end().strip_suffix(')')?.rsplit_once('(')?;
+    Some(last.trim()).filter(|address| is_valid_email(address))
 }
 
 /// The kind a label says, `None` when it's a name someone made up.
@@ -174,7 +182,7 @@ impl Builder {
         if day.contains('0') && day.chars().all(|c| c == '0' || !c.is_alphanumeric()) {
             return;
         }
-        match dates::read(value, self.order) {
+        match self.dates.read(value) {
             Some(date) => self.once(column, date, |b| if anniversary { &mut b.card.anniversary } else { &mut b.card.birthday }),
             None => self.note(&column.name, value),
         }
@@ -208,11 +216,16 @@ impl Builder {
         if value.trim().is_empty() {
             return true;
         }
-        // What isn't an address (Exchange's own, `/o=…/cn=…`) would have the whole card refused.
-        let value = if target == Target::Email { value.trim() } else { value };
-        if target == Target::Email && !is_valid_email(value) {
-            return false;
-        }
+        // What isn't an address would have the whole card refused. Exchange's own name for one
+        // (`/o=…/cn=…`) has it beside, between brackets in the name it's shown by.
+        let shown = self.email_names.get(&slot).filter(|_| target == Target::Email).and_then(|(_, shown)| in_brackets(shown));
+        let value = match (target, shown) {
+            (Target::Email, _) if is_valid_email(value) => value.trim(),
+            (Target::Email, Some(address)) if value.trim_start().starts_with('/') => address,
+            (Target::Email, _) => return false,
+            _ => value,
+        };
+        let value = value.to_string();
         let (there, most) = match target {
             Target::Email => (&self.emails, MAX_CARD_EMAILS),
             Target::Phone => (&self.phones, MAX_CARD_PHONES),
@@ -229,7 +242,7 @@ impl Builder {
         }
         // The label is looked at for a value that is kept, not for each of a long cell.
         let (kind, label) = self.kind(rule, nth);
-        let typed = Typed { value: value.to_string(), kind };
+        let typed = Typed { value: value.clone(), kind };
         match target {
             Target::Email => self.emails.insert(place, typed),
             Target::Phone => self.phones.insert(place, typed),
@@ -237,7 +250,7 @@ impl Builder {
             Target::Address => None,
         };
         if let Some(label) = label {
-            self.note(&label, value);
+            self.note(&label, &value);
         }
         true
     }
@@ -294,7 +307,7 @@ impl Builder {
 
     fn value(&mut self, at: usize, column: &Column, raw: &str) {
         let binding = column.binding;
-        if matches!(binding, Binding::Label(_, _)) {
+        if matches!(binding, Binding::Label(_, _) | Binding::EmailName(_)) {
             return;
         }
         let is_name = matches!(
@@ -333,18 +346,56 @@ impl Builder {
             Binding::Assistant => self.once(column, value, |b| &mut b.card.assistant),
             Binding::Nickname => self.once(column, value, |b| &mut b.card.nickname),
             Binding::Spouse => self.once(column, value, |b| &mut b.card.spouse),
-            Binding::Note => self.once(column, value, |b| &mut b.card.note),
+            // (Outlook ends one with empty lines.)
+            Binding::Note => self.once(column, value.trim_end().to_string(), |b| &mut b.card.note),
+            Binding::Initials => self.initials = Some((column.name.clone(), value)),
+            Binding::Noted(usual) => {
+                if !usual.contains(&fold(&value).as_str()) {
+                    self.note(&column.name, &value);
+                }
+            }
             Binding::Categories => self.categories(column, &value, false),
             Binding::Labels => self.categories(column, &value, true),
             Binding::Birthday => self.date(column, &value, false),
             Binding::Anniversary => self.date(column, &value, true),
             Binding::Private => self.card.private |= matches!(fold(&value).as_str(), "true" | "vrai" | "yes" | "oui" | "1"),
-            Binding::Sensitivity => self.card.private |= matches!(fold(&value).as_str(), "private" | "prive" | "confidential" | "confidentiel"),
+            Binding::Sensitivity => match fold(&value).as_str() {
+                "private" | "prive" | "confidential" | "confidentiel" => self.card.private = true,
+                "normal" | "normale" => {}
+                _ => self.note(&column.name, &value),
+            },
             Binding::Email(slot, kind) => self.typed(column, Target::Email, slot, kind, &value),
             Binding::Phone(slot, kind) => self.typed(column, Target::Phone, slot, kind, &value),
             Binding::Web(slot, kind) => self.typed(column, Target::Web, slot, kind, &value),
             Binding::Address(slot, kind, part) => self.address(column, slot, kind, part, &value),
-            Binding::Label(_, _) => {}
+            Binding::Label(_, _) | Binding::EmailName(_) => {}
+        }
+    }
+
+    /// Outlook writes everyone's initials, and shows each address by the name and the address once
+    /// more: noted only when they say something else.
+    fn said_again(&mut self) {
+        let names = [&self.card.given, &self.additional, &self.card.family].map(|name| in_words(name));
+        if let Some((column, initials)) = self.initials.take() {
+            let first =
+                |names: &[String]| names.iter().flat_map(|name| name.split_whitespace()).filter_map(|word| word.chars().next()).collect::<String>();
+            let [given, _, family] = names.clone();
+            let (whole, short) = (first(&names), first(&[given, family]));
+            if ![whole, short].contains(&fold(&initials)) {
+                self.note(&column, &initials);
+            }
+        }
+        let c = &self.card;
+        let mut said = in_words(&[&c.name, &self.prefix, &self.suffix, &c.nickname, &c.org].map(|x| x.as_str()).join(" "));
+        said.push_str(&names.concat());
+        for email in self.emails.values() {
+            said.push_str(&in_words(&email.value));
+        }
+        let said: HashSet<&str> = said.split_whitespace().collect();
+        for (column, shown) in std::mem::take(&mut self.email_names).into_values() {
+            if !in_words(&shown).split_whitespace().all(|word| said.contains(word)) {
+                self.note(&column, &shown);
+            }
         }
     }
 
@@ -357,6 +408,7 @@ impl Builder {
                 self.read.left.push(at);
             }
         }
+        self.said_again();
         for mut address in std::mem::take(&mut self.addresses).into_values() {
             let column = std::mem::take(&mut address.column);
             let (address, other) = address.finish();
@@ -388,10 +440,16 @@ impl Builder {
 }
 
 /// Read one record: its card, and what is left out of it. Label columns are collected first, so they can follow their values.
-pub(super) fn card(fields: &[String], columns: &[Option<Column>], order: Option<Order>) -> Option<(Card, Record)> {
-    let mut builder = Builder { order, ..Default::default() };
+pub(super) fn card(fields: &[String], columns: &[Option<Column>], dates: Dates) -> Option<(Card, Record)> {
+    let mut builder = Builder { dates, ..Default::default() };
     for (value, column) in fields.iter().zip(columns) {
         let Some(column) = column else { continue };
+        if let Binding::EmailName(slot) = column.binding {
+            let shown = text::clean(&marks::unprotect(value), true);
+            if !shown.trim().is_empty() {
+                builder.email_names.entry(slot).or_insert_with(|| (column.name.clone(), shown));
+            }
+        }
         if let Binding::Label(target, slot) = column.binding {
             let label = text::clean(&marks::unprotect(value), true).chars().take(MAX_LABEL * MAX_CARD_PHONES).collect();
             builder.labels.insert((target, slot), label);

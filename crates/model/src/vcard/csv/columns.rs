@@ -64,6 +64,11 @@ pub(super) enum Binding {
     Anniversary,
     Private,
     Sensitivity,
+    Initials,
+    /// Something a card has no field for: noted, but for the values that say nothing.
+    Noted(&'static [&'static str]),
+    /// How an address is shown (`Zoé Martin (zoe@studio.example)`).
+    EmailName(usize),
     Email(usize, Kind),
     Phone(usize, Kind),
     Web(usize, Kind),

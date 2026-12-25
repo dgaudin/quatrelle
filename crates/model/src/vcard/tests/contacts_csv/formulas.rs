@@ -109,7 +109,7 @@ proptest! {
         note in prop::collection::vec(prop::sample::select(&['=', '+', '-', '@', '\'', '"', ';', ',', '\t', '\r', '\n', ' ', '|', '(', '1', 'a', 'é'][..]), 0..40),
         given in prop::collection::vec(prop::sample::select(&['=', '+', '-', '@', '\'', '"', ';', ',', ' ', '|', '1', 'a'][..]), 0..12),
     ) {
-        let card = Card { name: "Sam".into(), given: given.into_iter().collect(), note: note.into_iter().collect(), ..Default::default() };
+        let card = Card { name: "Sam".into(), given: given.into_iter().collect(), note: note.into_iter().collect::<String>().trim_end().to_string(), ..Default::default() };
         let text = written(&card);
         let bad: Vec<&str> = cells(&text).filter(|cell| formula(cell)).collect();
         prop_assert!(bad.is_empty(), "{:?} in {:?}", bad, text);

@@ -31,10 +31,13 @@ impl Session {
     /// bytes until the model has detected their encoding; no UID is invented for identity.
     pub(crate) fn file_csv(&mut self, bytes: &[u8]) -> Result<FromFile<Card>, CmdError> {
         let account = self.pim_account(None)?;
+        let today = self.clock.now.saturating_add(i64::from(self.clock.offset)).div_euclid(86_400);
+        let (year, month, day) = quatrelle_model::dates::civil_from_days(today);
+        let today = u32::try_from(year).ok().map(|year| (year, month, day));
         let p = self.pim_mut(&account);
         let book = p.default_book().ok_or_else(|| CmdError::Disabled("no address book to add to".into()))?;
         let mut held = FromFile::new(account.clone(), book.id.clone(), book.name.clone());
-        let read = csv::read(bytes).ok_or_else(|| CmdError::Params(NOT_CONTACTS.into()))?;
+        let read = csv::read_on(bytes, today).ok_or_else(|| CmdError::Params(NOT_CONTACTS.into()))?;
         let csv::Read { cards, unread, ignored } = read;
         held.unreadable = unread;
         held.ignored = ignored;
