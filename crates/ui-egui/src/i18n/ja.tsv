@@ -2278,7 +2278,6 @@ folder	Conflicts	競合
 	It can't be encrypted for {names}: no certificate	{names} 宛てには暗号化できません: 証明書がありません
 	Downloading {name}…	{name} をダウンロードしています…
 	{name} could not be downloaded: {error}	{name} をダウンロードできませんでした: {error}
-	The system's print window isn't available: opened as a PDF, print it from the viewer	システムの印刷ウィンドウを使用できません: PDF で開きました。ビューアーから印刷してください
 	Sent to the printer	プリンターに送信しました
 	Downloaded as a PDF: print it from the viewer	PDF としてダウンロードしました: ビューアーから印刷してください
 	Add to an Outlook data file…	Outlook データ ファイルに追加…
@@ -3420,10 +3419,8 @@ kind	Home	自宅
 	Remove picture	画像を削除
 	Next message	次のメッセージ
 	Previous message	前のメッセージ
-	Downloaded as a PDF: look it over in the viewer	PDFとしてダウンロードしました。ビューアーでご確認ください
 	Guests	ゲスト
 	Navigate	ナビゲート
-	Print preview	印刷プレビュー
 	Quatrelle data file	Quatrelle データファイル
 	There's no folder to put the print preview in	印刷プレビューを保存するフォルダーがありません
 	{answer}: {n}	{answer}: {n}
@@ -4926,3 +4923,90 @@ key	Right	→
 	Remove the copy of the address book	アドレス帳のコピーを削除
 	For {address}, the address book gives this person, whose address is another.	{address} に対してアドレス帳が示すのはこのユーザーですが、アドレスは異なります。
 	The server no longer offers a copy: this one, of {date}, won't be renewed.	サーバーはコピーを提供しなくなりました。{date} のこのコピーは更新されません。
+# Printing: the print page, page setup, printers.
+	Printer	プリンター
+	Copies	部数
+	Memo	メモ
+	Pages	ページ
+	All pages	すべてのページ
+	Page	ページ
+	1 page	1 ページ
+	{n} pages	{n} ページ
+	of {total}	/ {total}
+	Page {n} of {total}	{total} ページ中 {n} ページ目
+	Previous page	前のページ
+	Next page	次のページ
+	One page	1 ページずつ
+	Page width	ページの幅
+	Several pages	複数ページ
+	Smaller	縮小
+	Larger	拡大
+	Print…	印刷…
+	Download as a PDF	PDF でダウンロード
+	It's printed from the PDF viewer it opens in	開いた PDF ビューアーから印刷します
+	The system's window asks which printer, and how many copies	プリンターと部数はシステムの画面で選びます
+	There's no way to a printer from here: save a PDF, and print it from its viewer	ここからプリンターは使えません。PDF を保存して、ビューアーから印刷してください
+	Sending to the printer…	プリンターに送信中…
+	{n} of the messages aren't in it: their text isn't on this computer	{n} 件のメッセージは含まれていません。本文がこのコンピューターにありません
+	Choose a printer	プリンターを選択
+	{name} (default)	{name}（既定）
+	This computer has no printer	このコンピューターにはプリンターがありません
+	Looking for the printers…	プリンターを探しています…
+	Look for printers again	プリンターをもう一度探す
+	The whole list	リスト全体
+	The selected messages ({n})	選択したメッセージ（{n}）
+	The {n} selected messages, each on a new page	選択した {n} 件のメッセージ（それぞれ新しいページから）
+	{n} messages	メッセージ {n} 件
+	Day, tasks and week in three columns	1 日・タスク・週を 3 列で
+	Type the pages as in 1-3, 5	ページは 1-3, 5 のように入力してください
+	There's no such page	そのページはありません
+	Sides	印刷面
+	One side	片面
+	Both sides, turned on the long edge	両面（長辺とじ）
+	Both sides, turned on the short edge	両面（短辺とじ）
+	Letter (US)	レター (US)
+	Legal (US)	リーガル (US)
+	Executive (US)	エグゼクティブ (US)
+	Tabloid (US)	タブロイド (US)
+	Page setup	ページ設定
+	Portrait	縦
+	Landscape	横
+	Paper	用紙
+	Margins	余白
+margins	Narrow	狭い
+margins	Wide	広い
+margins	Normal	標準
+	My own	独自の設定
+	More choices…	その他の設定…
+	Fewer choices	設定を減らす
+	Top	上
+	Middle	中央
+	Over each page	各ページの上部
+	Under each page	各ページの下部
+	The page number	ページ番号
+	The page number and how many	ページ番号と総ページ数
+	The day and time it's printed	印刷した日時
+	My name	自分の名前
+	The title	タイトル
+	My own text	自分のテキスト
+	As it was at first	最初の設定に戻す
+	Print the attachment too	添付ファイルも印刷
+	Print the {n} attachments too	{n} 個の添付ファイルも印刷
+	Getting the attachments ready…	添付ファイルを準備しています…
+	{name}: the first {n} pages of {total}	{name}: 全 {total} ページのうち最初の {n} ページ
+	{name}: not printed, open it to print it from its own program	{name}: 印刷されません。開いて、そのアプリから印刷してください
+	{name}: not printed, it can't be read	{name}: 印刷されません。読み取れません
+	The system's print window…	システムの印刷画面…
+	Open in the PDF viewer	PDF ビューアーで開く
+	There's nothing to show	表示するものがありません
+	This page can't be shown here	このページはここに表示できません
+	There's nothing to print here	ここには印刷するものがありません
+	Another document is being sent to the printer	別の文書をプリンターに送信中です
+	It couldn't be printed: {error}	印刷できませんでした: {error}
+	The pages couldn't be laid out	ページを作成できませんでした
+	The attachments couldn't be made ready to print	添付ファイルを印刷用に準備できませんでした
+	The message isn't open any more	メッセージはもう開いていません
+	there's no way to a printer from here	ここからプリンターは使えません
+	the system's print window isn't available	システムの印刷画面を利用できません
+	Save messages as PDF	メッセージを PDF として保存
+	Left	左

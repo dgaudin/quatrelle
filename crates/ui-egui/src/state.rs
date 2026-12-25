@@ -291,6 +291,8 @@ pub struct UiState {
     pub(crate) find: reading::Finds,
     /// The File page, while it's open.
     pub backstage: Option<backstage::Backstage>,
+    /// The print page open, in the main window, a message's or its own (`panes/print.rs`).
+    pub(crate) print_page: Option<Box<crate::panes::print::PrintPage>>,
     /// The month the calendar's small month shows (`year * 12 + month - 1`; `None`: the day on
     /// screen's).
     pub(crate) mini_month: Option<i64>,

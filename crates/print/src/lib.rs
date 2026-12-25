@@ -14,16 +14,24 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 mod blocks;
+pub mod cups;
 mod face;
 mod layout;
 mod paper;
+mod picked;
+mod picture;
+mod setup;
 #[cfg(test)]
 mod tests;
+mod visual;
 mod whole_words;
 mod writer;
 
-pub use blocks::{HourEvent, Hours, HoursDay};
+pub use blocks::{Columns, HourEvent, Hours, HoursDay, OtherHours};
 pub use paper::Paper;
+pub use picked::{MAX_COPIES, Picked, page_ranges};
+pub use picture::{Image, MAX_SIDE};
+pub use setup::{Mark, Setup};
 pub use whole_words::whole_words;
 
 /// What goes on the pages.
@@ -40,8 +48,13 @@ pub struct Doc {
     /// Said at the end of a text too long for the pages, in the window's language (English when
     /// empty).
     pub cut: String,
-    /// The paper it's laid out on (A4 unless the system or the region says otherwise).
-    pub paper: Paper,
+    /// The paper it's laid out on, its margins, and what's said over and under each page.
+    pub setup: Setup,
+    /// In a language written from the right: its header and its lists start there.
+    pub rtl: bool,
+    /// Documents after it, each starting on a new page (several messages printed at once): their
+    /// title, header, text and blocks, on this one's paper.
+    pub next: Vec<Doc>,
 }
 
 /// Something laid out after the text.
@@ -52,6 +65,18 @@ pub enum Block {
     Table(Table),
     /// Days with their hours, as a calendar's day and week views show them.
     Hours(Hours),
+    /// Blocks side by side (a day, its tasks and its week).
+    Columns(Columns),
+    /// A picture, `points` its size on paper (96 dots to an inch when none), made to fit.
+    Picture {
+        image: Image,
+        points: Option<(f32, f32)>,
+    },
+    /// A picture that is a page by itself (a page of a PDF attached).
+    Sheet {
+        image: Image,
+        points: Option<(f32, f32)>,
+    },
     /// What follows starts on a new page.
     PageBreak,
 }
@@ -117,7 +142,7 @@ pub struct Cell {
     pub hidden: usize,
 }
 
-/// Font files to embed (TrueType or OpenType with TrueType outlines).
+/// Font files to embed (TrueType or OpenType, [`embeds`]).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Fonts<'a> {
     pub regular: &'a [u8],
@@ -128,13 +153,18 @@ pub struct Fonts<'a> {
     pub fallbacks: &'a [&'a [u8]],
 }
 
-const MARGIN: f32 = 56.0;
-/// Most pages written (a very long message is cut, with a note).
+/// Most pages laid out (a very long message is cut, with a note).
 const MAX_PAGES: usize = 500;
 
 /// The title printed: the document's, `(no subject)` when it has none.
 fn title_of(doc: &Doc) -> String {
     if doc.title.trim().is_empty() { "(no subject)".to_string() } else { doc.title.clone() }
+}
+
+/// Whether a font file can be embedded: TrueType outlines, or PostScript ones that don't vary and
+/// go by the font's own glyph numbers. One that can't leaves the pages in Helvetica.
+pub fn embeds(font: &[u8]) -> bool {
+    face::Font::parse(font).is_some()
 }
 
 /// The first `max` characters of `text` or fewer, never a cluster cut apart (an accent typed
@@ -156,10 +186,26 @@ pub fn cut(text: &str, max: usize) -> &str {
 
 /// The document as PDF bytes.
 pub fn pdf(doc: &Doc, fonts: Option<Fonts<'_>>) -> Result<Vec<u8>, String> {
+    pdf_of(doc, fonts, &Picked::default()).map(|m| m.pdf)
+}
+
+/// A PDF made, and how many pages its document has, whichever were written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Made {
+    pub pdf: Vec<u8>,
+    pub pages: usize,
+}
+
+/// The pages `picked` of the document as PDF bytes; an error when it picks none there is.
+pub fn pdf_of(doc: &Doc, fonts: Option<Fonts<'_>>, picked: &Picked) -> Result<Made, String> {
     let (mut faces, mut extra) = writer::faces(fonts);
-    let paper = doc.paper.checked();
-    let pages = layout::lay_out(doc, &faces, paper.width, paper.height);
-    Ok(writer::write(&title_of(doc), &pages, &mut faces, &mut extra, paper.width, paper.height))
+    let pages = layout::lay_out(doc, &faces);
+    let list = picked.list(pages.len());
+    if list.is_empty() {
+        return Err("no such page".into());
+    }
+    let (w, h) = doc.setup.size();
+    Ok(Made { pdf: writer::write(&title_of(doc), &pages, &list, &mut faces, &mut extra, (w, h)), pages: pages.len() })
 }
 
 /// What a PDF's pages draw, as written: each compressed stream inflated (one too large left

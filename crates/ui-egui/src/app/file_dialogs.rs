@@ -11,9 +11,9 @@ use crate::*;
 mod data_files;
 mod printing;
 
-pub use printing::PrintWhat;
+pub use printing::PrintForm;
 
-/// The file dialog open, and what asked for it; the print window too.
+/// The file dialog open, and what asked for it; what's being printed too.
 #[derive(Default)]
 pub(crate) struct FileDialogs {
     /// What runs again once the open dialog is answered, in the place that asked (the message
@@ -21,9 +21,11 @@ pub(crate) struct FileDialogs {
     asked: Option<Action>,
     /// The answer, while that runs again.
     answer: Option<Vec<PathBuf>>,
-    /// While the system's print window is open: what runs if it fails (the PDF opened in the
-    /// viewer, for the message it was asked for).
+    /// While Quick print sends a message: what runs if it's refused (the print page, for the
+    /// message it was asked for).
     printing: Option<Action>,
+    /// What the print page makes, and sends.
+    sending: printing::Sending,
     /// The system's paper is known ([`crate::Services::paper`]): asked for as each PDF is made
     /// until it is.
     paper_known: bool,
@@ -65,8 +67,7 @@ impl MailApp {
             | Action::SaveMessage
             | Action::ExportPdf
             | Action::Print
-            | Action::QuickPrint
-            | Action::PrintAsPdf => match &self.session.reading {
+            | Action::QuickPrint => match &self.session.reading {
                 Some(r) => Action::InWindow(r.key.clone(), Box::new(a)),
                 None => a,
             },

@@ -394,9 +394,8 @@ fn action_row(
             acts.push(Action::Print);
             ui.close();
         }
-        // Issue #323: the system's print dialog shows no pages; this shows it as it prints.
-        if item(ui, Icon::Print, "Print preview") {
-            acts.push(Action::PrintPreview);
+        if item(ui, Icon::Print, "Quick print") {
+            acts.push(Action::QuickPrint);
             ui.close();
         }
         if item(ui, Icon::File, "Save as PDF…") {

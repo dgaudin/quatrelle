@@ -2282,7 +2282,6 @@ folder	Conflicts	衝突
 	It can't be encrypted for {names}: no certificate	無法為 {names} 加密：沒有憑證
 	Downloading {name}…	正在下載 {name}…
 	{name} could not be downloaded: {error}	無法下載 {name}: {error}
-	The system's print window isn't available: opened as a PDF, print it from the viewer	系統的列印視窗無法使用: 已以 PDF 開啟, 請從檢視器列印
 	Sent to the printer	已傳送到印表機
 	Downloaded as a PDF: print it from the viewer	已下載為 PDF: 請從檢視器列印
 	Add to an Outlook data file…	新增至 Outlook 資料檔…
@@ -3434,10 +3433,8 @@ kind	Home	住家
 	Remove picture	刪除圖片
 	Next message	下一封訊息
 	Previous message	上一封訊息
-	Downloaded as a PDF: look it over in the viewer	已下載為 PDF：請在檢視器中查看
 	Guests	來賓
 	Navigate	瀏覽
-	Print preview	列印預覽
 	Quatrelle data file	Quatrelle 資料檔案
 	There's no folder to put the print preview in	沒有可放置列印預覽的資料夾
 	{answer}: {n}	{answer}：{n}
@@ -4940,3 +4937,90 @@ key	Right	向右鍵
 	Remove the copy of the address book	移除通訊錄的複本
 	For {address}, the address book gives this person, whose address is another.	對於 {address}，通訊錄提供的是此人，其地址不同。
 	The server no longer offers a copy: this one, of {date}, won't be renewed.	伺服器不再提供複本：{date} 的這份複本不會再更新。
+# Printing: the print page, page setup, printers.
+	Printer	印表機
+	Copies	份數
+	Memo	備忘錄
+	Pages	頁
+	All pages	所有頁
+	Page	頁
+	1 page	1 頁
+	{n} pages	{n} 頁
+	of {total}	/ {total}
+	Page {n} of {total}	第 {n} 頁，共 {total} 頁
+	Previous page	上一頁
+	Next page	下一頁
+	One page	單頁
+	Page width	頁寬
+	Several pages	多頁
+	Smaller	縮小
+	Larger	放大
+	Print…	列印…
+	Download as a PDF	下載為 PDF
+	It's printed from the PDF viewer it opens in	在開啟它的 PDF 檢視器中列印
+	The system's window asks which printer, and how many copies	由系統視窗詢問印表機和份數
+	There's no way to a printer from here: save a PDF, and print it from its viewer	這裡無法使用印表機：請儲存為 PDF，再從檢視器列印
+	Sending to the printer…	正在傳送到印表機…
+	{n} of the messages aren't in it: their text isn't on this computer	有 {n} 封郵件未包含在內：其內文不在這部電腦上
+	Choose a printer	選擇印表機
+	{name} (default)	{name}（預設）
+	This computer has no printer	這部電腦沒有印表機
+	Looking for the printers…	正在尋找印表機…
+	Look for printers again	重新尋找印表機
+	The whole list	整個清單
+	The selected messages ({n})	選取的郵件（{n}）
+	The {n} selected messages, each on a new page	選取的 {n} 封郵件，每封從新頁開始
+	{n} messages	{n} 封郵件
+	Day, tasks and week in three columns	日、工作和週分三欄
+	Type the pages as in 1-3, 5	請以 1-3, 5 的形式輸入頁碼
+	There's no such page	沒有這一頁
+	Sides	列印面
+	One side	單面
+	Both sides, turned on the long edge	雙面，沿長邊翻轉
+	Both sides, turned on the short edge	雙面，沿短邊翻轉
+	Letter (US)	信紙 (US)
+	Legal (US)	法律用紙 (US)
+	Executive (US)	行政用紙 (US)
+	Tabloid (US)	小報用紙 (US)
+	Page setup	版面設定
+	Portrait	直向
+	Landscape	橫向
+	Paper	紙張
+	Margins	邊界
+margins	Narrow	窄
+margins	Wide	寬
+margins	Normal	標準
+	My own	自訂
+	More choices…	更多選項…
+	Fewer choices	較少選項
+	Top	上
+	Middle	中
+	Over each page	每頁頂端
+	Under each page	每頁底端
+	The page number	頁碼
+	The page number and how many	頁碼和總頁數
+	The day and time it's printed	列印的日期和時間
+	My name	我的姓名
+	The title	標題
+	My own text	我的文字
+	As it was at first	還原初始設定
+	Print the attachment too	同時列印附件
+	Print the {n} attachments too	同時列印 {n} 個附件
+	Getting the attachments ready…	正在準備附件…
+	{name}: the first {n} pages of {total}	{name}：共 {total} 頁，列印前 {n} 頁
+	{name}: not printed, open it to print it from its own program	{name}：不列印，請開啟後從其程式列印
+	{name}: not printed, it can't be read	{name}：不列印，無法讀取
+	The system's print window…	系統列印視窗…
+	Open in the PDF viewer	在 PDF 檢視器中開啟
+	There's nothing to show	沒有可顯示的內容
+	This page can't be shown here	此頁無法在這裡顯示
+	There's nothing to print here	這裡沒有可列印的內容
+	Another document is being sent to the printer	正在向印表機傳送另一份文件
+	It couldn't be printed: {error}	無法列印：{error}
+	The pages couldn't be laid out	無法產生頁面
+	The attachments couldn't be made ready to print	無法準備要列印的附件
+	The message isn't open any more	該郵件已不再開啟
+	there's no way to a printer from here	這裡無法使用印表機
+	the system's print window isn't available	系統列印視窗無法使用
+	Save messages as PDF	將郵件另存為 PDF
+	Left	左

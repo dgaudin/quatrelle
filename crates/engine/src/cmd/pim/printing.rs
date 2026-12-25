@@ -4,7 +4,8 @@
 //! Calendar, People and Tasks on paper (upstream issue #329), as the open message is: an event,
 //! a contact, a task, the people and the tasks listed, and the calendar's days, as a PDF handed
 //! to the printer or saved. Quatrelle's own words are in the window's language
-//! ([`crate::PrintWords::word`]), its dates as Quatrelle writes them. What a server gave is
+//! ([`crate::PrintWords::word`]), its dates as Quatrelle writes them. The list of messages prints
+//! the same way (`printing/mail.rs`), and each style has its own page setup (`printing/setup.rs`). What a server gave is
 //! bounded: so many rows, days and characters, whatever it sent.
 
 use quatrelle_model::dates;
@@ -17,6 +18,13 @@ use super::*;
 use crate::{AgendaItem, CalMode, MailWords, TodoRef};
 
 mod hours;
+mod mail;
+mod making;
+mod setup;
+mod trifold;
+
+pub use mail::{PrintFile, PrintFileIs};
+pub use making::PdfMaker;
 
 /// The light grey a list's lines are drawn in, the shade of its heading, the grey of what's
 /// said of something under it.
@@ -39,23 +47,26 @@ const SMALL: f32 = 8.0;
 const MONTH_BOX: f32 = 84.0;
 
 /// How the calendar prints, as Outlook's print styles: a day to a page, a week to a page, a
-/// month to a page, or the days with something on them listed (Calendar Details).
+/// month to a page, a day with its tasks and its week in three columns (Tri-fold), or the days
+/// with something on them listed (Calendar Details).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CalStyle {
     Day,
     Week,
     Month,
+    TriFold,
     List,
 }
 
 impl CalStyle {
-    pub const ALL: [CalStyle; 4] = [CalStyle::Day, CalStyle::Week, CalStyle::Month, CalStyle::List];
+    pub const ALL: [CalStyle; 5] = [CalStyle::Day, CalStyle::Week, CalStyle::Month, CalStyle::TriFold, CalStyle::List];
 
     pub fn code(self) -> &'static str {
         match self {
             CalStyle::Day => "day",
             CalStyle::Week => "week",
             CalStyle::Month => "month",
+            CalStyle::TriFold => "trifold",
             CalStyle::List => "list",
         }
     }
@@ -168,21 +179,22 @@ impl Session {
 
     /// The PDF of a document, in the fonts the window gives.
     pub fn pdf_of(&self, doc: &print::Doc) -> Result<Vec<u8>, CmdError> {
-        let fallbacks: Vec<&[u8]> = self.print_fallbacks.iter().map(|f| (**f).as_ref()).collect();
-        let fonts = self.print_fonts.as_ref().map(|(r, b)| print::Fonts { regular: r, bold: b.as_deref(), fallbacks: &fallbacks });
-        print::pdf(doc, fonts).map_err(CmdError::Failed)
+        self.pdf_maker().pdf(doc).map_err(CmdError::Failed)
     }
 
-    /// A document with this title, header (lines with nothing to say left out), text and
-    /// blocks, in the window's language.
-    fn print_doc(&self, title: &str, header: Vec<(String, String)>, body: &str, blocks: Vec<print::Block>) -> print::Doc {
+    /// A document of `style` (the page setup it's laid out with) with this title, header (lines
+    /// with nothing to say left out), text and blocks, in the window's language.
+    fn print_doc(&self, style: &str, title: &str, header: Vec<(String, String)>, body: &str, blocks: Vec<print::Block>) -> print::Doc {
+        let title = if title.trim().is_empty() { self.word("(no title)") } else { short(title) };
         print::Doc {
-            title: if title.trim().is_empty() { self.word("(no title)") } else { short(title) },
             header: header.into_iter().filter(|(_, v)| !v.trim().is_empty()).collect(),
             cut: self.mail_words.print.cut.clone(),
             body: body.to_string(),
             blocks,
-            paper: self.print_paper,
+            setup: self.print_setup(style, &title),
+            rtl: self.mail_words.print.rtl,
+            title,
+            ..Default::default()
         }
     }
 
@@ -270,7 +282,7 @@ impl Session {
             .map(|c| if c.name == "Calendar" { self.word("Calendar") } else { short(&c.name) });
         header.push((self.word("Calendar"), calendar.unwrap_or_default()));
         header.push((self.word("Categories"), e.categories.iter().take(MAX_ROWS).map(|c| short(c)).collect::<Vec<_>>().join(", ")));
-        Ok(self.print_doc(&e.summary, header, &e.description, Vec::new()))
+        Ok(self.print_doc("memo", &e.summary, header, &e.description, Vec::new()))
     }
 
     /// What a contact's number is, by its kind.
@@ -322,7 +334,7 @@ impl Session {
         header.push((self.word("Birthday"), short(&dates::birthday(&c.birthday))));
         header.push((self.word("Anniversary"), short(&dates::birthday(&c.anniversary))));
         header.push((self.word("Categories"), short(&c.categories.join(", "))));
-        Ok(self.print_doc(&c.display(), header, &c.note, Vec::new()))
+        Ok(self.print_doc("memo", &c.display(), header, &c.note, Vec::new()))
     }
 
     /// People as a list, as printed: each one's name, company, first address and first number;
@@ -342,7 +354,7 @@ impl Session {
             .map(|c| vec![bold(short(&c.display())), run(short(&c.org)), run(first(&c.emails)), run(first(&c.phones))])
             .collect();
         let heading = ["Name", "Company", "Email", "Phone"].map(|h| self.word(h)).to_vec();
-        self.print_doc(&self.word("Contacts"), Vec::new(), "", vec![listed(heading, rows)])
+        self.print_doc("table", &self.word("Contacts"), Vec::new(), "", vec![listed(heading, rows)])
     }
 
     fn status_word(&self, s: TaskStatus) -> String {
@@ -387,7 +399,7 @@ impl Session {
             (self.word("Repeats"), self.repeats(t.rrule.as_deref())),
             (self.word("Categories"), t.categories.iter().take(MAX_ROWS).map(|c| short(c)).collect::<Vec<_>>().join(", ")),
         ];
-        Ok(self.print_doc(&t.subject, header, &t.notes, Vec::new()))
+        Ok(self.print_doc("memo", &t.subject, header, &t.notes, Vec::new()))
     }
 
     /// A list of My Tasks as printed, as its view shows it (`list`, the To-Do List when none;
@@ -416,12 +428,12 @@ impl Session {
             })
             .collect();
         let heading = ["Subject", "Due date", "Status", "Priority", "Categories"].map(|h| self.word(h)).to_vec();
-        self.print_doc(&self.word("Tasks"), Vec::new(), "", vec![listed(heading, rows)])
+        self.print_doc("table", &self.word("Tasks"), Vec::new(), "", vec![listed(heading, rows)])
     }
 
     /// The local days `from` up to `to` as printed, in a style: a day to a page, a week's days
-    /// side by side on a page, a month's weeks on a page (the whole months the days are in), or
-    /// the days with something on them listed. At most [`MAX_DAYS`] days, [`MAX_ROWS`] events.
+    /// side by side on a page, a month's weeks on a page (the whole months the days are in), a day
+    /// with its tasks and its week, or the days with something on them listed. At most [`MAX_DAYS`] days, [`MAX_ROWS`] events.
     pub fn calendar_doc(&self, from: i64, to: i64, style: CalStyle) -> print::Doc {
         let (from, to) = match style {
             // The months the days are in, whole.
@@ -436,8 +448,10 @@ impl Session {
         };
         // Each month's grid starts on its week's first day (Monday unless another is chosen) on or
         // before its first day, and ends with the week of its last.
-        let first_shown = if style == CalStyle::Month { self.clock.week_of(from) } else { from };
-        let last_shown = if style == CalStyle::Month { self.clock.week_of(to.saturating_sub(1)).saturating_add(7) } else { to };
+        // The Tri-fold style has each day's week too.
+        let whole_weeks = matches!(style, CalStyle::Month | CalStyle::TriFold);
+        let first_shown = if whole_weeks { self.clock.week_of(from) } else { from };
+        let last_shown = if whole_weeks { self.clock.week_of(to.saturating_sub(1)).saturating_add(7) } else { to };
         let items: Vec<AgendaItem> =
             self.agenda(self.local_midnight(first_shown), self.local_midnight(last_shown)).into_iter().take(MAX_EVENTS).collect();
         // What's on a day: what starts before it ends and ends after it starts (a moment on it too),
@@ -466,8 +480,9 @@ impl Session {
             CalStyle::Day => self.days_alone(from, to, &on),
             CalStyle::Week => self.weeks(from, to, &on),
             CalStyle::Month => self.months(from, to, &on),
+            CalStyle::TriFold => self.trifolds(from, to, &on),
         };
-        self.print_doc(&title, Vec::new(), "", blocks)
+        self.print_doc(style.code(), &title, Vec::new(), "", blocks)
     }
 
     /// An appointment's title, as the calendar shows it: a meeting called off says so.
@@ -626,7 +641,7 @@ impl Session {
     pub fn calendar_print_of(&self, v: &Value) -> Result<(i64, i64, CalStyle), CmdError> {
         let style = match p::str(v, "style") {
             None => CalStyle::of_view(self.cal_mode),
-            Some(x) => CalStyle::from_code(x).ok_or_else(|| CmdError::Params(format!("`{x}` is not a style (day, week, month, list)")))?,
+            Some(x) => CalStyle::from_code(x).ok_or_else(|| CmdError::Params(format!("`{x}` is not a style (day, week, month, trifold, list)")))?,
         };
         let (first, end) = if self.cal_mode == CalMode::Month {
             let (y, m, _) = dates::civil_from_days(self.cal_day());
@@ -672,6 +687,7 @@ impl Session {
                 let (from, to, style) = self.calendar_print_of(v)?;
                 Ok(self.calendar_doc(from, to, style))
             }
+            "messages.exportPdf" => self.messages_doc(v),
             _ => Err(CmdError::Unknown(id.to_string())),
         }
     }
@@ -693,6 +709,10 @@ macro_rules! saving {
 /// Print does in Calendar, People and Tasks, through the PDF it hands to the printer.
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
+        setup::page_setup(),
+        saving!("messages.exportPdf", "Save messages as PDF", "Mail › Print").params(
+            r#"{"style"?: "table" (the list; default) | "memo" (each message, one after the other), "keys"?: [string] (these messages, in this order; default: with "table" those listed, with "memo" those selected), "path": string}"#,
+        ),
         saving!("event.exportPdf", "Save event as PDF", "Calendar › Event › Print").params(
             r#"{"uid"?: string, "occurrence"?: number (an occurrence's start, Unix seconds), "path": string, … the fields of event.update, as its form has them, not saved}"#,
         ),
@@ -704,7 +724,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             r#"{"list"?: string (a My Tasks list's id; the To-Do List when none), "query"?: string, "completed"?: bool, "path": string}"#,
         ),
         saving!("calendar.exportPdf", "Save calendar as PDF", "Calendar › Print").params(
-            r#"{"from"?: "YYYY-MM-DD", "to"?: "YYYY-MM-DD" (the last day; default: the days on screen), "style"?: "day" | "week" | "month" | "list" (default: the view's), "path": string}"#,
+            r#"{"from"?: "YYYY-MM-DD", "to"?: "YYYY-MM-DD" (the last day; default: the days on screen), "style"?: "day" | "week" | "month" | "trifold" (a day, its tasks and its week) | "list" (default: the view's), "path": string}"#,
         ),
     ]
 }

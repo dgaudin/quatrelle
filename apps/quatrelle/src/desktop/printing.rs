@@ -1,75 +1,147 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Printing through the system's print window (`Services::print`), nothing saved first.
+//! Printing, from where the window runs (`Services::printers`, `print_on`, `print`).
 //!
-//! - **Linux and the BSDs:** the XDG print portal (`org.freedesktop.portal.Print`), which GNOME
-//!   (its `gtk` portal) and KDE answer. `PreparePrint` shows the print window (printer, pages,
-//!   copies, two-sided) and, on Print, answers with a token; `Print` then prints the document
-//!   with the settings chosen, handed over as a file descriptor open for reading. Each answer is
-//!   a `Response` signal on a `Request` object, waited for on a thread of its own: the window
-//!   goes on drawing meanwhile, and looks for the outcome each frame. zbus 6 has no blocking
-//!   calls: that thread runs the whole printing in one `zbus::block_on`, over the session bus
-//!   connection the desktop's portals share (`appearance/portal.rs`), opened before the
-//!   process is closed.
-//! - **Windows and macOS:** no print window here yet; the window falls back on the PDF opened
-//!   in the viewer.
+//! - **Linux, the BSDs and macOS:** CUPS (`printing/cups.rs`). On Linux and the BSDs, the system's
+//!   own print window too, and alone where CUPS isn't (a Flatpak): the XDG print portal
+//!   (`org.freedesktop.portal.Print`), which GNOME (its `gtk` portal) and KDE answer.
+//!   `PreparePrint` shows the print window (printer, pages, copies, two-sided) and, on Print,
+//!   answers with a token; `Print` then prints the document with the settings chosen, handed over
+//!   as a file descriptor open for reading. Each answer is a `Response` signal on a `Request`
+//!   object, waited for on a thread of its own: the window goes on drawing meanwhile, and looks for
+//!   the outcome each frame. zbus 6 has no blocking calls: that thread runs the whole printing in
+//!   one `zbus::block_on`, over the session bus connection the desktop's portals share
+//!   (`appearance/portal.rs`), opened before the process is closed.
+//! - **Windows:** the print spooler (`printing/spooler.rs`).
 //!
-//! Quick print goes to the default printer at once, nothing asked (`printing/direct.rs`).
+//! What asks the system anything runs on a thread: a print server may be out of reach.
 //!
-//! The PDF is written to a temporary file only long enough to open it: the file is removed at
-//! once, and the open descriptor keeps its bytes for the portal to read.
+//! The PDF is written to a file of its own only long enough to be handed over
+//! (`printing/file.rs`); for the portal, removed as soon as it's open: the open descriptor keeps
+//! its bytes for the portal to read.
 
-use std::sync::mpsc;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock, mpsc};
 
-use quatrelle_ui_egui::PrintOutcome;
+use quatrelle_ui_egui::{Abilities, PrintJob, PrintOutcome, Printer, Printers};
 
-mod direct;
+#[cfg(unix)]
+mod cups;
+#[cfg(any(unix, windows))]
+mod file;
 pub(crate) mod paper;
+#[cfg(windows)]
+mod spooler;
 
-/// The printing under way, if any: its outcome to come from the thread that waits on it.
+/// Something asked of the system on a thread, there once it's answered.
+type Answer<T> = Arc<OnceLock<T>>;
+
+/// The printing under way, if any: its outcome to come from the thread that waits on it; and what
+/// is known of the printers.
 #[derive(Default)]
 pub(crate) struct Printing {
     answer: Option<mpsc::Receiver<PrintOutcome>>,
+    /// Set to give up the document being sent.
+    stop: Arc<AtomicBool>,
+    printers: Option<Answer<Vec<Printer>>>,
+    abilities: HashMap<String, Answer<Abilities>>,
+    /// Whether the desktop has a print window (its portal's Print).
+    window: Option<Answer<bool>>,
+}
+
+/// `ask` done on a thread of its own, its answer to come; when no thread starts, `none` at once.
+fn asked<T: Send + Sync + 'static>(name: &str, none: T, ask: impl FnOnce() -> T + Send + 'static) -> Answer<T> {
+    let answer: Answer<T> = Arc::default();
+    let slot = answer.clone();
+    if let Err(e) = std::thread::Builder::new().name(name.into()).spawn(move || _ = slot.set(ask())) {
+        log::warn!("printing: no thread to ask the system with: {e}");
+        let _ = answer.set(none);
+    }
+    answer
 }
 
 impl Printing {
-    /// Print `pdf`, called `title`, through the print window, on a thread of its own. False when
-    /// there's no print window here, or the thread couldn't start.
-    #[cfg(all(unix, not(target_os = "macos")))]
-    pub(crate) fn start(&mut self, title: &str, pdf: Vec<u8>) -> bool {
-        let (tx, rx) = mpsc::channel();
-        let title = title.to_string();
-        let spawned = std::thread::Builder::new().name("print".into()).spawn(move || {
-            let _ = tx.send(portal::print(&title, &pdf));
-        });
-        match spawned {
-            Ok(_) => {
-                self.answer = Some(rx);
-                true
-            }
-            Err(e) => {
-                log::warn!("printing: no thread for the print window: {e}");
-                false
-            }
+    /// The printers there are, asked for the first time (and `again`); none without a way to them.
+    #[cfg(any(unix, windows))]
+    pub(crate) fn printers(&mut self, again: bool) -> Printers {
+        #[cfg(unix)]
+        let Some(cups) = cups::Cups::find() else { return Printers::NoWay };
+        if again {
+            self.printers = None;
+            self.abilities.clear();
         }
+        let printers = self.printers.get_or_insert_with(|| {
+            #[cfg(unix)]
+            let ask = move || cups.printers();
+            #[cfg(windows)]
+            let ask = spooler::printers;
+            asked("printers", Vec::new(), ask)
+        });
+        printers.get().map_or(Printers::Asking, |p| Printers::Found(p.clone()))
     }
 
-    #[cfg(not(all(unix, not(target_os = "macos"))))]
-    pub(crate) fn start(&mut self, _title: &str, _pdf: Vec<u8>) -> bool {
+    #[cfg(not(any(unix, windows)))]
+    pub(crate) fn printers(&mut self, _again: bool) -> Printers {
+        Printers::NoWay
+    }
+
+    /// What `printer` can do, once it has said (nothing in it when it says nothing).
+    #[cfg(any(unix, windows))]
+    pub(crate) fn abilities(&mut self, printer: &str) -> Option<Abilities> {
+        #[cfg(unix)]
+        let Some(cups) = cups::Cups::find() else { return Some(Abilities::default()) };
+        let of = printer.to_string();
+        let answer = self.abilities.entry(of.clone()).or_insert_with(|| {
+            #[cfg(unix)]
+            let ask = move || cups.abilities(&of);
+            #[cfg(windows)]
+            let ask = move || spooler::abilities(&of);
+            asked("printer-abilities", Abilities::default(), ask)
+        });
+        answer.get().cloned()
+    }
+
+    #[cfg(not(any(unix, windows)))]
+    pub(crate) fn abilities(&mut self, _printer: &str) -> Option<Abilities> {
+        Some(Abilities::default())
+    }
+
+    /// Send `job` to its printer, on a thread of its own. False when there's no way to a printer
+    /// here, one is being sent, or the thread couldn't start.
+    #[cfg(any(unix, windows))]
+    pub(crate) fn send(&mut self, job: PrintJob) -> bool {
+        if self.answer.is_some() {
+            return false;
+        }
+        #[cfg(unix)]
+        let Some(cups) = cups::Cups::find() else { return false };
+        self.stop = Arc::default();
+        let stop = self.stop.clone();
+        self.on_a_thread("print", move || {
+            #[cfg(unix)]
+            let outcome = cups.print(&job, &stop);
+            #[cfg(windows)]
+            let outcome = spooler::print(&job, &stop);
+            outcome
+        })
+    }
+
+    #[cfg(not(any(unix, windows)))]
+    pub(crate) fn send(&mut self, _job: PrintJob) -> bool {
         false
     }
 
-    /// Print `pdf`, called `title`, at once on the default printer (Quick print,
-    /// `printing/direct.rs`), on a thread of its own. False when there's no way here (no `lp`,
-    /// no print command for PDFs), or the thread couldn't start.
-    pub(crate) fn start_now(&mut self, title: &str, pdf: Vec<u8>) -> bool {
-        let Some(printer) = direct::Printer::find() else { return false };
+    /// Give up the document being sent, as far as it can be: the thread says so once it has.
+    pub(crate) fn stop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+
+    /// `print` on a thread of its own, its outcome to come; false when none could start.
+    #[cfg_attr(not(any(unix, windows)), allow(dead_code))]
+    fn on_a_thread(&mut self, name: &str, print: impl FnOnce() -> PrintOutcome + Send + 'static) -> bool {
         let (tx, rx) = mpsc::channel();
-        let title = title.to_string();
-        let spawned = std::thread::Builder::new().name("print-now".into()).spawn(move || {
-            let _ = tx.send(printer.print(&title, &pdf));
-        });
-        match spawned {
+        match std::thread::Builder::new().name(name.into()).spawn(move || _ = tx.send(print())) {
             Ok(_) => {
                 self.answer = Some(rx);
                 true
@@ -79,6 +151,33 @@ impl Printing {
                 false
             }
         }
+    }
+
+    /// Whether the desktop has a print window of its own, once it's known (asked the first time).
+    #[cfg(all(unix, not(target_os = "macos")))]
+    pub(crate) fn has_window(&mut self) -> bool {
+        self.window.get_or_insert_with(|| asked("print-window", false, portal::is_there)).get().copied().unwrap_or(false)
+    }
+
+    #[cfg(not(all(unix, not(target_os = "macos"))))]
+    pub(crate) fn has_window(&mut self) -> bool {
+        self.window.is_some()
+    }
+
+    /// Print `pdf`, called `title`, through the print window, on a thread of its own. False when
+    /// there's no print window here, or the thread couldn't start.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    pub(crate) fn start(&mut self, title: &str, pdf: Vec<u8>) -> bool {
+        if self.answer.is_some() {
+            return false;
+        }
+        let title = title.to_string();
+        self.on_a_thread("print-window", move || portal::print(&title, &pdf))
+    }
+
+    #[cfg(not(all(unix, not(target_os = "macos"))))]
+    pub(crate) fn start(&mut self, _title: &str, _pdf: Vec<u8>) -> bool {
+        false
     }
 
     /// The outcome, once the thread has it; a thread gone without one failed.
@@ -159,6 +258,15 @@ mod portal {
                 PrintOutcome::Failed(e)
             }
         }
+    }
+
+    /// Whether the desktop answers the print portal: its version, read as any property is.
+    pub(super) fn is_there() -> bool {
+        let Some(bus) = bus() else { return false };
+        zbus::block_on(async {
+            let said = bus.call_method(Some(DESKTOP), PATH, Some("org.freedesktop.DBus.Properties"), "Get", &(PRINT, "version")).await;
+            said.is_ok()
+        })
     }
 
     /// Each method call has the shared connection's limit, 2 s: the portal answers a call at

@@ -14,9 +14,11 @@ use crate::theme;
 
 pub(crate) mod audio;
 mod notices;
+mod printing;
 
 pub use audio::{Audio, Playing, Recording, SPEEDS, Trouble};
 pub use notices::{ChatButtons, ChatNoteAction, ChatSpot, NoticesHidden};
+pub use printing::{Abilities, PrintJob, PrintOutcome, Printer, Printers, Sides};
 
 /// The network side: the desktop app plugs in `quatrelle-net`'s worker pool.
 pub trait Backend {
@@ -150,24 +152,14 @@ pub enum FileAsk {
     AddToDataFile,
 }
 
-/// How printing through the system's print window went ([`Services::print`]).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PrintOutcome {
-    /// Handed to the printer.
-    Sent,
-    /// Cancelled in the print window: nothing more is said.
-    Cancelled,
-    /// The print window couldn't be had, or failed (why, for the log): the window falls back on
-    /// the PDF opened in the viewer.
-    Failed(String),
-}
-
 /// Where slow work runs without holding up the window ([`Services::background`]): each lane
 /// does its work in order, one at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Lane {
     /// Decoding a message's pictures and PDF pages.
     Pictures,
+    /// Laying out what's printed, and drawing its pages for the preview.
+    Printing,
     /// Getting a message ready to read.
     Reading,
     /// Reading the sources of list rows that came without a preview or a kind.
@@ -245,18 +237,37 @@ pub trait Services {
     }
     /// Open a file with the system's default app.
     fn open_path(&mut self, path: &std::path::Path) -> Result<(), String>;
-    /// Print `pdf`, a PDF document called `title`, through the system's print window (printer,
-    /// pages, copies) without waiting: nothing is saved first, and how it went comes later,
-    /// through [`Services::take_printed`]. False when there's no print window to ask here: the
-    /// window falls back on the PDF opened in the viewer. The default has none.
-    fn print(&mut self, _title: &str, _pdf: Vec<u8>) -> bool {
+    /// Fonts of the system's a PDF can carry (regular, and bold when there's one), when the
+    /// window's own can't be. The default has none.
+    fn print_fonts(&mut self) -> Option<(Vec<u8>, Option<Vec<u8>>)> {
+        None
+    }
+    /// The printers there are, asked for as the print page opens and each frame until they're
+    /// known; `again`, asked for anew (one just switched on). The default has no way to any.
+    fn printers(&mut self, _again: bool) -> Printers {
+        Printers::NoWay
+    }
+    /// What the printer `id` can do, asked for once it's chosen; `None` until it's known.
+    fn printer_abilities(&mut self, _id: &str) -> Option<Abilities> {
+        None
+    }
+    /// Send `job` to its printer, nothing asked and nothing saved where the user sees it: how it
+    /// went comes later, through [`Services::take_printed`]. False when there's no way to a
+    /// printer from here, or one is being sent already.
+    fn print_on(&mut self, _job: PrintJob) -> bool {
         false
     }
-    /// Print `pdf`, called `title`, at once on the default printer (Quick print), nothing asked
-    /// and nothing saved where the user sees it: how it went comes later, through
-    /// [`Services::take_printed`]. False when the system has no way here: the window asks as
-    /// Print does. The default has none.
-    fn print_now(&mut self, _title: &str, _pdf: Vec<u8>) -> bool {
+    /// Give up the document being sent, as far as it can be.
+    fn stop_printing(&mut self) {}
+    /// Whether the system has a print window of its own to offer ([`Services::print`]).
+    fn has_print_window(&mut self) -> bool {
+        false
+    }
+    /// Print `pdf`, a PDF document called `title`, through the system's print window (printer,
+    /// pages, copies) without waiting: nothing is saved first, and how it went comes later,
+    /// through [`Services::take_printed`]. False when there's no print window to ask here. The
+    /// default has none.
+    fn print(&mut self, _title: &str, _pdf: Vec<u8>) -> bool {
         false
     }
     /// The paper PDFs are laid out on: the system's default, else its region's (Letter in the
@@ -266,7 +277,7 @@ pub trait Services {
         None
     }
     /// How the printing asked for went, once it's known (asked every frame meanwhile); `None`
-    /// while the print window is open, or when nothing is being printed.
+    /// while it's being sent or the print window is open, or when nothing is being printed.
     fn take_printed(&mut self) -> Option<PrintOutcome> {
         None
     }

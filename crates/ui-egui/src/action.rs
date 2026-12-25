@@ -164,25 +164,17 @@ pub enum Action {
     /// Show one message's formatting as Markdown text (`true`), or as before.
     ShowMarkdown(MessageKey, bool),
     SetSystemAccent(bool),
-    /// Print the open message: the system's print window, else a PDF opened in the viewer.
+    /// File › Print (Ctrl+P): the print page, on the message read (in its own window, there), or on
+    /// what the module shows.
     Print,
-    /// The open message as a PDF opened in the viewer, to print there (no print window here).
-    PrintAsPdf,
     /// Print the open message at once on the default printer (Quick print), where the system
     /// can; else as [`Action::Print`].
     QuickPrint,
-    /// The open message as it prints, opened in the PDF viewer to look over and print from
-    /// there (issue #323: the system's print dialog shows no pages).
-    PrintPreview,
-    /// File › Print in Calendar, People and Tasks (Ctrl+P there): the window that asks what to
-    /// print (Calendar: its style and days); in Mail, [`Action::Print`].
-    PrintAsk,
-    /// Print an event, a contact, a task, or what Calendar, People or Tasks list (upstream issue
-    /// #329): the system's print window, else [`Action::PrintItemAsPdf`].
-    PrintItem(crate::PrintWhat),
-    /// That as a PDF saved where asked and opened in the viewer, to print there.
-    PrintItemAsPdf(crate::PrintWhat),
-    /// Save the open message as a PDF, or as its `.eml` source.
+    /// Print what an open form holds, saved or not (upstream issue #329).
+    PrintForm(crate::PrintForm),
+    /// The pages made on the print page, as a PDF saved where asked.
+    SavePrinted,
+    /// The open message as a PDF, saved where asked.
     ExportPdf,
     SaveMessage,
     /// Open an attachment in a Craft app (its command name).

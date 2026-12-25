@@ -68,8 +68,8 @@ impl MailApp {
         self.send_when_resolved(ctx);
         // A file dialog answered: what asked (Attach, Save As…) completes.
         self.file_dialog_answers(ctx);
-        // The print window answered: printed, cancelled, or the PDF opened in the viewer instead.
-        self.print_answers(ctx);
+        // The print page's document and pages, and what's sent to a printer: each goes on.
+        self.printing_goes_on(ctx);
         // Talk's calls ring and its notifications are answered, before the announcements below.
         self.talk_rings(ctx);
         self.chat_notices(ctx);
@@ -655,6 +655,7 @@ impl MailApp {
         self.compose_windows(&ctx, &mut acts);
         self.event_windows(&ctx, &mut acts);
         self.item_windows(&ctx, &mut acts);
+        self.print_window(&ctx, &mut acts);
         let mut caught = None;
         notes::windows(&ctx, &self.session, &mut self.ui, &mut caught, &mut acts);
         self.window_drawn(&ctx, caught);

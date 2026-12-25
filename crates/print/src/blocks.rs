@@ -7,11 +7,15 @@
 
 use crate::face::Face;
 use crate::layout::{Op, Pages, clusters};
-use crate::{Block, Cell, MARGIN, Run, Table, Width};
+use crate::picture;
+use crate::visual;
+use crate::{Block, Cell, Run, Table, Width};
 
+mod columns;
 mod hours;
 
-pub use hours::{HourEvent, Hours, HoursDay};
+pub use columns::Columns;
+pub use hours::{HourEvent, Hours, HoursDay, OtherHours};
 
 /// The size of a run that says none.
 pub(crate) const TEXT_SIZE: f32 = 9.5;
@@ -40,6 +44,13 @@ pub(crate) struct Piece {
     pub(crate) width: f32,
 }
 
+impl Piece {
+    /// Black text, not bold, at the line's start.
+    fn plain(text: &str, size: f32) -> Piece {
+        Piece { font: 0, size, color: None, strike: false, text: text.to_string(), x: 0.0, width: 0.0 }
+    }
+}
+
 /// A line laid out: its pieces, and the size of its largest text.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Laid {
@@ -52,6 +63,12 @@ pub(crate) struct Laid {
 impl Laid {
     pub(crate) fn height(&self) -> f32 {
         line_height(self.size)
+    }
+
+    /// How wide what's drawn of it is.
+    fn wide(&self, faces: &[Face<'_>]) -> f32 {
+        let last = self.pieces.iter().rfind(|p| !p.text.trim_end().is_empty());
+        last.map_or(0.0, |p| p.x + faces.get(p.font).map_or(p.width, |f| f.text_width(p.text.trim_end(), p.size)))
     }
 }
 
@@ -187,20 +204,28 @@ fn one_line(faces: &[Face<'_>], line: &[Run], width: f32) -> Vec<Run> {
     out
 }
 
-/// The operators drawing a laid line at `x`, its top at `top`.
-pub(crate) fn draw_line(faces: &[Face<'_>], ops: &mut Vec<Op>, line: &Laid, x: f32, top: f32) {
+/// The operators drawing a laid line in the room `width` wide at `x`, its top at `top`: from the
+/// left, or from the right when it's read from there (one with no letters, as the document is);
+/// in a document written from the right (`rtl`), against the right whatever it's written in.
+pub(crate) fn draw_line(faces: &[Face<'_>], ops: &mut Vec<Op>, line: &Laid, (x, width): (f32, f32), top: f32, rtl: bool) {
     let baseline = top - line.size;
+    let at_right = rtl;
+    let rtl = line.pieces.iter().find_map(|p| visual::is_rtl(&p.text)).unwrap_or(rtl);
+    // Read from the left, against the right: as far in as it's wide (the spaces after it aside).
+    let inset = if at_right && !rtl { (width - line.wide(faces)).max(0.0) } else { 0.0 };
     for p in &line.pieces {
-        let text = p.text.trim_end().to_string();
-        if text.is_empty() {
+        let trimmed = p.text.trim_end();
+        if trimmed.is_empty() {
             continue;
         }
-        let px = x + p.x;
+        let Some(face) = faces.get(p.font).or_else(|| faces.first()) else { continue };
+        let text = visual::line(trimmed, rtl, |c| face.has(c));
+        // Through its letters, not the spaces after them.
+        let wide = face.text_width(&text, p.size);
+        let px = if rtl { x + width - p.x - wide } else { x + inset + p.x };
         if p.strike {
-            // Through its letters, not the spaces after them.
-            let width = faces.get(p.font).map_or(p.width, |f| f.text_width(&text, p.size));
             let y = baseline + p.size * 0.3;
-            ops.push(Op::Line { x1: px, y1: y, x2: px + width, y2: y, width: (p.size / 16.0).max(0.4), color: p.color.unwrap_or([0, 0, 0]) });
+            ops.push(Op::Line { x1: px, y1: y, x2: px + wide, y2: y, width: (p.size / 16.0).max(0.4), color: p.color.unwrap_or([0, 0, 0]) });
         }
         ops.push(Op::Text { font: p.font, size: p.size, x: px, y: baseline, text, color: p.color });
     }
@@ -215,13 +240,17 @@ pub(crate) fn lay(pages: &mut Pages, faces: &[Face<'_>], block: &Block) {
                     return;
                 }
                 let mut ops = Vec::new();
-                draw_line(faces, &mut ops, &line, MARGIN, pages.y);
+                // Each line against the side it's read from, as a message's text.
+                draw_line(faces, &mut ops, &line, (pages.left(), pages.width()), pages.y, false);
                 ops.into_iter().for_each(|op| pages.push(op));
                 pages.y -= line.height();
             }
         }
         Block::Table(t) => table(pages, faces, t),
         Block::Hours(h) => hours::lay(pages, faces, h),
+        Block::Columns(c) => columns::lay(pages, faces, c),
+        Block::Picture { image, points } => picture::lay(pages, image, *points),
+        Block::Sheet { image, points } => picture::sheet(pages, image, *points),
         Block::PageBreak => {
             if pages.y < pages.top() {
                 pages.next_page();
@@ -263,8 +292,9 @@ fn columns(t: &Table, whole: f32) -> Vec<f32> {
     said.into_iter().map(|w| w.map_or(share, |w| w * scale)).collect()
 }
 
-/// A row laid out with its top at 0 (going down, negative): its operators and height.
-fn row(faces: &[Face<'_>], cells: &[Cell], widths: &[f32], left: f32) -> (Vec<Op>, f32) {
+/// A row laid out with its top at 0 (going down, negative): its operators and height. `rtl`: its
+/// first cell is at the right.
+fn row(faces: &[Face<'_>], cells: &[Cell], widths: &[f32], left: f32, rtl: bool) -> (Vec<Op>, f32) {
     struct Placed<'c> {
         cell: &'c Cell,
         x: f32,
@@ -280,8 +310,9 @@ fn row(faces: &[Face<'_>], cells: &[Cell], widths: &[f32], left: f32) -> (Vec<Op
         if spanned.is_empty() {
             break;
         }
-        let x = left + widths.iter().take(col).sum::<f32>();
         let w: f32 = spanned.iter().sum();
+        let before = widths.iter().take(col).sum::<f32>();
+        let x = if rtl { left + widths.iter().sum::<f32>() - before - w } else { left + before };
         col = col.saturating_add(span);
         let pad = cell.padding.unwrap_or([3.0; 4]).map(|p| if p.is_finite() { p.clamp(0.0, 100.0) } else { 0.0 });
         let inner = (w - pad[1] - pad[3]).max(1.0);
@@ -324,11 +355,11 @@ fn row(faces: &[Face<'_>], cells: &[Cell], widths: &[f32], left: f32) -> (Vec<Op
                 let inner = (p.w - p.pad[1] - p.pad[3]).max(1.0);
                 let more = wrap_runs(faces, &[vec![Run { text: said, size: Some(line.size), color: Some(DIM), ..Default::default() }]], inner, true);
                 if let Some(m) = more.first() {
-                    draw_line(faces, &mut ops, m, p.x + p.pad[3], top);
+                    draw_line(faces, &mut ops, m, (p.x + p.pad[3], inner), top, rtl);
                 }
                 break;
             }
-            draw_line(faces, &mut ops, line, p.x + p.pad[3], top);
+            draw_line(faces, &mut ops, line, (p.x + p.pad[3], (p.w - p.pad[1] - p.pad[3]).max(1.0)), top, rtl);
             top -= line.height();
         }
         let [above, right, below, left] = p.cell.borders;
@@ -372,9 +403,9 @@ fn table(pages: &mut Pages, faces: &[Face<'_>], t: &Table) {
     if widths.is_empty() {
         return;
     }
-    let heading = if t.repeat_heading { t.rows.first().map(|r| row(faces, r, &widths, MARGIN)) } else { None };
+    let heading = if t.repeat_heading { t.rows.first().map(|r| row(faces, r, &widths, pages.left(), pages.rtl)) } else { None };
     for (i, cells) in t.rows.iter().enumerate() {
-        let (mut ops, mut h) = row(faces, cells, &widths, MARGIN);
+        let (mut ops, mut h) = row(faces, cells, &widths, pages.left(), pages.rtl);
         if pages.room() < h && pages.y < pages.top() {
             if !pages.next_page() {
                 return;

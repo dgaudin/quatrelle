@@ -72,3 +72,52 @@ pub fn ahead_on(clock: &Clock, zone: Zone, day: i64) -> [i64; 3] {
     let noon = clock.utc(day.saturating_mul(86_400).saturating_add(43_200));
     [clock.midnight(day), noon, clock.midnight(day.saturating_add(1)).saturating_sub(1)].map(|t| zone.offset_at(t).saturating_sub(clock.offset_at(t)))
 }
+
+/// The second zone's hours beside those of several days (a week's, on screen or on paper): one
+/// column for them all, of the hours of the days the two zones are as far apart as they mostly
+/// are.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ZoneColumn {
+    pub zone: Zone,
+    /// The name over it.
+    pub name: String,
+    /// The day whose hours it has, and how far ahead the zone is then, in seconds.
+    pub day: i64,
+    ahead: i64,
+    /// It's for more than a day.
+    several: bool,
+}
+
+impl ZoneColumn {
+    /// The column for `days`, when a second zone is shown.
+    pub fn of(s: &Session, days: &[i64]) -> Option<ZoneColumn> {
+        let second = &s.prefs.defaults.second_zone;
+        let zone = second.shown()?;
+        let apart: Vec<(i64, [i64; 3])> = days.iter().map(|d| (*d, ahead_on(&s.clock, zone, *d))).collect();
+        // The days neither's clocks change; of them, the first that is as most are.
+        let steady: Vec<(i64, i64)> = apart.iter().filter(|(_, [a, b, c])| a == b && b == c).map(|(d, [a, ..])| (*d, *a)).collect();
+        let alike = |ahead: i64| steady.iter().filter(|(_, a)| *a == ahead).count();
+        let most = steady.iter().map(|(_, a)| alike(*a)).max().unwrap_or(0);
+        let first = apart.first().map(|(d, [_, noon, _])| (*d, *noon));
+        let (day, ahead) = steady.iter().copied().find(|(_, a)| alike(*a) == most).or(first)?;
+        Some(ZoneColumn { zone, name: second.name(), day, ahead, several: days.len() > 1 })
+    }
+
+    /// What its clocks show when those here show `secs` from midnight: `HH:MM`, or nothing for an
+    /// hour the clocks here pass over.
+    pub fn hour(&self, s: &Session, secs: i64) -> Option<String> {
+        time_in(&s.clock, self.zone, self.day, secs).map(|t| format!("{:02}:{:02}", t / 3600, t % 3600 / 60))
+    }
+
+    /// What the heading of `day` says when the zone isn't then as far ahead as the column has it:
+    /// `+1 h`, `−0:30`; and whether that's for part of the day alone.
+    pub fn shift(&self, s: &Session, day: i64) -> Option<(String, bool)> {
+        let [start, noon, end] = ahead_on(&s.clock, self.zone, day).map(|a| a.saturating_sub(self.ahead));
+        let shift = [noon, start, end].into_iter().find(|a| *a != 0).filter(|_| self.several)?;
+        let in_part = [start, noon, end].iter().any(|a| *a != shift);
+        let sign = if shift < 0 { '−' } else { '+' };
+        let m = shift.unsigned_abs() / 60;
+        let text = if m.is_multiple_of(60) { format!("{sign}{} h", m / 60) } else { format!("{sign}{}:{:02}", m / 60, m % 60) };
+        Some((text, in_part))
+    }
+}

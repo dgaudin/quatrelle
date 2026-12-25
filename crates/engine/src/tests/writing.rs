@@ -35,7 +35,7 @@ fn messages_save_as_eml_and_pdf() {
     if let Some(font) =
         ["C:\\Windows\\Fonts\\segoeui.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"].iter().find_map(|p| std::fs::read(p).ok())
     {
-        s.print_fonts = Some((font, None));
+        s.print_fonts = Some((font.into(), None));
     }
     let pdf = dir.join("m.pdf");
     s.run("message.exportPdf", &json!({"path": pdf.to_string_lossy()})).unwrap();

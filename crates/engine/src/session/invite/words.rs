@@ -49,6 +49,14 @@ pub struct PrintWords {
     pub word: fn(&str) -> String,
     /// The months' names, January first.
     pub months: [String; 12],
+    /// The window's language is written from the right: lists and headers start there.
+    pub rtl: bool,
+    /// A size as people read it there (`12 KB`).
+    pub size: fn(u64) -> String,
+    /// A folder's and a category's name as the window shows it (`Inbox`, `Work`: a name of the
+    /// user's own stays).
+    pub folder: fn(&str) -> String,
+    pub category: fn(&str) -> String,
 }
 
 /// The English words Calendar, People and Tasks print with, each translated by
@@ -56,6 +64,7 @@ pub struct PrintWords {
 pub const PRINT_WORDS: &[&str] = &[
     "(no title)",
     "{n} more",
+    "(no subject)",
     "Accepted",
     "All day",
     "Anniversary",
@@ -73,6 +82,8 @@ pub const PRINT_WORDS: &[&str] = &[
     "Department",
     "Due date",
     "Email",
+    "Flagged",
+    "From",
     "Ends",
     "Every day",
     "Every month",
@@ -106,13 +117,17 @@ pub const PRINT_WORDS: &[&str] = &[
     "Priority",
     "Profession",
     "Reminder",
+    "Received",
     "Repeats",
+    "Size",
     "Start date",
     "Starts",
     "Status",
     "Subject",
     "Tasks",
     "Tentative",
+    "To",
+    "To do",
     "Waiting on someone else",
     "Web page",
     "{month} {year}",
@@ -136,6 +151,10 @@ impl Default for PrintWords {
             cut: s("(The rest of the message didn't fit in this document.)"),
             word: same,
             months: MONTH_NAMES.map(String::from),
+            rtl: false,
+            size: |bytes| format!("{} KB", bytes.div_ceil(1024)),
+            folder: same,
+            category: same,
         }
     }
 }

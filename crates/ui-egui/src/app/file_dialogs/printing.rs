@@ -1,38 +1,70 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Printing the message read (Ctrl+P, ⋯ › Print, File › Print) through the system's print
-//! window, without waiting: its PDF, the one Save as PDF writes, is handed over, and nothing is
-//! saved first. Where there's no print window (a desktop without the print portal, Windows,
-//! macOS), or it fails, the PDF is saved where asked and opened in the viewer to print from
-//! there, as Print did before, and the status bar says why.
+//! Printing: File › Print (Ctrl+P) opens the print page (`panes/print.rs`) on what's shown — the
+//! message read or those selected, the list, the calendar's days, people, tasks, what a form
+//! holds — and this makes its document, its pages and what it sends, off the window's thread.
 //!
-//! Quick print hands it to the default printer at once where the system has a way
-//! (`Services::print_now`), else asks as Print does. Calendar, People and Tasks print the same
-//! way (upstream issue #329): File › Print there (Ctrl+P) asks what, as Outlook's print page
-//! does (the calendar's style and days; the list, or the one picked), and the engine's print
-//! commands make the PDF. An event's or a contact's form prints what it holds, saved or not.
+//! What's chosen there goes three ways: to the printer (`Services::print_on`), to the system's own
+//! print window where there's one (`Services::print`), or to a PDF, saved or opened in its viewer.
+//! The pages asked for alone are written in the document that goes, so they're the same whatever
+//! prints them. Quick print sends the message read to the default printer at once, nothing asked;
+//! refused, the print page opens and says why.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
 
 use super::*;
-use crate::dialogs::PrintForm;
-use quatrelle_engine::CalStyle;
+use crate::backstage::{Backstage, Page};
+use crate::panes::print::attached::{self, Attached};
+use crate::panes::print::preview::Done;
+use crate::panes::print::{Ask, Memo, Place, PrintPage, What};
+use crate::services::{PrintJob, Printers, Sides};
+use quatrelle_engine::PdfMaker;
+use quatrelle_engine::print::{Doc, Made, Picked};
 
-/// Something of Calendar, People or Tasks to print.
+mod sending;
+mod window;
+
+/// What an open form holds, saved or not, as Outlook prints an open form: the print command
+/// (`event.exportPdf`, `contact.exportPdf`) with the fields its Save would send.
 #[derive(Clone, Debug, PartialEq)]
-pub enum PrintWhat {
-    /// The calendar's days `from` to `to` (`YYYY-MM-DD`, the last one printed too) in a style.
-    Calendar { from: String, to: String, style: CalStyle },
-    /// People as a list: these (uids), in this order.
-    People(Vec<String>),
-    /// A contact's details (its uid).
-    Contact(String),
-    /// A My Tasks list as it's shown: its id, its search, the completed ones too or not.
-    Tasks { list: String, query: String, completed: bool },
-    /// A task's details (its uid).
-    Task(String),
-    /// What an open form holds, saved or not, as Outlook prints an open form: the print command
-    /// (`event.exportPdf`, `contact.exportPdf`) with the fields its Save would send.
-    Form { name: String, id: &'static str, params: Value },
+pub struct PrintForm {
+    pub name: String,
+    pub id: &'static str,
+    pub params: Value,
 }
+
+/// Where the pages made to be sent go.
+#[derive(Clone, Debug)]
+enum Way {
+    /// To a printer; the document is put in once it's made.
+    Printer(Box<PrintJob>),
+    /// To the system's print window, under this title.
+    Window(String),
+    /// Saved, or opened in the viewer, under this name.
+    Save(String),
+    View(String),
+}
+
+/// What printing has under way.
+#[derive(Default)]
+pub(crate) struct Sending {
+    /// The document the print page shows, being made.
+    making: Option<(mpsc::Receiver<Result<Made, String>>, (f32, f32), Arc<AtomicBool>)>,
+    /// The pages to send, being made.
+    preparing: Option<(mpsc::Receiver<Result<Vec<u8>, String>>, Way)>,
+    /// Handed to the system: its answer is awaited. True for one asked without the print page.
+    awaited: Option<bool>,
+    /// The printer chosen last, for the next time the page opens.
+    printer: Option<String>,
+    /// A PDF to save, while the system asks where; its name.
+    pdf: Option<(String, Vec<u8>)>,
+    /// Why Quick print failed, for the page it opens.
+    refused: Option<String>,
+}
+
+/// How often, at most, the window looks for an answer while something is under way.
+const POLL: std::time::Duration = std::time::Duration::from_millis(60);
 
 impl MailApp {
     /// PDFs on the system's paper (upstream issue #329: always A4, Letter's users' pages scaled
@@ -46,188 +78,349 @@ impl MailApp {
         }
     }
 
-    /// Print the open message: its PDF to the system's print window, else [`Self::print_as_pdf`].
+    /// File › Print (Ctrl+P) in the main window: what the module shows.
     pub(crate) fn print(&mut self) {
-        // Its print window is open already: that one prints.
-        if self.ui.files.printing.is_some() {
-            return;
-        }
-        let pdf = match self.session.message_pdf() {
-            Ok(pdf) => pdf,
-            Err(e) => return self.session.notice(e.to_string(), true),
-        };
-        if self.services.print(&self.message_file_name(), pdf) {
-            self.ui.files.printing = Some(self.where_asked(Action::PrintAsPdf));
-        } else {
-            self.print_as_pdf();
-        }
-    }
-
-    /// Quick print: the open message at once on the default printer, where the system has a way
-    /// (else as Print). Refused there (no default printer, say), the print window asks.
-    pub(crate) fn quick_print(&mut self) {
-        if self.ui.files.printing.is_some() {
-            return;
-        }
-        let pdf = match self.session.message_pdf() {
-            Ok(pdf) => pdf,
-            Err(e) => return self.session.notice(e.to_string(), true),
-        };
-        if self.services.print_now(&self.message_file_name(), pdf) {
-            self.ui.files.printing = Some(self.where_asked(Action::Print));
-        } else {
-            self.print();
-        }
-    }
-
-    /// File › Print (Ctrl+P): in Calendar, People and Tasks the window that asks what to print;
-    /// in Mail the open message.
-    pub(crate) fn print_ask(&mut self) {
         let s = &self.session;
-        let form = match s.module {
+        let what = match s.module {
+            Module::Mail => {
+                let selected = s.own_messages();
+                let selected = if selected.len() > 1 { selected } else { Vec::new() };
+                let open = self.memo_open();
+                // Nothing to print whole: the list.
+                let table = open.is_none() && selected.is_empty();
+                if table && s.list.is_empty() {
+                    return self.session.notice(tl!("There's nothing to print here"), true);
+                }
+                What::Mail { open, selected, table, only_selected: false }
+            }
             Module::Calendar => match s.calendar_print_of(&json!({})) {
-                Ok((from, to, style)) => PrintForm::calendar(from, to - 1, style),
+                Ok((from, to, style)) => {
+                    let day = quatrelle_engine::model::dates::day_string;
+                    What::Calendar { from: day(from), to: day(to - 1), style }
+                }
                 Err(e) => return self.session.notice(e.to_string(), true),
             },
-            Module::People => {
-                let listed = crate::panes::people::shown(s, &self.ui).iter().map(|p| p.card.uid.clone()).collect();
-                let picked = self.ui.person.clone().filter(|uid| s.find_person(uid).is_some());
-                PrintForm::people(listed, picked)
-            }
+            Module::People => What::People {
+                listed: crate::panes::people::shown(s, &self.ui).iter().map(|p| p.card.uid.clone()).collect(),
+                picked: self.ui.person.clone().filter(|uid| s.find_person(uid).is_some()),
+                only_picked: false,
+            },
             Module::Tasks => {
                 let t = &self.ui.tasks;
                 let picked = t.selected.clone().filter(|uid| s.task_ref(uid).is_some());
-                PrintForm::tasks(&t.list, &t.query, t.completed, picked)
+                What::Tasks { list: (t.list.clone(), t.query.clone(), t.completed), picked, only_picked: false }
             }
-            Module::Mail => return self.act(Action::Print),
             _ => return,
         };
-        self.ui.dialog = Some(Dialog::Print(Box::new(form)));
+        self.open_print(Place::Main, what);
     }
 
-    /// What `what` is printed as: its file's name, and the command that writes it, with its params.
-    fn print_command(&self, what: &PrintWhat) -> (String, &'static str, Value) {
-        let s = &self.session;
-        let (name, id, params) = match what {
-            PrintWhat::Calendar { from, to, style } => {
-                (tl!("Calendar").to_string(), "calendar.exportPdf", json!({"from": from, "to": to, "style": style.code()}))
+    /// File › Print as a command at start-up opens it (`--cmd ui.print`), on `style`, with the
+    /// attachments (`files`) and every choice of the page setup shown (`more`) when it says so.
+    pub fn open_print_page(&mut self, v: &Value) {
+        self.act(Action::Print);
+        let Some(page) = self.ui.print_page.as_mut() else { return };
+        let yes = |k: &str| v.get(k).and_then(Value::as_bool).unwrap_or(false);
+        page.files = yes("files");
+        page.show_every_choice(yes("more"));
+        match (&mut page.what, v.get("style").and_then(Value::as_str)) {
+            (What::Mail { table, .. }, Some("table")) => *table = true,
+            (What::Calendar { style, .. }, Some(code)) => *style = quatrelle_engine::CalStyle::from_code(code).unwrap_or(*style),
+            _ => {}
+        }
+    }
+
+    /// The message read, as it's printed now.
+    fn memo_open(&self) -> Option<Memo> {
+        let r = self.session.reading.as_ref()?;
+        let doc = self.session.message_doc().ok()?;
+        let files = r.parsed.as_ref()?.attachments.iter().filter(|a| !a.inline).map(|a| a.name.clone()).collect();
+        Some(Memo { key: r.key.clone(), doc: Arc::new(doc), files })
+    }
+
+    /// Print in the own window of the message `key`, which stands in as the one read: there.
+    pub(crate) fn print_in_window(&mut self, key: &MessageKey) {
+        // Its window gone meanwhile (Quick print refused late): in the main one, which reads it.
+        if !self.session.windows.iter().any(|w| w.key == *key) {
+            return self.print();
+        }
+        let Some(open) = self.memo_open() else { return self.quietly_refused() };
+        self.open_print(Place::Message(key.clone()), What::Mail { open: Some(open), selected: Vec::new(), table: false, only_selected: false });
+    }
+
+    /// Why the message read can't be printed.
+    fn quietly_refused(&mut self) {
+        if let Err(e) = self.session.message_doc() {
+            self.session.notice(e.to_string(), true);
+        }
+    }
+
+    /// Print what an open form holds, in a window beside it.
+    pub(crate) fn print_form(&mut self, f: PrintForm) {
+        let at = if self.ui.own_windows { Place::Apart } else { Place::Main };
+        self.open_print(at, What::Form { name: f.name, id: f.id, params: f.params });
+    }
+
+    fn open_print(&mut self, at: Place, what: What) {
+        self.paper_for_pdfs();
+        let mut page = PrintPage::new(at, what);
+        page.downloads = self.services.downloads();
+        page.window = self.services.has_print_window();
+        page.printers = self.services.printers(false);
+        page.error = self.ui.files.sending.refused.take();
+        if page.at == Place::Main {
+            self.ui.backstage = Some(Backstage::new(Page::Print));
+            self.ui.focus_main |= page.error.is_some();
+        }
+        self.ui.files.sending.making = None;
+        self.ui.print_page = Some(Box::new(page));
+    }
+
+    /// `make` done on the printing thread (here, where there's none), its result to come.
+    fn off_the_window<T: Send + 'static>(&mut self, stop: Arc<AtomicBool>, make: impl FnOnce() -> T + Send + 'static) -> mpsc::Receiver<T> {
+        let (tx, rx) = mpsc::channel();
+        let stopped = stop.clone();
+        let run = Box::new(move || {
+            if !stopped.load(Ordering::Relaxed) {
+                let _ = tx.send(make());
             }
-            PrintWhat::People(uids) => (tl!("Contacts").to_string(), "people.exportPdf", json!({"uids": uids})),
-            PrintWhat::Contact(uid) => {
-                let name = s.find_person(uid).map(|p| p.card.display()).unwrap_or_default();
-                (name, "contact.exportPdf", json!({"uid": uid}))
-            }
-            PrintWhat::Tasks { list, query, completed } => {
-                (tl!("Tasks").to_string(), "tasks.exportPdf", json!({"list": list, "query": query, "completed": completed}))
-            }
-            PrintWhat::Task(uid) => (s.task_ref(uid).map(|t| t.task.subject.clone()).unwrap_or_default(), "task.exportPdf", json!({"uid": uid})),
-            PrintWhat::Form { name, id, params } => (name.clone(), *id, params.clone()),
+        });
+        if let Err(work) = self.services.background(Lane::Printing, Work { run, cancelled: stop, first: false }) {
+            (work.run)();
+        }
+        rx
+    }
+
+    /// Each frame: what's under way for the print page and the printer goes on.
+    pub(crate) fn printing_goes_on(&mut self, ctx: &egui::Context) {
+        self.print_answers(ctx);
+        self.prepared(ctx);
+        let Some(mut page) = self.ui.print_page.take() else { return };
+        // Its place gone (the File page left, the message's window closed), it goes too.
+        let there = match &page.at {
+            Place::Main => self.ui.backstage.as_ref().is_some_and(|b| b.page == Page::Print),
+            Place::Message(key) => self.session.windows.iter().any(|w| w.key == *key),
+            Place::Apart => true,
         };
-        // A title isn't a path: its slashes stay, as `_` (issue #468).
-        let name = quatrelle_engine::mime::title_filename(if name.trim().is_empty() { "Quatrelle" } else { &name });
-        (name.chars().take(80).collect(), id, params)
-    }
-
-    /// `what` printed through the system's print window, as Print prints a message (else saved
-    /// and opened in the viewer); in the browser, downloaded as a PDF.
-    pub(crate) fn print_item(&mut self, what: PrintWhat) {
-        if self.ui.files.printing.is_some() {
+        if page.closing || !there {
+            if page.at == Place::Main && self.ui.backstage.as_ref().is_some_and(|b| b.page == Page::Print) {
+                self.ui.backstage = None;
+            }
+            ctx.request_repaint();
             return;
         }
-        let (name, id, params) = self.print_command(&what);
-        let pdf = match self.session.printout(id, &params).and_then(|doc| self.session.pdf_of(&doc)) {
-            Ok(pdf) => pdf,
-            Err(e) => return self.session.notice(e.to_string(), true),
-        };
-        if self.services.downloads() {
-            self.services.download(&format!("{name}.pdf"), &pdf);
-            return self.session.notice(tl!("Downloaded as a PDF: print it from the viewer"), false);
+        // Known a little after it's asked, on a desktop that has one.
+        page.window = self.services.has_print_window();
+        self.follow_printers(&mut page);
+        self.follow_setup(&mut page);
+        self.follow_files(&mut page);
+        self.make_document(&mut page);
+        self.draw_pages(&mut page, ctx);
+        if let Some(ask) = page.ask.take() {
+            self.answer_page(&mut page, ask);
         }
-        if self.services.print(&name, pdf) {
-            self.ui.files.printing = Some(Action::PrintItemAsPdf(what));
-        } else {
-            self.print_item_as_pdf(what);
+        let asking = page.printers == Printers::Asking || page.printer.is_some() && page.abilities.is_none();
+        if asking || self.ui.files.sending.making.is_some() || matches!(page.attached, Attached::Making(..)) {
+            ctx.request_repaint_after(POLL);
+        }
+        self.ui.print_page = Some(page);
+    }
+
+    /// The printers once they're known: the one chosen last, or the default one; and what the
+    /// one chosen can do.
+    fn follow_printers(&mut self, page: &mut PrintPage) {
+        if page.printers == Printers::Asking {
+            page.printers = self.services.printers(false);
+        }
+        if let Printers::Found(list) = &page.printers
+            && page.printer.as_ref().is_none_or(|p| !list.iter().any(|x| x.id == *p))
+        {
+            let last = self.ui.files.sending.printer.as_ref().and_then(|p| list.iter().find(|x| x.id == *p));
+            page.printer =
+                last.or_else(|| list.iter().find(|p| p.default)).or_else(|| list.first().filter(|_| list.len() == 1)).map(|p| p.id.clone());
+            page.abilities = None;
+        }
+        if page.abilities.is_none()
+            && let Some(id) = &page.printer
+        {
+            let paper = page.paper_used();
+            page.abilities = self.services.printer_abilities(id);
+            page.changed |= page.paper_used() != paper;
+            if page.abilities.as_ref().and_then(|a| a.two_sided) == Some(false) {
+                page.sides = Sides::One;
+            }
         }
     }
 
-    /// `what` as a PDF, saved where asked, then opened to print from the viewer.
-    pub(crate) fn print_item_as_pdf(&mut self, what: PrintWhat) {
-        let (name, id, mut params) = self.print_command(&what);
-        let Some(path) = self.file_answer_one(FileAsk::Save(format!("{name}.pdf")), Action::PrintItemAsPdf(what)) else { return };
-        params["path"] = json!(path.to_string_lossy());
-        match self.session.run(id, &params) {
-            Ok(_) => match self.services.open_path(&path) {
-                Ok(()) => self.session.notice(tl!("The system's print window isn't available: opened as a PDF, print it from the viewer"), false),
-                Err(e) => self.session.notice(tf!("The PDF couldn't be opened: {error}", error = e), true),
+    /// The page setup kept for the style shown, and the system's paper.
+    fn follow_setup(&mut self, page: &mut PrintPage) {
+        self.paper_for_pdfs();
+        let (setup, paper) = (self.session.prefs.print_setups.of(page.what.style()), self.session.print_paper);
+        if page.setup != setup || page.paper != paper {
+            (page.setup, page.paper, page.changed) = (setup, paper, true);
+        }
+        let language = i18n::current().code();
+        if page.language != language {
+            (page.language, page.changed) = (language, true);
+        }
+    }
+
+    /// The message's attachments made pages, once they're asked for.
+    fn follow_files(&mut self, page: &mut PrintPage) {
+        if !page.files {
+            return;
+        }
+        match &page.attached {
+            Attached::None => {
+                let Some(key) = page.what.with_files().map(|m| m.key.clone()) else { return };
+                let files = match self.files_of(&key) {
+                    Ok(files) => files,
+                    Err(e) => {
+                        page.files = false;
+                        page.error = Some(crate::i18n::error(&e));
+                        return;
+                    }
+                };
+                let (fonts, stop) = (self.ui.fonts.clone(), Arc::new(AtomicBool::new(false)));
+                let stopped = stop.clone();
+                let rx = self.off_the_window(stop.clone(), move || attached::make(files, &fonts, &stopped));
+                page.attached = Attached::Making(stop, rx);
+            }
+            Attached::Making(_, rx) => match rx.try_recv() {
+                Ok(made) => (page.attached, page.changed) = (Attached::Made(made), true),
+                Err(mpsc::TryRecvError::Empty) => {}
+                // What drew them broke down: none is printed, and that's said.
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    page.files = false;
+                    page.attached = Attached::None;
+                    page.error = Some(tl!("The attachments couldn't be made ready to print").to_string());
+                }
             },
-            Err(e) => self.session.notice(e.to_string(), true),
+            Attached::Made(_) => {}
         }
     }
 
-    /// Print preview (issue #323): the open message as it prints, opened in the PDF viewer to
-    /// look over and print from there, whatever the system's printing can do. Its PDF goes to
-    /// the scratch folder, never asked where to save; in the browser, downloaded.
-    pub(crate) fn print_preview(&mut self) {
-        if self.services.downloads() {
-            let pdf = match self.session.message_pdf() {
-                Ok(pdf) => pdf,
-                Err(e) => return self.session.notice(e.to_string(), true),
-            };
-            self.services.download(&format!("{}.pdf", self.message_file_name()), &pdf);
-            return self.session.notice(tl!("Downloaded as a PDF: look it over in the viewer"), false);
+    /// The files attached to the message `key`, read in the reading pane or in a window.
+    fn files_of(&mut self, key: &MessageKey) -> Result<Vec<quatrelle_engine::PrintFile>, String> {
+        if self.session.reading.as_ref().is_some_and(|r| r.key == *key) {
+            return self.session.print_files().map_err(|e| e.to_string());
         }
-        let name = quatrelle_engine::mime::sanitize_filename(&format!("{}.pdf", self.message_file_name()));
-        let Some(dir) = quatrelle_engine::store::scratch_dir("print") else {
-            return self.session.notice(tl!("There's no folder to put the print preview in"), true);
-        };
-        // Written over where it was; where the viewer still has the last preview open (Windows
-        // won't write over it), a numbered folder beside it, under the same name (the engine
-        // makes the PDF once and says where it went). Handed to the viewer, not saved by the
-        // user: written read-only.
-        let path = dir.join(&name);
-        match self.session.run("message.exportPdf", &json!({"path": path.to_string_lossy(), "handed": true})) {
-            Ok(v) => {
-                let shown = v["saved"].as_str().map_or(path, std::path::PathBuf::from);
-                if let Err(e) = self.services.open_path(&shown) {
-                    self.session.notice(tf!("The PDF couldn't be opened: {error}", error = e), true);
+        let mut files = Err(tl!("The message isn't open any more").to_string());
+        self.in_window(key.clone(), |app, _| files = app.session.print_files().map_err(|e| e.to_string()));
+        files
+    }
+
+    /// The document made again when something in it changed, and taken once it's made.
+    fn make_document(&mut self, page: &mut PrintPage) {
+        if page.changed {
+            page.changed = false;
+            if let Some((_, _, stop)) = self.ui.files.sending.making.take() {
+                stop.store(true, Ordering::Relaxed);
+            }
+            match self.document(page) {
+                Ok(doc) => {
+                    let (maker, size) = (self.session.pdf_maker(), doc.setup.size());
+                    let stop = Arc::new(AtomicBool::new(false));
+                    let rx = self.off_the_window(stop.clone(), move || maker.pages(&doc, &Picked::default()));
+                    self.ui.files.sending.making = Some((rx, size, stop));
+                }
+                Err(e) => {
+                    page.preview.shown = None;
+                    page.broken = Some(crate::i18n::error(&e));
                 }
             }
-            Err(e) => self.session.notice(e.to_string(), true),
         }
+        let Some((rx, size, _)) = &self.ui.files.sending.making else { return };
+        match rx.try_recv() {
+            Ok(Ok(made)) => page.preview.show(made.pdf, made.pages, *size),
+            Ok(Err(e)) => page.broken = Some(crate::i18n::error(&e)),
+            Err(mpsc::TryRecvError::Empty) => return,
+            Err(mpsc::TryRecvError::Disconnected) => page.broken = Some(tl!("The pages couldn't be laid out").to_string()),
+        }
+        self.ui.files.sending.making = None;
     }
 
-    /// The open message as a PDF, saved where asked, then opened to print from the viewer.
-    pub(crate) fn print_as_pdf(&mut self) {
-        let Some(path) = self.file_answer_one(FileAsk::Save(format!("{}.pdf", self.message_file_name())), Action::PrintAsPdf) else { return };
-        match self.session.run("message.exportPdf", &json!({"path": path.to_string_lossy()})) {
-            Ok(_) => match self.services.open_path(&path) {
-                Ok(()) => self.session.notice(tl!("The system's print window isn't available: opened as a PDF, print it from the viewer"), false),
-                Err(e) => self.session.notice(tf!("The PDF couldn't be opened: {error}", error = e), true),
+    /// The document the page prints, as it's set up.
+    fn document(&self, page: &mut PrintPage) -> Result<Doc, String> {
+        let s = &self.session;
+        page.broken = None;
+        page.left_out = 0;
+        let mut doc = match &page.what {
+            What::Mail { table: true, only_selected, selected, .. } => s.list_doc((*only_selected).then_some(selected.as_slice())),
+            What::Mail { selected, .. } if selected.len() > 1 => {
+                let (doc, left) = s.memos(selected).map_err(|e| e.to_string())?;
+                page.left_out = left;
+                doc
+            }
+            // As it was when it was asked for, once the reading pane has gone on.
+            What::Mail { open: Some(m), .. } => match s.message_doc().ok().filter(|_| s.reading.as_ref().is_some_and(|r| r.key == m.key)) {
+                Some(now) => now,
+                None => (*m.doc).clone(),
             },
-            Err(e) => self.session.notice(e.to_string(), true),
+            What::Mail { .. } => return Err("open a message first".into()),
+            What::Calendar { from, to, style } => {
+                s.printout("calendar.exportPdf", &json!({"from": from, "to": to, "style": style.code()})).map_err(|e| e.to_string())?
+            }
+            What::People { picked: Some(uid), only_picked: true, .. } => {
+                s.printout("contact.exportPdf", &json!({"uid": uid})).map_err(|e| e.to_string())?
+            }
+            What::People { listed, .. } => s.people_doc(listed),
+            What::Tasks { picked: Some(uid), only_picked: true, .. } => {
+                s.printout("task.exportPdf", &json!({"uid": uid})).map_err(|e| e.to_string())?
+            }
+            What::Tasks { list: (list, query, completed), .. } => s.tasks_doc(list, query, *completed),
+            What::Form { id, params, .. } => s.printout(id, params).map_err(|e| e.to_string())?,
+        };
+        doc.setup = s.setup_as(&page.setup, &doc.title);
+        doc.setup.paper = page.paper_used();
+        if page.files
+            && let Attached::Made(made) = &page.attached
+        {
+            doc.blocks.extend(made.blocks.iter().cloned());
         }
+        Ok(doc)
     }
 
-    /// Each frame while the print window is open: once it's answered, printed is said, Cancel
-    /// says nothing, and a failure falls back on the viewer; until then the window looks again
-    /// shortly.
-    pub(crate) fn print_answers(&mut self, ctx: &egui::Context) {
-        if self.ui.files.printing.is_none() {
-            return;
+    /// The pages on screen drawn on the printing thread, those done taken.
+    fn draw_pages(&mut self, page: &mut PrintPage, ctx: &egui::Context) {
+        if page.preview.take_done(ctx) {
+            ctx.request_repaint();
         }
-        let Some(outcome) = self.services.take_printed() else {
-            ctx.request_repaint_after(ANSWER_POLL);
-            return;
-        };
-        let Some(fallback) = self.ui.files.printing.take() else { return };
-        match outcome {
-            PrintOutcome::Sent => self.session.notice(tl!("Sent to the printer"), false),
-            PrintOutcome::Cancelled => {}
-            PrintOutcome::Failed(why) => {
-                log::warn!("the system's print window failed ({why}): the PDF opens in the viewer");
-                self.act(fallback);
+        let wanted = std::mem::take(&mut page.preview.wanted);
+        let Some(shown) = page.preview.shown.clone().filter(|_| !wanted.is_empty()) else { return };
+        let limit = ctx.input(|i| i.max_texture_side).try_into().unwrap_or(u32::MAX);
+        for (n, px) in wanted {
+            let (pdf, version, fonts) = (shown.pdf.clone(), shown.version, self.ui.fonts.clone());
+            let (tx, stale, ctx) = (page.preview.done.0.clone(), page.preview.stale.clone(), ctx.clone());
+            let stop = stale.clone();
+            let run = Box::new(move || {
+                if stale.load(Ordering::Relaxed) {
+                    return;
+                }
+                let picture = crate::thumbs::pdf_page(&pdf, n, crate::thumbs::Fit::Width(px), limit, fonts).map(|(img, _)| img);
+                let _ = tx.send(Done { page: n, px, version, picture });
+                ctx.request_repaint();
+            });
+            if let Err(work) = self.services.background(Lane::Printing, Work { run, cancelled: stop, first: false }) {
+                (work.run)();
             }
         }
-        ctx.request_repaint();
+        ctx.request_repaint_after(POLL);
+    }
+
+    /// What the page asked for.
+    fn answer_page(&mut self, page: &mut PrintPage, ask: Ask) {
+        match ask {
+            Ask::Printers => {
+                page.printers = self.services.printers(true);
+                page.abilities = None;
+            }
+            Ask::Stop => {
+                self.ui.files.sending.preparing = None;
+                self.services.stop_printing();
+                page.sending = self.ui.files.sending.awaited.is_some();
+            }
+            Ask::Print | Ask::Window | Ask::Save | Ask::View => self.send_pages(page, ask),
+        }
     }
 }

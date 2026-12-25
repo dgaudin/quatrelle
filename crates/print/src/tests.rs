@@ -6,6 +6,9 @@
 use super::*;
 use crate::face::{Face, win_ansi};
 use crate::layout::wrap;
+use crate::setup::MARGIN;
+
+mod pages;
 
 fn doc(body: &str) -> Doc {
     Doc {
@@ -139,6 +142,27 @@ fn embeds_a_system_font_when_there_is_one() {
     objects_are_where_the_xref_says(&p);
 }
 
+/// A desktop's font with PostScript outlines (Red Hat's, GNOME's) is embedded too, by its outlines
+/// alone; without a bold one, the regular stands in for it, drawn thicker, and is there once.
+/// Everything was in Helvetica, its other letters printed as `?`.
+#[test]
+fn a_font_with_postscript_outlines_is_embedded() {
+    let there = ["/usr/share/fonts/redhat/RedHatText-Regular.otf", "/usr/share/fonts/opentype/cantarell/Cantarell-Regular.otf"];
+    let Some(data) = there.iter().find_map(|p| std::fs::read(p).ok()) else { return };
+    assert!(embeds(&data) && !embeds(b"OTTO not a font") && !embeds(b"ttcf"));
+    let p = pdf(&doc("Hello café — ünïcödé"), Some(Fonts { regular: &data, ..Default::default() })).unwrap();
+    let text = String::from_utf8_lossy(&p);
+    assert!(
+        text.contains("/Subtype /CIDFontType0C")
+            && text.contains("/Subtype /CIDFontType0 ")
+            && text.contains("/FontFile3")
+            && !text.contains("/Helvetica")
+    );
+    assert_eq!(text.matches("/Length1 ").count(), 1, "one file for the regular and the bold");
+    assert!(text_of(&p).contains(" 2 Tr "), "the title is thicker");
+    objects_are_where_the_xref_says(&p);
+}
+
 /// How many pages a PDF says it has.
 fn page_count(pdf: &[u8]) -> usize {
     let text = String::from_utf8_lossy(pdf);
@@ -171,7 +195,7 @@ fn a_long_list_goes_on_over_pages_under_its_headings() {
     assert_eq!(text.matches("(Name) Tj").count(), n, "the headings on each page");
     assert!(text.contains("(Person 0) Tj") && text.contains("(p299@studio.example) Tj"));
     // Each page's rows are under its headings, none below the bottom margin.
-    let laid = layout::lay_out(&doc, &writer::faces(None).0, Paper::A4.width, Paper::A4.height);
+    let laid = layout::lay_out(&doc, &writer::faces(None).0);
     for page in &laid {
         for op in page {
             if let layout::Op::Text { y, size, .. } = op
@@ -194,7 +218,7 @@ fn a_box_says_how_many_it_left_out() {
         blocks: vec![Block::Table(Table { rows: vec![vec![boxed]], width: Some(Width::Pt(120.0)), ..Default::default() })],
         ..Default::default()
     };
-    let laid = layout::lay_out(&doc, &writer::faces(None).0, Paper::A4.width, Paper::A4.height);
+    let laid = layout::lay_out(&doc, &writer::faces(None).0);
     let texts: Vec<&str> =
         laid.iter().flatten().filter_map(|op| if let layout::Op::Text { text, .. } = op { Some(text.as_str()) } else { None }).collect();
     let events = texts.iter().filter(|t| t.starts_with("Event")).count();
@@ -325,7 +349,7 @@ fn a_wrapped_box_counts_its_items() {
 #[test]
 fn pages_are_the_papers_size() {
     for paper in [Paper::A4, Paper::LETTER, Paper::LEGAL] {
-        let bytes = pdf(&Doc { paper, ..doc("Hello") }, None).unwrap();
+        let bytes = pdf(&Doc { setup: Setup::on(paper), ..doc("Hello") }, None).unwrap();
         let raw = String::from_utf8_lossy(&bytes).into_owned();
         assert!(raw.contains(&format!("/MediaBox [0 0 {:.2} {:.2}]", paper.width, paper.height)), "{paper:?}");
         let text = text_of(&bytes);
@@ -338,6 +362,6 @@ fn pages_are_the_papers_size() {
         assert!(y < paper.height - MARGIN && y > paper.height - MARGIN - 30.0, "{paper:?}: {title}");
     }
     // A size no paper has is A4.
-    let odd = String::from_utf8_lossy(&pdf(&Doc { paper: Paper { width: -1.0, height: 1e9 }, ..doc("x") }, None).unwrap()).into_owned();
+    let odd = String::from_utf8_lossy(&pdf(&Doc { setup: Setup::on(Paper { width: -1.0, height: 1e9 }), ..doc("x") }, None).unwrap()).into_owned();
     assert!(odd.contains("/MediaBox [0 0 595.28 841.89]"));
 }

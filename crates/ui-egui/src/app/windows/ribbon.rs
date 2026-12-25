@@ -190,8 +190,7 @@ fn groups(ui: &mut Ui, s: &Session, tokens: &Tokens, w: &quatrelle_engine::Readi
         ui.separator();
         for (icon, label, act) in [
             (Icon::Print, tl!("Print"), Action::Print),
-            // Issue #323: as the reading pane's ⋯ has it, the message as it prints.
-            (Icon::Print, tl!("Print preview"), Action::PrintPreview),
+            (Icon::Print, tl!("Quick print"), Action::QuickPrint),
             (Icon::File, tl!("Save as PDF…"), Action::ExportPdf),
             (Icon::Inbox, tl!("Save as email (.eml)…"), Action::SaveMessage),
             (Icon::Info, tl!("Message headers"), Action::Run("message.headers", json!({}))),

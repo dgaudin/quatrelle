@@ -5,7 +5,10 @@
 //! each page's number; what's drawn where, in points from a page's bottom left.
 
 use crate::face::Face;
-use crate::{Doc, MARGIN, MAX_PAGES};
+use crate::picture::Image;
+use crate::setup::{MARK_SIZE, Room};
+use crate::visual;
+use crate::{Doc, MAX_PAGES};
 
 /// The height of the line saying the rest was left out.
 const CUT_LEAD: f32 = 18.0;
@@ -38,6 +41,15 @@ pub(crate) enum Op {
         width: f32,
         color: [u8; 3],
     },
+    /// A picture in a rectangle, from its bottom left; `turned`, a quarter turn.
+    Picture {
+        image: Image,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        turned: bool,
+    },
 }
 
 impl Op {
@@ -47,6 +59,7 @@ impl Op {
             Op::Text { font, size, x, y, text, color } => Op::Text { font, size, x, y: y + dy, text, color },
             Op::Fill { x, y, w, h, color } => Op::Fill { x, y: y + dy, w, h, color },
             Op::Line { x1, y1, x2, y2, width, color } => Op::Line { x1, y1: y1 + dy, x2, y2: y2 + dy, width, color },
+            Op::Picture { image, x, y, w, h, turned } => Op::Picture { image, x, y: y + dy, w, h, turned },
         }
     }
 }
@@ -56,43 +69,53 @@ pub(crate) struct Pages {
     pub(crate) list: Vec<Vec<Op>>,
     /// The top of what goes next, from the page's bottom.
     pub(crate) y: f32,
-    /// The paper's width and height.
-    pub(crate) w: f32,
-    pub(crate) h: f32,
+    /// Where things go on each.
+    pub(crate) at: Room,
+    /// The document is in a language written from the right: lists and headers go from there.
+    pub(crate) rtl: bool,
+    /// Pages that are one picture each (by index): nothing is said over or under them.
+    pub(crate) bare: Vec<usize>,
+    /// Most pages there can be.
+    pub(crate) most: usize,
     /// The pages ran out: what's left isn't laid out.
     pub(crate) full: bool,
 }
 
 impl Pages {
-    pub(crate) fn new(w: f32, h: f32) -> Pages {
-        Pages { list: vec![Vec::new()], y: h - MARGIN, w, h, full: false }
+    pub(crate) fn new(at: Room) -> Pages {
+        Pages { list: vec![Vec::new()], y: at.top, at, rtl: false, bare: Vec::new(), most: MAX_PAGES, full: false }
     }
 
     /// Where a page's first line goes.
     pub(crate) fn top(&self) -> f32 {
-        self.h - MARGIN
+        self.at.top
     }
 
-    /// How low a line may go (the page number is under it).
+    /// How low a line may go (what's said under the page is under it).
     pub(crate) fn bottom(&self) -> f32 {
-        MARGIN + 20.0
+        self.at.bottom
+    }
+
+    /// The left of what's on the pages.
+    pub(crate) fn left(&self) -> f32 {
+        self.at.left
     }
 
     /// The room left on this page (on the last there can be, less what the words saying the
     /// rest was left out take).
     pub(crate) fn room(&self) -> f32 {
-        let kept = if self.list.len() >= MAX_PAGES { CUT_LEAD } else { 0.0 };
+        let kept = if self.list.len() >= self.most { CUT_LEAD } else { 0.0 };
         self.y - self.bottom() - kept
     }
 
     /// The width between the margins.
     pub(crate) fn width(&self) -> f32 {
-        (self.w - 2.0 * MARGIN).max(1.0)
+        (self.at.right - self.at.left).max(1.0)
     }
 
     /// On to a new page; false when there can be no more (then [`Pages::full`]).
     pub(crate) fn next_page(&mut self) -> bool {
-        if self.list.len() >= MAX_PAGES {
+        if self.list.len() >= self.most {
             self.full = true;
             return false;
         }
@@ -115,82 +138,157 @@ impl Pages {
         }
     }
 
-    /// A line of text `lead` high at `x`, its baseline at the bottom of it; false when the
-    /// pages ran out.
-    fn line(&mut self, font: usize, size: f32, lead: f32, x: f32, text: String) -> bool {
+    /// A line of text `lead` high between `left` and `right`, its baseline at the bottom of it,
+    /// against the side it's read from; false when the pages ran out.
+    fn line(&mut self, face: &Face<'_>, (font, size, lead): (usize, f32, f32), sides: (f32, f32), text: &str, way: Way) -> bool {
         if !self.make_room(lead) {
             return false;
         }
         self.y -= lead;
         let y = self.y;
-        self.push(Op::Text { font, size, x, y, text, color: None });
+        self.set(face, (font, size, None), sides, y, text, way);
         true
+    }
+
+    /// Text on the baseline `y`, against the left or the right of `left` to `right`.
+    fn set(&mut self, face: &Face<'_>, (font, size, color): Style, (left, right): (f32, f32), y: f32, text: &str, way: Way) {
+        let text = visual::line(text, way.rtl, |c| face.has(c));
+        let x = if way.at_right { (right - face.text_width(&text, size)).max(left) } else { left };
+        self.push(Op::Text { font, size, x, y, text, color });
     }
 }
 
-/// The document on pages `w` by `h` points.
-pub(crate) fn lay_out(doc: &Doc, faces: &[Face<'_>], w: f32, h: f32) -> Vec<Vec<Op>> {
+/// How a line goes: read from the right or not, and against which side.
+#[derive(Clone, Copy)]
+struct Way {
+    rtl: bool,
+    at_right: bool,
+}
+
+impl Way {
+    /// A paragraph's: against the side it's read from, `rtl` for one with no letters.
+    fn of(text: &str, rtl: bool) -> Way {
+        let rtl = visual::is_rtl(text).unwrap_or(rtl);
+        Way { rtl, at_right: rtl }
+    }
+
+    /// Something of a document written from the right (or not): against that side, whatever it's
+    /// written in, as an address beside its label.
+    fn within(self, rtl: bool) -> Way {
+        Way { at_right: rtl, ..self }
+    }
+}
+
+/// A text's font (0 regular, 1 bold), size and colour.
+type Style = (usize, f32, Option<[u8; 3]>);
+
+/// The document (and those after it) on pages of its setup's size.
+pub(crate) fn lay_out(doc: &Doc, faces: &[Face<'_>]) -> Vec<Vec<Op>> {
     let (regular, bold) = match faces {
         [r, b, ..] => (r, b),
         _ => return vec![Vec::new()],
     };
-    let mut pages = Pages::new(w, h);
-    let width = pages.width();
-    for line in wrap(bold, &crate::title_of(doc), 16.0, width) {
-        pages.line(1, 16.0, 21.0, MARGIN, line);
+    let mut pages = Pages::new(doc.setup.room());
+    pages.rtl = doc.rtl;
+    let mut cut = !one(doc, faces, (regular, bold), &mut pages);
+    for next in &doc.next {
+        if cut || !pages.next_page() {
+            cut = true;
+            break;
+        }
+        cut = !one(next, faces, (regular, bold), &mut pages);
+    }
+    if cut {
+        let said = if doc.cut.trim().is_empty() { "(The rest of the message didn't fit in this document.)" } else { doc.cut.as_str() };
+        // In the room the last page keeps for it.
+        pages.y -= CUT_LEAD;
+        let y = pages.y;
+        let sides = (pages.left(), pages.at.right);
+        pages.set(bold, (1, 11.0, None), sides, y, said, Way::of(said, doc.rtl));
+    }
+    marks(doc, regular, &mut pages);
+    pages.list
+}
+
+/// One document from the top of the page the pages are at: its title, its header, its text, its
+/// blocks. False when the pages ran out first.
+fn one(doc: &Doc, faces: &[Face<'_>], (regular, bold): (&Face<'_>, &Face<'_>), pages: &mut Pages) -> bool {
+    let rtl = pages.rtl;
+    let (left, right, width) = (pages.left(), pages.at.right, pages.width());
+    let title = crate::title_of(doc);
+    let title_way = Way::of(&title, rtl);
+    for line in wrap(bold, &title, 16.0, width) {
+        pages.line(bold, (1, 16.0, 21.0), (left, right), &line, title_way);
     }
     pages.y -= 6.0;
-    let label_w = doc.header.iter().map(|(k, _)| bold.text_width(&format!("{k}:"), 9.5)).fold(0.0f32, f32::max) + 6.0;
+    let label = |k: &str| format!("{k}:");
+    let label_w = doc.header.iter().map(|(k, _)| bold.text_width(&label(k), 9.5)).fold(0.0f32, f32::max) + 6.0;
+    // The labels down the side the language is read from, each value beside its own.
+    let values = if rtl { (left, right - label_w) } else { (left + label_w, right) };
     for (k, v) in &doc.header {
-        for (i, line) in wrap(regular, v, 9.5, (width - label_w).max(1.0)).into_iter().enumerate() {
-            if i == 0 {
-                if pages.line(1, 9.5, 13.0, MARGIN, format!("{k}:")) {
-                    let y = pages.y;
-                    pages.push(Op::Text { font: 0, size: 9.5, x: MARGIN + label_w, y, text: line, color: None });
+        let mut first = true;
+        for para in v.split('\n') {
+            let way = Way::of(para, rtl).within(rtl);
+            for line in wrap(regular, para, 9.5, (width - label_w).max(1.0)) {
+                if !pages.line(regular, (0, 9.5, 13.0), values, &line, way) {
+                    return false;
                 }
-            } else {
-                pages.line(0, 9.5, 13.0, MARGIN + label_w, line);
+                if std::mem::take(&mut first) {
+                    let y = pages.y;
+                    pages.set(bold, (1, 9.5, None), (left, right), y, &label(k), Way::of(k, rtl).within(rtl));
+                }
             }
         }
     }
     pages.y -= 8.0;
     let y = pages.y;
-    pages.push(Op::Line { x1: MARGIN, y1: y, x2: w - MARGIN, y2: y, width: 0.6, color: [191, 191, 191] });
+    pages.push(Op::Line { x1: left, y1: y, x2: right, y2: y, width: 0.6, color: [191, 191, 191] });
     pages.y -= 6.0;
-    let mut truncated = false;
     if !doc.body.is_empty() {
-        for line in wrap(regular, &doc.body, 11.0, width) {
-            if !pages.line(0, 11.0, 14.5, MARGIN, line) {
-                truncated = true;
-                break;
+        for para in doc.body.replace("\r\n", "\n").split('\n') {
+            let way = Way::of(para, false);
+            for line in wrap(regular, para, 11.0, width) {
+                if !pages.line(regular, (0, 11.0, 14.5), (left, right), &line, way) {
+                    return false;
+                }
             }
         }
     }
-    if !truncated {
-        for block in &doc.blocks {
-            crate::blocks::lay(&mut pages, faces, block);
-            if pages.full {
-                truncated = true;
-                break;
-            }
+    for block in &doc.blocks {
+        crate::blocks::lay(pages, faces, block);
+        if pages.full {
+            return false;
         }
     }
-    if truncated {
-        let cut = if doc.cut.trim().is_empty() { "(The rest of the message didn't fit in this document.)" } else { doc.cut.as_str() };
-        // In the room the last page keeps for it.
-        pages.y -= CUT_LEAD;
-        let y = pages.y;
-        pages.push(Op::Text { font: 1, size: 11.0, x: MARGIN, y, text: cut.to_string(), color: None });
-    }
-    // Each page's number, under it.
-    let n = pages.list.len();
-    for (i, page) in pages.list.iter_mut().enumerate() {
-        let footer = format!("{} / {n}", i + 1);
-        let fw = regular.text_width(&footer, 8.0);
-        page.push(Op::Text { font: 0, size: 8.0, x: (w - fw) / 2.0, y: MARGIN / 2.0, text: footer, color: Some([115, 115, 115]) });
-    }
-    pages.list
+    true
 }
+
+/// What's said over and under each page: at its left, in its middle, at its right.
+fn marks(doc: &Doc, face: &Face<'_>, pages: &mut Pages) {
+    let (at, n) = (pages.at, pages.list.len());
+    for (marks, y) in [(&doc.setup.header, at.header), (&doc.setup.footer, at.footer)] {
+        for (k, mark) in marks.iter().enumerate() {
+            for (i, page) in pages.list.iter_mut().enumerate().filter(|(i, _)| !pages.bare.contains(i)) {
+                let said = mark.said(i + 1, n);
+                let said = crate::cut(said.trim(), MAX_MARK);
+                if said.is_empty() {
+                    continue;
+                }
+                let text = visual::line(said, visual::is_rtl(said).unwrap_or(false), |c| face.has(c));
+                let w = face.text_width(&text, MARK_SIZE);
+                let x = match k {
+                    0 => at.left,
+                    1 => (at.w - w) / 2.0,
+                    _ => at.right - w,
+                };
+                page.push(Op::Text { font: 0, size: MARK_SIZE, x: x.max(0.0), y, text, color: Some([115, 115, 115]) });
+            }
+        }
+    }
+}
+
+/// Most characters of what's said over or under a page.
+const MAX_MARK: usize = 120;
 
 /// `text` in the pieces a line may be cut between: a character with the marks, joiners and
 /// selectors that go with it (an accent typed after its letter, an emoji's skin tone, a family

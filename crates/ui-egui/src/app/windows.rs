@@ -437,7 +437,8 @@ impl MailApp {
                     let mut mine: Vec<Action> = Vec::new();
                     // Escape closes the find bar first, while it's shown, and the window's dialog; on
                     // the File page, it goes back to the message, as Outlook's.
-                    let filing = file_page::shown(ui.ctx(), &key);
+                    let printing = st.print_page.as_ref().is_some_and(|p| p.at == crate::panes::print::Place::Message(key.clone()));
+                    let filing = file_page::shown(ui.ctx(), &key) || printing;
                     // Escape in the subject being changed leaves the subject as it was, not the window.
                     let typing = crate::reading::subject_box_holds(ui.ctx(), true, &key);
                     let bar =
@@ -445,6 +446,9 @@ impl MailApp {
                     let closing = ui.input(|i| i.viewport().close_requested() || (i.key_pressed(Key::Escape) && !bar));
                     if filing && st.window_dialog.is_none() && ui.input(|i| i.key_pressed(Key::Escape)) {
                         file_page::show(ui.ctx(), &key, false);
+                        if let Some(p) = st.print_page.as_mut().filter(|_| printing) {
+                            p.closing = true;
+                        }
                     }
                     // Ctrl+P prints this window's message.
                     if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::P)) {
@@ -520,6 +524,7 @@ impl MailApp {
     pub(crate) fn act_in_window(&mut self, key: MessageKey, a: Action) {
         self.in_window(key, |app, key| match a {
             Action::FindInMessage => app.ui.find.bar(true, key).open(),
+            Action::Print => app.print_in_window(key),
             a => app.act(a),
         });
     }
@@ -583,9 +588,14 @@ fn message_content(ui: &mut Ui, session: &mut Session, st: &mut UiState, w: &qua
     let t = st.tokens;
     let key = &w.key;
     let scope = session.enter_window(key);
-    let filing = file_page::shown(ui.ctx(), key);
+    // Its print page is beside its File page's rail.
+    let mut printing = st.print_page.take_if(|p| p.at == crate::panes::print::Place::Message(key.clone()));
+    let filing = file_page::shown(ui.ctx(), key) || printing.is_some();
     if filing {
-        file_page::page(ui, session, &t, w, mine);
+        file_page::page(ui, session, &t, w, printing.as_deref_mut(), mine);
+        if printing.is_some() {
+            st.print_page = printing;
+        }
     } else {
         egui::Panel::top(egui::Id::unique(("message-window-ribbon", key.to_id())))
             .frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(8, 4)).stroke(egui::Stroke::new(1.0, t.border)))

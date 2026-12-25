@@ -47,7 +47,7 @@ pub use moving::MoveForm;
 pub(crate) use names::colleague;
 pub use names::{AddressSearch, ColleagueForm, NamesForm};
 pub use organize::*;
-pub use other::{FileHolds, PrintForm, ShortcutList};
+pub use other::{FileHolds, ShortcutList};
 pub use writing::*;
 
 /// What closing Quatrelle would lose of the user's voice messages, of the files they share in a Talk
@@ -454,8 +454,6 @@ pub enum Dialog {
     Group(Box<crate::pim_dialogs::GroupForm>),
     /// Propose a new time for a meeting the user is invited to (issue #238).
     ProposeTime(Box<crate::pim_dialogs::ProposeForm>),
-    /// File › Print in Calendar, People and Tasks: what to print (`other.rs`).
-    Print(Box<PrintForm>),
     /// View › Current view: the view as it is now saved under a name, the views managed, and
     /// what the view shown sets (`organize/views.rs`).
     SaveView(Box<SaveViewForm>),
@@ -803,8 +801,7 @@ fn body(
         | Dialog::Contact(..)
         | Dialog::Snooze(..)
         | Dialog::CancelMeeting(..)
-        | Dialog::Shortcuts(..)
-        | Dialog::Print(..) => other::draw(ui, d, s, pics, t, acts),
+        | Dialog::Shortcuts(..) => other::draw(ui, d, s, pics, t, acts),
         Dialog::PgpKey { .. } | Dialog::PgpBackup { .. } | Dialog::PgpForget { .. } => pgp::draw(ui, d, t, acts),
         Dialog::OpenSharedCalendar(f) => calendars::draw(ui, f, s, people, t, acts),
         Dialog::ForwardMeeting(f) => pim_dialogs::forward(ui, f, s, people, t, acts),

@@ -221,26 +221,19 @@ impl MailApp {
                 }
                 continue;
             }
-            // Ctrl+P prints the message read in Mail, not while one is written here. Taken, so a
-            // message's window drawn inside this one (the browser) doesn't print its own too.
+            // Ctrl+P is File › Print on what the module shows: in Mail the message read or the
+            // list, not while a message is written here. Taken, so a message's window drawn inside
+            // this one (the browser) doesn't print its own too.
             if combo == "Mod+P"
                 && !own
-                && self.session.module == Module::Mail
-                && self.session.reading.is_some()
-                && !self.session.all_composes().any(|c| compose_inline(c, ctx))
+                && match self.session.module {
+                    Module::Mail => !self.session.all_composes().any(|c| compose_inline(c, ctx)),
+                    Module::Calendar | Module::People | Module::Tasks => self.ui.dialog.is_none(),
+                    _ => false,
+                }
             {
                 ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::P));
                 self.act(Action::Print);
-                continue;
-            }
-            // In Calendar, People and Tasks it asks what to print, as File › Print there.
-            if combo == "Mod+P"
-                && !own
-                && matches!(self.session.module, Module::Calendar | Module::People | Module::Tasks)
-                && self.ui.dialog.is_none()
-            {
-                ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::P));
-                self.act(Action::PrintAsk);
                 continue;
             }
             if combo == "Escape" {

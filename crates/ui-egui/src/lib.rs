@@ -61,7 +61,7 @@ use serde_json::{Value, json};
 
 use app::key_tips;
 pub use app::{
-    AGENTS_OFF, AgentAnswer, AgentLogLine, AgentOutcome, FramePart, MIN_WINDOW_SIZE, PrintWhat, WindowPlace, after_open, alt_codes,
+    AGENTS_OFF, AgentAnswer, AgentLogLine, AgentOutcome, FramePart, MIN_WINDOW_SIZE, PrintForm, WindowPlace, after_open, alt_codes,
     browser_claims_key, picked_input, plain_paste_input,
 };
 pub(crate) use app::{SearchDrop, cleaned_on_written_host, junk_menu, meeting_browser, meeting_profile, quick_steps_menu, scope_label};
@@ -71,8 +71,9 @@ pub use os_windows::APP_ID;
 pub use os_windows::trace_window;
 use os_windows::{first_frame, os_window, window_title};
 pub use services::{
-    Audio, Backend, BrowserProfile, ChatButtons, ChatNoteAction, ChatSpot, FileAsk, Lane, NoticesHidden, NullBackend, NullServices, Playing,
-    PrintOutcome, Recording, ReminderAction, RingAction, SPEEDS, Services, TrayAction, TrayIcon, Trouble, UpdateOutcome, UpdateState, Work,
+    Abilities, Audio, Backend, BrowserProfile, ChatButtons, ChatNoteAction, ChatSpot, FileAsk, Lane, NoticesHidden, NullBackend, NullServices,
+    Playing, PrintJob, PrintOutcome, Printer, Printers, Recording, ReminderAction, RingAction, SPEEDS, Services, Sides, TrayAction, TrayIcon,
+    Trouble, UpdateOutcome, UpdateState, Work,
 };
 pub use state::UiState;
 use theme::Tokens;
@@ -172,7 +173,7 @@ impl MailApp {
         // The window reads the address book a slice a frame: the session never reads it whole.
         session.interactive = true;
         // A PDF draws what its font lacks with the fonts the window does (upstream issue #291).
-        session.print_fallbacks = theme::print_fallbacks();
+        session.print_fallbacks = theme::print_fallbacks(None);
         // A search's slices keep to a share of each frame, by the window's clock (the engine
         // reads none: std's panics in the browser, web-time's runs there too).
         let started = web_time::Instant::now();
@@ -327,6 +328,7 @@ impl MailApp {
                 text_selection: Default::default(),
                 find: reading::Finds::default(),
                 backstage: None,
+                print_page: None,
                 mini_month: None,
                 todo_bar_drag: None,
                 cal_scrolled: [None; 2],
@@ -384,6 +386,16 @@ impl MailApp {
         if !bidi::covers_rtl() {
             self.ui.rtl_font = self.services.rtl_font();
         }
+        // PDFs are written in the same fonts (printing, saving as one), shared with the window's.
+        // One that can't be put in a PDF (its outlines vary, or go by numbers of their own): another
+        // of the system's.
+        let embeds = |f: &std::sync::Arc<Vec<u8>>| quatrelle_engine::print::embeds(f);
+        let own = self.ui.fonts.0.clone().filter(embeds).map(|r| (r, self.ui.fonts.1.clone().filter(embeds)));
+        let other = || self.services.print_fonts().map(|(r, b)| (std::sync::Arc::new(r), b.map(std::sync::Arc::new)));
+        if let Some(fonts) = own.or_else(other) {
+            self.session.print_fonts = Some(fonts);
+        }
+        self.session.print_fallbacks = theme::print_fallbacks(self.ui.rtl_font.as_deref());
         theme::install_fonts_with(ctx, regular, bold, Vec::new(), self.ui.rtl_font.clone());
         // Emoji as pictures, from the system's colour emoji font (kept by egui across font changes).
         if !std::mem::replace(&mut self.ui.emoji_asked, true) {

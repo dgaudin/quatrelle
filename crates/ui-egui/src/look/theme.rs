@@ -459,8 +459,9 @@ pub(crate) fn add_craft_fallbacks(fonts: &mut FontDefinitions) {
 
 /// The fonts the window falls back to for what the system's doesn't have (egui's emoji and
 /// symbols, then the Craft apps' scripts), for a PDF to draw them too (upstream issue #291):
-/// what's built in, in the window's order.
-pub fn print_fallbacks() -> Vec<Arc<dyn AsRef<[u8]> + Send + Sync>> {
+/// what's built in, in the window's order; then `rtl`, the system's for Arabic and Hebrew when
+/// the window's own has neither.
+pub fn print_fallbacks(rtl: Option<&[u8]>) -> Vec<Arc<dyn AsRef<[u8]> + Send + Sync>> {
     let defaults = FontDefinitions::default();
     let mut list: Vec<Arc<dyn AsRef<[u8]> + Send + Sync>> = defaults
         .families
@@ -470,6 +471,7 @@ pub fn print_fallbacks() -> Vec<Arc<dyn AsRef<[u8]> + Send + Sync>> {
         .filter_map(|name| defaults.font_data.get(name))
         .map(|d| d.font.clone())
         .collect();
+    list.extend(rtl.map(|f| Arc::new(f.to_vec()) as Arc<dyn AsRef<[u8]> + Send + Sync>));
     list.extend(crate::craft_fonts::fallbacks().map(|f| Arc::new(f.bytes) as Arc<dyn AsRef<[u8]> + Send + Sync>));
     list
 }

@@ -95,7 +95,7 @@ pub(crate) struct Desktop {
     pub(crate) tray: tray::Tray,
     /// The threads slow work runs on (decoding pictures).
     pub(crate) lanes: lanes::Lanes,
-    /// The system's print window, while it's open (`desktop/printing.rs`).
+    /// The printers, and what's being printed (`desktop/printing.rs`).
     pub(crate) printing: printing::Printing,
     /// The system's paper, read as Quatrelle starts (`desktop/printing/paper.rs`).
     pub(crate) paper: PaperAsked,
@@ -267,13 +267,31 @@ impl Services for Desktop {
     fn open_path(&mut self, path: &Path) -> Result<(), String> {
         shell_open(path.as_os_str())
     }
-    /// The print portal's window on Linux and the BSDs (`desktop/printing.rs`).
+    #[cfg(all(unix, not(target_os = "macos")))]
+    fn print_fonts(&mut self) -> Option<(Vec<u8>, Option<Vec<u8>>)> {
+        let (regular, bold) = appearance::print_font_files()?;
+        let read = |p: PathBuf| quatrelle_ui_egui::first_readable([(p, 0)]).map(|(font, _)| font);
+        Some((read(regular)?, bold.and_then(read)))
+    }
+    /// CUPS' printers, or Windows' (`desktop/printing.rs`).
+    fn printers(&mut self, again: bool) -> quatrelle_ui_egui::Printers {
+        self.printing.printers(again)
+    }
+    fn printer_abilities(&mut self, id: &str) -> Option<quatrelle_ui_egui::Abilities> {
+        self.printing.abilities(id)
+    }
+    fn print_on(&mut self, job: quatrelle_ui_egui::PrintJob) -> bool {
+        self.printing.send(job)
+    }
+    fn stop_printing(&mut self) {
+        self.printing.stop();
+    }
+    /// The print portal's window on Linux and the BSDs.
+    fn has_print_window(&mut self) -> bool {
+        self.printing.has_window()
+    }
     fn print(&mut self, title: &str, pdf: Vec<u8>) -> bool {
         self.printing.start(title, pdf)
-    }
-    /// Quick print: `lp`, or on Windows the PDF app's print command (`desktop/printing/direct.rs`).
-    fn print_now(&mut self, title: &str, pdf: Vec<u8>) -> bool {
-        self.printing.start_now(title, pdf)
     }
     /// The system's paper, else its region's (`desktop/printing/paper.rs`), once it's read.
     fn paper(&mut self) -> Option<quatrelle_engine::Paper> {
@@ -426,6 +444,8 @@ impl Services for Desktop {
                 "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
                 "/usr/share/fonts/dejavu/DejaVuSans.ttf",
                 "/usr/share/fonts/TTF/DejaVuSans.ttf",
+                // Fedora's and Red Hat's.
+                "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
                 "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
                 "/usr/share/fonts/noto/NotoSansArabic-Regular.ttf",
             ]

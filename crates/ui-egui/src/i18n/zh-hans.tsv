@@ -2279,7 +2279,6 @@ menu	View	查看
 	It can't be encrypted for {names}: no certificate	无法为 {names} 加密：没有证书
 	Downloading {name}…	正在下载 {name}…
 	{name} could not be downloaded: {error}	无法下载 {name}: {error}
-	The system's print window isn't available: opened as a PDF, print it from the viewer	系统的打印窗口不可用: 已以 PDF 打开, 请从查看器打印
 	Sent to the printer	已发送到打印机
 	Downloaded as a PDF: print it from the viewer	已下载为 PDF: 请从查看器打印
 	Add to an Outlook data file…	添加到 Outlook 数据文件…
@@ -3431,10 +3430,8 @@ kind	Home	住宅
 	Remove picture	删除图片
 	Next message	下一条消息
 	Previous message	上一条消息
-	Downloaded as a PDF: look it over in the viewer	已下载为 PDF：请在查看器中查看
 	Guests	来宾
 	Navigate	导航
-	Print preview	打印预览
 	Quatrelle data file	Quatrelle 数据文件
 	There's no folder to put the print preview in	没有可存放打印预览的文件夹
 	{answer}: {n}	{answer}：{n}
@@ -4937,3 +4934,90 @@ key	Right	向右键
 	Remove the copy of the address book	删除通讯簿的副本
 	For {address}, the address book gives this person, whose address is another.	对于 {address}，通讯簿给出的是此人，其地址不同。
 	The server no longer offers a copy: this one, of {date}, won't be renewed.	服务器不再提供副本：{date} 的这份副本不会再更新。
+# Printing: the print page, page setup, printers.
+	Printer	打印机
+	Copies	份数
+	Memo	备忘录
+	Pages	页
+	All pages	所有页
+	Page	页
+	1 page	1 页
+	{n} pages	{n} 页
+	of {total}	/ {total}
+	Page {n} of {total}	第 {n} 页，共 {total} 页
+	Previous page	上一页
+	Next page	下一页
+	One page	单页
+	Page width	页宽
+	Several pages	多页
+	Smaller	缩小
+	Larger	放大
+	Print…	打印…
+	Download as a PDF	下载为 PDF
+	It's printed from the PDF viewer it opens in	在打开它的 PDF 查看器中打印
+	The system's window asks which printer, and how many copies	由系统窗口询问打印机和份数
+	There's no way to a printer from here: save a PDF, and print it from its viewer	这里无法使用打印机：请保存为 PDF，再从查看器打印
+	Sending to the printer…	正在发送到打印机…
+	{n} of the messages aren't in it: their text isn't on this computer	有 {n} 封邮件未包含在内：其正文不在此计算机上
+	Choose a printer	选择打印机
+	{name} (default)	{name}（默认）
+	This computer has no printer	此计算机没有打印机
+	Looking for the printers…	正在查找打印机…
+	Look for printers again	重新查找打印机
+	The whole list	整个列表
+	The selected messages ({n})	所选邮件（{n}）
+	The {n} selected messages, each on a new page	所选的 {n} 封邮件，每封从新页开始
+	{n} messages	{n} 封邮件
+	Day, tasks and week in three columns	日、任务和周分三栏
+	Type the pages as in 1-3, 5	请按 1-3, 5 的形式输入页码
+	There's no such page	没有这一页
+	Sides	打印面
+	One side	单面
+	Both sides, turned on the long edge	双面，沿长边翻转
+	Both sides, turned on the short edge	双面，沿短边翻转
+	Letter (US)	信纸 (US)
+	Legal (US)	法律专用纸 (US)
+	Executive (US)	行政用纸 (US)
+	Tabloid (US)	小报用纸 (US)
+	Page setup	页面设置
+	Portrait	纵向
+	Landscape	横向
+	Paper	纸张
+	Margins	页边距
+margins	Narrow	窄
+margins	Wide	宽
+margins	Normal	普通
+	My own	自定义
+	More choices…	更多选项…
+	Fewer choices	较少选项
+	Top	上
+	Middle	中
+	Over each page	每页顶部
+	Under each page	每页底部
+	The page number	页码
+	The page number and how many	页码和总页数
+	The day and time it's printed	打印的日期和时间
+	My name	我的姓名
+	The title	标题
+	My own text	我的文字
+	As it was at first	恢复初始设置
+	Print the attachment too	同时打印附件
+	Print the {n} attachments too	同时打印 {n} 个附件
+	Getting the attachments ready…	正在准备附件…
+	{name}: the first {n} pages of {total}	{name}：共 {total} 页，打印前 {n} 页
+	{name}: not printed, open it to print it from its own program	{name}：不打印，请打开后从其程序打印
+	{name}: not printed, it can't be read	{name}：不打印，无法读取
+	The system's print window…	系统打印窗口…
+	Open in the PDF viewer	在 PDF 查看器中打开
+	There's nothing to show	没有可显示的内容
+	This page can't be shown here	此页无法在这里显示
+	There's nothing to print here	这里没有可打印的内容
+	Another document is being sent to the printer	正在向打印机发送另一份文档
+	It couldn't be printed: {error}	无法打印：{error}
+	The pages couldn't be laid out	无法生成页面
+	The attachments couldn't be made ready to print	无法准备要打印的附件
+	The message isn't open any more	该邮件已不再打开
+	there's no way to a printer from here	这里无法使用打印机
+	the system's print window isn't available	系统打印窗口不可用
+	Save messages as PDF	将邮件另存为 PDF
+	Left	左

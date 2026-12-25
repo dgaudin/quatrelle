@@ -7,6 +7,8 @@ use super::*;
 use quatrelle_model::ical::CalEvent;
 use quatrelle_model::pim::{LOCAL, StoredEvent};
 
+mod styles;
+
 /// A command's PDF: its text and its number of pages.
 fn printed(s: &mut Session, id: &str, mut v: Value, name: &str) -> (String, usize, usize) {
     let path = std::env::temp_dir().join(format!("quatrelle-print-{name}-{}.pdf", std::process::id()));

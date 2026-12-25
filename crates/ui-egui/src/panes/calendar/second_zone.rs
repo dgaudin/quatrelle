@@ -5,8 +5,8 @@
 //! instant. A week has one column for all its days: the hours of the days the two zones are as far
 //! apart as they mostly are; a day they aren't says by how much in its heading.
 
-use quatrelle_engine::model::zone::{Zone, utc_text};
-use quatrelle_engine::{ahead_on, time_in};
+use quatrelle_engine::ZoneColumn;
+use quatrelle_engine::model::zone::utc_text;
 
 use super::*;
 
@@ -14,47 +14,19 @@ use super::*;
 pub(super) const WIDTH: f32 = 58.0;
 
 /// The column, as the days shown have it.
-pub(super) struct Column {
-    zone: Zone,
-    name: String,
-    /// The day whose hours the column has, and how far ahead the zone is then, in seconds.
-    day: i64,
-    ahead: i64,
-    /// More than a day is shown.
-    several: bool,
+pub(super) struct Column(ZoneColumn);
+
+impl std::ops::Deref for Column {
+    type Target = ZoneColumn;
+    fn deref(&self) -> &ZoneColumn {
+        &self.0
+    }
 }
 
 impl Column {
     /// The column for `days`, when a second zone is shown.
     pub(super) fn of(s: &Session, days: &[i64]) -> Option<Column> {
-        let second = &s.prefs.defaults.second_zone;
-        let zone = second.shown()?;
-        let apart: Vec<(i64, [i64; 3])> = days.iter().map(|d| (*d, ahead_on(&s.clock, zone, *d))).collect();
-        // The days neither's clocks change; of them, the first that is as most are.
-        let steady: Vec<(i64, i64)> = apart.iter().filter(|(_, [a, b, c])| a == b && b == c).map(|(d, [a, ..])| (*d, *a)).collect();
-        let alike = |ahead: i64| steady.iter().filter(|(_, a)| *a == ahead).count();
-        let most = steady.iter().map(|(_, a)| alike(*a)).max().unwrap_or(0);
-        let first = apart.first().map(|(d, [_, noon, _])| (*d, *noon));
-        let (day, ahead) = steady.iter().copied().find(|(_, a)| alike(*a) == most).or(first)?;
-        Some(Column { zone, name: second.name(), day, ahead, several: days.len() > 1 })
-    }
-
-    /// What its clocks show when those here show `secs` from midnight: `HH:MM`, or nothing for an
-    /// hour the clocks here pass over.
-    pub(super) fn hour(&self, s: &Session, secs: i64) -> Option<String> {
-        time_in(&s.clock, self.zone, self.day, secs).map(|t| format!("{:02}:{:02}", t / 3600, t % 3600 / 60))
-    }
-
-    /// What the heading of `day` says when the zone isn't then as far ahead as the column has it:
-    /// `+1 h`, `−0:30`; and whether that's for part of the day alone.
-    pub(super) fn shift(&self, s: &Session, day: i64) -> Option<(String, bool)> {
-        let [start, noon, end] = ahead_on(&s.clock, self.zone, day).map(|a| a.saturating_sub(self.ahead));
-        let shift = [noon, start, end].into_iter().find(|a| *a != 0).filter(|_| self.several)?;
-        let in_part = [start, noon, end].iter().any(|a| *a != shift);
-        let sign = if shift < 0 { '−' } else { '+' };
-        let m = shift.unsigned_abs() / 60;
-        let text = if m.is_multiple_of(60) { format!("{sign}{} h", m / 60) } else { format!("{sign}{}:{:02}", m / 60, m % 60) };
-        Some((text, in_part))
+        ZoneColumn::of(s, days).map(Column)
     }
 
     /// That, in `r` of the day's heading, the zone's name after it as room allows; in whole words

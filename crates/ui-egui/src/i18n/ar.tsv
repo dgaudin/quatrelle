@@ -2278,7 +2278,6 @@ folder	Conflicts	التعارضات
 	It can't be encrypted for {names}: no certificate	لا يمكن تشفيرها لـ {names}: لا توجد شهادة
 	Downloading {name}…	جارٍ تنزيل {name}…
 	{name} could not be downloaded: {error}	تعذّر تنزيل {name}: {error}
-	The system's print window isn't available: opened as a PDF, print it from the viewer	نافذة الطباعة في النظام غير متاحة: فُتح كملف PDF، اطبعه من العارض
 	Sent to the printer	أُرسل إلى الطابعة
 	Downloaded as a PDF: print it from the viewer	نُزّل كملف PDF: اطبعه من العارض
 	Add to an Outlook data file…	إضافة إلى ملف بيانات Outlook…
@@ -3428,10 +3427,8 @@ kind	Home	المنزل
 	Remove picture	إزالة الصورة
 	Next message	الرسالة التالية
 	Previous message	الرسالة السابقة
-	Downloaded as a PDF: look it over in the viewer	تم تنزيله كملف PDF: راجعه في العارض
 	Guests	الضيوف
 	Navigate	تنقل
-	Print preview	معاينة الطباعة
 	Quatrelle data file	ملف بيانات Quatrelle
 	There's no folder to put the print preview in	لا يوجد مجلد لوضع aperçu الطباعة فيه
 	{answer}: {n}	{answer}: {n}
@@ -4934,3 +4931,90 @@ key	Right	سهم لليمين
 	Remove the copy of the address book	إزالة نسخة دفتر العناوين
 	For {address}, the address book gives this person, whose address is another.	يعطي دفتر العناوين هذا الشخص للعنوان {address}، وعنوانه مختلف.
 	The server no longer offers a copy: this one, of {date}, won't be renewed.	لم يعد الخادم يوفّر نسخة: هذه النسخة، بتاريخ {date}، لن تُجدَّد.
+# Printing: the print page, page setup, printers.
+	Printer	الطابعة
+	Copies	النسخ
+	Memo	مذكرة
+	Pages	الصفحات
+	All pages	كل الصفحات
+	Page	الصفحة
+	1 page	صفحة واحدة
+	{n} pages	عدد الصفحات: {n}
+	of {total}	من {total}
+	Page {n} of {total}	الصفحة {n} من {total}
+	Previous page	الصفحة السابقة
+	Next page	الصفحة التالية
+	One page	صفحة واحدة
+	Page width	عرض الصفحة
+	Several pages	عدة صفحات
+	Smaller	أصغر
+	Larger	أكبر
+	Print…	طباعة…
+	Download as a PDF	تنزيل بصيغة PDF
+	It's printed from the PDF viewer it opens in	تتم الطباعة من عارض PDF الذي يُفتح فيه
+	The system's window asks which printer, and how many copies	تسأل نافذة النظام عن الطابعة وعدد النسخ
+	There's no way to a printer from here: save a PDF, and print it from its viewer	لا يمكن الوصول إلى طابعة من هنا: احفظ ملف PDF واطبعه من عارضه
+	Sending to the printer…	جارٍ الإرسال إلى الطابعة…
+	{n} of the messages aren't in it: their text isn't on this computer	عدد الرسائل غير المضمّنة: {n}، فنصّها ليس على هذا الكمبيوتر
+	Choose a printer	اختر طابعة
+	{name} (default)	{name} (الافتراضية)
+	This computer has no printer	لا توجد طابعة على هذا الكمبيوتر
+	Looking for the printers…	جارٍ البحث عن الطابعات…
+	Look for printers again	البحث عن الطابعات مجددًا
+	The whole list	القائمة كاملة
+	The selected messages ({n})	الرسائل المحددة ({n})
+	The {n} selected messages, each on a new page	الرسائل المحددة ({n})، كل منها في صفحة جديدة
+	{n} messages	عدد الرسائل: {n}
+	Day, tasks and week in three columns	اليوم والمهام والأسبوع في ثلاثة أعمدة
+	Type the pages as in 1-3, 5	اكتب الصفحات هكذا: 1-3, 5
+	There's no such page	لا توجد صفحة كهذه
+	Sides	الأوجه
+	One side	وجه واحد
+	Both sides, turned on the long edge	على الوجهين، القلب على الحافة الطويلة
+	Both sides, turned on the short edge	على الوجهين، القلب على الحافة القصيرة
+	Letter (US)	رسالة (US)
+	Legal (US)	قانوني (US)
+	Executive (US)	تنفيذي (US)
+	Tabloid (US)	تابلويد (US)
+	Page setup	إعداد الصفحة
+	Portrait	عمودي
+	Landscape	أفقي
+	Paper	الورق
+	Margins	الهوامش
+margins	Narrow	ضيقة
+margins	Wide	واسعة
+margins	Normal	عادية
+	My own	خاصة بي
+	More choices…	خيارات أخرى…
+	Fewer choices	خيارات أقل
+	Top	أعلى
+	Middle	الوسط
+	Over each page	أعلى كل صفحة
+	Under each page	أسفل كل صفحة
+	The page number	رقم الصفحة
+	The page number and how many	رقم الصفحة وعددها
+	The day and time it's printed	يوم الطباعة ووقتها
+	My name	اسمي
+	The title	العنوان
+	My own text	نص من عندي
+	As it was at first	كما كان في البداية
+	Print the attachment too	طباعة المرفق أيضًا
+	Print the {n} attachments too	طباعة المرفقات أيضًا ({n})
+	Getting the attachments ready…	جارٍ تجهيز المرفقات…
+	{name}: the first {n} pages of {total}	{name}: أول {n} من {total} من الصفحات
+	{name}: not printed, open it to print it from its own program	{name}: لا يُطبع، افتحه لتطبعه من برنامجه
+	{name}: not printed, it can't be read	{name}: لا يُطبع، تعذّرت قراءته
+	The system's print window…	نافذة الطباعة الخاصة بالنظام…
+	Open in the PDF viewer	فتح في عارض PDF
+	There's nothing to show	لا يوجد ما يُعرض
+	This page can't be shown here	لا يمكن عرض هذه الصفحة هنا
+	There's nothing to print here	لا يوجد ما يُطبع هنا
+	Another document is being sent to the printer	يُرسل مستند آخر إلى الطابعة
+	It couldn't be printed: {error}	تعذّرت الطباعة: {error}
+	The pages couldn't be laid out	تعذّر تنسيق الصفحات
+	The attachments couldn't be made ready to print	تعذّر تجهيز المرفقات للطباعة
+	The message isn't open any more	لم تعد الرسالة مفتوحة
+	there's no way to a printer from here	لا يمكن الوصول إلى طابعة من هنا
+	the system's print window isn't available	نافذة الطباعة الخاصة بالنظام غير متاحة
+	Save messages as PDF	حفظ الرسائل بصيغة PDF
+	Left	يسار

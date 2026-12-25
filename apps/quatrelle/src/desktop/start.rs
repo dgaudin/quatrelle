@@ -111,6 +111,8 @@ pub(crate) fn run_start_commands(app: &mut MailApp, args: &[String]) {
                     None => say("--cmd ui.messageProperties: no message is being written"),
                 }
             }
+            // Optionally `={"style":"table" (or one of the calendar's),"files":true (the attachments too),"more":true (the page setup's every choice)}`.
+            "ui.print" => app.open_print_page(&serde_json::from_str(params).unwrap_or_default()),
             "ui.rules" => app.ui.dialog = Some(quatrelle_ui_egui::Dialog::Rules),
             // Optionally `={"query":…}`.
             "ui.find" => {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! The fonts the pages are written in: an embedded TrueType font (with its fallbacks) or the
-//! standard Helvetica, and what they measure.
+//! The fonts the pages are written in: an embedded TrueType or OpenType font (with its fallbacks)
+//! or the standard Helvetica, and what they measure.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -10,8 +10,18 @@ use std::fmt::Write as _;
 /// A font as the layout and the writer see it. An embedded one measures what it doesn't have
 /// with its `fallbacks`' metrics (the writer's own faces for them draw it).
 pub(crate) enum Face<'a> {
-    Embedded { data: &'a [u8], font: Box<Font<'a>>, used: BTreeMap<u16, char>, fallbacks: Vec<Font<'a>> },
-    Helvetica { bold: bool },
+    /// `heavy`: a regular font standing in for the bold one there isn't (many desktops' fonts have
+    /// every weight in one file): its letters are drawn thicker.
+    Embedded {
+        data: &'a [u8],
+        font: Box<Font<'a>>,
+        used: BTreeMap<u16, char>,
+        fallbacks: Vec<Font<'a>>,
+        heavy: bool,
+    },
+    Helvetica {
+        bold: bool,
+    },
 }
 
 /// What the layout and the writer read from a font file to embed (skrifa, in font units).
@@ -19,6 +29,9 @@ pub(crate) struct Font<'a> {
     pub(crate) charmap: skrifa::charmap::Charmap<'a>,
     pub(crate) advances: skrifa::metrics::GlyphMetrics<'a>,
     pub(crate) metrics: skrifa::metrics::Metrics,
+    /// Its PostScript outlines (its `CFF ` table), for a font that has those: they're what's
+    /// embedded, rather than the file.
+    pub(crate) postscript: Option<&'a [u8]>,
 }
 
 impl<'a> Font<'a> {
@@ -39,13 +52,23 @@ impl<'a> Font<'a> {
     pub(crate) fn parse(data: &'a [u8]) -> Option<Font<'a>> {
         use skrifa::MetadataProvider as _;
         use skrifa::raw::TableProvider as _;
-        let face = skrifa::FontRef::from_index(data, 0).ok()?;
-        // CFF outlines can't go in a FontFile2 stream.
-        if face.glyf().is_err() {
-            return None;
-        }
+        // One font to a file: a PDF can't have a collection of them.
+        let face = skrifa::FontRef::new(data).ok()?;
+        let postscript = match face.glyf() {
+            Ok(_) => None,
+            // GNOME's and Red Hat's own fonts have PostScript outlines: refused, everything printed
+            // in Helvetica, without the letters that lacks. One whose glyphs go by numbers of its
+            // own (large Asian fonts) or that varies (`CFF2`) can't be written as these are.
+            Err(_) => {
+                let outlines = face.table_data(skrifa::raw::types::Tag::new(b"CFF "))?.as_bytes();
+                if skrifa::raw::ps::cff::CffFontRef::new_cff(outlines, 0, None).ok()?.is_cid() {
+                    return None;
+                }
+                Some(outlines)
+            }
+        };
         let (size, at) = (skrifa::instance::Size::unscaled(), skrifa::instance::LocationRef::default());
-        Some(Font { charmap: face.charmap(), advances: face.glyph_metrics(size, at), metrics: face.metrics(size, at) })
+        Some(Font { charmap: face.charmap(), advances: face.glyph_metrics(size, at), metrics: face.metrics(size, at), postscript })
     }
 
     /// Width of `c` in thousandths of the font size.
@@ -56,7 +79,19 @@ impl<'a> Font<'a> {
 
 impl<'a> Face<'a> {
     pub(crate) fn parse(data: &'a [u8]) -> Option<Face<'a>> {
-        Some(Face::Embedded { data, font: Box::new(Font::parse(data)?), used: BTreeMap::new(), fallbacks: Vec::new() })
+        Some(Face::Embedded { data, font: Box::new(Font::parse(data)?), used: BTreeMap::new(), fallbacks: Vec::new(), heavy: false })
+    }
+
+    /// Standing in for a bold font: its letters thicker.
+    pub(crate) fn thicker(mut self) -> Face<'a> {
+        if let Face::Embedded { heavy, .. } = &mut self {
+            *heavy = true;
+        }
+        self
+    }
+
+    pub(crate) fn is_heavy(&self) -> bool {
+        matches!(self, Face::Embedded { heavy: true, .. })
     }
 
     /// Measuring what it lacks with these fonts' metrics (ones that can't be embedded left out).
@@ -73,6 +108,14 @@ impl<'a> Face<'a> {
         match self {
             Face::Embedded { font, fallbacks, .. } if font.glyph(c) == 0 => fallbacks.iter().position(|f| f.glyph(c) != 0).map_or(0, |k| k + 1),
             _ => 0,
+        }
+    }
+
+    /// Whether it (or one of its fallbacks) draws `c`.
+    pub(crate) fn has(&self, c: char) -> bool {
+        match self {
+            Face::Embedded { font, fallbacks, .. } => font.glyph(c) != 0 || fallbacks.iter().any(|f| f.glyph(c) != 0),
+            Face::Helvetica { .. } => c == '?' || win_ansi(c) != b'?',
         }
     }
 

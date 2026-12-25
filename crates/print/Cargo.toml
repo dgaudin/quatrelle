@@ -17,3 +17,5 @@ skrifa = "0.50"
 # Compressed page and font streams.
 # The version flate2 (the PDF reader's) uses, so it's built once.
 miniz_oxide = "0.9"
+# Hebrew and Arabic in the order they are read (the interface's, so built once).
+unicode-bidi = "0.3"

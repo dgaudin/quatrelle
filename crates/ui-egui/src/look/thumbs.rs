@@ -41,11 +41,13 @@ pub fn pdf_first_page(data: &[u8], max: u32, fonts: Fonts) -> Option<egui::Color
     pdf_page(&Arc::new(data.to_vec()), 0, Fit::Longer(max), u32::MAX, fonts).map(|(img, _)| img)
 }
 
-/// How big a page is drawn: its longer side at most this many pixels, or this wide.
+/// How big a page is drawn: its longer side at most this many pixels, or this wide, or this many
+/// to an inch of paper.
 #[derive(Clone, Copy, Debug)]
 pub enum Fit {
     Longer(u32),
     Width(u32),
+    Dots(u32),
 }
 
 /// Page `n` (from 0) of a PDF, and how many pages it has, for the reading pane's preview; never
@@ -53,6 +55,14 @@ pub enum Fit {
 /// as wide as the pane was taller than that, and egui and the card refuse it).
 /// The PDF's bytes are shared with the renderer, not copied for each page.
 pub fn pdf_page(data: &Arc<Vec<u8>>, n: usize, fit: Fit, limit: u32, fonts: Fonts) -> Option<(egui::ColorImage, usize)> {
+    pdf_page_on_paper(data, n, fit, limit, fonts).map(|(img, count, _)| (img, count))
+}
+
+/// A page drawn, how many the PDF has, and the page's width and height on paper, in points.
+type OnPaper = (egui::ColorImage, usize, (f32, f32));
+
+/// [`pdf_page`], and the page's size on paper.
+pub fn pdf_page_on_paper(data: &Arc<Vec<u8>>, n: usize, fit: Fit, limit: u32, fonts: Fonts) -> Option<OnPaper> {
     if data.len() > MAX_PDF || !data.windows(5).take(1024).any(|w| w == b"%PDF-") {
         return None;
     }
@@ -78,6 +88,7 @@ pub fn pdf_page(data: &Arc<Vec<u8>>, n: usize, fit: Fit, limit: u32, fonts: Font
         let scale = match fit {
             Fit::Longer(max) => max as f32 / w.max(h),
             Fit::Width(px) => px as f32 / w,
+            Fit::Dots(dots) => dots as f32 / 72.0,
         }
         // At most 4x, no page more than about 16 megapixels, and no side over the limit (a
         // pixel short of it, as rounding may add one).
@@ -91,7 +102,7 @@ pub fn pdf_page(data: &Arc<Vec<u8>>, n: usize, fit: Fit, limit: u32, fonts: Font
             return None;
         }
         let bytes = pixmap.data_as_u8_slice();
-        (bytes.len() == size[0] * size[1] * 4).then(|| (egui::ColorImage::from_rgba_premultiplied(size, bytes), count))
+        (bytes.len() == size[0] * size[1] * 4).then(|| (egui::ColorImage::from_rgba_premultiplied(size, bytes), count, (w, h)))
     }));
     rendered.ok().flatten()
 }

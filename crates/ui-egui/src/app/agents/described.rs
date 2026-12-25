@@ -223,6 +223,7 @@ impl MailApp {
             | "task.exportPdf"
             | "tasks.exportPdf"
             | "calendar.exportPdf"
+            | "messages.exportPdf"
             | "loose.save"
             | "loose.saveAttachment"
             | "event.saveFile"

@@ -2281,7 +2281,6 @@ menu	View	Просмотр
 	It can't be encrypted for {names}: no certificate	Для {names} зашифровать нельзя: нет сертификата
 	Downloading {name}…	Загрузка {name}…
 	{name} could not be downloaded: {error}	Не удалось загрузить {name}: {error}
-	The system's print window isn't available: opened as a PDF, print it from the viewer	Окно печати системы недоступно: открыто как PDF, печатайте из программы просмотра
 	Sent to the printer	Отправлено на принтер
 	Downloaded as a PDF: print it from the viewer	Загружено как PDF: печатайте из программы просмотра
 	Add to an Outlook data file…	Добавить в файл данных Outlook…
@@ -3424,10 +3423,8 @@ kind	Home	Домашний
 	Remove picture	Удалить изображение
 	Next message	Следующее сообщение
 	Previous message	Предыдущее сообщение
-	Downloaded as a PDF: look it over in the viewer	Скачано как PDF: проверьте в средстве просмотра
 	Guests	Гости
 	Navigate	Навигация
-	Print preview	Предварительный просмотр печати
 	Quatrelle data file	Файл данных Quatrelle
 	There's no folder to put the print preview in	Нет папки, куда поместить предварительный просмотр печати
 	{answer}: {n}	{answer}: {n}
@@ -4930,3 +4927,90 @@ key	Right	Вправо
 	Remove the copy of the address book	Удалить копию адресной книги
 	For {address}, the address book gives this person, whose address is another.	Для адреса {address} адресная книга указывает этого человека, адрес которого другой.
 	The server no longer offers a copy: this one, of {date}, won't be renewed.	Сервер больше не предоставляет копию: эта, от {date}, обновляться не будет.
+# Printing: the print page, page setup, printers.
+	Printer	Принтер
+	Copies	Копии
+	Memo	Записка
+	Pages	Страницы
+	All pages	Все страницы
+	Page	Страница
+	1 page	1 страница
+	{n} pages	Страниц: {n}
+	of {total}	из {total}
+	Page {n} of {total}	Страница {n} из {total}
+	Previous page	Предыдущая страница
+	Next page	Следующая страница
+	One page	Одна страница
+	Page width	По ширине
+	Several pages	Несколько страниц
+	Smaller	Мельче
+	Larger	Крупнее
+	Print…	Печать…
+	Download as a PDF	Скачать как PDF
+	It's printed from the PDF viewer it opens in	Печать выполняется из программы, в которой откроется PDF
+	The system's window asks which printer, and how many copies	Окно системы спросит, какой принтер и сколько копий
+	There's no way to a printer from here: save a PDF, and print it from its viewer	Отсюда принтер недоступен: сохраните PDF и напечатайте его из программы просмотра
+	Sending to the printer…	Отправка на принтер…
+	{n} of the messages aren't in it: their text isn't on this computer	Не вошло сообщений: {n}. Их текста нет на этом компьютере
+	Choose a printer	Выберите принтер
+	{name} (default)	{name} (по умолчанию)
+	This computer has no printer	На этом компьютере нет принтера
+	Looking for the printers…	Поиск принтеров…
+	Look for printers again	Искать принтеры снова
+	The whole list	Весь список
+	The selected messages ({n})	Выбранные сообщения ({n})
+	The {n} selected messages, each on a new page	Выбранные сообщения ({n}), каждое с новой страницы
+	{n} messages	Сообщений: {n}
+	Day, tasks and week in three columns	День, задачи и неделя в три колонки
+	Type the pages as in 1-3, 5	Укажите страницы так: 1-3, 5
+	There's no such page	Такой страницы нет
+	Sides	Стороны листа
+	One side	Одна сторона
+	Both sides, turned on the long edge	Обе стороны, переплёт по длинному краю
+	Both sides, turned on the short edge	Обе стороны, переплёт по короткому краю
+	Letter (US)	Letter (США)
+	Legal (US)	Legal (США)
+	Executive (US)	Executive (США)
+	Tabloid (US)	Tabloid (США)
+	Page setup	Параметры страницы
+	Portrait	Книжная
+	Landscape	Альбомная
+	Paper	Бумага
+	Margins	Поля
+margins	Narrow	Узкие
+margins	Wide	Широкие
+margins	Normal	Обычные
+	My own	Свои
+	More choices…	Другие параметры…
+	Fewer choices	Меньше параметров
+	Top	Сверху
+	Middle	По центру
+	Over each page	Вверху каждой страницы
+	Under each page	Внизу каждой страницы
+	The page number	Номер страницы
+	The page number and how many	Номер страницы и их число
+	The day and time it's printed	День и время печати
+	My name	Моё имя
+	The title	Заголовок
+	My own text	Свой текст
+	As it was at first	Как было вначале
+	Print the attachment too	Напечатать и вложение
+	Print the {n} attachments too	Напечатать и вложения ({n})
+	Getting the attachments ready…	Подготовка вложений…
+	{name}: the first {n} pages of {total}	{name}: первые страницы, {n} из {total}
+	{name}: not printed, open it to print it from its own program	{name}: не печатается, откройте файл и напечатайте из его программы
+	{name}: not printed, it can't be read	{name}: не печатается, файл не читается
+	The system's print window…	Окно печати системы…
+	Open in the PDF viewer	Открыть в программе просмотра PDF
+	There's nothing to show	Показывать нечего
+	This page can't be shown here	Эту страницу нельзя показать здесь
+	There's nothing to print here	Здесь нечего печатать
+	Another document is being sent to the printer	На принтер отправляется другой документ
+	It couldn't be printed: {error}	Не удалось напечатать: {error}
+	The pages couldn't be laid out	Не удалось разметить страницы
+	The attachments couldn't be made ready to print	Не удалось подготовить вложения к печати
+	The message isn't open any more	Сообщение больше не открыто
+	there's no way to a printer from here	отсюда принтер недоступен
+	the system's print window isn't available	окно печати системы недоступно
+	Save messages as PDF	Сохранить сообщения как PDF
+	Left	Слева

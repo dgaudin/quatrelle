@@ -15,7 +15,7 @@
 //!   regional settings), else the region (`LocaleName`).
 //!
 //! The programs are run by their full path (`lpoptions` found as `lp` is, `/usr/bin/defaults`),
-//! with fixed arguments, no shell, two seconds at most, and 64 KB of what they print read.
+//! with fixed arguments, no shell, two seconds at most, and a bounded part of what they print read.
 
 use quatrelle_engine::Paper;
 
@@ -59,7 +59,7 @@ pub(crate) fn paper() -> Paper {
 fn system() -> Option<Paper> {
     #[cfg(unix)]
     {
-        let cups = super::direct::installed("lpoptions").and_then(|p| output(&p, &[]));
+        let cups = super::cups::installed("lpoptions").and_then(|p| output(&p, &[]));
         if let Some(p) = cups.as_deref().and_then(cups_media) {
             return Some(p);
         }
@@ -155,28 +155,10 @@ fn windows_setting(name: &str) -> Option<String> {
 }
 
 /// What `program` prints with `args` (each on its own, no shell), when it ends well within two
-/// seconds; 64 KB of it at most.
+/// seconds.
 #[cfg(unix)]
 fn output(program: &std::path::Path, args: &[&str]) -> Option<String> {
-    use std::io::Read as _;
-    use std::process::{Command, Stdio};
-    let mut child = Command::new(program).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
-    let start = std::time::Instant::now();
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) if status.success() => break,
-            Ok(None) if start.elapsed() < std::time::Duration::from_secs(2) => std::thread::sleep(std::time::Duration::from_millis(10)),
-            Ok(None) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
-            _ => return None,
-        }
-    }
-    let mut out = String::new();
-    child.stdout.take()?.take(64 * 1024).read_to_string(&mut out).ok()?;
-    Some(out)
+    super::cups::output(std::process::Command::new(program).args(args), std::time::Duration::from_secs(2))
 }
 
 #[cfg(test)]

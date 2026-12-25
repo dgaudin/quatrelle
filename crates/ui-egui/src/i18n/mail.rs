@@ -40,6 +40,10 @@ pub fn mail_words() -> MailWords {
             // Calendar, People and Tasks' words, each in the catalogs (`PRINT_WORDS`).
             word: |e| crate::i18n::t(e).to_string(),
             months: quatrelle_engine::MONTH_NAMES.map(|m| crate::i18n::tc("month", m).to_string()),
+            rtl: crate::i18n::current().rtl(),
+            size: crate::widgets::size_text,
+            folder: |name| crate::i18n::tc("folder", name).to_string(),
+            category: |name| crate::i18n::category(name).to_string(),
         },
     }
 }

@@ -371,7 +371,7 @@ fn ribbon(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, checking: boo
     // What the form holds, saved or not (upstream issue #329).
     if widgets::big_button(ui, Icon::Print, "Print", &t, true).clicked() {
         let params = f.params();
-        acts.push(Action::PrintItem(crate::PrintWhat::Form { name: f.summary.trim().to_string(), id: "event.exportPdf", params }));
+        acts.push(Action::PrintForm(crate::PrintForm { name: f.summary.trim().to_string(), id: "event.exportPdf", params }));
     }
     if !writable && widgets::big_button(ui, Icon::Close, "Close", &t, true).clicked() {
         keep = false;

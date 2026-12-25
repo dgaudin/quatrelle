@@ -200,22 +200,12 @@ impl MailApp {
                 | Action::ExportPdf
                 | Action::Print
                 | Action::QuickPrint
-                | Action::PrintAsPdf
         ) && let Some(why) = self.session.reading.as_ref().filter(|r| r.text_first).map(crate::reading::still_coming)
         {
             self.session.notice(why, true);
             return;
         }
-        if matches!(
-            a,
-            Action::ExportPdf
-                | Action::Print
-                | Action::QuickPrint
-                | Action::PrintPreview
-                | Action::PrintAsPdf
-                | Action::PrintItem(_)
-                | Action::PrintItemAsPdf(_)
-        ) {
+        if matches!(a, Action::ExportPdf | Action::QuickPrint) {
             self.paper_for_pdfs();
         }
         match a {
@@ -656,15 +646,11 @@ impl MailApp {
             Action::AddFile(path) => self.add_file(&path),
             Action::AddPickedContacts(name, data) => self.add_picked_contacts(&name, data),
             Action::SignInAgain(id) => self.sign_in_again(&id),
-            Action::Print | Action::QuickPrint | Action::PrintAsPdf | Action::ExportPdf if self.services.downloads() => {
+            Action::ExportPdf if self.services.downloads() => {
                 let name = format!("{}.pdf", self.message_file_name());
                 match self.session.message_pdf() {
                     Ok(b) => self.services.download(&name, &b),
-                    Err(e) => return self.session.notice(e.to_string(), true),
-                }
-                // No print window in the browser: printed from its PDF viewer.
-                if !matches!(a, Action::ExportPdf) {
-                    self.session.notice(tl!("Downloaded as a PDF: print it from the viewer"), false);
+                    Err(e) => self.session.notice(e.to_string(), true),
                 }
             }
             Action::SaveMessage if self.services.downloads() => {
@@ -679,15 +665,11 @@ impl MailApp {
             // The browser's picker answers later (with the file's bytes).
             Action::ContactPicture if !matches!(self.ui.dialog, Some(Dialog::Contact(_))) => {}
             Action::ContactPicture if self.services.pick_later("contact-picture") => {}
-            // The system's print window, else the PDF opened in the viewer (`file_dialogs/printing.rs`).
+            // The print page, and Quick print (`file_dialogs/printing.rs`).
             Action::Print => self.print(),
             Action::QuickPrint => self.quick_print(),
-            Action::PrintPreview => self.print_preview(),
-            Action::PrintAsPdf => self.print_as_pdf(),
-            // Calendar, People and Tasks (`file_dialogs/printing.rs`).
-            Action::PrintAsk => self.print_ask(),
-            Action::PrintItem(what) => self.print_item(what),
-            Action::PrintItemAsPdf(what) => self.print_item_as_pdf(what),
+            Action::PrintForm(f) => self.print_form(f),
+            Action::SavePrinted => self.save_printed(),
             Action::ExportPdf | Action::SaveMessage => {
                 let pdf = matches!(a, Action::ExportPdf);
                 let (ext, id) = if pdf { ("pdf", "message.exportPdf") } else { ("eml", "message.saveAs") };

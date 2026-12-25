@@ -4,7 +4,7 @@
 //! The File page: everything about accounts and the app that isn't about one message. It
 //! replaces the ribbon and panes until the user goes back: Info (the account's settings, its
 //! automatic replies, the space it uses and its rules), Open & Export (Outlook data files),
-//! Options and About.
+//! Print (`panes/print.rs`), Options and About.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -43,6 +43,8 @@ pub(crate) const REPOSITORY: &str = "https://github.com/dgaudin/quatrelle";
 pub enum Page {
     Info,
     Open,
+    /// What's printed, as it prints (`panes/print.rs`).
+    Print,
     Options,
     About,
 }
@@ -133,7 +135,9 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     b.info_section = b.info_section.take().or_else(|| st.kept_sections.0.clone());
     b.options_section = b.options_section.take().or_else(|| st.kept_sections.1.clone());
     let mut close = false;
-    egui::Panel::left("backstage-rail").exact_size(200.0).frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(0, 10))).show(
+    // Print keeps its room for the pages in a narrow window: the rail's icons alone.
+    let rail = if b.page == Page::Print && ui.available_width() < NARROW { RAIL_ICONS } else { 200.0 };
+    egui::Panel::left("backstage-rail").exact_size(rail).frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(0, 10))).show(
         ui,
         |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
@@ -152,17 +156,22 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             ui.add_space(8.0);
             let open = s.reading.as_ref().and_then(|r| r.parsed.as_ref());
             let attachments = open.is_some_and(|p| !p.attachments.is_empty());
-            // Print: in Calendar, People and Tasks what they show (asked first), else the message.
-            let pim = matches!(s.module, Module::Calendar | Module::People | Module::Tasks);
-            let print = if pim { Action::PrintAsk } else { Action::Print };
+            // Print: the message read or the list; in Calendar, People and Tasks what they show.
+            let printed = match s.module {
+                Module::Mail => open.is_some() || !s.list.is_empty(),
+                Module::Calendar | Module::People | Module::Tasks => true,
+                _ => false,
+            };
+            let printing = b.page == Page::Print;
             for (icon, label, on, action) in [
                 (Icon::File, "Save As", open.is_some(), Action::SaveMessage),
                 (Icon::Attach, "Save Attachments", attachments, Action::SaveAll),
-                (Icon::Print, "Print", pim || open.is_some(), print),
+                (Icon::Print, "Print", printed, Action::Print),
                 (Icon::Info, "Message headers", open.is_some(), Action::Run("message.headers", json!({}))),
             ] {
-                let r = ui.add_enabled_ui(on, |ui| rail_item(ui, &t, icon, label, false)).inner;
-                if on && r.clicked() {
+                let here = printing && matches!(action, Action::Print);
+                let r = ui.add_enabled_ui(on || here, |ui| rail_item(ui, &t, icon, label, here)).inner;
+                if on && !here && r.clicked() {
                     acts.push(action);
                     close = true;
                 }
@@ -180,6 +189,15 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             }
         },
     );
+    if b.page == Page::Print {
+        if let Some(page) = st.print_page.as_mut() {
+            crate::panes::print::show(ui, s, page, &t, acts);
+        }
+        if !close {
+            st.backstage = Some(b);
+        }
+        return;
+    }
     // Info and Options: the names of their sections beside the rail, one page's cards at a time.
     let list = match b.page {
         Page::Info => info::sections(s, &b),
@@ -212,6 +230,8 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                     Page::Open => open(s, st, &t, ui, acts),
                     Page::Options => options(s, st, ui, at, acts),
                     Page::About => about(s, &t, (&st.update, st.update_failed.as_deref(), st.updates_itself), ui, acts),
+                    // Drawn above, on the whole page.
+                    Page::Print => {}
                 }
             });
         });
@@ -222,7 +242,12 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     }
 }
 
-/// An entry of the File page's rail (a message window's File page has the same).
+/// The narrowest window the rail keeps its words in beside Print, and its width without them.
+pub(crate) const NARROW: f32 = 900.0;
+pub(crate) const RAIL_ICONS: f32 = 52.0;
+
+/// An entry of the File page's rail (a message window's File page has the same); its icon alone,
+/// its words under the pointer, where the rail is narrow.
 pub(crate) fn rail_item(ui: &mut Ui, t: &Tokens, icon: Icon, label: &str, on: bool) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
     crate::widgets::named(ui, &resp, tl!(label), true, Some(on));
@@ -246,6 +271,9 @@ pub(crate) fn rail_item(ui: &mut Ui, t: &Tokens, icon: Icon, label: &str, on: bo
             t.faint
         },
     );
+    if r.width() < 100.0 {
+        return resp.on_hover_text(tl!(label));
+    }
     ui.painter().text(
         r.left_center() + vec2(46.0, 0.0),
         egui::Align2::LEFT_CENTER,

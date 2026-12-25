@@ -14,6 +14,7 @@ mod contact_flags;
 mod defaults;
 mod notifying;
 mod people_look;
+mod printing;
 mod quiet;
 mod saved;
 mod second_zone;
@@ -27,8 +28,9 @@ pub use columns::{LIST_COLUMNS, TABLE_COLUMNS};
 pub use defaults::{ALL_DAY_REMINDER, Defaults, Original, REMINDER};
 pub use notifying::{ChatNotify, Notifying};
 pub use people_look::*;
+pub use printing::{MARGIN_MAX, PAGE_TEXT_MAX, PRINT_STYLES, PageMark, PageSetup, PageSetups};
 pub use quiet::{Quiet, Silence, SilenceFor};
-pub use second_zone::{SecondZone, ZONE_LABEL_MAX, ahead_on, time_in, zone_label};
+pub use second_zone::{SecondZone, ZONE_LABEL_MAX, ZoneColumn, ahead_on, time_in, zone_label};
 pub use start::StartAt;
 pub use views::*;
 pub use webex_rooms::*;
@@ -261,6 +263,9 @@ pub struct Prefs {
     /// What is done unless it's said otherwise: the look of what's written ([`Defaults`]).
     #[serde(skip_serializing_if = "Defaults::is_first", deserialize_with = "defaults::checked")]
     pub defaults: Defaults,
+    /// How each print style's pages are set up (File › Print).
+    #[serde(skip_serializing_if = "PageSetups::is_empty", deserialize_with = "printing::checked")]
+    pub print_setups: PageSetups,
     /// New messages, replies and forwards go as HTML, with their plain-text version, even with
     /// nothing formatted in them (upstream issue #305), as Outlook writes mail in HTML unless told
     /// otherwise: what the mail server adds on the way out (an Exchange signature or notice written
@@ -580,6 +585,7 @@ impl Default for Prefs {
             text_size: NORMAL_TEXT,
             compose_size: None,
             defaults: Defaults::default(),
+            print_setups: PageSetups::default(),
             compose_html: true,
             attachment_reminder: true,
             ctrl_enter: CtrlEnter::Ask,

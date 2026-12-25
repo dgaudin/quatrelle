@@ -165,6 +165,15 @@ pub fn desktop_font_files() -> Option<(std::path::PathBuf, std::path::PathBuf)> 
     (regular != bold).then_some((regular, bold))
 }
 
+/// The files of a sans-serif font a PDF can carry (TrueType, whose outlines are written as they
+/// are), its regular and its bold when that's a file of its own.
+#[cfg(all(unix, not(target_os = "macos")))]
+pub fn print_font_files() -> Option<(std::path::PathBuf, Option<std::path::PathBuf>)> {
+    let regular = fc_match("sans-serif:fontformat=TrueType:weight=regular")?;
+    let bold = fc_match("sans-serif:fontformat=TrueType:weight=bold").filter(|b| *b != regular);
+    Some((regular, bold))
+}
+
 /// The text size the desktop asks for (issue #306): GNOME's interface font size against 11
 /// points (its relatives' sizes aren't known), times its text scaling factor; KDE's general font
 /// size against 10. GNOME's as `gnome` reads them (the portal, when it `answered`; else

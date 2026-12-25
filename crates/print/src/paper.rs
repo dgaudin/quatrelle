@@ -29,24 +29,59 @@ impl Paper {
     /// US Legal, 8.5 × 14 in.
     pub const LEGAL: Paper = Paper { width: 612.0, height: 1008.0 };
 
-    /// The paper a name says, as systems write it: `a4`, `letter`, `legal` (`/etc/papersize`,
-    /// `PAPERSIZE`), a PWG name (`iso_a4_210x297mm`, `na_letter_8.5x11in`: CUPS' `media`), or
-    /// macOS' (`iso-a4`, `na-letter`). `None` for any other.
+    /// The papers there are to choose from: the name each is kept by, its size, and its name in
+    /// the PWG's list, which printing systems know it by (CUPS' `media`).
+    pub const SIZES: [(&'static str, Paper, &'static str); 8] = [
+        ("a4", Paper::A4, "iso_a4_210x297mm"),
+        ("letter", Paper::LETTER, "na_letter_8.5x11in"),
+        ("legal", Paper::LEGAL, "na_legal_8.5x14in"),
+        ("a3", Paper { width: 841.89, height: 1190.55 }, "iso_a3_297x420mm"),
+        ("a5", Paper { width: 419.53, height: 595.28 }, "iso_a5_148x210mm"),
+        ("b5", Paper { width: 515.91, height: 728.5 }, "jis_b5_182x257mm"),
+        ("executive", Paper { width: 522.0, height: 756.0 }, "na_executive_7.25x10.5in"),
+        ("tabloid", Paper { width: 792.0, height: 1224.0 }, "na_ledger_11x17in"),
+    ];
+
+    /// The paper a name says, as systems write it: `a4`, `letter`, `legal`… (`/etc/papersize`,
+    /// `PAPERSIZE`, [`Paper::SIZES`]), a PWG name (`iso_a4_210x297mm`, `na_letter_8.5x11in`:
+    /// CUPS' `media`), or macOS' (`iso-a4`, `na-letter`). `None` for any other.
     pub fn named(name: &str) -> Option<Paper> {
         let name = name.trim().to_ascii_lowercase();
         let parts: Vec<&str> = name.split(['_', '-']).take(4).collect();
         // A PWG or macOS name: its size's name is the second part (`na`/`iso` first).
         let key = match parts.as_slice() {
-            ["iso" | "na", size, ..] => *size,
+            ["na", "ledger", ..] => "tabloid",
+            ["iso", "b5", ..] => return None,
+            ["iso" | "na" | "jis", size, ..] => *size,
             [size] => *size,
             _ => return None,
         };
-        match key {
-            "a4" => Some(Paper::A4),
-            "letter" => Some(Paper::LETTER),
-            "legal" => Some(Paper::LEGAL),
-            _ => None,
-        }
+        Paper::SIZES.iter().find(|(code, ..)| *code == key).map(|(_, p, _)| *p)
+    }
+
+    /// Its name in [`Paper::SIZES`], when it's one of them.
+    pub fn code(self) -> Option<&'static str> {
+        self.size_entry().map(|(code, ..)| *code)
+    }
+
+    /// Its PWG name, when it's one of [`Paper::SIZES`].
+    pub fn pwg(self) -> Option<&'static str> {
+        self.size_entry().map(|(.., pwg)| *pwg)
+    }
+
+    fn size_entry(self) -> Option<&'static (&'static str, Paper, &'static str)> {
+        Paper::SIZES.iter().find(|(_, p, _)| p.is_as_big(self))
+    }
+
+    /// Whether it's the size of another, within a point (as printers round theirs).
+    pub fn is_as_big(self, other: Paper) -> bool {
+        (self.width - other.width).abs() <= 1.0 && (self.height - other.height).abs() <= 1.0
+    }
+
+    /// Its width and height in tenths of a millimetre.
+    pub fn tenths_of_mm(self) -> (u32, u32) {
+        let mm = |points: f32| if points.is_finite() { (points.clamp(0.0, 5000.0) * 254.0 / 72.0).round() as u32 } else { 0 };
+        (mm(self.width), mm(self.height))
     }
 
     /// The paper of a region (an ISO 3166 country code, `US`): Letter where it's used, A4
@@ -88,9 +123,19 @@ mod tests {
         ] {
             assert_eq!(Paper::named(name), Some(paper), "{name}");
         }
-        assert_eq!(Paper::named("a3"), None);
+        assert_eq!(Paper::named("a2"), None);
         assert_eq!(Paper::named(""), None);
-        assert_eq!(Paper::named("jis_b5_182x257mm"), None);
+        assert_eq!(Paper::named("iso_b5_176x250mm"), None, "another B5");
+        // Every paper to choose from is told by each of its names, and tells them.
+        for (code, paper, pwg) in Paper::SIZES {
+            assert_eq!(Paper::named(code), Some(paper));
+            assert_eq!(Paper::named(pwg), Some(paper), "{pwg}");
+            assert_eq!((paper.code(), paper.pwg()), (Some(code), Some(pwg)));
+            assert_eq!(paper.checked(), paper);
+        }
+        assert_eq!(Paper::A4.tenths_of_mm(), (2100, 2970));
+        assert_eq!(Paper::LETTER.tenths_of_mm(), (2159, 2794));
+        assert_eq!((Paper { width: 595.0, height: 842.0 }.code(), Paper { width: 300.0, height: 300.0 }.code()), (Some("a4"), None));
         for (region, paper) in
             [("US", Paper::LETTER), ("ca", Paper::LETTER), ("MX", Paper::LETTER), ("DE", Paper::A4), ("GB", Paper::A4), ("", Paper::A4)]
         {

@@ -2281,7 +2281,6 @@ menu	View	Ver
 	It can't be encrypted for {names}: no certificate	No se puede cifrar para {names}: no hay certificado
 	Downloading {name}…	Descargando {name}…
 	{name} could not be downloaded: {error}	No se pudo descargar {name}: {error}
-	The system's print window isn't available: opened as a PDF, print it from the viewer	La ventana de impresión del sistema no está disponible: abierto como PDF, imprímelo desde el visor
 	Sent to the printer	Enviado a la impresora
 	Downloaded as a PDF: print it from the viewer	Descargado como PDF: imprímelo desde el visor
 	Add to an Outlook data file…	Añadir a un archivo de datos de Outlook…
@@ -3423,10 +3422,8 @@ kind	Home	Particular
 	Remove picture	Quitar imagen
 	Next message	Mensaje siguiente
 	Previous message	Mensaje anterior
-	Downloaded as a PDF: look it over in the viewer	Descargado como PDF: revíselo en el visor
 	Guests	Invitados
 	Navigate	Navegar
-	Print preview	Vista previa de impresión
 	Quatrelle data file	Archivo de datos de Quatrelle
 	There's no folder to put the print preview in	No hay carpeta donde guardar la vista previa de impresión
 	{answer}: {n}	{answer}: {n}
@@ -4929,3 +4926,90 @@ key	Right	Derecha
 	Remove the copy of the address book	Quitar la copia de la libreta de direcciones
 	For {address}, the address book gives this person, whose address is another.	Para {address}, la libreta de direcciones da esta persona, cuya dirección es otra.
 	The server no longer offers a copy: this one, of {date}, won't be renewed.	El servidor ya no ofrece una copia: esta, del {date}, no se renovará.
+# Printing: the print page, page setup, printers.
+	Printer	Impresora
+	Copies	Copias
+	Memo	Memorando
+	Pages	Páginas
+	All pages	Todas las páginas
+	Page	Página
+	1 page	1 página
+	{n} pages	{n} páginas
+	of {total}	de {total}
+	Page {n} of {total}	Página {n} de {total}
+	Previous page	Página anterior
+	Next page	Página siguiente
+	One page	Una página
+	Page width	Ancho de página
+	Several pages	Varias páginas
+	Smaller	Más pequeño
+	Larger	Más grande
+	Print…	Imprimir…
+	Download as a PDF	Descargar como PDF
+	It's printed from the PDF viewer it opens in	Se imprime desde el visor de PDF en el que se abre
+	The system's window asks which printer, and how many copies	La ventana del sistema pregunta la impresora y el número de copias
+	There's no way to a printer from here: save a PDF, and print it from its viewer	Desde aquí no se llega a ninguna impresora: guarde un PDF e imprímalo desde su visor
+	Sending to the printer…	Enviando a la impresora…
+	{n} of the messages aren't in it: their text isn't on this computer	Faltan {n} mensajes: su texto no está en este equipo
+	Choose a printer	Elegir una impresora
+	{name} (default)	{name} (predeterminada)
+	This computer has no printer	Este equipo no tiene impresora
+	Looking for the printers…	Buscando las impresoras…
+	Look for printers again	Volver a buscar impresoras
+	The whole list	Toda la lista
+	The selected messages ({n})	Los mensajes seleccionados ({n})
+	The {n} selected messages, each on a new page	Los {n} mensajes seleccionados, cada uno en una página nueva
+	{n} messages	{n} mensajes
+	Day, tasks and week in three columns	Día, tareas y semana en tres columnas
+	Type the pages as in 1-3, 5	Escriba las páginas así: 1-3, 5
+	There's no such page	Esa página no existe
+	Sides	Caras
+	One side	Una cara
+	Both sides, turned on the long edge	A doble cara, por el borde largo
+	Both sides, turned on the short edge	A doble cara, por el borde corto
+	Letter (US)	Carta (EE. UU.)
+	Legal (US)	Legal (EE. UU.)
+	Executive (US)	Ejecutivo (EE. UU.)
+	Tabloid (US)	Tabloide (EE. UU.)
+	Page setup	Configurar página
+	Portrait	Vertical
+	Landscape	Horizontal
+	Paper	Papel
+	Margins	Márgenes
+margins	Narrow	Estrechos
+margins	Wide	Anchos
+margins	Normal	Normales
+	My own	Los míos
+	More choices…	Más opciones…
+	Fewer choices	Menos opciones
+	Top	Arriba
+	Middle	Centro
+	Over each page	Arriba en cada página
+	Under each page	Abajo en cada página
+	The page number	El número de página
+	The page number and how many	El número de página y el total
+	The day and time it's printed	El día y la hora de impresión
+	My name	Mi nombre
+	The title	El título
+	My own text	Mi propio texto
+	As it was at first	Como al principio
+	Print the attachment too	Imprimir también el archivo adjunto
+	Print the {n} attachments too	Imprimir también los {n} archivos adjuntos
+	Getting the attachments ready…	Preparando los archivos adjuntos…
+	{name}: the first {n} pages of {total}	{name}: las primeras {n} páginas de {total}
+	{name}: not printed, open it to print it from its own program	{name}: no se imprime; ábralo para imprimirlo desde su programa
+	{name}: not printed, it can't be read	{name}: no se imprime, no se puede leer
+	The system's print window…	La ventana de impresión del sistema…
+	Open in the PDF viewer	Abrir en el visor de PDF
+	There's nothing to show	No hay nada que mostrar
+	This page can't be shown here	Esta página no se puede mostrar aquí
+	There's nothing to print here	Aquí no hay nada que imprimir
+	Another document is being sent to the printer	Se está enviando otro documento a la impresora
+	It couldn't be printed: {error}	No se pudo imprimir: {error}
+	The pages couldn't be laid out	No se pudieron componer las páginas
+	The attachments couldn't be made ready to print	No se pudieron preparar los archivos adjuntos para imprimir
+	The message isn't open any more	El mensaje ya no está abierto
+	there's no way to a printer from here	desde aquí no se llega a ninguna impresora
+	the system's print window isn't available	la ventana de impresión del sistema no está disponible
+	Save messages as PDF	Guardar mensajes como PDF
+	Left	Izquierda

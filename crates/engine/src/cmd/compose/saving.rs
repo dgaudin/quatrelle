@@ -43,36 +43,26 @@ impl Session {
         format!("{stem}.{ext}")
     }
 
-    /// The open message as a PDF: subject, header, text and the names of its attachments.
+    /// A PDF handed to its viewer: written read-only in Quatrelle's own folder of what it hands
+    /// over, which closing clears (a numbered folder in it while the viewer has the last one of
+    /// that `name` open). Where it is.
+    pub fn hand_pdf(&self, name: &str, pdf: &[u8]) -> Result<std::path::PathBuf, CmdError> {
+        let dir = crate::store::scratch_dir("print").ok_or_else(|| CmdError::Failed("There's no folder to put the print preview in".into()))?;
+        let path = dir.join(quatrelle_mime::sanitize_filename(&format!("{name}.pdf")));
+        write_handed_copy(&path, pdf).map_err(|e| CmdError::Failed(format!("{}: {e}", path.display())))
+    }
+
+    /// The open message as a PDF, set up as the Memo style is.
     pub fn message_pdf(&self) -> Result<Vec<u8>, CmdError> {
+        self.pdf_of(&self.message_doc()?)
+    }
+
+    /// The open message as it prints: subject, header, text and the names of its attachments.
+    pub fn message_doc(&self) -> Result<quatrelle_print::Doc, CmdError> {
         self.whole_here()?;
         let r = self.reading.as_ref().ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
         let m = r.parsed.as_ref().ok_or_else(|| CmdError::Disabled(crate::STILL_DOWNLOADING.into()))?;
-        // In the window's language, the date as Quatrelle writes it there (upstream issue #291).
-        let w = &self.mail_words.print;
-        let mut header = vec![(w.from.clone(), m.from.to_string())];
-        if !m.to.is_empty() {
-            header.push((w.to.clone(), quatrelle_model::addr::format_list(&m.to)));
-        }
-        if !m.cc.is_empty() {
-            header.push((w.cc.clone(), quatrelle_model::addr::format_list(&m.cc)));
-        }
-        if m.date > 0 {
-            header.push((w.date.clone(), self.mail_words.time(m.date, &self.clock)));
-        }
-        let files: Vec<String> = m.attachments.iter().filter(|a| !a.inline).map(|a| a.name.clone()).collect();
-        if !files.is_empty() {
-            header.push((w.attachments.clone(), files.join(", ")));
-        }
-        let doc = quatrelle_print::Doc {
-            title: m.subject.clone(),
-            header,
-            body: m.text.clone(),
-            cut: w.cut.clone(),
-            paper: self.print_paper,
-            ..Default::default()
-        };
-        self.pdf_of(&doc)
+        Ok(self.memo(m))
     }
 }
 

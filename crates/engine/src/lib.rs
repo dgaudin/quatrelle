@@ -92,11 +92,13 @@ pub use session::{
 };
 // What is written and done unless it's said otherwise (File › Options).
 pub use session::{
-    ALL_DAY_REMINDER, Defaults, DeletedItems, FONT_NAME_MAX, Original, REMINDER, SecondZone, StartAt, WritingLook, ZONE_LABEL_MAX, ahead_on,
-    font_name, time_in, zone_label,
+    ALL_DAY_REMINDER, Defaults, DeletedItems, FONT_NAME_MAX, Original, REMINDER, SecondZone, StartAt, WritingLook, ZONE_LABEL_MAX, ZoneColumn,
+    ahead_on, font_name, time_in, zone_label,
 };
-// Calendar, People and Tasks on paper (upstream issue #329).
-pub use cmd::CalStyle;
+// Calendar, People and Tasks on paper (upstream issue #329), the list of messages, and how each
+// style's pages are set up.
+pub use cmd::{CalStyle, PdfMaker, PrintFile, PrintFileIs};
+pub use session::{MARGIN_MAX, PAGE_TEXT_MAX, PRINT_STYLES, PageMark, PageSetup, PageSetups};
 // A message sent again, or made the start of a new one.
 pub use session::{AGAIN_FILES_MAX, AGAIN_PEOPLE_MAX, AGAIN_REFUSALS, AgainAsk};
 // What a message asks of its sending, and the message a delivery report is about.

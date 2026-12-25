@@ -2280,7 +2280,6 @@ folder	Conflicts	충돌
 	It can't be encrypted for {names}: no certificate	{names}에게는 암호화할 수 없습니다: 인증서 없음
 	Downloading {name}…	{name} 다운로드 중…
 	{name} could not be downloaded: {error}	{name}을(를) 다운로드할 수 없습니다: {error}
-	The system's print window isn't available: opened as a PDF, print it from the viewer	시스템 인쇄 창을 사용할 수 없습니다: PDF로 열었습니다. 뷰어에서 인쇄하세요
 	Sent to the printer	프린터로 보냈습니다
 	Downloaded as a PDF: print it from the viewer	PDF로 다운로드했습니다: 뷰어에서 인쇄하세요
 	Add to an Outlook data file…	Outlook 데이터 파일에 추가…
@@ -3422,10 +3421,8 @@ kind	Home	집
 	Remove picture	그림 제거
 	Next message	다음 메시지
 	Previous message	이전 메시지
-	Downloaded as a PDF: look it over in the viewer	PDF로 다운로드되었습니다. 뷰어에서 확인하세요
 	Guests	참석자
 	Navigate	탐색
-	Print preview	인쇄 미리 보기
 	Quatrelle data file	Quatrelle 데이터 파일
 	There's no folder to put the print preview in	인쇄 미리 보기를 넣을 폴더가 없습니다
 	{answer}: {n}	{answer}: {n}
@@ -4928,3 +4925,90 @@ key	Right	오른쪽 화살표
 	Remove the copy of the address book	주소록 복사본 제거
 	For {address}, the address book gives this person, whose address is another.	{address}에 대해 주소록이 제시한 사람이며, 주소가 다릅니다.
 	The server no longer offers a copy: this one, of {date}, won't be renewed.	서버에서 더 이상 복사본을 제공하지 않습니다. {date}의 이 복사본은 갱신되지 않습니다.
+# Printing: the print page, page setup, printers.
+	Printer	프린터
+	Copies	매수
+	Memo	메모
+	Pages	페이지
+	All pages	모든 페이지
+	Page	페이지
+	1 page	1페이지
+	{n} pages	{n}페이지
+	of {total}	/ {total}
+	Page {n} of {total}	{total}페이지 중 {n}페이지
+	Previous page	이전 페이지
+	Next page	다음 페이지
+	One page	한 페이지
+	Page width	페이지 너비
+	Several pages	여러 페이지
+	Smaller	작게
+	Larger	크게
+	Print…	인쇄…
+	Download as a PDF	PDF로 다운로드
+	It's printed from the PDF viewer it opens in	열린 PDF 뷰어에서 인쇄합니다
+	The system's window asks which printer, and how many copies	프린터와 매수는 시스템 창에서 고릅니다
+	There's no way to a printer from here: save a PDF, and print it from its viewer	여기서는 프린터를 쓸 수 없습니다. PDF로 저장한 뒤 뷰어에서 인쇄하세요
+	Sending to the printer…	프린터로 보내는 중…
+	{n} of the messages aren't in it: their text isn't on this computer	메시지 {n}개가 빠졌습니다. 본문이 이 컴퓨터에 없습니다
+	Choose a printer	프린터 선택
+	{name} (default)	{name}(기본)
+	This computer has no printer	이 컴퓨터에 프린터가 없습니다
+	Looking for the printers…	프린터를 찾는 중…
+	Look for printers again	프린터 다시 찾기
+	The whole list	전체 목록
+	The selected messages ({n})	선택한 메시지({n})
+	The {n} selected messages, each on a new page	선택한 메시지 {n}개, 각각 새 페이지에서 시작
+	{n} messages	메시지 {n}개
+	Day, tasks and week in three columns	하루·할 일·주를 세 열로
+	Type the pages as in 1-3, 5	페이지를 1-3, 5처럼 입력하세요
+	There's no such page	그런 페이지가 없습니다
+	Sides	인쇄 면
+	One side	단면
+	Both sides, turned on the long edge	양면(긴 쪽으로 넘김)
+	Both sides, turned on the short edge	양면(짧은 쪽으로 넘김)
+	Letter (US)	레터(US)
+	Legal (US)	리걸(US)
+	Executive (US)	이그제큐티브(US)
+	Tabloid (US)	타블로이드(US)
+	Page setup	페이지 설정
+	Portrait	세로
+	Landscape	가로
+	Paper	용지
+	Margins	여백
+margins	Narrow	좁게
+margins	Wide	넓게
+margins	Normal	보통
+	My own	직접 지정
+	More choices…	더 많은 선택…
+	Fewer choices	선택 줄이기
+	Top	위
+	Middle	가운데
+	Over each page	각 페이지 위쪽
+	Under each page	각 페이지 아래쪽
+	The page number	페이지 번호
+	The page number and how many	페이지 번호와 전체 수
+	The day and time it's printed	인쇄한 날짜와 시간
+	My name	내 이름
+	The title	제목
+	My own text	직접 쓴 글
+	As it was at first	처음 상태로
+	Print the attachment too	첨부 파일도 인쇄
+	Print the {n} attachments too	첨부 파일 {n}개도 인쇄
+	Getting the attachments ready…	첨부 파일 준비 중…
+	{name}: the first {n} pages of {total}	{name}: {total}페이지 중 처음 {n}페이지
+	{name}: not printed, open it to print it from its own program	{name}: 인쇄되지 않습니다. 열어서 해당 프로그램에서 인쇄하세요
+	{name}: not printed, it can't be read	{name}: 인쇄되지 않습니다. 읽을 수 없습니다
+	The system's print window…	시스템 인쇄 창…
+	Open in the PDF viewer	PDF 뷰어에서 열기
+	There's nothing to show	보여 줄 내용이 없습니다
+	This page can't be shown here	이 페이지는 여기에 표시할 수 없습니다
+	There's nothing to print here	여기에는 인쇄할 것이 없습니다
+	Another document is being sent to the printer	다른 문서를 프린터로 보내는 중입니다
+	It couldn't be printed: {error}	인쇄하지 못했습니다: {error}
+	The pages couldn't be laid out	페이지를 만들지 못했습니다
+	The attachments couldn't be made ready to print	첨부 파일을 인쇄용으로 준비하지 못했습니다
+	The message isn't open any more	메시지가 더 이상 열려 있지 않습니다
+	there's no way to a printer from here	여기서는 프린터를 쓸 수 없습니다
+	the system's print window isn't available	시스템 인쇄 창을 쓸 수 없습니다
+	Save messages as PDF	메시지를 PDF로 저장
+	Left	왼쪽

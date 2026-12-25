@@ -679,10 +679,6 @@ fn run(
                 app.ui.title_base = "Quatrelle – Sample mailbox".into();
             }
             let (regular, bold) = system_fonts();
-            // PDFs (print, save as PDF) embed the same font.
-            if let Some(r) = &regular {
-                app.session.print_fonts = Some((r.clone(), bold.clone()));
-            }
             app.install_fonts(&cc.egui_ctx, regular, bold);
             // White letters on the title bar as full as dark ones (upstream issue #512).
             quatrelle_ui_egui::theme::draw_light_text_fuller(&cc.egui_ctx);

@@ -25,7 +25,15 @@ impl Session {
         };
         let (mut first, mut last) = (u32::from(start) / 60, u32::from(end).div_ceil(60));
         let mut out = Vec::new();
-        for (d, heading) in days {
+        // The second time zone's hours, as the view shows them beside those here.
+        let shown: Vec<i64> = days.iter().map(|(d, _)| *d).collect();
+        let zone = crate::ZoneColumn::of(self, &shown);
+        for (d, mut heading) in days {
+            // A day it isn't as far off as in the others says so.
+            if let Some((shift, _)) = zone.as_ref().and_then(|z| z.shift(self, d)) {
+                let said = format!("{} {shift}", zone.as_ref().map_or("", |z| z.name.as_str()));
+                heading.push(vec![print::Run { size: Some(6.5), color: Some(DIM), ..run(said) }]);
+            }
             let (day0, day1) = (self.local_midnight(d), self.local_midnight(d + 1));
             let (items, all) = on(d);
             // A day's own: what starts and ends within a day; longer ones go with the all-day.
@@ -63,6 +71,11 @@ impl Session {
         let first = first.min(23);
         let last = last.clamp(first + 1, 24);
         let labels = (first..last).map(|h| format!("{h:02}:00")).collect();
-        print::Block::Hours(print::Hours { days: out, first, last, labels })
+        let other = zone.map(|z| print::OtherHours {
+            labels: (first..last).map(|h| z.hour(self, i64::from(h) * 3600).unwrap_or_default()).collect(),
+            name: z.name.clone(),
+            here: self.clock.local_zone().place(),
+        });
+        print::Block::Hours(print::Hours { days: out, first, last, labels, other })
     }
 }

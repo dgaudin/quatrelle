@@ -2279,7 +2279,6 @@ menu	View	Weergeven
 	It can't be encrypted for {names}: no certificate	Kan niet worden versleuteld voor {names}: geen certificaat
 	Downloading {name}…	{name} downloaden…
 	{name} could not be downloaded: {error}	{name} kon niet worden gedownload: {error}
-	The system's print window isn't available: opened as a PDF, print it from the viewer	Het afdrukvenster van het systeem is niet beschikbaar: als pdf geopend, druk het af vanuit de viewer
 	Sent to the printer	Naar de printer verzonden
 	Downloaded as a PDF: print it from the viewer	Als pdf gedownload: druk het af vanuit de viewer
 	Add to an Outlook data file…	Toevoegen aan een Outlook-gegevensbestand…
@@ -3421,10 +3420,8 @@ kind	Home	Privé
 	Remove picture	Afbeelding verwijderen
 	Next message	Volgend bericht
 	Previous message	Vorig bericht
-	Downloaded as a PDF: look it over in the viewer	Gedownload als PDF: bekijk het in de viewer
 	Guests	Gasten
 	Navigate	Navigeren
-	Print preview	Afdrukvoorbeeld
 	Quatrelle data file	Quatrelle-gegevensbestand
 	There's no folder to put the print preview in	Er is geen map om het afdrukvoorbeeld in te plaatsen
 	{answer}: {n}	{answer}: {n}
@@ -4927,3 +4924,90 @@ key	Right	Rechts
 	Remove the copy of the address book	Kopie van het adresboek verwijderen
 	For {address}, the address book gives this person, whose address is another.	Voor {address} geeft het adresboek deze persoon, met een ander adres.
 	The server no longer offers a copy: this one, of {date}, won't be renewed.	De server biedt geen kopie meer aan: deze van {date} wordt niet meer vernieuwd.
+# Printing: the print page, page setup, printers.
+	Printer	Printer
+	Copies	Exemplaren
+	Memo	Memo
+	Pages	Pagina's
+	All pages	Alle pagina's
+	Page	Pagina
+	1 page	1 pagina
+	{n} pages	{n} pagina's
+	of {total}	van {total}
+	Page {n} of {total}	Pagina {n} van {total}
+	Previous page	Vorige pagina
+	Next page	Volgende pagina
+	One page	Eén pagina
+	Page width	Paginabreedte
+	Several pages	Meerdere pagina's
+	Smaller	Kleiner
+	Larger	Groter
+	Print…	Afdrukken…
+	Download as a PDF	Als pdf downloaden
+	It's printed from the PDF viewer it opens in	U drukt af vanuit de pdf-viewer waarin hij opent
+	The system's window asks which printer, and how many copies	Het venster van het systeem vraagt naar de printer en het aantal exemplaren
+	There's no way to a printer from here: save a PDF, and print it from its viewer	Vanaf hier is geen printer bereikbaar: sla een pdf op en druk die af vanuit de viewer
+	Sending to the printer…	Naar de printer sturen…
+	{n} of the messages aren't in it: their text isn't on this computer	{n} berichten ontbreken: hun tekst staat niet op deze computer
+	Choose a printer	Kies een printer
+	{name} (default)	{name} (standaard)
+	This computer has no printer	Deze computer heeft geen printer
+	Looking for the printers…	Printers zoeken…
+	Look for printers again	Opnieuw printers zoeken
+	The whole list	De hele lijst
+	The selected messages ({n})	De geselecteerde berichten ({n})
+	The {n} selected messages, each on a new page	De {n} geselecteerde berichten, elk op een nieuwe pagina
+	{n} messages	{n} berichten
+	Day, tasks and week in three columns	Dag, taken en week in drie kolommen
+	Type the pages as in 1-3, 5	Typ de pagina's zo: 1-3, 5
+	There's no such page	Die pagina bestaat niet
+	Sides	Zijden
+	One side	Eenzijdig
+	Both sides, turned on the long edge	Dubbelzijdig, over de lange zijde
+	Both sides, turned on the short edge	Dubbelzijdig, over de korte zijde
+	Letter (US)	Letter (VS)
+	Legal (US)	Legal (VS)
+	Executive (US)	Executive (VS)
+	Tabloid (US)	Tabloid (VS)
+	Page setup	Pagina-instelling
+	Portrait	Staand
+	Landscape	Liggend
+	Paper	Papier
+	Margins	Marges
+margins	Narrow	Smal
+margins	Wide	Breed
+margins	Normal	Normaal
+	My own	Eigen
+	More choices…	Meer keuzes…
+	Fewer choices	Minder keuzes
+	Top	Boven
+	Middle	Midden
+	Over each page	Boven aan elke pagina
+	Under each page	Onder aan elke pagina
+	The page number	Het paginanummer
+	The page number and how many	Het paginanummer en het totaal
+	The day and time it's printed	De dag en tijd van afdrukken
+	My name	Mijn naam
+	The title	De titel
+	My own text	Eigen tekst
+	As it was at first	Zoals in het begin
+	Print the attachment too	Ook de bijlage afdrukken
+	Print the {n} attachments too	Ook de {n} bijlagen afdrukken
+	Getting the attachments ready…	Bijlagen voorbereiden…
+	{name}: the first {n} pages of {total}	{name}: de eerste {n} van {total} pagina's
+	{name}: not printed, open it to print it from its own program	{name}: niet afgedrukt, open het om het vanuit het eigen programma af te drukken
+	{name}: not printed, it can't be read	{name}: niet afgedrukt, het is niet te lezen
+	The system's print window…	Het afdrukvenster van het systeem…
+	Open in the PDF viewer	Openen in de pdf-viewer
+	There's nothing to show	Er is niets te tonen
+	This page can't be shown here	Deze pagina kan hier niet worden getoond
+	There's nothing to print here	Hier is niets af te drukken
+	Another document is being sent to the printer	Er wordt al een ander document naar de printer gestuurd
+	It couldn't be printed: {error}	Afdrukken is mislukt: {error}
+	The pages couldn't be laid out	De pagina's konden niet worden opgemaakt
+	The attachments couldn't be made ready to print	De bijlagen konden niet worden klaargemaakt om af te drukken
+	The message isn't open any more	Het bericht is niet meer geopend
+	there's no way to a printer from here	vanaf hier is geen printer bereikbaar
+	the system's print window isn't available	het afdrukvenster van het systeem is niet beschikbaar
+	Save messages as PDF	Berichten opslaan als pdf
+	Left	Links

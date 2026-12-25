@@ -2278,7 +2278,6 @@ folder	Conflicts	התנגשויות
 	It can't be encrypted for {names}: no certificate	אי אפשר להצפין עבור {names}: אין תעודה
 	Downloading {name}…	מוריד את {name}…
 	{name} could not be downloaded: {error}	לא ניתן היה להוריד את {name}: {error}
-	The system's print window isn't available: opened as a PDF, print it from the viewer	חלון ההדפסה של המערכת אינו זמין: נפתח כ-PDF, הדפס אותו מהמציג
 	Sent to the printer	נשלח למדפסת
 	Downloaded as a PDF: print it from the viewer	הורד כ-PDF: הדפס אותו מהמציג
 	Add to an Outlook data file…	הוספה לקובץ נתונים של Outlook…
@@ -3420,10 +3419,8 @@ kind	Home	בית
 	Remove picture	הסרת תמונה
 	Next message	ההודעה הבאה
 	Previous message	ההודעה הקודמת
-	Downloaded as a PDF: look it over in the viewer	ה로드 כקובץ PDF: עיינו בו במציג
 	Guests	אורחים
 	Navigate	ניווט
-	Print preview	תצוגה מקדימה להדפסה
 	Quatrelle data file	קובץ נתוני Quatrelle
 	There's no folder to put the print preview in	אין תיקייה לשים בה את התצוגה המקדימה להדפסה
 	{answer}: {n}	{answer}: {n}
@@ -4926,3 +4923,90 @@ key	Right	חץ ימינה
 	Remove the copy of the address book	הסרת העותק של פנקס הכתובות
 	For {address}, the address book gives this person, whose address is another.	עבור {address} פנקס הכתובות נותן את האדם הזה, שכתובתו אחרת.
 	The server no longer offers a copy: this one, of {date}, won't be renewed.	השרת אינו מציע עוד עותק: עותק זה, מ-{date}, לא יחודש.
+# Printing: the print page, page setup, printers.
+	Printer	מדפסת
+	Copies	עותקים
+	Memo	תזכיר
+	Pages	עמודים
+	All pages	כל העמודים
+	Page	עמוד
+	1 page	עמוד אחד
+	{n} pages	{n} עמודים
+	of {total}	מתוך {total}
+	Page {n} of {total}	עמוד {n} מתוך {total}
+	Previous page	העמוד הקודם
+	Next page	העמוד הבא
+	One page	עמוד אחד
+	Page width	רוחב העמוד
+	Several pages	כמה עמודים
+	Smaller	קטן יותר
+	Larger	גדול יותר
+	Print…	הדפסה…
+	Download as a PDF	הורדה כ־PDF
+	It's printed from the PDF viewer it opens in	ההדפסה נעשית ממציג ה־PDF שבו הוא נפתח
+	The system's window asks which printer, and how many copies	חלון המערכת שואל באיזו מדפסת וכמה עותקים
+	There's no way to a printer from here: save a PDF, and print it from its viewer	אין מכאן גישה למדפסת: שמרו PDF והדפיסו אותו מהמציג שלו
+	Sending to the printer…	שולח למדפסת…
+	{n} of the messages aren't in it: their text isn't on this computer	{n} מההודעות אינן כלולות: הטקסט שלהן אינו במחשב הזה
+	Choose a printer	בחירת מדפסת
+	{name} (default)	{name} (ברירת מחדל)
+	This computer has no printer	אין מדפסת במחשב הזה
+	Looking for the printers…	מחפש מדפסות…
+	Look for printers again	לחפש מדפסות שוב
+	The whole list	כל הרשימה
+	The selected messages ({n})	ההודעות שנבחרו ({n})
+	The {n} selected messages, each on a new page	{n} ההודעות שנבחרו, כל אחת בעמוד חדש
+	{n} messages	{n} הודעות
+	Day, tasks and week in three columns	יום, משימות ושבוע בשלוש עמודות
+	Type the pages as in 1-3, 5	הקלידו את העמודים כך: 1-3, 5
+	There's no such page	אין עמוד כזה
+	Sides	צדדים
+	One side	צד אחד
+	Both sides, turned on the long edge	דו־צדדי, היפוך בצד הארוך
+	Both sides, turned on the short edge	דו־צדדי, היפוך בצד הקצר
+	Letter (US)	Letter (ארה״ב)
+	Legal (US)	Legal (ארה״ב)
+	Executive (US)	Executive (ארה״ב)
+	Tabloid (US)	Tabloid (ארה״ב)
+	Page setup	הגדרת עמוד
+	Portrait	לאורך
+	Landscape	לרוחב
+	Paper	נייר
+	Margins	שוליים
+margins	Narrow	צרים
+margins	Wide	רחבים
+margins	Normal	רגילים
+	My own	שלי
+	More choices…	עוד אפשרויות…
+	Fewer choices	פחות אפשרויות
+	Top	למעלה
+	Middle	אמצע
+	Over each page	בראש כל עמוד
+	Under each page	בתחתית כל עמוד
+	The page number	מספר העמוד
+	The page number and how many	מספר העמוד וכמה יש
+	The day and time it's printed	היום והשעה של ההדפסה
+	My name	השם שלי
+	The title	הכותרת
+	My own text	טקסט משלי
+	As it was at first	כמו שהיה בהתחלה
+	Print the attachment too	להדפיס גם את הקובץ המצורף
+	Print the {n} attachments too	להדפיס גם את {n} הקבצים המצורפים
+	Getting the attachments ready…	מכין את הקבצים המצורפים…
+	{name}: the first {n} pages of {total}	{name}: {n} העמודים הראשונים מתוך {total}
+	{name}: not printed, open it to print it from its own program	{name}: לא יודפס, פתחו אותו כדי להדפיס מהתוכנה שלו
+	{name}: not printed, it can't be read	{name}: לא יודפס, לא ניתן לקרוא אותו
+	The system's print window…	חלון ההדפסה של המערכת…
+	Open in the PDF viewer	פתיחה במציג ה־PDF
+	There's nothing to show	אין מה להציג
+	This page can't be shown here	אי אפשר להציג את העמוד הזה כאן
+	There's nothing to print here	אין כאן מה להדפיס
+	Another document is being sent to the printer	מסמך אחר נשלח כעת למדפסת
+	It couldn't be printed: {error}	לא ניתן היה להדפיס: {error}
+	The pages couldn't be laid out	לא ניתן היה לסדר את העמודים
+	The attachments couldn't be made ready to print	לא ניתן היה להכין את הקבצים המצורפים להדפסה
+	The message isn't open any more	ההודעה כבר אינה פתוחה
+	there's no way to a printer from here	אין מכאן גישה למדפסת
+	the system's print window isn't available	חלון ההדפסה של המערכת אינו זמין
+	Save messages as PDF	שמירת הודעות כ־PDF
+	Left	שמאל
