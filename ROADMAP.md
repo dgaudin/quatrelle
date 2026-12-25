@@ -740,3 +740,9 @@ local-first, media-aware v1); the fuller request is
   time with their job title, department, office and phone, searched by name, a colleague's card with their manager
   and reports, and a copy kept on this computer when it's asked for. No permission more: Microsoft 365 says what
   its own don't cover. Tried against the fake server only: `gaps.md` #3.
+- **2026-12-25** — **Printing** (`docs/printing.md`): File › Print is a page of the window on every system, the
+  pages beside what's chosen, drawn from the very PDF that's sent. Printers are reached through the spooler on
+  Windows (`winprint`, safe wrappers, no other program started) and CUPS elsewhere; the desktop's print portal
+  stays beside it, and alone in a Flatpak. Attachments print as pictures drawn here, so nothing a sender wrote
+  reaches the printing system. Tried without paper: a printer whose port is a file on Windows, CUPS' own
+  filters on Linux; `gaps.md` #2 says what is left.
