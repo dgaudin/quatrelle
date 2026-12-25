@@ -942,6 +942,36 @@ servers that don't offer IMAP. Every call is SOAP over HTTPS.
   guests as the schema orders them, and reads back as a resource attendee; a room taken off a
   meeting is taken off the item (`DeleteItemField calendar:Resources`).
 
+## The organisation's address book (`crates/net/src/exchange/mapi/nspi.rs`, `oab.rs`, `ews/directory/cards.rs`)
+
+On-premises Exchange. The session (`engine/src/session/mailboxes/directory/browsing.rs`) knows what the window
+holds and asks for it (`Job::Directory`); each question is one of these, whose answer is an `Event::Directory`:
+
+- **The list** comes from the address book of MAPI over HTTP (NSPI, [MS-OXCMAPIHTTP] and [MS-OXNSPI]): EWS's
+  `FindPeople` ["does not allow for browsing of the
+  GAL"](https://learn.microsoft.com/en-us/exchange/client-developer/web-service-reference/findpeople-operation).
+  Autodiscover says the mailbox's place there; the host is always the one EWS is on. 100 people a page, the page in
+  sight only: what was scrolled past isn't asked. A server without it (or that refuses it) isn't asked again, and
+  the window says to type a name.
+- **A search** is `ResolveNames` over Active Directory with each person's whole contact, 100 at most, as Exchange
+  gives them; one at a time, the last name typed next. Where that finds no one, `FindPeople`, then the names
+  beginning so in NSPI.
+- **A card** is the same question for one address, asked when it's opened and refused for an address that isn't the
+  organisation's (the account's own domain, or one the address book named). The manager and reports are names to
+  click: nothing follows them by itself.
+- **The copy** is Exchange's offline address book ([MS-OXWOAB], [MS-OXOAB] version 4): `oab.xml`, then the full
+  details file, unpacked a block at a time (LZX) on a thread of its own and refused whole when a size, a checksum or
+  a record is wrong. It's taken only when the person asks (**Keep a copy on this
+  computer**), then compared once a day with the server's number while they keep it; it then serves the list and the search in the server's place. No differences
+  are read: a new number is a whole file.
+- **Without a copy**, the people the window showed are kept (2,000, with the day): shown when the server can't
+  answer, and suggested as a name is typed.
+
+Both files (`directory.json`, `directory-seen.json`) are in the account's folder, readable by the person only, read
+again as a server's answer is, and removed with the account or by **Remove the copy**. They're no more encrypted
+than the mail beside them. At most 500,000 people and 96 MB of text. Microsoft 365's permissions don't cover the
+directory: the window says so and nothing is asked. In the browser there's none.
+
 ## Calendars and address books (`crates/net/src/protocols/dav.rs`, `dav/`)
 
 Password accounts sync calendars over CalDAV (RFC 4791) and address books over CardDAV

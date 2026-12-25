@@ -736,3 +736,7 @@ local-first, media-aware v1); the fuller request is
   changed is written, so members that can't be read here stay, and a change made elsewhere isn't written over.
   A message to a group stops once its people are in the field, and goes when it's sent again. Tried against the
   fake servers only: `gaps.md` #8.
+- **2026-12-25** — **The organisation's address book** (`docs/sync.md`): on Exchange, everyone listed a page at a
+  time with their job title, department, office and phone, searched by name, a colleague's card with their manager
+  and reports, and a copy kept on this computer when it's asked for. No permission more: Microsoft 365 says what
+  its own don't cover. Tried against the fake server only: `gaps.md` #3.
