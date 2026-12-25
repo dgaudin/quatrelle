@@ -32,6 +32,7 @@ enum Field {
     Web(usize),
     Birthday,
     Anniversary,
+    Private,
     Categories,
     Note,
 }
@@ -52,21 +53,21 @@ const FIELDS: &[(Field, &str)] = &[
     (Field::Assistant, "Assistant's Name"),
     (Field::Nickname, "Nickname"),
     (Field::Spouse, "Spouse"),
-    (Field::Address("work", Part::Street), "Business Street"),
+    (Field::Address("work", Part::Street(0)), "Business Street"),
     (Field::Address("work", Part::City), "Business City"),
     (Field::Address("work", Part::Region), "Business State"),
     (Field::Address("work", Part::Postcode), "Business Postal Code"),
-    (Field::Address("work", Part::Country), "Business Country"),
-    (Field::Address("home", Part::Street), "Home Street"),
+    (Field::Address("work", Part::Country), "Business Country/Region"),
+    (Field::Address("home", Part::Street(0)), "Home Street"),
     (Field::Address("home", Part::City), "Home City"),
     (Field::Address("home", Part::Region), "Home State"),
     (Field::Address("home", Part::Postcode), "Home Postal Code"),
-    (Field::Address("home", Part::Country), "Home Country"),
-    (Field::Address("other", Part::Street), "Other Street"),
+    (Field::Address("home", Part::Country), "Home Country/Region"),
+    (Field::Address("other", Part::Street(0)), "Other Street"),
     (Field::Address("other", Part::City), "Other City"),
     (Field::Address("other", Part::Region), "Other State"),
     (Field::Address("other", Part::Postcode), "Other Postal Code"),
-    (Field::Address("other", Part::Country), "Other Country"),
+    (Field::Address("other", Part::Country), "Other Country/Region"),
     (Field::Phone("home", 0), "Home Phone"),
     (Field::Phone("home", 1), "Home Phone 2"),
     (Field::Phone("work", 0), "Business Phone"),
@@ -85,6 +86,7 @@ const FIELDS: &[(Field, &str)] = &[
     (Field::Web(1), "Web Page 2"),
     (Field::Birthday, "Birthday"),
     (Field::Anniversary, "Anniversary"),
+    (Field::Private, "Private"),
     (Field::Categories, "Categories"),
     (Field::Note, "Notes"),
 ];
@@ -110,7 +112,7 @@ impl Field {
 
 fn address_part(address: &super::super::PostalAddress, part: Part) -> &str {
     match part {
-        Part::Street | Part::Street2 | Part::Formatted => &address.street,
+        Part::Street(_) | Part::PoBox | Part::Formatted => &address.street,
         Part::City => &address.city,
         Part::Region => &address.region,
         Part::Postcode => &address.postcode,
@@ -145,6 +147,8 @@ fn value<'a>(card: &'a Card, field: Field) -> Cow<'a, str> {
         Field::Web(index) => Cow::Borrowed(card.web_pages.get(index).map(|page| page.value.as_str()).unwrap_or_default()),
         Field::Birthday => Cow::Borrowed(&card.birthday),
         Field::Anniversary => Cow::Borrowed(&card.anniversary),
+        // Said only of those that are: an address book shared with others doesn't show them.
+        Field::Private => Cow::Borrowed(if card.private { "True" } else { "" }),
         Field::Categories => Cow::Owned(card.categories.join(", ")),
         Field::Note => Cow::Borrowed(&card.note),
     }

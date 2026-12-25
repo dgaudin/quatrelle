@@ -8,22 +8,58 @@ use super::super::{Card, MAX_CARD_ADDRESSES, MAX_CARD_EMAILS, MAX_CARD_LINKS, MA
 use super::columns::{Binding, Column, Kind, Part, Target};
 use super::text;
 
+/// A postal address as its columns give it: the street's lines by their number, and the box.
+#[derive(Default)]
+struct Address {
+    kind: String,
+    lines: BTreeMap<u8, String>,
+    po_box: String,
+    city: String,
+    region: String,
+    postcode: String,
+    country: String,
+}
+
+impl Address {
+    /// The card's: a line for each of the street's that holds something, then the box, said to be
+    /// one when it's a number alone.
+    fn finish(self) -> PostalAddress {
+        let mut lines: Vec<String> = self.lines.into_values().collect();
+        if !self.po_box.is_empty() {
+            let number = !self.po_box.chars().any(char::is_alphabetic);
+            lines.push(if number { format!("PO Box {}", self.po_box.trim()) } else { self.po_box });
+        }
+        PostalAddress {
+            kind: self.kind,
+            street: text::bounded(&lines.join("\n")),
+            city: self.city,
+            region: self.region,
+            postcode: self.postcode,
+            country: self.country,
+        }
+    }
+}
+
 #[derive(Default)]
 struct Builder {
     card: Card,
     emails: BTreeMap<usize, Typed>,
     phones: BTreeMap<usize, Typed>,
     web: BTreeMap<usize, Typed>,
-    addresses: BTreeMap<usize, PostalAddress>,
+    addresses: BTreeMap<usize, Address>,
     labels: BTreeMap<(Target, usize), String>,
     additional: String,
     prefix: String,
     suffix: String,
 }
 
+/// A word as it's compared: its letters and digits, without case or accents.
+fn fold(word: &str) -> String {
+    crate::search::fold_word(word).chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
 fn numbered_kind(label: &str) -> String {
-    let folded = crate::search::fold_word(label).chars().filter(|c| c.is_alphanumeric()).collect::<String>();
-    match folded.as_str() {
+    match fold(label).as_str() {
         "" => String::new(),
         "work" | "business" | "voice" | "professionnel" | "professionnelle" | "travail" => "work".into(),
         "home" | "personal" | "domicile" | "personnel" | "personnelle" => "home".into(),
@@ -100,33 +136,33 @@ impl Builder {
         if value.is_empty() {
             return;
         }
-        if matches!(part, Part::Formatted) && self.addresses.get(&slot).is_some_and(|address| !address.street.is_empty()) {
+        if matches!(part, Part::Formatted) && self.addresses.get(&slot).is_some_and(|address| !address.lines.is_empty()) {
             self.note(&column.name, &value);
             return;
         }
         if !self.addresses.contains_key(&slot) && self.addresses.len() >= MAX_CARD_ADDRESSES {
             return;
         }
+        let value = value.replace("\r\n", "\n");
         let kind = self.kind(rule);
         let address = self.addresses.entry(slot).or_default();
         if !kind.is_empty() {
             address.kind = kind;
         }
-        let line = match part {
-            Part::Street | Part::Street2 | Part::Formatted => &mut address.street,
+        let place = match part {
+            Part::Street(line) => address.lines.entry(line).or_default(),
+            Part::Formatted => address.lines.entry(0).or_default(),
+            Part::PoBox => &mut address.po_box,
             Part::City => &mut address.city,
             Part::Region => &mut address.region,
             Part::Postcode => &mut address.postcode,
             Part::Country => &mut address.country,
         };
-        if matches!(part, Part::Street2) && !line.is_empty() {
-            line.push('\n');
+        if place.is_empty() {
+            *place = value;
+        } else if *place != value {
+            self.note(&column.name, &value);
         }
-        if matches!(part, Part::Street | Part::Formatted) && !line.is_empty() {
-            line.push('\n');
-        }
-        line.push_str(&value);
-        *line = text::bounded(line);
     }
 
     fn value(&mut self, column: &Column, raw: &str) {
@@ -175,6 +211,8 @@ impl Builder {
             Binding::Categories => self.categories(&value),
             Binding::Birthday => self.date(column, &value, false),
             Binding::Anniversary => self.date(column, &value, true),
+            Binding::Private => self.card.private |= matches!(fold(&value).as_str(), "true" | "vrai" | "yes" | "oui" | "1"),
+            Binding::Sensitivity => self.card.private |= matches!(fold(&value).as_str(), "private" | "prive" | "confidential" | "confidentiel"),
             Binding::Email(slot, kind) => self.typed(Target::Email, slot, kind, value),
             Binding::Phone(slot, kind) => self.typed(Target::Phone, slot, kind, value),
             Binding::Web(slot, kind) => self.typed(Target::Web, slot, kind, value),
@@ -188,7 +226,7 @@ impl Builder {
         self.card.emails = self.emails.into_values().take(MAX_CARD_EMAILS).collect();
         self.card.phones = self.phones.into_values().take(MAX_CARD_PHONES).collect();
         self.card.web_pages = self.web.into_values().take(MAX_CARD_LINKS).collect();
-        self.card.addresses = self.addresses.into_values().take(MAX_CARD_ADDRESSES).collect();
+        self.card.addresses = self.addresses.into_values().map(Address::finish).collect();
         // The engine uses this same display value to accept a card: no CSV-only name form is
         // accepted here only to be rejected as unread when the file is opened.
         if self.card.display().trim().is_empty() {
