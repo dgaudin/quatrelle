@@ -234,7 +234,7 @@ impl MailApp {
             Action::CloseAnyway => {
                 // A draft kept now that comes back unsaved stops the close (`frame/closing.rs`).
                 self.ui.returned_at_close.get_or_insert(self.session.drafts_returned);
-                if !self.ask_before_closing() && !self.ask_about_deleted() {
+                if !self.draft_back_at_close() && !self.ask_before_closing() && !self.ask_about_deleted() {
                     self.close_for_good();
                 }
             }
@@ -250,9 +250,9 @@ impl MailApp {
             }
             Action::UpdateNow(page) => self.update_now(page),
             // Something to ask came up meanwhile (an update ready, a voice message): asked first,
-            // then this again.
+            // then this again. A draft that came back unsaved while it was asked stops the close: nothing goes.
             Action::DeletedOnClose(what) => {
-                if !self.ask_before_closing() {
+                if !self.draft_back_at_close() && !self.ask_before_closing() {
                     self.empty_on_close(&what);
                     self.close_for_good();
                 }

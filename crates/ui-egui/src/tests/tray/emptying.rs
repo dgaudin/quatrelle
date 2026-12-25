@@ -133,3 +133,42 @@ fn a_close_nobody_answers_deletes_nothing() {
     assert_eq!(store.load_folder("sample", "Trash").unwrap().messages.len(), 2);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A draft kept as Quatrelle closes comes back unsaved while the question is on screen (its encryption failed, the
+/// disk refused it): the close stops for it, so nothing is deleted, whatever is answered; the next quit asks again.
+/// Come back sooner, the question isn't even asked.
+#[test]
+fn a_draft_that_comes_back_stops_the_close_with_nothing_deleted() {
+    let (mut a, dir, ctx, _area) = with_deleted("quit-empty-draft", true);
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"subject": "Half done"}));
+    let back = |a: &mut MailApp| {
+        let raw = b"From: a@x.example\r\nSubject: Sealed\r\nMessage-ID: <s@x>\r\n\r\nx\r\n".to_vec();
+        a.session.apply(MailEvent::DraftReturned { account: "sample".into(), raw, error: "no key".into(), encrypt: true });
+    };
+    quit(&ctx, &mut a);
+    assert!(matches!(a.ui.dialog.take(), Some(Dialog::SaveOnClose(1))));
+    a.run("compose.keepAll", json!({}));
+    a.act(Action::CloseAnyway);
+    let Some(Dialog::EmptyOnClose(what)) = a.ui.dialog.take() else { panic!("asked") };
+    back(&mut a);
+    a.act(Action::DeletedOnClose(what));
+    assert_eq!(deleted(&mut a), 2, "nothing deleted");
+    let told = pass(&ctx, &mut a, false);
+    assert!(!told.contains(&ViewportCommand::Close) && !a.ui.closing_anyway && !a.ui.close_now, "it stays open: {told:?}");
+    assert!(!a.ui.quitting && !a.ui.deleted_answered, "as if cancelled");
+
+    // Before the question.
+    a.run("compose.keepAll", json!({}));
+    quit(&ctx, &mut a);
+    if matches!(a.ui.dialog, Some(Dialog::SaveOnClose(_))) {
+        a.ui.dialog = None;
+        a.act(Action::CloseAnyway);
+    }
+    assert!(asked(&a), "asked again: {:?}", a.ui.dialog);
+    a.ui.dialog = None;
+    back(&mut a);
+    a.act(Action::CloseAnyway);
+    assert!(!asked(&a) && !a.ui.close_now && deleted(&mut a) == 2);
+    let _ = std::fs::remove_dir_all(dir);
+}

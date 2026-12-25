@@ -189,13 +189,18 @@ impl MailApp {
     /// A close confirmed (Save, Don't save, Close anyway) after which a draft came back unsaved
     /// ([`quatrelle_engine::Session::drafts_returned`]): a draft to be encrypted whose encryption
     /// failed as it was kept (a smart card taken out), or one the disk refused. It opened again,
-    /// so the close stops, once; the next close asks again.
-    fn draft_back_at_close(&mut self) -> bool {
-        let back = self.ui.closing_anyway && self.ui.returned_at_close.is_some_and(|n| n != self.session.drafts_returned);
+    /// so the close stops, once, as if cancelled ([`MailApp::forget_cancelled_close`]); the next
+    /// close asks again. Looked at before anything is done for the close, too: it isn't certain
+    /// until then.
+    pub(crate) fn draft_back_at_close(&mut self) -> bool {
+        let back = self.ui.returned_at_close.is_some_and(|n| n != self.session.drafts_returned);
         if back {
             self.ui.closing_anyway = false;
-            self.ui.close_asked = false;
+            self.ui.close_asked = true;
             self.ui.returned_at_close = None;
+            if self.ui.dialog.as_ref().is_some_and(Dialog::about_closing) {
+                self.ui.dialog = None;
+            }
         }
         back
     }
