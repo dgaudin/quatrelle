@@ -337,10 +337,25 @@ impl Session {
         // Local accounts have no server to report counts: keep them on disk.
         if changed
             && let (Some(store), Some(a)) = (&self.store, self.account(account))
-            && let Err(e) = store.save_folders(account, &a.folders)
+            && let Err(e) = Session::keep_local_folders(store, account, &a.folders)
         {
             log::warn!("{account}: folder counts not saved: {e}");
         }
+    }
+
+    /// An account's folders as the session has them (`held`) written in its list, read and written at the account's
+    /// turn: those the list has besides stay (an import going on lists its own there, and tells of them at its end).
+    pub(crate) fn keep_local_folders(store: &Store, account: &str, held: &[quatrelle_model::Folder]) -> Result<(), quatrelle_store::StoreError> {
+        let lists = quatrelle_store::lists(account);
+        let _turn = lists.hold();
+        let mut all = store.load_folders(account)?;
+        for f in held {
+            match all.iter_mut().find(|there| there.path == f.path) {
+                Some(there) => there.clone_from(f),
+                None => all.push(f.clone()),
+            }
+        }
+        store.save_folders(account, &all)
     }
 
     /// The message to show after `gone` leave the list: the next one down, else the one above.

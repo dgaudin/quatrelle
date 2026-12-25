@@ -63,10 +63,6 @@ pub(super) struct Log {
     /// Folders an earlier run began, met again: their node and next number. Their list is
     /// opened again only when a message comes for it.
     pub(super) resumed: HashMap<String, (u32, u32)>,
-    /// Folders the account has that the journal doesn't: made by the user, or by a run after
-    /// the journal was last written. They are out of the way while the file's folders are made
-    /// (one the file has is made again, its list from the start), and back at the end.
-    aside: Vec<Folder>,
     /// Item ids in the journal.
     held: usize,
     /// Items dealt with since the journal was written, and when it was.
@@ -92,11 +88,6 @@ fn pim_number(uid: &str, account: &str) -> Option<usize> {
 impl Log {
     fn on(&self) -> bool {
         self.journal.is_some()
-    }
-
-    /// The folders set aside while the file's are made.
-    pub(super) fn aside(&self) -> &[Folder] {
-        &self.aside
     }
 
     /// The folder the data file's folder `node` became in an earlier run, and its next number.
@@ -184,9 +175,11 @@ impl<'a> Out<'a> {
             return Err(IMPORT_FILE_CHANGED.into());
         }
         let noted: std::collections::HashSet<&str> = journal.folders.iter().map(|f| f.path.as_str()).collect();
-        let (folders, aside) =
-            self.store.load_folders(self.account).map_err(|e| e.to_string())?.into_iter().partition(|f| noted.contains(f.path.as_str()));
-        (self.folders, self.log.aside) = (folders, aside);
+        // Those the journal doesn't have (the account's own, or made by a run after it was last written) stay in the
+        // account's list ([`Out::keep_folders`]); one of these the file has is made again, going on with its list.
+        self.folders = self.store.load_folders(self.account).map_err(|e| e.to_string())?;
+        self.folders.retain(|f| noted.contains(f.path.as_str()));
+        self.listed = self.folders.iter().map(|f| f.path.clone()).collect();
         let Counts { contacts, events, notes, tasks } = &mut self.brought;
         (*contacts, *events, *notes, *tasks) = (journal.contacts, journal.events, journal.notes, journal.tasks);
         self.pim_files = journal.pim_files;
@@ -332,7 +325,7 @@ impl<'a> Out<'a> {
             if !self.list_out(&path) {
                 kept = false;
             } else if let Some(st) = self.states.get(&path) {
-                self.log.set_next(st.node, st.uid_next);
+                self.log.set_next(st.node, st.next_noted(false));
             }
         }
         if self.pim_changed
@@ -345,15 +338,9 @@ impl<'a> Out<'a> {
         if kept {
             self.write_journal(false);
         }
-        if let Err(e) = self.store.save_folders(self.account, &self.all_folders()) {
+        if let (_, Err(e)) = self.keep_folders() {
             log::warn!("import: {e}");
         }
-    }
-
-    /// The folders set aside while the file's were made come back, those not made again.
-    pub(super) fn folders_back(&mut self) {
-        self.folders = self.all_folders();
-        self.log.aside.clear();
     }
 
     /// A folder's list is finished: its next number, for the journal.

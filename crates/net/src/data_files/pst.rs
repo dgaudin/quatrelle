@@ -544,7 +544,7 @@ fn visit(store: &dyn PstStore, folder: &dyn PstFolder, (parent, trash): (Option<
             log::warn!("a folder could not be read to its end: the reader failed on it");
             out.skipped += 1;
             if let Some(path) = &at.path {
-                out.save_folder(path);
+                out.save_folder(path, false);
             }
         }
         if let Some(sub) = at.sub {
@@ -620,7 +620,7 @@ fn visit_one(store: &dyn PstStore, node: u32, parent: Option<&str>, read: &ReadI
             out.item_done(node, id);
         }
     }
-    out.save_folder(&path);
+    out.save_folder(&path, !out.stopped);
     out.folder_done();
 }
 

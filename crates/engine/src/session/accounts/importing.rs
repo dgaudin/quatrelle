@@ -169,6 +169,12 @@ impl Session {
         }
         // The file's contacts, calendar, notes and tasks, with the account's.
         self.take_in_import(account);
+        // A folder made in the account after the import read the list it told: the list on disk has it.
+        let listed = self.store.as_ref().and_then(|s| s.load_folders(account).ok()).unwrap_or_default();
+        let held = self.account(account).map(|a| a.folders.as_slice()).unwrap_or_default();
+        if listed.iter().any(|f| !held.iter().any(|h| h.path == f.path)) {
+            self.apply(Event::Folders { account: account.to_string(), folders: listed });
+        }
         // An error after mail or anything else came in is the last save failing: what came in
         // stays (the import used to end there, and the account went with all it had written).
         let pim = self.pim.get(account);
@@ -224,9 +230,9 @@ impl Session {
                     // next start would find none and the mail out of reach.
                     self.finish_local_marks();
                     let kept = match (&self.store, self.account(account)) {
-                        (Some(store), Some(a)) if !a.folders.is_empty() => {
-                            store.save_folders(account, &a.folders).inspect_err(|e| log::warn!("{account}: folders not saved: {e}")).is_ok()
-                        }
+                        (Some(store), Some(a)) if !a.folders.is_empty() => Session::keep_local_folders(store, account, &a.folders)
+                            .inspect_err(|e| log::warn!("{account}: folders not saved: {e}"))
+                            .is_ok(),
                         _ => false,
                     };
                     let values = [("name", name.as_str()), ("messages", counted.as_str()), ("error", e.as_str())];

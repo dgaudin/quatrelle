@@ -28,7 +28,9 @@ pub(in super::super) struct Open {
     list: quatrelle_store::ListWriter,
     /// The list on the disk as it was last written here ([`Store::folder_version`]; 0: none yet).
     version: u64,
-    /// What the list had that the import's journal doesn't note, each by [`print_of`], and how many: written by a
+    /// The number from which on the import's journal doesn't note them, as it was opened.
+    noted: u32,
+    /// What the list had that the journal doesn't note, each by [`print_of`], and how many: written by a
     /// run cut short, or come there some other way. Which of the two isn't known: one that comes in again is
     /// there already, and the others stay.
     unnoted: HashMap<u64, u32>,
@@ -54,7 +56,7 @@ impl Open {
             }
         }
         let version = store.folder_version(account, path);
-        Ok(Open { node, uid_next, until: uid_next, aside: None, waiting: Vec::new(), list, version, unnoted })
+        Ok(Open { node, uid_next, until: uid_next, aside: None, waiting: Vec::new(), list, version, noted, unnoted })
     }
 
     /// A number for the next message.
@@ -68,6 +70,13 @@ impl Open {
             self.aside = Some(store.set_numbers_aside(account, path, self.until));
         }
         FolderState::take_uid(&mut self.uid_next, account, path)
+    }
+
+    /// The number the journal is to say its next message takes: the one it said, as long as messages it doesn't
+    /// note may still come in again, to be known then. Once the folder was `read` to its end, those left are the
+    /// account's own.
+    pub(in super::super) fn next_noted(&self, read: bool) -> u32 {
+        if !read && self.unnoted.values().any(|n| *n > 0) { self.noted.min(self.uid_next) } else { self.uid_next }
     }
 
     /// Whether `m` is one the list had already, not noted: it counts as that one, once.
@@ -147,14 +156,14 @@ impl Out<'_> {
         true
     }
 
-    /// Write a finished folder's list and counts, then let go of it (only the counts are needed
-    /// from here).
-    pub(in super::super) fn save_folder(&mut self, path: &str) {
+    /// Write a folder's list and counts, then let go of it (only the counts are needed from here).
+    /// `read`: it was read to its end.
+    pub(in super::super) fn save_folder(&mut self, path: &str, read: bool) {
         self.flush();
         let kept = self.list_out(path);
         let Some(st) = self.states.remove(path) else { return };
         if kept {
-            self.closed(st.node, st.uid_next);
+            self.closed(st.node, st.next_noted(read));
         } else {
             // They're in no list: the journal, as it was last written, has them come in again.
             self.imported = self.imported.saturating_sub(st.waiting.len());
@@ -163,30 +172,43 @@ impl Out<'_> {
         }
     }
 
-    /// The counts of the folders whose lists aren't as this run wrote them: changed since, or not written by it.
+    /// The counts of the folders whose lists aren't as this run wrote them: changed since, marked beside their
+    /// pages, or not written by it. Read whole, so not at the account's turn.
     pub(super) fn recount(&mut self) {
         for f in &mut self.folders {
-            if self.written.get(&f.path).is_none_or(|v| *v != self.store.folder_version(self.account, &f.path))
-                && let Ok(now) = self.store.load_folder(self.account, &f.path)
-            {
-                (f.unread, f.total) = (now.unread(), u32::try_from(now.messages.len()).unwrap_or(u32::MAX));
+            let now = self.store.folder_version(self.account, &f.path);
+            let as_written = self.written.get(&f.path) == Some(&now) && !self.store.marked_beside(self.account, &f.path);
+            if !as_written && let Ok(list) = self.store.load_folder(self.account, &f.path) {
+                (f.unread, f.total) = (list.unread(), u32::try_from(list.messages.len()).unwrap_or(u32::MAX));
+                self.written.insert(f.path.clone(), now);
             }
         }
     }
 
-    /// The account's folders to keep: the import's, and those the disk has that it doesn't (the account's own,
-    /// made before or meanwhile).
-    pub(in super::super) fn all_folders(&self) -> Vec<Folder> {
-        let mut all = self.folders.clone();
-        let there = self.store.load_folders(self.account).unwrap_or_else(|e| {
-            log::warn!("import: the account's folder list couldn't be read: {e}");
-            Vec::new()
-        });
-        for f in there.iter().chain(self.log.aside()) {
-            if !all.iter().any(|o| o.path == f.path) {
-                all.push(f.clone());
+    /// The account's folder list, written with the import's folders in it, read and written at the account's turn:
+    /// the others in it are the account's, as it has them now. One of the import's that was listed and isn't any
+    /// more was renamed or deleted there: it isn't back, unless mail came for it since. The list as it is now, and
+    /// why it couldn't be kept.
+    pub(in super::super) fn keep_folders(&mut self) -> (Vec<Folder>, Result<(), StoreError>) {
+        let lists = lists(self.account);
+        let _turn = lists.hold();
+        // One that can't be read isn't written over.
+        let mut all = match self.store.load_folders(self.account) {
+            Ok(all) => all,
+            Err(e) => return (self.folders.clone(), Err(e)),
+        };
+        for f in &self.folders {
+            match all.iter_mut().find(|there| there.path == f.path) {
+                Some(there) if self.written.contains_key(&f.path) => (there.unread, there.total) = (f.unread, f.total),
+                Some(_) => {}
+                None if self.listed.contains(&f.path) && self.store.folder_version(self.account, &f.path) == 0 => {}
+                None => all.push(f.clone()),
             }
         }
-        all
+        let kept = self.store.save_folders(self.account, &all);
+        if kept.is_ok() {
+            self.listed.extend(self.folders.iter().map(|f| f.path.clone()));
+        }
+        (all, kept)
     }
 }

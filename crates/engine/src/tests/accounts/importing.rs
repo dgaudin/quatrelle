@@ -202,3 +202,36 @@ fn what_an_import_left_waits_until_the_accounts_own_is_read_and_saved() {
     assert_eq!(people(&Session::open_reading(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW, 0)), &id), ["Ana", "Cy", "Mine"]);
     assert_eq!(left(&store), 1);
 }
+
+/// The folders an import has listed on the disk so far, which the window isn't told of before its end, stay in
+/// the list as a change made in the account counts its folders again; and one made in the account as the import
+/// ends, after the import read the list and before the window took it, stays too.
+#[test]
+fn folders_listed_on_the_disk_stay_whatever_the_window_was_told() {
+    let store = temp("import-folders");
+    let mut s = Session::open(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW, 0));
+    let id = open_import(&mut s, "folders");
+    let folder = |p: &str| quatrelle_model::Folder { account: id.clone(), path: p.into(), selectable: true, ..Default::default() };
+    let on_disk = || store.load_folders(&id).unwrap().into_iter().map(|f| f.path).collect::<Vec<_>>();
+    // Of an earlier run, two folders and a message: moved from one to the other, the import running.
+    s.apply(Event::Folders { account: id.clone(), folders: vec![folder("INBOX"), folder("Work")] });
+    let key = MessageKey { account: id.clone(), folder: "INBOX".into(), validity: 1, uid: 1 };
+    let message = Summary { key: key.clone(), subject: "Plans".into(), ..Default::default() };
+    store
+        .save_folder(&id, "INBOX", &quatrelle_store::FolderState { validity: 1, uid_next: 2, messages: vec![message], ..Default::default() })
+        .unwrap();
+    s.apply(Event::FolderChanged { account: id.clone(), folder: "INBOX".into() });
+    store.save_folders(&id, &[folder("INBOX"), folder("Work"), folder("Projects")]).unwrap();
+    s.run("folder.open", &json!({"account": id, "folder": "INBOX"})).unwrap();
+    s.run("mail.move", &json!({"keys": [key.to_id()], "folder": "Work"})).unwrap();
+    assert_eq!(on_disk(), ["INBOX", "Work", "Projects"]);
+    assert_eq!(store.load_folders(&id).unwrap()[1].total, 1, "counted");
+    // Read by the import as it ended, then one made here.
+    let told = store.load_folders(&id).unwrap();
+    store.save_folders(&id, &[told.clone(), vec![folder("Clients")]].concat()).unwrap();
+    s.apply(Event::Folders { account: id.clone(), folders: told });
+    ended(&mut s, &id, 1, None, false, None);
+    let shown: Vec<&str> = s.account(&id).unwrap().folders.iter().map(|f| f.path.as_str()).collect();
+    assert!(["INBOX", "Projects", "Clients"].iter().all(|p| shown.contains(p)), "{shown:?}");
+    let _ = std::fs::remove_dir_all(store.root());
+}

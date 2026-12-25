@@ -127,3 +127,107 @@ fn mail_filed_while_pages_come_in_stays() {
     assert_eq!(done.folders, store.load_folders("b1").unwrap());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Folders made and renamed in the account while an import goes on: the list has them so at its end, not as the
+/// import had them.
+#[test]
+fn folders_made_and_renamed_while_an_import_goes_on_stay_so() {
+    let (file, ..) = &*WHOLE;
+    let store = Store::memory();
+    run(file, &store, "b1", Some(MAIL), false).unwrap();
+    let paths = |store: &Store| store.load_folders("b1").unwrap().into_iter().map(|f| f.path).collect::<Vec<_>>();
+    assert!(paths(&store).contains(&"INBOX/Projects".to_string()));
+    let asked = Cell::new(0);
+    let stop = || {
+        asked.set(asked.get() + 1);
+        if asked.get() == 1 {
+            let lists = quatrelle_store::lists("b1");
+            let _turn = lists.hold();
+            store.apply_op("b1", &quatrelle_model::Op::RenameFolder { from: "INBOX/Projects".into(), to: "INBOX/Works".into() }).unwrap();
+            store.apply_op("b1", &quatrelle_model::Op::CreateFolder { path: "Clients".into() }).unwrap();
+        }
+        false
+    };
+    let done = import_run(file, &store, "b1", Run { stop: Some(&stop), resume: true, allow_changed: false }, &mut |_| {}).unwrap();
+    let now = paths(&store);
+    assert!(["INBOX", "INBOX/Works", "Clients", "Sent Items"].iter().all(|p| now.iter().any(|f| f == p)), "{now:?}");
+    assert!(!now.contains(&"INBOX/Projects".to_string()), "renamed, it isn't back empty: {now:?}");
+    assert_eq!(done.folders, store.load_folders("b1").unwrap(), "as told to the window");
+    assert_eq!(subjects(&store, "INBOX/Works").len(), 7);
+}
+
+/// The account's folder list is read and written at its turn: another writer under way isn't written over, nor
+/// does it write over the import's.
+#[test]
+fn the_folder_list_is_written_at_the_accounts_turn() {
+    use super::super::super::out::Out;
+    let store = Store::memory();
+    let account = "folders-at-their-turn";
+    crate::pop::folders(&store, account).unwrap();
+    let mut progress = |_| {};
+    let mut out = Out::new(&store, account, &mut progress);
+    let plans = out.add_folder(None, "Plans");
+    out.save_folder(&plans, true);
+    let (held, holding) = std::sync::mpsc::channel();
+    let other = std::thread::spawn({
+        let store = store.clone();
+        move || {
+            let lists = quatrelle_store::lists(account);
+            let _turn = lists.hold();
+            let mut list = store.load_folders(account).unwrap();
+            held.send(()).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            list.push(Folder { account: account.into(), path: "Clients".into(), selectable: true, ..Default::default() });
+            store.save_folders(account, &list).unwrap();
+        }
+    });
+    holding.recv().unwrap();
+    let done = out.finish();
+    other.join().unwrap();
+    let paths: Vec<String> = store.load_folders(account).unwrap().into_iter().map(|f| f.path).collect();
+    assert!(paths.iter().any(|p| p == "Plans") && paths.iter().any(|p| p == "Clients"), "{paths:?}");
+    assert_eq!(done.folders.len(), paths.len());
+}
+
+/// Messages listed and not noted (a cut before the journal was written), then an import gone on with and stopped
+/// before it came to all of them: they are known still the next time, and none comes in twice.
+#[test]
+fn a_stop_soon_after_a_cut_brings_nothing_in_twice() {
+    let (file, whole, _) = &*WHOLE;
+    for (noted, listed, then) in [(3, 3, 1), (0, 9, 4), (5, 6, 0), (13, 4, 2)] {
+        let store = Store::memory();
+        run(file, &store, "b1", Some(noted), false).unwrap();
+        let early = journal(&store, "b1");
+        run(file, &store, "b1", Some(listed), true).unwrap();
+        store.save_account_doc("b1", IMPORT_DOC, &early).unwrap();
+        // One of the account's own, that nothing in the file is: it doesn't hold the journal back for good.
+        crate::pop::file_locally(&store, "b1", "INBOX", &own(1), Default::default(), 5).unwrap();
+        run(file, &store, "b1", Some(then), true).unwrap();
+        let done = run(file, &store, "b1", None, true).unwrap();
+        assert_eq!((done.messages, done.skipped), (whole.messages, 0), "{noted}, {listed}, {then}");
+        let count = |folder| subjects(&store, folder).len();
+        assert_eq!([count("INBOX"), count("INBOX/Projects"), count("Sent Items")], [13, 7, 5], "{noted}, {listed}, {then}");
+    }
+}
+
+/// Marked unread in a big folder while an import goes on there: the mark is beside the list's pages, which stay as
+/// the import wrote them, and the folder's count of unread mail has it.
+#[test]
+fn marks_made_while_an_import_goes_on_are_counted() {
+    let (dir, pst) = data_file("alongside-marks", PAGE_MESSAGES + 20);
+    let store = Store::memory();
+    let asked = Cell::new(0);
+    let stop = || {
+        asked.set(asked.get() + 1);
+        if asked.get() == PAGE_MESSAGES + 10 {
+            let keys = store.load_folder("b1", "INBOX").unwrap().messages.into_iter().take(3).map(|m| m.key).collect();
+            let op = quatrelle_model::Op::SetFlag { keys, flag: quatrelle_model::Flag::Seen, on: false, all: false };
+            store.apply_op("b1", &op).unwrap();
+        }
+        false
+    };
+    let done = import_run(&pst, &store, "b1", Run { stop: Some(&stop), resume: false, allow_changed: false }, &mut |_| {}).unwrap();
+    let unread = done.folders.iter().find(|f| f.path == "INBOX").unwrap().unread;
+    assert_eq!((unread, store.load_folder("b1", "INBOX").unwrap().unread()), (3, 3));
+    let _ = std::fs::remove_dir_all(&dir);
+}

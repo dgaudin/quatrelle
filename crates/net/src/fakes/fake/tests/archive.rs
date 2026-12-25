@@ -428,3 +428,38 @@ fn without_appenduid_the_message_is_found_by_its_message_id() {
     assert_eq!(left.messages[0].key, kept[0].0);
     pool.submit(Job::Remove { account: "a1".into() });
 }
+
+/// Mail put back on the server leaves Archives at the account's turn: a message deleted there by hand at the same
+/// moment doesn't come back, nor does the one put back.
+#[test]
+fn mail_put_back_leaves_archives_at_its_turn() {
+    let st = State::new();
+    st.lock().unwrap().add("INBOX", "back", &[]);
+    st.lock().unwrap().add("INBOX", "deleted", &[]);
+    st.lock().unwrap().add("INBOX", "kept", &[]);
+    let store = store("archive-back-turn");
+    let mut pool = online(&st, "back turn", store.clone());
+    archive(&mut pool, keys(&store, "INBOX"));
+    let (moved, _) = archived(&pool);
+    wait_for("the deletions", || count(&st, "INBOX") == 0);
+    let there = |subject: &str| {
+        let list = store.load_folder(ARCHIVES, "me@studio.example/INBOX").unwrap().messages;
+        list.into_iter().find(|m| m.subject.contains(subject)).map(|m| m.key)
+    };
+    let (back, deleted) = (there("back").unwrap(), there("deleted").unwrap());
+    assert_eq!(moved.len(), 3);
+    // Its list read here, the change not saved yet.
+    let lists = quatrelle_store::lists(ARCHIVES);
+    let turn = lists.hold();
+    let mut list = store.load_folder(ARCHIVES, "me@studio.example/INBOX").unwrap();
+    list.messages.retain(|m| m.key != deleted);
+    put_back(&mut pool, vec![back], "INBOX");
+    wait_for("on the server", || count(&st, "INBOX") == 1);
+    std::thread::sleep(Duration::from_millis(300));
+    store.save_folder(ARCHIVES, "me@studio.example/INBOX", &list).unwrap();
+    drop(turn);
+    let (back, kept) = put_back_done(&pool);
+    assert_eq!((back.len(), kept.len()), (1, 0), "{kept:?}");
+    assert!(there("back").is_none() && there("deleted").is_none() && there("kept").is_some());
+    pool.submit(Job::Remove { account: "a1".into() });
+}

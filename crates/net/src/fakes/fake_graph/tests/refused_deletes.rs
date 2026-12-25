@@ -365,7 +365,7 @@ fn a_delete_the_server_never_answers_about_is_given_up_after_a_day() {
     seen.extend(whole(&pool));
     assert_eq!((away.waiting(), seen.iter().filter(|e| refused(e)).count()), (2, 0), "{seen:?}");
     pool.shutdown_and_wait();
-    assert!(held()["waited"].as_u64().is_some_and(|ms| ms < 60_000), "only what it waited: {}", held());
+    assert_eq!(held()["waited"], 0, "only what it waited, noted no more often than it's worth: {}", held());
     // It has waited a day.
     let mut day = held();
     day["waited"] = json!(24 * 3600 * 1000);

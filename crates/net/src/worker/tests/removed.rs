@@ -73,6 +73,42 @@ fn an_unread_folder_list_of_a_removed_account_is_neither_held_nor_told() {
     assert!(store.load_folders("a1").unwrap_or_default().is_empty(), "its folders held in the account's place");
 }
 
+/// A POP account's folders are on this computer alone, and others write their list too (an import that brings
+/// folders in, a folder made in the window): its worker, saying its Inbox's counts, leaves theirs in it, on the disk
+/// and told. It wrote the list it had as it started over them, and their mail was out of reach.
+#[test]
+fn a_pop_accounts_worker_leaves_the_folders_others_made() {
+    let store = crate::fake::store("pop-folder-list");
+    let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let pop = ServerConfig { host: "pop.studio.example".into(), port: 995, security: quatrelle_model::Security::Tls };
+    let acc = AccountConfig { id: "a1".into(), email: "me@studio.example".into(), pop: Some(pop), ..Default::default() };
+    let mut w = Worker::new(acc, Auth::held("pw", None), store.clone(), pool.sink.clone(), SyncOptions::default());
+    w.folders = vec![Folder { unread: 2, total: 9, ..folder("INBOX") }];
+    store.save_folders("a1", &[folder("INBOX"), Folder { total: 7, ..folder("INBOX/Projects") }]).unwrap();
+    w.publish_folders();
+    let list = store.load_folders("a1").unwrap();
+    let is: Vec<(&str, u32, u32)> = list.iter().map(|f| (f.path.as_str(), f.unread, f.total)).collect();
+    assert_eq!(is, [("INBOX", 2, 9), ("INBOX/Projects", 0, 7)]);
+    assert!(pool.poll().into_iter().any(|e| matches!(e, Event::Folders { folders, .. } if folders == list)), "told as it's kept");
+}
+
+/// Listed again, a folder of a POP account that its list hasn't any more isn't one gone from a server: its mail, that
+/// is nowhere else, stays (deleted here, it went with the folder).
+#[test]
+fn a_pop_accounts_mail_isnt_let_go_of_for_a_list_without_its_folder() {
+    let store = crate::fake::store("pop-folder-unlisted");
+    let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let pop = ServerConfig { host: "pop.studio.example".into(), port: 995, security: quatrelle_model::Security::Tls };
+    let acc = AccountConfig { id: "a1".into(), email: "me@studio.example".into(), pop: Some(pop), ..Default::default() };
+    let mut w = Worker::new(acc, Auth::held("pw", None), store.clone(), pool.sink.clone(), SyncOptions::default());
+    let key = crate::pop::file_locally(&store, "a1", "Plans", b"Subject: Plan\r\n\r\nx\r\n", Default::default(), 1).unwrap();
+    store.save_folders("a1", &[folder("INBOX")]).unwrap();
+    w.folders = vec![folder("INBOX"), folder("Plans")];
+    w.conn = Some(Conn::Pop);
+    assert!(w.relist());
+    assert!(store.load_folder("a1", "Plans").unwrap().find(key.uid).is_some() && store.has_body(&key));
+}
+
 /// A POP account's worker whose account was removed since it started.
 fn removed_pop_worker(name: &str) -> (Store, Worker) {
     let store = crate::fake::store(name);

@@ -28,6 +28,8 @@ pub(super) struct Out<'a> {
     pub(super) states: HashMap<String, Open>,
     /// The lists written, as they were then ([`Store::folder_version`]).
     pub(super) written: HashMap<String, u64>,
+    /// The import's folders the account's list has had.
+    pub(super) listed: std::collections::HashSet<String>,
     pub(super) imported: usize,
     pub(super) skipped: usize,
     pub(super) charset_unsupported: usize,
@@ -84,6 +86,7 @@ impl<'a> Out<'a> {
             folders: Vec::new(),
             states: HashMap::new(),
             written: HashMap::new(),
+            listed: Default::default(),
             imported: 0,
             skipped: 0,
             charset_unsupported: 0,
@@ -266,16 +269,16 @@ impl<'a> Out<'a> {
     /// it's said, with the counts, and the account is kept.
     pub(super) fn finish(mut self) -> Imported {
         self.flush();
-        self.folders_back();
         // An Inbox to open, even when the file had none.
-        if !self.folders.iter().any(|f| f.role == FolderRole::Inbox) {
+        let inbox = |folders: &[Folder]| folders.iter().any(|f| f.role == FolderRole::Inbox);
+        if !inbox(&self.folders) && !self.store.load_folders(self.account).is_ok_and(|there| inbox(&there)) {
             let path = self.add_folder(None, "Inbox");
-            self.save_folder(&path);
+            self.save_folder(&path, true);
         }
         // Folders left part-way (the file ended early) still get their list.
         let unsaved: Vec<String> = self.states.keys().cloned().collect();
         for p in unsaved {
-            self.save_folder(&p);
+            self.save_folder(&p, false);
         }
         let pim_save = match self.pim_changed {
             true => self.save_pim().err().map(|e| format!("the contacts, calendar, notes and tasks could not be saved ({e})")),
@@ -286,9 +289,9 @@ impl<'a> Out<'a> {
         if pim_save.is_none() {
             self.write_journal(!self.stopped);
         }
-        self.folders = self.all_folders();
         self.recount();
-        let mut last_save = self.store.save_folders(self.account, &self.folders).err().map(|e| format!("the folder list could not be saved ({e})"));
+        let (folders, kept) = self.keep_folders();
+        let mut last_save = kept.err().map(|e| format!("the folder list could not be saved ({e})"));
         if last_save.is_none() {
             last_save = pim_save;
         }
@@ -311,7 +314,7 @@ impl<'a> Out<'a> {
             log::info!("attachments left out of the messages that came in: {:?}", self.files_left_out);
         }
         Imported {
-            folders: self.folders,
+            folders,
             messages: self.imported,
             contacts: self.brought.contacts,
             events: self.brought.events,

@@ -375,7 +375,12 @@ impl Worker {
         let accounts: BTreeSet<&String> = gone.iter().map(|k| &k.account).collect();
         for account in accounts {
             let mine: Vec<MessageKey> = gone.iter().filter(|k| &k.account == account).cloned().collect();
-            if let Err(e) = store.apply_op(account, &Op::Expunge { keys: mine, tidy: false }) {
+            let taken_out = {
+                let lists = crate::pop::lists(account);
+                let _turn = lists.hold();
+                store.apply_op(account, &Op::Expunge { keys: mine, tidy: false })
+            };
+            if let Err(e) = taken_out {
                 self.notice(format!("archived mail put back on the server couldn't be taken out of Archives: {e}"));
             }
         }

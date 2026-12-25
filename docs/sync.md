@@ -1226,8 +1226,10 @@ other way (a POP account's own mail, downloaded since the import stopped; a mess
 an item that comes in again and is there already (the same Message-ID, date, size and subject) counts
 as that one, and nothing is written over (`pst/out/lists.rs`). The import may go on beside the
 account: each list is written at the account's turn (below), from what the disk has then, and the
-numbers the import gives are set aside, for nobody else to give (`Store::set_numbers_aside`). Folders the account has that the journal doesn't (made by a later run, or by
-the user) are set aside while the file's are made, and come back at the end.
+numbers the import gives are set aside, for nobody else to give (`Store::set_numbers_aside`). Stopped
+before the folder was read to its end, the journal keeps the number it had while some of those are still
+to be met. The account's folder list is written at its turn too, the import's folders put in the one the
+disk has then: the account's own stay, and one renamed or deleted meanwhile stays so.
 
 The contacts, calendar items, notes and tasks never go in the account's own document from here:
 `pim.json` is the session's to write, whole, from what it holds in memory, and the account may be in
@@ -1259,7 +1261,8 @@ said, and the message stays where it was.
 
 An account's lists, when its mail is on this computer alone, are changed by one thread at a time, from the
 reading of a list to its saving (`quatrelle_store::lists`): the worker filing what it downloads, the edit
-writer, a transfer, an import, the window. The mark that a message mentions its reader is made at that turn
+writer, a transfer, an import, the window; and so is its folder list (`folders.json`), where each writes what
+it knows in the one the disk has. The mark that a message mentions its reader is made at that turn
 on the list the disk has (`Store::mark_mentioned`), never by saving the window's copy of it.
 
 `account.add` with `pst` holds the account's first

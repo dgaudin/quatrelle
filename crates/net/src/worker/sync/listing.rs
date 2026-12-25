@@ -94,6 +94,11 @@ impl Worker {
                 let here = self.kept_while_waiting(&id);
                 let mut gone: Vec<String> = self.folders.iter().map(|f| f.path.clone()).chain(std::mem::take(&mut self.gone_meanwhile)).collect();
                 gone.retain(|p| !list.iter().any(|f| f.path == *p));
+                // A POP account's folders are on no server: not in its list, one wasn't deleted there, and its mail
+                // is nowhere else.
+                if self.acc.pop.is_some() {
+                    gone.clear();
+                }
                 gone.sort_unstable();
                 gone.dedup();
                 for path in gone {
@@ -382,21 +387,38 @@ impl Worker {
     /// archive's folders held in memory all the same). Written while the account is kept
     /// ([`Store::while_kept`]): a removal coming as it's written waits for it, and one before it
     /// is seen; neither the list nor the telling is made for an account gone (not an error).
+    /// A POP account's folders are here alone, and others write their list (a folder made in the window, an import):
+    /// the worker's counts go in the one on disk, at the account's turn.
     pub(in crate::worker) fn publish_folders(&self) {
         #[cfg(test)]
         if let Some(before) = BEFORE_FOLDERS_SAVED.with(|b| b.borrow_mut().take()) {
             before();
         }
+        let lists = self.acc.pop.as_ref().map(|_| crate::pop::lists(&self.acc.id));
+        let _turn = lists.as_ref().map(|l| l.hold());
+        let mut list = self.folders.clone();
         let kept = self.store.while_kept(&self.acc.id, self.removals, || {
             if self.folders_unread {
                 let archive: Vec<&str> = self.folders.iter().filter(|f| f.archive).map(|f| f.path.as_str()).collect();
                 self.store.hold_folders(&self.acc.id, &archive);
                 return Ok(());
             }
-            self.store.save_folders(&self.acc.id, &self.folders)
+            if lists.is_some() {
+                let mut now = self.store.load_folders(&self.acc.id)?;
+                for f in &mut now {
+                    if let Some(mine) = list.iter().find(|m| m.path == f.path) {
+                        (f.unread, f.total) = (mine.unread, mine.total);
+                    }
+                }
+                // (None on disk yet: the worker's.)
+                if !now.is_empty() {
+                    list = now;
+                }
+            }
+            self.store.save_folders(&self.acc.id, &list)
         });
         match kept {
-            Some(Ok(())) => self.sink.emit(Event::Folders { account: self.id(), folders: self.folders.clone() }),
+            Some(Ok(())) => self.sink.emit(Event::Folders { account: self.id(), folders: list }),
             Some(Err(e)) => log::warn!("{}: the folder list wasn't kept: {e}", self.acc.id),
             None => {}
         }

@@ -316,6 +316,8 @@ pub fn open(acc: &AccountConfig, secret: &str) -> Result<Client<Stream>> {
 
 /// The account's folders on this computer, made the first time.
 pub fn folders(store: &Store, account: &str) -> Result<Vec<Folder>> {
+    let lists = lists(account);
+    let _turn = lists.hold();
     let mut list = store.load_folders(account)?;
     let mut added = false;
     for (path, role) in FOLDERS {

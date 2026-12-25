@@ -283,7 +283,7 @@ impl Session {
         self.finish_local_marks();
         // At the account's turn: mail may be coming into its lists from a data file, or from another account.
         let lists = quatrelle_store::lists(account);
-        let _turn = lists.hold();
+        let turn = lists.hold();
         // A subject changed here: its source too, as the list has it, all or nothing.
         if let Op::SetSubject { key, subject, was } = op {
             let made = store.apply_op(account, op).and_then(|changed| match store.rewrite_body(key, |raw| mime::with_subject(raw, subject)) {
@@ -310,6 +310,7 @@ impl Session {
                 for f in &touched {
                     self.reload_folder(account, f);
                 }
+                drop(turn);
                 self.recount_local(account, Some(&touched));
                 return Err(e);
             }
@@ -319,6 +320,7 @@ impl Session {
         if let Op::Copy { keys, to, .. } = op {
             let made = store.copy_messages(account, keys, to);
             self.reload_folder(account, to);
+            drop(turn);
             self.recount_local(account, Some(&touched));
             return made;
         }
@@ -339,6 +341,7 @@ impl Session {
                 a.folders = folders;
             }
         }
+        drop(turn);
         self.recount_local(account, (!op.is_folder_op()).then_some(&touched));
         Ok(())
     }

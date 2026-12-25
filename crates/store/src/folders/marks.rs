@@ -27,6 +27,12 @@ impl Store {
         self.files.read(path).is_ok_and(|b| b.as_slice() != b"[]")
     }
 
+    /// Whether messages of a big folder were marked since its pages were written: beside them, its version
+    /// ([`Store::folder_version`]) as it was.
+    pub fn marked_beside(&self, account: &str, folder: &str) -> bool {
+        self.has_marks(&self.folder_dir(account, folder).join(MARKS))
+    }
+
     /// A flag or category changed on messages of a big folder (`Store::apply_op`, the edit
     /// writer's): their marks kept beside its pages, their flags read from the pages they're in
     /// alone (found by each page's first number, kept in the head) and from the marks before.

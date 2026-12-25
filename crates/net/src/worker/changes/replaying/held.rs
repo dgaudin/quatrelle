@@ -19,6 +19,8 @@ const HELD_MAX: Duration = Duration::from_secs(24 * 3600);
 /// The most of its wait counted from one time it's asked to the next, and how old the last whole sync can be for the
 /// server to be answering: it's asked at each one, every quarter of an hour.
 const BETWEEN: Duration = Duration::from_secs(FULL_SYNC_EVERY.as_secs() * 2);
+/// How long it waits at least before that is noted again: asked again sooner, it's counted with the next time.
+const NOTED_EVERY: Duration = Duration::from_secs(5 * 60);
 const HELD_DOC: &str = "held-change.json";
 
 /// The change at the head of the queue, and how long it has waited (milliseconds).
@@ -43,17 +45,24 @@ impl Worker {
             return false;
         }
         let whole = self.whole_at.map(|t| t.elapsed());
-        let more = counted(self.held_seen.replace(Instant::now()).map(|t| t.elapsed()), whole);
+        let since = self.held_seen.map(|t| t.elapsed());
         let mut held = self.held();
         if held.op.as_ref() != Some(op) {
+            self.held_seen = Some(Instant::now());
             self.note_held(&Held { op: Some(op.clone()), waited: 0 });
             return false;
         }
+        let more = counted(since, whole);
         held.waited = held.waited.saturating_add(u64::try_from(more.as_millis()).unwrap_or(u64::MAX));
         if whole.is_some_and(|w| w < BETWEEN) && Duration::from_millis(held.waited) >= HELD_MAX {
             return true;
         }
-        self.note_held(&held);
+        if since.is_none_or(|s| s >= NOTED_EVERY) {
+            self.held_seen = Some(Instant::now());
+            if !more.is_zero() {
+                self.note_held(&held);
+            }
+        }
         false
     }
 
