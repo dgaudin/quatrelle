@@ -488,8 +488,9 @@ impl Session {
             found.push(SendCheck::Exposed { count: people.len() });
         }
         // Something said to be attached, and nothing is: the words the user wrote alone, not the
-        // signature, nor a reply's subject as it came, nor the original under it.
-        if d.attachments.is_empty() && c.links.is_empty() && self.prefs.attachment_reminder {
+        // signature, nor a reply's subject as it came, nor the original under it. That original attached is no
+        // file of theirs.
+        if d.attachments.iter().all(|file| self.is_original(c, file)) && c.links.is_empty() && self.prefs.attachment_reminder {
             let (own, subject) = reminder::own_words(c, &self.quote_words);
             if reminder::mentions_attachment(subject, &own) {
                 found.push(SendCheck::MissingAttachment);

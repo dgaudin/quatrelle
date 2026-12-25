@@ -206,19 +206,24 @@ fn the_originals_words_are_never_the_writers() {
     let html = b"From: Ann <ann@x.example>\r\nTo: me@x.example\r\nSubject: The file attached\r\nMessage-ID: <w2@x.example>\r\nDate: Mon, 26 Oct 2026 10:07:00 +0000\r\nContent-Type: text/html\r\n\r\n<p>See <b>attached</b>.</p>\r\n";
     for (raw, form, uid) in [(&raw[..], "text", 9501), (&html[..], "html", 9502)] {
         let key = open_in_inbox(&mut s, raw, uid);
-        for code in ["include", "indent", "prefix", "leave"] {
+        for code in ["include", "indent", "prefix", "leave", "attach"] {
             s.run("options.original", &json!({"reply": code, "sign": "»"})).unwrap();
             s.run("list.open", &json!({"key": key.to_id()})).unwrap();
             s.run("mail.reply", &json!({})).unwrap();
             let checks = |s: &mut Session| {
                 let c = s.compose.clone().unwrap();
-                s.send_checks(&c, &quatrelle_mime::Draft::default())
+                s.send_checks(&c, &quatrelle_mime::Draft { attachments: c.attachments.clone(), ..Default::default() })
             };
             let none = checks(&mut s);
             assert!(!none.contains(&crate::SendCheck::MissingAttachment), "{form}, {code}: {none:?}");
             let c = s.compose.as_mut().unwrap();
             rich::splice(&mut c.body, &mut c.styles, 0..0, "Here is my file attached", &rich::Styles::default());
             assert!(checks(&mut s).contains(&crate::SendCheck::MissingAttachment), "{form}, {code}: the writer's are");
+            // A file of the writer's own: nothing is missing.
+            let file =
+                quatrelle_mime::OutAttachment { name: "quote.pdf".into(), mime: "application/pdf".into(), data: vec![1], ..Default::default() };
+            s.compose.as_mut().unwrap().attachments.push(file);
+            assert!(!checks(&mut s).contains(&crate::SendCheck::MissingAttachment), "{form}, {code}: there is one");
             s.run("compose.discard", &json!({})).unwrap();
         }
     }

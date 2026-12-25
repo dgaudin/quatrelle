@@ -26,6 +26,17 @@ pub(in crate::session::writing) fn attached(subject: &str, raw: Vec<u8>) -> OutA
 }
 
 impl Session {
+    /// Whether `file`, one of the files of the message `c`, is the original of the reply it is, attached because
+    /// replies attach theirs: the writer attached nothing. Known by its `Message-ID`, so in a draft opened again too.
+    pub(in crate::session::writing) fn is_original(&self, c: &Compose, file: &OutAttachment) -> bool {
+        let answered = quatrelle_model::thread::norm_id(&c.in_reply_to);
+        self.prefs.defaults.original(ReplyMode::Reply) == Original::Attach
+            && c.mode != Some(ReplyMode::Forward)
+            && file.mime.eq_ignore_ascii_case("message/rfc822")
+            && !answered.is_empty()
+            && mime::written_message_id(&file.data) == answered
+    }
+
     /// What the answer `a` in `mode` does with its original, as chosen for replies or forwards.
     /// Refused, with nothing opened, when it's to be attached and isn't here whole.
     pub(in crate::session::writing) fn chosen_original(&self, a: &mut Answered, mode: ReplyMode) -> Result<Chosen, CmdError> {
