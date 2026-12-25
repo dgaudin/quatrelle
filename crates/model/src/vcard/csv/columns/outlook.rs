@@ -103,9 +103,13 @@ pub(super) fn postal(name: &str) -> Option<Binding> {
     let places = [("business", WORK), ("work", WORK), ("home", HOME), ("other", OTHER)];
     let (rest, place) = places.iter().find_map(|(word, place)| name.strip_prefix(word).map(|rest| (rest, *place)))?;
     let part = match rest {
-        "street" | "street1" | "address" | "address1" => Part::Street(0),
-        "street2" | "address2" => Part::Street(1),
-        "street3" | "address3" => Part::Street(2),
+        "street" | "street1" => Part::Street(0),
+        "street2" => Part::Street(1),
+        "street3" => Part::Street(2),
+        // Thunderbird's street; Google has the whole address there, beside the street's columns.
+        "address" | "address1" => Part::Address(0),
+        "address2" => Part::Address(1),
+        "address3" => Part::Address(2),
         "addresspobox" | "pobox" => Part::PoBox,
         "city" => Part::City,
         "state" | "region" => Part::Region,
@@ -145,7 +149,8 @@ pub(super) fn french(name: &str) -> Option<Binding> {
     ];
     let (what, place) = places.iter().find_map(|(word, place)| words.strip_suffix(word).map(|what| (what, *place)))?;
     let part = match what {
-        "rue" | "adresse" | "adressepostale" => Part::Street(nth),
+        "rue" => Part::Street(nth),
+        "adresse" | "adressepostale" => Part::Address(nth),
         "telephone" | "tel" | "telecopie" => return number(what == "telecopie", place, nth),
         _ if nth > 0 => return None,
         "bp" | "boitepostale" => Part::PoBox,

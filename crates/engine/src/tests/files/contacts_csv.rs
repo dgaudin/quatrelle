@@ -224,6 +224,46 @@ fn name_only_and_phone_only_cards_use_their_exact_projection() {
     done(s);
 }
 
+/// Google Contacts gives one address book as a `.vcf` and as a CSV: the second adds nobody,
+/// however each writes a name, for someone with a middle name, an address, a number or neither.
+#[test]
+fn googles_two_exports_are_the_same_people() {
+    let mut s = sample_session("csv-google-twice");
+    let scratch = TempFolder::new("csv-google-twice");
+    let people = [
+        ("Jean Pierre Dupont 7a", "Dupont 7a;Jean;Pierre;;", ["Jean", "Pierre", "Dupont 7a", "", ""], "jean7a@example.com", ""),
+        ("Martin 7a\\, Zoé", "Martin 7a;Zoé;;;", ["Zoé", "", "Martin 7a", "", ""], "zoe7a@example.com", ""),
+        ("j.durand7a", ";j.durand7a;;;", ["j.", "", "durand7a", "", ""], "j.durand7a@example.com", ""),
+        ("Dr. Ana Lima 7a Jr.", "Lima 7a;Ana;;Dr.;Jr.", ["Ana", "", "Lima 7a", "Dr.", "Jr."], "ana7a@example.com", ""),
+        ("", ";;;;", ["", "", "", "", ""], "nobody7a@example.com", ""),
+        ("Tom Alan Noir 7a", "Noir 7a;Tom;Alan;;", ["Tom", "Alan", "Noir 7a", "", ""], "", "+33 2 40 00 00 07"),
+        ("Ida May Roux 7a", "Roux 7a;Ida;May;;", ["Ida", "May", "Roux 7a", "", ""], "", ""),
+    ];
+    let mut vcf = String::new();
+    let mut csv = String::from("First Name,Middle Name,Last Name,Title,Suffix,E-mail Address,Mobile Phone,Categories,Job Title\r\n");
+    for (shown, n, [given, middle, family, title, suffix], email, phone) in people {
+        let line = |name: &str, value: &str| if value.is_empty() { String::new() } else { format!("{name}:{value}\r\n") };
+        let (email_line, phone_line) = (line("EMAIL;TYPE=INTERNET", email), line("TEL;TYPE=CELL", phone));
+        vcf.push_str(&format!(
+            "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:{shown}\r\nN:{n}\r\n{email_line}{phone_line}CATEGORIES:myContacts\r\nitem1.X-ABLabel:\r\nEND:VCARD\r\n"
+        ));
+        csv.push_str(&format!("{given},{middle},{family},{title},{suffix},{email},{phone},,\r\n"));
+    }
+    let (vcf, csv) = (scratch.put("contacts.vcf", vcf.as_bytes()), scratch.put("contacts.csv", csv.as_bytes()));
+    assert_eq!(add_path(&mut s, &vcf).unwrap()["added"], 7);
+    assert!(s.people("7a").iter().all(|p| p.card.categories.is_empty() && p.card.note.is_empty()), "Google's own group is no category");
+    let again = add_path(&mut s, &csv).unwrap();
+    assert_eq!((again["added"].as_u64(), again["already"].as_u64()), (Some(0), Some(7)), "{again}");
+
+    // The others of the line stay, here and on the card as it's written again.
+    let one = b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Leo 7b\r\nCATEGORIES:myContacts,Amis,mycontacts too\r\nEND:VCARD\r\n";
+    add_path(&mut s, &scratch.put("one.vcf", one)).unwrap();
+    let leo = s.people("Leo 7b").remove(0).card;
+    assert_eq!(leo.categories, ["Amis", "mycontacts too"]);
+    assert!(!quatrelle_model::vcard::write(&leo).contains("myContacts"));
+    done(s);
+}
+
 /// Which of a date's numbers is the day is said by the whole file, so by each import of a big one
 /// the same, though the line that says it comes in with the second only.
 #[test]

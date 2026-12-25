@@ -122,7 +122,7 @@ impl Field {
 
 fn address_part(address: &super::super::PostalAddress, part: Part) -> &str {
     match part {
-        Part::Street(_) | Part::PoBox | Part::Formatted => &address.street,
+        Part::Street(_) | Part::Address(_) | Part::PoBox | Part::Formatted => &address.street,
         Part::City => &address.city,
         Part::Region => &address.region,
         Part::Postcode => &address.postcode,

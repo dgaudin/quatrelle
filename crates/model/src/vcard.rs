@@ -356,13 +356,16 @@ pub fn base64_encode(data: &[u8]) -> String {
 }
 
 impl Card {
-    /// The name to show: `FN`, else the parts of `N`, else the first address. A card with none of
-    /// these goes by a middle name, a nickname, its company, then a number. Those come after the
+    /// The name to show: `FN`, else the first, middle and family names of `N`, else the first
+    /// address. A card with none of these, nor more of a name than a middle one, goes by that, a
+    /// nickname, its company, then a number. Those come after the
     /// address: the name is written with it in the messages sent to them, and is one the warnings
     /// know them by, which neither a nickname of the user's own nor a company is.
     pub fn display(&self) -> String {
         let [additional, _, _] = self.name_extras();
-        let names = format!("{} {}", self.given.trim(), self.family.trim());
+        let (given, middle, family) = (self.given.trim(), additional.trim(), self.family.trim());
+        let names = if given.is_empty() && family.is_empty() { String::new() } else { [given, middle, family].join(" ") };
+        let names = names.split_whitespace().collect::<Vec<_>>().join(" ");
         let value = |list: &[Typed]| list.iter().map(|x| x.value.trim()).find(|v| !v.is_empty()).unwrap_or_default().to_string();
         [self.name.clone(), names, value(&self.emails), additional, self.nickname.clone(), self.org.clone(), value(&self.phones)]
             .iter()

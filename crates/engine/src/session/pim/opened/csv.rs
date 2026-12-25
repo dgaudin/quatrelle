@@ -66,8 +66,8 @@ fn phone_number(value: &str) -> Option<String> {
 /// Who is there already, as a file without identifiers can tell. Someone is the same person when
 /// an address and a name are both the same, or when one of the two has the address and no name:
 /// a family, or `contact@`, has one address for several people, and losing someone is worse than
-/// having them twice. Without an address, a number and a name must agree; without either, the
-/// whole line. Each is kept as its hash: a long name isn't copied for each address it has.
+/// having them twice. Without an address, a number and a name must agree; without either, a name
+/// and the rest of the line, but for the categories (each program has its own). Each is kept as its hash: a long name isn't copied for each address it has.
 #[derive(Default)]
 struct Known {
     hasher: RandomState,
@@ -79,7 +79,7 @@ struct Known {
     named: HashSet<u64>,
     /// Each number with each name it has.
     numbers: HashSet<u64>,
-    /// The lines of those with neither.
+    /// The lines of those with neither, with each name they have.
     lines: HashSet<u64>,
 }
 
@@ -88,7 +88,7 @@ struct Who {
     /// Each address, and the address with each name.
     addresses: Vec<(u64, Vec<u64>)>,
     numbers: Vec<u64>,
-    line: Option<u64>,
+    lines: Vec<u64>,
 }
 
 impl Known {
@@ -112,8 +112,16 @@ impl Known {
             .filter_map(|phone| phone_number(&phone.value))
             .flat_map(|number| names.iter().map(|name| hash(&number, name)).collect::<Vec<_>>())
             .collect();
-        let line = (addresses.is_empty() && numbers.is_empty()).then(|| hash(&csv::line(card), ""));
-        Who { addresses, numbers, line }
+        let mut lines = Vec::new();
+        if addresses.is_empty() && numbers.is_empty() {
+            let unnamed = Card { name: String::new(), given: String::new(), family: String::new(), name_rest: String::new(), ..card.clone() };
+            let rest = csv::line(&Card { categories: Vec::new(), ..unnamed });
+            if names.is_empty() {
+                names.push(String::new());
+            }
+            lines.extend(names.iter().map(|name| hash(&rest, name)));
+        }
+        Who { addresses, numbers, lines }
     }
 
     fn add(&mut self, who: Who) {
@@ -125,14 +133,14 @@ impl Known {
             self.named.extend(named);
         }
         self.numbers.extend(who.numbers);
-        self.lines.extend(who.line);
+        self.lines.extend(who.lines);
     }
 
     /// Whether `card` is someone there already; if not, they are from now on.
     fn seen(&mut self, card: &Card) -> bool {
         let who = self.who(card);
         let there = if who.addresses.is_empty() {
-            who.numbers.iter().any(|number| self.numbers.contains(number)) || who.line.is_some_and(|line| self.lines.contains(&line))
+            who.numbers.iter().any(|number| self.numbers.contains(number)) || who.lines.iter().any(|line| self.lines.contains(line))
         } else if who.addresses.iter().all(|(_, named)| named.is_empty()) {
             who.addresses.iter().any(|(address, _)| self.addresses.contains(address))
         } else {

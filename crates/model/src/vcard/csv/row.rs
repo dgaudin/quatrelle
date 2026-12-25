@@ -10,12 +10,27 @@ use super::dates::{self, Order};
 use super::{marks, text};
 use crate::addr::is_valid_email;
 
+/// A text's words, folded, each between two spaces: whether one says another is whether it holds
+/// it, whatever the case, the commas and the lines.
+fn in_words(text: &str) -> String {
+    let folded = crate::search::fold_word(text);
+    let mut out = String::from(" ");
+    for word in folded.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty()) {
+        out.push_str(word);
+        out.push(' ');
+    }
+    out
+}
+
 /// A postal address as its columns give it: the street's lines by their number, and the box.
 #[derive(Default)]
 struct Address {
     kind: String,
     /// The whole of it as Google writes it once more, for a file that has no more than that.
     formatted: String,
+    /// The lines of its `Address` columns, and the name of the first.
+    written: BTreeMap<u8, String>,
+    column: String,
     lines: BTreeMap<u8, String>,
     po_box: String,
     city: String,
@@ -26,9 +41,17 @@ struct Address {
 
 impl Address {
     /// The card's: a line for each of the street's that holds something, then the box, said to be
-    /// one when it's a number alone.
-    fn finish(self) -> PostalAddress {
+    /// one when it's a number alone. And what its `Address` says that the street's own columns
+    /// don't: it's supposed to be the whole address once more, as Google seems to write it.
+    fn finish(self) -> (PostalAddress, Option<String>) {
         let mut lines: Vec<String> = self.lines.into_values().collect();
+        let mut written: Vec<String> = self.written.into_values().collect();
+        if lines.is_empty() {
+            lines = std::mem::take(&mut written);
+        }
+        let whole = in_words(&written.join("\n"));
+        let repeated = lines.iter().all(|line| whole.contains(&in_words(line)));
+        let other = (!written.is_empty() && !repeated).then(|| written.join("\n"));
         if !self.po_box.is_empty() {
             let number = !self.po_box.chars().any(char::is_alphabetic);
             lines.push(if number { format!("PO Box {}", self.po_box.trim()) } else { self.po_box });
@@ -36,14 +59,15 @@ impl Address {
         if lines.is_empty() && [&self.city, &self.region, &self.postcode, &self.country].iter().all(|part| part.is_empty()) {
             lines.push(self.formatted);
         }
-        PostalAddress {
+        let address = PostalAddress {
             kind: self.kind,
             street: text::bounded(&lines.join("\n")),
             city: self.city,
             region: self.region,
             postcode: self.postcode,
             country: self.country,
-        }
+        };
+        (address, other)
     }
 }
 
@@ -234,6 +258,12 @@ impl Builder {
             }
             let place = match part {
                 Part::Street(line) => address.lines.entry(line).or_default(),
+                Part::Address(line) => {
+                    if address.column.is_empty() {
+                        address.column.clone_from(&column.name);
+                    }
+                    address.written.entry(line).or_default()
+                }
                 Part::Formatted => &mut address.formatted,
                 Part::PoBox => &mut address.po_box,
                 Part::City => &mut address.city,
@@ -320,22 +350,29 @@ impl Builder {
 
     fn finish(mut self) -> Option<(Card, Record)> {
         self.card.set_name_extras(&self.additional, &self.prefix, &self.suffix);
-        if let Some((at, name)) = self.file_as {
+        if let Some((at, name)) = self.file_as.take() {
             if [&self.card.name, &self.card.given, &self.card.family].iter().all(|x| x.trim().is_empty()) {
                 self.card.name = name;
             } else if name.trim() != self.card.display() {
                 self.read.left.push(at);
             }
         }
+        for mut address in std::mem::take(&mut self.addresses).into_values() {
+            let column = std::mem::take(&mut address.column);
+            let (address, other) = address.finish();
+            self.card.addresses.push(address);
+            if let Some(other) = other {
+                self.note(&column, &other);
+            }
+        }
         if !self.notes.is_empty() {
             let own = std::mem::take(&mut self.card.note);
-            let lines: Vec<String> = Some(own).filter(|note| !note.is_empty()).into_iter().chain(self.notes).collect();
+            let lines: Vec<String> = Some(own).filter(|note| !note.is_empty()).into_iter().chain(std::mem::take(&mut self.notes)).collect();
             self.card.note = text::bounded(&lines.join("\n"));
         }
         self.card.emails = self.emails.into_values().collect();
         self.card.phones = self.phones.into_values().collect();
         self.card.web_pages = self.web.into_values().collect();
-        self.card.addresses = self.addresses.into_values().map(Address::finish).collect();
         // Nobody without a name, an address or a number: a company alone is no contact, and one
         // with an address goes by its own name. (Each has a name to show, or the engine would
         // refuse the card.)

@@ -87,6 +87,19 @@ fn own_event(e: &mut CalEvent) {
     });
 }
 
+/// The group Google Contacts has everyone in, which its `.vcf` gives each as a category (its CSV
+/// says it is Google's own, with a star): it says nothing of the person. Only for a file: on a
+/// card an address book's server has, what isn't shown would be taken off it there. (Nothing else
+/// in such a file says it's Google's: the name alone does.)
+fn without_googles_group(card: &mut Card) {
+    let before = card.categories.len();
+    card.categories.retain(|name| name != "myContacts");
+    if card.categories.len() < before {
+        // The line as it was written still has it.
+        card.as_written.retain(|key, _| !key.starts_with("CATEGORIES"));
+    }
+}
+
 impl Session {
     /// What a calendar file's text would add to the calendar of the account on screen.
     pub(crate) fn file_events(&mut self, text: &str) -> Result<FromFile<CalEvent>, CmdError> {
@@ -153,7 +166,8 @@ impl Session {
         let mut held = FromFile::new(account.clone(), book.id.clone(), book.name.clone());
         let there: HashSet<&str> = p.cards.iter().map(|c| c.card.uid.as_str()).collect();
         let mut seen: HashSet<String> = HashSet::new();
-        for card in quatrelle_model::vcard::parse(text) {
+        for mut card in quatrelle_model::vcard::parse(text) {
+            without_googles_group(&mut card);
             if people::check_card(&card).is_err() {
                 held.unreadable = held.unreadable.saturating_add(1);
                 continue;

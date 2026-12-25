@@ -25,6 +25,8 @@ pub(super) enum Kind {
 pub(super) enum Part {
     /// A line of the street, counted from 0: they follow each other whatever the columns' order.
     Street(u8),
+    /// A line of an `Address` column: the street, unless the street has columns of its own.
+    Address(u8),
     PoBox,
     City,
     Region,

@@ -87,3 +87,127 @@ fn a_label_is_read_for_the_values_kept() {
     let card = first("First Name,Phone 1 - Label,Phone 1 - Value\r\nSam,\"Ca\u{202e}bin\nNotes\",0240000001\r\n");
     assert_eq!(card.note, "CabinNotes: 0240000001");
 }
+
+/// The first line of what Google Contacts exports for Outlook, as it writes it.
+const FOR_OUTLOOK: &str = concat!(
+    "First Name,Middle Name,Last Name,Title,Suffix,Web Page,Birthday,Anniversary,Notes,E-mail Address,",
+    "E-mail 2 Address,E-mail 3 Address,Primary Phone,Home Phone,Home Phone 2,Mobile Phone,Pager,Home Fax,",
+    "Home Address,Home Street,Home Street 2,Home Street 3,Home Address PO Box,Home City,Home State,",
+    "Home Postal Code,Home Country,Spouse,Children,Manager's Name,Assistant's Name,Referred By,Company Main Phone,",
+    "Business Phone,Business Phone 2,Business Fax,Assistant's Phone,Company,Job Title,Department,Business Address,",
+    "Business Street,Business Street 2,Business Street 3,Business Address PO Box,Business City,Business State,",
+    "Business Postal Code,Business Country,Other Phone,Other Fax,Other Address,Other Street,Other Street 2,",
+    "Other Street 3,Other Address PO Box,Other City,Other State,Other Postal Code,Other Country,Callback,Car Phone,",
+    "ISDN,Radio Phone,TTY/TDD Phone,Telex,Categories",
+);
+
+/// And of its own CSV, for an address book of names and addresses: it leaves out the columns
+/// nobody has.
+const ITS_OWN: &str = concat!(
+    "First Name,Middle Name,Last Name,Phonetic First Name,Phonetic Middle Name,Phonetic Last Name,Name Prefix,",
+    "Name Suffix,Nickname,File As,Organization Name,Organization Title,Organization Department,Birthday,Notes,",
+    "Photo,Labels,E-mail 1 - Label,E-mail 1 - Value",
+);
+
+/// A file under Google's own first line: a line for each of `people`, by the columns' names.
+fn exported(columns: &str, people: &[&[(&str, &str)]]) -> String {
+    let line = |values: &[(&str, &str)]| {
+        assert!(values.iter().all(|(name, _)| columns.split(',').any(|column| column == *name)));
+        let cell = |column: &str| values.iter().find(|(name, _)| *name == column).map(|(_, value)| format!("\"{value}\"")).unwrap_or_default();
+        columns.split(',').map(cell).collect::<Vec<_>>().join(",")
+    };
+    let lines: String = people.iter().map(|values| format!("{}\r\n", line(values))).collect();
+    format!("{columns}\r\n{lines}")
+}
+
+/// Its own form as it really is: a label that is a star and a space, for none, beside every
+/// address, and its group of everyone alone among the labels.
+#[test]
+fn a_star_alone_is_no_label() {
+    let text = exported(
+        ITS_OWN,
+        &[
+            &[
+                ("First Name", "Ana"),
+                ("Last Name", "Lima"),
+                ("Labels", "* myContacts"),
+                ("E-mail 1 - Label", "* "),
+                ("E-mail 1 - Value", "ana@example.com"),
+            ],
+            &[("Labels", "* myContacts"), ("E-mail 1 - Label", "* "), ("E-mail 1 - Value", "ben@example.com")],
+            &[("First Name", "Cleo"), ("Labels", "* Other Contacts"), ("E-mail 1 - Label", "* "), ("E-mail 1 - Value", "cleo@example.com")],
+        ],
+    );
+    let read = csv::read(text.as_bytes()).unwrap();
+    assert_eq!((read.cards.len(), read.unread, read.ignored.len()), (3, 0, 0), "{:?}", read.ignored);
+    for card in &read.cards {
+        assert_eq!((card.emails.first().map(|e| e.kind.as_str()), card.note.as_str(), card.categories.len()), (Some(""), "", 0));
+    }
+}
+
+/// Each address has a column for the whole of it beside those of its parts: the street's are the
+/// street, and the other says it again, or goes to the note.
+#[test]
+fn an_address_beside_its_street_says_it_again() {
+    let whole = "3 rue du Four\nBâtiment B\n44000 Nantes\nFrance";
+    let text = exported(
+        FOR_OUTLOOK,
+        &[
+            &[
+                ("First Name", "Ana"),
+                ("Home Address", whole),
+                ("Home Street", "3 rue du Four"),
+                ("Home Street 2", "Bâtiment B"),
+                ("Home City", "Nantes"),
+            ],
+            &[
+                ("First Name", "Ben"),
+                ("Business Address", "3, RUE DU FOUR, 44000 Nantes"),
+                ("Business Street", "3 rue du Four"),
+                ("Business City", "Nantes"),
+            ],
+            &[("First Name", "Cleo"), ("Other Address", "13 rue du Four"), ("Other Street", "3 rue du Four"), ("Other City", "Nantes")],
+            &[("First Name", "Dan"), ("Home Address", "8 quai Vert"), ("Home City", "Rezé"), ("Business Address", "9 rue Haute")],
+        ],
+    );
+    let read = csv::read(text.as_bytes()).unwrap();
+    assert_eq!((read.cards.len(), read.unread, read.ignored.len()), (4, 0, 0));
+    let said: Vec<(Vec<&str>, &str)> =
+        read.cards.iter().map(|c| (c.addresses.iter().map(|a| a.street.as_str()).collect(), c.note.as_str())).collect();
+    assert_eq!(said[0], (vec!["3 rue du Four\nBâtiment B"], ""));
+    assert_eq!(said[1], (vec!["3 rue du Four"], ""), "whatever the case and the commas");
+    assert_eq!(said[2], (vec!["3 rue du Four"], "Other Address: 13 rue du Four"), "another street isn't lost");
+    assert_eq!(said[3], (vec!["9 rue Haute", "8 quai Vert"], ""), "alone, it's the street");
+
+    let french = "Prénom;Adresse (bureau);Rue (bureau);Rue (bureau) 2;Ville (bureau);Adresse (domicile)\r\n\
+Zoé;\"3 rue du Four\nBât. B\n44000 Nantes\";3 rue du Four;Bât. B;Nantes;8 quai Vert\r\n";
+    let card = first(french);
+    let streets = ["work", "home"].map(|kind| address(&card, kind).street.as_str());
+    assert_eq!((streets, card.note.as_str()), (["3 rue du Four\nBât. B", "8 quai Vert"], ""));
+    // Thunderbird's two lines, neither of which is another's repetition.
+    let card = first("First Name,Home Address,Home Address 2,Home City\r\nZoé,3 rue du Four,Bâtiment B,Nantes\r\n");
+    assert_eq!((address(&card, "home").street.as_str(), card.note.as_str()), ("3 rue du Four\nBâtiment B", ""));
+}
+
+/// Neither form has a column for the name as it's shown: it's its parts, the middle one too.
+#[test]
+fn a_middle_name_is_shown() {
+    let text = exported(
+        FOR_OUTLOOK,
+        &[
+            &[("First Name", "Jean"), ("Middle Name", "Pierre"), ("Last Name", "Dupont"), ("Title", "Dr."), ("E-mail Address", "jean@example.com")],
+            &[("First Name", "Jean"), ("Last Name", "Dupont")],
+            &[("Middle Name", "Pierre"), ("Last Name", "Dupont")],
+            &[("Middle Name", "Pierre"), ("E-mail Address", "pierre@example.com")],
+        ],
+    );
+    let read = csv::read(text.as_bytes()).unwrap();
+    assert_eq!(
+        read.cards.iter().map(Card::display).collect::<Vec<_>>(),
+        ["Jean Pierre Dupont", "Jean Dupont", "Pierre Dupont", "pierre@example.com"]
+    );
+    let card = read.cards.first().unwrap();
+    assert_eq!((card.given.as_str(), card.family.as_str(), card.name_extras()), ("Jean", "Dupont", ["Pierre", "Dr.", ""].map(String::from)));
+    let back = parse(&write(card)).remove(0);
+    assert_eq!((back.name.as_str(), back.name_extras()), ("Jean Pierre Dupont", card.name_extras()));
+}

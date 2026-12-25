@@ -139,7 +139,7 @@ fn a_card_goes_by_its_name_then_its_address_then_what_it_has() {
     card.set_name_extras("Marie", "Dr.", "Jr.");
     let steps: [(&str, fn(&mut Card)); 8] = [
         ("Zoe Park", |c| c.name = " ".into()),
-        ("Zoé Parc", |c| (c.given, c.family) = Default::default()),
+        ("Zoé Marie Parc", |c| (c.given, c.family) = Default::default()),
         ("zoe@studio.example", |c| c.emails.clear()),
         ("Marie", |c| c.set_name_extras("", "Dr.", "Jr.")),
         ("Zozo", |c| c.nickname.clear()),
@@ -151,4 +151,23 @@ fn a_card_goes_by_its_name_then_its_address_then_what_it_has() {
         assert_eq!(card.display(), name);
         without(&mut card);
     }
+}
+
+/// A card as Google Contacts writes it: an address whose label is there and says nothing. It
+/// gives no kind and no note, and the line is kept once however often the card is written again.
+/// The group it has everyone in is read as it's written: a server's card isn't changed for it.
+#[test]
+fn an_empty_label_stays_one_line() {
+    let text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ana Lima\r\nN:Lima;Ana;;;\r\nitem1.EMAIL;TYPE=INTERNET:ana@example.com\r\n\
+item1.X-ABLabel:\r\nCATEGORIES:myContacts\r\nEND:VCARD\r\n";
+    let mut card = parse(text).remove(0);
+    assert_eq!(card.categories, ["myContacts"]);
+    let first = write(&card);
+    for _ in 0..3 {
+        assert_eq!((card.emails.len(), card.emails[0].kind.as_str(), card.note.as_str()), (1, "", ""));
+        assert_eq!(card.extra, ["item1.X-ABLabel:"]);
+        assert_eq!(write(&card), first);
+        card = parse(&write(&card)).remove(0);
+    }
+    assert!(first.contains("item1.EMAIL;TYPE=INTERNET:ana@example.com\r\n"), "{first}");
 }

@@ -20,7 +20,10 @@ is added before **Add**. Nobody there already is changed.
 - **Title:** beside a column for the job, `Title` is what comes before the name (`Dr.`); alone, it is
   the job.
 - **Several values in one cell**, as Google writes them (`a@x.example ::: b@x.example`), are as many.
-  Its own groups (`* myContacts`) aren't made categories.
+  Its own groups (`* myContacts`) aren't made categories, nor is `myContacts` from its `.vcf`.
+- **Address beside Street:** Google's export for Outlook has both. The street's columns are the
+  street, and `Address` is taken for the whole address said again (a supposition): it's left out
+  when the street is in it, else it goes to the note. Alone, it is the street.
 - **Dates:** `03/04/1980` is April or March as the computer that wrote it was set. The file says
   which when one of its dates can be read one way only (`25/12/2001`, `12/25/2001`), in any line and
   either column; else Outlook's columns in French mean the day comes first. A file with both orders,
@@ -64,6 +67,7 @@ written as they are.
 
 ## 3. What was tried
 
-Files made after the programs' own columns, and every shape of hostile file we could think of (see
-`fuzz/README.md`, `contacts_csv`). Not tried: files fresh from each program's present version, and
-bringing our files into Outlook, Google Contacts and Thunderbird.
+Google Contacts' two CSV forms, its own and the one for Outlook, from a real address book (names and
+e-mail addresses only). Files made after the other programs' own columns, and every shape of hostile
+file we could think of (see `fuzz/README.md`, `contacts_csv`). Not tried: a file fresh from Outlook or
+Thunderbird, and bringing our files into any of the three.
