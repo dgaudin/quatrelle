@@ -155,6 +155,11 @@ pub fn occurrence_uid(series: &str, day: i64) -> String {
     format!("{base}-done-{y:04}{m:02}{d:02}")
 }
 
+/// Whether a uid is one [`occurrence_uid`] gives: that of a copy left done.
+pub fn is_occurrence_uid(uid: &str) -> bool {
+    uid.rsplit_once("-done-").is_some_and(|(_, day)| day.len() == 8 && day.bytes().all(|b| b.is_ascii_digit()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,6 +211,7 @@ mod tests {
         assert_eq!((left.uid.as_str(), left.reminder), ("s-done-20270322", None));
         assert_eq!(left.uid, t.done_copy(due + 9).uid);
         assert_ne!(left.uid, n.done_copy(due + 9).uid);
+        assert!(super::is_occurrence_uid(&left.uid) && !super::is_occurrence_uid(&t.uid));
     }
 
     #[test]

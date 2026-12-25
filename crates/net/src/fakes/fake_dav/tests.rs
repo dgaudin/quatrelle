@@ -12,7 +12,7 @@ use super::*;
 use crate::dav::{Dav, Kind, sync};
 
 /// A session for the fake server's account, trusting the server.
-fn session(server: &Server, password: &str) -> Dav {
+pub(super) fn session(server: &Server, password: &str) -> Dav {
     let acc = quatrelle_model::AccountConfig { email: USER.into(), ..Default::default() };
     Dav::new(USER, password, quatrelle_model::addr::trust::Trust::of(&acc, &[&server.base]))
 }
@@ -97,6 +97,7 @@ fn finds_reads_writes_and_deletes() {
     let mut settled = pim.clone();
     settled.deleted.clear();
     settled.calendars = third.calendars.clone().unwrap();
+    settled.tasks_read_as = quatrelle_model::pim::tasks::TASKS_READ_AS;
     settled.events.iter_mut().for_each(|e| e.dirty = false);
     settled.cards.clear();
     let fourth = sync(&dav, USER, "imap.example", &settled, 400, Zone::UTC).unwrap();

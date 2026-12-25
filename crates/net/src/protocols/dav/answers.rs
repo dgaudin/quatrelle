@@ -33,6 +33,21 @@ fn local(name: &str) -> String {
     name.rsplit(':').next().unwrap_or("").to_ascii_lowercase()
 }
 
+/// Whether a multistatus came to its end (its last tag closes it): what one cut midway leaves out
+/// isn't gone from the server.
+pub(super) fn whole(xml: &str) -> bool {
+    let named = |rest: &str| rest.split_once('>').is_some_and(|(name, _)| local(name.split_whitespace().next().unwrap_or("")) == "multistatus");
+    match xml.rfind("</") {
+        Some(at) => xml.get(at + 2..).is_some_and(named),
+        // Nothing found, said in one tag.
+        None => xml
+            .trim_end()
+            .strip_suffix("/>")
+            .and_then(|x| x.rsplit_once('<'))
+            .is_some_and(|(_, tag)| local(tag.split_whitespace().next().unwrap_or("")) == "multistatus"),
+    }
+}
+
 /// Read a `207 Multi-Status` body.
 pub fn multistatus(xml: &str) -> Vec<Item> {
     let mut r = Reader::from_str(xml);
@@ -201,6 +216,29 @@ fn end_tag(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_answer_cut_midway_is_told() {
+        for xml in [
+            "<d:multistatus xmlns:d=\"DAV:\"><d:response/></d:multistatus>\n",
+            "<multistatus></multistatus >",
+            "<?xml version=\"1.0\"?><D:multistatus xmlns:D=\"DAV:\"/>",
+        ] {
+            assert!(whole(xml), "{xml}");
+        }
+        for xml in [
+            "",
+            "<",
+            "</",
+            "<d:multistatus>",
+            "<d:multistatus><d:response><d:href>/a</d:href></d:response>",
+            "<d:multistatus/><x>",
+            "<html></html>",
+            "</d:multistatus",
+        ] {
+            assert!(!whole(xml), "{xml}");
+        }
+    }
 
     #[test]
     fn reads_multistatus() {

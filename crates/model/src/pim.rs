@@ -266,6 +266,10 @@ pub struct StoredCard {
     pub dirty: bool,
 }
 
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
 /// Something deleted here that is still to be deleted on the server.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tombstone {
@@ -474,6 +478,10 @@ pub struct Pim {
     pub notes_state: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tasks_state: String,
+    /// What the tasks kept were read as ([`tasks::TASKS_READ_AS`]); behind it (0: an older
+    /// version's), the next sync reads them all again.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub tasks_read_as: u32,
     /// The calendar server sends meeting invitations and answers itself when events are stored
     /// (it says `calendar-auto-schedule`, RFC 6638): Quatrelle tells it to leave them to Quatrelle.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -641,6 +649,11 @@ pub struct DavSync {
     /// meanwhile), by that item: gone here too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub gone_cards: Vec<String>,
+    /// Tasks changed here whose change the server's copy won over (CalDAV: the same field changed
+    /// there too, or the change refused), by uid: the version here set aside as an appointment's
+    /// is, the server's copy in its place.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tasks_set_aside: Vec<String>,
     /// Addresses opened as someone's calendar that are distribution groups' (issue #320), with
     /// their people: their calendars are opened instead.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

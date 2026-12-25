@@ -9,6 +9,7 @@
 //! (`calendar-availability`), as Nextcloud's and Stalwart's do (`fake_dav/availability.rs`).
 
 mod availability;
+mod tasks;
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -18,6 +19,7 @@ use std::sync::{Arc, Mutex};
 
 use super::Stop;
 pub use availability::INBOX;
+pub use tasks::{LIST, Odd, TaskCollection};
 
 pub const USER: &str = "me@studio.example";
 pub const PASSWORD: &str = "pw";
@@ -92,6 +94,12 @@ pub struct Data {
     /// Says who the user is, and where their homes are, whatever the password (a server that
     /// lets anyone look): only the homes ask for the right one.
     pub open_principals: bool,
+    /// Its other collections, by path: lists of tasks, or calendars that take both (`tasks`).
+    pub task_lists: BTreeMap<String, TaskCollection>,
+    /// The kinds of items the first calendar says it takes (none: it doesn't say).
+    pub work_comps: Vec<&'static str>,
+    /// What it answers wrongly about its tasks.
+    pub odd: Odd,
 }
 
 /// What a broken collection doesn't answer ([`Data::broken`]).
@@ -239,6 +247,13 @@ pub fn serve() -> Server {
                 respond(&mut s, &status, &headers, &reply);
                 continue;
             }
+            if let Some((status, headers, reply)) = d.tasks_answer(&method, &path, &body) {
+                // No status: the connection closes, nothing said.
+                if !status.is_empty() {
+                    respond(&mut s, &status, &headers, &reply);
+                }
+                continue;
+            }
             match (method.as_str(), path.as_str()) {
                 ("OPTIONS", _) => match d.options.clone() {
                     Some((status, headers)) => {
@@ -330,6 +345,12 @@ pub fn serve() -> Server {
                         response(&path, "<d:resourcetype><d:collection/></d:resourcetype>"),
                         response(&format!("{}{child}", d.collections_at), &col(&name)),
                     ];
+                    if path == "/dav/cal/" {
+                        if !d.work_comps.is_empty() {
+                            rs[1] = rs[1].replacen("<d:displayname>", &format!("{}<d:displayname>", Data::comps_of(&d.work_comps)), 1);
+                        }
+                        rs.extend(d.listed_tasks());
+                    }
                     if path == "/dav/cal/" && d.home {
                         rs.push(response(&format!("{}{HOME}", d.collections_at), &col("Home")));
                     }

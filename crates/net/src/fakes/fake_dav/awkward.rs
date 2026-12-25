@@ -57,6 +57,7 @@ fn a_calendar_whose_tag_fails_hides_no_other() {
 
     // Synced again: the one with a tag is left alone, and the other's items aren't read again.
     (pim.calendars, pim.events) = (calendars, out.events);
+    pim.tasks_read_as = quatrelle_model::pim::tasks::TASKS_READ_AS;
     let out = sync(&dav, USER, "imap.example", &pim, 200, Zone::UTC).unwrap();
     assert_eq!((out.unchanged_calendars, out.events.len(), out.kept.len()), (vec![format!("{}{CAL}", server.base)], 0, 1));
 

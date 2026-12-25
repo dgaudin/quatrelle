@@ -12,10 +12,11 @@ use quatrelle_model::pim::{
 };
 use quatrelle_model::vcard;
 
+use super::answers::whole;
 use super::discovery::starts;
 use super::scheduling::Me;
-use super::storing;
 use super::{BATCH, CALDAV, CARDDAV, DAV, Dav, Item, Kind, multistatus, path_of, readable, refused_sign_in, xml_escape};
+use super::{storing, tasks};
 use crate::http::{Request, Url};
 use crate::{NetError, Result};
 
@@ -23,21 +24,24 @@ impl Dav {
     /// The collections in a home (calendars that hold events, or address books).
     pub fn collections(&self, kind: Kind, home: &str) -> Result<Vec<Item>> {
         let mut left_out = Vec::new();
-        let found = self.collections_in(kind, home, &mut left_out);
+        let mut found = self.collections_in(kind, home, &mut left_out);
+        if let Ok(found) = &mut found {
+            found.retain(|c| kind == Kind::Contacts || tasks::takes(c, "VEVENT"));
+        }
         for why in left_out {
             log::warn!("calendars and contacts: a collection is left out: {why}");
         }
         found
     }
 
-    /// [`Dav::collections`], one the home names on a neighbour of the account's servers left out
+    /// [`Dav::collections`], and those of tasks, one the home names on a neighbour of the account's servers left out
     /// (nothing sent there), why said in `left_out`: the others sync all the same.
     fn collections_in(&self, kind: Kind, home: &str, left_out: &mut Vec<String>) -> Result<Vec<Item>> {
         let (items, at, tagged) = self.listed(home)?;
         let want = if kind == Kind::Calendars { "calendar" } else { "addressbook" };
         let mut out = Vec::new();
         for mut i in items.into_iter().filter(|i| i.kinds.iter().any(|k| k == want)) {
-            if kind == Kind::Calendars && !i.comps.is_empty() && !i.comps.iter().any(|c| c == "VEVENT") {
+            if kind == Kind::Calendars && !tasks::takes(&i, "VEVENT") && !tasks::takes(&i, "VTODO") {
                 continue;
             }
             i.href = match self.absolute(&at, &i.href) {
@@ -93,7 +97,7 @@ impl Dav {
 
     /// A PROPFIND of `props` ([`Dav::propfind`]): what it found and where, or the HTTP status the
     /// server answered instead (`Err` inside), said in the log with what was asked.
-    fn propfind_or(&self, url: &str, depth: &str, props: &str) -> Result<std::result::Result<(Vec<Item>, String), u16>> {
+    pub(super) fn propfind_or(&self, url: &str, depth: &str, props: &str) -> Result<std::result::Result<(Vec<Item>, String), u16>> {
         let body = format!(
             "<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"{DAV}\" xmlns:c=\"{CALDAV}\" xmlns:card=\"{CARDDAV}\" xmlns:cs=\"http://calendarserver.org/ns/\" xmlns:a=\"http://apple.com/ns/ical/\"><d:prop>{props}</d:prop></d:propfind>"
         );
@@ -102,21 +106,25 @@ impl Dav {
             log::info!("calendars and contacts: PROPFIND {} (Depth: {depth}) answered HTTP {}", path_of(&at), resp.status);
             return Ok(Err(resp.status));
         }
-        Ok(Ok((multistatus(&String::from_utf8_lossy(&resp.body)), at)))
+        Ok(Ok((complete(&resp.body)?, at)))
     }
 
-    /// The items in a collection and their etags.
-    pub fn etags(&self, collection: &str) -> Result<Vec<(String, String)>> {
+    /// The items in a collection and their etags, as the server lists them.
+    pub(super) fn items(&self, collection: &str) -> Result<Listing> {
         let (items, at) = self
             .propfind_or(collection, "1", "<d:getetag/><d:resourcetype/>")?
             .map_err(|status| NetError::No(format!("PROPFIND answered HTTP {status}")))?;
-        let mut out = Vec::new();
+        let mut out = Listing::default();
         for i in items {
             if i.kinds.iter().any(|k| k == "collection") {
+                out.itself = true;
                 continue;
             }
-            let Some(etag) = i.props.get("getetag") else { continue };
-            out.push((self.absolute(&at, &i.href)?, etag.clone()));
+            let href = self.absolute(&at, &i.href)?;
+            match i.props.get("getetag") {
+                Some(etag) => out.tagged.push((href, etag.clone())),
+                None => out.untagged.push(href),
+            }
         }
         Ok(out)
     }
@@ -139,7 +147,7 @@ impl Dav {
                 return Err(NetError::No(format!("REPORT answered HTTP {}", resp.status)));
             }
             let field = if kind == Kind::Calendars { "calendar-data" } else { "address-data" };
-            for i in multistatus(&String::from_utf8_lossy(&resp.body)) {
+            for i in complete(&resp.body)? {
                 if let Some(data) = i.props.get(field) {
                     out.push((self.absolute(&at, &i.href)?, i.props.get("getetag").cloned().unwrap_or_default(), data.clone()));
                 }
@@ -153,19 +161,14 @@ impl Dav {
     /// error (gone, broken, no longer the account's to read), said in `errors` by its name; it's
     /// that collection's alone, and the others are read all the same. A refused sign-in, a site
     /// not trusted or the network failing is the account's.
-    fn changed(
-        &self,
-        kind: Kind,
-        (collection, name): (&str, &str),
-        have: &HashMap<&str, &str>,
-        errors: &mut Vec<String>,
-    ) -> Result<Option<(Vec<String>, Vec<(String, String, String)>)>> {
+    fn changed(&self, kind: Kind, (collection, name): (&str, &str), have: &HashMap<&str, &str>, errors: &mut Vec<String>) -> Result<Option<Changed>> {
         let read = || {
-            let listed = self.etags(collection)?;
-            let (kept, fetch): (Vec<_>, Vec<_>) = listed.into_iter().partition(|(h, t)| have.get(h.as_str()) == Some(&t.as_str()));
+            let listing = self.items(collection)?;
+            let (kept, fetch): (Vec<_>, Vec<_>) = listing.tagged.into_iter().partition(|(h, t)| have.get(h.as_str()) == Some(&t.as_str()));
             let hrefs = |v: Vec<(String, String)>| v.into_iter().map(|(h, _)| h).collect::<Vec<String>>();
-            let read = self.multiget(kind, collection, &hrefs(fetch))?;
-            Ok((hrefs(kept), read))
+            let asked = hrefs(fetch);
+            let read = self.multiget(kind, collection, &asked)?;
+            Ok(Changed { kept: hrefs(kept), read, asked, untagged: listing.untagged, itself: listing.itself })
         };
         match read() {
             Ok(r) => Ok(Some(r)),
@@ -177,6 +180,32 @@ impl Dav {
             Err(e) => Err(e),
         }
     }
+}
+
+/// A collection's items as the server lists them: their addresses and etags, those named without
+/// one, and whether it named the collection itself, as it does (RFC 4918 §9.1): an answer without
+/// it isn't that collection's listing.
+#[derive(Default)]
+pub(super) struct Listing {
+    tagged: Vec<(String, String)>,
+    untagged: Vec<String>,
+    itself: bool,
+}
+
+/// What [`Dav::changed`] found: the items as they're kept here, those asked for and those read,
+/// and the listing's `untagged` and `itself` ([`Listing`]).
+pub(super) struct Changed {
+    pub kept: Vec<String>,
+    pub asked: Vec<String>,
+    pub read: Vec<(String, String, String)>,
+    pub untagged: Vec<String>,
+    pub itself: bool,
+}
+
+/// The answers of a multistatus that came whole: what one cut midway leaves out isn't gone.
+fn complete(body: &[u8]) -> Result<Vec<Item>> {
+    let xml = String::from_utf8_lossy(body);
+    if whole(&xml) { Ok(multistatus(&xml)) } else { Err(NetError::Protocol("the server's answer was cut midway".into())) }
 }
 
 /// What changes when anything in a collection does: CalendarServer's tag, and WebDAV's own.
@@ -273,7 +302,7 @@ impl Dav {
 
     /// A change to a collection (`MKCOL`, `PROPPATCH`, `DELETE`), signed in as every request is:
     /// its status, the password refused (401) an `Auth` error, a refusal (403) the caller's.
-    fn book_request(&self, method: &str, url: &str, body: &str) -> Result<u16> {
+    pub(super) fn book_request(&self, method: &str, url: &str, body: &str) -> Result<u16> {
         let here = Url::parse(url)?;
         self.sendable(&here)?;
         let mut req = Request { method: method.into(), url: url.into(), max: 1 << 20, ..Default::default() };
@@ -404,8 +433,12 @@ pub(super) fn sync_from(
     if let Some(home) = out.carddav_home.clone().filter(|h| !h.is_empty()) {
         book_changes(dav, &home, pim, &mut out)?;
     }
+    if let Some(home) = out.caldav_home.clone().filter(|h| !h.is_empty()) {
+        tasks::list_changes(dav, &home, pim, &mut out)?;
+    }
 
-    // 1. Deletions made here.
+    // 1. Deletions made here. The task lists to read again for one the server kept.
+    let mut kept_there: Vec<String> = Vec::new();
     for t in &pim.deleted {
         // Saved with an address that can't be read safely: it can never be sent, and would
         // stay for good.
@@ -421,6 +454,12 @@ pub(super) fn sync_from(
             Err(NetError::Refused(why)) => {
                 log::warn!("calendars and contacts: a deletion is dropped: {why}");
                 out.deleted.push(t.href.clone());
+            }
+            Err(NetError::No(why)) if tasks::kept_there(dav, t, &why, local)? => {
+                log::info!("tasks: a deletion is given up, the task changed on the server meanwhile: {why}");
+                out.errors.push("a task deleted here was changed on the server meanwhile: it's kept there".into());
+                out.deleted.push(t.href.clone());
+                kept_there.push(t.calendar.clone());
             }
             // The account's own problems, not the item's: kept with the item's errors, they'd
             // come back at each sync (a tombstone would stay for good).
@@ -451,6 +490,8 @@ pub(super) fn sync_from(
     // 2. Changes made here, per item (an event with its changed instances).
     let reread = storing::store_events(dav, me, pim, schedules, now, local, &mut out)?;
     let reread_cards = storing::store_cards(dav, pim, &mut out)?;
+    let mut touched = tasks::store_tasks(dav, pim, now, local, &mut out)?;
+    touched.lists.extend(kept_there);
 
     // 3. What the server has.
     let listed = match out.caldav_home.clone() {
@@ -466,13 +507,16 @@ pub(super) fn sync_from(
     };
     if let Some(listed) = listed {
         let mut calendars = Vec::new();
-        for (n, c) in listed.into_iter().enumerate() {
+        let mut lists = tasks::Lists::new(dav, pim, &touched);
+        for c in listed {
             let ctag = c.props.get("getctag").or_else(|| c.props.get("sync-token")).cloned().unwrap_or_default();
+            // A list of tasks alone, or a calendar.
+            let events_too = tasks::takes(&c, "VEVENT");
             let known = pim.calendars.iter().find(|k| k.id == c.href);
             let info = CalendarInfo {
                 id: c.href.clone(),
-                name: c.props.get("displayname").cloned().unwrap_or_else(|| "Calendar".into()),
-                color: known.map_or(u8::try_from(n % 8).unwrap_or(0), |k| k.color),
+                name: c.props.get("displayname").cloned().unwrap_or_else(|| if events_too { "Calendar" } else { "Tasks" }.into()),
+                color: known.map_or(u8::try_from(calendars.len() % 8).unwrap_or(0), |k| k.color),
                 read_only: c.writable == Some(false),
                 ctag: ctag.clone(),
                 group: String::new(),
@@ -480,43 +524,43 @@ pub(super) fn sync_from(
                 not_own: false,
             };
             let pushed_here = out.pushed_events.iter().any(|e| e.calendar == c.href) || reread.contains(&c.href);
-            if !ctag.is_empty() && known.is_some_and(|k| k.ctag == ctag) && !pushed_here {
-                out.unchanged_calendars.push(c.href.clone());
-            } else {
-                let have: HashMap<&str, &str> =
-                    pim.events.iter().filter(|e| e.calendar == c.href).map(|e| (e.href.as_str(), e.etag.as_str())).collect();
-                let Some((kept, read)) = dav.changed(Kind::Calendars, (&c.href, &info.name), &have, &mut out.errors)? else {
-                    // Its version isn't kept: it's asked again whatever it says next time.
+            let same_events = !events_too || (known.is_some_and(|k| k.ctag == ctag) && !pushed_here);
+            if !ctag.is_empty() && same_events && lists.same(&c, &ctag) {
+                lists.unchanged(&c, &info, &mut out);
+                if events_too {
+                    out.unchanged_calendars.push(c.href.clone());
+                    calendars.push(info);
+                }
+                continue;
+            }
+            let mut have = lists.have(&c.href);
+            if events_too {
+                have.extend(pim.events.iter().filter(|e| e.calendar == c.href).map(|e| (e.href.as_str(), e.etag.as_str())));
+            }
+            let Some(changed) = dav.changed(Kind::Calendars, (&c.href, &info.name), &have, &mut out.errors)? else {
+                // Its version isn't kept: it's asked again whatever it says next time.
+                lists.unread(&c, &info, &mut out);
+                if events_too {
                     out.unchanged_calendars.push(c.href.clone());
                     calendars.push(CalendarInfo { ctag: String::new(), ..info });
-                    continue;
-                };
-                // Unchanged: the engine keeps what it has.
-                out.kept.extend(kept);
-                for (href, etag, data) in read {
-                    for event in ical::parse_in(&data, local).events {
-                        out.events.push(StoredEvent {
-                            calendar: c.href.clone(),
-                            href: href.clone(),
-                            etag: etag.clone(),
-                            event,
-                            dirty: false,
-                            notify: false,
-                            respond: None,
-                            changed_too: false,
-                            teams_meeting_taken_off: false,
-                            talk_link_taken_off: false,
-                            was: None,
-                            guests_wait: Default::default(),
-                            proposed: None,
-                            reply: Default::default(),
-                        });
-                    }
                 }
-                out.synced_calendars.push(c.href.clone());
+                continue;
+            };
+            let whole = lists.read(&c, &info, &changed, local, &mut out);
+            if !events_too {
+                continue;
             }
-            calendars.push(info);
+            // Unchanged: the engine keeps what it has.
+            out.kept.extend(changed.kept);
+            for (href, etag, data) in changed.read {
+                for event in ical::parse_in(&data, local).events {
+                    out.events.push(StoredEvent { calendar: c.href.clone(), href: href.clone(), etag: etag.clone(), event, ..Default::default() });
+                }
+            }
+            out.synced_calendars.push(c.href.clone());
+            calendars.push(CalendarInfo { ctag: if whole { info.ctag } else { String::new() }, ..info });
         }
+        lists.finish(&mut out)?;
         out.calendars = Some(calendars);
     }
     let listed = match out.carddav_home.clone() {
@@ -553,7 +597,7 @@ pub(super) fn sync_from(
                     .filter(|x| x.book == c.href && !reread_cards.iter().any(|(_, at)| *at == x.href))
                     .map(|x| (x.href.as_str(), x.etag.as_str()))
                     .collect();
-                let Some((kept, read)) = dav.changed(Kind::Contacts, (&c.href, &info.name), &have, &mut out.errors)? else {
+                let Some(Changed { kept, read, .. }) = dav.changed(Kind::Contacts, (&c.href, &info.name), &have, &mut out.errors)? else {
                     out.unchanged_books.push(c.href.clone());
                     books.push(BookInfo { ctag: String::new(), ..info });
                     continue;

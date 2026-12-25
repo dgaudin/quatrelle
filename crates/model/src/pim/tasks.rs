@@ -277,6 +277,50 @@ pub fn changed_fields(before: &Task, after: &Task) -> u32 {
     bits
 }
 
+/// Put `from`'s fields named by `bits` (`CH_*`) in `into`; the others stay.
+pub fn take_fields(into: &mut Task, from: &Task, bits: u32) {
+    let on = |bit: u32| bits & bit != 0;
+    if on(CH_SUBJECT) {
+        into.subject.clone_from(&from.subject);
+    }
+    if on(CH_NOTES) {
+        into.notes.clone_from(&from.notes);
+    }
+    if on(CH_START) {
+        into.start = from.start;
+    }
+    if on(CH_DUE) {
+        (into.due, into.due_time) = (from.due, from.due_time);
+    }
+    if on(CH_STATUS) {
+        (into.status, into.percent, into.completed) = (from.status, from.percent, from.completed);
+    }
+    if on(CH_IMPORTANCE) {
+        into.importance = from.importance;
+    }
+    if on(CH_REMINDER) {
+        into.reminder = from.reminder;
+    }
+    if on(CH_CATEGORIES) {
+        into.categories.clone_from(&from.categories);
+    }
+    if on(CH_PRIVATE) {
+        (into.private, into.private_kind) = (from.private, from.private_kind);
+    }
+    if on(CH_REPEAT) {
+        into.rrule.clone_from(&from.rrule);
+        into.after_done = from.after_done;
+    }
+    if on(CH_PARENT) {
+        into.parent.clone_from(&from.parent);
+    }
+}
+
+/// What a read of a server's tasks takes of them ([`super::Pim::tasks_read_as`]): raised when a
+/// new field is read, so tasks kept by an older version, or written again by one, are read whole
+/// once more. 1: the time due, the repeat, the parent.
+pub const TASKS_READ_AS: u32 = 1;
+
 /// A task with where it lives: `href` is its item on the server (Exchange's Tasks folder,
 /// or a Microsoft To Do task), empty for one kept on this computer only.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

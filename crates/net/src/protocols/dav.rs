@@ -31,6 +31,7 @@ mod rooms;
 mod scheduling;
 mod storing;
 mod syncing;
+mod tasks;
 #[cfg(test)]
 mod tests;
 
