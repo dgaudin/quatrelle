@@ -72,6 +72,7 @@ bin = [
     { name = "follow_ups", bench = false, test = false, doc = false, path = "fuzz_targets/writing/follow_ups.rs" }, # the follow-ups of mail sent and of drafts, read back within their caps; the ids a reply names
     { name = "edited_subjects", bench = false, test = false, doc = false, path = "fuzz_targets/organize/edited_subjects.rs" }, # the subjects changed here, read back within their caps, each on one line
     { name = "keymap", bench = false, test = false, doc = false, path = "fuzz_targets/settings/keymap.rs" }, # the user's own keyboard shortcuts, within their caps, nothing asked about first bound
+    { name = "printing", bench = false, test = false, doc = false, path = "fuzz_targets/settings/printing.rs" }, # what CUPS' programs say of the printers, the pages typed, a page setup, and a document of hostile text and pictures laid out
     { name = "text_first", bench = false, test = false, doc = false, path = "fuzz_targets/text_first.rs" }, # Exchange's and Graph's answers, read as a message's text
     { name = "tnef", bench = false, test = false, doc = false, path = "fuzz_targets/tnef.rs" }, # Outlook's winmail.dat and compressed RTF
     { name = "uuencode", bench = false, test = false, doc = false, path = "fuzz_targets/text/uuencode.rs" }, # files written into a message's text with uuencode
@@ -109,6 +110,7 @@ quatrelle-mime.path = "../crates/mime" # MIME, HTML and markup
 quatrelle-model.path = "../crates/model" # iCalendar, vCard, search
 quatrelle-net.path = "../crates/net" # IMAP, WebDAV, .pst
 quatrelle-pgp.path = "../crates/pgp" # OpenPGP
+quatrelle-print.path = "../crates/print" # printers and pages
 quatrelle-shield.path = "../crates/shield" # secrets sealed: the password a registration holds
 quatrelle-smime.path = "../crates/smime" # S/MIME
 quatrelle-sound.path = "../crates/sound" # sounds received
