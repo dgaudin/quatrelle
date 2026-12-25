@@ -9,7 +9,8 @@ use super::{Binding, Kind, Part};
 pub(super) fn simple(name: &str) -> Option<Binding> {
     use Binding::*;
     Some(match name {
-        "name" | "displayname" | "fullname" | "fileas" | "nomcomplet" | "nomaffiche" => DisplayName,
+        "name" | "displayname" | "fullname" | "nomcomplet" | "nomaffiche" => DisplayName,
+        "fileas" => FileAs,
         "firstname" | "givenname" | "prenom" => Given,
         "middlename" | "additionalname" | "secondname" | "deuxiemeprenom" | "autresprenoms" => Additional,
         "lastname" | "familyname" | "surname" | "nom" | "nomdefamille" => Family,
@@ -47,38 +48,31 @@ pub(super) fn typed(name: &str) -> Option<Binding> {
         "email3address" | "adressedemessagerie3" | "adressemessagerie3" => Email(2, Fixed("")),
         "workemail" | "businessemail" | "adressemessagerieprofessionnelle" => Email(3, Fixed("work")),
         "homeemail" | "personalemail" | "adressemessageriepersonnelle" => Email(4, Fixed("home")),
+        // Each column a place of its own, in the order the card has them.
         "homephone" | "homephone1" | "tldomicile" => Phone(0, Fixed("home")),
         "homephone2" | "tldomicile2" => Phone(1, Fixed("home")),
         "businessphone" | "workphone" | "businessphone1" | "tlprofessionnel" => Phone(2, Fixed("work")),
         "businessphone2" | "workphone2" | "tlprofessionnel2" => Phone(3, Fixed("work")),
+        "companymainphone" | "telephonesociete" | "telephonedelasociete" => Phone(4, Fixed("work")),
         "mobilephone" | "mobilenumber" | "cellphone" | "tlmobile" | "telmobile" | "telephonemobile" | "portable" | "telephoneportable" => {
-            Phone(4, Fixed("cell"))
+            Phone(5, Fixed("cell"))
         }
-        "mobilephone2" | "tlmobile2" | "telmobile2" => Phone(5, Fixed("cell")),
-        "homefax" | "faxnumber" | "telecopie" => Phone(6, Fixed("fax")),
-        "businessfax" | "workfax" => Phone(7, Fixed("fax")),
-        "otherfax" => Phone(8, Fixed("fax")),
-        "pager" | "pagernumber" | "teleavertisseur" | "recepteurderadiomessagerie" | "radiomessagerie" => Phone(9, Fixed("pager")),
-        "otherphone" | "othernumber" | "autretelephone" => Phone(10, Fixed("")),
-        "otherphone2" | "othernumber2" => Phone(11, Fixed("")),
-        "assistantphone" | "assistantsphone" | "telephonedelassistante" | "telephonedelassistant" => Phone(12, Fixed("work")),
-        "callback"
-        | "rappel"
-        | "carphone"
-        | "telephonevoiture"
-        | "companymainphone"
-        | "telephonesociete"
-        | "telephonedelasociete"
-        | "primaryphone"
-        | "telephoneprincipal"
-        | "radiophone"
-        | "radiotelephone"
-        | "isdn"
-        | "rnis"
-        | "ttytddphone"
-        | "telephonetddtty"
-        | "telephonettytdd"
-        | "telex" => Phone(13, Fixed("other")),
+        "mobilephone2" | "tlmobile2" | "telmobile2" => Phone(6, Fixed("cell")),
+        "homefax" | "faxnumber" | "telecopie" => Phone(7, Fixed("fax")),
+        "businessfax" | "workfax" => Phone(8, Fixed("fax")),
+        "otherfax" => Phone(9, Fixed("fax")),
+        "pager" | "pagernumber" | "teleavertisseur" | "recepteurderadiomessagerie" | "radiomessagerie" => Phone(10, Fixed("pager")),
+        // Those a card has no kind for are other numbers, as when Exchange gives them.
+        "otherphone" | "othernumber" | "autretelephone" => Phone(11, Fixed("")),
+        "otherphone2" | "othernumber2" => Phone(12, Fixed("")),
+        "primaryphone" | "telephoneprincipal" => Phone(13, Fixed("")),
+        "callback" | "rappel" => Phone(14, Fixed("")),
+        "carphone" | "telephonevoiture" => Phone(15, Fixed("")),
+        "radiophone" | "radiotelephone" => Phone(16, Fixed("")),
+        "ttytddphone" | "telephonetddtty" | "telephonettytdd" => Phone(17, Fixed("")),
+        "telex" => Phone(18, Fixed("")),
+        "isdn" | "rnis" => Phone(19, Fixed("")),
+        "assistantphone" | "assistantsphone" | "telephonedelassistante" | "telephonedelassistant" => Phone(20, Fixed("")),
         "webpage" | "website" | "url" | "pageweb" | "siteweb" | "homepage" | "webpage1" => Web(0, Fixed("")),
         "webpage2" | "website2" | "url2" | "pageweb2" => Web(1, Fixed("")),
         "businesswebpage" | "workwebpage" => Web(2, Fixed("work")),

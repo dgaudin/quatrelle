@@ -12,6 +12,10 @@ fn ascii() -> impl Strategy<Value = String> {
     "[ -~]{0,32}"
 }
 
+fn address_of_someone() -> impl Strategy<Value = String> {
+    "[a-z0-9.+=_-]{1,12}@[a-z0-9]{1,8}\\.example"
+}
+
 fn category() -> impl Strategy<Value = String> {
     "[A-Za-z0-9 ]{0,16}"
 }
@@ -41,7 +45,7 @@ fn cards() -> impl Strategy<Value = Card> {
         (ascii(), ascii(), ascii()),
         (ascii(), ascii(), ascii(), ascii()),
         (ascii(), ascii(), ascii(), ascii(), ascii()),
-        prop::collection::vec(ascii(), 0..3),
+        prop::collection::vec(address_of_someone(), 0..3),
         (
             prop::collection::vec(ascii(), 0..2),
             prop::collection::vec(ascii(), 0..2),

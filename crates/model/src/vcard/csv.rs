@@ -11,6 +11,8 @@ mod writing;
 
 pub use writing::{write, write_bounded};
 
+use std::collections::BTreeSet;
+
 use super::Card;
 
 /// Largest input read, before decoding. The rest is never scanned or allocated.
@@ -25,10 +27,16 @@ pub const MAX_COLUMNS: usize = 256;
 pub const MAX_ROWS: usize = 100_000;
 /// Largest number of cards returned, and written.
 pub const MAX_CARDS: usize = 50_000;
-/// Largest number of unknown column names returned.
+/// Largest number of columns left out returned.
 pub const MAX_IGNORED: usize = 256;
 
-/// What a contacts CSV gave: cards, data rows without one, and columns nobody recognized.
+/// The most bytes of columns' names said again in the cards' notes, in all: a file of short rows
+/// under long names would otherwise grow a hundredfold. The rows past it are counted as unread.
+const MAX_SAID: usize = MAX_INPUT_BYTES;
+
+/// What a contacts CSV gave: cards, data rows without one, and the columns left out of a card
+/// though they hold something (an empty one loses nothing; one without a name is `#` and its
+/// number).
 #[derive(Debug, Default)]
 pub struct Read {
     pub cards: Vec<Card>,
@@ -66,17 +74,10 @@ pub fn read(bytes: &[u8]) -> Option<Read> {
     if columns.iter().all(Option::is_none) {
         return None;
     }
-    let mut ignored = Vec::new();
-    for (name, column) in header.fields.iter().zip(&columns) {
-        if column.is_some() {
-            continue;
-        }
-        let name = text::clean(text::unprotect(name), false);
-        if !name.is_empty() && !ignored.contains(&name) && ignored.len() < MAX_IGNORED {
-            ignored.push(name);
-        }
-    }
-    let mut read = Read { cards: Vec::new(), unread: 0, ignored };
+    let mut read = Read { cards: Vec::new(), unread: 0, ignored: Vec::new() };
+    // The columns, by their place, that hold something no card has.
+    let mut left = BTreeSet::new();
+    let mut said = 0usize;
     let mut number = 0usize;
     let truncated = grid::walk(&text, delimiter, MAX_ROWS.saturating_add(1), |row| {
         let current = number;
@@ -89,13 +90,24 @@ pub fn read(bytes: &[u8]) -> Option<Read> {
             return true;
         }
         match row::card(&row.fields, &columns) {
-            Some(card) => read.cards.push(card),
-            None => read.unread = read.unread.saturating_add(1),
+            Some((card, record)) if said.saturating_add(record.said) <= MAX_SAID => {
+                said = said.saturating_add(record.said);
+                read.cards.push(card);
+                left.extend(record.left);
+            }
+            _ => read.unread = read.unread.saturating_add(1),
         }
         true
     });
     if truncated {
         read.unread = read.unread.saturating_add(1);
+    }
+    for place in left {
+        let name = header.fields.get(place).map(|name| columns::said(name)).unwrap_or_default();
+        let name = if name.is_empty() { format!("#{}", place.saturating_add(1)) } else { name };
+        if !read.ignored.contains(&name) && read.ignored.len() < MAX_IGNORED {
+            read.ignored.push(name);
+        }
     }
     Some(read)
 }

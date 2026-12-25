@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use super::super::{Card, MAX_CARD_ADDRESSES, MAX_CARD_EMAILS, MAX_CARD_LINKS, MAX_CARD_PHONES, PostalAddress, Typed, card_categories};
 use super::columns::{Binding, Column, Kind, Part, Target};
 use super::text;
+use crate::addr::is_valid_email;
 
 /// A postal address as its columns give it: the street's lines by their number, and the box.
 #[derive(Default)]
@@ -40,17 +41,34 @@ impl Address {
     }
 }
 
+/// Values by their column's place, then by their order there: two columns of one place, or
+/// several values in one cell, follow each other.
+type Places = BTreeMap<(usize, usize), Typed>;
+
 #[derive(Default)]
 struct Builder {
     card: Card,
-    emails: BTreeMap<usize, Typed>,
-    phones: BTreeMap<usize, Typed>,
-    web: BTreeMap<usize, Typed>,
+    emails: Places,
+    phones: Places,
+    web: Places,
     addresses: BTreeMap<usize, Address>,
     labels: BTreeMap<(Target, usize), String>,
     additional: String,
     prefix: String,
     suffix: String,
+    file_as: Option<(usize, String)>,
+    /// What the card has no place for, with its column's name: the end of its note.
+    notes: Vec<String>,
+    read: Record,
+}
+
+/// What reading a record gave beside its card.
+#[derive(Default)]
+pub(super) struct Record {
+    /// The columns, by their place, that hold something the card doesn't have.
+    pub(super) left: Vec<usize>,
+    /// The bytes of the columns' names and labels said again in its note.
+    pub(super) said: usize,
 }
 
 /// A word as it's compared: its letters and digits, without case or accents.
@@ -58,78 +76,98 @@ fn fold(word: &str) -> String {
     crate::search::fold_word(word).chars().filter(|c| c.is_alphanumeric()).collect()
 }
 
-fn numbered_kind(label: &str) -> String {
-    match fold(label).as_str() {
-        "" => String::new(),
-        "work" | "business" | "voice" | "professionnel" | "professionnelle" | "travail" => "work".into(),
-        "home" | "personal" | "domicile" | "personnel" | "personnelle" => "home".into(),
-        "cell" | "mobile" | "portable" => "cell".into(),
-        "fax" | "telecopie" => "fax".into(),
-        "pager" | "teleavertisseur" => "pager".into(),
-        _ => "other".into(),
-    }
+/// The kind a label says, `None` when it's a name someone made up.
+fn kind_of(label: &str) -> Option<&'static str> {
+    Some(match fold(label).as_str() {
+        "" => "",
+        "work" | "business" | "voice" | "professionnel" | "professionnelle" | "travail" => "work",
+        "home" | "personal" | "domicile" | "personnel" | "personnelle" => "home",
+        "cell" | "mobile" | "portable" => "cell",
+        "fax" | "telecopie" => "fax",
+        "pager" | "teleavertisseur" => "pager",
+        "other" | "autre" => "other",
+        _ => return None,
+    })
 }
 
 impl Builder {
-    fn kind(&self, rule: Kind) -> String {
+    /// The kind of a value, and the label it has when that says none we know.
+    fn kind(&self, rule: Kind) -> (String, Option<String>) {
         match rule {
-            Kind::Fixed(kind) => kind.to_string(),
-            Kind::Label(target, slot) => self.labels.get(&(target, slot)).map(|label| numbered_kind(label)).unwrap_or_default(),
+            Kind::Fixed(kind) => (kind.to_string(), None),
+            Kind::Label(target, slot) => {
+                let label = self.labels.get(&(target, slot)).map(String::as_str).unwrap_or_default();
+                match kind_of(label) {
+                    Some(kind) => (kind.to_string(), None),
+                    None => ("other".into(), Some(label.trim().to_string())),
+                }
+            }
         }
     }
 
+    /// Keep in the note what has no place of its own, with the name of its column.
     fn note(&mut self, column: &str, value: &str) {
-        if value.is_empty() {
-            return;
+        if !value.trim().is_empty() {
+            self.read.said = self.read.said.saturating_add(column.len());
+            self.notes.push(format!("{column}: {value}"));
         }
-        let mut note = std::mem::take(&mut self.card.note);
-        if !note.is_empty() {
-            note.push('\n');
+    }
+
+    /// A field that holds one value: the first column's to give one, another's goes to the note.
+    fn once(&mut self, column: &Column, value: String, place: impl FnOnce(&mut Self) -> &mut String) {
+        let place = place(self);
+        if place.is_empty() {
+            *place = value;
+        } else if *place != value {
+            self.note(&column.name, &value);
         }
-        note.push_str(column);
-        note.push_str(": ");
-        note.push_str(value);
-        self.card.note = text::bounded(&note);
     }
 
     fn date(&mut self, column: &Column, value: &str, anniversary: bool) {
         if value.trim().is_empty() {
             return;
         }
-        let empty = if anniversary { self.card.anniversary.is_empty() } else { self.card.birthday.is_empty() };
-        if let Some(date) = parse_date(value).filter(|_| empty) {
-            if anniversary {
-                self.card.anniversary = date;
-            } else {
-                self.card.birthday = date;
-            }
-        } else {
-            self.note(&column.name, value);
+        match parse_date(value) {
+            Some(date) => self.once(column, date, |b| if anniversary { &mut b.card.anniversary } else { &mut b.card.birthday }),
+            None => self.note(&column.name, value),
         }
     }
 
-    fn categories(&mut self, value: &str) {
+    /// The card's categories; what it can't hold, too many or too long, goes to the note.
+    fn categories(&mut self, column: &Column, value: &str) {
         let old = std::mem::take(&mut self.card.categories);
-        let added = value.split([',', ';']).flat_map(|part| part.split(":::"));
-        self.card.categories = card_categories(old.iter().map(String::as_str).chain(added));
+        let named = || value.split([',', ';']).flat_map(|part| part.split(":::")).map(str::trim).filter(|name| !name.is_empty());
+        self.card.categories = card_categories(old.iter().map(String::as_str).chain(named()));
+        let kept = &self.card.categories;
+        let over: Vec<&str> = named().filter(|name| !kept.iter().any(|k| k.eq_ignore_ascii_case(name))).collect();
+        self.note(&column.name, &over.join(", "));
     }
 
-    fn typed(&mut self, target: Target, slot: usize, rule: Kind, value: String) {
+    fn typed(&mut self, column: &Column, target: Target, slot: usize, rule: Kind, value: String) {
         if value.trim().is_empty() {
             return;
         }
-        let kind = self.kind(rule);
-        let typed = Typed { value, kind };
-        let (map, max) = match target {
-            Target::Email => (&mut self.emails, MAX_CARD_EMAILS),
-            Target::Phone => (&mut self.phones, MAX_CARD_PHONES),
-            Target::Web => (&mut self.web, MAX_CARD_LINKS),
+        let (kind, label) = self.kind(rule);
+        let (map, max, value) = match target {
+            Target::Email => (&mut self.emails, MAX_CARD_EMAILS, value.trim().to_string()),
+            Target::Phone => (&mut self.phones, MAX_CARD_PHONES, value),
+            Target::Web => (&mut self.web, MAX_CARD_LINKS, value),
             Target::Address => return,
         };
-        if !map.contains_key(&slot) && map.len() >= max {
+        // An address nobody can be written to (Exchange's own, `/o=…/cn=…`) would have the whole
+        // card refused.
+        if map.len() >= max || (target == Target::Email && !is_valid_email(&value)) {
+            self.note(&column.name, &value);
             return;
         }
-        map.entry(slot).or_insert(typed);
+        if map.range((slot, 0)..=(slot, usize::MAX)).any(|(_, t)| t.value == value) {
+            return;
+        }
+        let nth = map.range((slot, 0)..=(slot, usize::MAX)).count();
+        map.insert((slot, nth), Typed { value: value.clone(), kind });
+        if let Some(label) = label {
+            self.note(&label, &value);
+        }
     }
 
     fn address(&mut self, column: &Column, slot: usize, rule: Kind, part: Part, value: String) {
@@ -141,10 +179,11 @@ impl Builder {
             return;
         }
         if !self.addresses.contains_key(&slot) && self.addresses.len() >= MAX_CARD_ADDRESSES {
+            self.note(&column.name, &value);
             return;
         }
         let value = value.replace("\r\n", "\n");
-        let kind = self.kind(rule);
+        let (kind, _) = self.kind(rule);
         let address = self.addresses.entry(slot).or_default();
         if !kind.is_empty() {
             address.kind = kind;
@@ -165,7 +204,7 @@ impl Builder {
         }
     }
 
-    fn value(&mut self, column: &Column, raw: &str) {
+    fn value(&mut self, at: usize, column: &Column, raw: &str) {
         let binding = column.binding;
         if matches!(binding, Binding::Label(_, _)) {
             return;
@@ -173,6 +212,7 @@ impl Builder {
         let is_name = matches!(
             binding,
             Binding::DisplayName
+                | Binding::FileAs
                 | Binding::Given
                 | Binding::Additional
                 | Binding::Family
@@ -185,59 +225,69 @@ impl Builder {
                 | Binding::Spouse
         );
         let value = text::clean(raw, is_name);
+        if value.is_empty() {
+            return;
+        }
         match binding {
-            Binding::DisplayName => self.card.name = value,
-            Binding::Given => self.card.given = value,
-            Binding::Additional => self.additional = value,
-            Binding::Family => self.card.family = value,
-            Binding::Prefix => self.prefix = value,
-            Binding::Suffix => self.suffix = value,
-            Binding::Org => self.card.org = value,
-            Binding::Department => self.card.department = value,
-            Binding::Title | Binding::AnyTitle => self.card.title = value,
-            Binding::Profession => self.card.profession = value,
-            Binding::Office => self.card.office = value,
-            Binding::Manager => self.card.manager = value,
-            Binding::Assistant => self.card.assistant = value,
-            Binding::Nickname => self.card.nickname = value,
-            Binding::Spouse => self.card.spouse = value,
-            Binding::Note => {
-                if self.card.note.is_empty() {
-                    self.card.note = value;
-                } else {
-                    self.note(&column.name, &value);
-                }
-            }
-            Binding::Categories => self.categories(&value),
+            Binding::DisplayName => self.once(column, value, |b| &mut b.card.name),
+            Binding::FileAs => self.file_as = Some((at, value)),
+            Binding::Given => self.once(column, value, |b| &mut b.card.given),
+            Binding::Additional => self.once(column, value, |b| &mut b.additional),
+            Binding::Family => self.once(column, value, |b| &mut b.card.family),
+            Binding::Prefix => self.once(column, value, |b| &mut b.prefix),
+            Binding::Suffix => self.once(column, value, |b| &mut b.suffix),
+            Binding::Org => self.once(column, value, |b| &mut b.card.org),
+            Binding::Department => self.once(column, value, |b| &mut b.card.department),
+            Binding::Title | Binding::AnyTitle => self.once(column, value, |b| &mut b.card.title),
+            Binding::Profession => self.once(column, value, |b| &mut b.card.profession),
+            Binding::Office => self.once(column, value, |b| &mut b.card.office),
+            Binding::Manager => self.once(column, value, |b| &mut b.card.manager),
+            Binding::Assistant => self.once(column, value, |b| &mut b.card.assistant),
+            Binding::Nickname => self.once(column, value, |b| &mut b.card.nickname),
+            Binding::Spouse => self.once(column, value, |b| &mut b.card.spouse),
+            Binding::Note => self.once(column, value, |b| &mut b.card.note),
+            Binding::Categories => self.categories(column, &value),
             Binding::Birthday => self.date(column, &value, false),
             Binding::Anniversary => self.date(column, &value, true),
             Binding::Private => self.card.private |= matches!(fold(&value).as_str(), "true" | "vrai" | "yes" | "oui" | "1"),
             Binding::Sensitivity => self.card.private |= matches!(fold(&value).as_str(), "private" | "prive" | "confidential" | "confidentiel"),
-            Binding::Email(slot, kind) => self.typed(Target::Email, slot, kind, value),
-            Binding::Phone(slot, kind) => self.typed(Target::Phone, slot, kind, value),
-            Binding::Web(slot, kind) => self.typed(Target::Web, slot, kind, value),
+            Binding::Email(slot, kind) => self.typed(column, Target::Email, slot, kind, value),
+            Binding::Phone(slot, kind) => self.typed(column, Target::Phone, slot, kind, value),
+            Binding::Web(slot, kind) => self.typed(column, Target::Web, slot, kind, value),
             Binding::Address(slot, kind, part) => self.address(column, slot, kind, part, value),
             Binding::Label(_, _) => {}
         }
     }
 
-    fn finish(mut self) -> Option<Card> {
+    fn finish(mut self) -> Option<(Card, Record)> {
         self.card.set_name_extras(&self.additional, &self.prefix, &self.suffix);
-        self.card.emails = self.emails.into_values().take(MAX_CARD_EMAILS).collect();
-        self.card.phones = self.phones.into_values().take(MAX_CARD_PHONES).collect();
-        self.card.web_pages = self.web.into_values().take(MAX_CARD_LINKS).collect();
+        if let Some((at, name)) = self.file_as {
+            if [&self.card.name, &self.card.given, &self.card.family].iter().all(|x| x.trim().is_empty()) {
+                self.card.name = name;
+            } else if name.trim() != self.card.display() {
+                self.read.left.push(at);
+            }
+        }
+        if !self.notes.is_empty() {
+            let own = std::mem::take(&mut self.card.note);
+            let lines: Vec<String> = Some(own).filter(|note| !note.is_empty()).into_iter().chain(self.notes).collect();
+            self.card.note = text::bounded(&lines.join("\n"));
+        }
+        self.card.emails = self.emails.into_values().collect();
+        self.card.phones = self.phones.into_values().collect();
+        self.card.web_pages = self.web.into_values().collect();
         self.card.addresses = self.addresses.into_values().map(Address::finish).collect();
         // The engine uses this same display value to accept a card: no CSV-only name form is
         // accepted here only to be rejected as unread when the file is opened.
         if self.card.display().trim().is_empty() {
             return None;
         }
-        Some(self.card)
+        Some((self.card, self.read))
     }
 }
 
-/// Read one record. Label columns are collected first, so they can follow their values.
-pub(super) fn card(fields: &[String], columns: &[Option<Column>]) -> Option<Card> {
+/// Read one record: its card, and what is left out of it. Label columns are collected first, so they can follow their values.
+pub(super) fn card(fields: &[String], columns: &[Option<Column>]) -> Option<(Card, Record)> {
     let mut builder = Builder::default();
     for (value, column) in fields.iter().zip(columns) {
         let Some(column) = column else { continue };
@@ -246,9 +296,12 @@ pub(super) fn card(fields: &[String], columns: &[Option<Column>]) -> Option<Card
             builder.labels.insert((target, slot), label);
         }
     }
-    for (value, column) in fields.iter().zip(columns) {
-        let Some(column) = column else { continue };
-        builder.value(column, text::unprotect(value));
+    for (at, value) in fields.iter().enumerate() {
+        match columns.get(at).and_then(Option::as_ref) {
+            Some(column) => builder.value(at, column, text::unprotect(value)),
+            None if value.trim().is_empty() => {}
+            None => builder.read.left.push(at),
+        }
     }
     builder.finish()
 }

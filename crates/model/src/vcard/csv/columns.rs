@@ -36,6 +36,8 @@ pub(super) enum Part {
 #[derive(Clone, Copy)]
 pub(super) enum Binding {
     DisplayName,
+    /// What a contact is filed under: its name when it has no other.
+    FileAs,
     Given,
     Additional,
     Family,
@@ -65,7 +67,16 @@ pub(super) enum Binding {
     Address(usize, Kind, Part),
 }
 
+/// The longest column name kept, in characters: it's said again in each card's note.
+const MAX_COLUMN_NAME: usize = 100;
+
+/// A column's name as it's said, in a note or among those left out.
+pub(super) fn said(name: &str) -> String {
+    text::clean(text::unprotect(name), true).trim().chars().take(MAX_COLUMN_NAME).collect()
+}
+
 pub(super) struct Column {
+    /// Its name as [`said`].
     pub(super) name: String,
     pub(super) binding: Binding,
 }
@@ -108,7 +119,7 @@ pub(super) fn columns(header: &[String]) -> Vec<Option<Column>> {
                 }
                 other => other,
             };
-            Some(Column { name: text::clean(text::unprotect(name), false), binding })
+            Some(Column { name: said(name), binding })
         })
         .collect()
 }

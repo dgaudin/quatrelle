@@ -44,7 +44,7 @@ fn a_french_export_has_its_addresses_and_numbers() {
     assert_eq!(card.addresses.len(), 2, "{:?}", card.addresses);
     assert_eq!(address(&card, "work").one_line(), "3 rue du Four, Bâtiment B, 2e étage, 44000 Nantes, Loire-Atlantique, France");
     assert_eq!(address(&card, "home").one_line(), "8 quai Vert, 44400 Rezé, France");
-    assert_eq!(numbers(&card, "work"), ["02 40 00 00 02", "02 40 00 00 03"]);
+    assert_eq!(numbers(&card, "work"), ["02 40 00 00 02", "02 40 00 00 03", "02 40 00 00 04"], "the company's own after theirs");
     assert_eq!(numbers(&card, "home"), ["02 40 00 00 05"]);
     assert_eq!(numbers(&card, "cell"), ["06 00 00 00 06"]);
     assert_eq!(numbers(&card, "fax"), ["02 40 00 00 01"]);
@@ -52,6 +52,8 @@ fn a_french_export_has_its_addresses_and_numbers() {
     assert_eq!(card.emails.iter().map(|e| e.value.as_str()).collect::<Vec<_>>(), ["zoe@studio.example", "z@maison.example"]);
     assert_eq!((card.birthday.as_str(), card.anniversary.as_str()), ("1980-04-03", "2001-07-14"));
     assert_eq!((card.office.as_str(), card.spouse.as_str(), card.assistant.as_str(), card.manager.as_str()), ("B12", "Sam", "Ana", "Jun"));
+    let ignored = csv::read(FRENCH.as_bytes()).unwrap().ignored;
+    assert_eq!(ignored, ["Type de messagerie", "Nom complet de l'adresse de messagerie", "Initiales"]);
     assert_eq!((card.note.as_str(), card.categories.join(",")), ("Note", "Amis".into()));
 }
 
