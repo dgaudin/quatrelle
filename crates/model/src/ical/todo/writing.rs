@@ -300,7 +300,7 @@ fn patched(data: &str, t: &Task, changed: u32, now: i64, local: Option<Zone>) ->
     new.extend(field_lines(t, changed, now, zones.local));
     // The days taken out up to the one it's now on are behind it: left, the day chosen would be passed over as it's
     // read again.
-    if let Some(first) = t.first_day().filter(|_| moved) {
+    if let Some(first) = t.first_day().filter(|_| changed & (CH_START | CH_DUE) != 0) {
         for i in own.iter().copied() {
             let Some(l) = line(i).filter(|l| l.name == "EXDATE") else { continue };
             let after = |v: &&str| {

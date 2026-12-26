@@ -371,6 +371,13 @@ BEGIN:VTODO\nUID:s\nSUMMARY:Bins\nDTSTART;VALUE=DATE:20261221\nDUE;VALUE=DATE:20
         let again = read_task(&out, paris()).unwrap().task;
         assert_eq!((again.due, again.rrule.as_deref()), (Some(back), Some("FREQ=WEEKLY;COUNT=4")), "{out}");
         assert!(out.matches("EXDATE").count() == 1 && out.contains("EXDATE;VALUE=DATE:20270118\r\n"), "{out}");
+        // One without an end as well, whose rule says no number to go by.
+        let endless = data.replace(";COUNT=6", "");
+        let mut t = read_task(&endless, paris()).unwrap().task;
+        assert_eq!(t.due, Some(back + 7));
+        t.due = Some(back);
+        let out = patch_task(&endless, &t, crate::pim::tasks::CH_DUE, 0, paris()).unwrap();
+        assert_eq!(read_task(&out, paris()).unwrap().task.due, Some(back), "{out}");
     }
 
     /// The day its rule names is the user's, not the one it's in UTC.
