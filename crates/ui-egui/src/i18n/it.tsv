@@ -4887,7 +4887,7 @@ key	Right	Destra
 	none of its columns is a contact's, or it is too big to be read	nessuna delle colonne riguarda i contatti, oppure il file è troppo grande per essere letto
 	Import contacts	Importa contatti
 	Export contacts (.vcf)	Esporta contatti (.vcf)
-	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	Importa contatti da Outlook, Google Contacts o Thunderbird (CSV), oppure schede contatto (.vcf). Quelli mostrati in Persone si esportano in CSV per gli stessi programmi, o in un unico file .vcf che conserva tutto.
+	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Yours go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	Importa contatti da Outlook, Google Contacts o Thunderbird (CSV), oppure schede contatto (.vcf). I tuoi si esportano in CSV per gli stessi programmi, o in un unico file .vcf che conserva tutto.
 	Contacts (.csv, .vcf)	Contatti (.csv, .vcf)
 	This file is too big to import	Questo file è troppo grande per essere importato
 	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Export contacts (.vcf)” makes a file that keeps everything.	Contatti con più di quanto un file CSV possa contenere (un’immagine, un sesto indirizzo e-mail…): {n}. “Esporta contatti (.vcf)” crea un file che conserva tutto.
@@ -4895,3 +4895,9 @@ key	Right	Destra
 	Contact groups left out, with a member who has no address or can't be read here: {n}.	Gruppi di contatti esclusi perché un membro non ha un indirizzo o non può essere letto qui: {n}.
 	Pictures left out, too big to be kept on this computer: {n}.	Immagini escluse perché troppo grandi per essere conservate su questo computer: {n}.
 	these contacts make a .vcf file of more than 256 MB: choose an address book, or search for some	questi contatti formano un file .vcf di oltre 256 MB: scegli una rubrica o cercane alcuni
+	Contacts to export: {n}.	Contatti da esportare: {n}.
+	Contacts written to {file}: {n}.	Contatti scritti in {file}: {n}.
+	Only those the search “{query}” finds.	Solo quelli trovati dalla ricerca «{query}».
+	Only those of the address book {book}.	Solo quelli della rubrica {book}.
+	Pictures the server didn't give, though asked more than once: {n}.	Immagini che il server non ha fornito, anche se richieste più volte: {n}.
+	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	Immagini escluse, più di quante se ne possano conservare insieme: {n}. Per averle, esporta una rubrica alla volta o cerca alcuni contatti.

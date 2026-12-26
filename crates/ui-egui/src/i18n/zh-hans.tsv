@@ -4896,7 +4896,7 @@ key	Right	向右键
 	none of its columns is a contact's, or it is too big to be read	其中没有任何联系人列，或文件太大而无法读取
 	Import contacts	导入联系人
 	Export contacts (.vcf)	导出联系人（.vcf）
-	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	从 Outlook、Google Contacts 或 Thunderbird 导入联系人（CSV），或导入联系人名片（.vcf）。所显示的联系人可导出为供这些程序使用的 CSV，或导出为保留全部内容的单个 .vcf 文件。
+	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Yours go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	从 Outlook、Google Contacts 或 Thunderbird 导入联系人（CSV），或导入联系人名片（.vcf）。您的联系人可导出为供这些程序使用的 CSV，或导出为保留全部内容的单个 .vcf 文件。
 	Contacts (.csv, .vcf)	联系人（.csv、.vcf）
 	This file is too big to import	此文件太大，无法导入
 	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Export contacts (.vcf)” makes a file that keeps everything.	含有 CSV 文件无法容纳的内容（照片、第六个电子邮件地址等）的联系人：{n}。“导出联系人（.vcf）”生成的文件会保留全部内容。
@@ -4904,3 +4904,9 @@ key	Right	向右键
 	Contact groups left out, with a member who has no address or can't be read here: {n}.	因成员没有地址或无法在此读取而略过的联系人组：{n}。
 	Pictures left out, too big to be kept on this computer: {n}.	因太大而无法保存在此计算机上而略过的照片：{n}。
 	these contacts make a .vcf file of more than 256 MB: choose an address book, or search for some	这些联系人生成的 .vcf 文件超过 256 MB：请选择一个通讯簿，或搜索其中一部分
+	Contacts to export: {n}.	要导出的联系人：{n}。
+	Contacts written to {file}: {n}.	已写入 {file} 的联系人：{n}。
+	Only those the search “{query}” finds.	仅限搜索“{query}”找到的联系人。
+	Only those of the address book {book}.	仅限通讯簿 {book} 中的联系人。
+	Pictures the server didn't give, though asked more than once: {n}.	多次请求后服务器仍未提供的照片：{n}。
+	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	因超出一次可保留的数量而略过的照片：{n}。要包含它们，请一次导出一个通讯簿，或搜索其中一部分联系人。

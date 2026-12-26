@@ -11,6 +11,7 @@ use crate::session::pim::{FromFile, MAX_CONTACTS_FILE};
 use super::*;
 
 mod contacts;
+mod picked;
 
 /// Largest message file read (`.eml`).
 const MAX_MESSAGE: u64 = 64 << 20;
@@ -27,12 +28,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"url": "mailto:…" (RFC 6068: to, cc, bcc, subject and body; nothing is attached)}"#),
         CommandSpec::new("file.open", "Open a mail file", "Another app › Open with Quatrelle", open_mail_file)
-            .params(r#"{"path": string (.eml and .msg show the message; .ics, .vcf and .csv answer what the file holds, and add nothing), or "name": string with "data": [byte] (contacts picked in a browser, .csv or .vcf)}"#)
+            .params(r#"{"path": string (.eml and .msg show the message; .ics, .vcf and .csv answer what the file holds, and add nothing)}"#)
             .asks(),
         CommandSpec::new("file.add", "Add a calendar or contacts file", "Another app › Open with Quatrelle (once agreed to)", add_pim_file)
-            .params(
-                r#"{"path": string (.ics adds its events, .vcf and .csv its people; nobody is invited, nothing is replaced), or "name": string with "data": [byte] (contacts picked in a browser, .csv or .vcf)}"#,
-            )
+            .params(r#"{"path": string (.ics adds its events, .vcf and .csv its people; nobody is invited, nothing is replaced)}"#)
             .asks(),
         CommandSpec::new("file.addToFolder", "Add message files to a folder", "Folder pane (files dropped on a folder)", add_to_folder)
             .params(r#"{"paths": [string] (.eml and Outlook .msg files), "folder"?: string (the folder open), "account"?: string}"#)
@@ -225,28 +224,6 @@ fn named(v: &Value) -> Result<(&str, String), CmdError> {
     Ok((path, path.rsplit(['/', '\\']).next().unwrap_or(path).to_string()))
 }
 
-/// Contacts picked in a browser, whose bytes come with the command instead of a native path.
-struct Picked {
-    name: String,
-    bytes: Vec<u8>,
-}
-
-fn picked(v: &Value) -> Result<Option<Picked>, CmdError> {
-    let Some(data) = v.get("data") else { return Ok(None) };
-    if v.get("path").is_some() {
-        return Err(CmdError::Params("give either `path` or `name` and `data`, not both".into()));
-    }
-    if !data.is_array() {
-        return Err(CmdError::Params("`data` must be a list of bytes".into()));
-    }
-    let name = p::req_str(v, "name")?.trim();
-    if name.is_empty() {
-        return Err(CmdError::Params("`name` is required with `data`".into()));
-    }
-    let bytes = p::bytes(v, "data", MAX_PIM as usize)?.ok_or_else(|| CmdError::Params("`data` must be a list of bytes".into()))?;
-    Ok(Some(Picked { name: name.to_string(), bytes }))
-}
-
 /// The first few titles of what a file would add, each cut short: enough to tell what it is.
 fn titles<'a>(all: impl Iterator<Item = &'a str>) -> Vec<String> {
     all.take(5).map(|t| t.trim().chars().take(80).collect()).collect()
@@ -261,11 +238,17 @@ fn held<T>(kind: &str, name: &str, path: &str, held: &FromFile<T>, titles: Vec<S
     })
 }
 
+/// The names of the first people a file would add. They're a stranger's, in the question that asks
+/// to add them: on one line, none turned around.
+fn names(cards: &[quatrelle_model::vcard::Card]) -> Vec<String> {
+    let names: Vec<String> = cards.iter().take(5).map(|card| quatrelle_model::pim::plain_name(&card.display())).collect();
+    titles(names.iter().map(String::as_str))
+}
+
 /// What a contacts CSV holds, from its original bytes.
 fn open_csv(s: &mut Session, name: &str, path: &str, bytes: &[u8]) -> CmdResult {
     let cards = s.file_csv(bytes)?;
-    let names: Vec<String> = cards.items.iter().map(quatrelle_model::vcard::Card::display).collect();
-    let titles = titles(names.iter().map(String::as_str));
+    let titles = names(&cards.items);
     Ok(held("contacts", name, path, &cards, titles, s))
 }
 
@@ -279,9 +262,7 @@ fn card_file(head: Vec<u8>, rest: impl std::io::Read) -> impl std::io::BufRead {
 /// What a file of contact cards holds.
 fn open_cards(s: &mut Session, name: &str, path: &str, file: &mut impl std::io::BufRead) -> CmdResult {
     let cards = s.file_cards(file)?;
-    // A stranger's names, in the question that asks to add them: on one line, none turned around.
-    let names: Vec<String> = cards.items.iter().take(5).map(|card| quatrelle_model::pim::plain_name(&card.display())).collect();
-    let titles = titles(names.iter().map(String::as_str));
+    let titles = names(&cards.items);
     Ok(held(Kind::Contacts.label(), name, path, &cards, titles, s))
 }
 
@@ -308,13 +289,6 @@ fn add_csv(s: &mut Session, name: &str, bytes: &[u8]) -> CmdResult {
 /// go, and `file.add` adds it once the user has said so.
 fn open_mail_file(s: &mut Session, v: &Value) -> CmdResult {
     use std::io::Read;
-    if let Some(picked) = picked(v)? {
-        return match Kind::of(&picked.name, &picked.bytes) {
-            Kind::ContactsCsv => open_csv(s, &picked.name, "", &picked.bytes),
-            Kind::Contacts => open_cards(s, &picked.name, "", &mut picked.bytes.as_slice()),
-            _ => Err(CmdError::Params(format!("{} is not a contacts file", picked.name))),
-        };
-    }
     let (path, name) = named(v)?;
     // Opened once: its first bytes say what it is, and the rest is read up to that kind's cap.
     let size = plain_file_size(path)?;
@@ -352,13 +326,6 @@ fn open_mail_file(s: &mut Session, v: &Value) -> CmdResult {
 /// `file.open` said the file holds, read again. Nobody is invited and nothing there is replaced.
 fn add_pim_file(s: &mut Session, v: &Value) -> CmdResult {
     use std::io::Read;
-    if let Some(picked) = picked(v)? {
-        return match Kind::of(&picked.name, &picked.bytes) {
-            Kind::ContactsCsv => add_csv(s, &picked.name, &picked.bytes),
-            Kind::Contacts => add_cards(s, &picked.name, &mut picked.bytes.as_slice()),
-            _ => Err(CmdError::Params(format!("{} is not a contacts file", picked.name))),
-        };
-    }
     let (path, name) = named(v)?;
     let size = plain_file_size(path)?;
     let mut file = open_file(path)?;

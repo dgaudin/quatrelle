@@ -201,6 +201,12 @@ impl Session {
         n
     }
 
+    /// How many contacts, contact groups among them, an export of `query` and of one address book
+    /// would have (`None`: there's no such book).
+    pub fn contacts_to_export(&self, query: &str, account: Option<&str>, book: Option<&str>) -> Option<usize> {
+        self.shown_people(query, account, book).ok().map(|people| people.len())
+    }
+
     /// The people the address books show for `query`, by name, optionally those of exactly one
     /// account and book, as they are there: an address book with its pictures isn't copied to be
     /// written to a file.

@@ -108,7 +108,7 @@ fn a_big_card_file_goes_on_where_it_stopped() {
     let file = |uid: bool| {
         let line = |n: usize| if uid { format!("UID:big-{n}\r\n") } else { String::new() };
         // (One in ten has nothing but a name.)
-        let email = |n: usize| if n % 10 == 0 { String::new() } else { format!("EMAIL:big{n}@example.com\r\n") };
+        let email = |n: usize| if n.is_multiple_of(10) { String::new() } else { format!("EMAIL:big{n}@example.com\r\n") };
         (0..people).map(|n| format!("BEGIN:VCARD\r\nVERSION:3.0\r\n{}FN:Big {n}\r\n{}END:VCARD\r\n", line(n), email(n))).collect::<String>()
     };
     for (what, uid, renamed) in [("their own", true, false), ("none", false, false), ("the server's", true, true)] {
@@ -267,6 +267,103 @@ fn what_the_server_still_has_is_asked_for_and_said() {
     assert_eq!(s.contacts_csv("", None, None).unwrap().incomplete, 1);
 }
 
+/// Contacts on Exchange whose pictures fail for good: said as missing the second time, not as still
+/// to come, and asked for after everyone else; one whose item has no version is asked for again.
+#[test]
+fn a_picture_that_never_comes_is_said_to_be_missing() {
+    let (mut s, id) = exchange("vcf-never");
+    let people = 620;
+    s.pim_mut(&id).cards = (0..people)
+        .map(|n| StoredCard {
+            book: "ews:contacts".into(),
+            href: format!("contact:P{n:03}"),
+            // (As a server that gives none.)
+            etag: String::new(),
+            card: someone(&format!("P{n:03}"), &format!("Person {n:03}"), ""),
+            dirty: false,
+        })
+        .collect();
+    let scratch = TempFolder::new("vcf-never");
+    let path = scratch.0.join("contacts.vcf");
+    let said = |s: &mut Session| {
+        let said = export(s, &path, json!({}));
+        ["coming", "picturesNotGiven"].map(|k| said[k].as_u64().unwrap())
+    };
+    // Those asked for by an export: each answered that the connection failed.
+    let fail = |s: &mut Session| {
+        let asked: Vec<String> =
+            s.take_jobs().into_iter().filter_map(|j| if let Job::FetchPhoto { contact: Some(id), .. } = j { Some(id) } else { None }).collect();
+        for id in &asked {
+            s.apply(Event::Photo {
+                email: String::new(),
+                contact: Some(id.clone()),
+                media: String::new(),
+                data: Vec::new(),
+                error: Some("the connection was lost".into()),
+            });
+        }
+        s.take_jobs();
+        asked
+    };
+    assert_eq!(said(&mut s), [people, 0]);
+    let first = fail(&mut s);
+    assert_eq!((first.len(), first.first().map(String::as_str)), (500, Some("P000")));
+    assert_eq!(said(&mut s), [people, 0], "asked for once is no failure for good");
+    let second = fail(&mut s);
+    assert_eq!((second.len(), second.first().map(String::as_str)), (500, Some("P500")), "those never asked for come first");
+    assert_eq!(said(&mut s), [240, 380]);
+    fail(&mut s);
+    said(&mut s);
+    fail(&mut s);
+    assert_eq!(said(&mut s), [0, people], "and none is still to come for ever");
+    // Asked for all the same: what comes at last is in the file.
+    let asked = s.take_jobs();
+    assert!(asked.iter().any(|j| matches!(j, Job::FetchPhoto { contact: Some(_), .. })), "{}", asked.len());
+}
+
+/// More pictures than are kept at once: those let go are said to be so, and asked for only by an
+/// export they fit in.
+#[test]
+fn pictures_past_what_is_kept_are_said_and_a_search_has_them() {
+    let (mut s, id) = exchange("vcf-past");
+    let people = 110;
+    let p = s.pim_mut(&id);
+    p.cards = (0..people)
+        .map(|n| StoredCard {
+            book: "ews:contacts".into(),
+            href: format!("contact:P{n:03}"),
+            etag: "k1".into(),
+            card: someone(&format!("P{n:03}"), &format!("Person {n:03}"), ""),
+            dirty: false,
+        })
+        .collect();
+    let scratch = TempFolder::new("vcf-past");
+    let path = scratch.0.join("contacts.vcf");
+    let said = |s: &mut Session, query: &str| {
+        let said = export(s, &path, json!({"query": query}));
+        ["coming", "picturesPastHeld", "contacts"].map(|k| said[k].as_u64().unwrap())
+    };
+    let answer = |s: &mut Session| {
+        let mut n = 0;
+        for j in s.take_jobs() {
+            if let Job::FetchPhoto { contact: Some(id), .. } = j {
+                let photo = Photo { media: "image/png".into(), base64: "AAAA".repeat(170_000) };
+                s.photo_came("", Some(&id), Some(photo), None);
+                n += 1;
+            }
+        }
+        n
+    };
+    assert_eq!(said(&mut s, ""), [110, 0, 110]);
+    assert_eq!(answer(&mut s), 110);
+    // As big as one can be, 64 MB kept: the first twelve went.
+    assert_eq!((said(&mut s, ""), answer(&mut s)), ([0, 12, 110], 0), "not asked for in turn, for ever");
+    assert_eq!((said(&mut s, "Person 01"), answer(&mut s)), ([2, 0, 10], 2));
+    assert_eq!((said(&mut s, "Person 01"), answer(&mut s)), ([0, 0, 10], 0), "those it had didn't go for them");
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(quatrelle_model::vcard::parse(&text).iter().filter(|c| c.photo.is_some()).count(), 10);
+}
+
 /// What the servers answer for someone without a picture is still what the network layer says.
 #[test]
 fn no_picture_is_told_from_an_error() {
@@ -342,11 +439,11 @@ fn a_strangers_cards_are_read_one_by_one() {
     let (mut s, id) = plain("vcf-hostile");
     let text = "\u{feff}BEGIN:VCARD\r\nUID:a\r\nFN:Ana\\nLima\u{202e}\r\nEMAIL:not an address\r\nEMAIL:ana@example.com\r\nNOTE:hi\r\nEND:VCARD\r\n\
 BEGIN:VCARD\r\nUID:n\r\nTITLE:Nobody\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:Cut\r\nBEGIN:VCARD\r\nUID:b\r\nFN:Ben\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:Half";
-    let params = json!({"name": "p.vcf", "data": text.as_bytes()});
-    let held = s.run("file.open", &params).unwrap();
+    let (name, bytes) = ("p.vcf", text.as_bytes());
+    let held = s.open_picked(name, bytes).unwrap();
     assert_eq!((held["count"].as_u64(), held["unreadable"].as_u64(), held["kind"].as_str()), (Some(2), Some(3), Some("contacts")), "{held}");
     assert_eq!(held["titles"], json!(["Ana Lima", "Ben"]));
-    assert_eq!(s.run("file.add", &params).unwrap()["added"], 2, "as picked in a browser");
+    assert_eq!(s.add_picked(name, bytes).unwrap()["added"], 2, "as picked in a browser");
     let ana = &s.pim[&id].cards.iter().find(|c| c.card.uid == "a").unwrap().card;
     assert_eq!((ana.emails.len(), ana.note.as_str()), (1, "hi\nEMAIL: not an address"));
     let photo = Photo { media: "image/png".into(), base64: "AAAA".repeat(170_000) };
@@ -369,23 +466,23 @@ fn outlooks_two_exports_are_one_person() {
     let (mut s, id) = plain("vcf-outlook");
     let csv = "\u{feff}\"Prénom\",\"Nom\",\"Adresse de courrier\",\"Type de courrier\",\"Nom complet de l'adresse de courrier\",\"Anniversaire\",\"Notes\",\"Sexe\"\r\n\
 \"Zoé\",\"Martin 8c\",\"zoe8c@studio.example\",\"SMTP\",\"Zoé Martin 8c (zoe8c@studio.example)\",\"3/4/80\",\"Une note\n\n\"\r\n\r\n";
-    let params = json!({"name": "contacts.CSV", "data": csv.as_bytes()});
-    let held = s.run("file.open", &params).unwrap();
+    let (name, bytes) = ("contacts.CSV", csv.as_bytes());
+    let held = s.open_picked(name, bytes).unwrap();
     assert_eq!(
         (held["count"].as_u64(), held["unreadable"].as_u64(), held["ignored"].as_array().map(Vec::len)),
         (Some(1), Some(0), Some(0)),
         "{held}"
     );
-    s.run("file.add", &params).unwrap();
+    s.add_picked(name, bytes).unwrap();
     let zoe = &s.people("Martin 8c")[0].card;
     assert_eq!((zoe.emails[0].value.as_str(), zoe.birthday.as_str(), zoe.note.as_str()), ("zoe8c@studio.example", "1980-04-03", "Une note"));
 
     let card = "BEGIN:VCARD\r\nVERSION:2.1\r\nN;LANGUAGE=fr;CHARSET=utf-8:Martin 8c;Zoé\r\nFN;CHARSET=utf-8:Zoé Martin 8c\r\nADR;WORK;PREF:;;1 rue du Four;Nantes;;44000;France\r\n\
 LABEL;WORK;PREF;ENCODING=QUOTED-PRINTABLE:1 rue du Four=0D=0A=\r\n44000 Nantes=0D=0A=\r\nFrance\r\nEMAIL;PREF;INTERNET:zoe8c@studio.example\r\nEND:VCARD\r\n";
-    let params = json!({"name": "Zoé.vcf", "data": card.as_bytes()});
-    assert_eq!(s.run("file.add", &params).unwrap()["already"], 1);
+    let (name, bytes) = ("Zoé.vcf", card.as_bytes());
+    assert_eq!(s.add_picked(name, bytes).unwrap()["already"], 1);
     s.pim_mut(&id).cards.clear();
-    assert_eq!(s.run("file.add", &params).unwrap()["added"], 1);
+    assert_eq!(s.add_picked(name, bytes).unwrap()["added"], 1);
     let scratch = TempFolder::new("vcf-outlook");
     let path = scratch.0.join("contacts.vcf");
     export(&mut s, &path, json!({}));

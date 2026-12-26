@@ -588,12 +588,26 @@ fn an_ask_says_the_server_address_or_program_and_shows_what_it_leaves_unsaid() {
             "Load a picture from https://elsewhere.example/p.png",
         ),
         ("tasks.exportPdf", json!({"path": "/tmp/tasks.pdf"}), "Save to /tmp/tasks.pdf"),
+        ("contacts.exportCsv", json!({"path": "/tmp/people.csv"}), "Save to /tmp/people.csv"),
+        ("contacts.exportVcf", json!({"path": "/tmp/people.vcf", "query": "nobody at all"}), "Contacts to export: 0."),
+        ("contacts.exportVcf", json!({"path": "/tmp/people.vcf", "query": "nobody at all"}), "Only those the search “nobody at all” finds."),
     ] {
         let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": command, "params": params})) else {
             panic!("{command} asked")
         };
         let about = &a.ui.agents.asks.iter().find(|x| x.ticket == ticket).expect("asked").about;
         assert!(about.iter().any(|l| l == want), "{command}: {want} not in {about:?}");
+        a.agent_withdraw(ticket);
+    }
+    // How many contacts would go, and every param of the export said in words.
+    let everyone = a.session.people("").len();
+    let local = quatrelle_engine::model::pim::LOCAL;
+    for params in [json!({"path": "/tmp/p.vcf"}), json!({"path": "/tmp/p.vcf", "query": "", "account": "sample", "book": local})] {
+        let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": "contacts.exportVcf", "params": params})) else {
+            panic!("asked")
+        };
+        let ask = a.ui.agents.asks.iter().find(|x| x.ticket == ticket).expect("asked");
+        assert!(ask.about.contains(&format!("Contacts to export: {everyone}.")) && ask.all_said, "{params}: {:?}", ask.about);
         a.agent_withdraw(ticket);
     }
     // Every param said: the details folded. One the words don't say: open, the JSON on screen.

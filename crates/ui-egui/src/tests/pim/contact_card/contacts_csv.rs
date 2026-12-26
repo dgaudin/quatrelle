@@ -119,6 +119,7 @@ fn native_csv_export_keeps_the_buttons_scope_while_the_dialog_is_open() {
     let ctx = egui::Context::default();
     let desk = desk(&mut a);
     let before = a.session.people("").len();
+    a.run("view.people", json!({}));
     a.ui.people_query = "Zoe Park".into();
     a.ui.people_book = Some(("sample".into(), quatrelle_engine::model::pim::LOCAL.into()));
 
@@ -143,6 +144,64 @@ fn native_csv_export_keeps_the_buttons_scope_while_the_dialog_is_open() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A search left in People doesn't make a part pass for everyone when the File page is opened from
+/// another view; an address book chosen there does count, and is said, before and after.
+#[test]
+fn an_export_says_how_many_and_a_search_left_behind_is_not_applied() {
+    let (mut a, dir) = app("csv-left-behind");
+    let ctx = egui::Context::default();
+    let desk = desk(&mut a);
+    let everyone = a.session.people("").len();
+    assert!(everyone > 2);
+    a.run("view.people", json!({}));
+    a.ui.people_query = "Zoe Park".into();
+    a.run("view.module", json!({"name": "mail"}));
+    let export = |a: &mut MailApp, said: &str, button: &str, file: &str| {
+        a.act(Action::Backstage(crate::backstage::Page::Open));
+        let there = settled_text_at(&ctx, a, said, tall());
+        let drawn = frame_shapes(&ctx, a, vec![], tall())
+            .into_iter()
+            .filter_map(|s| if let egui::Shape::Text(t) = s { Some(t.galley.text().to_string()) } else { None });
+        assert!(there.is_some(), "{said:?} before it's written, in {:?}", drawn.filter(|t| t.starts_with("Contacts")).collect::<Vec<_>>());
+        click_label(&ctx, a, button, tall());
+        a.session.notices.clear();
+        let path = dir.join(file);
+        answer(&desk, path.clone());
+        frame(&ctx, a, vec![]);
+        let notice = a.session.notices.first().map(|n| n.text.clone()).unwrap_or_default();
+        (notice.replace(&path.display().to_string(), file), std::fs::read(path).unwrap())
+    };
+    for (button, file) in [("Export contacts (CSV)", "all.csv"), ("Export contacts (.vcf)", "all.vcf")] {
+        let (notice, _) = export(&mut a, &format!("Contacts to export: {everyone}."), button, file);
+        assert_eq!(notice, format!("Contacts written to {file}: {everyone}."));
+    }
+    // The book chosen, one of two; the search when People is the view behind the page.
+    let books = &mut a.session.pim_mut("sample").books;
+    books.push(quatrelle_engine::model::pim::BookInfo { id: "club".into(), name: "Rowing club".into(), ..Default::default() });
+    let ana = quatrelle_engine::model::vcard::Card { uid: "ana-8a".into(), name: "Ana 8a".into(), ..Default::default() };
+    let ana = quatrelle_engine::model::pim::StoredCard { book: "club".into(), card: ana, ..Default::default() };
+    a.session.pim_mut("sample").cards.push(ana);
+    a.session.pim_revision += 1;
+    a.ui.people_book = Some(("sample".into(), "club".into()));
+    let club = "Only those of the address book Rowing club.";
+    let (notice, bytes) = export(&mut a, &format!("Contacts to export: 1. {club}"), "Export contacts (CSV)", "club.csv");
+    assert_eq!(notice, format!("Contacts written to club.csv: 1. {club}"));
+    assert!(String::from_utf8_lossy(&bytes).contains("Ana 8a"));
+    a.run("view.people", json!({}));
+    a.ui.people_query = "8a".into();
+    let both = format!("Only those the search “8a” finds. {club}");
+    assert_eq!(
+        export(&mut a, &format!("Contacts to export: 1. {both}"), "Export contacts (.vcf)", "club.vcf").0,
+        format!("Contacts written to club.vcf: 1. {both}")
+    );
+    // A book that's gone is no reason to export nobody.
+    a.ui.people_query.clear();
+    a.ui.people_book = Some(("sample".into(), "gone".into()));
+    let (notice, _) = export(&mut a, &format!("Contacts to export: {}.", everyone + 1), "Export contacts (CSV)", "gone.csv");
+    assert_eq!(notice, format!("Contacts written to gone.csv: {}.", everyone + 1));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The export says what a CSV can't hold: a contact with a picture, and a contact group; and
 /// says nothing more when it holds everything.
 #[test]
@@ -163,7 +222,7 @@ fn an_export_says_what_it_leaves_out() {
     };
     let said = export(&mut a, "5e1");
     assert_eq!(said.len(), 2, "{said:?}");
-    assert!(said[0].starts_with("Saved "), "{said:?}");
+    assert!(said[0].starts_with("Contacts written to ") && said[0].contains("people.csv: 2. Only those the search “5e1” finds."), "{said:?}");
     assert!(said[1].contains("can hold") && said[1].contains(": 1. ") && said[1].ends_with("Contact groups left out: 1."), "{said:?}");
     assert!(said[1].contains(".vcf"), "and where everything is kept: {said:?}");
     assert_eq!(export(&mut a, "Ana 5e1").len(), 1, "saved, and nothing left out");
@@ -180,6 +239,7 @@ fn a_card_file_goes_out_and_comes_back() {
     a.session.run("contact.create", &json!({"name": "Ana 6f2", "emails": ["ana6f2@example.com"], "ims": ["ana@chat.example"]})).unwrap();
     let bare = a.session.run("contact.create", &json!({"name": "Ben 6f2", "phones": ["02 40"]})).unwrap();
     a.session.run("group.create", &json!({"name": "Atelier 6f2", "members": ["cleo@example.com"]})).unwrap();
+    a.run("view.people", json!({}));
     a.ui.people_query = "6f2".into();
     a.act(Action::Backstage(crate::backstage::Page::Open));
     click_label(&ctx, &mut a, "Export contacts (.vcf)", tall());
@@ -189,7 +249,7 @@ fn a_card_file_goes_out_and_comes_back() {
     a.session.notices.clear();
     frame(&ctx, &mut a, vec![]);
     let said: Vec<_> = a.session.notices.iter().map(|n| n.text.clone()).collect();
-    assert!(said.len() == 1 && said[0].starts_with("Saved "), "nothing is left out: {said:?}");
+    assert!(said.len() == 1 && said[0].contains("people.vcf: 3. "), "how many went out, the group too, and nothing is left out: {said:?}");
 
     a.session.run("contact.delete", &json!({"uid": bare["uid"]})).unwrap();
     a.act(Action::ImportContacts);
@@ -272,6 +332,7 @@ fn browser_csv_import_keeps_bytes_and_export_downloads_the_displayed_scope() {
     assert_eq!(a.session.people("").len(), before + 1);
     assert!(a.session.people("").iter().any(|person| person.card.given == "Zoë" && person.card.family == "Łukasz"));
 
+    a.run("view.people", json!({}));
     a.ui.people_query = "Łukasz".into();
     a.ui.people_book = Some(("sample".into(), quatrelle_engine::model::pim::LOCAL.into()));
     a.act(Action::Backstage(crate::backstage::Page::Open));
@@ -284,6 +345,8 @@ fn browser_csv_import_keeps_bytes_and_export_downloads_the_displayed_scope() {
     assert_eq!(read.cards.len(), 1);
     assert_eq!(read.cards.first().map(|card| card.display()), Some("Zoë Łukasz".into()));
     assert_eq!(asked.borrow().as_slice(), ["contacts"], "export asks for no file");
+    let said = a.session.notices.last().map(|notice| notice.text.clone()).unwrap_or_default();
+    assert!(said.starts_with("Contacts written to contacts.csv: 1. Only those the search “Łukasz” finds. Only those of the address book "), "{said}");
 }
 
 #[test]
@@ -323,7 +386,7 @@ fn ignored_columns_are_bounded_and_cannot_reverse_the_confirmation() {
 }
 
 #[test]
-fn browser_csv_size_cap_is_checked_before_command_json() {
+fn browser_csv_size_cap_is_checked_before_it_is_read() {
     let store = Store::memory();
     sample::seed_if_empty(&store, NOW).unwrap();
     let session = Session::open(Some(store), Clock::new(NOW, 0));
@@ -338,7 +401,7 @@ fn browser_csv_size_cap_is_checked_before_command_json() {
     assert_eq!(a.session.notices.last().map(|notice| notice.text.as_str()), Some("This file is too big to import"));
 
     a.open_picked_contacts("huge.csv".into(), vec![0; quatrelle_engine::model::vcard::csv::MAX_INPUT_BYTES + 1]);
-    assert!(a.ui.dialog.is_none(), "an over-cap pick is refused before file.open");
+    assert!(a.ui.dialog.is_none(), "an over-cap pick is refused before it is read");
     assert_eq!(a.session.people("").len(), before);
     assert_eq!(a.session.notices.last().map(|notice| notice.text.as_str()), Some("This file is too big to import"));
 }
@@ -365,6 +428,10 @@ fn save_csv_screens_to_look_at() {
     let size = egui::vec2(1280.0, 800.0);
     let mut screen = Screen::new(size, 1.0);
     a.ui.dark = Some(false);
+    // The searched part of one address book: what an export says before it's written.
+    a.run("view.people", json!({}));
+    a.ui.people_query = "Zoe".into();
+    a.ui.people_book = Some(("sample".into(), quatrelle_engine::model::pim::LOCAL.into()));
     a.act(Action::Backstage(crate::backstage::Page::Open));
     save(&ctx, &mut screen, &mut a, size, folder.join("open-export.png"));
 

@@ -115,21 +115,24 @@ pub(super) fn open(s: &Session, st: &UiState, t: &Tokens, ui: &mut Ui, acts: &mu
     {
         acts.push(Action::AddToDataFile(id));
     }
-    // Contacts in a file: the same confirmation as for one opened with Quatrelle, and the people
-    // view's current search and address book captured when an export is clicked.
-    let scope = || crate::ContactsScope { query: st.people_query.clone(), book: st.people_book.clone() };
-    let any = !crate::panes::people::shown(s, st).is_empty();
-    let about = "Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.";
+    // Contacts in a file: the same confirmation as for one opened with Quatrelle; an export says how
+    // many it has, and what keeps it from being everyone, before it's clicked.
+    let scope = crate::ContactsScope::of_file_page(s, st);
+    let people = crate::panes::people::shown_in(s, &scope.query, &scope.book).len();
+    let about = "Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Yours go out as CSV for the same programs, or as one .vcf file that keeps everything they have.";
     tile(ui, t, Icon::People, "Contacts", "Contacts", about, |ui| {
+        let count = tf!("Contacts to export: {n}.", n = people);
+        let said: Vec<String> = std::iter::once(count).chain(scope.said(s)).collect();
+        ui.label(RichText::new(said.join(" ")).color(t.faint).small());
         ui.horizontal_wrapped(|ui| {
             if ui.button(RichText::new(tl!("Import contacts")).small()).clicked() {
                 acts.push(Action::ImportContacts);
             }
-            if ui.add_enabled(any, egui::Button::new(RichText::new(tl!("Export contacts (CSV)")).small())).clicked() {
-                acts.push(Action::ExportContactsCsv(scope()));
+            if ui.add_enabled(people > 0, egui::Button::new(RichText::new(tl!("Export contacts (CSV)")).small())).clicked() {
+                acts.push(Action::ExportContactsCsv(scope.clone()));
             }
-            if ui.add_enabled(any, egui::Button::new(RichText::new(tl!("Export contacts (.vcf)")).small())).clicked() {
-                acts.push(Action::ExportContactsVcf(scope()));
+            if ui.add_enabled(people > 0, egui::Button::new(RichText::new(tl!("Export contacts (.vcf)")).small())).clicked() {
+                acts.push(Action::ExportContactsVcf(scope.clone()));
             }
         });
     });

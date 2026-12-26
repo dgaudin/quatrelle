@@ -6,8 +6,9 @@
 
 use crate::*;
 
-/// The people shown when an export was asked: their search and optional exact address book.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// Whose contacts an export has, as when it was asked: everyone, or those a search finds and those
+/// of one address book, by its account and its id.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ContactsScope {
     pub query: String,
     pub book: Option<(String, String)>,

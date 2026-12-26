@@ -142,20 +142,25 @@ thread_local! {
 /// only when the address books, the search or the book change: every frame, it read every card of
 /// every book (the public folders' thousands) twice, the list and the status bar's count.
 pub(crate) fn shown(s: &Session, st: &UiState) -> Rc<Vec<quatrelle_engine::Person>> {
+    shown_in(s, &st.people_query, &st.people_book)
+}
+
+/// [`shown`] for a search and an address book of its own: what an export would have.
+pub(crate) fn shown_in(s: &Session, query: &str, chosen: &Option<(String, String)>) -> Rc<Vec<quatrelle_engine::Person>> {
     SHOWN.with_borrow_mut(|kept| {
-        if let Some((revision, query, book, people)) = kept.as_ref()
+        if let Some((revision, searched, book, people)) = kept.as_ref()
             && *revision == s.pim_revision
-            && *query == st.people_query
-            && *book == st.people_book
+            && searched == query
+            && book == chosen
         {
             return Rc::clone(people);
         }
-        let mut people = s.people(&st.people_query);
-        if let Some((account, book)) = &st.people_book {
+        let mut people = s.people(query);
+        if let Some((account, book)) = chosen {
             people.retain(|p| p.account == *account && p.book == *book);
         }
         let people = Rc::new(people);
-        *kept = Some((s.pim_revision, st.people_query.clone(), st.people_book.clone(), Rc::clone(&people)));
+        *kept = Some((s.pim_revision, query.to_string(), chosen.clone(), Rc::clone(&people)));
         people
     })
 }

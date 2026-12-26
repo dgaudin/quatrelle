@@ -236,6 +236,19 @@ impl MailApp {
                     path_said(&mut out, tf!("Save to {path}", path = p));
                 }
             }
+            "contacts.exportCsv" | "contacts.exportVcf" => {
+                if let Some(p) = &path {
+                    path_said(&mut out, tf!("Save to {path}", path = p));
+                }
+                let book = text("account").zip(text("book")).map(|(account, book)| (account.to_string(), book.to_string()));
+                let scope = crate::ContactsScope { query: text("query").unwrap_or_default().to_string(), book };
+                // (Whose they are is said when it's a book there is: else the command refuses it.)
+                if let Some(n) = s.contacts_to_export(&scope.query, text("account"), text("book")) {
+                    out.push(tf!("Contacts to export: {n}.", n = n));
+                    out.extend(scope.said(s));
+                    said.extend(["query", "book"]);
+                }
+            }
             "view.meetingBrowser" => match params.get("path") {
                 None | Some(Value::Null) => path_said(&mut out, tl!("The first Chrome, Chromium or Edge found").to_string()),
                 Some(Value::String(p)) if p.trim().is_empty() => path_said(&mut out, tl!("The default browser").to_string()),

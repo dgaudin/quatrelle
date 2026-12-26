@@ -4,13 +4,37 @@
 
 use crate::*;
 
+/// The most characters of a search said again.
+const SEARCH_SAID: usize = 60;
+
 impl ContactsScope {
-    fn account(&self) -> Option<&str> {
+    /// What the File page exports: everyone, unless an address book is chosen in People (and is
+    /// still there). What's searched for in People counts only when that's the view the page was
+    /// opened from: a search left there earlier would make a part pass for the whole.
+    pub(crate) fn of_file_page(s: &Session, st: &UiState) -> ContactsScope {
+        let query = if s.module == Module::People { st.people_query.clone() } else { String::new() };
+        let there = |(account, book): &&(String, String)| crate::people::all_books(s).iter().any(|(a, b, _)| a == account && b.id == *book);
+        ContactsScope { query, book: st.people_book.as_ref().filter(there).cloned() }
+    }
+
+    pub(crate) fn account(&self) -> Option<&str> {
         self.book.as_ref().map(|(account, _)| account.as_str())
     }
 
-    fn book(&self) -> Option<&str> {
+    pub(crate) fn book(&self) -> Option<&str> {
         self.book.as_ref().map(|(_, book)| book.as_str())
+    }
+
+    /// What keeps it from being everyone, a sentence each: none when it is.
+    pub(crate) fn said(&self, s: &Session) -> Vec<String> {
+        let search = (!self.query.trim().is_empty())
+            .then(|| tf!("Only those the search “{query}” finds.", query = crate::widgets::shorten(self.query.trim(), SEARCH_SAID)));
+        let books = if self.book.is_some() { crate::people::all_books(s) } else { Vec::new() };
+        let accounts = books.iter().map(|(account, _, _)| account).collect::<std::collections::BTreeSet<_>>().len();
+        let chosen = books.iter().find(|(account, b, _)| self.account() == Some(account) && self.book() == Some(&b.id));
+        // (A shared one is named by whoever shares it.)
+        let book = chosen.map(|(_, b, email)| quatrelle_engine::model::pim::plain_name(&crate::people::book_label(b, email, accounts)));
+        search.into_iter().chain(book.map(|book| tf!("Only those of the address book {book}.", book = book))).collect()
     }
 
     fn params(&self, path: &std::path::Path) -> Value {
@@ -30,6 +54,11 @@ fn why(error: &quatrelle_engine::CmdError) -> String {
     crate::i18n::error(error.to_string().trim_start_matches("bad parameters: "))
 }
 
+/// A number of a command's answer.
+fn counted(answer: &Value, field: &str) -> u64 {
+    answer.get(field).and_then(Value::as_u64).unwrap_or(0)
+}
+
 impl MailApp {
     /// Ask for a contacts file natively, or with the browser's byte-backed picker.
     pub(crate) fn import_contacts(&mut self) {
@@ -41,8 +70,7 @@ impl MailApp {
         }
     }
 
-    /// Preview a browser-picked contacts file through the same command and confirmation as a
-    /// native one.
+    /// Preview a browser-picked contacts file with the same confirmation as a native one.
     pub(crate) fn open_picked_contacts(&mut self, name: String, data: Vec<u8>) {
         if matches!(self.ui.dialog.as_ref(), Some(Dialog::AddFromFile(_))) {
             self.session.notice(tl!("Finish or close the dialog open in the main window first."), true);
@@ -52,8 +80,7 @@ impl MailApp {
             self.session.notice(tl!("This file is too big to import"), true);
             return;
         }
-        let params = json!({"name": name.clone(), "data": data.as_slice()});
-        match self.session.run("file.open", &params) {
+        match self.session.open_picked(&name, &data) {
             Ok(v) => {
                 self.ui.backstage = None;
                 if v.get("kind").and_then(Value::as_str) == Some("contacts") {
@@ -75,25 +102,23 @@ impl MailApp {
 
     /// Add the bytes kept by the browser confirmation dialog.
     pub(crate) fn add_picked_contacts(&mut self, name: &str, data: Vec<u8>) {
-        let result = self.session.run("file.add", &json!({"name": name, "data": data.as_slice()}));
+        let result = self.session.add_picked(name, &data);
         self.finish_add_file(name, result);
     }
 
     fn finish_add_file(&mut self, name: &str, result: quatrelle_engine::CmdResult) {
-        // How many the answer says were added or left out (none when it doesn't say).
-        let tally = |answer: &Value, field: &str| answer.get(field).and_then(Value::as_u64).unwrap_or(0);
         match result {
             Ok(v) => {
-                let left_out = tally(&v, "skipped");
+                let left_out = counted(&v, "skipped");
                 let left_out =
                     if left_out > 0 { format!(" {}", tf!("Left out because they couldn't be read: {n}", n = left_out)) } else { String::new() };
                 let calendar = v.get("kind").and_then(Value::as_str) == Some("calendar");
                 let added = if calendar {
                     self.run("view.calendar", json!({}));
-                    tf!("Added to your calendar from {file}: {n}", file = name, n = tally(&v, "added"))
+                    tf!("Added to your calendar from {file}: {n}", file = name, n = counted(&v, "added"))
                 } else {
                     self.run("view.people", json!({}));
-                    tf!("Added to your contacts from {file}: {n}", file = name, n = tally(&v, "added"))
+                    tf!("Added to your contacts from {file}: {n}", file = name, n = counted(&v, "added"))
                 };
                 self.session.notice(format!("{added}{left_out}"), false);
             }
@@ -109,6 +134,7 @@ impl MailApp {
                 Ok(csv) => {
                     // The browser shows its own download; this service has no failure answer to report.
                     self.services.download("contacts.csv", &csv.bytes);
+                    self.say_written("contacts.csv", csv.contacts as u64, &scope);
                     self.say_csv_left_out(csv.incomplete as u64, csv.groups as u64);
                 }
                 Err(e) => self.contacts_not_exported(e),
@@ -116,8 +142,7 @@ impl MailApp {
             return;
         }
         if let Some(v) = self.contacts_saved("contacts.exportCsv", "contacts.csv", &scope, Action::ExportContactsCsv(scope.clone())) {
-            let count = |field: &str| v.get(field).and_then(Value::as_u64).unwrap_or(0);
-            self.say_csv_left_out(count("incomplete"), count("groups"));
+            self.say_csv_left_out(counted(&v, "incomplete"), counted(&v, "groups"));
         }
     }
 
@@ -128,25 +153,27 @@ impl MailApp {
             match self.session.write_contacts_vcf(&scope.query, scope.account(), scope.book(), &mut bytes) {
                 Ok(said) => {
                     self.services.download("contacts.vcf", &bytes);
-                    self.say_vcf_left_out(said.coming as u64, said.groups_left_out as u64, said.pictures_left_out as u64);
+                    self.say_written("contacts.vcf", said.contacts.saturating_add(said.groups) as u64, &scope);
+                    self.say_vcf_left_out(&said.answer());
                 }
                 Err(e) => self.contacts_not_exported(e),
             }
             return;
         }
         if let Some(v) = self.contacts_saved("contacts.exportVcf", "contacts.vcf", &scope, Action::ExportContactsVcf(scope.clone())) {
-            let count = |field: &str| v.get(field).and_then(Value::as_u64).unwrap_or(0);
-            self.say_vcf_left_out(count("coming"), count("groupsLeftOut"), count("picturesLeftOut"));
+            self.say_vcf_left_out(&v);
         }
     }
 
     /// Ask where to save an export (`again` once that's answered), then write it: the command's
-    /// answer once it's saved, and said to be.
+    /// answer once it's saved, and said to be with how many it has.
     fn contacts_saved(&mut self, command: &'static str, name: &str, scope: &ContactsScope, again: Action) -> Option<Value> {
         let path = self.file_answer_one(FileAsk::Save(name.into()), again)?;
         match self.session.run(command, &scope.params(&path)) {
             Ok(v) => {
-                self.session.notice(tf!("Saved {path}", path = path.display()), false);
+                // (A CSV's groups are those left out of it, a `.vcf`'s those in it.)
+                let groups = if v.get("groupsLeftOut").is_some() { counted(&v, "groups") } else { 0 };
+                self.say_written(&path.display().to_string(), counted(&v, "contacts").saturating_add(groups), scope);
                 Some(v)
             }
             Err(e) => {
@@ -154,6 +181,13 @@ impl MailApp {
                 None
             }
         }
+    }
+
+    /// Say how many contacts went in `file`, and what kept it from being everyone.
+    fn say_written(&mut self, file: &str, contacts: u64, scope: &ContactsScope) {
+        let written = tf!("Contacts written to {file}: {n}.", file = file, n = contacts);
+        let said: Vec<String> = std::iter::once(written).chain(scope.said(&self.session)).collect();
+        self.session.notice(said.join(" "), false);
     }
 
     fn say_csv_left_out(&mut self, incomplete: u64, groups: u64) {
@@ -166,11 +200,21 @@ impl MailApp {
         self.say_left_out([incomplete, (groups > 0).then(|| tf!("Contact groups left out: {n}.", n = groups))]);
     }
 
-    fn say_vcf_left_out(&mut self, coming: u64, groups: u64, pictures: u64) {
+    /// What `contacts.exportVcf` answered couldn't be in the file, or isn't yet.
+    fn say_vcf_left_out(&mut self, v: &Value) {
+        let [coming, groups, pictures] = ["coming", "groupsLeftOut", "picturesLeftOut"].map(|field| counted(v, field));
+        let [refused, past] = ["picturesNotGiven", "picturesPastHeld"].map(|field| counted(v, field));
         self.say_left_out([
             (coming > 0)
                 .then(|| tf!("Pictures and contact groups still coming from the server: {n}. Export again in a moment to have them.", n = coming)),
             (groups > 0).then(|| tf!("Contact groups left out, with a member who has no address or can't be read here: {n}.", n = groups)),
+            (refused > 0).then(|| tf!("Pictures the server didn't give, though asked more than once: {n}.", n = refused)),
+            (past > 0).then(|| {
+                tf!(
+                    "Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.",
+                    n = past
+                )
+            }),
             (pictures > 0).then(|| tf!("Pictures left out, too big to be kept on this computer: {n}.", n = pictures)),
         ]);
     }

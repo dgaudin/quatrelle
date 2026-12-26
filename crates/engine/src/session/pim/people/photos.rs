@@ -38,14 +38,24 @@ enum Whose {
 struct Own {
     /// `None`: none, or not answered yet.
     photo: Option<Photo>,
-    /// The version of the item it was asked for at, or set here from.
-    asked: String,
+    /// The version of the item it was asked for at, or set here from (`None`: to be asked again).
+    asked: Option<String>,
     /// Asked for, not answered yet.
     waiting: bool,
     /// Set or taken away here: what the server has isn't it until that's sent.
     here: bool,
-    /// The asking failed: whether they have one isn't known.
-    failed: bool,
+    /// How many times in a row the asking failed: whether they have one isn't known.
+    failed: u8,
+}
+
+/// A contact's own picture that may be on its server and isn't here.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::session::pim) struct Awaited {
+    /// How many times in a row the server gave none, though asked: once can be the connection's
+    /// fault, more say it won't.
+    pub failed: u8,
+    /// Its bytes when it was here and was let go ([`HELD`]), nothing otherwise.
+    pub let_go: usize,
 }
 
 /// Where each contact is: the account, and the place among its cards.
@@ -68,6 +78,8 @@ pub(crate) struct Photos {
     /// Those kept, the first come first, and their bytes.
     order: VecDeque<(Whose, usize)>,
     held: usize,
+    /// The contacts whose own picture was let go, and its bytes.
+    let_go: HashMap<String, usize>,
     index: Mutex<Option<Index>>,
 }
 
@@ -78,6 +90,9 @@ impl Photos {
             && let Some((_, bytes)) = self.order.remove(at)
         {
             self.held = self.held.saturating_sub(bytes);
+        }
+        if let Whose::Contact(uid) = &whose {
+            self.let_go.remove(uid);
         }
         let Some(photo) = photo else { return };
         let bytes = photo.base64.len();
@@ -93,6 +108,7 @@ impl Photos {
                 }
                 Whose::Contact(uid) => {
                     self.own.remove(&uid);
+                    self.let_go.insert(uid, bytes);
                 }
             }
         }
@@ -101,7 +117,7 @@ impl Photos {
     /// A contact's picture set here, or taken away (`photo`), the item being at version `etag`.
     pub(crate) fn set_here(&mut self, uid: &str, etag: String, photo: Option<Photo>) {
         self.keep(Whose::Contact(uid.to_string()), photo.as_ref());
-        self.own.insert(uid.to_string(), Own { photo, asked: etag, waiting: false, here: true, failed: false });
+        self.own.insert(uid.to_string(), Own { photo, asked: Some(etag), waiting: false, here: true, failed: 0 });
     }
 
     fn own(&self, uid: &str) -> Option<&Photo> {
@@ -120,7 +136,7 @@ impl Photos {
     /// Whether the server is still to be asked for this contact's own picture: never yet, or the
     /// item changed since.
     fn to_ask(&self, c: &StoredCard) -> bool {
-        item_id(c).is_some() && self.own.get(&c.card.uid).is_none_or(|o| !o.waiting && o.asked != c.etag && !(o.here && c.dirty))
+        item_id(c).is_some() && self.own.get(&c.card.uid).is_none_or(|o| !o.waiting && o.asked.as_ref() != Some(&c.etag) && !(o.here && c.dirty))
     }
 }
 
@@ -197,18 +213,35 @@ impl Session {
 
     /// Whether a contact's own picture may be on its server and isn't here yet: never asked for,
     /// not answered, or the asking failed.
-    pub(in crate::session::pim) fn own_photo_awaited(&self, account: &str, c: &StoredCard) -> bool {
-        c.card.photo.is_none()
-            && self.account(account).is_some_and(keeps_pictures)
-            && (self.photos.to_ask(c) || self.photos.own.get(&c.card.uid).is_some_and(|o| o.waiting || o.failed))
+    pub(in crate::session::pim) fn own_photo_awaited(&self, account: &str, c: &StoredCard) -> Option<Awaited> {
+        if c.card.photo.is_some() || !self.account(account).is_some_and(keeps_pictures) {
+            return None;
+        }
+        let own = self.photos.own.get(&c.card.uid);
+        let failed = own.map_or(0, |o| o.failed);
+        let awaited = self.photos.to_ask(c) || failed > 0 || own.is_some_and(|o| o.waiting);
+        let let_go = self.photos.let_go.get(&c.card.uid).copied().unwrap_or_default();
+        awaited.then_some(Awaited { failed, let_go })
+    }
+
+    /// The most bytes of pictures kept at once.
+    pub(in crate::session::pim) fn photos_held_at_most() -> usize {
+        HELD
+    }
+
+    /// Have the own pictures of `contacts` go last, when others come and there's no room: those an
+    /// export has already, while it asks for the rest.
+    pub(in crate::session::pim) fn keep_photos_of(&mut self, contacts: &HashSet<String>) {
+        let (kept, first): (VecDeque<_>, VecDeque<_>) =
+            std::mem::take(&mut self.photos.order).into_iter().partition(|(whose, _)| matches!(whose, Whose::Contact(uid) if contacts.contains(uid)));
+        self.photos.order = first.into_iter().chain(kept).collect();
     }
 
     /// [`Session::fetch_card_photo`], again when the last asking failed: for what is worth asking
     /// twice, not for each time they're drawn.
     pub(in crate::session::pim) fn ask_own_photo(&mut self, uid: &str) {
-        if let Some(own) = self.photos.own.get_mut(uid).filter(|own| own.failed) {
-            own.failed = false;
-            own.asked.clear();
+        if let Some(own) = self.photos.own.get_mut(uid).filter(|own| own.failed > 0) {
+            own.asked = None;
         }
         // (Said by what comes, or by its not coming.)
         let _ = self.fetch_card_photo(uid);
@@ -257,7 +290,7 @@ impl Session {
             let (account, etag) = (account.to_string(), c.etag.clone());
             let own = self.photos.own.entry(uid.to_string()).or_default();
             // (The one it had shows until the answer.)
-            own.asked = etag;
+            own.asked = Some(etag);
             own.waiting = true;
             own.here = false;
             self.jobs.push(Job::FetchPhoto { account, email, contact: Some(id) });
@@ -357,7 +390,8 @@ impl Session {
             return;
         }
         self.photos.keep(Whose::Contact(uid.clone()), photo.as_ref());
-        let asked = self.photos.own.remove(&uid).map_or(etag, |o| o.asked);
+        let before = self.photos.own.remove(&uid).unwrap_or_default();
+        let (asked, failed) = (before.asked.or(Some(etag)), if failed { before.failed.saturating_add(1) } else { 0 });
         self.photos.own.insert(uid.clone(), Own { photo, asked, waiting: false, here: false, failed });
         // None of their own: the directory's.
         if !self.card_photo_known(&uid) {
@@ -372,6 +406,7 @@ impl Session {
         }
         let here: HashSet<&str> = self.pim.values().flat_map(|p| &p.cards).map(|c| c.card.uid.as_str()).collect();
         self.photos.own.retain(|uid, _| here.contains(uid.as_str()));
+        self.photos.let_go.retain(|uid, _| here.contains(uid.as_str()));
         self.photos.order.retain(|(w, _)| if let Whose::Contact(uid) = w { here.contains(uid.as_str()) } else { true });
         self.photos.held = self.photos.order.iter().map(|(_, bytes)| *bytes).fold(0, usize::saturating_add);
     }

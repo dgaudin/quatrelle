@@ -51,7 +51,7 @@ pub(super) fn commands() -> [CommandSpec; 2] {
             .asks(),
         CommandSpec::new("contacts.exportVcf", "Export contacts (.vcf)", "File › Open & Export", export_vcf)
             .params(
-                r#"{"path": string (required), "query"?: string (the people search), "account"?: string, "book"?: string (account and book together, exact ids; neither: every book)} → {"saved", "bytes", "contacts", "groups" (contact groups in it), "groupsLeftOut" (a member can't be read here, or has no address), "coming" (contacts without their picture, and groups left out, that their server is being asked for: export again in a moment), "picturesLeftOut" (too big to be kept on this computer)}"#,
+                r#"{"path": string (required), "query"?: string (the people search), "account"?: string, "book"?: string (account and book together, exact ids; neither: every book)} → {"saved", "bytes", "contacts", "groups" (contact groups in it), "groupsLeftOut" (a member can't be read here, or has no address), "coming" (contacts without their picture, and groups left out, that their server is being asked for: export again in a moment), "picturesNotGiven" (asked for more than once, and the server gave none each time), "picturesPastHeld" (more than are kept at once: one address book at a time, or a search, has them), "picturesLeftOut" (too big to be kept on this computer)}"#,
             )
             .when(disk_available)
             .asks(),
@@ -78,10 +78,10 @@ fn export_vcf(s: &mut Session, v: &Value) -> CmdResult {
         if answer.is_ok() { Ok(()) } else { Err(std::io::Error::other("the export stopped")) }
     });
     // Why it stopped, when it did, rather than that it did.
-    let said = answer?;
+    let mut said = answer?.answer();
     saved.map_err(|e| CmdError::Failed(e.to_string()))?;
-    Ok(json!({
-        "saved": asked.path, "bytes": said.bytes, "contacts": said.contacts, "groups": said.groups, "groupsLeftOut": said.groups_left_out,
-        "coming": said.coming, "picturesLeftOut": said.pictures_left_out,
-    }))
+    if let Some(said) = said.as_object_mut() {
+        said.insert("saved".into(), json!(asked.path));
+    }
+    Ok(said)
 }

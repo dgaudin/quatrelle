@@ -4887,7 +4887,7 @@ key	Right	오른쪽 화살표
 	none of its columns is a contact's, or it is too big to be read	연락처에 해당하는 열이 없거나 너무 커서 읽을 수 없습니다
 	Import contacts	연락처 가져오기
 	Export contacts (.vcf)	연락처 내보내기 (.vcf)
-	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	Outlook, Google Contacts, Thunderbird의 연락처(CSV)나 연락처 카드(.vcf)를 가져옵니다. 표시된 연락처는 같은 프로그램용 CSV로 내보내거나, 모든 내용이 남는 .vcf 파일 하나로 내보냅니다.
+	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Yours go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	Outlook, Google Contacts, Thunderbird의 연락처(CSV)나 연락처 카드(.vcf)를 가져옵니다. 내 연락처는 같은 프로그램용 CSV로 내보내거나, 모든 내용이 남는 .vcf 파일 하나로 내보냅니다.
 	Contacts (.csv, .vcf)	연락처(.csv, .vcf)
 	This file is too big to import	이 파일은 너무 커서 가져올 수 없습니다
 	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Export contacts (.vcf)” makes a file that keeps everything.	CSV 파일에 다 담을 수 없는 내용(사진, 여섯 번째 전자 메일 주소 등)이 있는 연락처: {n}. ‘연락처 내보내기 (.vcf)’로 만드는 파일에는 모든 내용이 남습니다.
@@ -4895,3 +4895,9 @@ key	Right	오른쪽 화살표
 	Contact groups left out, with a member who has no address or can't be read here: {n}.	주소가 없거나 여기에서 읽을 수 없는 구성원이 있어 제외된 연락처 그룹: {n}.
 	Pictures left out, too big to be kept on this computer: {n}.	너무 커서 이 컴퓨터에 보관할 수 없어 제외된 사진: {n}.
 	these contacts make a .vcf file of more than 256 MB: choose an address book, or search for some	이 연락처로 만드는 .vcf 파일은 256MB를 넘습니다. 주소록을 선택하거나 일부만 검색하세요
+	Contacts to export: {n}.	내보낼 연락처: {n}.
+	Contacts written to {file}: {n}.	{file}에 쓴 연락처: {n}.
+	Only those the search “{query}” finds.	검색 "{query}"에서 찾은 연락처만입니다.
+	Only those of the address book {book}.	주소록 {book}의 연락처만입니다.
+	Pictures the server didn't give, though asked more than once: {n}.	여러 번 요청했지만 서버에서 받지 못한 사진: {n}.
+	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	한 번에 보관할 수 있는 양을 넘어 제외된 사진: {n}. 포함하려면 주소록을 하나씩 내보내거나 일부 연락처만 검색하세요.

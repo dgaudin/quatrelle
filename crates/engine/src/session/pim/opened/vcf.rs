@@ -7,7 +7,8 @@
 //! The file holds what Quatrelle has of each: every address and number, the picture, the lines
 //! other programs keep on a card. An Exchange or Microsoft 365 contact's own picture, and the
 //! members of an Exchange group, are on the server until they're shown: those not here yet are
-//! asked for, and counted ([`ContactsVcf::coming`]).
+//! asked for, and counted ([`ContactsVcf::coming`]); so are those that won't come
+//! ([`ContactsVcf::pictures_not_given`], [`ContactsVcf::pictures_past_held`]), apart.
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -27,6 +28,8 @@ pub const MAX_CONTACTS_FILE: u64 = 256 << 20;
 const MAX_ADDED: usize = 64 << 20;
 /// The most pictures one export asks a server for: the next ones wait for the next export.
 const MAX_ASKED: usize = 500;
+/// How many times in a row a server gives no answer about a picture before it's said to be missing.
+const FAILED: u8 = 2;
 
 const TOO_LONG: &str = "these contacts make a .vcf file of more than 256 MB: choose an address book, or search for some";
 pub(super) const REFUSALS: [&str; 1] = [TOO_LONG];
@@ -43,8 +46,24 @@ pub struct ContactsVcf {
     /// The contacts in it without their picture, and the groups left out, that their server is
     /// being asked for: exported again in a moment, they're whole.
     pub coming: usize,
+    /// The contacts in it without their picture, which the server was asked for more than once and
+    /// didn't give (it's asked again all the same).
+    pub pictures_not_given: usize,
+    /// The contacts in it without their picture because all of theirs together are more than is
+    /// kept at once: fewer of them have theirs.
+    pub pictures_past_held: usize,
     /// The contacts in it whose picture is too big to be kept on this computer.
     pub pictures_left_out: usize,
+}
+
+impl ContactsVcf {
+    /// What `contacts.exportVcf` answers of it, but where the file is.
+    pub fn answer(&self) -> serde_json::Value {
+        serde_json::json!({
+            "bytes": self.bytes, "contacts": self.contacts, "groups": self.groups, "groupsLeftOut": self.groups_left_out, "coming": self.coming,
+            "picturesNotGiven": self.pictures_not_given, "picturesPastHeld": self.pictures_past_held, "picturesLeftOut": self.pictures_left_out,
+        })
+    }
 }
 
 /// A contact group as it goes in a file.
@@ -157,16 +176,34 @@ impl Session {
         let mut said = ContactsVcf::default();
         // Asked first, of a list of its own: asking changes the session.
         let (mut groups, mut pictures) = (Vec::new(), Vec::new());
+        let (mut held, mut here) = (0usize, HashSet::new());
         for (account, there) in self.shown_people(query, account, book)? {
             let uid = there.card.uid.clone();
             if there.card.is_group() {
                 groups.push((account.to_string(), uid));
-            } else if self.own_photo_awaited(account, there) {
-                pictures.push(uid);
+            } else if let Some(awaited) = self.own_photo_awaited(account, there) {
+                held = held.saturating_add(awaited.let_go);
+                pictures.push((awaited, uid));
+            } else if there.card.photo.is_none()
+                && let Some(photo) = self.own_photo(&there.card)
+            {
+                held = held.saturating_add(photo.base64.len());
+                here.insert(uid);
             }
         }
-        said.coming = pictures.len();
-        for uid in pictures.iter().take(MAX_ASKED) {
+        // More than is kept at once: asking for those let go would only have others go in turn.
+        if held > Self::photos_held_at_most() {
+            let all = pictures.len();
+            pictures.retain(|(awaited, _)| awaited.let_go == 0);
+            said.pictures_past_held = all.saturating_sub(pictures.len());
+        } else if !pictures.is_empty() {
+            self.keep_photos_of(&here);
+        }
+        said.pictures_not_given = pictures.iter().filter(|(awaited, _)| awaited.failed >= FAILED).count();
+        said.coming = pictures.len().saturating_sub(said.pictures_not_given);
+        // Those that failed the least first: a server that never gives some keeps nobody else's.
+        pictures.sort_by_key(|(awaited, _)| awaited.failed);
+        for (_, uid) in pictures.iter().take(MAX_ASKED) {
             self.ask_own_photo(uid);
         }
         let mut read = HashMap::new();

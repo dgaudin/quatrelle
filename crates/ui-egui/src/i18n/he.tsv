@@ -4885,7 +4885,7 @@ key	Right	חץ ימינה
 	none of its columns is a contact's, or it is too big to be read	אף אחת מהעמודות שלו אינה של אנשי קשר, או שהוא גדול מדי לקריאה
 	Import contacts	ייבוא אנשי קשר
 	Export contacts (.vcf)	ייצוא אנשי קשר (‎.vcf)
-	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	ייבאו אנשי קשר מ-Outlook, מ-Google Contacts או מ-Thunderbird (CSV), או כרטיסי איש קשר (‎.vcf). אנשי הקשר המוצגים מיוצאים כ-CSV לאותן תוכנות, או כקובץ ‎.vcf אחד ששומר הכול.
+	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Yours go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	ייבאו אנשי קשר מ-Outlook, מ-Google Contacts או מ-Thunderbird (CSV), או כרטיסי איש קשר (‎.vcf). אנשי הקשר שלכם מיוצאים כ-CSV לאותן תוכנות, או כקובץ ‎.vcf אחד ששומר הכול.
 	Contacts (.csv, .vcf)	אנשי קשר (‎.csv, ‎.vcf)
 	This file is too big to import	הקובץ הזה גדול מדי לייבוא
 	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Export contacts (.vcf)” makes a file that keeps everything.	אנשי קשר שיש בהם יותר ממה שקובץ CSV יכול להכיל (תמונה, כתובת דואר אלקטרוני שישית…): {n}. הפקודה “ייצוא אנשי קשר (‎.vcf)” יוצרת קובץ ששומר הכול.
@@ -4893,3 +4893,9 @@ key	Right	חץ ימינה
 	Contact groups left out, with a member who has no address or can't be read here: {n}.	קבוצות אנשי קשר שהושמטו כי לחבר בהן אין כתובת או שלא ניתן לקרוא אותו כאן: {n}.
 	Pictures left out, too big to be kept on this computer: {n}.	תמונות שהושמטו כי הן גדולות מכדי להישמר במחשב הזה: {n}.
 	these contacts make a .vcf file of more than 256 MB: choose an address book, or search for some	אנשי הקשר האלה יוצרים קובץ ‎.vcf של יותר מ-256 MB: בחרו פנקס כתובות או חפשו חלק מהם
+	Contacts to export: {n}.	אנשי קשר לייצוא: {n}.
+	Contacts written to {file}: {n}.	אנשי קשר שנכתבו אל {file}: {n}.
+	Only those the search “{query}” finds.	רק אלה שהחיפוש ”{query}” מוצא.
+	Only those of the address book {book}.	רק אלה שבפנקס הכתובות {book}.
+	Pictures the server didn't give, though asked more than once: {n}.	תמונות שהשרת לא סיפק, אף שהתבקשו יותר מפעם אחת: {n}.
+	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	תמונות שהושמטו כי הן יותר ממה שאפשר לשמור בבת אחת: {n}. כדי לקבל אותן, ייצאו פנקס כתובות אחד בכל פעם או חפשו כמה אנשי קשר.

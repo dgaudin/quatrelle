@@ -4884,7 +4884,7 @@ key	Right	Rechts
 	none of its columns is a contact's, or it is too big to be read	keine der Spalten gehört zu Kontakten, oder die Datei ist zu groß, um gelesen zu werden
 	Import contacts	Kontakte importieren
 	Export contacts (.vcf)	Kontakte exportieren (.vcf)
-	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	Importieren Sie Kontakte aus Outlook, Google Contacts oder Thunderbird (CSV) oder Kontaktkarten (.vcf). Die unter „Kontakte“ angezeigten werden als CSV für dieselben Programme exportiert oder als eine .vcf-Datei, die alles enthält.
+	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Yours go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	Importieren Sie Kontakte aus Outlook, Google Contacts oder Thunderbird (CSV) oder Kontaktkarten (.vcf). Ihre eigenen werden als CSV für dieselben Programme exportiert oder als eine .vcf-Datei, die alles enthält.
 	Contacts (.csv, .vcf)	Kontakte (.csv, .vcf)
 	This file is too big to import	Diese Datei ist zu groß für den Import
 	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Export contacts (.vcf)” makes a file that keeps everything.	Kontakte, die mehr enthalten, als eine CSV-Datei aufnehmen kann (ein Bild, eine sechste E-Mail-Adresse…): {n}. „Kontakte exportieren (.vcf)“ erstellt eine Datei, die alles enthält.
@@ -4892,3 +4892,9 @@ key	Right	Rechts
 	Contact groups left out, with a member who has no address or can't be read here: {n}.	Ausgelassene Kontaktgruppen mit einem Mitglied, das keine Adresse hat oder hier nicht gelesen werden kann: {n}.
 	Pictures left out, too big to be kept on this computer: {n}.	Ausgelassene Bilder, die zu groß sind, um auf diesem Computer gespeichert zu werden: {n}.
 	these contacts make a .vcf file of more than 256 MB: choose an address book, or search for some	diese Kontakte ergeben eine .vcf-Datei von mehr als 256 MB: Wählen Sie ein Adressbuch, oder suchen Sie nach einigen
+	Contacts to export: {n}.	Zu exportierende Kontakte: {n}.
+	Contacts written to {file}: {n}.	In {file} geschriebene Kontakte: {n}.
+	Only those the search “{query}” finds.	Nur die Treffer der Suche „{query}“.
+	Only those of the address book {book}.	Nur die aus dem Adressbuch {book}.
+	Pictures the server didn't give, though asked more than once: {n}.	Bilder, die der Server trotz mehrfacher Anfrage nicht geliefert hat: {n}.
+	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	Ausgelassene Bilder, mehr als auf einmal behalten werden können: {n}. Exportieren Sie ein Adressbuch nach dem anderen, oder suchen Sie nach einigen Kontakten, um sie zu erhalten.

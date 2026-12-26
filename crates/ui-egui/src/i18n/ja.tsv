@@ -4885,7 +4885,7 @@ key	Right	→
 	none of its columns is a contact's, or it is too big to be read	連絡先の列が 1 つもないか、大きすぎて読み取れません
 	Import contacts	連絡先をインポート
 	Export contacts (.vcf)	連絡先をエクスポート (.vcf)
-	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	Outlook、Google Contacts、Thunderbird の連絡先 (CSV) や連絡先カード (.vcf) をインポートします。表示中の連絡先は、同じソフト向けの CSV、またはすべての情報が残る 1 つの .vcf ファイルとしてエクスポートできます。
+	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Yours go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	Outlook、Google Contacts、Thunderbird の連絡先 (CSV) や連絡先カード (.vcf) をインポートします。お使いの連絡先は、同じソフト向けの CSV、またはすべての情報が残る 1 つの .vcf ファイルとしてエクスポートできます。
 	Contacts (.csv, .vcf)	連絡先 (.csv, .vcf)
 	This file is too big to import	このファイルは大きすぎるためインポートできません
 	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Export contacts (.vcf)” makes a file that keeps everything.	CSV ファイルに収まらない情報（写真、6 件目のメール アドレスなど）がある連絡先: {n}。「連絡先をエクスポート (.vcf)」で作られるファイルにはすべてが残ります。
@@ -4893,3 +4893,9 @@ key	Right	→
 	Contact groups left out, with a member who has no address or can't be read here: {n}.	アドレスのないメンバー、またはここで読み取れないメンバーがいるため除外した連絡先グループ: {n}。
 	Pictures left out, too big to be kept on this computer: {n}.	大きすぎてこのコンピューターに保存できないため除外した写真: {n}。
 	these contacts make a .vcf file of more than 256 MB: choose an address book, or search for some	これらの連絡先の .vcf ファイルは 256 MB を超えます。アドレス帳を選ぶか、検索で絞り込んでください
+	Contacts to export: {n}.	エクスポートする連絡先: {n}。
+	Contacts written to {file}: {n}.	{file} に書き込んだ連絡先: {n}。
+	Only those the search “{query}” finds.	検索「{query}」で見つかったものだけです。
+	Only those of the address book {book}.	アドレス帳 {book} のものだけです。
+	Pictures the server didn't give, though asked more than once: {n}.	何度か求めてもサーバーから得られなかった写真: {n}。
+	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	一度に保持できる量を超えたため除外した写真: {n}。含めるには、アドレス帳を 1 つずつエクスポートするか、検索で絞り込んでください。

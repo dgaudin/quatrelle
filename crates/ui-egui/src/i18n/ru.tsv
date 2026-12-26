@@ -4889,7 +4889,7 @@ key	Right	Вправо
 	none of its columns is a contact's, or it is too big to be read	ни один из столбцов не относится к контактам, или файл слишком велик для чтения
 	Import contacts	Импорт контактов
 	Export contacts (.vcf)	Экспорт контактов (.vcf)
-	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	Импортируйте контакты из Outlook, Google Contacts или Thunderbird (CSV) либо карточки контактов (.vcf). Показанные контакты экспортируются в CSV для тех же программ или в один файл .vcf, в котором сохраняется всё.
+	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Yours go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	Импортируйте контакты из Outlook, Google Contacts или Thunderbird (CSV) либо карточки контактов (.vcf). Ваши контакты экспортируются в CSV для тех же программ или в один файл .vcf, в котором сохраняется всё.
 	Contacts (.csv, .vcf)	Контакты (.csv, .vcf)
 	This file is too big to import	Этот файл слишком велик для импорта
 	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Export contacts (.vcf)” makes a file that keeps everything.	Контакты, в которых больше, чем вмещает файл CSV (фотография, шестой адрес электронной почты…): {n}. Команда «Экспорт контактов (.vcf)» создаёт файл, в котором сохраняется всё.
@@ -4897,3 +4897,9 @@ key	Right	Вправо
 	Contact groups left out, with a member who has no address or can't be read here: {n}.	Пропущено групп контактов, в которых у участника нет адреса или его нельзя прочитать здесь: {n}.
 	Pictures left out, too big to be kept on this computer: {n}.	Пропущено фотографий, слишком больших для хранения на этом компьютере: {n}.
 	these contacts make a .vcf file of more than 256 MB: choose an address book, or search for some	эти контакты дают файл .vcf больше 256 МБ: выберите адресную книгу или найдите только некоторые
+	Contacts to export: {n}.	Контактов для экспорта: {n}.
+	Contacts written to {file}: {n}.	Контактов записано в {file}: {n}.
+	Only those the search “{query}” finds.	Только те, что находит поиск «{query}».
+	Only those of the address book {book}.	Только те, что в адресной книге {book}.
+	Pictures the server didn't give, though asked more than once: {n}.	Фотографии, которые сервер не отдал, хотя их запрашивали не раз: {n}.
+	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	Пропущено фотографий сверх того, что можно хранить одновременно: {n}. Чтобы получить их, экспортируйте адресные книги по одной или найдите только некоторые контакты.

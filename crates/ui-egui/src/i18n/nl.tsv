@@ -4886,7 +4886,7 @@ key	Right	Rechts
 	none of its columns is a contact's, or it is too big to be read	geen van de kolommen hoort bij contactpersonen, of het bestand is te groot om te lezen
 	Import contacts	Contactpersonen importeren
 	Export contacts (.vcf)	Contactpersonen exporteren (.vcf)
-	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	Importeer contactpersonen uit Outlook, Google Contacts of Thunderbird (CSV), of contactkaarten (.vcf). De getoonde contactpersonen worden geëxporteerd als CSV voor dezelfde programma's, of als één .vcf-bestand dat alles bewaart.
+	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Yours go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	Importeer contactpersonen uit Outlook, Google Contacts of Thunderbird (CSV), of contactkaarten (.vcf). Die van u worden geëxporteerd als CSV voor dezelfde programma's, of als één .vcf-bestand dat alles bewaart.
 	Contacts (.csv, .vcf)	Contactpersonen (.csv, .vcf)
 	This file is too big to import	Dit bestand is te groot om te importeren
 	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Export contacts (.vcf)” makes a file that keeps everything.	Contactpersonen met meer dan een CSV-bestand kan bevatten (een foto, een zesde e-mailadres…): {n}. ‘Contactpersonen exporteren (.vcf)’ maakt een bestand dat alles bewaart.
@@ -4894,3 +4894,9 @@ key	Right	Rechts
 	Contact groups left out, with a member who has no address or can't be read here: {n}.	Weggelaten contactgroepen waarvan een lid geen adres heeft of hier niet kan worden gelezen: {n}.
 	Pictures left out, too big to be kept on this computer: {n}.	Weggelaten foto's die te groot zijn om op deze computer te bewaren: {n}.
 	these contacts make a .vcf file of more than 256 MB: choose an address book, or search for some	deze contactpersonen geven een .vcf-bestand van meer dan 256 MB: kies een adresboek of zoek er enkele
+	Contacts to export: {n}.	Te exporteren contactpersonen: {n}.
+	Contacts written to {file}: {n}.	Contactpersonen geschreven naar {file}: {n}.
+	Only those the search “{query}” finds.	Alleen die de zoekopdracht “{query}” vindt.
+	Only those of the address book {book}.	Alleen die uit het adresboek {book}.
+	Pictures the server didn't give, though asked more than once: {n}.	Foto's die de server niet gaf, hoewel er meer dan eens om is gevraagd: {n}.
+	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	Weggelaten foto's, meer dan er tegelijk bewaard kunnen worden: {n}. Exporteer één adresboek tegelijk of zoek enkele contactpersonen om ze te krijgen.

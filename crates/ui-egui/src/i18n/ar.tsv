@@ -4893,7 +4893,7 @@ key	Right	سهم لليمين
 	none of its columns is a contact's, or it is too big to be read	لا يخص أيٌّ من أعمدته جهات الاتصال، أو أنه كبير جدًا بحيث تتعذر قراءته
 	Import contacts	استيراد جهات الاتصال
 	Export contacts (.vcf)	تصدير جهات الاتصال (‎.vcf)
-	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Those shown in People go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	استورد جهات الاتصال من Outlook أو Google Contacts أو Thunderbird (CSV)، أو بطاقات جهات الاتصال (‎.vcf). وتُصدَّر جهات الاتصال المعروضة في «الأشخاص» بتنسيق CSV للبرامج نفسها، أو في ملف ‎.vcf واحد يحتفظ بكل ما فيها.
+	Bring in contacts from Outlook, Google Contacts or Thunderbird (CSV), or contact cards (.vcf). Yours go out as CSV for the same programs, or as one .vcf file that keeps everything they have.	استورد جهات الاتصال من Outlook أو Google Contacts أو Thunderbird (CSV)، أو بطاقات جهات الاتصال (‎.vcf). وتُصدَّر جهات اتصالك بتنسيق CSV للبرامج نفسها، أو في ملف ‎.vcf واحد يحتفظ بكل ما فيها.
 	Contacts (.csv, .vcf)	جهات الاتصال (‎.csv، ‎.vcf)
 	This file is too big to import	حجم هذا الملف كبير جدًا بحيث لا يمكن استيراده
 	Contacts with more than a CSV file can hold (a picture, a sixth e-mail address…): {n}. “Export contacts (.vcf)” makes a file that keeps everything.	جهات اتصال تحتوي على أكثر مما يتسع له ملف CSV (صورة، عنوان بريد إلكتروني سادس…): {n}. ينشئ الأمر «تصدير جهات الاتصال (‎.vcf)» ملفًا يحتفظ بكل شيء.
@@ -4901,3 +4901,9 @@ key	Right	سهم لليمين
 	Contact groups left out, with a member who has no address or can't be read here: {n}.	مجموعات جهات اتصال مستبعدة لأن فيها عضوًا بلا عنوان أو تتعذر قراءته هنا: {n}.
 	Pictures left out, too big to be kept on this computer: {n}.	صور مستبعدة لأنها أكبر من أن تُحفظ على هذا الكمبيوتر: {n}.
 	these contacts make a .vcf file of more than 256 MB: choose an address book, or search for some	تُكوّن جهات الاتصال هذه ملف ‎.vcf يتجاوز 256 م.ب: اختر دفتر عناوين أو ابحث عن بعضها
+	Contacts to export: {n}.	جهات الاتصال المراد تصديرها: {n}.
+	Contacts written to {file}: {n}.	جهات الاتصال المكتوبة في {file}: {n}.
+	Only those the search “{query}” finds.	فقط ما يعثر عليه البحث «{query}».
+	Only those of the address book {book}.	فقط ما في دفتر العناوين {book}.
+	Pictures the server didn't give, though asked more than once: {n}.	صور لم يقدّمها الخادم رغم طلبها أكثر من مرة: {n}.
+	Pictures left out, more than can be kept at once: {n}. Export one address book at a time, or search for some, to have them.	صور مستبعدة لأنها أكثر مما يمكن حفظه دفعة واحدة: {n}. للحصول عليها، صدّر دفتر عناوين واحدًا في كل مرة أو ابحث عن بعض جهات الاتصال.
