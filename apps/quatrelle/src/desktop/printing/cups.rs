@@ -8,19 +8,28 @@
 //!
 //! Where they aren't (a Flatpak), there's no way to a printer here but the system's print window.
 
-use std::io::Read as _;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 use quatrelle_engine::print::cups;
 use quatrelle_ui_egui::{Abilities, PrintJob, PrintOutcome, Printer};
 
 use super::file::{JobFile, shown_title};
+use super::said;
 
-/// How long `lp` has to take a file: it hands it to the printing system and returns.
+/// How long `lp` has to take a file, however short: it hands it to the printing system and returns.
+/// A big one to a slow server has a second more for each [`LP_PACE`] bytes, up to [`LP_LONGEST`].
 const LP_WAIT: Duration = Duration::from_secs(60);
+const LP_PACE: usize = 64 * 1024;
+const LP_LONGEST: Duration = Duration::from_secs(20 * 60);
+/// Most kept of what it says of an error, and how long what it said last is waited for once it
+/// ended.
+const MAX_SAID: usize = 2048;
+const LAST_WORDS: Duration = Duration::from_millis(500);
 /// How long `lpstat` and `lpoptions` have to answer: a print server may be out of reach, and
 /// the printers of the network are looked for.
 const ASK_WAIT: Duration = Duration::from_secs(12);
@@ -65,6 +74,7 @@ impl Cups {
     }
 
     /// `job` handed to its printer: sent, or why not, in CUPS' own words; given up once `stop`ped.
+    /// Stopped once `lp` runs, or out of time, it may have gone already: that's said.
     pub(super) fn print(&self, job: &PrintJob, stop: &AtomicBool) -> PrintOutcome {
         if job.printer.as_deref().is_some_and(|p| !cups::is_printer(p)) {
             return PrintOutcome::Failed("no such printer".into());
@@ -73,6 +83,9 @@ impl Cups {
             Ok(f) => f,
             Err(e) => return PrintOutcome::Failed(e),
         };
+        if stop.load(Ordering::Relaxed) {
+            return PrintOutcome::Cancelled;
+        }
         // A page on its side is wider than tall in the PDF: CUPS turns it to go on the paper.
         let args = cups::lp_arguments(&shown_title(&job.title), job.printer.as_deref(), job.copies, Some(job.paper), job.sides);
         let spawned =
@@ -81,33 +94,81 @@ impl Cups {
             Ok(c) => c,
             Err(e) => return PrintOutcome::Failed(format!("lp couldn't start: {e}")),
         };
-        let start = Instant::now();
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break status,
-                Ok(None) if stop.load(Ordering::Relaxed) => {
-                    end(&mut child);
-                    return PrintOutcome::Cancelled;
+        let words = Words::of(child.stderr.take());
+        let (start, wait) = (Instant::now(), lp_wait(job.pdf.len()));
+        let (status, why) = loop {
+            let why = match child.try_wait() {
+                Ok(Some(status)) => break (Some(status), ""),
+                Ok(None) if stop.load(Ordering::Relaxed) => "cancelled as it went",
+                Ok(None) if start.elapsed() < wait => {
+                    std::thread::sleep(Duration::from_millis(20));
+                    continue;
                 }
-                Ok(None) if start.elapsed() < LP_WAIT => std::thread::sleep(Duration::from_millis(20)),
-                Ok(None) => {
-                    end(&mut child);
-                    return PrintOutcome::Failed("the printing system didn't answer".into());
-                }
-                Err(e) => return PrintOutcome::Failed(e.to_string()),
-            }
+                Ok(None) => "the printing system didn't answer",
+                Err(_) => "lp was lost sight of",
+            };
+            // Ended meanwhile, it says itself how that went.
+            let _ = child.kill();
+            break (child.wait().ok(), why);
         };
-        if status.success() {
-            return PrintOutcome::Sent;
+        match status {
+            Some(s) if s.success() => PrintOutcome::Sent,
+            // It says no: nothing was printed.
+            Some(s) if s.code().is_some() => {
+                let words = words.first_lines();
+                PrintOutcome::Failed(if words.is_empty() { s.to_string() } else { words })
+            }
+            // Killed, here or by something else, with the document on its way.
+            Some(s) => PrintOutcome::Perhaps(if why.is_empty() { s.to_string() } else { why.to_string() }),
+            None => PrintOutcome::Perhaps(why.to_string()),
         }
-        // What it said, a line or two of it.
-        let mut said = Vec::new();
-        if let Some(err) = child.stderr.take() {
-            let _ = err.take(2048).read_to_end(&mut said);
+    }
+}
+
+/// How long `lp` has to take a document of so many bytes.
+fn lp_wait(bytes: usize) -> Duration {
+    let more = u64::try_from(bytes.div_euclid(LP_PACE)).unwrap_or(u64::MAX);
+    LP_WAIT.saturating_add(Duration::from_secs(more)).min(LP_LONGEST)
+}
+
+/// What a program says of its errors, read as it comes, on a thread of its own (one that says more
+/// than a pipe holds waited to be read, and was given up): its first [`MAX_SAID`] bytes.
+struct Words {
+    kept: Arc<Mutex<Vec<u8>>>,
+    ended: mpsc::Receiver<()>,
+}
+
+impl Words {
+    fn of(from: Option<impl Read + Send + 'static>) -> Words {
+        let kept: Arc<Mutex<Vec<u8>>> = Arc::default();
+        let (tx, ended) = mpsc::channel();
+        if let Some(mut from) = from {
+            let kept = kept.clone();
+            let read = move || {
+                let mut piece = [0u8; 4096];
+                while let Ok(n) = from.read(&mut piece)
+                    && n > 0
+                {
+                    let mut kept = kept.lock().unwrap_or_else(PoisonError::into_inner);
+                    let room = MAX_SAID.saturating_sub(kept.len()).min(n);
+                    kept.extend_from_slice(piece.get(..room).unwrap_or_default());
+                }
+                let _ = tx.send(());
+            };
+            if let Err(e) = std::thread::Builder::new().name("print-words".into()).spawn(read) {
+                log::warn!("printing: no thread to read what lp says: {e}");
+            }
         }
-        let said = String::from_utf8_lossy(&said).into_owned();
-        let said: Vec<&str> = said.lines().map(str::trim).filter(|l| !l.is_empty()).take(2).collect();
-        PrintOutcome::Failed(if said.is_empty() { status.to_string() } else { said.join(" ") })
+        Words { kept, ended }
+    }
+
+    /// A line or two of it, fit to be shown, once the program ended (something it started may hold
+    /// the pipe open: not waited for).
+    fn first_lines(&self) -> String {
+        let _ = self.ended.recv_timeout(LAST_WORDS);
+        let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        let text = String::from_utf8_lossy(&kept);
+        said(&text.lines().map(str::trim).filter(|l| !l.is_empty()).take(2).collect::<Vec<_>>().join(" "))
     }
 }
 
@@ -263,6 +324,50 @@ cat "$last" >> "$here/said""#;
         let noted = Stand::new("hostile", NOTE, "", "");
         assert!(matches!(noted.cups.print(&job("x", Some("-oraw")), &no), PrintOutcome::Failed(_)));
         assert_eq!(noted.said("said"), "", "never run");
+    }
+
+    /// Review 1.15, B5: `lp` stopped, or ended by something else, once it runs may have sent the
+    /// document: it was said cancelled, or to have failed, and tried again it printed twice. One that
+    /// had ended says how that went; one stopped before it ran is cancelled.
+    #[test]
+    fn one_stopped_on_its_way_may_have_been_printed() {
+        let going = Stand::new("going", "echo started > \"$here/said\"\nexec sleep 30", "", "");
+        let stop = Arc::new(AtomicBool::new(false));
+        let (told, dir) = (stop.clone(), going.dir.clone());
+        let stopper = std::thread::spawn(move || {
+            for _ in 0..500 {
+                if dir.join("said").exists() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            told.store(true, Ordering::Relaxed);
+        });
+        assert!(matches!(going.cups.print(&job("x", None), &stop), PrintOutcome::Perhaps(_)));
+        stopper.join().unwrap();
+        let never = Stand::new("never", NOTE, "", "");
+        assert_eq!(never.cups.print(&job("x", None), &AtomicBool::new(true)), PrintOutcome::Cancelled);
+        assert_eq!(never.said("said"), "", "it never ran");
+        let killed = Stand::new("killed", "kill -9 $$", "", "");
+        assert!(matches!(killed.cups.print(&job("x", None), &AtomicBool::new(false)), PrintOutcome::Perhaps(_)));
+    }
+
+    /// Review 1.15, B5 and B8: `lp` that says more than a pipe holds went on until it was given up;
+    /// what a print server says is shown on a line of its own, nothing in it hiding or turning what it
+    /// says. A big document has longer to go.
+    #[test]
+    fn what_lp_says_is_read_as_it_comes_and_cleaned() {
+        let long = "i=0; while [ $i -lt 4000 ]; do echo 'lp: a very long story about a printer that is out of paper' >&2; i=$((i+1)); done; exit 1";
+        let began = Instant::now();
+        let stand = Stand::new("talks", long, "", "");
+        let PrintOutcome::Failed(why) = stand.cups.print(&job("x", None), &AtomicBool::new(false)) else { panic!("refused") };
+        assert!(why.starts_with("lp: a very long story") && why.chars().count() <= 300, "{why}");
+        assert!(began.elapsed() < Duration::from_secs(30), "{:?}", began.elapsed());
+        let hostile = "printf 'lp: \\342\\200\\256fdp.exe \\033[2Jqueue\\a stopped\\n\\n' >&2; exit 1";
+        let stand = Stand::new("turns", hostile, "", "");
+        assert_eq!(stand.cups.print(&job("x", None), &AtomicBool::new(false)), PrintOutcome::Failed("lp: fdp.exe [2Jqueue stopped".into()));
+        assert_eq!((lp_wait(0), lp_wait(usize::MAX)), (LP_WAIT, LP_LONGEST));
+        assert!(lp_wait(64 << 20) > Duration::from_secs(600));
     }
 
     /// The printers there are, the default one told, those whose names aren't printers' left out;

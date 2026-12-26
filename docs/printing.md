@@ -2,19 +2,21 @@
 
 **File › Print** (Ctrl+P) shows the pages as they will print, on every system, in Quatrelle's own
 window: the pages at the right, what is chosen at the left. Nothing is sent before **Print**. The
-preview is drawn from the very document that is sent, so what is seen is what prints.
+preview is drawn from the very document that is sent, so what is seen is what prints: while the pages
+are laid out again after a choice, or the attachments made ready, **Print** can't be pressed.
 
 It opens on what the window shows: in Mail the message read, those selected, or the list; the
 calendar's days; the contacts; the tasks; and, from an appointment's or a contact's form, what the
 form holds, saved or not. In a message's own window it opens there. **Quick print**, on a message's
-menus, asks nothing: the message goes to the default printer at once.
+menus, asks nothing: the message goes to the default printer at once. With no default printer, or for
+a message longer than one document holds, the page opens instead and says why.
 
 ## 1. What is chosen
 
 | Choice | |
 |---|---|
-| Printer | The system's printers, the default one first chosen; the last one chosen is offered again until Quatrelle closes. |
-| Copies | Made by the printer. One that makes none by itself is given them in the document, each starting on a new sheet when both sides are printed. |
+| Printer | The system's printers. The last one picked is offered again until Quatrelle closes, else the system's default one; never another, even alone in the list: with neither, **Print** waits for one to be picked, and the page says so. |
+| Copies | Made by the printer. One that makes none by itself is given them in the document, each starting on a new sheet when both sides are printed. More pages than one document holds (5,000) are refused, never fewer copies sent. |
 | Style | Below. |
 | Pages | All of them, or those typed: `1-3, 5, 8-`. Only those are in the document sent; each keeps its number. |
 | Sides | One, or both, turned on the long edge or the short one. Not offered for a printer that says it prints on one side only. |
@@ -47,6 +49,10 @@ message, its page's number.
 | Linux and the BSDs, in a Flatpak or without CUPS | The desktop's print window (the XDG print portal), which asks for the printer and the copies. It is offered beside CUPS too. |
 | The browser | The pages are handed over as a PDF, printed from its viewer. |
 
+**Cancel** stops a document that hasn't gone. One stopped, or lost sight of, once it had begun to go is
+said to be perhaps printed: the printer's queue tells, before it is tried again. Closing Quatrelle
+waits a few seconds for a document on its way to the printer.
+
 ## 4. What is protected
 
 - **The document:** written to a file only you can read, in a folder only you can open, just long
@@ -55,8 +61,15 @@ message, its page's number.
   Quatrelle, within the bounds it shows them with, and only their dots are printed. Nothing on the
   web is loaded to print, and no program is started for an attachment.
 - **A printer's name** is chosen by whoever set it up, on the network too: one that could be taken
-  for an option, a path or a command isn't offered.
-- **Bounds:** 500 pages to a document (its last page says when more was left out), 200 pages of PDFs
+  for an option, a path or a command isn't offered. One that only announced itself on the network is
+  neither chosen nor asked anything before it is picked.
+- **A message that came encrypted** doesn't tell the printer's queue its subject: the job is called
+  "Quatrelle".
+- **What a printer's driver or a print server answers** is read guarded: one that breaks what reads it
+  is said, and Quatrelle goes on. Its words are shown on a line, cleaned and cut.
+- **An AI agent** can't print, and is asked about before it changes a page setup, which puts words over
+  and under every page.
+- **Bounds:** 500 pages to a document (the print page and its last page say when more was left out), 200 pages of PDFs
   attached, 5,000 rows to a list; the preview draws the pages on screen and keeps 96 MB of them.
 
 ## 5. What it doesn't do

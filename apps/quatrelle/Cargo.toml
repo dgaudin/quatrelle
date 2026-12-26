@@ -98,6 +98,10 @@ winsafe = { version = "0.0.29", default-features = false, features = ["dwm", "ke
 # Printing (`desktop/printing/spooler.rs`): the printers, what each can do, and a PDF drawn to one by
 # Windows' own reader, in safe wrappers over Win32 and WinRT (BSD-3-Clause). Its default `pdfium`
 # feature downloads a library as it's built: off. Pinned: read what changed before moving it.
+# Its readers `unwrap` what a driver answers (`ticket/document/reader.rs`): it's only called behind
+# `catch_unwind`, on a thread of its own (`desktop/printing.rs`). Not to be bounded from here: the
+# sizes a driver or the spooler gives for its settings (`DEVMODE`) and its lists are allocated as
+# they come (`ticket/print_ticket.rs`, `printer/device.rs`).
 winprint = { version = "=0.4.2", default-features = false }
 
 [target.'cfg(target_os = "macos")'.dependencies]

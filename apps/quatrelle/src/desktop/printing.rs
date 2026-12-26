@@ -14,16 +14,21 @@
 //!   (`appearance/portal.rs`), opened before the process is closed.
 //! - **Windows:** the print spooler (`printing/spooler.rs`).
 //!
-//! What asks the system anything runs on a thread: a print server may be out of reach.
+//! What asks the system anything runs on a thread: a print server may be out of reach. It runs
+//! guarded: a driver's or a server's answer that breaks what reads it leaves Quatrelle as it was,
+//! and is said. What was given up, or broke, once a document had begun to go is said to be perhaps
+//! printed, never to have failed: tried again, it would print twice.
 //!
 //! The PDF is written to a file of its own only long enough to be handed over
 //! (`printing/file.rs`); for the portal, removed as soon as it's open: the open descriptor keeps
 //! its bytes for the portal to read.
 
 use std::collections::HashMap;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock, mpsc};
 
+use quatrelle_engine::model::pim::teams::short_line;
 use quatrelle_ui_egui::{Abilities, PrintJob, PrintOutcome, Printer, Printers};
 
 #[cfg(unix)]
@@ -44,21 +49,80 @@ pub(crate) struct Printing {
     answer: Option<mpsc::Receiver<PrintOutcome>>,
     /// Set to give up the document being sent.
     stop: Arc<AtomicBool>,
-    printers: Option<Answer<Vec<Printer>>>,
+    /// None: they couldn't be asked for.
+    printers: Option<Answer<Option<Vec<Printer>>>>,
     abilities: HashMap<String, Answer<Abilities>>,
     /// Whether the desktop has a print window (its portal's Print).
     window: Option<Answer<bool>>,
 }
 
-/// `ask` done on a thread of its own, its answer to come; when no thread starts, `none` at once.
-fn asked<T: Send + Sync + 'static>(name: &str, none: T, ask: impl FnOnce() -> T + Send + 'static) -> Answer<T> {
+/// `ask` done on a thread of its own, its answer to come; the default one when it breaks down on
+/// what it's told (always answered: the page waits for it), and at once when no thread starts.
+fn asked<T: Default + Send + Sync + 'static>(name: &'static str, ask: impl FnOnce() -> T + Send + 'static) -> Answer<T> {
     let answer: Answer<T> = Arc::default();
     let slot = answer.clone();
-    if let Err(e) = std::thread::Builder::new().name(name.into()).spawn(move || _ = slot.set(ask())) {
+    let run = move || {
+        let said = catch_unwind(AssertUnwindSafe(ask)).unwrap_or_else(|_| {
+            log::warn!("printing: {name}: the system's answer couldn't be read");
+            T::default()
+        });
+        let _ = slot.set(said);
+    };
+    if let Err(e) = std::thread::Builder::new().name(name.into()).spawn(run) {
         log::warn!("printing: no thread to ask the system with: {e}");
-        let _ = answer.set(none);
+        let _ = answer.set(T::default());
     }
     answer
+}
+
+/// `print`, told where to note that the document has begun to go (`begun`): broken down before, it
+/// failed; after, nobody knows.
+fn guarded(begun: &AtomicBool, print: impl FnOnce() -> PrintOutcome) -> PrintOutcome {
+    catch_unwind(AssertUnwindSafe(print)).unwrap_or_else(|_| {
+        let why = quatrelle_ui_egui::SENDING_BROKE.to_string();
+        if begun.load(Ordering::Relaxed) { PrintOutcome::Perhaps(why) } else { PrintOutcome::Failed(why) }
+    })
+}
+
+/// `print` (guarded) on a thread of its own, waited for: it's told of `stop`, and once stopped has
+/// `grace` to end. What can't be interrupted (Windows' spooler, once it has the last page) is left
+/// to end alone: Cancel is answered all the same.
+#[cfg(any(windows, test))]
+fn stoppable(
+    stop: &Arc<AtomicBool>,
+    grace: std::time::Duration,
+    print: impl FnOnce(&AtomicBool, &AtomicBool) -> PrintOutcome + Send + 'static,
+) -> PrintOutcome {
+    const STEP: std::time::Duration = std::time::Duration::from_millis(50);
+    let begun = Arc::new(AtomicBool::new(false));
+    let (tx, rx) = mpsc::channel();
+    let (told, started) = (stop.clone(), begun.clone());
+    let run = move || _ = tx.send(guarded(&started, || print(&told, &started)));
+    if let Err(e) = std::thread::Builder::new().name("print-send".into()).spawn(run) {
+        return PrintOutcome::Failed(format!("no thread to print with: {e}"));
+    }
+    let mut stopped: Option<std::time::Instant> = None;
+    loop {
+        match rx.recv_timeout(STEP) {
+            Ok(outcome) => return outcome,
+            Err(mpsc::RecvTimeoutError::Disconnected) => return PrintOutcome::Perhaps("the print thread stopped".into()),
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+        }
+        if stop.load(Ordering::Relaxed) && stopped.get_or_insert_with(std::time::Instant::now).elapsed() >= grace {
+            // Not begun, it won't: `print` looks at `stop` once it has said that it begins.
+            return if begun.load(Ordering::SeqCst) {
+                PrintOutcome::Perhaps("cancelled, but the printing system had it all".into())
+            } else {
+                PrintOutcome::Cancelled
+            };
+        }
+    }
+}
+
+/// What a program, a server or a driver says of why it didn't print: on one line, no character in
+/// it that hides or turns what it says, no longer than a line or two.
+fn said(why: &str) -> String {
+    short_line(why, 300)
 }
 
 impl Printing {
@@ -73,12 +137,12 @@ impl Printing {
         }
         let printers = self.printers.get_or_insert_with(|| {
             #[cfg(unix)]
-            let ask = move || cups.printers();
+            let ask = move || Some(cups.printers());
             #[cfg(windows)]
             let ask = spooler::printers;
-            asked("printers", Vec::new(), ask)
+            asked("printers", ask)
         });
-        printers.get().map_or(Printers::Asking, |p| Printers::Found(p.clone()))
+        printers.get().map_or(Printers::Asking, |p| p.clone().map_or(Printers::Unknown, Printers::Found))
     }
 
     #[cfg(not(any(unix, windows)))]
@@ -97,7 +161,7 @@ impl Printing {
             let ask = move || cups.abilities(&of);
             #[cfg(windows)]
             let ask = move || spooler::abilities(&of);
-            asked("printer-abilities", Abilities::default(), ask)
+            asked("printer-abilities", ask)
         });
         answer.get().cloned()
     }
@@ -122,7 +186,7 @@ impl Printing {
             #[cfg(unix)]
             let outcome = cups.print(&job, &stop);
             #[cfg(windows)]
-            let outcome = spooler::print(&job, &stop);
+            let outcome = spooler::print(job, &stop);
             outcome
         })
     }
@@ -141,7 +205,9 @@ impl Printing {
     #[cfg_attr(not(any(unix, windows)), allow(dead_code))]
     fn on_a_thread(&mut self, name: &str, print: impl FnOnce() -> PrintOutcome + Send + 'static) -> bool {
         let (tx, rx) = mpsc::channel();
-        match std::thread::Builder::new().name(name.into()).spawn(move || _ = tx.send(print())) {
+        // Begun as soon as it runs: each way knows better what it had done when it says so.
+        let run = move || _ = tx.send(guarded(&AtomicBool::new(true), print));
+        match std::thread::Builder::new().name(name.into()).spawn(run) {
             Ok(_) => {
                 self.answer = Some(rx);
                 true
@@ -156,7 +222,7 @@ impl Printing {
     /// Whether the desktop has a print window of its own, once it's known (asked the first time).
     #[cfg(all(unix, not(target_os = "macos")))]
     pub(crate) fn has_window(&mut self) -> bool {
-        self.window.get_or_insert_with(|| asked("print-window", false, portal::is_there)).get().copied().unwrap_or(false)
+        self.window.get_or_insert_with(|| asked("print-window", portal::is_there)).get().copied().unwrap_or(false)
     }
 
     #[cfg(not(all(unix, not(target_os = "macos"))))]
@@ -180,12 +246,12 @@ impl Printing {
         false
     }
 
-    /// The outcome, once the thread has it; a thread gone without one failed.
+    /// The outcome, once the thread has it; a thread gone without one leaves nothing known.
     pub(crate) fn take(&mut self) -> Option<PrintOutcome> {
         let outcome = match self.answer.as_ref()?.try_recv() {
             Ok(o) => o,
             Err(mpsc::TryRecvError::Empty) => return None,
-            Err(mpsc::TryRecvError::Disconnected) => PrintOutcome::Failed("the print thread stopped".into()),
+            Err(mpsc::TryRecvError::Disconnected) => PrintOutcome::Perhaps("the print thread stopped".into()),
         };
         self.answer = None;
         Some(outcome)
@@ -254,6 +320,7 @@ mod portal {
         match printed {
             Ok(outcome) => outcome,
             Err(e) => {
+                let e = super::said(&e);
                 log::warn!("printing through the portal: {e}");
                 PrintOutcome::Failed(e)
             }
@@ -286,8 +353,11 @@ mod portal {
         let file = super::unlinked_copy(&std::env::temp_dir(), pdf)?;
         let handle = format!("quatrelle_print_{n}");
         let body: PrintBody<'_> = ("", title, Fd::from(&file), print_options(&handle, token));
-        let (code, _) = request(bus, "Print", &handle, bus.call_method(Some(DESKTOP), PATH, Some(PRINT), "Print", &body)).await?;
-        Ok(printed(code))
+        // The desktop has the document: its answer lost isn't a failure.
+        match request(bus, "Print", &handle, bus.call_method(Some(DESKTOP), PATH, Some(PRINT), "Print", &body)).await {
+            Ok((code, _)) => Ok(printed(code)),
+            Err(e) => Ok(PrintOutcome::Perhaps(e)),
+        }
     }
 
     /// `PreparePrint`'s options: the request's name, and a window that waits for an answer.
@@ -366,6 +436,8 @@ mod portal {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
 
     /// The PDF handed over reads back whole from its descriptor, and no file is left.
@@ -400,6 +472,64 @@ mod tests {
         let (tx, rx) = mpsc::channel::<PrintOutcome>();
         p.answer = Some(rx);
         drop(tx);
-        assert!(matches!(p.take(), Some(PrintOutcome::Failed(_))));
+        assert!(matches!(p.take(), Some(PrintOutcome::Perhaps(_))));
+    }
+
+    /// A panic as a third-party reader's: unwound without the panic hook.
+    fn breaks_down<T>() -> T {
+        std::panic::resume_unwind(Box::new("an answer that breaks what reads it"))
+    }
+
+    /// The outcome of `p`, waited for.
+    fn outcome(p: &mut Printing) -> PrintOutcome {
+        (0..500).find_map(|_| p.take().or_else(|| (std::thread::sleep(Duration::from_millis(20)), None).1)).expect("an outcome")
+    }
+
+    /// Review 1.15, B1: a driver's answer that broke what reads it left the page asking for ever; one
+    /// that breaks the sending is said, a failure when nothing had gone, else perhaps printed.
+    #[test]
+    fn what_breaks_down_is_answered() {
+        let answer = asked::<Option<Vec<Printer>>>("test", breaks_down);
+        let said = (0..500).find_map(|_| answer.get().or_else(|| (std::thread::sleep(Duration::from_millis(20)), None).1));
+        assert_eq!(said, Some(&None), "answered: they couldn't be asked for");
+        let mut p = Printing::default();
+        assert!(p.on_a_thread("test", breaks_down));
+        assert!(matches!(outcome(&mut p), PrintOutcome::Perhaps(_)));
+        let stop = Arc::default();
+        assert!(matches!(stoppable(&stop, Duration::ZERO, |_, _| breaks_down()), PrintOutcome::Failed(_)), "before it began");
+        let late = stoppable(&stop, Duration::ZERO, |_, begun| {
+            begun.store(true, Ordering::Relaxed);
+            breaks_down()
+        });
+        assert!(matches!(late, PrintOutcome::Perhaps(_)));
+    }
+
+    /// Review 1.15, B6: once the last page was given over, Cancel did nothing for up to twenty
+    /// minutes. It's answered shortly, and what had gone isn't called cancelled; one that hears it
+    /// says what it did.
+    #[test]
+    fn cancel_is_answered_whatever_the_spooler_does() {
+        let stop = Arc::new(AtomicBool::new(true));
+        let began = std::time::Instant::now();
+        let deaf = |begins: bool| {
+            stoppable(&stop, Duration::from_millis(100), move |_, begun| {
+                begun.store(begins, Ordering::SeqCst);
+                std::thread::sleep(Duration::from_secs(20));
+                PrintOutcome::Sent
+            })
+        };
+        assert!(matches!(deaf(true), PrintOutcome::Perhaps(_)));
+        assert_eq!(deaf(false), PrintOutcome::Cancelled, "nothing had gone, and nothing will");
+        assert!(began.elapsed() < Duration::from_secs(10));
+        let hears =
+            stoppable(
+                &stop,
+                Duration::from_secs(30),
+                |stop, _| {
+                    if stop.load(Ordering::Relaxed) { PrintOutcome::Cancelled } else { PrintOutcome::Sent }
+                },
+            );
+        assert_eq!(hears, PrintOutcome::Cancelled);
+        assert_eq!(stoppable(&Arc::default(), Duration::ZERO, |_, _| PrintOutcome::Sent), PrintOutcome::Sent);
     }
 }

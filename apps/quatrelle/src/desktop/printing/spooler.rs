@@ -6,14 +6,16 @@
 //!
 //! What Windows' reader is given is always Quatrelle's own PDF: a PDF attached was turned to
 //! pictures before it got in. Everything here runs on a thread of its own: a driver may take
-//! seconds to say what it can do, and its queue longer.
+//! seconds to say what it can do, and its queue longer. `winprint` reads what the driver answers,
+//! and can break down on it: each call is made behind the guards of `printing.rs`.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use quatrelle_engine::Paper;
 use quatrelle_ui_egui::{Abilities, PrintJob, PrintOutcome, Printer, Sides};
-use winprint::printer::{FilePrinter as _, PrinterDevice, TimedPrinter as _, WinPdfPrinter};
+use winprint::printer::{DxgiPrintContextError, FilePrinter as _, PrinterDevice, TimedPrinter as _, WinPdfPrinter, WinPdfPrinterError};
 use winprint::ticket::{
     Copies, FeatureOptionPackWithPredefined as _, PredefinedDuplexType, PredefinedPageOrientation, PrintCapabilities, PrintTicket, PrintTicketBuilder,
 };
@@ -23,17 +25,17 @@ use super::file::JobFile;
 /// How long a document has to get to the queue: a big one on a slow driver takes minutes, and it
 /// can be stopped meanwhile.
 const SEND_WAIT: Duration = Duration::from_secs(20 * 60);
+/// How long one stopped has to end. Stopped between two pages it's cancelled at once; once the
+/// spooler has the last one, nothing but the queue stops it.
+const STOP_WAIT: Duration = Duration::from_secs(5);
 /// Most printers listed.
 const MAX_PRINTERS: usize = 200;
 
-/// The printers there are, the user's default one told.
-pub(super) fn printers() -> Vec<Printer> {
+/// The printers there are, the user's default one told; none when they couldn't be asked for.
+pub(super) fn printers() -> Option<Vec<Printer>> {
     let default = PrinterDevice::user_default().ok().flatten().map(|d| d.name().to_string());
-    let all = PrinterDevice::all().unwrap_or_else(|e| {
-        log::warn!("printing: the printers couldn't be listed: {}", whole(&e));
-        Vec::new()
-    });
-    all.into_iter().take(MAX_PRINTERS).map(|d| Printer { default: default.as_deref() == Some(d.name()), id: d.name().to_string() }).collect()
+    let all = PrinterDevice::all().inspect_err(|e| log::warn!("printing: the printers couldn't be listed: {}", whole(e))).ok()?;
+    Some(all.into_iter().take(MAX_PRINTERS).map(|d| Printer { default: default.as_deref() == Some(d.name()), id: d.name().to_string() }).collect())
 }
 
 /// What `printer` can do, as its driver says.
@@ -58,7 +60,8 @@ pub(super) fn abilities(printer: &str) -> Abilities {
         .duplexes()
         .any(|d| matches!(d.as_predefined_name(), Some(PredefinedDuplexType::TwoSidedLongEdge | PredefinedDuplexType::TwoSidedShortEdge)));
     a.two_sided = Some(both);
-    a.copies = can.max_copies().map(|c| c.0.max(1));
+    // One that doesn't say how many it makes is given them in the document.
+    a.copies = Some(can.max_copies().map_or(1, |c| c.0.max(1)));
     a
 }
 
@@ -71,37 +74,43 @@ fn is_paper(media: &winprint::ticket::PageMediaSize, paper: Paper) -> bool {
 }
 
 /// `job` drawn to its printer (the user's default one when it names none); given up once
-/// `stop`ped.
-pub(super) fn print(job: &PrintJob, stop: &AtomicBool) -> PrintOutcome {
-    match send(job, stop) {
-        Ok(outcome) => outcome,
-        Err(e) => PrintOutcome::Failed(e),
-    }
+/// `stop`ped, whatever the spooler does with it then.
+pub(super) fn print(job: PrintJob, stop: &Arc<AtomicBool>) -> PrintOutcome {
+    super::stoppable(stop, STOP_WAIT, move |stop, begun| send(&job, stop, begun).unwrap_or_else(PrintOutcome::Failed))
 }
 
-fn send(job: &PrintJob, stop: &AtomicBool) -> Result<PrintOutcome, String> {
+fn send(job: &PrintJob, stop: &AtomicBool, begun: &AtomicBool) -> Result<PrintOutcome, String> {
     let device = match &job.printer {
         Some(name) => PrinterDevice::by_os_name(name).map_err(|e| whole(&e))?,
-        None => PrinterDevice::user_default().map_err(|e| whole(&e))?.ok_or("this computer has no default printer")?,
+        None => PrinterDevice::user_default().map_err(|e| whole(&e))?.ok_or(quatrelle_ui_egui::NO_DEFAULT_PRINTER)?,
     };
-    let ticket = ticket(&device, job);
+    let ticket = ticket(&device, job)?;
     let file = JobFile::new(&job.title, &job.pdf)?;
     let mut printer = WinPdfPrinter::new(device);
     printer.set_timeout(Some(SEND_WAIT));
     let sent = printer.print_with_progress(file.path(), ticket, &mut |_| {
-        if stop.load(Ordering::Relaxed) { std::ops::ControlFlow::Break(()) } else { std::ops::ControlFlow::Continue(()) }
+        // The queue has the document from here on.
+        begun.store(true, Ordering::SeqCst);
+        if stop.load(Ordering::SeqCst) { std::ops::ControlFlow::Break(()) } else { std::ops::ControlFlow::Continue(()) }
     });
     match sent {
         Ok(winprint::printer::PrintOutcome::Completed) => Ok(PrintOutcome::Sent),
         Ok(winprint::printer::PrintOutcome::Canceled) => Ok(PrintOutcome::Cancelled),
+        // Every page was given over, and what became of them isn't known.
+        Err(WinPdfPrinterError::DxgiPrintContextError(
+            e @ (DxgiPrintContextError::TimedOut(_) | DxgiPrintContextError::FailedToClosePrintControl(_)),
+        )) => Ok(PrintOutcome::Perhaps(whole(&e))),
         Err(e) => Err(whole(&e)),
     }
 }
 
 /// What the printer is told: its own settings, with the paper, the way it's turned, the sides and
-/// the copies asked for, as far as it has them.
-fn ticket(device: &PrinterDevice, job: &PrintJob) -> PrintTicket {
-    let own = || PrintTicket::default_for(device).unwrap_or_default();
+/// the copies asked for, as far as it has them; but for the copies, never fewer than asked.
+fn ticket(device: &PrinterDevice, job: &PrintJob) -> Result<PrintTicket, String> {
+    let own = || match job.copies {
+        0 | 1 => Ok(PrintTicket::default_for(device).unwrap_or_default()),
+        _ => Err(quatrelle_ui_egui::COPIES_NOT_SAID.to_string()),
+    };
     let Ok(can) = PrintCapabilities::fetch(device) else { return own() };
     let Ok(mut ticket) = PrintTicketBuilder::new(device) else { return own() };
     let told = |what: &str, r: Result<(), winprint::ticket::PrintTicketBuilderError>| {
@@ -127,12 +136,12 @@ fn ticket(device: &PrinterDevice, job: &PrintJob) -> PrintTicket {
         }
     }
     if job.copies > 1 {
-        told("the copies", ticket.merge(Copies(job.copies)));
+        ticket.merge(Copies(job.copies)).map_err(|e| format!("the printer doesn't take the copies: {}", whole(&e)))?;
     }
-    ticket.build().unwrap_or_else(|_| own())
+    ticket.build().or_else(|_| own())
 }
 
-/// An error with what caused it, each in its own words.
+/// An error with what caused it, each in its own words, fit to be shown.
 fn whole(e: &dyn std::error::Error) -> String {
     let mut said = e.to_string();
     let mut cause = e.source();
@@ -140,7 +149,7 @@ fn whole(e: &dyn std::error::Error) -> String {
         said = format!("{said}: {c}");
         cause = c.source();
     }
-    said
+    super::said(&said)
 }
 
 #[cfg(test)]
@@ -149,7 +158,7 @@ mod tests {
 
     #[test]
     fn the_printers_are_listed_and_one_that_isnt_there_says_so() {
-        let _ = printers();
+        assert!(printers().is_some());
         assert_eq!(abilities("No such printer"), Abilities::default());
         let job = PrintJob {
             title: "x".into(),
@@ -160,7 +169,7 @@ mod tests {
             landscape: false,
             sides: None,
         };
-        assert!(matches!(print(&job, &AtomicBool::new(false)), PrintOutcome::Failed(_)));
+        assert!(matches!(print(job, &Arc::default()), PrintOutcome::Failed(_)));
     }
 
     /// A document with an upright setup and one on its side, printed for real by the driver of
@@ -191,7 +200,7 @@ mod tests {
                 sides: None,
             };
             let began = std::time::Instant::now();
-            assert_eq!(print(&job, &AtomicBool::new(false)), PrintOutcome::Sent);
+            assert_eq!(print(job, &Arc::default()), PrintOutcome::Sent);
             println!("{paper:?} {landscape}: {:?}", began.elapsed());
             let written = (0..100).find_map(|_| {
                 std::thread::sleep(Duration::from_millis(100));
@@ -205,6 +214,6 @@ mod tests {
         // Stopped before it began, nothing is printed.
         let doc = pdf(&Doc { title: "x".into(), ..Default::default() }, None).unwrap();
         let job = PrintJob { title: "x".into(), pdf: doc, printer: Some(printer), copies: 1, paper: Paper::A4, landscape: false, sides: None };
-        assert_eq!(print(&job, &AtomicBool::new(true)), PrintOutcome::Cancelled);
+        assert_eq!(print(job, &Arc::new(AtomicBool::new(true))), PrintOutcome::Cancelled);
     }
 }

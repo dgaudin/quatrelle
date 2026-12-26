@@ -156,6 +156,8 @@ const KEEP_STATE_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
 /// they're looked at.
 const MEETINGS_CLOSING_LIMIT: std::time::Duration = std::time::Duration::from_secs(3);
 const MEETINGS_CLOSING_STEP: std::time::Duration = std::time::Duration::from_millis(50);
+/// How long closing waits for a document being sent to the printer.
+const PRINT_CLOSING_LIMIT: std::time::Duration = std::time::Duration::from_secs(5);
 
 impl App {
     /// Write the settings when they've changed: a reminder dismissed or a sender blocked isn't
@@ -282,6 +284,16 @@ impl App {
         // and Talk first, as Webex takes the windows; `|` asks all three each turn.
         let closing = std::time::Instant::now();
         while (self.app.teams_meetings_closing() | self.app.talk_closing() | self.app.webex_closing()) && closing.elapsed() < MEETINGS_CLOSING_LIMIT {
+            std::thread::sleep(MEETINGS_CLOSING_STEP);
+        }
+        // A document on its way to the printer gets there, what sends it still reading its file (which
+        // goes below, but for one written a moment ago).
+        let closing = std::time::Instant::now();
+        while self.app.printing_closing() {
+            if closing.elapsed() >= PRINT_CLOSING_LIMIT {
+                log::warn!("closing with a document still on its way to the printer");
+                break;
+            }
             std::thread::sleep(MEETINGS_CLOSING_STEP);
         }
         if let Some(server) = &self.instance {
