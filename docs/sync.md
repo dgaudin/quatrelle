@@ -1249,7 +1249,7 @@ The same for Exchange (EWS), Microsoft 365 (Graph) and Sieve:
   change alone: with a later one still on its way, its rules are shown at the later one's answer.
 - **After a refusal Exchange's list is read again on the server** (`now`), and that is what is
   shown; a Sieve script is taken whole or not at all, so a refused one changes nothing there.
-  Graph writes rule by rule, so what came before the refusal is made; the rules as they were
+  A rule refused keeps no other from going, so the others are made; the rules as they were
   before the change would be wrong. They come back only when the server can't be read either.
 - **A change that didn't reach the server** (no network, working offline, the worker stopped) is
   kept in the account's `rules-unsent.json` and sent at the next coming online, as Outlook's
@@ -1258,9 +1258,12 @@ The same for Exchange (EWS), Microsoft 365 (Graph) and Sieve:
 - **A rule changed here and deleted elsewhere** meanwhile is made anew, as it now reads.
 - **Nothing is written wider than it reads:** a rule with a test that says nothing, or a part the server
   can't do, is refused by the writers themselves (`exchange/inbox_rules.rs::said_whole`), and so is one
-  whose server copy has a part Quatrelle doesn't know. The whole change is refused, before any of it goes.
+  whose server copy has a part Quatrelle doesn't know. It alone is refused, by its name; the others go.
+- **Only what changed goes to Exchange and Graph** (`send_changed_rules`): a rule that is new, changed, or in
+  another place among the account's. One only changed keeps the place the server has it at.
 - **An own Sieve script of 1.14 or before is written again** at the read that follows a connection, when it
-  runs and is word for word ours: `addflag` now comes before `fileinto` (RFC 5232 §5). The rule watch reads
+  runs and is ours, statement for statement (the line that names the rules is compared by the rules it
+  names: its fields were in another order then): `addflag` now comes before `fileinto` (RFC 5232 §5). The rule watch reads
   the same rules before and after.
 
 ## Outlook data files (`crates/net/src/data_files/pst.rs`)

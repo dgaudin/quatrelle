@@ -45,7 +45,8 @@ stands for every server that speaks EWS, grommunio included: Quatrelle treats th
 - **"Me"** is every address known for the account: its own, the one it signs in with, those you've sent
   mail from through it, and each of them with a detail (`you+shop@…`). The rule's window lists them. An
   alias the server gives you but that was never used here isn't known here: a rule about "me" that the server
-  runs is therefore left to the server, and never done again on this computer.
+  runs is therefore left to the server, and never done again on this computer. It then stops no rule that
+  runs here either, even when it says to stop the others.
 - **Attachments on IMAP:** the list only guesses, from a message's headers, whether files came with it. That
   is enough to file or mark it; a rule that deletes or sends reads the message itself first.
 - **A condition left empty is refused**, wherever the rule comes from (the window, a command, a file), and
@@ -72,7 +73,11 @@ stands for every server that speaks EWS, grommunio included: Quatrelle treats th
   **redirect** sends it on as it came, from its own sender. A redirected message isn't kept in Sent, and the
   recipient's server may refuse it, as it comes from a server that isn't its sender's.
 - **Delete for good** skips Deleted Items. A rule does it only when each of its conditions and exceptions
-  could be told. When the same rule also sends the message from this computer, it goes to Deleted Items
+  could be told. It can't go by your *not* being among those a message is for ("I'm not in To", an exception
+  "I'm in To" or "in Cc"), nor by your being alone ("Sent only to me"): with an address of yours that isn't known
+  here, it would delete your own mail. The window and the commands refuse it, and say to choose **Delete**
+  (Deleted Items) instead; a rule kept like that is turned off when Quatrelle opens, and that's said. Only a
+  rule that Exchange or Microsoft 365 runs may: they know all your addresses. A Sieve script doesn't. When the same rule also sends the message from this computer, it goes to Deleted Items
   instead, and only once the sending is on its way.
 - **Reply with a template** takes one of your templates by its title.
 
@@ -88,10 +93,12 @@ A rule that forwards every message to a stranger is how a mailbox is read for mo
   off when Quatrelle opens, and says so. A rule that replies is off once its template is changed, until you
   turn it on again. These notes come from your yes alone: no command, file or agent can give them, nor what a
   server notes of a rule (its id, its place, why it was refused).
-- **An AI agent can't say yes for you.** The question comes to the window, and the agent waits. Nor can it put
-  a rule on your server.
+- **An AI agent can't say yes for you.** The question comes to the window, and the agent waits. It is asked again
+  whenever an agent changes which mail such a rule looks at, even when you agreed to the address before. Nor
+  can an agent put a rule on your server.
 - **A rule from a file comes in turned off** when it sends or deletes for good; turning it on asks. What another
-  computer's server knew it by is left out.
+  computer's server knew it by is left out, and **no rule from a file goes to your server**: it runs here until you
+  tick *On the server* in its window. One that only a server can do comes in turned off.
 - **A rule that sends, refused by the server, is turned off**, and its window says why: a server that won't
   forward your mail isn't gone round. To run it on this computer, take it off the server and turn it on:
   that asks too.
@@ -134,6 +141,10 @@ changed or run here: it stays as it is on the server. That holds for your own ru
 such a part elsewhere (an exception added in Outlook, say) isn't written over, and Quatrelle says to change
 it there.
 
+Exchange and Microsoft 365 keep each rule by itself, so Quatrelle sends only the rules that are new, changed
+or in another place. One that can't be written, or that Microsoft 365 refuses, keeps no other from going: the
+refusal names it, and it alone is marked refused.
+
 Rules Outlook runs only on its own computer aren't given by the server, so they aren't listed. A Sieve
 script written by hand is never changed.
 
@@ -147,13 +158,18 @@ empty, and once you return they are as they were. One renamed or deleted there s
 
 **Sieve scripts of versions 1.0 to 1.14** filed a message before marking it, so the filed message lacked its
 mark (read, flag, category). Quatrelle writes its own script again the first time it reads it, with the same
-rules, asking nothing. It leaves alone a script another program has changed, or that isn't the one running.
+rules, asking nothing. It knows its own script by its statements, each to the letter, and by the rules its first lines
+name, however those are written. It leaves alone a script another program has changed, or that isn't the one
+running. A script whose rule had a part Sieve can't do (1.14 left that part out) isn't known as its own: save the
+rule again to have it written.
 
 ## 7. Limits
 
 - When a rule needs a message's text or headers and they aren't on this computer, the message waits for them: 500
   messages at most for each account and three days, then the rule does nothing. **Run now** reads 2,000 messages
   at most, and stops when Quatrelle does.
+- A message that takes too long to read (two minutes for those read together) isn't waited for: rules that look at
+  its text or headers do nothing with it, and Quatrelle says so.
 - A message over 25 MB isn't read for the rules: what needs its text or headers isn't known.
 - Two computers with the same rule, both run here, each send: the note of what was sent stays on each.
 - Encrypted mail can't be searched for words; forwarded, it goes whole, still encrypted.
