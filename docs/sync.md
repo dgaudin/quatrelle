@@ -1079,6 +1079,45 @@ series written again with it, the user's own copy from then on (`Pim::guest_copi
 the interface says it in its language. `DavSync::errors` has the same in English, for the logs and
 the command line.
 
+## Task lists on a CalDAV server (`crates/net/src/protocols/dav/tasks.rs`, `dav/tasks/`)
+
+- **Which collections:** those whose `supported-calendar-component-set` has `VTODO`. One that doesn't
+  say is a task list once it holds a task. A list also holding events is a calendar: it's renamed or
+  deleted as one. One the account can't write to (`current-user-privilege-set`) is read alone.
+- **Reading** goes by `sync-token`, else by the items' `ETag`s, else whole. Nothing goes from here on an
+  answer that isn't whole: a multistatus must be closed and list the collection itself; an item asked
+  for and not given, given without its tag or that doesn't read keeps the copy here, and the list is
+  read again next time. A list no longer among the server's is asked for by its address before it's
+  taken as gone (403, 404 or 410).
+- **Writing** reads the item as it is now, changes only the lines of the fields changed here (every
+  line Quatrelle doesn't know stays, alarms of other programs too), and puts it back with `If-Match`.
+  A field changed on both sides: the server's stays, and what was typed here goes to Sync Issues ›
+  Conflicts. A new task is put with `If-None-Match: *`, under a name made from its `UID`: a creation
+  whose answer was lost is found, not made twice. A task moved to another list is made there, then
+  deleted from the first. A task deleted here and changed there meanwhile stays, and it's said.
+- **Tasks made before** (or in an account without such lists) stay on this computer, in a list of their
+  own, and go to the server only when they're moved to one of its lists.
+- A `VTODO` in a message isn't taken in: only a calendar server's own lists are.
+
+## Tasks that repeat (`crates/model/src/pim/tasks/repeat.rs`)
+
+One task holds the series, on the occurrence to do. Marked complete, it leaves a copy of itself,
+completed, and goes on to the next; it ends after so many times or by a date. It counts from the day
+it was due, or from the day it was done. The next is the first the rule
+gives after this one, even when it's past too, as in Outlook ([MS-OXOTASK] 3.1.4.6). Its reminder
+moves along with it.
+
+| Where the tasks are | How the repeat is kept | Who makes the next |
+|---|---|---|
+| This computer | an `RRULE` (RFC 5545), or every so many days, weeks, months or years after it was done | Quatrelle |
+| CalDAV | `RRULE`; `X-QUATRELLE-TASK-REPEAT:AFTER-DONE` beside it when it counts from the day it was done | Quatrelle. The copy's `UID` comes from the series' and the day, so two devices make the same copy; the series is written with `If-Match`, and one gone on already isn't again |
+| Exchange, grommunio | `t:Recurrence`, its `…Regeneration` patterns when it counts from the day it was done | The server, as the task's status is set to Completed ([UpdateItem (Task)](https://learn.microsoft.com/en-us/exchange/client-developer/web-service-reference/updateitem-operation-task)). The task is read before (gone on already: nothing is sent) and after: still complete and repeating on the same day, Quatrelle moves the series on, then makes the copy |
+| Microsoft To Do | `recurrence` ([patternedRecurrence](https://learn.microsoft.com/en-us/graph/api/resources/patternedrecurrence)) | Supposed to be the server (its documentation doesn't say). Read before: gone on already, the status isn't sent |
+| Outlook data files | `PidLidTaskRecurrence`, its `SlidingFlag` when it counts from the day it was done | — |
+
+A repeat that can't be read is never written over; one a server has no pattern for is refused, never
+turned into another.
+
 ## Talk conversations (`crates/net/src/protocols/nextcloud/chat/`)
 
 One worker thread for each account signed in to a Nextcloud server whose Talk chats. It keeps a
