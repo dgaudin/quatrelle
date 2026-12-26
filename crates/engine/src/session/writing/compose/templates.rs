@@ -115,6 +115,10 @@ impl Session {
             store.save_doc(TEMPLATES_DOC, &all).map_err(|e| CmdError::Failed(format!("your templates couldn't be kept: {e}")))?;
         }
         self.templates = Arc::new(all);
+        // A rule that answers with one that changed waits for the person to see it.
+        if self.turn_off_unagreed() {
+            self.save_rules();
+        }
         Ok(())
     }
 
