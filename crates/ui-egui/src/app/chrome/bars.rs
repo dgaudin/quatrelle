@@ -10,6 +10,7 @@ use super::caption;
 
 pub(crate) mod importing;
 mod passwords;
+pub(crate) mod peek;
 mod progress;
 mod replies;
 mod toasts;
@@ -345,7 +346,7 @@ pub(crate) fn account_status(s: &Session, t: &Tokens, a: &quatrelle_engine::Acco
 /// Mail, Calendar, People, Tasks and Notes down the window's edge, as Outlook's: the module shown
 /// lit, with a bar at its edge. Conversations too with Teams on, Talk and Webex, their unread messages in
 /// a badge over their icon and the service's name under it: all are speech, told apart by it.
-pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<Action>) {
+pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, peek: &mut peek::Peek, acts: &mut Vec<Action>) {
     ui.spacing_mut().item_spacing.y = 4.0;
     let module = s.module;
     // The web app doesn't offer Teams (signing in needs a browser on this computer), but the sample's.
@@ -413,7 +414,9 @@ pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<A
         if let Some(n) = &count {
             badge(ui, t, above, n);
         }
-        if resp.on_hover_text(shown).clicked() {
+        // Its peek, once the pointer rests on it, says its name.
+        let resp = if peek.button(ui, s, m, &resp) { resp } else { resp.on_hover_text(shown) };
+        if resp.clicked() {
             // Signed out, Conversations can't be shown: File › Options, where Teams is signed in.
             if m == Module::Conversations && !s.prefs.teams.signed_in {
                 acts.push(Action::Backstage(backstage::Page::Options));

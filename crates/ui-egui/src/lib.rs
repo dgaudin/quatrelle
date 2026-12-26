@@ -362,6 +362,7 @@ impl MailApp {
                 can_drag_out: false,
                 load_typefaces: Vec::new(),
                 conversations: Default::default(),
+                peek: Default::default(),
                 teams_queue: Default::default(),
                 talk_active_at: 0.0,
                 talk_status_all: false,

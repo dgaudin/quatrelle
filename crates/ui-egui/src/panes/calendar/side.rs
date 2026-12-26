@@ -13,6 +13,7 @@ mod todo_bar;
 
 pub(crate) use menu::{color_menu, group_refusal_text, refusal_text};
 pub use todo_bar::todo_bar;
+pub(crate) use todo_bar::{Part, peek_part};
 
 /// The side pane: a month to jump around in, then the calendars.
 pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {

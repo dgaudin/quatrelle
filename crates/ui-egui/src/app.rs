@@ -7,7 +7,7 @@ mod actions;
 mod agents;
 mod alt_code;
 mod attached;
-mod chrome;
+pub(crate) mod chrome;
 mod costs;
 mod dropped;
 mod file_dialogs;

@@ -356,6 +356,8 @@ pub struct UiState {
     pub(crate) can_drag_out: bool,
     /// Typefaces a message being written asked for, read from the system at the next frame.
     pub(crate) load_typefaces: Vec<String>,
+    /// The look at the calendar, people or tasks open from the modules' bar.
+    pub(crate) peek: crate::app::chrome::peek::Peek,
     /// Conversations: the search and the people last told as shown.
     pub conversations: conversations::ConversationsUi,
     /// The Teams worker's events, applied a few a frame (a first copy sends thousands).

@@ -40,6 +40,7 @@ pub(crate) use pick::{DayDrag, SlotDrag, StripDrag, meeting_asked, new_event};
 #[cfg(test)]
 pub(crate) use schedule::lane_id as schedule_lane_id;
 pub(crate) use shading::{off_across, off_color};
+pub(crate) use side::{Part, peek_part};
 pub(crate) use side::{color_menu, group_refusal_text, refusal_text};
 pub use side::{nav, todo_bar};
 

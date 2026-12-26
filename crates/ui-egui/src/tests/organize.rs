@@ -18,6 +18,7 @@ mod focused_menu;
 mod folder_pane;
 mod lists_back;
 mod new_folder;
+mod peeks;
 mod row_buttons;
 mod rules_across;
 mod rules_undo;

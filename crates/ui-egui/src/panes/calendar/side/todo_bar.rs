@@ -74,7 +74,7 @@ pub fn todo_bar(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Actio
 
 /// A part of the To-Do bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Part {
+pub(crate) enum Part {
     Calendar,
     People,
     Tasks,
@@ -102,6 +102,12 @@ fn set_share(shares: &mut [f32; 2], part: Part, to: f32) {
         Part::People => shares[1] = to,
         Part::Tasks => {}
     }
+}
+
+/// A part under its heading, by itself: a module's peek.
+pub(crate) fn peek_part(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>, part: Part) {
+    crate::widgets::solid_scroll_bars(ui);
+    draw_part(s, st, ui, acts, part);
 }
 
 /// A part, under its heading.

@@ -9,7 +9,7 @@ pub(crate) mod caption;
 mod ribbon;
 mod search_box;
 
-pub(crate) use bars::{ProgressWindow, module_rail};
+pub(crate) use bars::{ProgressWindow, module_rail, peek};
 pub use caption::MIN_WINDOW_SIZE;
 pub(crate) use ribbon::{RIBBON_H, junk_menu, quick_steps_menu, run_quick_step};
 #[cfg(test)]

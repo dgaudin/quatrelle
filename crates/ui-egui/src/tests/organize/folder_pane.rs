@@ -6,7 +6,7 @@
 use super::*;
 
 /// A frame at `time` (the drag's hold is counted on it), and what it drew, flattened.
-fn frame_at(ctx: &egui::Context, a: &mut MailApp, time: f64, events: Vec<Event>, size: egui::Vec2) -> Vec<egui::Shape> {
+pub(super) fn frame_at(ctx: &egui::Context, a: &mut MailApp, time: f64, events: Vec<Event>, size: egui::Vec2) -> Vec<egui::Shape> {
     let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)), time: Some(time), events, ..Default::default() };
     let mut out = ctx.run_ui(input, |ui| a.ui(ui));
     out.textures_delta.clear();

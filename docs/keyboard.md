@@ -30,6 +30,10 @@ and a screen reader says its name. There, Tab goes from one control to the next;
 Delete act on what has the keyboard, no longer on the message list; in the reading pane, the arrows
 and Page Up and Down scroll the message.
 
+**A look at the calendar, the people or the tasks:** with the keyboard on Calendar, People or Tasks at the
+window's edge (Tab goes there), Alt+Down shows beside it what the pointer resting on it shows, and goes in
+it; Esc goes back to the button.
+
 ## The ribbon by its letters
 
 Press Alt and let it go, or press F10: each tab shows a letter. Type it, and each of the tab's
