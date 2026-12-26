@@ -56,6 +56,9 @@ unchanged into `vendor/outlook-pst-rw/` (`vendor/README.md` says from which comm
 | `assets/app-icon/hicolor/64x64/apps/ai.storyteller.quatrelle.png` | Quatrelle contributors | Rendered by `cargo xtask icons` (`xtask/src/icons.rs`) | MIT OR Apache-2.0 |
 | `assets/app-icon/hicolor/scalable/apps/ai.storyteller.quatrelle.svg` | Quatrelle contributors | Rendered by `cargo xtask icons` (`xtask/src/icons.rs`) | MIT OR Apache-2.0 |
 | `assets/app-icon/quatrelle-1024.png` | Quatrelle contributors | Rendered by `cargo xtask icons` (`xtask/src/icons.rs`) | MIT OR Apache-2.0 |
+| `fuzz/seeds/files_text/message.eml` | Quatrelle contributors | Written as a fuzzing seed (a made-up message with a text attached) | MIT OR Apache-2.0 |
+| `fuzz/seeds/files_text/packed.pdf` | Quatrelle contributors | Written as a fuzzing seed (a page of a few made-up words, its stream packed) | MIT OR Apache-2.0 |
+| `fuzz/seeds/files_text/plain.pdf` | Quatrelle contributors | Written as a fuzzing seed (a page of a few made-up words) | MIT OR Apache-2.0 |
 | `fuzz/seeds/photo/geotagged.jpg` | Quatrelle contributors | Written byte by byte as a fuzzing seed (a few header bytes, no picture) | MIT OR Apache-2.0 |
 | `fuzz/seeds/photo/geotagged.png` | Quatrelle contributors | Written byte by byte as a fuzzing seed (a few header bytes, no picture) | MIT OR Apache-2.0 |
 | `crates/smime/testdata/encrypted-cbc.eml` | Quatrelle contributors | Made with `openssl cms` from Quatrelle's own test certificates (S/MIME tests) | MIT OR Apache-2.0 |

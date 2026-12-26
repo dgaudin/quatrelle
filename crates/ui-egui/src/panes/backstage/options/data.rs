@@ -5,6 +5,8 @@
 
 use super::*;
 
+pub(super) mod search;
+
 pub(super) fn data(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = st.tokens;
     let o = Rows(&t);

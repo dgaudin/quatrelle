@@ -17,7 +17,6 @@ mod mail;
 mod notifications;
 mod safety;
 mod scam;
-mod search;
 mod teams;
 mod webex;
 mod webex_rooms;
@@ -65,7 +64,7 @@ pub(super) fn options(s: &Session, st: &UiState, ui: &mut Ui, at: &str, acts: &m
         "teams" => teams::teams(s, st, ui, acts),
         "webex" => webex::webex(s, st, ui, acts),
         "assistant" => assistant::assistant(s, &st.tokens, ui, acts),
-        "search" => search::search(s, st, ui, acts),
+        "search" => data::search::search(s, st, ui, acts),
         "junk" => junk::junk(s, st, ui, acts),
         "security" => safety::safety(s, st, ui, acts),
         "agents" => agents::agents(s, &st.tokens, ui, acts),

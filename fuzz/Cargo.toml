@@ -29,7 +29,7 @@ bin = [
     { name = "imap", bench = false, test = false, doc = false, path = "fuzz_targets/imap.rs" }, # a whole IMAP session from the server side
     { name = "graph", bench = false, test = false, doc = false, path = "fuzz_targets/net/graph.rs" }, # Graph's folder pages, changed pages, messages, events and contacts
     { name = "graph_rules", bench = false, test = false, doc = false, path = "fuzz_targets/net/exchange/graph_rules.rs" }, # Microsoft 365's Inbox rules, read and sent back
-    { name = "files_text", bench = false, test = false, doc = false, path = "fuzz_targets/files_text.rs" }, # the files attached to a message read for search
+    { name = "files_text", bench = false, test = false, doc = false, path = "fuzz_targets/text/files_text.rs" }, # the files attached to a message read for search
     { name = "index_text", bench = false, test = false, doc = false, path = "fuzz_targets/index_text.rs" }, # raw message sources read for search
     { name = "jmap", bench = false, test = false, doc = false, path = "fuzz_targets/jmap.rs" }, # JMAP replies, push events and URLs
     { name = "mime_parse", bench = false, test = false, doc = false, path = "fuzz_targets/mime_parse.rs" }, # raw message sources

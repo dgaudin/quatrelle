@@ -5,7 +5,7 @@
 
 use super::*;
 
-pub(super) fn search(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
+pub(in crate::panes::backstage) fn search(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = st.tokens;
     let o = Rows(&t);
     // Where the window has no lane to read them on (the browser), there's nothing to choose.
