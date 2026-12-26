@@ -411,10 +411,13 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                 // `cellpadding`: its cells' padding. Their own styles win over both.
                 let (table_border, cell_border) = n.border_attr();
                 let cellpadding = n.cellpadding();
+                let head = n.head_rows();
                 let mut rows: Vec<Vec<(Cell, usize)>> = inheriting(ctx, n, |ctx| {
                     n.rows()
                         .into_iter()
-                        .map(|(tr, row)| {
+                        .enumerate()
+                        .map(|(at, (tr, row))| {
+                            let heading = at < head || row.iter().all(|c| c.tag == "th");
                             // A row's colour (`<tr bgcolor>`, a striped row's class) is its cells'.
                             let row_bg = tr.background();
                             row.into_iter()
@@ -445,6 +448,7 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                             || c.style("white-space").is_some_and(|v| v.trim().eq_ignore_ascii_case("nowrap")),
                                         // A table's cell keeps no margins, as in a browser.
                                         beside: [0, 0],
+                                        heading,
                                     };
                                     (cell, row_spans::rows_spanned(c.attr("rowspan")))
                                 })
@@ -488,6 +492,7 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     wrap: false,
                     beside: [0, 0],
                     fit: false,
+                    joined: false,
                 }));
             }
             // A box with others placed over it: its content, and theirs on top.
@@ -599,6 +604,7 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         valign: VAlign::Top,
                                         nowrap: false,
                                         beside: beside(i, c),
+                                        heading: false,
                                     }
                                 })
                                 .filter(|c| !c.blocks.is_empty() || c.background.is_some() || c.background_image.is_some())
@@ -620,6 +626,7 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                         wrap: n.wraps(),
                         beside: n.side_margins(),
                         fit: fitted.is_some(),
+                        joined: false,
                     }));
                 }
             }

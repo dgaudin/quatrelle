@@ -78,3 +78,22 @@ fn spans_on_both_sides_and_odd_spans() {
         assert_eq!(rows, ["Logo | Name", "Title | X"], "{odd}");
     }
 }
+
+/// What paper needs of a table: which rows are its headings, and that the table made for the rows
+/// beside a spanning cell is the outer one's own columns.
+#[test]
+fn heading_rows_and_the_rows_beside_a_cell_are_told() {
+    let headings = |html: &str| -> Vec<bool> {
+        let b = html_layout(html);
+        let Some(Block::Table(t)) = b.first() else { panic!("{b:?}") };
+        t.rows.iter().map(|r| r.iter().all(|c| c.heading)).collect()
+    };
+    let head = r#"<table border="1"><thead><tr><td>Item</td><td>Price</td></tr></thead><tr><td>A</td><td>1</td></tr></table>"#;
+    assert_eq!(headings(head), [true, false]);
+    let th = r#"<table border="1"><tr><th>Item</th><th>Price</th></tr><tr><th>A</th><td>1</td></tr></table>"#;
+    assert_eq!(headings(th), [true, false], "a row's own heading isn't the table's");
+    let b = html_layout(SIGNATURE);
+    let Block::Table(t) = &b[0] else { panic!("{b:?}") };
+    let Some(Block::Table(beside)) = t.rows[0][2].blocks.first() else { panic!("{t:?}") };
+    assert!(beside.joined && !t.joined && !t.rows[0][2].heading);
+}

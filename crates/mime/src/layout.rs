@@ -126,6 +126,10 @@ pub struct Table {
     /// their room (two buttons, a flex row's words); else it's as wide as its room.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fit: bool,
+    /// It stands for the rows beside a cell that spans them ([`row_spans`]): its columns are the
+    /// table's own that it's in.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub joined: bool,
 }
 
 fn none_beside(beside: &[u16; 2]) -> bool {
@@ -181,6 +185,10 @@ pub struct Cell {
     /// than it.
     #[serde(default, skip_serializing_if = "none_beside")]
     pub beside: [u16; 2],
+    /// Of a row of headings (in a `<thead>`, or a row of `<th>` alone): said again at the top of
+    /// each page its table goes on to.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub heading: bool,
 }
 
 fn is_top(v: &VAlign) -> bool {
@@ -458,6 +466,12 @@ impl Node {
             }
         }
         out
+    }
+
+    /// How many of its first rows are in its `<thead>`.
+    fn head_rows(&self) -> usize {
+        let parts = self.kids.iter().filter_map(|k| if let Kid::El(n) = k { Some(n) } else { None });
+        parts.filter(|n| matches!(n.tag.as_str(), "thead" | "tbody" | "tfoot" | "tr")).take_while(|n| n.tag == "thead").map(|n| n.rows().len()).sum()
     }
 
     /// The widths a table's columns are given by its `<col>`s (`<col width="100">`, or in their

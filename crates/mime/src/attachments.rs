@@ -581,7 +581,7 @@ fn layout_pictures(blocks: &[crate::layout::Block]) -> Vec<String> {
 }
 
 /// A picture written into HTML as `data:image/…;base64,…`: its type and bytes.
-fn data_url(src: &str) -> Option<(String, Vec<u8>)> {
+pub fn data_url(src: &str) -> Option<(String, Vec<u8>)> {
     let rest = src.trim().get(..11).filter(|p| p.eq_ignore_ascii_case("data:image/")).and_then(|_| src.trim().get(5..))?;
     let (kind, b64) = rest.split_once(',')?;
     let mime = kind.strip_suffix(";base64").or_else(|| kind.strip_suffix(";BASE64"))?.to_ascii_lowercase();
