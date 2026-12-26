@@ -59,12 +59,17 @@ fn unfolded(data: &str) -> Option<Vec<String>> {
     }
     let mut out: Vec<String> = Vec::new();
     for l in data.split('\n') {
-        let l = l.strip_suffix('\r').unwrap_or(l);
+        // A CR inside a line is taken out, as the reading does.
+        let l = l.replace('\r', "");
         match (l.strip_prefix([' ', '\t']), out.last_mut()) {
             (Some(rest), Some(prev)) => prev.push_str(rest),
-            _ => out.push(l.to_string()),
+            _ => out.push(l),
         }
     }
+    // One that begins with a blank (a fold of an empty line) would be written back as a piece of
+    // the line before.
+    let blank = [' ', '\t'];
+    out.iter_mut().filter(|l| l.starts_with(blank)).for_each(|l| *l = l.trim_start_matches(blank).to_string());
     out.retain(|l| !l.is_empty());
     Some(out)
 }
@@ -84,7 +89,8 @@ fn series_in(all: &[Option<Line>]) -> Option<(usize, usize)> {
             (_, None) => {}
             ("BEGIN", Some(_)) => depth += 1,
             ("END", Some(_)) if depth > 0 => depth -= 1,
-            ("END", Some(from)) => {
+            // An end of something else, begun nowhere, isn't its own: as it's read.
+            ("END", Some(from)) if todo => {
                 if !occurrence {
                     return Some((from, i));
                 }
@@ -328,7 +334,8 @@ fn patched(data: &str, t: &Task, changed: u32, now: i64, local: Option<Zone>) ->
             }
         }
         if !gone.contains(&i) {
-            fold(r, &mut out);
+            // As it was, whatever it holds: a character left out would make it another line.
+            crate::ical::write::fold_chars(r.chars(), &mut out);
         }
     }
     Some(out)

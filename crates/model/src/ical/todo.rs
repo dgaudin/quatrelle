@@ -301,4 +301,45 @@ BEGIN:VTODO\nUID:s\nSUMMARY:Bins\nDTSTART;VALUE=DATE:20261221\nDUE;VALUE=DATE:20
             }
         }
     }
+
+    /// A damaged item, an alarm's end without its beginning (found by the fuzz target): changed as
+    /// it's read, its end where the reading has it.
+    #[test]
+    fn an_end_without_its_beginning_isnt_the_tasks() {
+        let data = "BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:a\r\nEND:VALARM\r\nSUMMARY:Water\r\nX-KEPT:1\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+        let zone = Zone::Fixed(0);
+        let mut t = read_task(data, zone).unwrap().task;
+        assert_eq!(t.subject, "Water");
+        t.subject = "Renamed".into();
+        let out = patch_task(data, &t, crate::pim::tasks::CH_SUBJECT, 1_792_000_000, zone).unwrap();
+        assert!(out.contains("X-KEPT:1") && !out.contains("Water"), "{out}");
+        assert_eq!(read_task(&out, zone).unwrap().task.subject, "Renamed");
+    }
+
+    /// A line of the server's holding what it may not stays as it was: without it, it could
+    /// become one Quatrelle knows (found by the fuzz target).
+    #[test]
+    fn a_line_not_known_is_kept_to_the_letter() {
+        let odd = "X-QUATRELLE\u{7f}-TASK-REPEAT:AFTER-DONE";
+        let data = format!("BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:a\r\nRRULE:FREQ=DAILY\r\n{odd}\r\nEND:VTODO\r\nEND:VCALENDAR\r\n");
+        let zone = Zone::Fixed(0);
+        let t = read_task(&data, zone).unwrap().task;
+        let out = patch_task(&data, &t, crate::pim::tasks::CH_SUBJECT, 1_792_000_000, zone).unwrap();
+        assert!(out.contains(odd) && !read_task(&out, zone).unwrap().task.after_done, "{out:?}");
+    }
+
+    /// A line that begins with a blank once put together (the one before is empty) isn't written
+    /// as a piece of its neighbour (found by the fuzz target).
+    #[test]
+    fn a_line_after_an_empty_one_joins_no_other() {
+        let zone = Zone::Fixed(0);
+        for blank in [" ", "\t", " \r"] {
+            let data = format!("BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:b\r\n\r\n {blank}X-KEPT:1\r\nSUMMARY:Water\r\nEND:VTODO\r\nEND:VCALENDAR\r\n");
+            let mut t = read_task(&data, zone).unwrap().task;
+            t.subject = "Renamed".into();
+            let out = patch_task(&data, &t, crate::pim::tasks::CH_SUBJECT, 1_792_000_000, zone).unwrap();
+            assert!(out.contains("\r\nX-KEPT:1\r\n"), "{out:?}");
+            assert_eq!(read_task(&out, zone).unwrap().task.uid, "b", "{blank:?}");
+        }
+    }
 }
