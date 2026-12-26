@@ -233,6 +233,15 @@ impl Session {
         self.tracks.all.retain(|t| shown.contains(&t.key) || &t.key == key);
     }
 
+    /// An account gone: nothing of what became of its messages stays, nor comes back from a look under way.
+    pub(crate) fn forget_tracks(&mut self, account: &str) {
+        self.tracks.all.retain(|t| t.key.account != account);
+        self.tracks.asked.retain(|k| k.account != account);
+        if self.tracks.out.as_ref().is_some_and(|(_, k)| k.account == account) {
+            self.tracks.out = None;
+        }
+    }
+
     /// Follow the sent message `key`: worked out here, or by whoever takes the work.
     fn track(&mut self, key: &MessageKey, forced: bool) {
         self.let_tracks_go(key);

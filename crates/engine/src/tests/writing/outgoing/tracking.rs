@@ -267,3 +267,21 @@ fn it_is_worked_out_away_from_the_window() {
     assert!(b.s.take_track_work().is_none(), "nothing changed since");
     done(b.s);
 }
+
+/// An account taken away leaves nothing of it, even with a look under way.
+#[test]
+fn nothing_stays_after_its_account() {
+    let (mut b, sent) = Box_::new("track-gone");
+    b.vote("INBOX", "ana@example.com", "Yes", -10);
+    b.track(&sent);
+    b.s.defer_bodies(true);
+    b.vote("INBOX", "kai@example.com", "No", -5);
+    b.s.run("mail.tracking", &json!({"key": sent.to_id()})).unwrap();
+    let work = b.s.take_track_work().unwrap();
+    let id = b.id.clone();
+    b.s.run("account.remove", &json!({"account": id})).unwrap();
+    assert!(b.s.tracking(&sent).is_none());
+    b.s.finish_tracking(work.run());
+    assert!(b.s.tracking(&sent).is_none() && b.s.take_track_work().is_none());
+    done(b.s);
+}
