@@ -10,6 +10,8 @@ use quatrelle_model::Flags;
 
 use crate::*;
 
+mod answers;
+pub use answers::{Answers, Maybe};
 mod ids;
 pub(crate) use ids::Stamps;
 pub use ids::{ThreadIds, message_ids, subject_id};

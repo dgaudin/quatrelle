@@ -5349,6 +5349,8 @@ notification	Flag	플래그
 	{who} ({what}): your server couldn't confirm who this is from.	{who}({what}): 누가 보낸 것인지 서버에서 확인하지 못했습니다.
 	{who} ({what}): this message wasn't sent to this address from here.	{who}({what}): 이 메시지는 여기에서 이 주소로 보내지 않았습니다.
 	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	여기에 보관된 이 메시지의 사본에는 숨은 참조가 누구였는지 나와 있지 않아 목록에 없습니다.
-	Reports not downloaded yet: {n}	아직 다운로드하지 않은 보고서: {n}
+	Answers and receipts being downloaded: {n}	다운로드 중인 응답과 확인 메일: {n}
+	Answers and receipts not downloaded, so not counted: {n}. Tracking, under More actions, asks for more.	다운로드하지 않아 집계하지 않은 응답과 확인 메일: {n}. '추가 작업'의 '추적'에서 더 요청할 수 있습니다.
+	Some replies don't say whether they are votes: the count may be incomplete.	일부 회신은 투표인지 알려 주지 않아 집계가 완전하지 않을 수 있습니다.
 	There was too much mail to look through: some answers or receipts may be missing.	살펴볼 메일이 너무 많아 일부 응답이나 확인 메일이 빠졌을 수 있습니다.
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	이 읽음 확인과 일치하는 보낸 메시지를 찾지 못했습니다. 내가 보낸 메시지에 관한 것이 아닐 수 있습니다.

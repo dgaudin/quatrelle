@@ -194,7 +194,7 @@ fn by_icon(icon: Option<i64>) -> MessageKind {
 /// The kind as written, or [`MessageKind::Unknown`] for any value this version doesn't know (a
 /// newer version's, a damaged disk's: a string, a number, `null`, an object): the page it's in
 /// still reads, rather than being set aside and its mail read again from the server.
-pub(crate) fn lenient<'de, D: serde::Deserializer<'de>>(d: D) -> Result<MessageKind, D::Error> {
+pub fn lenient<'de, D: serde::Deserializer<'de>>(d: D) -> Result<MessageKind, D::Error> {
     let v = serde_json::Value::deserialize(d)?;
     Ok(MessageKind::deserialize(v).unwrap_or_default())
 }

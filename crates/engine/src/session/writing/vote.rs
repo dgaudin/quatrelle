@@ -16,6 +16,12 @@ impl Session {
         (!m.voting.is_empty()).then_some((m.voting, m.voted))
     }
 
+    /// Whether message `key` was sent to the user too, by its To and Cc.
+    pub fn sent_to_me(&self, key: &MessageKey) -> bool {
+        let me = self.me(&key.account);
+        self.summary(key).is_some_and(|m| m.to.iter().chain(&m.cc).any(|a| me.iter().any(|mine| mine.eq_ignore_ascii_case(&a.email))))
+    }
+
     /// Send `choice` as the answer to a message's voting buttons.
     pub fn vote(&mut self, key: &MessageKey, choice: &str) -> CmdResult {
         let (choices, _) = self.voting(key).ok_or_else(|| CmdError::Disabled("this message has no voting buttons".into()))?;

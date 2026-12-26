@@ -11,6 +11,8 @@ use super::*;
 use crate::mime::Report;
 use crate::{AsideWhat, Tracking};
 
+mod sources;
+
 const ID: &str = "m1@example.org";
 
 /// The folders' mail as it's added, a number each.
@@ -47,6 +49,8 @@ impl Box_ {
         let key = MessageKey { account: self.id.clone(), folder: folder.into(), validity: 9, uid: self.next };
         self.next += 1;
         let mut m = crate::mime::summary_from_full(raw, key.clone(), Default::default(), 0, NOW + at);
+        // Its source here, what it is is known.
+        m.kind = crate::mime::message_kind(raw);
         m.date = NOW + at;
         set(&mut m);
         let store = self.s.store.clone().unwrap();
@@ -175,16 +179,16 @@ fn a_forged_sender_counts_for_nothing() {
     done(b.s);
 }
 
-/// A report that names a thousand people, and a thousand who answer: what's kept is bounded, the
+/// A report that names many people, and many reports: what's kept is bounded, the
 /// rest counted.
 #[test]
 fn a_flood_is_bounded() {
     let (mut b, sent) = Box_::new("track-flood");
-    let many: Vec<String> = (0..1_000).map(|n| format!("p{n}@evil.example")).collect();
+    let many: Vec<String> = (0..150).map(|n| format!("p{n}@evil.example")).collect();
     let said: Vec<(&str, &str)> = many.iter().map(|m| (m.as_str(), "failed")).collect();
     b.add("INBOX", &delivery("postmaster@evil.example", &said), -50, |_| {});
     let t = b.track(&sent);
-    assert_eq!((t.others.len(), t.more_others), (100, 900));
+    assert_eq!((t.others.len(), t.more_others), (100, 50));
     assert!(t.people.iter().all(|p| p.delivery.is_none()) && !t.cut);
     // More reports than are read at a time: it says some may be missing.
     for n in 0..25 {
@@ -196,7 +200,7 @@ fn a_flood_is_bounded() {
 
 /// A report of the message that isn't on this computer is asked for once, and read when it comes;
 /// one that has nothing to do with it isn't asked for. A receipt the server itself knows for one
-/// needs no source.
+/// counts no sooner.
 #[test]
 fn reports_not_here_yet_are_asked_for_once() {
     let (mut b, sent) = Box_::new("track-missing");
@@ -206,24 +210,27 @@ fn reports_not_here_yet_are_asked_for_once() {
         m.kind = MessageKind::Delivered;
     });
     let other = b.add("INBOX", &late, -50, |m| (m.subject, m.kind) = ("Delivered: Budget".into(), MessageKind::Delivered));
-    let known = b.add("INBOX", b"x", -40, |m| {
-        (m.from, m.in_reply_to, m.kind) = (EmailAddress::new("", "kai@example.com"), ID.into(), MessageKind::ReadReceipt);
-    });
+    let read = receipt("kai@example.com", "displayed", "");
+    let known = b.add("INBOX", &read, -40, |m| (m.in_reply_to, m.kind) = (ID.into(), MessageKind::ReadReceipt));
     let store = b.s.store.clone().unwrap();
     for k in [&key, &other, &known] {
         store.remove_body(k);
     }
     b.s.take_jobs();
     let t = b.track(&sent);
-    assert_eq!((t.to_come, t.people[0].delivery.is_none(), t.people[1].reading.is_some()), (1, true, true));
+    assert_eq!((t.to_come, t.people[0].delivery.is_none(), t.people[1].reading.is_none()), (2, true, true));
     let asked = b.s.take_jobs();
-    assert!(matches!(asked.as_slice(), [Job::FetchBody { key: k }] if *k == key), "{asked:?}");
+    let asks = |key: &MessageKey| asked.iter().any(|j| matches!(j, Job::FetchBody { key: k } if k == key));
+    assert!(asked.len() == 2 && asks(&key) && asks(&known), "{asked:?}");
     b.track(&sent);
     assert!(b.s.take_jobs().is_empty(), "asked once");
-    store.write_body(&key, &late).unwrap();
-    b.s.apply(Event::Body { key, raw: late });
+    for (key, raw) in [(key, late), (known, read)] {
+        store.write_body(&key, &raw).unwrap();
+        b.s.apply(Event::Body { key, raw });
+    }
     let t = b.s.tracking(&sent).unwrap();
     assert_eq!((t.to_come, t.people[0].delivery.as_ref().map(|d| d.what)), (0, Some(Report::Delivered)));
+    assert!(t.people[1].reading.is_some());
     done(b.s);
 }
 

@@ -307,7 +307,9 @@ fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action
                 assistant::panel(s, &t, ui, &r.key, acts);
                 if s.is_sent_copy(&r.key) {
                     header::tracking::card(s, &t, ui, &r.key);
-                } else if let Some((choices, voted)) = &voting {
+                }
+                // One's own poll that came back to oneself is still to be answered.
+                if let Some((choices, voted)) = voting.as_ref().filter(|_| !s.is_sent_copy(&r.key) || s.sent_to_me(&r.key)) {
                     vote_bar(ui, &t, &r.key, choices, voted, vote_sending.as_deref(), acts);
                     ui.add_space(8.0);
                 }

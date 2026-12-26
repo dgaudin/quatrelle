@@ -5355,6 +5355,8 @@ notification	Flag	علامة
 	{who} ({what}): your server couldn't confirm who this is from.	{who} ({what}): لم يتمكن خادمك من تأكيد مصدر هذا.
 	{who} ({what}): this message wasn't sent to this address from here.	{who} ({what}): لم تُرسَل هذه الرسالة إلى هذا العنوان من هنا.
 	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	نسخة هذه الرسالة المحفوظة هنا لا تذكر من كان في النسخة المخفية: هؤلاء ليسوا في القائمة.
-	Reports not downloaded yet: {n}	تقارير لم تُنزَّل بعد: {n}
+	Answers and receipts being downloaded: {n}	ردود وإيصالات قيد التنزيل: {n}
+	Answers and receipts not downloaded, so not counted: {n}. Tracking, under More actions, asks for more.	ردود وإيصالات لم تُنزَّل فلم تُحسب: {n}. يطلب «تعقّب» ضمن «مزيد من الإجراءات» المزيد منها.
+	Some replies don't say whether they are votes: the count may be incomplete.	بعض الردود لا تذكر هل هي أصوات: قد يكون العدد ناقصًا.
 	There was too much mail to look through: some answers or receipts may be missing.	كان هناك بريد أكثر مما يمكن فحصه: قد تنقص بعض الردود أو الإيصالات.
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	لا يطابق إيصال القراءة هذا أي رسالة موجودة في بريدك المرسل. قد لا يخص رسالة منك.

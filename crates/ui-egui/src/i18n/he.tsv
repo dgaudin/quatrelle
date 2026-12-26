@@ -5347,6 +5347,8 @@ notification	Flag	סימון
 	{who} ({what}): your server couldn't confirm who this is from.	{who} ({what}): השרת שלך לא הצליח לאשר ממי זה הגיע.
 	{who} ({what}): this message wasn't sent to this address from here.	{who} ({what}): הודעה זו לא נשלחה מכאן לכתובת הזו.
 	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	העותק של ההודעה הזו ששמור כאן אינו מציין מי היה בעותק מוסתר: אנשים אלה אינם ברשימה.
-	Reports not downloaded yet: {n}	דוחות שטרם הורדו: {n}
+	Answers and receipts being downloaded: {n}	תשובות ואישורים בהורדה: {n}
+	Answers and receipts not downloaded, so not counted: {n}. Tracking, under More actions, asks for more.	תשובות ואישורים שלא הורדו ולכן לא נספרו: {n}. 'מעקב' תחת 'פעולות נוספות' מבקש עוד.
+	Some replies don't say whether they are votes: the count may be incomplete.	חלק מהתשובות אינן מציינות אם הן הצבעות: ייתכן שהספירה חלקית.
 	There was too much mail to look through: some answers or receipts may be missing.	היה יותר מדי דואר לעבור עליו: ייתכן שחסרות תשובות או אישורים.
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	אישור קריאה זה אינו תואם לאף הודעה שנמצאה בדואר ששלחת. ייתכן שאינו נוגע להודעה שלך.

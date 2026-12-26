@@ -73,7 +73,7 @@ impl ThreadIds {
 
 /// The number a bare Message-ID is found by: 32 bits, half the memory of 64. Two ids of a big
 /// mailbox may share one: that costs a look at a page, whoever looks comparing the ids.
-fn id_number(id: &str) -> u32 {
+pub(super) fn id_number(id: &str) -> u32 {
     let h = page_hash(id.as_bytes());
     ((h >> 32) ^ (h & 0xffff_ffff)) as u32
 }

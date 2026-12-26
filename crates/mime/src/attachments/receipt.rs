@@ -77,7 +77,9 @@ pub fn read_receipt(raw: &[u8]) -> Option<DeliveryReport> {
     }
     let original = fields(&said).into_iter().find(|(n, _)| n == "original-message-id").and_then(|(_, v)| id(&v));
     let mut ids: Vec<String> = original.into_iter().collect();
-    named_ids(&m, &mut ids);
+    if ids.is_empty() {
+        named_ids(&m, &mut ids);
+    }
     Some(DeliveryReport { ids, recipients: vec![Reported { address, action }], more: 0 })
 }
 
@@ -100,7 +102,7 @@ mod tests {
     fn a_read_receipt_names_its_message_and_speaks_for_its_sender() {
         let said = format!("Final-Recipient: rfc822; boss@contoso.example\r\nOriginal-Message-ID: <m1@studio.example>\r\n{SHOWN}");
         let r = read_receipt(&receipt("In-Reply-To: <m0@studio.example>\r\n", &said)).unwrap();
-        assert_eq!(r.ids, ["m1@studio.example", "m0@studio.example"]);
+        assert_eq!(r.ids, ["m1@studio.example"], "what it names is what it's about, whatever its header refers to");
         assert_eq!(r.recipients, [Reported { address: "ana@contoso.example".into(), action: Report::Displayed }]);
         let gone =
             read_receipt(&receipt("", "Original-Message-ID:\r\n <m1@studio.example>\r\nDisposition: manual-action/MDN-sent-manually; deleted\r\n"))
@@ -118,8 +120,7 @@ mod tests {
         }
         let many: String = (0..5_000).map(|n| format!(" <r{n}@x.example>\r\n")).collect();
         let r = read_receipt(&receipt(&format!("References:{many}"), SHOWN)).unwrap();
-        assert_eq!(r.ids.len(), super::super::delivery::MAX_IDS);
-        assert_eq!(r.ids[0], "r4999@x.example", "the last is the message answered");
+        assert_eq!(r.ids, ["r4999@x.example"], "the last is the message answered");
         assert_eq!(read_receipt(&receipt("", &format!("X: {}\r\n{SHOWN}", "x".repeat(MAX_KIND_PART)))), None);
         assert_eq!(read_receipt(&receipt("", "Disposition: a; dispatched\r\n")), None);
     }

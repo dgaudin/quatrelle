@@ -212,6 +212,8 @@ impl Session {
             // What it says of itself; when it stopped being worth reading isn't said of this one.
             let (sensitivity, expires) = mime::written_properties(&t.raw);
             c.options.sensitivity = sensitivity;
+            // As its copy says ([`mime::note_delivery_receipt`]).
+            c.options.send.delivery_receipt = mime::sent_says(&t.raw).is_some_and(|s| s.delivery_receipt);
             c.options.expires = if expires > self.clock.now { expires } else { 0 };
             if !as_new {
                 // The same message again: in its conversation, where it was.

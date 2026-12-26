@@ -5348,6 +5348,8 @@ notification	Flag	Markeren
 	{who} ({what}): your server couldn't confirm who this is from.	{who} ({what}): uw server kon niet bevestigen van wie dit komt.
 	{who} ({what}): this message wasn't sent to this address from here.	{who} ({what}): dit bericht is niet van hieruit naar dit adres verzonden.
 	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	De kopie van dit bericht die hier wordt bewaard, vermeldt niet wie er in BCC stond: die personen staan niet in de lijst.
-	Reports not downloaded yet: {n}	Nog niet gedownloade rapporten: {n}
+	Answers and receipts being downloaded: {n}	Antwoorden en bevestigingen die worden gedownload: {n}
+	Answers and receipts not downloaded, so not counted: {n}. Tracking, under More actions, asks for more.	Antwoorden en bevestigingen niet gedownload en dus niet meegeteld: {n}. ‘Opvolgen’ onder ‘Meer acties’ vraagt er meer op.
+	Some replies don't say whether they are votes: the count may be incomplete.	Sommige antwoorden vermelden niet of het stemmen zijn: de telling kan onvolledig zijn.
 	There was too much mail to look through: some answers or receipts may be missing.	Er was te veel post om te doorzoeken: er kunnen antwoorden of bevestigingen ontbreken.
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Deze leesbevestiging hoort bij geen bericht dat bij uw verzonden berichten is gevonden. Misschien gaat het niet over een van uw berichten.

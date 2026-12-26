@@ -5349,6 +5349,8 @@ notification	Flag	Contrassegna
 	{who} ({what}): your server couldn't confirm who this is from.	{who} ({what}): il tuo server non ha potuto confermare da chi proviene.
 	{who} ({what}): this message wasn't sent to this address from here.	{who} ({what}): questo messaggio non è stato inviato a questo indirizzo da qui.
 	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	La copia di questo messaggio conservata qui non dice chi era in Ccn: quelle persone non sono nell’elenco.
-	Reports not downloaded yet: {n}	Rapporti non ancora scaricati: {n}
+	Answers and receipts being downloaded: {n}	Risposte e conferme in fase di download: {n}
+	Answers and receipts not downloaded, so not counted: {n}. Tracking, under More actions, asks for more.	Risposte e conferme non scaricate, quindi non conteggiate: {n}. «Verifica», in «Altre azioni», ne chiede altre.
+	Some replies don't say whether they are votes: the count may be incomplete.	Alcune risposte non dicono se sono voti: il conteggio può essere incompleto.
 	There was too much mail to look through: some answers or receipts may be missing.	C’era troppa posta da esaminare: potrebbero mancare risposte o conferme.
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Questa conferma di lettura non corrisponde a nessun messaggio trovato tra quelli inviati. Forse non riguarda uno dei tuoi.

@@ -5350,6 +5350,8 @@ notification	Flag	Suivre
 	{who} ({what}): your server couldn't confirm who this is from.	{who} ({what}) : votre serveur n’a pas pu confirmer de qui cela vient.
 	{who} ({what}): this message wasn't sent to this address from here.	{who} ({what}) : ce message n’a pas été envoyé à cette adresse depuis ici.
 	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	La copie de ce message gardée ici ne dit pas qui était en Cci : ces personnes ne sont pas dans la liste.
-	Reports not downloaded yet: {n}	Rapports pas encore téléchargés : {n}
+	Answers and receipts being downloaded: {n}	Réponses et accusés en cours de téléchargement : {n}
+	Answers and receipts not downloaded, so not counted: {n}. Tracking, under More actions, asks for more.	Réponses et accusés non téléchargés, donc non comptés : {n}. « Suivi », dans « Plus d'actions », en demande d’autres.
+	Some replies don't say whether they are votes: the count may be incomplete.	Certaines réponses ne disent pas si elles sont des votes : le décompte peut être partiel.
 	There was too much mail to look through: some answers or receipts may be missing.	Il y avait trop de courrier à parcourir : des réponses ou des accusés peuvent manquer.
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Cet accusé de lecture ne correspond à aucun message trouvé dans vos envois. Il ne concerne peut-être pas l’un des vôtres.

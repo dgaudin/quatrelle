@@ -21,7 +21,7 @@ pub(super) const ADDRESS_MAX: usize = 320;
 /// The longest id kept, in characters.
 const ID_MAX: usize = 900;
 /// The most ids kept from one report.
-pub const MAX_IDS: usize = 6;
+pub const MAX_IDS: usize = 3;
 
 /// What became of the message for one recipient.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -82,17 +82,12 @@ pub(super) fn fields(block: &str) -> Vec<(String, String)> {
     out
 }
 
-/// The ids a report's own header says it answers (`In-Reply-To`, then `References`, the last
-/// first), after those in `ids`: Exchange names the message there.
+/// The id a report's own header says it answers (`In-Reply-To`, else the last of its
+/// `References`), after those in `ids`: Exchange names the message there.
 pub(super) fn named_ids(m: &Message<'_>, ids: &mut Vec<String>) {
-    let answered = crate::ids(m.in_reply_to()).into_iter().chain(crate::ids(m.references()).into_iter().rev());
-    for given in answered.take(64).filter_map(|v| id(&v)) {
-        if ids.len() >= MAX_IDS {
-            break;
-        }
-        if !ids.contains(&given) {
-            ids.push(given);
-        }
+    let mut answered = crate::ids(m.in_reply_to()).into_iter().chain(crate::ids(m.references()).into_iter().rev());
+    if let Some(given) = answered.find_map(|v| id(&v)).filter(|given| !ids.contains(given)) {
+        ids.push(given);
     }
 }
 
@@ -147,7 +142,11 @@ pub fn delivery_report(raw: &[u8]) -> Option<DeliveryReport> {
             out.ids.push(given);
         }
     }
-    named_ids(&m, &mut out.ids);
+    // What it names is what it's about; its header may refer to the whole conversation. (An
+    // envelope's id that isn't a Message-ID is another's own numbering: it names none.)
+    if !out.ids.iter().any(|i| i.contains('@')) {
+        named_ids(&m, &mut out.ids);
+    }
     (!out.recipients.is_empty()).then_some(out)
 }
 
@@ -187,6 +186,13 @@ mod tests {
         // Nor returned: the report's own header says which it answers.
         let answers = [b"In-Reply-To: <m1@studio.example>\r\n".as_slice(), &report(bare, "")].concat();
         assert_eq!(delivery_report(&answers).unwrap().ids, ["m1@studio.example"]);
+        // It says which it's about: its header, which may refer to a whole conversation, adds nothing.
+        let another = [b"In-Reply-To: <m0@studio.example>\r\n".as_slice(), &report(bare, HEADERS)].concat();
+        assert_eq!(delivery_report(&another).unwrap().ids, ["m1@studio.example"]);
+        // Another system's own number for the envelope names no message.
+        let numbered = format!("Original-Envelope-Id: 4711\r\n{bare}");
+        let numbered = [b"In-Reply-To: <m1@studio.example>\r\n".as_slice(), &report(&numbered, "")].concat();
+        assert!(delivery_report(&numbered).unwrap().ids.contains(&"m1@studio.example".to_string()));
     }
 
     #[test]

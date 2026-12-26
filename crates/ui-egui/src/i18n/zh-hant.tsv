@@ -5361,6 +5361,8 @@ notification	Flag	標幟
 	{who} ({what}): your server couldn't confirm who this is from.	{who}（{what}）：您的伺服器無法確認這來自誰。
 	{who} ({what}): this message wasn't sent to this address from here.	{who}（{what}）：此郵件並未從這裡傳送到該地址。
 	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	此處保存的郵件複本未說明密件副本寄給了誰：這些人不在清單中。
-	Reports not downloaded yet: {n}	尚未下載的報告：{n}
+	Answers and receipts being downloaded: {n}	正在下載的回覆和回條：{n}
+	Answers and receipts not downloaded, so not counted: {n}. Tracking, under More actions, asks for more.	未下載因而未計入的回覆和回條：{n}。「更多動作」中的「追蹤」可再要求一些。
+	Some replies don't say whether they are votes: the count may be incomplete.	部分回覆未說明是否為投票：統計可能不完整。
 	There was too much mail to look through: some answers or receipts may be missing.	需要尋找的郵件太多：可能缺少部分回覆或回條。
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	在您已傳送的郵件中找不到與此讀取回條相符的郵件。它可能與您的郵件無關。

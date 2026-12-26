@@ -5347,6 +5347,8 @@ notification	Flag	フラグ
 	{who} ({what}): your server couldn't confirm who this is from.	{who} ({what}): 差出人が本人かどうかをサーバーが確認できませんでした。
 	{who} ({what}): this message wasn't sent to this address from here.	{who} ({what}): このメッセージは、ここからこのアドレスには送信されていません。
 	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	ここに保存されているこのメッセージのコピーには BCC の相手が記録されていないため、一覧に含まれていません。
-	Reports not downloaded yet: {n}	まだダウンロードされていないレポート: {n}
+	Answers and receipts being downloaded: {n}	ダウンロード中の回答と確認通知: {n}
+	Answers and receipts not downloaded, so not counted: {n}. Tracking, under More actions, asks for more.	ダウンロードされていないため集計されていない回答と確認通知: {n}。「その他の操作」の「追跡」でさらに取得できます。
+	Some replies don't say whether they are votes: the count may be incomplete.	投票かどうかがわからない返信があるため、集計が不完全な可能性があります。
 	There was too much mail to look through: some answers or receipts may be missing.	調べるメールが多すぎたため、回答や確認通知の一部が欠けている可能性があります。
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	この開封確認に一致する送信済みメッセージが見つかりません。あなたのメッセージに関するものではない可能性があります。

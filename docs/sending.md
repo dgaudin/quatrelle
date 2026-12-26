@@ -60,29 +60,38 @@ each answer and how many haven't answered, how many had it, didn't get it, read 
 each recipient** lists them, with what each answered and when, and what was said of its delivery and of its
 reading. For a message that asked for nothing, **More actions › Tracking** looks all the same.
 
-It is worked out from the mail received, when the message is shown and again as mail comes in while it stays
-open. Nothing of it is kept, and nothing is written to the server. The accounts all go the same way:
+It is worked out from the mail received, when the message is shown. While it stays open it is worked out again
+when mail of its own account changes, once a minute at most, and once the answers it had downloaded are here.
+Nothing of it is kept, and nothing is written to the server. The accounts all go the same way:
 
 | What | How it is known |
 |---|---|
 | A vote | `PidLidVerbResponse` (Exchange, Microsoft 365), or a reply whose subject starts with one of the choices |
-| Which message it answers | the reply's `In-Reply-To` and `References` |
-| A delivery report | RFC 3464, matched by the envelope's id or the message returned with it |
-| A read receipt | RFC 8098, matched by its `Original-Message-ID` |
+| Which message it answers | the reply's `In-Reply-To`; without one, the last of its `References` |
+| A delivery report | RFC 3464, matched by the envelope's id or the message returned with it; when it has neither, by what its header answers |
+| A read receipt | RFC 8098, matched by its `Original-Message-ID`; without one, by what its header answers |
 
-- The last answer of each person counts, once. A message read then deleted counts as read, and a delay ends
-  with what came of it.
+- The last answer of each person counts, once. An answer to another poll of the same conversation isn't one to this.
+  A message read then deleted counts as read, and a delay ends with what came of it.
 - **What counts comes from someone the message was sent to**, by its To, Cc and the Bcc of its copy. An answer or a
   receipt from anyone else (a list's member, or a stranger who knows the message's id) is shown under **Not
   counted**, with the reason. So is one your server says isn't from who it claims (`dmarc=fail`). A server that
   checks nothing leaves a well-made forgery looking like the person it names.
-- Junk isn't looked through; Trash is.
-- A report that is in the mailbox but not on this computer is downloaded, twenty for a message at most. The card
-  says how many are still to come.
-- Up to 2,000 recipients are followed, 20,000 answers and reports weighed and 1,000 sources read for a message,
-  away from the window. Past that, the card says some may be missing.
-- The copy Quatrelle files itself (IMAP, POP) notes that a delivery receipt was asked for; the message that
-  goes out never does. On JMAP the copy can't say it, nor who was in Bcc: use **Tracking**.
+- **Nothing counts before its source was read**, since that is where the server's check is. Those that aren't on this
+  computer are downloaded, twenty at most each time the message is shown (one that can't be had gives its place to
+  another, twenty times at most). The card says how many are on their way, and how many aren't counted for want of
+  it: **Tracking** asks for twenty more.
+- The count can be a partial one, and the card says so: too much mail to look through, a report naming more than 200
+  people, or, on Microsoft 365, replies listed before Quatrelle asked for votes, which don't say whether they are.
+- Junk, the public folders and the online archive aren't looked through; Deleted Items is. A report that neither
+  answers the message, nor has its subject, nor comes from a mail system (`mailer-daemon`, `postmaster`) isn't found
+  unless the server says it's one and it is on this computer.
+- Up to 2,000 recipients are followed, 20,000 answers and reports weighed, and 1,000 sources or 128 MB read for a
+  message, on a thread of its own that stops when the message isn't shown any more. What each folder's messages
+  answer is kept in memory, so that new mail has only the part of the list it is in read again.
+- The copy Quatrelle files itself (IMAP, POP) notes that a delivery receipt was asked for, and **Send again** asks for it
+  again; the message that goes out never says it. On JMAP the copy can't say it, nor who was in Bcc: use **Tracking**.
+- A signed or encrypted message is followed when the header of its copy says it asked for something.
 
 ## 5. The copy of the message sent
 

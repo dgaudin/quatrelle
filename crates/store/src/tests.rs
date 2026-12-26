@@ -5,6 +5,7 @@ use quatrelle_model::{Flag, Flags};
 
 use super::*;
 
+mod answers;
 mod handed;
 mod held;
 mod ids;

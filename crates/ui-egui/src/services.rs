@@ -174,6 +174,9 @@ pub enum Lane {
     /// Looking through the folders' lists kept on the disk for one message (a task's), or for the
     /// open conversation's messages in other folders.
     Finding,
+    /// Looking for what became of a message sent: seconds, the first time in a big mailbox, that
+    /// nothing else waits for.
+    Tracking,
 }
 
 /// Work handed to a lane.

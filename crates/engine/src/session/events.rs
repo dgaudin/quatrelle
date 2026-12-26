@@ -483,7 +483,7 @@ impl Session {
                 self.mentioned_arrived(&key, &raw);
                 self.invitation_body(&key);
                 self.rules_body(&key, &raw);
-                self.tracked_body(&key);
+                self.tracked_body(&key, true);
             }
             Event::Filled { summary } => self.filled(*summary),
             Event::TextFirst { key, raw } => self.show_text_first(&key, &raw),
@@ -500,6 +500,7 @@ impl Session {
                 self.downloaded(&key, false);
                 self.scam_body(&key, None);
                 self.rules_body_failed(&key);
+                self.tracked_body(&key, false);
             }
             Event::Sent { id, .. } => {
                 self.key_attached_sent(id);

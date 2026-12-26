@@ -235,7 +235,16 @@ fn notes(k: &Tracking) -> Vec<(String, Icon)> {
         out.push((tl!("The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.").to_string(), Icon::Info));
     }
     if k.to_come > 0 {
-        out.push((tf!("Reports not downloaded yet: {n}", n = k.to_come), Icon::Info));
+        out.push((tf!("Answers and receipts being downloaded: {n}", n = k.to_come), Icon::Info));
+    }
+    if k.unread > 0 {
+        out.push((
+            tf!("Answers and receipts not downloaded, so not counted: {n}. Tracking, under More actions, asks for more.", n = k.unread),
+            Icon::Warning,
+        ));
+    }
+    if k.partial {
+        out.push((tl!("Some replies don't say whether they are votes: the count may be incomplete.").to_string(), Icon::Info));
     }
     if k.cut {
         out.push((tl!("There was too much mail to look through: some answers or receipts may be missing.").to_string(), Icon::Info));

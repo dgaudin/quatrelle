@@ -18,6 +18,8 @@ fn add(a: &mut MailApp, folder: &str, raw: &str, at: i64, choices: &[&str]) -> M
     let mut st = store.load_folder("sample", folder).unwrap();
     let key = MessageKey { account: "sample".into(), folder: folder.into(), validity: st.validity, uid: st.uid_next };
     let mut m = mime::summary_from_full(raw.as_bytes(), key.clone(), Default::default(), 0, NOW + at);
+    // Its source here, what it is is known.
+    m.kind = mime::message_kind(raw.as_bytes());
     m.date = NOW + at;
     m.voting = choices.iter().map(|c| c.to_string()).collect();
     st.uid_next += 1;
@@ -66,7 +68,11 @@ fn sent(name: &str) -> (MailApp, std::path::PathBuf, egui::Context, MessageKey) 
     (a, dir, ctx, key)
 }
 
+/// The texts drawn once what was opened has settled.
 fn drawn(ctx: &egui::Context, a: &mut MailApp, size: egui::Vec2) -> Vec<String> {
+    for _ in 0..3 {
+        frame_sized(ctx, a, vec![], size);
+    }
     let shapes = frame_shapes(ctx, a, vec![], size);
     shapes.iter().filter_map(|s| if let egui::Shape::Text(t) = s { Some(t.galley.text().to_string()) } else { None }).collect()
 }
@@ -176,5 +182,32 @@ fn it_draws_light_and_dark_and_from_right_to_left() {
         crate::i18n::set_current(crate::i18n::Lang::EN);
         assert!(text_at(&shapes, want).is_some(), "{name}");
     }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// One's own poll that came back to oneself, filed in an ordinary folder, can still be answered;
+/// what isn't counted for want of its source is said, with where to ask for more.
+#[test]
+fn ones_own_poll_can_be_answered_and_what_isnt_here_is_said() {
+    let (mut a, dir, ctx, key) = sent("tracking-own-poll");
+    let me = a.session.accounts[0].config.email.clone();
+    let raw = format!("From: {me}\r\nTo: {me}, ana@example.com\r\nSubject: Tea?\r\nMessage-ID: <tea@example.org>\r\n\r\nTea?\r\n");
+    let own = add(&mut a, "Projects", &raw, -100, &["Yes", "No"]);
+    a.run("folder.open", json!({"account": "sample", "folder": "Projects"}));
+    a.run("list.open", json!({"key": own.to_id()}));
+    let texts = drawn(&ctx, &mut a, SIZE);
+    assert!(texts.iter().any(|t| t.contains("asks for a vote")) && texts.iter().any(|t| t == "No answer: 2"), "{texts:?}");
+    for n in 0..30 {
+        vote(&mut a, "kai@example.com", "Maybe", -4_000 + n);
+        let store = a.session.store.clone().unwrap();
+        let last = store.load_folder("sample", "INBOX").unwrap().messages.iter().map(|m| m.key.clone()).max_by_key(|k| k.uid).unwrap();
+        store.remove_body(&last);
+    }
+    a.run("folder.open", json!({"account": "sample", "folder": "Sent"}));
+    a.run("list.open", json!({"key": key.to_id()}));
+    let texts = drawn(&ctx, &mut a, SIZE);
+    assert!(texts.iter().any(|t| t == "Answers and receipts being downloaded: 20"), "{texts:?}");
+    assert!(texts.iter().any(|t| t.starts_with("Answers and receipts not downloaded, so not counted: 10.")), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "Maybe: 0"), "{texts:?}");
     let _ = std::fs::remove_dir_all(dir);
 }

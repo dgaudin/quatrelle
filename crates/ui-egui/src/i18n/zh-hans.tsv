@@ -5358,6 +5358,8 @@ notification	Flag	标记
 	{who} ({what}): your server couldn't confirm who this is from.	{who}（{what}）：您的服务器无法确认这来自谁。
 	{who} ({what}): this message wasn't sent to this address from here.	{who}（{what}）：此邮件并未从这里发送到该地址。
 	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	此处保存的邮件副本未说明密送给了谁：这些人不在列表中。
-	Reports not downloaded yet: {n}	尚未下载的报告：{n}
+	Answers and receipts being downloaded: {n}	正在下载的答复和回执：{n}
+	Answers and receipts not downloaded, so not counted: {n}. Tracking, under More actions, asks for more.	未下载因而未计入的答复和回执：{n}。“更多操作”中的“跟踪”可再请求一些。
+	Some replies don't say whether they are votes: the count may be incomplete.	部分答复未说明是否为投票：统计可能不完整。
 	There was too much mail to look through: some answers or receipts may be missing.	需要查找的邮件太多：可能缺少部分答复或回执。
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	在您已发送的邮件中找不到与此已读回执相符的邮件。它可能与您的邮件无关。

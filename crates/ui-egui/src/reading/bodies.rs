@@ -35,8 +35,9 @@ pub(crate) struct Bodies {
     previews: Arc<Mutex<Option<PreviewsRead>>>,
     /// What it read for the rules, one batch at a time.
     rules: Arc<Mutex<Option<RuleRead>>>,
-    /// What became of a message sent, looked for in the mail received.
-    tracks: Arc<Mutex<Option<TracksRead>>>,
+    /// What became of a message sent, looked for in the mail received (one stopped may still end
+    /// after the next one).
+    tracks: Arc<Mutex<Vec<TracksRead>>>,
 }
 
 #[cfg(test)]
@@ -114,11 +115,11 @@ impl MailApp {
         }
     }
 
-    /// The answers to a message sent, and its receipts, are looked for on the previews lane while
+    /// The answers to a message sent, and its receipts, are looked for on a lane of their own while
     /// it's shown, one message at a time; here when no lane takes it.
     pub(crate) fn track_sent(&mut self, ctx: &egui::Context) {
-        let read = lock(&self.ui.bodies.tracks).take();
-        if let Some(read) = read {
+        let read = std::mem::take(&mut *lock(&self.ui.bodies.tracks));
+        for read in read {
             self.session.finish_tracking(read);
             ctx.request_repaint();
         }
@@ -129,13 +130,13 @@ impl MailApp {
             }
             return;
         };
-        let (done, ctx2) = (self.ui.bodies.tracks.clone(), ctx.clone());
+        let (done, ctx2, cancelled) = (self.ui.bodies.tracks.clone(), ctx.clone(), work.stop());
         let run = Box::new(move || {
             let read = work.run();
-            *lock(&done) = Some(read);
+            lock(&done).push(read);
             ctx2.request_repaint();
         });
-        if let Err(work) = self.services.background(Lane::Previews, Work { run, cancelled: Arc::new(AtomicBool::new(false)), first: false }) {
+        if let Err(work) = self.services.background(Lane::Tracking, Work { run, cancelled, first: false }) {
             (work.run)();
         }
     }

@@ -65,6 +65,13 @@ pub fn norm_id(id: &str) -> String {
     id.trim_start_matches('<').trim_end_matches('>').to_string()
 }
 
+/// The one message a message answers: what its `In-Reply-To` names, else the last of its
+/// `References`. Those before are the rest of the conversation, not what it answers.
+pub fn answers<'a>(in_reply_to: &'a str, references: &'a [String]) -> Option<&'a str> {
+    let given = |id: &&str| !norm_id(id).is_empty();
+    Some(in_reply_to).filter(given).or_else(|| references.iter().rev().map(String::as_str).find(given))
+}
+
 #[derive(Default)]
 struct Container {
     msg: Option<usize>,
