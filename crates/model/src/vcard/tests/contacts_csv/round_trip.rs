@@ -18,7 +18,7 @@ fn address_of_someone() -> impl Strategy<Value = String> {
 }
 
 fn category() -> impl Strategy<Value = String> {
-    "[A-Za-z0-9 ]{0,16}"
+    "[A-Za-z0-9 ,;:\"=-]{0,16}"
 }
 
 fn note() -> impl Strategy<Value = String> {

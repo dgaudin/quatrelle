@@ -15,9 +15,14 @@ fn cells(text: &str) -> impl Iterator<Item = &str> {
 }
 
 /// Whether one of them could do something: it begins as a formula does, and has more than words
-/// and digits.
+/// and digits. (An apostrophe inside a word, `- it's`, quotes no other file's name.)
 fn formula(cell: &str) -> bool {
-    cell.starts_with(['=', '@']) || (cell.starts_with(['+', '-']) && cell.contains(['=', '|', '[', '"', '\'', '\\']))
+    let quotes = |(at, _): (usize, &str)| {
+        let (before, after) = (cell.get(..at).unwrap_or_default(), cell.get(at + 1..).unwrap_or_default());
+        !(before.ends_with(char::is_alphanumeric) && after.starts_with(char::is_alphanumeric))
+    };
+    cell.starts_with(['=', '@'])
+        || (cell.starts_with(['+', '-']) && (cell.contains(['=', '|', '[', '"', '\\']) || cell.match_indices('\'').any(quotes)))
 }
 
 fn written(card: &Card) -> String {

@@ -12,6 +12,17 @@ pub(super) struct Row {
     pub(super) fields: Vec<String>,
     pub(super) overflow: bool,
     pub(super) malformed: bool,
+    /// The lines of the file it is made of, the blank ones aside: more than one in a cell of
+    /// several, or when a quote never closed took the next ones in.
+    pub(super) lines: usize,
+}
+
+impl Row {
+    /// How many of the file's lines can't be read when this one can't: each of those a quote took
+    /// in was someone's.
+    pub(super) fn unread(&self) -> usize {
+        if self.malformed { self.lines.max(1) } else { 1 }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -32,6 +43,9 @@ struct Parser<'a> {
     field_overflow: bool,
     overflow: bool,
     malformed: bool,
+    lines: usize,
+    /// Whether the line being read has something, and is counted.
+    counted: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -46,6 +60,18 @@ impl<'a> Parser<'a> {
             field_overflow: false,
             overflow: false,
             malformed: false,
+            lines: 0,
+            counted: false,
+        }
+    }
+
+    /// Count the lines a record is made of, as they're read.
+    fn count(&mut self, c: char) {
+        if matches!(c, '\r' | '\n') {
+            self.counted = false;
+        } else if !self.counted && !c.is_whitespace() {
+            self.counted = true;
+            self.lines = self.lines.saturating_add(1);
         }
     }
 
@@ -76,7 +102,13 @@ impl<'a> Parser<'a> {
 
     fn end_row(&mut self) -> Row {
         self.end_field();
-        Row { fields: std::mem::take(&mut self.fields), overflow: std::mem::take(&mut self.overflow), malformed: std::mem::take(&mut self.malformed) }
+        self.counted = false;
+        Row {
+            fields: std::mem::take(&mut self.fields),
+            overflow: std::mem::take(&mut self.overflow),
+            malformed: std::mem::take(&mut self.malformed),
+            lines: std::mem::take(&mut self.lines),
+        }
     }
 }
 
@@ -105,6 +137,7 @@ pub(super) fn walk(text: &str, delimiter: char, mut on_row: impl FnMut(Row) -> b
         if matches!(c, '\r' | '\n') && parser.state == State::Start && parser.fields.is_empty() {
             continue;
         }
+        parser.count(c);
         if parser.state == State::Quoted {
             match c {
                 '"' if parser.chars.peek() == Some(&'"') => {

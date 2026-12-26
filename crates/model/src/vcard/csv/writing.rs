@@ -155,7 +155,7 @@ fn value<'a>(card: &'a Card, places: &Places<'a>, field: Field, header: &str) ->
         Field::Anniversary => Cow::Borrowed(&card.anniversary),
         // Said only of those that are: an address book shared with others doesn't show them.
         Field::Private => Cow::Borrowed(if card.private { "True" } else { "" }),
-        Field::Categories => Cow::Owned(card.categories.join(", ")),
+        Field::Categories => Cow::Owned(super::categories::joined(&card.categories)),
         Field::Note => Cow::Borrowed(&card.note),
     }
 }

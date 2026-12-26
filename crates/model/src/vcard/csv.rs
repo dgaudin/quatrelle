@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Contacts CSV (RFC 4180): Outlook, Google Contacts and Thunderbird, read and written safely.
 
+mod categories;
 mod columns;
 mod dates;
 mod decode;
@@ -126,7 +127,7 @@ pub fn read_on(bytes: &[u8], today: Option<(u32, u32, u32)>) -> Option<Read> {
         }
         // Past the most, a row is only counted.
         if row.malformed || row.overflow || read.cards.len() >= MAX_CARDS || rows > MAX_ROWS.saturating_add(1) {
-            read.unread = read.unread.saturating_add(1);
+            read.unread = read.unread.saturating_add(row.unread());
             return true;
         }
         match row::card(&row.fields, &columns, dates) {

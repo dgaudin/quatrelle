@@ -85,6 +85,28 @@ Zoé,L3,L1,L2,Nantes,44,44000,France,1,2,3,4,BP 12,40001,CS 7,True,Amis\r\n";
     assert!(!first("First Name,Sensitivity,Private\r\nZoé,Normal,False\r\n").private);
 }
 
+/// A list made by hand names its columns in one word: a number is one, whatever it's called.
+#[test]
+fn a_number_named_in_one_word_is_one() {
+    for (name, kind) in [
+        ("Phone", ""),
+        ("Phone Number", ""),
+        ("Telephone", ""),
+        ("Téléphone", ""),
+        ("Tél.", ""),
+        ("Numéro de téléphone", ""),
+        ("Mobile", "cell"),
+        ("Cell", "cell"),
+        ("Fax", "fax"),
+    ] {
+        let read = csv::read(format!("Name;{name}\r\nZoé;02 40 00 00 01\r\n").as_bytes()).unwrap();
+        assert!(read.ignored.is_empty(), "{name}: {:?}", read.ignored);
+        assert_eq!(numbers(read.cards.first().unwrap(), kind), ["02 40 00 00 01"], "{name}");
+    }
+    let card = first("Nom complet;Téléphone;Mobile;Téléphone (bureau)\r\nZoé;1;2;3\r\n");
+    assert_eq!((numbers(&card, ""), numbers(&card, "cell"), numbers(&card, "work")), (vec!["1"], vec!["2"], vec!["3"]));
+}
+
 /// Outlook's `Title` is `Dr.` where the job has a column of its own, and the job in a file that
 /// has no other.
 #[test]

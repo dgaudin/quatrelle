@@ -71,3 +71,25 @@ fn a_card_with_more_than_the_columns_is_not_whole() {
         assert!(!csv::whole(&card), "{what}");
     }
 }
+
+/// A category with a comma or a semicolon in it goes between quotes, and comes back whole; the
+/// others are written as Outlook writes them, and one it wrote with quotes keeps them.
+#[test]
+fn a_category_with_a_separator_comes_back_whole() {
+    let names = ["Clients, anciens", "Studio", "a; b", "\"VIP\"", "\"half", "12\" vinyl", "x ::: y", "say \"hi\", then"];
+    let card = Card { given: "Zoé".into(), categories: names.map(String::from).to_vec(), ..Default::default() };
+    let text = csv::write(std::slice::from_ref(&card));
+    let back = csv::read(text.as_bytes()).unwrap().cards;
+    assert_eq!(back.as_slice(), std::slice::from_ref(&card));
+    assert_eq!(csv::write(&back), text);
+    let plain = Card { categories: vec!["Amis".into(), "Studio".into()], ..card };
+    assert!(csv::write(&[plain]).contains(",\"Amis, Studio\","));
+    let read = |cell: &str| {
+        let text = format!("First Name,Categories\r\nZoé,\"{}\"\r\n", cell.replace('"', "\"\""));
+        csv::read(text.as_bytes()).unwrap().cards.remove(0).categories
+    };
+    assert_eq!(read("\"VIP\"; b"), ["\"VIP\"", "b"]);
+    assert_eq!(read("\"VIP, b"), ["\"VIP", "b"]);
+    assert_eq!(read("\"a, b\" c, d"), ["\"a", "b\" c", "d"]);
+    assert_eq!(read("* myContacts ::: Clients, anciens ::: Amis"), ["* myContacts", "Clients, anciens", "Amis"], "Google's own separator");
+}

@@ -100,18 +100,20 @@ pub(super) fn typed(name: &str) -> Option<Binding> {
         "businessphone" | "workphone" | "businessphone1" | "tlprofessionnel" => Phone(2, Fixed("work")),
         "businessphone2" | "workphone2" | "tlprofessionnel2" => Phone(3, Fixed("work")),
         "companymainphone" | "telephonesociete" | "telephonedelasociete" => Phone(4, Fixed("work")),
-        "mobilephone" | "mobilenumber" | "cellphone" | "tlmobile" | "telmobile" | "telephonemobile" | "portable" | "telephoneportable" => {
-            Phone(5, Fixed("cell"))
-        }
+        "mobilephone" | "mobilenumber" | "mobile" | "cellphone" | "cell" | "tlmobile" | "telmobile" | "telephonemobile" | "portable"
+        | "telephoneportable" => Phone(5, Fixed("cell")),
         "mobilephone2" | "tlmobile2" | "telmobile2" => Phone(6, Fixed("cell")),
-        "businessfax" | "workfax" | "faxnumber" | "telecopie" => Phone(7, Fixed("fax")),
+        "businessfax" | "workfax" | "faxnumber" | "fax" | "telecopie" => Phone(7, Fixed("fax")),
         "homefax" => Phone(8, Fixed("fax")),
         "otherfax" => Phone(9, Fixed("fax")),
         "pager" | "pagernumber" | "teleavertisseur" | "recepteurderadiomessagerie" | "radiomessagerie" => Phone(10, Fixed("pager")),
         // Those a card has no kind for are other numbers, as when Exchange gives them.
         "otherphone" | "othernumber" | "autretelephone" => Phone(11, Fixed("")),
         "otherphone2" | "othernumber2" => Phone(12, Fixed("")),
-        "primaryphone" | "telephoneprincipal" => Phone(13, Fixed("")),
+        // (`Phone` alone is what a list made by hand calls it.)
+        "primaryphone" | "telephoneprincipal" | "phone" | "phonenumber" | "telephone" | "telephonenumber" | "tel" | "numerodetelephone" => {
+            Phone(13, Fixed(""))
+        }
         "callback" | "rappel" => Phone(14, Fixed("")),
         "carphone" | "telephonevoiture" => Phone(15, Fixed("")),
         "radiophone" | "radiotelephone" => Phone(16, Fixed("")),

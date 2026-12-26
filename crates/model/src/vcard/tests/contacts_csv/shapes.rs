@@ -21,6 +21,23 @@ fn blank_lines_are_passed_over() {
     assert_eq!(csv::read(text.as_bytes()).unwrap().unread, csv::MAX_ROWS + 10, "each is counted, past the most too");
 }
 
+/// A quote never closed takes the lines after it into its cell, up to the next quote or the end:
+/// each of them is counted, not the one row they make. A quoted note of several lines is one.
+#[test]
+fn the_lines_a_quote_swallows_are_counted() {
+    let read = |text: &str| csv::read(text.as_bytes()).map(|r| (r.cards.iter().map(|c| c.given.clone()).collect::<Vec<_>>(), r.unread)).unwrap();
+    let head = "First Name,Notes\r\n";
+    let names = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    // Up to the end of the file, with a blank line or not.
+    assert_eq!(read(&format!("{head}Sam,\r\n\"Ina,\r\nBen,\r\n\r\nCleo,\r\n")), (names(&["Sam"]), 3));
+    // Up to the next quote, which ends in the middle of a word.
+    assert_eq!(read(&format!("{head}\"Ina,\r\nBen,\r\n\"Cleo\",\"hi\"\r\nSam,\r\n")), (names(&["Sam"]), 3));
+    // The other line ends, and one line alone.
+    assert_eq!(read(&format!("{head}\"Ina,\rBen,\rCleo,")), (vec![], 3));
+    assert_eq!(read(&format!("{head}\"Ina\"x,\nSam,\n")), (names(&["Sam"]), 1));
+    assert_eq!(read(&format!("{head}Sam,\"one\r\ntwo\r\nthree\"\r\n")), (names(&["Sam"]), 0));
+}
+
 /// Outlook writes `0/0/00` for a date nobody gave.
 #[test]
 fn a_date_of_zeros_is_none() {
@@ -65,6 +82,11 @@ fn a_full_file_is_read_in_a_bounded_time() {
         ("names", fill(b"x\n")),
         ("a quote never closed", [head.clone(), b"\"".to_vec(), vec![b'a'; most - head.len() - 1]].concat()),
         ("quotes", fill(b"\"\"\"\",")),
+        ("quotes closed a line later", fill(b"x\",\"b\n")),
+        ("categories never closed", {
+            let row = format!("x,\"{}\"\n", "\"\"a,".repeat(200_000));
+            format!("First Name,Categories\n{}", row.repeat((most - 30) / row.len())).into_bytes()
+        }),
         ("wide rows", fill(format!("{}\n", "x,".repeat(csv::MAX_COLUMNS)).as_bytes())),
         ("names shown", {
             let words = "ab ".repeat(170_000);

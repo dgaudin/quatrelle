@@ -196,8 +196,9 @@ impl Builder {
     /// Google's own groups, written with a star (`* myContacts`), say nothing of the person.
     fn categories(&mut self, column: &Column, value: &str, groups: bool) {
         let old = std::mem::take(&mut self.card.categories);
+        let names = super::categories::split(value);
         let own = |name: &&str| !name.is_empty() && !(groups && name.starts_with('*'));
-        let named = || value.split([',', ';']).flat_map(|part| part.split(BETWEEN.trim())).map(str::trim).filter(own);
+        let named = || names.iter().map(|name| name.trim()).filter(own);
         self.card.categories = card_categories(old.iter().map(String::as_str).chain(named()));
         let kept = &self.card.categories;
         let over: Vec<&str> = named().filter(|name| !kept.iter().any(|k| k.eq_ignore_ascii_case(name))).collect();
