@@ -5251,3 +5251,6 @@ color	None	ללא
 	Text only	טקסט בלבד
 	Without its layout, its pictures and its colours	בלי הפריסה, התמונות והצבעים שלה
 	The addresses of links, beside them	כתובות הקישורים, לצידם
+	(This message is too complex to be printed as it reads: here is its text alone.)	(ההודעה הזו מורכבת מכדי להדפיס אותה כפי שהיא נקראת: הנה הטקסט שלה בלבד.)
+	A message here is too complex to be printed as it reads: only its text is	יש כאן הודעה מורכבת מכדי להדפיס אותה כפי שהיא נקראת: רק הטקסט שלה מופיע
+	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} לא נשמר: Quatrelle נסגר לפני שקובץ ה-PDF היה מוכן

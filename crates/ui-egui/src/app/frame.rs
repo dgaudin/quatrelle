@@ -273,6 +273,7 @@ impl MailApp {
         for name in std::mem::take(&mut self.ui.load_typefaces) {
             // Paper has it too.
             if let Some(t) = crate::look::typefaces::load(&ctx, &mut *self.services, &name) {
+                self.session.print_typefaces.retain(|had| had.name != t.name);
                 self.session.print_typefaces.push(t);
             }
         }

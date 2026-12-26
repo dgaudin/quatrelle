@@ -14,8 +14,7 @@ const TITLES: [f32; 4] = [17.0, 14.5, 13.0, 12.0];
 const CODE: f32 = 10.0;
 /// Drawn over the letter before it: how plain text says it's struck through.
 const STRUCK: char = '\u{336}';
-/// The longest address said beside a link, and description in place of a picture.
-const MAX_ADDRESS: usize = 300;
+/// The longest description said in place of a picture.
 const MAX_ALT: usize = 300;
 /// Most quotes a line is drawn in.
 const MAX_QUOTES: u8 = 12;
@@ -47,9 +46,12 @@ impl Body<'_> {
             if !text.is_empty() {
                 runs.push(self.words(s, text, ground));
             }
-            if let Some(link) = s.link.as_deref().filter(|_| self.how.links)
+            // (Asked for, or when its words are another address than its own.)
+            if let Some(link) = s.link.as_deref()
                 && spans.get(i + 1).is_none_or(|n| n.link.as_deref() != Some(link))
-                && let Some(address) = self.address(link, &said(spans, i, link))
+                && let words = said(spans, i, link)
+                && (self.how.links || links::misleading(&words, link))
+                && let Some(address) = links::address(link, &words, self.how.clean)
             {
                 runs.push(Run {
                     size: self.size(s),
@@ -120,22 +122,6 @@ impl Body<'_> {
         }
         let alt = quatrelle_print::cut(&alt, MAX_ALT);
         Some(Run { text: format!("[{alt}]"), color: super::colors::ink(Some(FAINT), ground), size: s.size.map(f32::from), ..Default::default() })
-    }
-
-    /// The address to say beside a link whose words are `said`: none when they say it.
-    fn address(&self, link: &str, said: &str) -> Option<String> {
-        let clean = if self.how.clean { mime::link_destination(link) } else { link.trim().to_string() };
-        let plain = |s: &str| {
-            let s = s.trim().to_lowercase();
-            let s = s.trim_start_matches("mailto:").trim_start_matches("tel:").trim_start_matches("https://").trim_start_matches("http://");
-            s.trim_start_matches("www.").trim_end_matches(['/', '.', ',']).to_string()
-        };
-        let address = clean.get(..7).filter(|s| s.eq_ignore_ascii_case("mailto:")).and_then(|_| clean.get(7..)).unwrap_or(&clean);
-        if address.is_empty() || address.starts_with('#') || plain(address) == plain(said) {
-            return None;
-        }
-        let shown: String = address.chars().filter(|c| !c.is_control()).take(MAX_ADDRESS).collect();
-        Some(if shown.len() < address.len() { format!("{shown}…") } else { shown })
     }
 }
 

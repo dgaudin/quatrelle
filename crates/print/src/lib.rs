@@ -32,7 +32,7 @@ mod whole_words;
 mod writer;
 
 pub use blocks::{Columns, HourEvent, Hours, HoursDay, OtherHours};
-pub use message::{Drawing, Grid, GridCell, Over, Para, Part, Place, Side};
+pub use message::{Drawing, Grid, GridCell, Over, Para, Part, Place, Side, text_alone};
 pub use paper::Paper;
 pub use picked::{MAX_COPIES, Picked, page_ranges};
 pub use picture::{Image, MAX_SIDE};
@@ -53,6 +53,9 @@ pub struct Doc {
     /// Said at the end of a text too long for the pages, in the window's language (English when
     /// empty).
     pub cut: String,
+    /// Said before the text of a message that couldn't be laid out as it reads (English when
+    /// empty).
+    pub alone: String,
     /// The paper it's laid out on, its margins, and what's said over and under each page.
     pub setup: Setup,
     /// In a language written from the right: its header and its lists start there.
@@ -167,8 +170,8 @@ pub struct Fonts<'a> {
     /// first that has a character drawing it, as on screen (upstream issue #291: they printed as
     /// empty boxes). Each is embedded only when a character of the document needs it.
     pub fallbacks: &'a [&'a [u8]],
-    /// The typefaces a message's words can be in ([`Run::family`]); one that can't be embedded is
-    /// the regular font.
+    /// The typefaces a message's words can be in ([`Run::family`]): those the document names are
+    /// embedded, one that can't be is the regular font.
     pub typefaces: &'a [Typeface<'a>],
 }
 
@@ -227,6 +230,8 @@ pub struct Made {
     /// More than [`MAX_PAGES`] pages: the document ends before what it was made of (its last page
     /// says so).
     pub cut: bool,
+    /// A message of it takes too much work to lay out: it's there as its text alone, which says so.
+    pub alone: bool,
 }
 
 /// The pages `picked` of the document as PDF bytes; an error when it picks none there is, or more
@@ -237,8 +242,8 @@ pub fn pdf_of(doc: &Doc, fonts: Option<Fonts<'_>>, picked: &Picked) -> Result<Ma
 
 /// [`pdf_of`], given up once `stop` is set (another thread's: what's shown changed meanwhile).
 pub fn pdf_unless(doc: &Doc, fonts: Option<Fonts<'_>>, picked: &Picked, stop: Option<Arc<AtomicBool>>) -> Result<Made, String> {
-    let (mut faces, mut extra, families) = writer::faces(fonts);
-    let (pages, cut) = layout::lay_out(doc, &faces, families, stop.clone());
+    let (mut faces, mut extra, families) = writer::faces(fonts, &message::typefaces(doc));
+    let (pages, told) = layout::lay_out(doc, &faces, families, stop.clone());
     if stop.is_some_and(|s| s.load(Ordering::Relaxed)) {
         return Err("stopped".into());
     }
@@ -247,7 +252,12 @@ pub fn pdf_unless(doc: &Doc, fonts: Option<Fonts<'_>>, picked: &Picked, stop: Op
         return Err("no such page".into());
     }
     let (w, h) = doc.setup.size();
-    Ok(Made { pdf: writer::write(&title_of(doc), &pages, &list, &mut faces, &mut extra, (w, h)), pages: pages.len(), cut })
+    Ok(Made {
+        pdf: writer::write(&title_of(doc), &pages, &list, &mut faces, &mut extra, (w, h)),
+        pages: pages.len(),
+        cut: told.cut,
+        alone: told.alone,
+    })
 }
 
 /// What a PDF's pages draw, as written: each compressed stream inflated (one too large left

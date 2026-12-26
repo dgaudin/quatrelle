@@ -5251,3 +5251,6 @@ color	None	なし
 	Text only	テキストのみ
 	Without its layout, its pictures and its colours	レイアウト、画像、色なしで印刷します
 	The addresses of links, beside them	リンクのアドレスを横に表示する
+	(This message is too complex to be printed as it reads: here is its text alone.)	（このメッセージは複雑すぎるため、表示どおりに印刷できません。テキストのみを印刷します。）
+	A message here is too complex to be printed as it reads: only its text is	複雑すぎて表示どおりに印刷できないメッセージがあります。テキストのみになっています
+	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} は保存されませんでした。PDF ができる前に Quatrelle が終了しました

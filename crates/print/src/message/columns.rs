@@ -24,7 +24,11 @@ type Across = (usize, usize, f32, f32);
 
 impl Sheet<'_, '_> {
     /// The columns of `g`, the room between them aside.
-    pub(super) fn columns(&self, g: &Grid, zoom: f32, depth: usize) -> Vec<Column> {
+    pub(super) fn columns(&self, g: &Grid, zoom: f32, depth: usize) -> Rc<Vec<Column>> {
+        let key = (std::ptr::from_ref(g).addr(), zoom.to_bits());
+        if let Some(known) = self.measured.borrow().get(&key) {
+            return known.clone();
+        }
         let mut columns = Vec::new();
         let mut across: Vec<Across> = Vec::new();
         self.gather(g, 0, zoom, depth, &mut columns, &mut across);
@@ -44,13 +48,42 @@ impl Sheet<'_, '_> {
                 c.most = (c.most + wants.max(0.0) * part).max(c.least);
             }
         }
+        let columns = Rc::new(columns);
+        self.measured.borrow_mut().insert(key, columns.clone());
         columns
+    }
+
+    /// The width a cell of a row that wraps asks, of a line `width` wide.
+    pub(super) fn asked(&self, c: &GridCell, width: f32, zoom: f32, depth: usize) -> f32 {
+        let (least, most, set) = self.cell(c, zoom, depth);
+        match c.width {
+            Some(Width::Percent(p)) => width * length(p).min(100.0) / 100.0,
+            _ => set.unwrap_or(most),
+        }
+        .max(least)
+        .clamp(1.0, width.max(1.0))
+    }
+
+    /// How narrow a cell can be, how wide it is with nothing wrapped, and the width it's given.
+    fn cell(&self, c: &GridCell, zoom: f32, depth: usize) -> (f32, f32, Option<f32>) {
+        let around = (sides(c.padding) + sides_of(c.beside)) * zoom + lines_of(&c.borders);
+        let (mut least, mut most) = self.widths(&c.parts, zoom, depth + 1);
+        least += around;
+        most += around;
+        if c.nowrap {
+            least = most.min(self.width).max(least);
+        }
+        let set = match c.width {
+            Some(Width::Pt(p)) => Some(length(p) * zoom + around),
+            _ => None,
+        };
+        (least, most, set)
     }
 
     /// The cells of `g`, its first column the table's `from`: a table that stands for the rows
     /// beside a cell has its own read as the table's.
     fn gather(&self, g: &Grid, from: usize, zoom: f32, depth: usize, columns: &mut Vec<Column>, across: &mut Vec<Across>) {
-        if depth > DEEPEST || self.stop.as_ref().is_some_and(|s| s.load(Ordering::Relaxed)) {
+        if depth > DEEPEST || self.spent.get() || self.stopped() {
             return;
         }
         for row in &g.rows {
@@ -68,17 +101,7 @@ impl Sheet<'_, '_> {
                     at += span;
                     continue;
                 }
-                let around = (sides(c.padding) + sides_of(c.beside)) * zoom + lines_of(&c.borders);
-                let (mut least, mut most) = self.widths(&c.parts, zoom, depth + 1);
-                least += around;
-                most += around;
-                if c.nowrap {
-                    least = most.min(self.width).max(least);
-                }
-                let set = match c.width {
-                    Some(Width::Pt(p)) => Some(length(p) * zoom + around),
-                    _ => None,
-                };
+                let (least, most, set) = self.cell(c, zoom, depth);
                 match columns.get_mut(at) {
                     Some(col) if span == 1 => {
                         col.least = col.least.max(least);

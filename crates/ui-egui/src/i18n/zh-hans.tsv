@@ -5262,3 +5262,6 @@ color	None	无
 	Text only	仅文本
 	Without its layout, its pictures and its colours	不含版式、图片和颜色
 	The addresses of links, beside them	在链接旁显示其地址
+	(This message is too complex to be printed as it reads: here is its text alone.)	（此邮件过于复杂，无法按显示的样子打印：这里仅有其文本。）
+	A message here is too complex to be printed as it reads: only its text is	有一封邮件过于复杂，无法按显示的样子打印：这里仅有其文本
+	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} 未保存：Quatrelle 在 PDF 生成之前已关闭

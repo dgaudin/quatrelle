@@ -37,8 +37,9 @@ fn info_string(s: &str) -> String {
 
 /// The regular and bold fonts: the ones given when they can be embedded, else Helvetica; and
 /// the fallbacks the writer draws with (named after them), with an embedded regular font only. After
-/// the first two, each typeface's own two, by the names that come last.
-pub(crate) fn faces(fonts: Option<Fonts<'_>>) -> (Vec<Face<'_>>, Vec<Face<'_>>, Vec<String>) {
+/// the first two, those of the typefaces the document names (`named`), two each, by the names that
+/// come last.
+pub(crate) fn faces<'a>(fonts: Option<Fonts<'a>>, named: &[&str]) -> (Vec<Face<'a>>, Vec<Face<'a>>, Vec<String>) {
     match fonts.and_then(|f| Face::parse(f.regular).map(|r| (r, f))) {
         Some((regular, f)) => {
             // Measured with the fallbacks the writer has, in the same order.
@@ -49,7 +50,11 @@ pub(crate) fn faces(fonts: Option<Fonts<'_>>) -> (Vec<Face<'_>>, Vec<Face<'_>>, 
             let bold = bold.map_or(Face::Helvetica { bold: true }, |b| b.with_fallbacks(&usable));
             let mut faces = vec![regular.with_fallbacks(&usable), bold];
             let mut names = Vec::new();
-            for t in f.typefaces.iter().take(MOST_TYPEFACES) {
+            let own = |name: &&str| f.typefaces.iter().find(|t| t.name.eq_ignore_ascii_case(name));
+            for t in named.iter().filter_map(own) {
+                if names.len() >= MOST_TYPEFACES {
+                    break;
+                }
                 let Some(own) = Face::parse(t.regular) else { continue };
                 let Some(bold) = t.bold.and_then(Face::parse).or_else(|| Face::parse(t.regular).map(Face::thicker)) else { continue };
                 faces.extend([own.with_fallbacks(&usable), bold.with_fallbacks(&usable)]);

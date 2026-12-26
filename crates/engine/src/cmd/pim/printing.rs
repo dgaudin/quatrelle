@@ -24,7 +24,7 @@ mod setup;
 mod trifold;
 
 pub use mail::{FilesWork, MemosWork, PrintFile, PrintFileIs};
-pub use making::{PdfMaker, PrintPicture, PrintTypeface};
+pub use making::{PdfAsked, PdfMaker, PrintPicture, PrintTypeface, all_there};
 
 /// The light grey a list's lines are drawn in, the shade of its heading, the grey of what's
 /// said of something under it.
@@ -714,8 +714,17 @@ macro_rules! saving {
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         setup::page_setup(),
-        saving!("messages.exportPdf", "Save messages as PDF", "Mail › Print").params(
-            r#"{"style"?: "table" (the list; default) | "memo" (each message, one after the other), "keys"?: [string] (these messages, in this order; default: with "table" those listed, with "memo" those selected), "path": string}"#,
+        CommandSpec::new("messages.exportPdf", "Save messages as PDF", "Mail › Print", |s, v| {
+            if p::str(v, "style") == Some("memo") {
+                let work = s.memos_work(&s.messages_named(v)?.unwrap_or_else(|| s.own_messages()));
+                return s.save_as_pdf(work, v);
+            }
+            let doc = s.printout("messages.exportPdf", v)?;
+            write(s, v, &doc)
+        })
+        .asks()
+        .params(
+            r#"{"style"?: "table" (the list; default) | "memo" (each message, one after the other), "keys"?: [string] (these messages, in this order; default: with "table" those listed, with "memo" those selected), "path": string} → the file saved"#,
         ),
         saving!("event.exportPdf", "Save event as PDF", "Calendar › Event › Print").params(
             r#"{"uid"?: string, "occurrence"?: number (an occurrence's start, Unix seconds), "path": string, … the fields of event.update, as its form has them, not saved}"#,

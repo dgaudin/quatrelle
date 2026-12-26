@@ -151,7 +151,7 @@ impl Wrap<'_, '_, '_> {
     fn read(&mut self) {
         let mut before: Option<char> = None;
         for (i, run) in self.runs.iter().enumerate() {
-            if self.rows.len() >= self.most {
+            if self.rows.len() >= self.most || !self.sheet.spend(run.text.len() + 1) {
                 return;
             }
             if let Some(d) = &run.picture {
@@ -418,6 +418,9 @@ impl Sheet<'_, '_> {
         }
         let mut out = Vec::new();
         for (stretch, back) in visual::stretches(&whole, rtl) {
+            if !self.spend(ranges.len()) {
+                break;
+            }
             let mut inside: Vec<_> = ranges
                 .iter()
                 .filter_map(|(r, p)| {

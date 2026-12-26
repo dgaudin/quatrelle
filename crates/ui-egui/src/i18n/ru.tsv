@@ -5255,3 +5255,6 @@ color	None	Нет
 	Text only	Только текст
 	Without its layout, its pictures and its colours	Без разметки, рисунков и цветов
 	The addresses of links, beside them	Адреса ссылок рядом с ними
+	(This message is too complex to be printed as it reads: here is its text alone.)	(Это сообщение слишком сложное, чтобы напечатать его как на экране: здесь только его текст.)
+	A message here is too complex to be printed as it reads: only its text is	Одно из сообщений слишком сложное, чтобы напечатать его как на экране: здесь только его текст
+	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} не сохранён: Quatrelle закрылся до того, как PDF был готов

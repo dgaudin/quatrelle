@@ -304,19 +304,23 @@ pub(crate) fn save_messages(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({"saved": saved, "missing": missing}))
 }
 
-/// The open message as a PDF. `handed`: the file is handed to a viewer to be looked over, not
+/// The open message as a PDF ([`Session::save_as_pdf`]).
+pub(crate) fn export_pdf(s: &mut Session, v: &Value) -> CmdResult {
+    let work = s.read_work()?;
+    s.save_as_pdf(work, v)
+}
+
+/// A PDF made written at `path`. `handed`: the file is handed to a viewer to be looked over, not
 /// saved by the user: written read-only and marked as from the internet, like an attachment
 /// opened; where the viewer still has the last one open, beside it ([`write_handed_copy`]).
 /// Without it, the file is the user's to change (Save as PDF). `saved`: where it went.
-pub(crate) fn export_pdf(s: &mut Session, v: &Value) -> CmdResult {
-    let path = p::req_str(v, "path")?;
-    let bytes = s.message_pdf()?;
-    let failed = |e: std::io::Error| CmdError::Failed(format!("{path}: {e}"));
-    let saved = if p::bool(v, "handed").unwrap_or(false) {
-        write_handed_copy(std::path::Path::new(path), &bytes).map_err(failed)?.to_string_lossy().into_owned()
+pub fn save_pdf(path: &std::path::Path, pdf: &[u8], handed: bool) -> CmdResult {
+    let failed = |e: std::io::Error| CmdError::Failed(format!("{}: {e}", path.display()));
+    let saved = if handed {
+        write_handed_copy(path, pdf).map_err(failed)?
     } else {
-        std::fs::write(path, &bytes).map_err(failed)?;
-        path.to_string()
+        std::fs::write(path, pdf).map_err(failed)?;
+        path.to_path_buf()
     };
-    Ok(json!({"saved": saved, "bytes": bytes.len()}))
+    Ok(json!({"saved": saved.to_string_lossy(), "bytes": pdf.len()}))
 }

@@ -21,8 +21,8 @@ a message longer than one document holds, the page opens instead and says why.
 | Pages | All of them, or those typed: `1-3, 5, 8-`. Only those are in the document sent; each keeps its number. |
 | Sides | One, or both, turned on the long edge or the short one. Not offered for a printer that says it prints on one side only. |
 | Page setup | Upright or on its side, paper, margins; under **More choices…**, each margin and what is said over and under each page (its number, how many there are, the day it is printed, your name, the title, a text of your own). Kept for each style. |
-| Text only | For mail: the message's text alone, without its layout, its pictures and its colours, as it printed before. Kept with the page setup. |
-| The addresses of links | For mail: beside each link whose words don't say it, its address between parentheses. Off at first; kept with the page setup. |
+| Text only | For mail: the words the reading pane shows, without their layout, pictures and colours (a table's row on a line, its cells between bars); nothing the message hides. Kept with the page setup. |
+| The addresses of links | For mail: beside each link whose words don't say it, its address between parentheses. Off at first; kept with the page setup. A link whose words are themselves an address of another site has its true one said either way. |
 | Attachments | The message's attachments printed after it: pictures, text files, PDFs and attached messages. The others are named as not printed. |
 
 The other ways are at the foot of the choices: the system's own print window where there is one, the
@@ -47,7 +47,8 @@ message, its page's number.
 A message in HTML prints as the reading pane shows it: its titles, bold, italic, underlined and struck
 words, colours, sizes and typefaces (those this computer has), lists, quotes with a line down their
 side, links, rules, tables and pictures. **Save as PDF** makes the same pages. Mail in plain text prints
-as its text.
+as its text. A message that would take too long to lay out (made for that, in practice) prints as its
+text alone, and the page and the paper say so.
 
 - **Tables** keep their widths, lines, colours and merged cells. The headings of one that goes on to
   another page are said again there. One too wide for the paper is made smaller; past 40% of its size, its
@@ -57,7 +58,8 @@ as its text.
   asked for to print: one that isn't there prints as its description, a spacer or a tracking picture as
   nothing.
 - **The page's own background** isn't printed; the colours of boxes and cells are. Pale words written for
-  a dark page are made dark enough to be read on white.
+  a dark page are made dark enough to be read on white, only where what's printed under them is pale: the
+  white headings of a blue row stay white.
 - **A title** is never left alone at the foot of a page.
 
 ## 3. How it reaches the printer
@@ -71,7 +73,8 @@ as its text.
 
 **Cancel** stops a document that hasn't gone. One stopped, or lost sight of, once it had begun to go is
 said to be perhaps printed: the printer's queue tells, before it is tried again. Closing Quatrelle
-waits a few seconds for a document on its way to the printer.
+waits a few seconds for a document on its way to the printer, or a PDF being saved; a PDF that couldn't
+be written by then is told at the next start.
 
 ## 4. What is protected
 
@@ -84,7 +87,10 @@ waits a few seconds for a document on its way to the printer.
   its HTML, away from the window's thread, and given up as soon as a choice makes it useless. Tables in
   tables are followed 40 deep, 200,000 lines laid out, 400 pictures read (96 MB of them, each within the
   limits it's shown with, a decoder that breaks down caught); what makes no sense as a length is held to
-  the page.
+  the page. The work is counted too: each table is measured once and its cells laid out once, 20 million
+  letters at most for a message, 100 million for a document. Saved by a command or an agent, it goes the
+  same way; in the browser, which has no other thread, those bounds are what holds it.
+- **A link's address** is said without the marks that turn letters around or don't show.
 - **A printer's name** is chosen by whoever set it up, on the network too: one that could be taken
   for an option, a path or a command isn't offered. One that only announced itself on the network is
   neither chosen nor asked anything before it is picked.

@@ -5253,3 +5253,6 @@ color	None	없음
 	Text only	텍스트만
 	Without its layout, its pictures and its colours	레이아웃, 그림, 색 없이
 	The addresses of links, beside them	링크 옆에 주소 표시
+	(This message is too complex to be printed as it reads: here is its text alone.)	(이 메시지는 너무 복잡하여 보이는 대로 인쇄할 수 없습니다. 텍스트만 인쇄합니다.)
+	A message here is too complex to be printed as it reads: only its text is	너무 복잡하여 보이는 대로 인쇄할 수 없는 메시지가 있습니다. 텍스트만 들어 있습니다
+	{path} wasn't saved: Quatrelle closed before the PDF was made	{path}이(가) 저장되지 않았습니다. PDF가 완성되기 전에 Quatrelle이 닫혔습니다

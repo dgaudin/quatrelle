@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use super::*;
+use crate::save_pdf;
 
 /// A font's bytes, shared with the window's.
 pub type FontBytes = Arc<dyn AsRef<[u8]> + Send + Sync>;
@@ -19,6 +20,20 @@ pub struct PrintTypeface {
     pub regular: FontBytes,
     pub bold: Option<FontBytes>,
 }
+
+/// Messages a command asked to be saved as a PDF, for the window to make on a thread of its own and
+/// write ([`Session::pdfs_asked`], [`save_pdf`]).
+#[derive(Clone)]
+pub struct PdfAsked {
+    pub id: u64,
+    pub path: std::path::PathBuf,
+    /// Handed to a viewer, not saved for the user ([`save_pdf`]).
+    pub handed: bool,
+    pub work: MemosWork,
+}
+
+/// Most PDFs asked for that wait their turn.
+const MOST_ASKED: usize = 20;
 
 /// Reads a picture's bytes, hostile as any a sender made: its dots, so many a side at most, and
 /// its own size in pixels.
@@ -62,8 +77,34 @@ impl PdfMaker {
 }
 
 impl Session {
+    /// The messages of `work` saved as a PDF as `v` asks (its `path`, `handed`). In the window it's
+    /// made off its thread, the command answering `pending` (what a stranger wrote is laid out, its
+    /// pictures read); elsewhere at once.
+    pub(crate) fn save_as_pdf(&mut self, work: MemosWork, v: &Value) -> CmdResult {
+        let path = std::path::PathBuf::from(p::req_str(v, "path")?);
+        let handed = p::bool(v, "handed").unwrap_or(false);
+        if !self.interactive {
+            let (mut doc, left) = work.make(&AtomicBool::new(false))?;
+            all_there(left)?;
+            doc.setup = self.print_setup("memo", &doc.title);
+            return save_pdf(&path, &self.pdf_of(&doc)?, handed);
+        }
+        if self.pdfs_asked.len() >= MOST_ASKED {
+            return Err(CmdError::Failed("too many PDFs are waiting to be made".into()));
+        }
+        let id = self.pdf_number.wrapping_add(1);
+        (self.pdf_number, self.pdf_asked) = (id, Some(id));
+        self.pdfs_asked.push(PdfAsked { id, path, handed, work });
+        Ok(json!({"pending": true}))
+    }
+
     /// What makes PDFs in the window's fonts, to be taken to another thread.
     pub fn pdf_maker(&self) -> PdfMaker {
         PdfMaker { fonts: self.print_fonts.clone(), fallbacks: self.print_fallbacks.clone(), typefaces: self.print_typefaces.clone() }
     }
+}
+
+/// An error when messages asked for are left out: said, as a command has no page to show it on.
+pub fn all_there(left: usize) -> Result<(), CmdError> {
+    if left == 0 { Ok(()) } else { Err(CmdError::Failed(format!("{left} of the messages: {}", crate::NOT_DOWNLOADED))) }
 }

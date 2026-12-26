@@ -5259,3 +5259,6 @@ color	None	بلا لون
 	Text only	النص فقط
 	Without its layout, its pictures and its colours	بدون تنسيقها وصورها وألوانها
 	The addresses of links, beside them	عناوين الروابط بجانبها
+	(This message is too complex to be printed as it reads: here is its text alone.)	(هذه الرسالة معقّدة جدًا فلا يمكن طباعتها كما تُقرأ: هذا نصها فقط.)
+	A message here is too complex to be printed as it reads: only its text is	توجد رسالة معقّدة جدًا فلا يمكن طباعتها كما تُقرأ: هنا نصها فقط
+	{path} wasn't saved: Quatrelle closed before the PDF was made	لم يُحفظ {path}: أُغلق Quatrelle قبل أن يكتمل ملف PDF

@@ -110,11 +110,38 @@ pub(crate) struct Pages {
     pub(crate) families: Vec<String>,
     /// Set, what's being laid out is of no use any more.
     pub(crate) stop: Option<Arc<AtomicBool>>,
+    /// How many letters of messages can still be measured; some message was printed as its text
+    /// alone, and the words that say so there.
+    pub(crate) work: usize,
+    pub(crate) alone: bool,
+    pub(crate) why_alone: String,
+}
+
+/// What's to be told of a document laid out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Told {
+    /// The pages ran out before its end.
+    pub(crate) cut: bool,
+    /// A message of it is there as its text alone.
+    pub(crate) alone: bool,
 }
 
 impl Pages {
     pub(crate) fn new(at: Room) -> Pages {
-        Pages { list: vec![Vec::new()], y: at.top, at, rtl: false, bare: Vec::new(), most: MAX_PAGES, full: false, families: Vec::new(), stop: None }
+        Pages {
+            list: vec![Vec::new()],
+            y: at.top,
+            at,
+            rtl: false,
+            bare: Vec::new(),
+            most: MAX_PAGES,
+            full: false,
+            families: Vec::new(),
+            stop: None,
+            work: crate::message::ALL_WORK,
+            alone: false,
+            why_alone: String::new(),
+        }
     }
 
     /// Where a page's first line goes.
@@ -213,15 +240,15 @@ impl Way {
 /// A text's font (0 regular, 1 bold), size and colour.
 type Style = (usize, f32, Option<[u8; 3]>);
 
-/// The document (and those after it) on pages of its setup's size, and whether they ran out before
-/// its end.
-pub(crate) fn lay_out(doc: &Doc, faces: &[Face<'_>], families: Vec<String>, stop: Option<Arc<AtomicBool>>) -> (Vec<Vec<Op>>, bool) {
+/// The document (and those after it) on pages of its setup's size, and what's to be told of them.
+pub(crate) fn lay_out(doc: &Doc, faces: &[Face<'_>], families: Vec<String>, stop: Option<Arc<AtomicBool>>) -> (Vec<Vec<Op>>, Told) {
     let (regular, bold) = match faces {
         [r, b, ..] => (r, b),
-        _ => return (vec![Vec::new()], false),
+        _ => return (vec![Vec::new()], Told::default()),
     };
     let mut pages = Pages::new(doc.setup.room());
     (pages.rtl, pages.families, pages.stop) = (doc.rtl, families, stop);
+    pages.why_alone.clone_from(&doc.alone);
     let mut cut = !one(doc, faces, (regular, bold), &mut pages);
     for next in &doc.next {
         if cut || !pages.next_page() {
@@ -239,7 +266,7 @@ pub(crate) fn lay_out(doc: &Doc, faces: &[Face<'_>], families: Vec<String>, stop
         pages.set(bold, (1, 11.0, None), sides, y, said, Way::of(said, doc.rtl));
     }
     marks(doc, regular, &mut pages);
-    (pages.list, cut)
+    (pages.list, Told { cut, alone: pages.alone })
 }
 
 /// One document from the top of the page the pages are at: its title, its header, its text, its
@@ -276,20 +303,30 @@ fn one(doc: &Doc, faces: &[Face<'_>], (regular, bold): (&Face<'_>, &Face<'_>), p
     let y = pages.y;
     pages.push(Op::Line { x1: left, y1: y, x2: right, y2: y, width: 0.6, color: [191, 191, 191] });
     pages.y -= 6.0;
-    if !doc.body.is_empty() {
-        for para in doc.body.replace("\r\n", "\n").split('\n') {
-            let way = Way::of(para, false);
-            for line in wrap(regular, para, 11.0, width) {
-                if !pages.line(regular, (0, 11.0, 14.5), (left, right), &line, way) {
-                    return false;
-                }
-            }
-        }
+    if !doc.body.is_empty() && !text(pages, regular, &doc.body) {
+        return false;
     }
     for block in &doc.blocks {
         crate::blocks::lay(pages, faces, block);
         if pages.full {
             return false;
+        }
+    }
+    true
+}
+
+/// A text, its lines wrapped; false when the pages ran out, or it was stopped.
+pub(crate) fn text(pages: &mut Pages, face: &Face<'_>, text: &str) -> bool {
+    let (sides, width) = ((pages.left(), pages.at.right), pages.width());
+    for para in text.replace("\r\n", "\n").split('\n') {
+        if pages.stop.as_ref().is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed)) {
+            return false;
+        }
+        let way = Way::of(para, false);
+        for line in wrap(face, para, 11.0, width) {
+            if !pages.line(face, (0, 11.0, 14.5), sides, &line, way) {
+                return false;
+            }
         }
     }
     true
@@ -379,24 +416,34 @@ pub(crate) fn wrap(face: &Face<'_>, text: &str, size: f32, width: f32) -> Vec<St
             continue;
         }
         line.push_str(&lead);
+        // Each character is measured once (a sender's can have thousands with no width to a line).
+        let space = face.text_width(" ", size);
+        let mut wide = face.text_width(&line, size);
+        let mut started = false;
         for w in words {
-            let candidate = if line.trim().is_empty() { format!("{line}{w}") } else { format!("{line} {w}") };
-            if face.text_width(&candidate, size) <= width {
-                line = candidate;
+            let (between, own) = (if started { space } else { 0.0 }, face.text_width(w, size));
+            if wide + between + own <= width {
+                if started {
+                    line.push(' ');
+                }
+                line.push_str(w);
+                (wide, started) = (wide + between + own, true);
                 continue;
             }
-            if !line.trim().is_empty() {
+            if started {
                 out.push(std::mem::take(&mut line));
             }
             // A word wider than the line is cut by characters.
-            let mut piece = String::new();
+            (line, wide, started) = (String::new(), 0.0, true);
             for cluster in clusters(w) {
-                if !piece.is_empty() && face.text_width(&piece, size) + face.text_width(cluster, size) > width {
-                    out.push(std::mem::take(&mut piece));
+                let own = face.text_width(cluster, size);
+                if !line.is_empty() && wide + own > width {
+                    out.push(std::mem::take(&mut line));
+                    wide = 0.0;
                 }
-                piece.push_str(cluster);
+                line.push_str(cluster);
+                wide += own;
             }
-            line = piece;
         }
         out.push(line);
     }

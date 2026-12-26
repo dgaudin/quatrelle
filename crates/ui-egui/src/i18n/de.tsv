@@ -5250,3 +5250,6 @@ color	None	Keine
 	Text only	Nur Text
 	Without its layout, its pictures and its colours	Ohne Layout, Bilder und Farben
 	The addresses of links, beside them	Die Adressen der Links daneben
+	(This message is too complex to be printed as it reads: here is its text alone.)	(Diese Nachricht ist zu komplex, um so gedruckt zu werden, wie sie sich liest: hier steht nur ihr Text.)
+	A message here is too complex to be printed as it reads: only its text is	Eine Nachricht hier ist zu komplex, um so gedruckt zu werden, wie sie sich liest: nur ihr Text ist da
+	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} wurde nicht gespeichert: Quatrelle wurde geschlossen, bevor die PDF fertig war

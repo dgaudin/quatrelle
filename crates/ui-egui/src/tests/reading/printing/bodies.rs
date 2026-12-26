@@ -114,3 +114,119 @@ fn save_as_pdf_is_made_off_the_windows_thread() {
     assert!(last_notice(&a).is_some_and(|(said, error)| said.starts_with("Saved") && !error));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+fn held(desk: &Rc<RefCell<Desk>>) -> Vec<crate::Work> {
+    desk.borrow_mut().held.as_mut().map(std::mem::take).unwrap_or_default()
+}
+
+/// The command a script or an agent gives goes the same way as the menu: made off the window's
+/// thread, the agent answered once it's written.
+#[test]
+fn a_command_makes_its_pdf_off_the_windows_thread() {
+    use crate::AgentAnswer;
+    let (mut a, dir, desk) = reading("print-body-command");
+    open_html(&mut a, 9_104, "<p>Words to keep</p>", &[]);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    desk.borrow_mut().held = Some(Vec::new());
+    let (one, two) = (dir.join("one.pdf"), dir.join("two.pdf"));
+    a.run("message.exportPdf", json!({"path": one.to_string_lossy()}));
+    (a.session.prefs.agents, a.session.prefs.agents_run) = (true, true);
+    let params =
+        json!({"command": "messages.exportPdf", "params": {"style": "memo", "keys": [a.session.list[0].key.to_id()], "path": two.to_string_lossy()}});
+    let ticket = match a.agent_request("engine.execute", &params) {
+        AgentAnswer::Asking(ticket) => ticket,
+        now => panic!("not at once: {now:?}"),
+    };
+    frame(&ctx, &mut a, vec![]);
+    a.agent_decide(ticket, true, false);
+    settle(&ctx, &mut a);
+    assert!(!one.exists() && !two.exists(), "nothing on the window's thread");
+    let mut answers = Vec::new();
+    for _ in 0..3 {
+        held(&desk).into_iter().for_each(|w| (w.run)());
+        settle(&ctx, &mut a);
+        answers.extend(a.agent_decisions());
+    }
+    assert!(one.exists() && two.exists(), "{answers:?} {:?}", a.session.notices);
+    let answer = answers.into_iter().find(|(t, _)| *t == ticket).expect("answered").1.unwrap();
+    assert!(answer["bytes"].as_u64() > Some(500) && answer["saved"].as_str().is_some_and(|s| s.ends_with("two.pdf")), "{answer}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Closed before the file asked for could be written: what was making it stops, and the next start
+/// says so, once.
+#[test]
+fn a_pdf_closing_left_unwritten_is_told_at_the_next_start() {
+    let (mut a, dir, desk) = reading("print-body-unsaved");
+    open_html(&mut a, 9_105, "<p>Words to keep</p>", &[]);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    desk.borrow_mut().held = Some(Vec::new());
+    a.save_as_pdf(dir.join("wanted.pdf"));
+    assert!(a.printing_closing(), "waited for a moment");
+    let kept = a.saved_state();
+    let making = held(&desk);
+    drop(a);
+    assert!(!making.is_empty() && making.iter().all(|w| w.cancelled.load(std::sync::atomic::Ordering::Relaxed)), "it stops");
+    let (mut next, other, _) = reading("print-body-unsaved-next");
+    next.restore_state(&kept);
+    assert!(last_notice(&next).is_some_and(|(said, error)| error && said.contains("wanted.pdf")), "{:?}", last_notice(&next));
+    assert_eq!(next.saved_state()["unsavedPdfs"], json!([]), "once");
+    for d in [dir, other] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
+
+/// The typefaces messages named stay for paper when the window's own font changes.
+#[test]
+fn a_new_window_font_keeps_the_typefaces_of_paper() {
+    let (mut a, dir, _) = reading("print-body-typefaces");
+    a.session.print_typefaces.push(quatrelle_engine::PrintTypeface {
+        name: "Georgia".into(),
+        regular: std::sync::Arc::new(vec![0u8; 4]),
+        bold: None,
+    });
+    let before = a.session.print_typefaces.len();
+    a.install_fonts(&egui::Context::default(), None, None);
+    assert!(a.session.print_typefaces.iter().any(|t| t.name == "Georgia") && a.session.print_typefaces.len() == before);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Tables in tables and a line without end of characters with no width: the page says that only
+/// its text is there, and so does the paper.
+#[test]
+fn a_message_too_complex_says_so() {
+    let (mut a, dir, _) = reading("print-body-complex");
+    let long = "\u{200C}".repeat(2_400_000);
+    let deep = |inside: String| format!("<table border=1 width=900><tr><td>{inside}</td><td>b</td></tr></table>");
+    let html = (0..11).fold(format!("<p>first{long}last</p>"), |inside, _| deep(inside));
+    open_html(&mut a, 9_106, &html, &[]);
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    ctrl_p(&ctx, &mut a);
+    let page = shown(&mut a);
+    assert!(page.alone && page.broken.is_none(), "{:?}", page.broken);
+    assert!(nodes(&ctx, &mut a).iter().any(|(said, _)| said.contains("too complex")));
+    assert!(printed_text(&mut a).0.contains("too complex"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The typefaces embedded are those the message names, however many the session has met before.
+#[test]
+fn a_message_is_embedded_in_the_typefaces_it_names() {
+    let (mut a, dir, _) = reading("print-body-embedded");
+    let font = egui::FontDefinitions::default().font_data["Ubuntu-Light"].font.clone();
+    a.install_fonts(&egui::Context::default(), Some((*font).as_ref().to_vec()), None);
+    a.session.print_typefaces =
+        (0..40).map(|n| quatrelle_engine::PrintTypeface { name: format!("Face{n}"), regular: font.clone(), bold: None }).collect();
+    let mut embedded = |uid: u32, face: &str| {
+        open_html(&mut a, uid, &format!("<p>Words <span style='font-family:{face}'>in another</span></p>"), &[]);
+        String::from_utf8_lossy(&a.session.message_pdf().unwrap()).matches("/FontFile2").count()
+    };
+    let without = embedded(9_107, "Nowhere");
+    assert!(without > 0);
+    assert_eq!(embedded(9_108, "Face37"), without + 1);
+    let _ = std::fs::remove_dir_all(dir);
+}

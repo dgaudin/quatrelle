@@ -5254,3 +5254,6 @@ color	None	Aucune
 	Text only	Texte seul
 	Without its layout, its pictures and its colours	Sans sa mise en page, ses images ni ses couleurs
 	The addresses of links, beside them	Les adresses des liens, à côté d’eux
+	(This message is too complex to be printed as it reads: here is its text alone.)	(Ce message est trop complexe pour être imprimé comme il se lit : voici son texte seul.)
+	A message here is too complex to be printed as it reads: only its text is	Un message ici est trop complexe pour être imprimé comme il se lit : seul son texte y est
+	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} n’a pas été enregistré : Quatrelle s’est fermé avant que le PDF soit prêt

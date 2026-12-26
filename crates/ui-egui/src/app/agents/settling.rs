@@ -3,7 +3,7 @@
 //! The commands agents had run whose answer is a server's, still to come: the agent is answered once it is there,
 //! not that it is waited for (issue #255). A setting read from the server; and a Teams conversation begun
 //! (`teams.create`), which may end with nothing sent: refused, or one someone else began whom the user hasn't
-//! accepted. The agent is told which, and why.
+//! accepted. The agent is told which, and why. And a message saved as a PDF, made off the window's thread.
 
 use quatrelle_engine::TeamsCreating;
 
@@ -23,6 +23,8 @@ pub(super) struct Settling {
     params: Value,
     /// The Teams conversation it asked for, by the name the engine gave it, when it is one that is created.
     creation: Option<String>,
+    /// The PDF it asked for, made off the window's thread.
+    pdf: Option<u64>,
     /// When it was first looked at (the window's clock), once it has been.
     since: Option<f64>,
 }
@@ -38,8 +40,9 @@ impl MailApp {
             _ => None,
         };
         let pending = SETTLES.contains(&command) && answered.get("pending").and_then(Value::as_bool) == Some(true);
-        if pending || creation.is_some() {
-            let awaited = Settling { ticket, command: command.to_string(), params: params.clone(), creation, since: None };
+        let pdf = self.session.pdf_asked.take();
+        if pending || creation.is_some() || pdf.is_some() {
+            let awaited = Settling { ticket, command: command.to_string(), params: params.clone(), creation, pdf, since: None };
             self.ui.agents.settling.push(awaited);
             return true;
         }
@@ -51,13 +54,14 @@ impl MailApp {
     pub(crate) fn agents_settle(&mut self, now: f64) {
         for mut w in std::mem::take(&mut self.ui.agents.settling) {
             let since = *w.since.get_or_insert(now);
-            let answer = match &w.creation {
-                Some(local) => self.session.teams_creation_answer(local),
-                None => self.answer_read(&w),
+            let answer = match (&w.creation, w.pdf) {
+                (Some(local), _) => self.session.teams_creation_answer(local),
+                (None, Some(id)) => self.pdf_answer(id),
+                (None, None) => self.answer_read(&w),
             };
             let answer = match answer {
                 Some(answer) => self.agent_given(answer),
-                None if now - since < SETTLE_WAIT => {
+                None if w.pdf.is_some() || now - since < SETTLE_WAIT => {
                     self.ui.agents.settling.push(w);
                     continue;
                 }

@@ -12,6 +12,44 @@ struct Columns<'w> {
     widths: &'w [f32],
     gap: f32,
     zoom: f32,
+    /// Each cell is in a column of its own, whatever it says it spans.
+    single: bool,
+}
+
+/// A row laid out, but for what's known once it's known how high it is: where its cells' words sit
+/// in it, what's behind them and the lines around them.
+struct Laid<'g> {
+    cells: Vec<Drawn<'g>>,
+    top: f32,
+    /// How high what it holds makes it.
+    height: f32,
+    zoom: f32,
+    depth: usize,
+}
+
+/// One of its cells: how high by itself, the places kept for what's behind it, what it put on the
+/// sheet, and the table standing for the rows beside a cell when it's one.
+struct Drawn<'g> {
+    cell: &'g GridCell,
+    area: Area,
+    kept: (usize, usize),
+    put: (Mark, Mark),
+    beside: Option<Open<'g>>,
+}
+
+/// A table laid out, but for its last row's height: one beside a taller cell goes down to its foot.
+struct Open<'g> {
+    grid: &'g Grid,
+    last: Option<Laid<'g>>,
+    area: Area,
+    gap: f32,
+    zoom: f32,
+    kept: (usize, usize),
+    from: usize,
+    /// Where its headings end, on the sheet and in what's put on it.
+    head: Option<(f32, usize)>,
+    /// Only one row comes under them.
+    one_under: bool,
 }
 
 impl Columns<'_> {
@@ -25,11 +63,18 @@ impl Columns<'_> {
 }
 
 impl Sheet<'_, '_> {
-    /// A table in the room `(x, width)`. `given`: its columns' widths and the least height it's to
-    /// have, for one standing for rows beside a cell.
-    pub(super) fn grid(&mut self, g: &Grid, (x, width): (f32, f32), zoom: f32, around: Side, depth: usize, given: Option<(&[f32], f32)>) {
+    /// A table in the room `(x, width)`.
+    pub(super) fn grid(&mut self, g: &Grid, room: (f32, f32), zoom: f32, around: Side, depth: usize) {
+        if let Some(open) = self.open(g, room, zoom, around, depth, None) {
+            self.close(open, 0.0);
+        }
+    }
+
+    /// A table's rows laid out. `given`: its columns' widths, for one standing for rows beside a
+    /// cell.
+    fn open<'g>(&mut self, g: &'g Grid, (x, width): (f32, f32), zoom: f32, around: Side, depth: usize, given: Option<&[f32]>) -> Option<Open<'g>> {
         if depth > DEEPEST || self.over() || g.rows.is_empty() {
-            return;
+            return None;
         }
         let beside = sides_of(g.beside) * zoom;
         // (At most half the room, the table keeping the other half.)
@@ -38,12 +83,12 @@ impl Sheet<'_, '_> {
         let room = (width - left - right).max(1.0);
         let mut zoom = zoom;
         let measured;
-        let (widths, stretch) = match given {
+        let widths = match given {
             Some(g) => g,
             None => {
                 let columns = self.columns(g, zoom, depth);
                 if columns.is_empty() {
-                    return;
+                    return None;
                 }
                 let gaps = between(g, columns.len(), zoom);
                 let least = columns.iter().map(|c| c.least).sum::<f32>() + gaps;
@@ -67,7 +112,7 @@ impl Sheet<'_, '_> {
                 } else {
                     measured = shared(&columns, whole - gaps);
                 }
-                (measured.as_slice(), 0.0)
+                measured.as_slice()
             }
         };
         let gap = spacing(g, zoom);
@@ -81,38 +126,57 @@ impl Sheet<'_, '_> {
             }
             .max(0.0);
         let (top, from) = (self.y, self.items.len());
-        let (colour, behind) = (self.keep(), self.keep());
+        let kept = (self.keep(), self.keep());
         self.y += gap;
-        let columns = Columns { x: at + gap, widths, gap, zoom };
+        let columns = Columns { x: at + gap, widths, gap, zoom, single: false };
         let heads = g.rows.iter().take_while(|r| !r.is_empty() && r.iter().all(|c| c.heading)).count();
         let (heads, n) = (if heads < g.rows.len() { heads } else { 0 }, g.rows.len());
-        let mut head = None;
+        let (mut head, mut last) = (None, None);
         let alone = n == 1 && g.rows.iter().all(|r| r.len() == 1);
         for (i, row) in g.rows.iter().enumerate() {
             if self.over() {
                 break;
             }
-            let start = self.y;
-            // The last of them takes what the cell beside has over them.
-            let least = if i + 1 == n { top + stretch - start - gap } else { 0.0 };
             if g.wrap {
                 self.wrapping(row, (at + gap, whole - 2.0 * gap), gap, zoom, around, depth);
             } else {
-                self.row(row, &columns, around, depth, least, alone);
+                let laid = self.cells(row, &columns, around, depth, alone);
+                if i + 1 == n {
+                    self.y = laid.top + laid.height;
+                    last = Some(laid);
+                } else {
+                    self.end_row(laid, 0.0);
+                }
             }
             self.y += gap;
             if i + 1 == heads {
                 head = Some((self.y, self.items.len()));
             }
-            if i == heads && heads > 0 {
+            if i == heads && heads > 0 && i + 1 < n {
                 // Its headings aren't left without a row under them.
                 self.wholes.push(Whole { top, bottom: self.y, row: true });
             }
         }
         let area = Area { x: at, y: top, w: whole, h: self.y - top };
-        self.boxed(area, (g.background, g.behind.as_ref()), &g.borders, g.radius * zoom, (colour, behind));
-        if let Some((head, items)) = head {
-            self.headed.push(Headed { top, head, bottom: self.y, items: from..items });
+        Some(Open { grid: g, last, area, gap, zoom, kept, from, head, one_under: heads > 0 && heads + 1 == n })
+    }
+
+    /// The table finished, `least` high at least: its last row takes what it lacks.
+    fn close(&mut self, t: Open<'_>, least: f32) {
+        let (g, top) = (t.grid, t.area.y);
+        self.y = top + t.area.h;
+        if let Some(last) = t.last {
+            let height = top + least - last.top - t.gap;
+            self.end_row(last, height);
+            self.y += t.gap;
+        }
+        if t.one_under {
+            self.wholes.push(Whole { top, bottom: self.y, row: true });
+        }
+        let area = Area { h: self.y - top, ..t.area };
+        self.boxed(area, (g.background, g.behind.as_ref()), &g.borders, g.radius * t.zoom, t.kept);
+        if let Some((head, items)) = t.head {
+            self.headed.push(Headed { top, head, bottom: self.y, items: t.from..items });
         }
     }
 
@@ -155,43 +219,14 @@ impl Sheet<'_, '_> {
         }
     }
 
-    /// A row, `least` high at least. `alone`: the only cell of a box, which a title goes through.
-    fn row(&mut self, row: &[GridCell], columns: &Columns<'_>, around: Side, depth: usize, least: f32, alone: bool) {
-        let top = self.y;
-        let title = self.title;
-        let from = self.mark();
-        let (mut height, short) = self.cells(row, columns, around, depth, (least, 0.0), alone);
-        // Rows standing beside a taller cell: again, as tall as it is.
-        if short && !self.full {
-            self.take_off(from);
-            // (The lines laid out twice count twice: such rows nested in each other end.)
-            (self.y, self.title) = (top, title);
-            height = self.cells(row, columns, around, depth, (height, height), alone).0;
-        }
-        self.y = top + height;
-        self.wholes.push(Whole { top, bottom: self.y, row: true });
-        // Every row counts, one that holds nothing too.
-        self.lines_left = self.lines_left.saturating_sub(1);
-    }
-
-    /// The cells of a row from where the sheet is, `least` high at least; how high it is, and
-    /// whether rows standing beside a cell are shorter than it (they're given `stretch`).
-    fn cells(
-        &mut self,
-        row: &[GridCell],
-        columns: &Columns<'_>,
-        around: Side,
-        depth: usize,
-        (least, stretch): (f32, f32),
-        alone: bool,
-    ) -> (f32, bool) {
+    /// The cells of a row laid out from where the sheet is. `alone`: the only cell of a box, which a
+    /// title goes through.
+    fn cells<'g>(&mut self, row: &'g [GridCell], columns: &Columns<'_>, around: Side, depth: usize, alone: bool) -> Laid<'g> {
         let (top, zoom) = (self.y, columns.zoom);
         let mut col = 0usize;
-        let mut drawn = Vec::with_capacity(row.len());
-        let mut height = least.max(0.0);
-        let mut joined = f32::INFINITY;
+        let mut laid = Laid { cells: Vec::with_capacity(row.len()), top, height: 0.0, zoom, depth };
         for (i, c) in row.iter().enumerate() {
-            let span = c.span.max(1);
+            let span = if columns.single { 1 } else { c.span.max(1) };
             if col >= columns.widths.len() {
                 break;
             }
@@ -203,10 +238,10 @@ impl Sheet<'_, '_> {
             if let Some(g) = rows_beside(c) {
                 let end = col.saturating_add(span).min(columns.widths.len());
                 let under = columns.widths.get(col..end).unwrap_or_default();
-                self.grid(g, (x, w), zoom, around, depth + 1, Some((under, stretch)));
-                joined = joined.min(self.y - top);
-                height = height.max(self.y - top);
-                drawn.push((c, Area { x, y: top, w, h: self.y - top }, kept, start, self.mark()));
+                let beside = self.open(g, (x, w), zoom, around, depth + 1, Some(under));
+                let h = beside.as_ref().map_or(0.0, |b| b.area.h);
+                laid.height = laid.height.max(h);
+                laid.cells.push(Drawn { cell: c, area: Area { x, y: top, w, h }, kept, put: (start, self.mark()), beside });
                 self.title = None;
                 col = col.saturating_add(span);
                 continue;
@@ -220,34 +255,46 @@ impl Sheet<'_, '_> {
             let inner = (x + pad_left * shrink + edge[3], (w - (pad_left + pad_right) * shrink - lines_of(&c.borders)).max(1.0));
             self.y = top + above + edge[0];
             self.parts(&c.parts, inner, zoom, c.side.unwrap_or(around), depth + 1);
-            let natural = self.y - top + below + edge[2];
-            height = height.max(natural);
-            drawn.push((c, Area { x, y: top, w, h: natural }, kept, start, self.mark()));
+            let h = self.y - top + below + edge[2];
+            laid.height = laid.height.max(h);
+            laid.cells.push(Drawn { cell: c, area: Area { x, y: top, w, h }, kept, put: (start, self.mark()), beside: None });
             if !alone {
                 self.title = None;
             }
             col = col.saturating_add(span);
         }
-        for (c, area, kept, start, end) in drawn {
-            if rows_beside(c).is_none() {
-                let spare = height - area.h;
-                self.shift(
-                    start,
-                    end,
-                    match c.place {
+        laid
+    }
+
+    /// A row finished, `least` high at least; the sheet goes on under it.
+    fn end_row(&mut self, row: Laid<'_>, least: f32) {
+        let (top, zoom) = (row.top, row.zoom);
+        let height = row.height.max(least);
+        for d in row.cells {
+            let c = d.cell;
+            match d.beside {
+                // Rows standing beside a taller cell go down to its foot.
+                Some(t) => self.close(t, height),
+                None => {
+                    let spare = height - d.area.h;
+                    let down = match c.place {
                         Place::Top => 0.0,
                         Place::Middle => spare / 2.0,
                         Place::Bottom => spare,
-                    },
-                );
+                    };
+                    self.shift(d.put.0, d.put.1, down);
+                }
             }
-            let area = Area { h: height, ..area };
-            self.boxed(area, (c.background, c.behind.as_ref()), &c.borders, c.radius * zoom, kept);
+            let area = Area { h: height, ..d.area };
+            self.boxed(area, (c.background, c.behind.as_ref()), &c.borders, c.radius * zoom, d.kept);
             for o in &c.over {
-                self.over_it(o, area, zoom, depth);
+                self.over_it(o, area, zoom, row.depth);
             }
         }
-        (height, stretch <= 0.0 && joined + 0.5 < height)
+        self.y = top + height;
+        self.wholes.push(Whole { top, bottom: self.y, row: true });
+        // Every row counts, one that holds nothing too.
+        self.lines_left = self.lines_left.saturating_sub(1);
     }
 
     /// A box over a cell.
@@ -284,14 +331,7 @@ impl Sheet<'_, '_> {
 
     /// A row whose cells go on to more lines: each as wide as it asks, as many to a line as fit.
     fn wrapping(&mut self, row: &[GridCell], (x, width): (f32, f32), gap: f32, zoom: f32, around: Side, depth: usize) {
-        let asked: Vec<f32> = row
-            .iter()
-            .map(|c| {
-                let one = Grid { rows: vec![vec![GridCell { span: 1, ..c.clone() }]], ..Default::default() };
-                let own = self.columns(&one, zoom, depth).first().map_or(0.0, |k| k.share.map_or(k.most, |s| width * s / 100.0).max(k.least));
-                own.clamp(1.0, width.max(1.0))
-            })
-            .collect();
+        let asked: Vec<f32> = row.iter().map(|c| self.asked(c, width, zoom, depth)).collect();
         let mut from = 0;
         while from < row.len() && !self.over() {
             let (mut to, mut used) = (from, 0.0);
@@ -309,8 +349,8 @@ impl Sheet<'_, '_> {
                 Side::Start => x,
             };
             // (One line of them, whatever columns they say they span.)
-            let cells: Vec<GridCell> = cells.iter().map(|c| GridCell { span: 1, ..c.clone() }).collect();
-            self.row(&cells, &Columns { x: at, widths, gap, zoom }, around, depth, 0.0, false);
+            let laid = self.cells(cells, &Columns { x: at, widths, gap, zoom, single: true }, around, depth, false);
+            self.end_row(laid, 0.0);
             if to < row.len() {
                 self.y += gap;
             }

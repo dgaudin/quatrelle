@@ -3,6 +3,7 @@
 //! What's chosen on the print page sent where it goes — a printer, the system's print window, a PDF
 //! saved or opened in its viewer — and Quick print.
 
+use quatrelle_engine::PdfAsked;
 use quatrelle_engine::model::pim::teams::short_line;
 
 use super::*;
@@ -11,6 +12,8 @@ use super::*;
 const WHY_CHARS: usize = 300;
 /// What the printer's queue calls a message that came encrypted: never its subject.
 const NEUTRAL: &str = "Quatrelle";
+/// Most PDFs whose fate is kept to be told.
+const MOST_TOLD: usize = 20;
 
 impl MailApp {
     /// Quick print: the open message at once on the default printer, where the system has a way
@@ -49,28 +52,83 @@ impl MailApp {
         self.ui.files.printing = Some(self.where_asked(Action::Print));
     }
 
-    /// The pages of the message read, `work`, made off the window's thread, to go `way`.
+    /// The pages of the messages `work` reads, made off the window's thread, to go `way`.
     fn prepare(&mut self, work: MemosWork, way: Way) {
         let (maker, language) = (self.session.pdf_maker(), i18n::current());
         let (setup, marks) = (self.session.prefs.print_setups.of("memo"), self.session.page_marks());
-        let rx = self.off_the_window(Arc::default(), move || {
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopped = stop.clone();
+        let pages = self.off_the_window(stop.clone(), move || {
             // The thread's own: the message's date is written in it.
             i18n::set_current(language);
-            let (mut doc, _) = work.make(&AtomicBool::new(false)).map_err(|e| e.to_string())?;
+            let (mut doc, left) = work.make(&stopped).map_err(|e| e.to_string())?;
+            quatrelle_engine::all_there(left).map_err(|e| e.to_string())?;
             doc.setup = marks.setup(&setup, &doc.title);
-            maker.pages(&doc, &Picked::default())
+            maker.pages_unless(&doc, &Picked::default(), Some(stopped))
         });
-        self.ui.files.sending.preparing = Some((rx, way));
+        self.ui.files.sending.preparing = Some(Preparing { pages, way, stop });
     }
 
     /// The message read saved as a PDF at `path`, its pages made off the window's thread.
     pub(crate) fn save_as_pdf(&mut self, path: PathBuf) {
-        if self.ui.files.sending.awaited.is_some() || self.ui.files.sending.preparing.is_some() {
-            return self.session.notice(tl!("Another document is being sent to the printer"), true);
+        self.session.pdf_asked = None;
+        self.run_now("message.exportPdf", json!({"path": path.to_string_lossy()}));
+        // (The path as the system gave it, which a command's words may not say whole.)
+        let asked = self.session.pdf_asked;
+        if let Some(a) = self.session.pdfs_asked.iter_mut().find(|a| Some(a.id) == asked) {
+            a.path = path;
         }
-        match self.session.read_work() {
-            Ok(work) => self.prepare(work, Way::To(path)),
-            Err(e) => self.session.notice(e.to_string(), true),
+        self.make_asked();
+    }
+
+    /// The next PDF a command asked for (the user's, one given at start-up, an agent's), once
+    /// nothing else is being made.
+    pub(super) fn make_asked(&mut self) {
+        if self.ui.files.sending.preparing.is_none() && !self.session.pdfs_asked.is_empty() {
+            let PdfAsked { id, path, handed, work } = self.session.pdfs_asked.remove(0);
+            self.prepare(work, Way::To(ToFile { path, handed, id }));
+        }
+    }
+
+    /// A PDF asked for by a command, made or not: written, and said.
+    fn write_asked(&mut self, to: ToFile, made: Result<Made, String>) {
+        let saved = made.and_then(|m| quatrelle_engine::save_pdf(&to.path, &m.pdf, to.handed).map_err(|e| e.to_string()));
+        match &saved {
+            Ok(_) if to.handed => {}
+            Ok(_) => self.session.notice(tf!("Saved {path}", path = to.path.display()), false),
+            Err(e) => self.session.notice(crate::i18n::error(e), true),
+        }
+        let said = &mut self.ui.files.sending.saved;
+        said.push((to.id, saved));
+        // (Only an agent takes them.)
+        let past = said.len().saturating_sub(MOST_TOLD);
+        said.drain(..past);
+    }
+
+    /// What came of the PDF `id` a command asked for: none while it's being made.
+    pub(crate) fn pdf_answer(&mut self, id: u64) -> Option<Result<Value, String>> {
+        let sending = &mut self.ui.files.sending;
+        if let Some(at) = sending.saved.iter().position(|(n, _)| *n == id) {
+            return Some(sending.saved.remove(at).1);
+        }
+        let under_way = sending.preparing.as_ref().is_some_and(|p| matches!(&p.way, Way::To(to) if to.id == id));
+        (!under_way && !self.session.pdfs_asked.iter().any(|a| a.id == id)).then(|| Err("the PDF wasn't made".into()))
+    }
+
+    /// The files asked for that aren't written, for the next start to say so (kept with the
+    /// window's settings, which are written as it closes).
+    pub(crate) fn unsaved_pdfs(&self) -> Vec<String> {
+        let sending = &self.ui.files.sending;
+        let making = sending.preparing.as_ref().and_then(|p| if let Way::To(to) = &p.way { Some((&to.path, to.handed)) } else { None });
+        let waiting = self.session.pdfs_asked.iter().map(|a| (&a.path, a.handed));
+        let theirs = making.into_iter().chain(waiting).filter(|(_, handed)| !handed).map(|(path, _)| path);
+        sending.unsaved.iter().chain(theirs).take(MOST_TOLD).map(|p| p.to_string_lossy().into_owned()).collect()
+    }
+
+    /// Those the last start left so.
+    pub(crate) fn tell_unsaved_pdfs(&mut self, paths: Vec<String>) {
+        for path in paths.iter().take(MOST_TOLD) {
+            self.session.notice(tf!("{path} wasn't saved: Quatrelle closed before the PDF was made", path = short_line(path, WHY_CHARS)), true);
         }
     }
 
@@ -132,16 +190,18 @@ impl MailApp {
             _ => Way::View(title),
         };
         page.sending = matches!(way, Way::Printer(_) | Way::Window(_));
-        let rx = if picked == Picked::default() {
+        let stop = Arc::new(AtomicBool::new(false));
+        let pages = if picked == Picked::default() {
             // The document shown is the one sent.
             let (tx, rx) = mpsc::channel();
-            let _ = tx.send(Ok(Made { pdf: shown.pdf.to_vec(), pages: shown.pages, cut: false }));
+            let _ = tx.send(Ok(Made { pdf: shown.pdf.to_vec(), pages: shown.pages, cut: false, alone: false }));
             rx
         } else {
             let maker = self.session.pdf_maker();
-            self.off_the_window(Arc::default(), move || maker.pages(&shown.doc, &picked))
+            let stopped = stop.clone();
+            self.off_the_window(stop.clone(), move || maker.pages_unless(&shown.doc, &picked, Some(stopped)))
         };
-        self.ui.files.sending.preparing = Some((rx, way));
+        self.ui.files.sending.preparing = Some(Preparing { pages, way, stop });
     }
 
     /// What the printer's queue and a file saved call what's printed: a title isn't a path, its
@@ -165,14 +225,18 @@ impl MailApp {
 
     /// The pages to send, once they're made, go where they were asked for.
     pub(super) fn prepared(&mut self, ctx: &egui::Context) {
-        let Some((rx, _)) = &self.ui.files.sending.preparing else { return };
-        let made = match rx.try_recv() {
+        let Some(Preparing { pages, .. }) = &self.ui.files.sending.preparing else { return };
+        let made = match pages.try_recv() {
             Ok(made) => made,
             Err(mpsc::TryRecvError::Empty) => return ctx.request_repaint_after(POLL),
             Err(mpsc::TryRecvError::Disconnected) => Err(tl!("The pages couldn't be laid out").to_string()),
         };
-        let Some((_, way)) = self.ui.files.sending.preparing.take() else { return };
+        let Some(Preparing { way, .. }) = self.ui.files.sending.preparing.take() else { return };
         ctx.request_repaint();
+        let way = match way {
+            Way::To(to) => return self.write_asked(to, made),
+            way => way,
+        };
         let pdf = match made {
             // Sent unseen, with nobody told that its end is missing: the page says it.
             Ok(made) if made.cut && self.ui.files.printing.is_some() => {
@@ -180,11 +244,10 @@ impl MailApp {
                 return self.not_printed(&tf!("it has more than {n} pages, and one document holds no more", n = n));
             }
             Ok(made) => made.pdf,
-            Err(e) if matches!(way, Way::To(_)) => return self.session.notice(crate::i18n::error(&e), true),
             Err(e) => return self.not_printed(&crate::i18n::error(&e)),
         };
         match way {
-            Way::To(path) => self.write_pdf(&path, &pdf),
+            Way::To(_) => {}
             Way::Printer(mut job) => {
                 job.pdf = pdf;
                 if self.services.print_on(*job) {
@@ -306,25 +369,31 @@ impl MailApp {
     /// too. True while it isn't there yet; the app waits a moment at most. The system's own print
     /// window isn't waited for: it's the user's to answer.
     pub fn printing_closing(&mut self) -> bool {
+        self.make_asked();
         let sending = &mut self.ui.files.sending;
-        if let Some((rx, Way::To(_))) = &sending.preparing {
-            let made = match rx.try_recv() {
+        if let Some(Preparing { pages, way: Way::To(_), .. }) = &sending.preparing {
+            let made = match pages.try_recv() {
                 Err(mpsc::TryRecvError::Empty) => return true,
-                made => made,
+                Ok(made) => made,
+                Err(mpsc::TryRecvError::Disconnected) => Err(tl!("The pages couldn't be laid out").to_string()),
             };
-            let to = sending.preparing.take();
-            match (made, to) {
-                (Ok(Ok(made)), Some((_, Way::To(path)))) => self.write_pdf(&path, &made.pdf),
-                _ => log::warn!("saving a PDF: closed before its pages could be made"),
+            if let Some(Preparing { way: Way::To(to), .. }) = sending.preparing.take() {
+                let (path, handed, id) = (to.path.clone(), to.handed, to.id);
+                self.write_asked(to, made);
+                let sending = &mut self.ui.files.sending;
+                if !handed && sending.saved.iter().any(|(n, saved)| *n == id && saved.is_err()) {
+                    log::warn!("saving a PDF: Quatrelle closes without it");
+                    sending.unsaved.push(path);
+                }
             }
-            return false;
+            return !self.session.pdfs_asked.is_empty();
         }
-        if let Some((rx, Way::Printer(_))) = &sending.preparing {
-            let made = match rx.try_recv() {
+        if let Some(Preparing { pages, way: Way::Printer(_), .. }) = &sending.preparing {
+            let made = match pages.try_recv() {
                 Err(mpsc::TryRecvError::Empty) => return true,
                 made => made,
             };
-            let Some((_, Way::Printer(mut job))) = sending.preparing.take() else { return false };
+            let Some(Preparing { way: Way::Printer(mut job), .. }) = sending.preparing.take() else { return false };
             let Ok(Ok(made)) = made else {
                 log::warn!("printing: closed before its pages could be made");
                 return false;

@@ -44,8 +44,25 @@ enum Way {
     /// Saved, or opened in the viewer, under this name.
     Save(String),
     View(String),
-    /// Written there: Save as PDF, which asked where first.
-    To(PathBuf),
+    /// Written there: Save as PDF, which asked where first, or a command.
+    To(ToFile),
+}
+
+/// A PDF to write.
+#[derive(Clone, Debug)]
+struct ToFile {
+    path: PathBuf,
+    /// For a viewer, not the user's own.
+    handed: bool,
+    /// Which one asked for it is ([`quatrelle_engine::PdfAsked`]).
+    id: u64,
+}
+
+/// The pages to send, being made: where they go, and what gives them up.
+struct Preparing {
+    pages: mpsc::Receiver<Result<Made, String>>,
+    way: Way,
+    stop: Arc<AtomicBool>,
 }
 
 /// What printing has under way.
@@ -54,7 +71,11 @@ pub(crate) struct Sending {
     /// The document the print page shows, being made.
     making: Option<(mpsc::Receiver<Result<Laid, String>>, Arc<AtomicBool>)>,
     /// The pages to send, being made.
-    preparing: Option<(mpsc::Receiver<Result<Made, String>>, Way)>,
+    preparing: Option<Preparing>,
+    /// What came of the PDFs commands asked for, for the agents that wait for them.
+    saved: Vec<(u64, Result<Value, String>)>,
+    /// The files asked for that closing left unwritten, told at the next start.
+    unsaved: Vec<PathBuf>,
     /// Handed to the system: its answer is awaited. True for one on its way to a printer, false
     /// for the system's print window.
     awaited: Option<bool>,
@@ -71,6 +92,23 @@ impl Sending {
     fn stop_making(&mut self) {
         if let Some((_, stop)) = self.making.take() {
             stop.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Nor are the pages made to be saved or viewed from the page.
+    fn stop_preparing(&mut self) {
+        if let Some(p) = self.preparing.take_if(|p| matches!(p.way, Way::Save(_) | Way::View(_))) {
+            p.stop.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
+/// Quatrelle closes: nothing goes on being made for it.
+impl Drop for Sending {
+    fn drop(&mut self) {
+        self.stop_making();
+        if let Some(p) = &self.preparing {
+            p.stop.store(true, Ordering::Relaxed);
         }
     }
 }
@@ -258,6 +296,7 @@ impl MailApp {
     pub(crate) fn printing_goes_on(&mut self, ctx: &egui::Context) {
         self.print_answers(ctx);
         self.prepared(ctx);
+        self.make_asked();
         let Some(mut page) = self.ui.print_page.take() else { return };
         // Its place gone (the File page left, the message's window closed), it goes too.
         let there = match &page.at {
@@ -270,6 +309,7 @@ impl MailApp {
                 self.ui.backstage = None;
             }
             self.ui.files.sending.stop_making();
+            self.ui.files.sending.stop_preparing();
             ctx.request_repaint();
             return;
         }
@@ -408,7 +448,7 @@ impl MailApp {
         let Some((rx, _)) = &self.ui.files.sending.making else { return };
         match rx.try_recv() {
             Ok(Ok(Laid { doc, made, left_out, memos })) => {
-                (page.left_out, page.cut, page.memos) = (left_out, made.cut, memos);
+                (page.left_out, page.cut, page.alone, page.memos) = (left_out, made.cut, made.alone, memos);
                 page.preview.show(doc, made.pdf, made.pages);
             }
             Ok(Err(e)) => failed(page, crate::i18n::error(&e)),

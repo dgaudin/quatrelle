@@ -192,9 +192,14 @@ fn memo(
         header.push((w.attachments.clone(), files.join(", ")));
     }
     // Mail in plain text is its text, as ever.
-    let parts = if how.text { Vec::new() } else { body::parts(m, how, web, source, room, stop) };
-    let (body, blocks) = if parts.is_empty() { (m.text.clone(), Vec::new()) } else { (String::new(), vec![print::Block::Message(parts)]) };
-    print::Doc { title: m.subject.clone(), header, body, blocks, cut: w.cut.clone(), rtl: w.rtl, ..Default::default() }
+    let parts = body::parts(m, how, web, source, room, stop);
+    let (body, blocks) = match () {
+        () if parts.is_empty() => (m.text.clone(), Vec::new()),
+        // The words the reading pane shows: not those the message hides.
+        () if how.text => (print::text_alone(&parts), Vec::new()),
+        () => (String::new(), vec![print::Block::Message(parts)]),
+    };
+    print::Doc { title: m.subject.clone(), header, body, blocks, cut: w.cut.clone(), alone: w.alone.clone(), rtl: w.rtl, ..Default::default() }
 }
 
 impl Session {
@@ -246,26 +251,23 @@ impl Session {
 
     /// Messages as `messages.exportPdf`'s params ask: the list, or each one whole.
     pub(super) fn messages_doc(&self, v: &Value) -> Result<print::Doc, CmdError> {
-        let named: Option<Vec<MessageKey>> = match v.get("keys") {
-            None => None,
-            Some(k) => {
-                let ids = k.as_array().ok_or_else(|| CmdError::Params("`keys` is a list of messages".into()))?;
-                Some(ids.iter().take(MAX_ROWS).filter_map(Value::as_str).filter_map(MessageKey::from_id).collect())
-            }
-        };
+        let named = self.messages_named(v)?;
         match p::str(v, "style").unwrap_or("table") {
             "table" => Ok(self.list_doc(named.as_deref())),
             "memo" => {
-                let keys = named.unwrap_or_else(|| self.own_messages());
-                let (doc, left) = self.memos(&keys)?;
-                match left {
-                    0 => Ok(doc),
-                    // Said rather than left out: a command has no page to show it on.
-                    n => Err(CmdError::Failed(format!("{n} of the messages: {NOT_DOWNLOADED}"))),
-                }
+                let (doc, left) = self.memos(&named.unwrap_or_else(|| self.own_messages()))?;
+                making::all_there(left)?;
+                Ok(doc)
             }
             x => Err(CmdError::Params(format!("`{x}` is not a style (table, memo)"))),
         }
+    }
+
+    /// The messages its params name (`keys`), when they do.
+    pub(super) fn messages_named(&self, v: &Value) -> Result<Option<Vec<MessageKey>>, CmdError> {
+        let Some(k) = v.get("keys") else { return Ok(None) };
+        let ids = k.as_array().ok_or_else(|| CmdError::Params("`keys` is a list of messages".into()))?;
+        Ok(Some(ids.iter().take(MAX_ROWS).filter_map(Value::as_str).filter_map(MessageKey::from_id).collect()))
     }
 
     /// These messages one after the other, each on pages of its own, and how many of them aren't

@@ -21,6 +21,7 @@ use crate::session::Readable;
 
 mod colors;
 mod lines;
+mod links;
 
 /// How bodies are printed ([`crate::PageSetup`]).
 #[derive(Clone)]
@@ -101,7 +102,7 @@ fn pictures(
     stop: &AtomicBool,
 ) -> HashMap<String, Option<Seen>> {
     let mut out: HashMap<String, Option<Seen>> = HashMap::new();
-    let Some(read) = how.read else { return out };
+    let Some(read) = how.read.filter(|_| !how.text) else { return out };
     let mut wanted: Vec<&str> = Vec::new();
     addresses(blocks, &mut wanted, room.pictures, 0);
     // Its own, taken out of it in one reading.

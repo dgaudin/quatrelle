@@ -154,6 +154,60 @@ fn a_dark_page_prints_on_white() {
     done(s);
 }
 
+/// A row's colours are its cells': pale words are made darker only where what's printed under them
+/// is pale too, whichever box around gives it.
+#[test]
+fn pale_words_stay_on_what_is_dark_under_them() {
+    let s = open(
+        "paper-grounds",
+        r##"<div style="color:#222"><p>Invoice</p><table border="1"><thead><tr style="background:#1f5fbf;color:white"><th>by its row</th><th>Price</th></tr></thead><tr><td>plain</td><td style="color:#fff">on nothing</td></tr></table><table border="1"><thead style="background:#1f5fbf;color:#fff"><tr><td>by its section</td><td>x</td></tr></thead></table><table border="1" bgcolor="#1f5fbf"><tr><td style="color:#fff">by its table</td><td bgcolor="#ffffff" style="color:#fff">in a pale cell</td></tr></table><div style="background:#1f5fbf;width:400px"><table border="1"><tr><td style="color:#fff">by a box around</td><td>x</td></tr></table></div></div>"##,
+    );
+    let r = runs(&parts(&s));
+    for said in ["by its row", "by its section", "by its table", "by a box around"] {
+        assert_eq!(of(&r, said).color, Some([255; 3]), "{said}");
+    }
+    for said in ["on nothing", "in a pale cell"] {
+        assert_eq!(of(&r, said).color, Some([0; 3]), "{said}");
+    }
+    assert!(of(&r, "by its row").bold && !of(&r, "plain").bold && !of(&r, "by its section").bold, "a heading is bold");
+    done(s);
+}
+
+/// Its text alone is what the reading pane shows of it, line by line: nothing it hides, nor what
+/// its plain part says otherwise.
+#[test]
+fn the_text_alone_leaves_out_what_is_hidden() {
+    let mut s = open(
+        "paper-hidden",
+        r#"<div style="display:none">PREHEADER</div><h1>Shown</h1><table border="1"><tr><th>Item</th><th>Price</th></tr><tr><td>Chair</td><td>12</td></tr></table><p style="display:none">NONE</p><blockquote type="cite">quoted</blockquote><p><img src="cid:photo" alt="Chart"></p>"#,
+    );
+    s.run("print.pageSetup", &json!({"style": "memo", "text": true})).unwrap();
+    let doc = s.message_doc().unwrap();
+    assert!(doc.blocks.is_empty() && READ.take().is_empty());
+    for hidden in ["PREHEADER", "NONE"] {
+        assert!(!doc.body.contains(hidden), "{}", doc.body);
+    }
+    for line in ["Shown", "Item | Price", "Chair | 12", "> quoted", "[Chart]"] {
+        assert!(doc.body.lines().any(|l| l == line), "{line}: {}", doc.body);
+    }
+    done(s);
+}
+
+/// Words that are themselves an address, of another site than the link's: the true one is said,
+/// asked for or not, without the marks that turn letters around.
+#[test]
+fn a_link_that_says_another_address_is_told() {
+    let s = open(
+        "paper-misleading",
+        "<p>One <a href='https://evil.example/a\u{202e}b\u{2066}'>https://bank.example</a>. Two <a href='https://bank.example@evil.example/'>www.bank.example/login</a>. Three <a href='https://www.bank.example/in?x=1'>bank.example</a>. Four <a href='mailto:eve@evil.example'>ann@bank.example</a>. Five <a href='https://evil.example/f'>report.pdf</a>. Six <a href='https://evil.example/'>the bank</a>. Seven <a href='https://login.bank.example/'>https://bank.example/in</a>.</p>",
+    );
+    assert_eq!(
+        said(&parts(&s)).trim(),
+        "One https://bank.example (https://evil.example/ab). Two www.bank.example/login (https://bank.example@evil.example/). Three bank.example. Four ann@bank.example (eve@evil.example). Five report.pdf. Six the bank. Seven https://bank.example/in."
+    );
+    done(s);
+}
+
 #[test]
 fn a_tables_headings_and_columns_are_told() {
     let s = open(

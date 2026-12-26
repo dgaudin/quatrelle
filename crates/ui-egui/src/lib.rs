@@ -399,8 +399,9 @@ impl MailApp {
             self.session.print_fonts = Some(fonts);
         }
         self.session.print_fallbacks = theme::print_fallbacks(self.ui.rtl_font.as_deref());
-        // (The others are loaded again as messages name them.)
-        self.session.print_typefaces = theme::print_monospace();
+        // Those messages named already stay for their paper.
+        let named = std::mem::take(&mut self.session.print_typefaces).into_iter().filter(|t| t.name != quatrelle_engine::print::MONOSPACE);
+        self.session.print_typefaces = theme::print_monospace().into_iter().chain(named).collect();
         theme::install_fonts_with(ctx, regular, bold, Vec::new(), self.ui.rtl_font.clone());
         // Emoji as pictures, from the system's colour emoji font (kept by egui across font changes).
         if !std::mem::replace(&mut self.ui.emoji_asked, true) {
@@ -695,7 +696,7 @@ impl MailApp {
 
     /// Preferences and theme for the app to save.
     pub fn saved_state(&self) -> Value {
-        json!({ "prefs": self.session.settings_to_save().to_saved(), "dark": self.ui.dark, "systemAccent": self.ui.system_accent, "ribbonCollapsed": self.ui.ribbon_collapsed, "language": self.ui.language, "windows": self.ui.places, "peopleView": self.session.prefs.people_view, "peopleList": self.session.prefs.people_list, "listColumns": self.session.prefs.earlier_widths(), "envelope": self.session.envelope_keys() })
+        json!({ "prefs": self.session.settings_to_save().to_saved(), "dark": self.ui.dark, "systemAccent": self.ui.system_accent, "ribbonCollapsed": self.ui.ribbon_collapsed, "language": self.ui.language, "windows": self.ui.places, "peopleView": self.session.prefs.people_view, "peopleList": self.session.prefs.people_list, "listColumns": self.session.prefs.earlier_widths(), "envelope": self.session.envelope_keys(), "unsavedPdfs": self.unsaved_pdfs() })
     }
 
     /// What [`MailApp::saved_state`] kept, taken back; `Value::Null` when nothing was yet.
@@ -761,6 +762,8 @@ impl MailApp {
         if let Some(keys) = saved_key(v, "envelope") {
             self.session.restore_envelope(keys);
         }
+        // PDFs asked for that weren't written as Quatrelle closed.
+        self.tell_unsaved_pdfs(saved_key(v, "unsavedPdfs").unwrap_or_default());
         self.ui.dark = v.get("dark").and_then(Value::as_bool);
         self.ui.system_accent = v.get("systemAccent").and_then(Value::as_bool).unwrap_or(true);
         self.ui.ribbon_collapsed = v.get("ribbonCollapsed").and_then(Value::as_bool).unwrap_or(false);

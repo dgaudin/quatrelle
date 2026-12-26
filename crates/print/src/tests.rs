@@ -197,7 +197,7 @@ fn a_long_list_goes_on_over_pages_under_its_headings() {
     assert_eq!(text.matches("(Name) Tj").count(), n, "the headings on each page");
     assert!(text.contains("(Person 0) Tj") && text.contains("(p299@studio.example) Tj"));
     // Each page's rows are under its headings, none below the bottom margin.
-    let laid = layout::lay_out(&doc, &writer::faces(None).0, Vec::new(), None).0;
+    let laid = layout::lay_out(&doc, &writer::faces(None, &[]).0, Vec::new(), None).0;
     for page in &laid {
         for op in page {
             if let layout::Op::Text { y, size, .. } = op
@@ -220,7 +220,7 @@ fn a_box_says_how_many_it_left_out() {
         blocks: vec![Block::Table(Table { rows: vec![vec![boxed]], width: Some(Width::Pt(120.0)), ..Default::default() })],
         ..Default::default()
     };
-    let laid = layout::lay_out(&doc, &writer::faces(None).0, Vec::new(), None).0;
+    let laid = layout::lay_out(&doc, &writer::faces(None, &[]).0, Vec::new(), None).0;
     let texts: Vec<&str> =
         laid.iter().flatten().filter_map(|op| if let layout::Op::Text { text, .. } = op { Some(text.as_str()) } else { None }).collect();
     let events = texts.iter().filter(|t| t.starts_with("Event")).count();
@@ -234,7 +234,7 @@ fn a_box_says_how_many_it_left_out() {
 /// runs before it (the event's time): never in the middle of a word as "Team stan".
 #[test]
 fn a_line_kept_on_one_line_is_cut_at_whole_words() {
-    let faces = writer::faces(None).0;
+    let faces = writer::faces(None, &[]).0;
     let line = vec![Run { color: Some([128, 128, 128]), ..run("09:30 ") }, run("Team stand-up meeting")];
     let width = 70.0;
     let laid = blocks::wrap_runs(&faces, &[line], width, true);
@@ -261,7 +261,7 @@ fn a_line_is_cut_between_clusters_only() {
     for line in wrap(&f, &word, 11.0, 50.0) {
         assert!(!line.starts_with('\u{301}'), "{line:?}");
     }
-    let faces = writer::faces(None).0;
+    let faces = writer::faces(None, &[]).0;
     for line in blocks::wrap_runs(&faces, &[vec![run(&word)]], 50.0, false) {
         for p in &line.pieces {
             assert!(!p.text.starts_with('\u{301}'), "{:?}", p.text);

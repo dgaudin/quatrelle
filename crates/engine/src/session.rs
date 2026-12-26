@@ -618,6 +618,11 @@ pub struct Session {
     /// What makes a picture's bytes dots on paper (set by the app, which reads pictures): with none,
     /// a message's pictures print as their descriptions.
     pub print_pictures: Option<crate::PrintPicture>,
+    /// Messages asked to be saved as PDFs that wait for the window to make them, oldest first; the
+    /// number of the last one, and of the one the command run last asked for.
+    pub pdfs_asked: Vec<crate::PdfAsked>,
+    pub(crate) pdf_number: u64,
+    pub pdf_asked: Option<u64>,
     /// The paper PDFs are laid out on: the system's default, else its region's (set by the
     /// window as it makes its first PDF; A4 until then, and in the CLI).
     pub print_paper: quatrelle_print::Paper,

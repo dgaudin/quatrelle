@@ -5252,3 +5252,6 @@ color	None	Geen
 	Text only	Alleen tekst
 	Without its layout, its pictures and its colours	Zonder opmaak, afbeeldingen en kleuren
 	The addresses of links, beside them	De adressen van koppelingen ernaast
+	(This message is too complex to be printed as it reads: here is its text alone.)	(Dit bericht is te complex om af te drukken zoals het eruitziet: hier staat alleen de tekst.)
+	A message here is too complex to be printed as it reads: only its text is	Een bericht is te complex om af te drukken zoals het eruitziet: hier staat alleen de tekst
+	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} is niet opgeslagen: Quatrelle werd gesloten voordat de pdf klaar was

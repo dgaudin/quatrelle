@@ -161,6 +161,8 @@ pub(crate) struct PrintPage {
     /// of (more pages than one has).
     pub(crate) left_out: usize,
     pub(crate) cut: bool,
+    /// A message of it is there as its text alone: too much work to lay out.
+    pub(crate) alone: bool,
     /// The messages the document shown was read from, and in which language: read once, not at
     /// each change of the page setup.
     pub(crate) memos: Option<MemosOf>,
@@ -200,6 +202,7 @@ impl PrintPage {
             broken: None,
             left_out: 0,
             cut: false,
+            alone: false,
             memos: None,
             closing: false,
         }

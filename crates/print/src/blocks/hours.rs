@@ -293,7 +293,7 @@ mod tests {
     /// band over the hours; the hours at the left.
     #[test]
     fn events_at_their_hours() {
-        let faces = crate::writer::faces(None).0;
+        let faces = crate::writer::faces(None, &[]).0;
         let days = vec![day(vec![event("Farm", (9 * 60, 13 * 60), (0, 2)), event("Mix", (11 * 60, 12 * 60), (1, 2))])];
         let hours = Hours { days, first: 8, last: 18, labels: (8..18).map(|h| format!("{h:02}:00")).collect(), other: None };
         let mut pages = on(crate::Paper::A4);
@@ -323,7 +323,7 @@ mod tests {
     /// instant as, both under their names; the days start after them.
     #[test]
     fn a_second_time_zones_hours() {
-        let faces = crate::writer::faces(None).0;
+        let faces = crate::writer::faces(None, &[]).0;
         let days = vec![day(vec![event("Farm", (9 * 60, 13 * 60), (0, 1))])];
         let other = OtherHours { labels: (8..18).map(|h| format!("{:02}:30", h + 4)).collect(), name: "Delhi".into(), here: "Paris".into() };
         let hours = Hours { days, first: 8, last: 18, labels: (8..18).map(|h| format!("{h:02}:00")).collect(), other: Some(other) };
@@ -342,7 +342,7 @@ mod tests {
     /// "…", never a blank box: paper has no hover.
     #[test]
     fn a_narrow_events_title_is_cut_at_whole_words() {
-        let faces = crate::writer::faces(None).0;
+        let faces = crate::writer::faces(None, &[]).0;
         let titles = |pages: &Pages| -> Vec<String> {
             pages
                 .list
@@ -378,7 +378,7 @@ mod tests {
     /// hours shrink to the page, the band says what's left out, nothing is drawn past the page.
     #[test]
     fn a_full_day_fits_its_page() {
-        let faces = crate::writer::faces(None).0;
+        let faces = crate::writer::faces(None, &[]).0;
         let mut d = day((0..24).map(|h| event(&format!("Slot {h}"), (h * 60, h * 60 + 60), (0, 1))).collect());
         d.all_day = (0..6).map(|i| format!("Away {i}")).collect();
         d.hidden = 2;

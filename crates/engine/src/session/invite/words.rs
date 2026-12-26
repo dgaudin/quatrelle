@@ -45,6 +45,8 @@ pub struct PrintWords {
     pub attachments: String,
     /// At the end of a message too long for the pages.
     pub cut: String,
+    /// Before the text of one that couldn't be laid out as it reads.
+    pub alone: String,
     /// One of [`PRINT_WORDS`] in the window's language (as it is, in English).
     pub word: fn(&str) -> String,
     /// The months' names, January first.
@@ -158,6 +160,7 @@ impl Default for PrintWords {
             date: s("Date"),
             attachments: s("Attachments"),
             cut: s("(The rest of the message didn't fit in this document.)"),
+            alone: s("(This message is too complex to be printed as it reads: here is its text alone.)"),
             word: same,
             months: MONTH_NAMES.map(String::from),
             rtl: false,

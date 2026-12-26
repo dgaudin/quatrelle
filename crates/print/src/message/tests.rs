@@ -37,8 +37,9 @@ fn table(rows: Vec<Vec<GridCell>>) -> Grid {
 
 fn laid(parts: Vec<Part>) -> (Vec<Vec<Op>>, bool) {
     let doc = Doc { blocks: vec![Block::Message(parts)], ..Default::default() };
-    let (faces, _, families) = writer::faces(None);
-    lay_out(&doc, &faces, families, None)
+    let (faces, _, families) = writer::faces(None, &[]);
+    let (pages, told) = lay_out(&doc, &faces, families, None);
+    (pages, told.cut)
 }
 
 /// A page's words, each piece with where it is: its left, its baseline.
@@ -344,10 +345,73 @@ fn it_stops_when_told() {
     let doc = Doc { blocks: vec![Block::Message(lines(&"line\n".repeat(50_000)))], ..Default::default() };
     let stop = Arc::new(AtomicBool::new(true));
     let picked = crate::Picked::default();
-    let (faces, _, families) = writer::faces(None);
+    let (faces, _, families) = writer::faces(None, &[]);
     let (pages, _) = lay_out(&doc, &faces, families, Some(stop.clone()));
     assert!(!pages.iter().any(|p| has(p, "line")), "nothing more is laid out");
     assert!(crate::pdf_unless(&doc, None, &picked, Some(stop.clone())).is_err());
     stop.store(false, Ordering::Relaxed);
     assert!(crate::pdf_unless(&doc, None, &picked, Some(stop)).is_ok_and(|m| m.cut));
+}
+
+/// As `mime` reads `<td rowspan=2>` in the one before, `deep` times, `words` at the bottom.
+fn spanned(deep: usize, words: Vec<Part>) -> Vec<Part> {
+    (0..deep).fold(words, |inside, _| {
+        let mut own = inside;
+        own.extend(lines("x\nx\nx\nx"));
+        let beside = Grid { joined: true, ..table(vec![vec![cell("beside")], vec![cell("under")]]) };
+        let joined = GridCell { parts: vec![Part::Table(beside)], ..Default::default() };
+        vec![Part::Table(table(vec![vec![GridCell { parts: own, ..Default::default() }, joined]]))]
+    })
+}
+
+/// Cells across rows in each other, a long line of characters with no width at the bottom: what
+/// they hold is laid out once, not twice for each table around.
+#[test]
+fn cells_across_rows_in_each_other_are_laid_once() {
+    let words = format!("first{}last", "\u{200C}".repeat(20_000));
+    let began = std::time::Instant::now();
+    let (pages, cut) = laid(spanned(11, lines(&words)));
+    assert!(began.elapsed().as_secs_f32() < 3.0, "{:?}", began.elapsed());
+    assert!(!cut && pages.iter().any(|p| has(p, "first")) && pages.iter().any(|p| has(p, "beside")));
+}
+
+/// More letters than are ever measured: its text alone, which says so, and what's after it as ever.
+#[test]
+fn past_its_work_a_message_is_its_text_alone() {
+    let long = format!("first{}last", "\u{2060}".repeat(5_000_000));
+    let deep = spanned(8, lines(&long));
+    let next =
+        Doc { title: "Second".into(), blocks: vec![Block::Message(vec![Part::Table(table(vec![vec![bordered("kept")]]))])], ..Default::default() };
+    let doc = Doc { blocks: vec![Block::Message(deep)], next: vec![next], ..Default::default() };
+    let began = std::time::Instant::now();
+    let (faces, _, families) = writer::faces(None, &[]);
+    let (pages, told) = lay_out(&doc, &faces, families, None);
+    assert!(told.alone && !told.cut && began.elapsed().as_secs() < 20, "{:?}", began.elapsed());
+    assert!(has(&pages[0], "too complex") && has(&pages[0], "firstlast"), "{:?}", words(&pages[0]));
+    let last = pages.last().unwrap();
+    assert!(has(last, "kept") && last.iter().any(|o| matches!(o, Op::Line { color: [10, 20, 30], .. })), "the next keeps its lines");
+}
+
+/// Rows beside a taller cell go down to its foot, on each side of it.
+#[test]
+fn rows_beside_a_cell_reach_its_foot() {
+    let beside = |rows: Vec<Vec<GridCell>>| GridCell { parts: vec![Part::Table(Grid { joined: true, ..table(rows) })], ..Default::default() };
+    let low = |t: &str| GridCell { place: Place::Bottom, ..bordered(t) };
+    let left = beside(vec![vec![bordered("one")], vec![low("left")]]);
+    let right = beside(vec![vec![bordered("1")], vec![bordered("2")], vec![low("right")]]);
+    let page = &laid(vec![Part::Table(table(vec![vec![left, bordered("a\nb\nc\nd\ne\nlast"), right]]))]).0[0];
+    let foot = at(page, "last").1;
+    for said in ["left", "right"] {
+        assert!((at(page, said).1 - foot).abs() < 0.6, "{said}: {:?}", words(page));
+    }
+}
+
+/// A line of characters with no width costs what it's long, not its square, in a text too.
+#[test]
+fn a_text_with_no_width_is_wrapped_once() {
+    let face = crate::face::Face::Helvetica { bold: false };
+    let began = std::time::Instant::now();
+    let text = format!("{}{}", "W".repeat(60), "\u{AD}".repeat(100_000));
+    assert_eq!(crate::layout::wrap(&face, &text, 11.0, 400.0).len(), 2);
+    assert!(began.elapsed().as_secs() < 3, "{:?}", began.elapsed());
 }

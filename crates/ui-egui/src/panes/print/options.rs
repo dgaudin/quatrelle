@@ -110,6 +110,9 @@ fn error(ui: &mut Ui, page: &PrintPage, t: &Tokens) {
     if page.left_out > 0 {
         line(ui, &tf!("{n} of the messages aren't in it: their text isn't on this computer", n = page.left_out), t.warn);
     }
+    if page.alone {
+        line(ui, tl!("A message here is too complex to be printed as it reads: only its text is"), t.warn);
+    }
     if page.cut {
         line(ui, &tf!("Only its first {n} pages are here: one document holds no more", n = quatrelle_engine::print::MAX_PAGES), t.warn);
     }

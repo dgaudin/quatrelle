@@ -5253,3 +5253,6 @@ color	None	Nessuno
 	Text only	Solo testo
 	Without its layout, its pictures and its colours	Senza il layout, le immagini e i colori
 	The addresses of links, beside them	Gli indirizzi dei collegamenti, accanto a essi
+	(This message is too complex to be printed as it reads: here is its text alone.)	(Questo messaggio è troppo complesso per essere stampato come si legge: ecco solo il suo testo.)
+	A message here is too complex to be printed as it reads: only its text is	Un messaggio è troppo complesso per essere stampato come si legge: qui c’è solo il suo testo
+	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} non è stato salvato: Quatrelle si è chiuso prima che il PDF fosse pronto
