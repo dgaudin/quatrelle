@@ -23,10 +23,13 @@ sort. A list too narrow for every column leaves out the added ones first; they c
 **One folder or all.** Every folder shares the same columns, widths, order and sort until one is given its
 own: *Only for this folder, with its sort order*. From there, *Apply to every folder* or *Apply to the
 folders within it* gives what the folder shown has to the others. A folder's own follow it when it's
-renamed or moved, and go when it's deleted; at most 500 folders have some.
+renamed or moved here, and go when it's deleted, or no longer on the server; at most 500 folders have some.
 
 **Saved views** (View › Current view) keep the columns added, their order and their widths. A view saved by an earlier
-version keeps reading: what it doesn't say stays as Quatrelle has it.
+version keeps reading: what it doesn't say stays as Quatrelle has it. Saved in a folder with columns of its own, a view is written and nothing
+else changes: the other folders take it when it's chosen.
+
+Without the From column, the sender's warning, the scam mark and *External* lead the subject.
 
 The list prints with the columns it shows ([printing.md](printing.md)).
 
@@ -53,6 +56,8 @@ what to look at, and a look. It applies in cards as in the table, in every folde
   marks.
 - The preview line keeps its own colour. On paper, bold and struck through print; italic and
   colours don't.
+- **A rule isn't a proof:** the name shown and the subject are the sender's own words, so someone using a name you
+  trust gets the look its rule gives; the sender's warnings show whatever the rules say.
 - At most 50 rules.
 
 ## 3. What it costs
@@ -74,10 +79,14 @@ two versions run one after the other (`list_big.rs`, an ignored test; scrolled i
 
 Everything is a command (`quatrelle-cli commands` has their parameters): `view.column`, `view.columnOrder`,
 `view.columnWidth`, `view.ownColumns`, `view.giveColumns`, `view.arrange`, `view.reverseSort` and
-`view.formatting`. In a rule, a colour is a number from 0 to 25: the categories' colours.
+`view.formatting`. In a rule, a colour is a number from 0 to 25: the categories' colours. An assistant's change to the rules, giving a
+folder's columns to others and removing From are asked in the window first.
 
 ## 5. When the preferences are damaged
 
 They are read field by field: a column, a width or a folder that can't be read is left out and the others
 stay. A rule from a newer version, or one that can't be read, does nothing and is written back as it was. Every
 count and length is capped. The fuzz target `list_look` reads them as hostile.
+
+**Going back to 1.14:** once it writes the preferences, the rules, the columns added, the folders' own and the
+removal of From and Received are gone. A list sorted by one of the new columns is sorted by date there.
