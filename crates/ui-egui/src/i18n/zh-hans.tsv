@@ -5323,11 +5323,11 @@ share	Decline	拒绝
 	As above	同上
 	A message a rule files in another folder is told with all new mail only	规则移到其他文件夹的邮件，只有选择所有新邮件时才会通知
 	Buttons on the notification	通知上的按钮
-	They act on the message it shows, where the desktop shows buttons	在桌面显示按钮的情况下，它们作用于通知所显示的邮件
-	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	在桌面显示按钮的情况下，它们作用于通知所显示的邮件。隐藏主题时，计算机锁定期间不显示按钮。
+	They act on the message it shows, where the desktop shows buttons; there are none while the computer is locked	在桌面显示按钮的情况下，它们作用于通知所显示的邮件；计算机锁定期间不显示按钮
 notification	Flag	标记
 	Nothing was done	未执行任何操作
 	That message isn't where its notification showed it any more, so nothing was done.	该邮件已不在通知所显示的位置，因此未执行任何操作。
+	That message is in Deleted Items already, so nothing was done.	该邮件已在“已删除邮件”中，因此未执行任何操作。
 	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	此邮箱没有“已删除邮件”，因此未删除该邮件。请打开它以永久删除。
 	The message was deleted from its notification	已从通知中删除该邮件
 	Deleted from its notification: {subject}	已从通知中删除：{subject}

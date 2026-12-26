@@ -5320,11 +5320,11 @@ share	Decline	رفض
 	As above	كما أعلاه
 	A message a rule files in another folder is told with all new mail only	الرسالة التي تنقلها قاعدة إلى مجلد آخر لا يُعلن عنها إلا مع كل البريد الجديد
 	Buttons on the notification	أزرار الإشعار
-	They act on the message it shows, where the desktop shows buttons	تعمل على الرسالة التي يعرضها الإشعار، حيث يعرض سطح المكتب أزرارًا
-	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	تعمل على الرسالة التي يعرضها الإشعار، حيث يعرض سطح المكتب أزرارًا. وعند إخفاء الموضوع لا تظهر ما دام الكمبيوتر مقفلًا.
+	They act on the message it shows, where the desktop shows buttons; there are none while the computer is locked	تعمل على الرسالة التي يعرضها الإشعار، حيث يعرض سطح المكتب أزرارًا؛ ولا تظهر ما دام الكمبيوتر مقفلًا
 notification	Flag	علامة
 	Nothing was done	لم يُفعل شيء
 	That message isn't where its notification showed it any more, so nothing was done.	لم تعد هذه الرسالة في المكان الذي أظهره إشعارها، لذلك لم يُفعل شيء.
+	That message is in Deleted Items already, so nothing was done.	هذه الرسالة موجودة بالفعل في العناصر المحذوفة، لذلك لم يُفعل شيء.
 	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	لا يحتوي صندوق البريد هذا على العناصر المحذوفة، لذلك لم تُحذف الرسالة. افتحها لحذفها نهائيًا.
 	The message was deleted from its notification	حُذفت الرسالة من إشعارها
 	Deleted from its notification: {subject}	حُذفت من إشعارها: {subject}

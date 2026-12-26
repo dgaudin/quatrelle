@@ -11,9 +11,9 @@
 //!
 //! What is hostile: the text is a stranger's. It goes into the toast's XML through its document
 //! object, never as markup, without the characters XML refuses (one of them costs the whole
-//! notification); the buttons and what they answer are Quatrelle's. With only who wrote shown, and
-//! the computer locked or not known to be unlocked, a new message has no buttons, and one pressed
-//! does nothing ([`super::locked`]).
+//! notification); the buttons and what they answer are Quatrelle's. While the computer is locked, or
+//! not known to be unlocked, a new message has no buttons, and one pressed does nothing
+//! ([`super::locked`]).
 //!
 //! They leave the notification center as Quatrelle closes, and a new message's once it's read:
 //! Windows hands a click on one of an application that isn't running to nobody.
@@ -30,6 +30,7 @@ use windows::UI::Notifications::{ToastActivatedEventArgs, ToastDismissalReason, 
 use windows::core::{HSTRING, IInspectable, Interface, h};
 
 use super::notified::{Chime, Clicks, Target};
+use super::on_their_way::OnTheirWay;
 use crate::desktop::{Desktop, off_thread};
 use crate::toast;
 
@@ -46,7 +47,13 @@ const POWERSHELL: &str = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerSh
 pub(crate) struct Toasts(Shared);
 
 #[derive(Clone, Default)]
-struct Shared(Arc<Mutex<Vec<Up>>>);
+struct Shared(Arc<Mutex<Kept>>);
+
+#[derive(Default)]
+struct Kept {
+    up: Vec<Up>,
+    leaving: OnTheirWay,
+}
 
 struct Up {
     tag: String,
@@ -61,27 +68,37 @@ struct Up {
 pub(crate) fn show_for(d: &Desktop, title: &str, body: &str, about: Target, chime: Chime) {
     let (me, clicks, portable) = (d.toasts.0.clone(), d.clicks.clone(), d.portable);
     let (title, body) = (title.to_string(), body.to_string());
-    off_thread(std::thread::Builder::new().name("notify".into()), "notification", move || {
+    let number = me.leaves(&about);
+    let shown = d.toasts.0.clone();
+    let started = off_thread(std::thread::Builder::new().name("notify".into()), "notification", move || {
         // Named after its app id. A portable copy writes nothing to the registry: it uses an
         // installed Quatrelle's.
         let named = if portable { toast::installed() } else { toast::registered() };
-        if let Err(e) = me.show(named, &title, &body, about, chime, &clicks) {
+        if let Err(e) = me.show(named, &title, &body, about, number, chime, &clicks) {
             log::warn!("notification: {e}");
         }
+        me.held().leaving.comes(number);
     });
+    if !started {
+        shown.held().leaving.comes(number);
+    }
 }
 
 impl Toasts {
     /// Take back the new messages': their mail is read.
     pub(crate) fn withdraw_mail(&self) {
-        let mail: Vec<Up> = {
-            let mut up = self.0.held();
-            let (mail, others) = std::mem::take(&mut *up).into_iter().partition(|u| matches!(u.about, Target::Mail { .. }));
-            *up = others;
-            mail
-        };
-        if !mail.is_empty() {
-            off_thread(std::thread::Builder::new().name("notify-close".into()), "notification", move || take_back(&mail));
+        self.withdraw(|mail| mail.is_some());
+    }
+
+    /// Take back those about this account's mail.
+    pub(crate) fn withdraw_mail_of(&self, account: &str) {
+        self.withdraw(|mail| mail == Some(account));
+    }
+
+    fn withdraw(&self, which: impl Fn(Option<&str>) -> bool) {
+        let gone = self.0.not_wanted(which);
+        if !gone.is_empty() {
+            off_thread(std::thread::Builder::new().name("notify-close".into()), "notification", move || take_back(&gone));
         }
     }
 }
@@ -89,13 +106,21 @@ impl Toasts {
 impl Drop for Toasts {
     /// A second at most: Quatrelle is closing.
     fn drop(&mut self) {
-        let up = std::mem::take(&mut *self.0.held());
-        if up.is_empty() {
+        let up = self.0.not_wanted(|_| true);
+        if up.is_empty() && !self.0.held().leaving.any() {
             return;
         }
+        let me = self.0.clone();
         let (tx, rx) = std::sync::mpsc::channel();
         let closing = off_thread(std::thread::Builder::new().name("notify-close".into()), "notification", move || {
             take_back(&up);
+            // Those on their way are taken back by the thread that shows each.
+            for _ in 0..50 {
+                if !me.held().leaving.any() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
             let _ = tx.send(());
         });
         if closing {
@@ -107,11 +132,15 @@ impl Drop for Toasts {
 /// Out of the screen and of the notification center.
 fn take_back(up: &[Up]) {
     for u in up {
-        let gone = ToastNotificationManager::History()
-            .and_then(|all| all.RemoveGroupedTagWithId(&HSTRING::from(&u.tag), &HSTRING::from(GROUP), &HSTRING::from(u.app)));
-        if let Err(e) = gone {
-            log::info!("notification not taken back: {e}");
-        }
+        remove(&u.tag, u.app);
+    }
+}
+
+fn remove(tag: &str, app: &str) {
+    let gone = ToastNotificationManager::History()
+        .and_then(|all| all.RemoveGroupedTagWithId(&HSTRING::from(tag), &HSTRING::from(GROUP), &HSTRING::from(app)));
+    if let Err(e) = gone {
+        log::info!("notification not taken back: {e}");
     }
 }
 
@@ -123,18 +152,34 @@ fn guarded(f: impl FnOnce()) {
 }
 
 impl Shared {
-    fn held(&self) -> MutexGuard<'_, Vec<Up>> {
+    fn held(&self) -> MutexGuard<'_, Kept> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The toast `tag` names, no longer kept.
     fn take(&self, tag: &str) -> Option<Up> {
-        let mut up = self.held();
-        let at = up.iter().position(|u| u.tag == tag)?;
-        Some(up.remove(at))
+        let mut kept = self.held();
+        let at = kept.up.iter().position(|u| u.tag == tag)?;
+        Some(kept.up.remove(at))
     }
 
-    fn show(&self, named: bool, title: &str, body: &str, about: Target, chime: Chime, clicks: &Clicks) -> windows::core::Result<()> {
+    fn leaves(&self, about: &Target) -> u64 {
+        self.held().leaving.leaves(about.mail_of().map(str::to_string))
+    }
+
+    /// Those `which` says, by the account whose mail they're about, aren't wanted: kept no more,
+    /// and given back to be taken from the screen.
+    fn not_wanted(&self, which: impl Fn(Option<&str>) -> bool) -> Vec<Up> {
+        let mut kept = self.held();
+        kept.leaving.take_back(&which);
+        let (gone, stay) = std::mem::take(&mut kept.up).into_iter().partition(|u| which(u.about.mail_of()));
+        kept.up = stay;
+        gone
+    }
+
+    /// Show it, `number` among those on their way.
+    #[allow(clippy::too_many_arguments)]
+    fn show(&self, named: bool, title: &str, body: &str, about: Target, number: u64, chime: Chime, clicks: &Clicks) -> windows::core::Result<()> {
         let buttons = if named { about.buttons(super::locked::locked) } else { Vec::new() };
         let toast = ToastNotification::CreateToastNotification(&document(title, body, &buttons, chime)?)?;
         // One tag each, another run's too: a toast takes the place of one of the same tag.
@@ -165,17 +210,24 @@ impl Shared {
         }))?;
         let app = if named { toast::APP_ID } else { POWERSHELL };
         let past: Vec<Up> = {
-            let mut up = self.held();
-            up.push(Up { tag: tag.clone(), app, _toast: toast.clone(), about });
-            let excess = up.len().saturating_sub(UP_MAX);
-            up.drain(..excess).collect()
+            let mut kept = self.held();
+            // Taken back while it was on its way: not shown.
+            if !kept.leaving.comes(number) {
+                return Ok(());
+            }
+            kept.up.push(Up { tag: tag.clone(), app, _toast: toast.clone(), about });
+            let excess = kept.up.len().saturating_sub(UP_MAX);
+            kept.up.drain(..excess).collect()
         };
         take_back(&past);
-        let shown = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app)).and_then(|n| n.Show(&toast));
-        if shown.is_err() {
-            drop(self.take(&tag));
+        ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app))
+            .and_then(|n| n.Show(&toast))
+            .inspect_err(|_| drop(self.take(&tag)))?;
+        // Taken back, or answered, as it was shown: it isn't left up.
+        if !self.held().up.iter().any(|u| u.tag == tag) {
+            remove(&tag, app);
         }
-        shown
+        Ok(())
     }
 }
 

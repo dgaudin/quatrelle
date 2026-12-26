@@ -270,9 +270,14 @@ impl Session {
     /// Those of `fresh`, new mail of the Inbox `folder`, that its account's choice tells of.
     pub(in crate::session) fn mail_told(&mut self, account: &str, folder: &str, fresh: Vec<Summary>) -> Vec<Summary> {
         let of = self.prefs.notifying.mail_of(account);
-        // Filed elsewhere by a rule, it isn't the Inbox's any more. Looked at once for them all.
+        // Filed elsewhere by a rule, it isn't the Inbox's any more. Looked for all at once, no
+        // further than the last of them: the newest are first in a folder's list.
         let stayed: HashSet<u32> = match of {
-            MailOf::Inbox | MailOf::Focused if !fresh.is_empty() => self.folder_state(account, folder).messages.iter().map(|m| m.key.uid).collect(),
+            MailOf::Inbox | MailOf::Focused if !fresh.is_empty() => {
+                let came: HashSet<u32> = fresh.iter().map(|m| m.key.uid).collect();
+                let there = self.folder_state(account, folder).messages.iter().map(|m| m.key.uid);
+                there.filter(|uid| came.contains(uid)).take(came.len()).collect()
+            }
             _ => HashSet::new(),
         };
         let told = |m: &Summary| match of {

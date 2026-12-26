@@ -3,8 +3,8 @@
 //! New mail's notification and its buttons: which it has, whatever the sender wrote; what's
 //! pressed on it done to the message it showed; and what couldn't be done, said.
 
-use quatrelle_engine::MailButton;
 use quatrelle_engine::model::EmailAddress;
+use quatrelle_engine::{MailButton, Told};
 
 use super::*;
 use crate::MailNote;
@@ -13,8 +13,9 @@ use crate::MailNote;
 struct Desk {
     shown: Vec<MailNote>,
     plain: Vec<(String, String)>,
-    pressed: Vec<(MessageKey, MailButton)>,
-    withdrawn: usize,
+    pressed: Vec<(Told, MailButton)>,
+    clicked: Option<Option<Told>>,
+    withdrawn_of: Vec<String>,
 }
 
 struct Desktop(Rc<RefCell<Desk>>);
@@ -32,11 +33,14 @@ impl crate::Services for Desktop {
     fn notify_mail(&mut self, note: &MailNote) {
         self.0.borrow_mut().shown.push(note.clone());
     }
-    fn take_mail_answers(&mut self) -> Vec<(MessageKey, MailButton)> {
+    fn take_mail_answers(&mut self) -> Vec<(Told, MailButton)> {
         std::mem::take(&mut self.0.borrow_mut().pressed)
     }
-    fn withdraw_mail(&mut self) {
-        self.0.borrow_mut().withdrawn += 1;
+    fn notification_clicked(&mut self) -> Option<Option<Told>> {
+        self.0.borrow_mut().clicked.take()
+    }
+    fn withdraw_mail_of(&mut self, account: &str) {
+        self.0.borrow_mut().withdrawn_of.push(account.into());
     }
 }
 
@@ -76,7 +80,7 @@ fn only_a_message_shown_has_buttons_and_the_sender_chooses_none() {
     hostile.from = EmailAddress::new("read\0delete", "x@x.example");
     let note = told(&ctx, &mut a, &desk, vec![hostile.clone()]);
     assert_eq!(labels(&note), ["Mark as read", "Delete", "Flag"]);
-    assert_eq!((note.opens.as_ref(), note.discreet), (Some(&hostile.key), false));
+    assert_eq!(note.opens, Some(Told::of(&hostile)));
     let turns = |c: char| c.is_control() || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
     assert!(!note.title.chars().chain(note.body.chars()).any(turns), "{:?} {:?}", note.title, note.body);
     let mut long = mail[0].clone();
@@ -94,10 +98,6 @@ fn only_a_message_shown_has_buttons_and_the_sender_chooses_none() {
     let mut filed = mail[0].clone();
     filed.key.uid = 4_000;
     assert!(told(&ctx, &mut a, &desk, vec![filed]).buttons.is_empty(), "not where it was told of");
-
-    a.run("notify.source", json!({"source": "mail", "text": false}));
-    let note = told(&ctx, &mut a, &desk, vec![mail[0].clone()]);
-    assert!(note.discreet && note.buttons.len() == 3, "the desktop's part looks at the lock");
 
     a.session.accounts[0].config.online_only = true;
     a.session.accounts[0].config.imap.host = "imap.studio.example".into();
@@ -126,9 +126,10 @@ fn what_is_pressed_is_done_to_the_message_told() {
     let (mut a, dir, ctx, desk) = desk("note-pressed");
     let mail = inbox(&mut a);
     let (first, second) = (mail[0].key.clone(), mail[1].clone());
+    let about = Told::of(&second);
     a.run("list.select", json!({"key": first.to_id()}));
     a.run("view.calendar", json!({}));
-    desk.borrow_mut().pressed = vec![(second.key.clone(), MailButton::Flag), (second.key.clone(), MailButton::Delete)];
+    desk.borrow_mut().pressed = vec![(about.clone(), MailButton::Flag), (about, MailButton::Delete)];
     frame(&ctx, &mut a, vec![]);
     let left = inbox(&mut a);
     assert!(left.iter().any(|m| m.key == first) && !left.iter().any(|m| m.key == second.key));
@@ -145,8 +146,8 @@ fn what_is_pressed_is_done_to_the_message_told() {
 fn a_button_pressed_too_late_says_so() {
     let (mut a, dir, ctx, desk) = desk("note-late");
     let mail = inbox(&mut a);
-    let mut gone = mail[0].key.clone();
-    gone.uid = 4_000;
+    let mut gone = Told::of(&mail[0]);
+    gone.key.uid = 4_000;
     a.run("list.select", json!({"key": mail[0].key.to_id()}));
     desk.borrow_mut().pressed = vec![(gone.clone(), MailButton::Delete)];
     let input = |focused| RawInput {
@@ -172,6 +173,30 @@ fn a_button_pressed_too_late_says_so() {
     pass(&mut a, true);
     assert!(desk.borrow().plain.is_empty());
     assert_eq!(a.session.notices.iter().filter(|n| n.text == quatrelle_engine::TOLD_IS_GONE).count(), 2);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// An account taken off takes its notifications back, once, and nobody else's: its id can be given
+/// to another. Clicked all the same, one doesn't show the message that now goes by its key.
+#[test]
+fn an_account_taken_off_takes_its_notifications_back() {
+    let (mut a, dir, ctx, desk) = desk("note-account");
+    let mail = inbox(&mut a);
+    let mut other = mail[0].clone();
+    other.key.account = "a7".into();
+    a.session.new_mail = vec![other];
+    a.logic(&ctx);
+    told(&ctx, &mut a, &desk, vec![mail[0].clone()]);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(desk.borrow().withdrawn_of, ["a7"], "the one that isn't here, once");
+    let mut another = Told::of(&mail[1]);
+    another.message_id = "<another@x.example>".into();
+    desk.borrow_mut().clicked = Some(Some(another));
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.session.reading.is_none() && a.session.notices.last().is_some_and(|n| n.error), "{:?}", a.session.notices.last());
+    desk.borrow_mut().clicked = Some(Some(Told::of(&mail[1])));
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(a.session.reading.as_ref().map(|r| r.key.clone()), Some(mail[1].key.clone()));
     let _ = std::fs::remove_dir_all(dir);
 }
 

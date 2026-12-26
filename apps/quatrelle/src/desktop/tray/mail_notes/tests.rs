@@ -6,8 +6,8 @@
 use std::os::unix::net::UnixStream;
 use std::time::Instant;
 
-use quatrelle_engine::MailButton;
 use quatrelle_engine::model::MessageKey;
+use quatrelle_engine::{MailButton, Told};
 
 use super::*;
 
@@ -24,6 +24,8 @@ struct Asked {
 struct Seen {
     shown: Vec<Asked>,
     closed: Vec<u32>,
+    /// It keeps the numbers to itself for now.
+    slow: bool,
 }
 
 /// A notification server: it numbers what it's shown from 1.
@@ -71,6 +73,9 @@ impl Server {
                         if let Some(action) = hasty {
                             say(&bus, None, "ActionInvoked", &(id, action));
                         }
+                        while held(&kept).slow {
+                            std::thread::sleep(Duration::from_millis(2));
+                        }
                         zbus::block_on(bus.reply(&h, &id)).unwrap();
                     }
                     Some("CloseNotification") => {
@@ -108,8 +113,10 @@ fn say(bus: &zbus::Connection, from: Option<&str>, name: &str, body: &(impl serd
     zbus::block_on(bus.send(&m.build(body).unwrap())).unwrap();
 }
 
-fn key(uid: u32) -> MessageKey {
-    MessageKey { account: "a".into(), folder: "INBOX".into(), validity: 1, uid }
+fn told(uid: u32) -> Told {
+    let account = if uid.is_multiple_of(2) { "even" } else { "odd" };
+    let key = MessageKey { account: account.into(), folder: "INBOX".into(), validity: 1, uid };
+    Told { key, message_id: format!("<{uid}@x.example>"), date: 1_000 + i64::from(uid) }
 }
 
 fn note(uid: u32) -> MailNote {
@@ -117,9 +124,8 @@ fn note(uid: u32) -> MailNote {
     MailNote {
         title: format!("Sender {uid}"),
         body: "<b>Hello</b>".into(),
-        opens: Some(key(uid)),
+        opens: Some(told(uid)),
         buttons: buttons.map(|(b, w)| (b, w.to_string())).into(),
-        discreet: false,
         sound: true,
     }
 }
@@ -130,6 +136,11 @@ fn with(can: &'static [&'static str], opens: bool, hasty: Option<&'static str>, 
     let (me, clicks) = (Shared { opens, ..Default::default() }, Clicks::default());
     let link = me.link(|| Ok(client), &clicks, locked).unwrap();
     (me, link, server, clicks)
+}
+
+/// Shown now, from this thread.
+fn show(me: &Shared, link: &Link, note: &MailNote, clicks: &Clicks, locked: Locked) -> Result<(), String> {
+    me.show(link, note, me.leaves(note), "Open", clicks, locked)
 }
 
 fn unlocked() -> Option<bool> {
@@ -148,10 +159,10 @@ fn soon(what: &str, mut f: impl FnMut() -> bool) {
 /// Long enough for what was said to have been taken in: said after it, and seen.
 fn settled(me: &Shared, server: &Server, link: &Link, clicks: &Clicks) {
     let marker = 900;
-    me.show(link, &note(marker), clicks, unlocked).unwrap();
+    show(me, link, &note(marker), clicks, unlocked).unwrap();
     let id = u32::try_from(server.shown().len()).unwrap();
     server.press(id, "default");
-    soon("the marker", || clicks.take() == Some(Some(key(marker))));
+    soon("the marker", || clicks.take() == Some(Some(told(marker))));
 }
 
 /// The buttons in their order and words, a click on the notification, its sound, and a sender's
@@ -160,21 +171,21 @@ fn settled(me: &Shared, server: &Server, link: &Link, clicks: &Clicks) {
 #[test]
 fn a_notification_has_its_buttons_where_the_server_draws_some() {
     let (me, link, server, clicks) = with(&["body", "actions"], true, None, unlocked);
-    me.show(&link, &note(1), &clicks, unlocked).unwrap();
+    show(&me, &link, &note(1), &clicks, unlocked).unwrap();
     let all = ["default", "Open", "read", "Mark as read", "delete", "Delete", "flag", "Flag"];
     let shown = server.shown().pop().unwrap();
     assert_eq!(shown.actions, all);
     assert_eq!((shown.title.as_str(), shown.body.as_str()), ("Sender 1", "&lt;b&gt;Hello&lt;/b&gt;"));
     assert_eq!(shown.sound.as_deref(), Some("message-new-email"));
-    me.show(&link, &MailNote { buttons: Vec::new(), opens: None, sound: false, ..note(2) }, &clicks, unlocked).unwrap();
+    show(&me, &link, &MailNote { buttons: Vec::new(), opens: None, sound: false, ..note(2) }, &clicks, unlocked).unwrap();
     let shown = server.shown().pop().unwrap();
     assert_eq!((shown.actions.len(), shown.sound), (0, None));
 
     let (me, link, server, clicks) = with(&["body"], true, None, unlocked);
-    me.show(&link, &note(1), &clicks, unlocked).unwrap();
+    show(&me, &link, &note(1), &clicks, unlocked).unwrap();
     assert_eq!(server.shown()[0].actions, ["default", "Open"]);
     let (me, link, server, clicks) = with(&["actions"], false, None, unlocked);
-    me.show(&link, &note(1), &clicks, unlocked).unwrap();
+    show(&me, &link, &note(1), &clicks, unlocked).unwrap();
     assert_eq!(server.shown()[0].actions, all[2..]);
 }
 
@@ -182,8 +193,8 @@ fn a_notification_has_its_buttons_where_the_server_draws_some() {
 #[test]
 fn a_server_still_starting_is_asked_again() {
     let (me, link, server, clicks) = with(&[], true, None, unlocked);
-    me.show(&link, &note(1), &clicks, unlocked).unwrap();
-    me.show(&link, &note(2), &clicks, unlocked).unwrap();
+    show(&me, &link, &note(1), &clicks, unlocked).unwrap();
+    show(&me, &link, &note(2), &clicks, unlocked).unwrap();
     assert_eq!(server.shown().iter().map(|a| a.actions.len()).collect::<Vec<_>>(), [2, 8]);
 }
 
@@ -193,14 +204,14 @@ fn a_server_still_starting_is_asked_again() {
 fn a_button_is_about_its_own_notification() {
     let (me, link, server, clicks) = with(&["actions"], true, None, unlocked);
     for uid in 1..=3 {
-        me.show(&link, &note(uid), &clicks, unlocked).unwrap();
+        show(&me, &link, &note(uid), &clicks, unlocked).unwrap();
     }
     server.press(1, "delete");
     server.press(1, "read");
     server.press(2, "flag");
     server.press(3, "default");
-    soon("the click", || clicks.take() == Some(Some(key(3))));
-    assert_eq!(clicks.take_mail(), [(key(1), MailButton::Delete), (key(2), MailButton::Flag)]);
+    soon("the click", || clicks.take() == Some(Some(told(3))));
+    assert_eq!(clicks.take_mail(), [(told(1), MailButton::Delete), (told(2), MailButton::Flag)]);
     soon("taken back", || server.closed() == [1, 2, 3]);
     assert!(held(&me.up).list.is_empty());
     assert!(clicks.take_mail().is_empty(), "once");
@@ -212,7 +223,7 @@ fn a_button_is_about_its_own_notification() {
 fn only_the_server_and_only_its_buttons_are_believed() {
     let (me, link, server, clicks) = with(&["actions"], true, None, unlocked);
     let only_read = MailNote { buttons: vec![(MailButton::Read, "Read".into())], ..note(1) };
-    me.show(&link, &only_read, &clicks, unlocked).unwrap();
+    show(&me, &link, &only_read, &clicks, unlocked).unwrap();
     say(&server.bus, Some(":1.666"), "ActionInvoked", &(1u32, "read"));
     say(&server.bus, Some(":1.666"), "NotificationClosed", &(1u32, 2u32));
     server.press(77, "read");
@@ -228,8 +239,8 @@ fn only_the_server_and_only_its_buttons_are_believed() {
     assert_eq!(server.closed().first(), Some(&2), "the markers alone were clicked: {:?}", server.closed());
 }
 
-/// Only who wrote shown: no buttons while the computer is locked, nor when it can't be told; and
-/// one shown before does nothing if it's pressed then. A click still opens the message.
+/// No buttons while the computer is locked, nor when it can't be told, whatever is shown; and one
+/// shown before does nothing if it's pressed then. A click still opens the message.
 #[test]
 fn a_locked_computer_answers_nothing() {
     static LOCKED: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
@@ -242,23 +253,123 @@ fn a_locked_computer_answers_nothing() {
     }
     let set = |n| LOCKED.store(n, std::sync::atomic::Ordering::SeqCst);
     let (me, link, server, clicks) = with(&["actions"], true, None, locked);
-    let discreet = |uid| MailNote { discreet: true, ..note(uid) };
-    me.show(&link, &discreet(1), &clicks, locked).unwrap();
+    show(&me, &link, &note(1), &clicks, locked).unwrap();
     assert_eq!(server.shown()[0].actions.len(), 8, "unlocked");
     for state in [1, 2] {
         set(state);
-        me.show(&link, &discreet(2), &clicks, locked).unwrap();
+        show(&me, &link, &note(2), &clicks, locked).unwrap();
         assert_eq!(server.shown().pop().unwrap().actions, ["default", "Open"], "{state}");
     }
-    me.show(&link, &note(4), &clicks, locked).unwrap();
-    assert_eq!(server.shown().pop().unwrap().actions.len(), 8, "the subject shown, locked or not is the desktop's affair");
     server.press(1, "delete");
     settled(&me, &server, &link, &clicks);
     assert!(clicks.take_mail().is_empty(), "locked since");
     set(0);
-    me.show(&link, &discreet(5), &clicks, locked).unwrap();
+    show(&me, &link, &note(5), &clicks, locked).unwrap();
     server.press(u32::try_from(server.shown().len()).unwrap(), "delete");
-    soon("unlocked again", || clicks.take_mail() == [(key(5), MailButton::Delete)]);
+    soon("unlocked again", || clicks.take_mail() == [(told(5), MailButton::Delete)]);
+}
+
+/// A click's word is in the window's language, though another thread shows the notification.
+#[test]
+fn a_clicks_word_is_in_the_users_language() {
+    let (server, client) = Server::start(&["actions"], None);
+    let (me, clicks) = (Shared { opens: true, ..Default::default() }, Clicks::default());
+    quatrelle_ui_egui::i18n::set_current(quatrelle_ui_egui::i18n::Lang::from_pref("fr"));
+    me.send(&note(1), &clicks, || Ok(client), unlocked);
+    soon("shown", || !server.shown().is_empty());
+    assert_eq!(server.shown()[0].actions[..2], ["default", "Ouvrir"]);
+    soon("on its way no more", || !held(&me.up).leaving.any());
+}
+
+/// What reading one signal breaks costs that one alone. If it's the reading itself, those up are
+/// taken back, as nothing answers them any more, and the next notification has a connection, and
+/// buttons that answer, again.
+#[test]
+fn a_breakdown_costs_no_more_than_what_broke() {
+    static BREAKS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    fn breaks() -> Option<bool> {
+        assert!(!BREAKS.load(std::sync::atomic::Ordering::SeqCst), "broken on purpose");
+        Some(false)
+    }
+    let (me, link, server, clicks) = with(&["actions"], true, None, breaks);
+    for uid in 1..=2 {
+        show(&me, &link, &note(uid), &clicks, unlocked).unwrap();
+    }
+    BREAKS.store(true, std::sync::atomic::Ordering::SeqCst);
+    server.press(1, "read");
+    settled(&me, &server, &link, &clicks);
+    BREAKS.store(false, std::sync::atomic::Ordering::SeqCst);
+    server.press(2, "read");
+    soon("the next one", || clicks.take_mail() == [(told(2), MailButton::Read)]);
+
+    show(&me, &link, &note(7), &clicks, unlocked).unwrap();
+    let up = u32::try_from(server.shown().len()).unwrap();
+    me.listen(|| panic!("broken on purpose"), &clicks, unlocked);
+    assert!(server.closed().contains(&up) && held(&me.up).list.is_empty() && held(&me.link).is_none());
+    let (again, client) = Server::start(&["actions"], None);
+    let link = me.link(|| Ok(client), &clicks, unlocked).unwrap();
+    show(&me, &link, &note(8), &clicks, unlocked).unwrap();
+    again.press(1, "flag");
+    soon("answered again", || clicks.take_mail() == [(told(8), MailButton::Flag)]);
+}
+
+/// While a number is awaited, a stranger's signals are kept in case they are its answer: a few of
+/// them, and no more of each than a button's name.
+#[test]
+fn a_strangers_words_are_not_kept_whole() {
+    let (me, _, _server, clicks) = with(&["actions"], true, None, unlocked);
+    let way = me.leaves(&note(1));
+    let says = |id: u32, action: &str| {
+        let m = zbus::Message::signal(PATH, SERVER, "ActionInvoked").build(&(id, action)).unwrap();
+        me.signal(&m, &clicks, unlocked);
+    };
+    says(1, &"x".repeat(1 << 20));
+    assert!(held(&me.up).early.is_empty());
+    for id in 2..100 {
+        says(id, "delete");
+    }
+    assert_eq!(held(&me.up).early.len(), EARLY_MAX);
+    held(&me.up).leaving.comes(way);
+}
+
+/// Taken back (its mail read, its account taken off, the window closed) before the server gave its
+/// number: closed as the number comes, not left up. Another account's stays.
+#[test]
+fn one_taken_back_on_its_way_goes_as_it_comes() {
+    let (me, link, server, clicks) = with(&["actions"], true, None, unlocked);
+    let notes = MailNotes(me.clone());
+    let on_its_way = |uid: u32, take_back: &dyn Fn(&MailNotes)| {
+        held(&server.seen).slow = true;
+        let (me, link, clicks, before) = (me.clone(), link.clone(), clicks.clone(), server.shown().len());
+        let number = me.leaves(&note(uid));
+        let shown = std::thread::spawn(move || me.show(&link, &note(uid), number, "Open", &clicks, unlocked));
+        soon("asked for", || server.shown().len() > before);
+        take_back(&notes);
+        held(&server.seen).slow = false;
+        shown.join().unwrap().unwrap();
+        before + 1
+    };
+    let first = on_its_way(1, &MailNotes::withdraw);
+    soon("closed", || server.closed() == [u32::try_from(first).unwrap()]);
+    let second = on_its_way(2, &|n| n.withdraw_of("even"));
+    soon("its account's", || server.closed().last() == Some(&u32::try_from(second).unwrap()));
+    on_its_way(3, &|n| n.withdraw_of("even"));
+    assert_eq!(held(&me.up).list.len(), 1, "another account's");
+    assert_eq!(server.closed().len(), 2);
+    // The window closes meanwhile.
+    held(&server.seen).slow = true;
+    let (me2, link2, clicks2) = (me.clone(), link.clone(), clicks.clone());
+    let number = me.leaves(&note(4));
+    std::thread::spawn(move || me2.show(&link2, &note(4), number, "Open", &clicks2, unlocked));
+    soon("asked for", || server.shown().len() == 4);
+    let seen = server.seen.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(50));
+        held(&seen).slow = false;
+    });
+    drop(notes);
+    soon("all closed", || server.closed().len() == 4);
+    assert!(held(&me.up).list.is_empty() && !held(&me.up).leaving.any());
 }
 
 /// Pressed before the server's answer with its number has come: done all the same.
@@ -266,8 +377,8 @@ fn a_locked_computer_answers_nothing() {
 fn a_button_pressed_before_the_number_is_known_counts() {
     let (me, link, _server, clicks) = with(&["actions"], true, Some("read"), unlocked);
     for uid in 1..=3 {
-        me.show(&link, &note(uid), &clicks, unlocked).unwrap();
-        soon("pressed", || clicks.take_mail() == [(key(uid), MailButton::Read)]);
+        show(&me, &link, &note(uid), &clicks, unlocked).unwrap();
+        soon("pressed", || clicks.take_mail() == [(told(uid), MailButton::Read)]);
     }
     let notes = held(&me.up);
     assert!(notes.list.is_empty() && notes.early.is_empty());
@@ -280,13 +391,15 @@ fn they_are_taken_back() {
     let (me, link, server, clicks) = with(&["actions"], true, None, unlocked);
     let notes = MailNotes(me.clone());
     for uid in 1..=2 {
-        me.show(&link, &note(uid), &clicks, unlocked).unwrap();
+        show(&me, &link, &note(uid), &clicks, unlocked).unwrap();
     }
+    notes.withdraw_of("odd");
+    soon("one account's", || server.closed() == [1]);
     notes.withdraw();
     soon("taken back", || server.closed() == [1, 2]);
     let more = u32::try_from(UP_MAX).unwrap() + 2;
     for uid in 1..=more {
-        me.show(&link, &note(uid), &clicks, unlocked).unwrap();
+        show(&me, &link, &note(uid), &clicks, unlocked).unwrap();
     }
     assert_eq!(held(&me.up).list.len(), UP_MAX);
     soon("the oldest", || server.closed()[2..] == [3, 4]);
@@ -296,5 +409,5 @@ fn they_are_taken_back() {
 
     zbus::block_on(server.bus.close()).unwrap();
     soon("the connection forgotten", || held(&me.link).is_none());
-    assert!(me.show(&link, &note(9), &clicks, unlocked).is_err());
+    assert!(show(&me, &link, &note(9), &clicks, unlocked).is_err());
 }

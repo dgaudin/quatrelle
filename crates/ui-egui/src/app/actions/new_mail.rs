@@ -5,8 +5,7 @@
 //! one message and says which; what is pressed on it, done to that message
 //! (`mail.fromNotification`); and the notifications taken back once their mail is read.
 
-use quatrelle_engine::MailButton;
-use quatrelle_engine::model::MessageKey;
+use quatrelle_engine::{MailButton, Told};
 
 use super::*;
 
@@ -27,18 +26,27 @@ pub(super) fn said(text: &str) -> String {
 }
 
 impl MailApp {
-    /// The buttons of a notification about the message `key` alone, as chosen in the options: none
-    /// when it isn't there to be acted on (a rule filed it elsewhere as it came).
-    pub(super) fn note_buttons(&mut self, key: &MessageKey) -> Vec<(MailButton, String)> {
-        let chosen = self.session.prefs.notifying.mail_buttons.clone();
-        if chosen.is_empty() || !self.session.told_can_be_acted_on(key) {
-            return Vec::new();
-        }
-        MailButton::ALL.into_iter().filter(|b| chosen.contains(b)).map(|b| (b, mail_button_words(b).to_string())).collect()
+    /// The buttons of a notification about this message alone, as chosen in the options, where
+    /// it can be acted on ([`quatrelle_engine::Session::told_buttons`]).
+    pub(super) fn note_buttons(&mut self, told: &Told) -> Vec<(MailButton, String)> {
+        self.session.told_buttons(told).into_iter().map(|b| (b, mail_button_words(b).to_string())).collect()
+    }
+
+    /// `note` shown on the desktop.
+    pub(super) fn show_mail_note(&mut self, note: &MailNote) {
+        self.ui.mail_noted_of.extend(note.opens.iter().map(|told| told.key.account.clone()));
+        self.services.notify_mail(note);
     }
 
     /// New mail's notification, and those shown before taken back once what they told is read.
     pub(super) fn announce_mail(&mut self, ctx: &egui::Context) {
+        // An account taken off since: its notifications name mail that isn't here, by an id
+        // another account can be given.
+        let gone: Vec<String> = self.ui.mail_noted_of.iter().filter(|a| self.session.account(a).is_none()).cloned().collect();
+        for account in gone {
+            self.ui.mail_noted_of.remove(&account);
+            self.services.withdraw_mail_of(&account);
+        }
         let news = self.session.take_new_mail();
         if !news.is_empty() {
             // Issue #4: the system keeps its notifications (Windows, in its history): one for an
@@ -74,15 +82,14 @@ impl MailApp {
             // unless that's turned off (issue #308). Buttons only where what they'd act on is shown:
             // one message, and which.
             let buttons = match news.as_slice() {
-                [m] if !private => self.note_buttons(&m.key),
+                [m] if !private => self.note_buttons(&Told::of(m)),
                 _ => Vec::new(),
             };
-            self.services.notify_mail(&MailNote {
+            self.show_mail_note(&MailNote {
                 title: said(&title),
                 body: said(&body),
-                opens: news.iter().max_by_key(|m| m.date).map(|m| m.key.clone()),
+                opens: news.iter().max_by_key(|m| m.date).map(Told::of),
                 buttons,
-                discreet: !self.session.prefs.notifying.mail_text,
                 sound: self.session.prefs.notify_sound,
             });
             self.ui.mail_noted.extend(news.iter().map(|m| m.key.clone()));
@@ -107,9 +114,9 @@ impl MailApp {
     /// where it is; what couldn't be done is said in it, and on the desktop too when nobody is
     /// looking at it.
     pub(crate) fn mail_notices(&mut self, ctx: &egui::Context) {
-        for (key, what) in self.services.take_mail_answers() {
+        for (told, what) in self.services.take_mail_answers() {
             ctx.request_repaint();
-            let Err(e) = self.session.run("mail.fromNotification", &json!({"key": key.to_id(), "action": what.code()})) else { continue };
+            let Err(e) = self.session.run("mail.fromNotification", &told.params(json!({"action": what.code()}))) else { continue };
             let said = e.to_string();
             if self.ui.put_away || !ctx.input(|i| i.focused) {
                 self.services.notify(tl!("Nothing was done"), &crate::i18n::error(&said));

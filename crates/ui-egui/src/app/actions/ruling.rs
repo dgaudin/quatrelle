@@ -34,7 +34,7 @@ impl MailApp {
     /// only names neither sender nor subject there, nor does anyone who turned the text off.
     pub(super) fn announce_rules(&mut self) {
         for a in self.session.take_rule_alerts() {
-            let private = self.session.account(&a.message.account).is_some_and(|x| x.config.keeps_online());
+            let private = self.session.account(&a.message.key.account).is_some_and(|x| x.config.keeps_online());
             let (title, body) = if private {
                 (tl!("New message").to_string(), tl!("Open Quatrelle to read it.").to_string())
             } else if self.session.prefs.notifying.mail_text {
@@ -44,12 +44,11 @@ impl MailApp {
                 (a.text, a.from)
             };
             let buttons = if private { Vec::new() } else { self.note_buttons(&a.message) };
-            self.services.notify_mail(&MailNote {
+            self.show_mail_note(&MailNote {
                 title: new_mail::said(&title),
                 body: new_mail::said(&body),
                 opens: Some(a.message),
                 buttons,
-                discreet: !self.session.prefs.notifying.mail_text,
                 sound: self.session.prefs.notify_sound,
             });
         }

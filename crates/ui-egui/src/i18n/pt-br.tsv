@@ -5314,11 +5314,11 @@ share	Decline	Recusar
 	As above	Como acima
 	A message a rule files in another folder is told with all new mail only	Uma mensagem que uma regra guarda em outra pasta só é anunciada com todos os novos e-mails
 	Buttons on the notification	Botões na notificação
-	They act on the message it shows, where the desktop shows buttons	Eles agem na mensagem mostrada, onde a área de trabalho exibe botões
-	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	Eles agem na mensagem mostrada, onde a área de trabalho exibe botões. Com o assunto oculto, não há nenhum enquanto o computador está bloqueado.
+	They act on the message it shows, where the desktop shows buttons; there are none while the computer is locked	Eles agem na mensagem mostrada, onde a área de trabalho exibe botões; não há nenhum enquanto o computador está bloqueado
 notification	Flag	Sinalizar
 	Nothing was done	Nada foi feito
 	That message isn't where its notification showed it any more, so nothing was done.	Essa mensagem não está mais onde a notificação a mostrou, então nada foi feito.
+	That message is in Deleted Items already, so nothing was done.	Essa mensagem já está em Itens excluídos, então nada foi feito.
 	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	Esta caixa de correio não tem Itens excluídos, então a mensagem não foi excluída. Abra-a para excluí-la definitivamente.
 	The message was deleted from its notification	A mensagem foi excluída pela notificação
 	Deleted from its notification: {subject}	Excluída pela notificação: {subject}

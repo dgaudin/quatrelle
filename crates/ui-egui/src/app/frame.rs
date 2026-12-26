@@ -42,8 +42,8 @@ impl MailApp {
         // minimized or in the notification area too.
         if let Some(opens) = self.services.notification_clicked() {
             self.bring_forward(ctx);
-            if let Some(key) = opens {
-                self.run("message.reveal", json!({"key": key.to_id()}));
+            if let Some(told) = opens {
+                self.run("message.reveal", told.params(json!({})));
             }
         }
         #[cfg(test)]

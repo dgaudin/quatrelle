@@ -315,27 +315,24 @@ pub trait Services {
     /// A new-mail notification: clicked, the window comes forward at its message where the desktop
     /// says so (issue #273); a button pressed comes back through [`Services::take_mail_answers`].
     /// Kept so [`Services::withdraw_mail`] can take it back once the mail it announced is read (a
-    /// dock counts the notifications left up). The default is [`Services::notify_about`], silent
-    /// and without its buttons.
+    /// dock counts the notifications left up). The default is a plain notification.
     fn notify_mail(&mut self, note: &MailNote) {
-        self.notify_about(&note.title, &note.body, note.opens.clone());
+        self.notify(&note.title, &note.body);
     }
     /// The buttons pressed on new-mail notifications since the last call, oldest first: the
     /// message each was about, and what to do to it.
-    fn take_mail_answers(&mut self) -> Vec<(quatrelle_engine::model::MessageKey, quatrelle_engine::MailButton)> {
+    fn take_mail_answers(&mut self) -> Vec<(quatrelle_engine::Told, quatrelle_engine::MailButton)> {
         Vec::new()
     }
     /// Take back the new-mail notifications still up: the mail they announced is read. The
     /// default does nothing.
     fn withdraw_mail(&mut self) {}
-    /// Show a desktop notification, `key` the message it is about (issue #273): clicked, the
-    /// window comes forward at that message. The default is a plain notification.
-    fn notify_about(&mut self, title: &str, body: &str, _key: Option<quatrelle_engine::model::MessageKey>) {
-        self.notify(title, body);
-    }
+    /// Take back those about this account's mail: it was taken off, and its id can be given to
+    /// another. The default does nothing.
+    fn withdraw_mail_of(&mut self, _account: &str) {}
     /// A desktop notification clicked since the last frame (issue #273): the message it named,
     /// when it named one. `None`: nothing clicked.
-    fn notification_clicked(&mut self) -> Option<Option<quatrelle_engine::model::MessageKey>> {
+    fn notification_clicked(&mut self) -> Option<Option<quatrelle_engine::Told>> {
         None
     }
     /// Tell of a calendar reminder (`key`: the reminder's, for answering it): a notification

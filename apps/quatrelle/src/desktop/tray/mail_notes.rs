@@ -11,13 +11,17 @@
 //!
 //! What is hostile: another program of the session can send this connection a signal that looks
 //! like the server's, with a number it guessed. A signal is believed only when it comes from the
-//! very connection that gave the number (the bus writes the sender, no program does). A button
-//! the notification didn't have does nothing. With only who wrote shown, and the computer locked
-//! or not known to be unlocked, a notification has no buttons, and one pressed does nothing.
+//! very connection that gave the number (the bus writes the sender, no program does), and no more
+//! of what it says is kept than a button's name. A button the notification didn't have does
+//! nothing. What zbus reads can cost no more than the one signal, or the connection, which the
+//! next notification makes again. While the computer is locked, or not known to be unlocked, a
+//! notification has no buttons, and one pressed does nothing.
 //!
-//! They go with the window, as the reminders' do: left up, their buttons would answer nothing.
+//! They go with the window, as the reminders' do: left up, their buttons would answer nothing. One
+//! still on its way to the desktop when they're taken back goes as it comes ([`OnTheirWay`]).
 
 use std::collections::HashMap;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
@@ -26,6 +30,7 @@ use quatrelle_ui_egui::MailNote;
 use zbus::Variant;
 
 use super::notified::{Chime, Clicks, Locked, Target};
+use super::on_their_way::OnTheirWay;
 use crate::desktop::{off_thread, shown_as_text};
 
 const SERVER: &str = "org.freedesktop.Notifications";
@@ -35,6 +40,8 @@ const PATH: &str = "/org/freedesktop/Notifications";
 const UP_MAX: usize = 50;
 /// The most signals kept for a notification whose number hasn't come yet.
 const EARLY_MAX: usize = 16;
+/// The longest action kept: Quatrelle's own are a word.
+const ACTION_MAX: usize = 16;
 /// How long a call to the notification server is waited for: it answers at once, or it's stuck.
 const CALL_LIMIT: Duration = Duration::from_secs(10);
 
@@ -84,7 +91,7 @@ impl Link {
 struct Notes {
     list: Vec<Up>,
     /// Being shown, their numbers not given yet.
-    asked: usize,
+    leaving: OnTheirWay,
     early: Vec<(u32, Sender, String)>,
 }
 
@@ -109,19 +116,21 @@ impl MailNotes {
 
     /// Show `note`, off the window's thread (the server can be slow, or missing).
     pub(crate) fn show(&self, note: &MailNote, clicks: &Clicks) {
-        let (me, note, clicks) = (self.0.clone(), note.clone(), clicks.clone());
-        off_thread(std::thread::Builder::new().name("notify".into()), "notification", move || {
-            let open = || zbus::block_on(async { zbus::connection::Builder::session().method_timeout(CALL_LIMIT).build().await });
-            let shown = me.link(open, &clicks, super::locked::locked).and_then(|link| me.show(&link, &note, &clicks, super::locked::locked));
-            if let Err(e) = shown {
-                log::warn!("notification: {e}");
-            }
-        });
+        let open = || zbus::block_on(async { zbus::connection::Builder::session().method_timeout(CALL_LIMIT).build().await });
+        self.0.send(note, clicks, open, super::locked::locked);
     }
 
     /// Take them all back: the mail they announced is read.
     pub(crate) fn withdraw(&self) {
-        let up = self.0.numbers();
+        self.take_back(self.0.none_wanted());
+    }
+
+    /// Take back those about this account's mail.
+    pub(crate) fn withdraw_of(&self, account: &str) {
+        self.take_back(self.0.not_wanted(|mail| mail == Some(account)));
+    }
+
+    fn take_back(&self, up: Vec<u32>) {
         if !up.is_empty() {
             let me = self.0.clone();
             off_thread(std::thread::Builder::new().name("notify-close".into()), "notification", move || me.close(&up));
@@ -132,14 +141,21 @@ impl MailNotes {
 impl Drop for MailNotes {
     /// A second at most: Quatrelle is closing.
     fn drop(&mut self) {
-        let up = self.0.numbers();
-        if up.is_empty() {
+        let up = self.0.none_wanted();
+        if up.is_empty() && !held(&self.0.up).leaving.any() {
             return;
         }
         let me = self.0.clone();
         let (tx, rx) = std::sync::mpsc::channel();
         let closing = off_thread(std::thread::Builder::new().name("notify-close".into()), "notification", move || {
             me.close(&up);
+            // Those on their way are taken back by the thread that shows each.
+            for _ in 0..50 {
+                if !held(&me.up).leaving.any() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
             let _ = tx.send(());
         });
         if closing {
@@ -148,10 +164,46 @@ impl Drop for MailNotes {
     }
 }
 
+/// A notification's thread done with it, however it ended: it's on its way no more.
+struct Came(Shared, u64);
+
+impl Drop for Came {
+    fn drop(&mut self) {
+        held(&self.0.up).leaving.comes(self.1);
+    }
+}
+
 impl Shared {
-    /// The numbers of those up, followed no more.
-    fn numbers(&self) -> Vec<u32> {
-        std::mem::take(&mut held(&self.up).list).into_iter().map(|up| up.id).collect()
+    /// Show `note` from a thread of its own, over the connection `open` makes when there's none.
+    fn send(&self, note: &MailNote, clicks: &Clicks, open: impl FnOnce() -> zbus::Result<zbus::Connection> + Send + 'static, locked: Locked) {
+        // Said here, on the window's thread: the language is each thread's own.
+        let words = tl!("Open");
+        let came = Came(self.clone(), self.leaves(note));
+        let (me, note, clicks) = (self.clone(), note.clone(), clicks.clone());
+        off_thread(std::thread::Builder::new().name("notify".into()), "notification", move || {
+            let shown = me.link(open, &clicks, locked).and_then(|link| me.show(&link, &note, came.1, words, &clicks, locked));
+            if let Err(e) = shown {
+                log::warn!("notification: {e}");
+            }
+        });
+    }
+
+    fn leaves(&self, note: &MailNote) -> u64 {
+        held(&self.up).leaving.leaves(Some(note.opens.as_ref().map(|told| told.key.account.clone()).unwrap_or_default()))
+    }
+
+    /// Those `which` says, by their account, aren't wanted: followed no more, and the numbers of
+    /// those up, to close.
+    fn not_wanted(&self, which: impl Fn(Option<&str>) -> bool) -> Vec<u32> {
+        let mut notes = held(&self.up);
+        notes.leaving.take_back(&which);
+        let (gone, stay) = std::mem::take(&mut notes.list).into_iter().partition::<Vec<Up>, _>(|up| which(up.about.mail_of()));
+        notes.list = stay;
+        gone.into_iter().map(|up| up.id).collect()
+    }
+
+    fn none_wanted(&self) -> Vec<u32> {
+        self.not_wanted(|_| true)
     }
 
     /// The connection, made with `open` when there's none, and what is pressed listened for before
@@ -167,15 +219,7 @@ impl Shared {
         let made = Link { bus, buttons: Arc::default() };
         let (me, clicks) = (self.clone(), clicks.clone());
         let listening = off_thread(std::thread::Builder::new().name("notify-answers".into()), "notification", move || {
-            while let Some(m) = zbus::block_on(signals.next()) {
-                match m {
-                    Ok(m) => me.signal(&m, &clicks, locked),
-                    Err(e) => log::warn!("notification: {e}"),
-                }
-            }
-            // The session bus is gone, and the notifications with it: the next one connects again.
-            *held(&me.link) = None;
-            held(&me.up).list.clear();
+            me.listen(|| zbus::block_on(signals.next()), &clicks, locked);
         });
         if !listening {
             return Err("nothing to wait for an answer on".into());
@@ -184,8 +228,31 @@ impl Shared {
         Ok(made)
     }
 
-    fn show(&self, link: &Link, note: &MailNote, clicks: &Clicks, locked: Locked) -> Result<(), String> {
-        let mail = |buttons| Target::Mail { opens: note.opens.clone(), buttons, discreet: note.discreet };
+    /// What's pressed, until the bus is gone. A signal that can't be read costs itself alone; if
+    /// it's the reading of them that breaks down, those up are taken back, as nothing would answer
+    /// them. The next notification connects again.
+    fn listen(&self, mut next: impl FnMut() -> Option<zbus::Result<zbus::Message>>, clicks: &Clicks, locked: Locked) {
+        let ended = catch_unwind(AssertUnwindSafe(|| {
+            while let Some(m) = next() {
+                match m {
+                    Ok(m) if catch_unwind(AssertUnwindSafe(|| self.signal(&m, clicks, locked))).is_err() => {
+                        log::error!("notification: an answer couldn't be read");
+                    }
+                    Ok(_) => {}
+                    Err(e) => log::warn!("notification: {e}"),
+                }
+            }
+        }));
+        if ended.is_err() {
+            log::error!("notification: answers can't be read any more; the next one connects again");
+        }
+        self.close(&self.none_wanted());
+        *held(&self.link) = None;
+    }
+
+    /// Show `note`, `number` among those on their way, over `link`; `open` is a click's word.
+    fn show(&self, link: &Link, note: &MailNote, number: u64, open: &str, clicks: &Clicks, locked: Locked) -> Result<(), String> {
+        let mail = |buttons| Target::Mail { opens: note.opens.clone(), buttons };
         let asked_for = !note.buttons.is_empty() && link.draws_buttons();
         let mut about = mail(if asked_for { note.buttons.clone() } else { Vec::new() });
         let buttons = about.buttons(locked);
@@ -194,7 +261,7 @@ impl Shared {
         }
         let mut actions: Vec<&str> = Vec::new();
         if self.opens && note.opens.is_some() {
-            actions.extend(["default", tl!("Open")]);
+            actions.extend(["default", open]);
         }
         for (code, words) in &buttons {
             actions.extend([code, words.as_str()]);
@@ -207,31 +274,31 @@ impl Shared {
         }
         // For how long is the server's choice (-1).
         let what = ("Quatrelle", 0u32, "", note.title.as_str(), shown_as_text(&note.body), actions, hints, -1i32);
-        held(&self.up).asked += 1;
         let said = zbus::block_on(async {
             let m = link.bus.call_method(Some(SERVER), PATH, Some(SERVER), "Notify", &what).await?;
             Ok::<_, zbus::Error>((m.body().deserialize::<u32>()?, sender(&m)))
         });
         let (late, dropped) = {
             let mut notes = held(&self.up);
-            notes.asked = notes.asked.saturating_sub(1);
+            let wanted = notes.leaving.comes(number);
             let (id, server) = said.map_err(|e| e.to_string())?;
             // Pressed or closed before its number was known here.
             let at = notes.early.iter().position(|(i, from, _)| *i == id && *from == server);
             let late = at.map(|at| notes.early.remove(at).2);
-            if notes.asked == 0 {
+            if !notes.leaving.any() {
                 notes.early.clear();
             }
             let up = Up { id, server, about };
-            let late = match late {
-                Some(action) => Some((up, action)),
+            match late {
+                Some(action) => (Some((up, action)), Vec::new()),
+                // Taken back while it was on its way.
+                None if !wanted => (None, vec![id]),
                 None => {
                     notes.list.push(up);
-                    None
+                    let excess = notes.list.len().saturating_sub(UP_MAX);
+                    (None, notes.list.drain(..excess).map(|up| up.id).collect())
                 }
-            };
-            let excess = notes.list.len().saturating_sub(UP_MAX);
-            (late, notes.list.drain(..excess).map(|up| up.id).collect::<Vec<u32>>())
+            }
         };
         if let Some((up, action)) = late {
             clicks.pressed(up.about, &action, locked);
@@ -261,6 +328,9 @@ impl Shared {
             _ => return,
         };
         let Ok((id, action)) = said else { return };
+        if action.len() > ACTION_MAX {
+            return;
+        }
         let from = sender(m);
         let up = {
             let mut notes = held(&self.up);
@@ -268,7 +338,7 @@ impl Shared {
                 Some(at) => notes.list.remove(at),
                 None => {
                     // Its number may be on its way to `show`.
-                    if notes.asked > 0 && notes.early.len() < EARLY_MAX && !notes.early.iter().any(|(i, f, _)| *i == id && *f == from) {
+                    if notes.leaving.any() && notes.early.len() < EARLY_MAX && !notes.early.iter().any(|(i, f, _)| *i == id && *f == from) {
                         notes.early.push((id, from, action));
                     }
                     return;

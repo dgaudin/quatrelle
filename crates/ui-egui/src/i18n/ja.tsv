@@ -5312,11 +5312,11 @@ share	Decline	辞退
 	As above	上と同じ
 	A message a rule files in another folder is told with all new mail only	仕分けルールで別のフォルダーに移るメッセージは、すべての新着メールを選んだときだけ通知されます
 	Buttons on the notification	通知のボタン
-	They act on the message it shows, where the desktop shows buttons	通知に表示されたメッセージに対して働きます（デスクトップがボタンを表示する場合）
-	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	通知に表示されたメッセージに対して働きます（デスクトップがボタンを表示する場合）。件名を隠しているときは、コンピューターのロック中は表示されません。
+	They act on the message it shows, where the desktop shows buttons; there are none while the computer is locked	通知に表示されたメッセージに対して働きます（デスクトップがボタンを表示する場合）。コンピューターのロック中は表示されません
 notification	Flag	フラグ
 	Nothing was done	何も行われませんでした
 	That message isn't where its notification showed it any more, so nothing was done.	このメッセージは通知に表示された場所にもうないため、何も行われませんでした。
+	That message is in Deleted Items already, so nothing was done.	このメッセージはすでに削除済みアイテムにあるため、何も行われませんでした。
 	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	このメールボックスには削除済みアイテムがないため、メッセージは削除されませんでした。完全に削除するには開いてください。
 	The message was deleted from its notification	通知からメッセージを削除しました
 	Deleted from its notification: {subject}	通知から削除しました: {subject}

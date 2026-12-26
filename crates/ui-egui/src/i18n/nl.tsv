@@ -5313,11 +5313,11 @@ share	Decline	Weigeren
 	As above	Zoals hierboven
 	A message a rule files in another folder is told with all new mail only	Een bericht dat een regel in een andere map plaatst, wordt alleen bij alle nieuwe e-mail gemeld
 	Buttons on the notification	Knoppen op de melding
-	They act on the message it shows, where the desktop shows buttons	Ze gelden voor het getoonde bericht, waar het bureaublad knoppen toont
-	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	Ze gelden voor het getoonde bericht, waar het bureaublad knoppen toont. Met het onderwerp verborgen zijn er geen zolang de computer vergrendeld is.
+	They act on the message it shows, where the desktop shows buttons; there are none while the computer is locked	Ze gelden voor het getoonde bericht, waar het bureaublad knoppen toont; er zijn er geen zolang de computer vergrendeld is
 notification	Flag	Markeren
 	Nothing was done	Er is niets gedaan
 	That message isn't where its notification showed it any more, so nothing was done.	Dat bericht staat niet meer waar de melding het toonde, dus er is niets gedaan.
+	That message is in Deleted Items already, so nothing was done.	Dat bericht staat al in Verwijderde items, dus er is niets gedaan.
 	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	Dit postvak heeft geen Verwijderde items, dus het bericht is niet verwijderd. Open het om het definitief te verwijderen.
 	The message was deleted from its notification	Het bericht is vanuit de melding verwijderd
 	Deleted from its notification: {subject}	Vanuit de melding verwijderd: {subject}

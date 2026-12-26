@@ -5314,11 +5314,11 @@ share	Decline	거절
 	As above	위와 같음
 	A message a rule files in another folder is told with all new mail only	규칙이 다른 폴더로 옮기는 메시지는 모든 새 메일을 선택했을 때만 알립니다
 	Buttons on the notification	알림의 단추
-	They act on the message it shows, where the desktop shows buttons	데스크톱이 단추를 표시하는 경우, 알림에 표시된 메시지에 적용됩니다
-	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	데스크톱이 단추를 표시하는 경우, 알림에 표시된 메시지에 적용됩니다. 제목을 숨기면 컴퓨터가 잠겨 있는 동안에는 표시되지 않습니다.
+	They act on the message it shows, where the desktop shows buttons; there are none while the computer is locked	데스크톱이 단추를 표시하는 경우, 알림에 표시된 메시지에 적용됩니다. 컴퓨터가 잠겨 있는 동안에는 표시되지 않습니다
 notification	Flag	플래그
 	Nothing was done	아무 작업도 하지 않았습니다
 	That message isn't where its notification showed it any more, so nothing was done.	이 메시지는 알림이 표시한 위치에 더 이상 없으므로 아무 작업도 하지 않았습니다.
+	That message is in Deleted Items already, so nothing was done.	이 메시지는 이미 지운 편지함에 있으므로 아무 작업도 하지 않았습니다.
 	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	이 사서함에는 지운 편지함이 없어 메시지를 삭제하지 않았습니다. 영구 삭제하려면 메시지를 여세요.
 	The message was deleted from its notification	알림에서 메시지를 삭제했습니다
 	Deleted from its notification: {subject}	알림에서 삭제함: {subject}

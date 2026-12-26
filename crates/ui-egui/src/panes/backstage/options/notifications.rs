@@ -258,11 +258,7 @@ fn which_mail(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
 /// The buttons a new mail notification has.
 fn mail_buttons(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     let n = &s.prefs.notifying;
-    let about = if n.mail_text {
-        tl!("They act on the message it shows, where the desktop shows buttons")
-    } else {
-        tl!("They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.")
-    };
+    let about = tl!("They act on the message it shows, where the desktop shows buttons; there are none while the computer is locked");
     setting_row(ui, t, false, name(t, tl!("Buttons on the notification")), Some(note(t, about)), |ui| {
         in_reading_order(ui, |ui| {
             for b in MailButton::ALL {

@@ -5316,11 +5316,11 @@ share	Decline	Отклонить
 	As above	Как выше
 	A message a rule files in another folder is told with all new mail only	О сообщении, которое правило убирает в другую папку, сообщается только при выборе всей новой почты
 	Buttons on the notification	Кнопки в уведомлении
-	They act on the message it shows, where the desktop shows buttons	Они действуют на показанное сообщение, если рабочий стол показывает кнопки
-	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	Они действуют на показанное сообщение, если рабочий стол показывает кнопки. Когда тема скрыта, на заблокированном компьютере их нет.
+	They act on the message it shows, where the desktop shows buttons; there are none while the computer is locked	Они действуют на показанное сообщение, если рабочий стол показывает кнопки; на заблокированном компьютере их нет
 notification	Flag	Пометить
 	Nothing was done	Ничего не сделано
 	That message isn't where its notification showed it any more, so nothing was done.	Этого сообщения уже нет там, где его показало уведомление, поэтому ничего не сделано.
+	That message is in Deleted Items already, so nothing was done.	Это сообщение уже в папке «Удалённые», поэтому ничего не сделано.
 	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	В этом почтовом ящике нет папки «Удалённые», поэтому сообщение не удалено. Откройте его, чтобы удалить навсегда.
 	The message was deleted from its notification	Сообщение удалено из уведомления
 	Deleted from its notification: {subject}	Удалено из уведомления: {subject}

@@ -8,7 +8,7 @@
 use quatrelle_model::pim::teams::NotifyOf;
 
 use super::*;
-use crate::{ChatNotify, ChatService, MailButton, MailOf, SilenceFor, parse_time_of_day, time_of_day_text};
+use crate::{ChatNotify, ChatService, MailButton, MailOf, SilenceFor, Told, parse_time_of_day, time_of_day_text};
 
 const PAGE: &str = "File › Options › Notifications";
 
@@ -22,7 +22,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         ),
         // What was pressed on a notification: that message, whatever the window shows since.
         CommandSpec::new("mail.fromNotification", "Act on the message of a notification", "A notification", from_notification)
-            .params(r#"{"key": "account:validity:uid:folder", "action": "read"|"delete" (to Deleted Items, never for good)|"flag" (set, not switched)} → {"changed": bool}. Nothing is done when the message isn't there any more"#),
+            .params(r#"{"key": "account:validity:uid:folder", "messageId": string, "date": Unix seconds (which message it was: another under that key is left alone), "action": "read"|"delete" (to Deleted Items, never for good)|"flag" (set, not switched)} → {"changed": bool}. Nothing is done when the message isn't there any more"#)
+            // The user's to press: never an agent's (`agents.rs`).
+            .asks(),
         CommandSpec::new("notify.silence", "Silence everything", PAGE, silence).params(
             r#"{"for": "30m"|"1h"|"tomorrow" (8:00)|"untilEnded"|"end" (end the silence that holds, the quiet hours running with it)} → {"silent": bool, "until": Unix seconds | null (until ended)}"#,
         ),
@@ -149,10 +151,17 @@ fn mail(s: &mut Session, v: &Value) -> CmdResult {
 }
 
 fn from_notification(s: &mut Session, v: &Value) -> CmdResult {
-    let key = parse_key(v).ok_or_else(|| CmdError::Params("`key` is required (account:validity:uid:folder)".into()))?;
+    let told = told(v)?.ok_or_else(|| CmdError::Params("`messageId` and `date` say which message it was".into()))?;
     let what = p::req_str(v, "action")?;
     let what = MailButton::from_code(what).ok_or_else(|| CmdError::Params("`action` is \"read\", \"delete\" or \"flag\"".into()))?;
-    s.act_on_told(&key, what)
+    s.act_on_told(&told, what)
+}
+
+/// The message told of that `v` names (`key`), with which it was where both are said.
+pub(in crate::cmd) fn told(v: &Value) -> Result<Option<Told>, CmdError> {
+    let key = parse_key(v).ok_or_else(|| CmdError::Params("`key` is required (account:validity:uid:folder)".into()))?;
+    let (id, date) = (v.get("messageId").and_then(Value::as_str), v.get("date").and_then(Value::as_i64));
+    Ok(id.zip(date).map(|(id, date)| Told { key, message_id: id.to_string(), date }))
 }
 
 fn silence(s: &mut Session, v: &Value) -> CmdResult {

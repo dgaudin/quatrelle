@@ -22,6 +22,8 @@ mod locked;
 #[cfg(all(unix, not(target_os = "macos")))]
 pub(crate) mod mail_notes;
 pub(crate) mod notified;
+#[cfg(not(target_os = "macos"))]
+mod on_their_way;
 pub(crate) mod ringing;
 #[cfg(windows)]
 pub(crate) mod toasts;

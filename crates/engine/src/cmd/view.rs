@@ -9,6 +9,7 @@ mod calendar;
 mod defaults;
 mod list;
 mod notifying;
+pub(super) use notifying::told;
 mod people;
 mod views;
 mod week;

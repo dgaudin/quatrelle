@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Windows' notifications: what a toast says, whatever a sender wrote; what a press on it does.
 
-use quatrelle_engine::MailButton;
 use quatrelle_engine::model::MessageKey;
+use quatrelle_engine::{MailButton, Told};
 
 use super::*;
 
@@ -44,30 +44,46 @@ fn a_senders_words_are_only_text() {
     assert_eq!(plain("two\nlines\u{202e}"), "two\nlines\u{202e}");
 }
 
-fn mail(uid: u32) -> Target {
-    let opens = Some(MessageKey { account: "a".into(), folder: "INBOX".into(), validity: 1, uid });
-    Target::Mail { opens, buttons: vec![(MailButton::Read, "Mark as read".into())], discreet: false }
+fn mail(account: &str, uid: u32) -> Target {
+    let key = MessageKey { account: account.into(), folder: "INBOX".into(), validity: 1, uid };
+    let opens = Some(Told { key, message_id: String::new(), date: 0 });
+    Target::Mail { opens, buttons: vec![(MailButton::Read, "Mark as read".into())] }
 }
 
 /// Kept until it's answered or put away, by its own tag, never more than the bound; new mail's
-/// taken back alone. (Shown under an id Windows doesn't know: nothing on the screen.)
+/// taken back alone, one account's alone. (Not shown: they're only kept.)
 #[test]
 fn each_toast_is_found_by_its_own_tag() {
     let me = Shared::default();
     let keep = |tag: &str, about: Target| {
         let toast = ToastNotification::CreateToastNotification(&document("t", "b", &[], Chime::Silent).unwrap()).unwrap();
-        me.held().push(Up { tag: tag.into(), app: "quatrelle.tests.nobody", _toast: toast, about });
+        me.held().up.push(Up { tag: tag.into(), app: "quatrelle.tests.nobody", _toast: toast, about });
     };
-    keep("1", mail(1));
-    keep("2", Target::Message(None));
-    keep("3", mail(3));
-    assert!(matches!(me.take("3").unwrap().about, Target::Mail { opens: Some(k), .. } if k.uid == 3));
+    let tags = || me.held().up.iter().map(|u| u.tag.clone()).collect::<Vec<_>>();
+    keep("1", mail("a", 1));
+    keep("2", Target::Window);
+    keep("3", mail("a", 3));
+    keep("4", mail("b", 4));
+    assert!(matches!(me.take("3").unwrap().about, Target::Mail { opens: Some(told), .. } if told.key.uid == 3));
     assert!(me.take("3").is_none(), "once");
     let all = Toasts(me.clone());
+    all.withdraw_mail_of("b");
+    assert_eq!(tags(), ["1", "2"]);
     all.withdraw_mail();
-    assert_eq!(me.held().iter().map(|u| u.tag.clone()).collect::<Vec<_>>(), ["2"]);
+    assert_eq!(tags(), ["2"]);
     drop(all);
-    assert!(me.held().is_empty(), "gone with the window");
+    assert!(me.held().up.is_empty(), "gone with the window");
+}
+
+/// Taken back before its thread came to show it: it isn't shown, nor kept.
+#[test]
+fn one_taken_back_on_its_way_isnt_shown() {
+    let (me, clicks) = (Shared::default(), Clicks::default());
+    let number = me.leaves(&mail("a", 1));
+    assert!(me.not_wanted(|mail| mail.is_some()).is_empty(), "none is up");
+    me.show(false, "t", "b", mail("a", 1), number, Chime::Silent, &clicks).unwrap();
+    let kept = me.held();
+    assert!(kept.up.is_empty() && !kept.leaving.any());
 }
 
 /// Run by hand, in a session someone is in front of: `cargo test -p quatrelle a_conversation_on_the_screen
@@ -80,7 +96,9 @@ fn a_conversation_on_the_screen() {
     let (me, clicks) = (Shared::default(), Clicks::default());
     let about = ChatSpot { service: quatrelle_engine::ChatService::Talk, chat: "a:r1".into(), message: "7".into(), thread: None };
     let words = ChatButtons { reply: "Reply".into(), read: Some("Mark as read".into()) };
-    me.show(toast::registered(), "Ana", "Shall we?", Target::Chat(about, Some(words)), Chime::NewMail, &clicks).unwrap();
+    let about = Target::Chat(about, Some(words));
+    let number = me.leaves(&about);
+    me.show(toast::registered(), "Ana", "Shall we?", about, number, Chime::NewMail, &clicks).unwrap();
     let kept = Toasts(me);
     for _ in 0..250 {
         std::thread::sleep(Duration::from_millis(100));

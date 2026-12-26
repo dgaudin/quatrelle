@@ -71,7 +71,7 @@ impl Held {
 pub struct RuleAlert {
     /// Its own words, else the rule's name.
     pub text: String,
-    pub message: MessageKey,
+    pub message: crate::Told,
     pub from: String,
     pub subject: String,
 }
@@ -488,7 +488,12 @@ impl Session {
         // Bounded: a burst of mail is a few notifications, not hundreds.
         if self.rules_work.alerts.len() < 20 {
             let text = if words.trim().is_empty() { r.name.clone() } else { words.trim().chars().take(200).collect() };
-            self.rules_work.alerts.push(RuleAlert { text, message: m.key.clone(), from: m.from.display().to_string(), subject: m.subject.clone() });
+            self.rules_work.alerts.push(RuleAlert {
+                text,
+                message: crate::Told::of(m),
+                from: m.from.display().to_string(),
+                subject: m.subject.clone(),
+            });
         }
     }
 

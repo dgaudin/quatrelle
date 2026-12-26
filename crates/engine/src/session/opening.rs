@@ -32,7 +32,7 @@ pub use selecting::Toward;
 #[cfg(test)]
 pub(crate) use source::source_lines;
 pub use source::{SOURCE_SHOWN, SourceView};
-pub use told::{TOLD_HAS_NO_TRASH, TOLD_IS_GONE};
+pub use told::{TOLD_HAS_NO_TRASH, TOLD_IN_TRASH, TOLD_IS_GONE, Told};
 pub(crate) use windows::OwnWindows;
 pub use windows::WindowScope;
 

@@ -34,17 +34,19 @@ click on the notification itself opens the message.
 
 - A button acts on the message its notification shows, wherever the window is and whatever is selected in it,
   an hour later as well. Moved or deleted meanwhile, that message isn't looked for: nothing is done, and it's
-  said in the window, on the desktop too when nobody is looking at it.
+  said in the window, on the desktop too when nobody is looking at it. The notification keeps which message it
+  is (its Message-ID and date), not only its place: another one that came to that place is left alone.
 - **Delete** puts it in Deleted Items, never further, that message alone and not its conversation. The window
-  says so with **Undo** beside it, and Ctrl+Z works as for any other. In a mailbox without Deleted Items it does
-  nothing, and says so.
+  says so with **Undo** beside it, and Ctrl+Z works as for any other. A message in Deleted Items already, or in a
+  mailbox that has none, has no such button.
 - **Flag** sets the flag; pressed on a message that has one, it leaves it.
 - Several messages told at once have no buttons, nor has a message whose notification doesn't say which it is
   (an account kept online only) or that a rule filed elsewhere as it came.
-- The notifications of new mail go once their mail is read, and as Quatrelle closes: nothing would answer them.
+- The notifications of new mail go once their mail is read, with their account when it's taken off, and as
+  Quatrelle closes: nothing would answer them.
 
-The command behind them is `mail.fromNotification`, for `quatrelle-cli` and for AI agents too; `notify.mail`
-changes the choices.
+The command behind them is `mail.fromNotification`; the buttons are yours to press, so AI agents can't run it.
+`notify.mail` changes the choices.
 
 ## 3. What is protected
 
@@ -52,9 +54,9 @@ changes the choices.
   one line of at most 300 characters, without control characters or those that turn the text around, and are
   shown as text: their markup is escaped where the desktop reads some, and written through the document's own
   functions on Windows.
-- **In front of a locked screen.** With *Show the subject* off, only who wrote is shown; then there are no
-  buttons while the computer is locked, or when Quatrelle can't tell, and one shown before does nothing if it's
-  pressed then. It's read from systemd's session and the desktop's screen saver on Linux, from the lock and
+- **In front of a locked screen.** There are no buttons while the computer is locked, or when Quatrelle can't
+  tell, and one shown before does nothing if it's pressed then; what is shown there is the desktop's choice, and
+  *Show the subject*. A conversation's buttons are left out only when it's known to be locked. It's read from systemd's session and the desktop's screen saver on Linux, from the lock and
   sign-in screens on Windows. A screen locker that tells neither (some tiling desktops') isn't seen.
 - **Only the notification server is believed.** On Linux and the BSDs any program of the session can send a
   signal that looks like a press: it counts only when it comes from the connection that showed the notification.

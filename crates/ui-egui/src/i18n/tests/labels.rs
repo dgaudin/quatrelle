@@ -9,6 +9,7 @@
 pub(super) const RUNTIME: &[&str] = &[
     // Why a new mail notification's button did nothing (the engine's).
     quatrelle_engine::TOLD_HAS_NO_TRASH,
+    quatrelle_engine::TOLD_IN_TRASH,
     quatrelle_engine::TOLD_IS_GONE,
     "Ignore the conversation",
     "Minimize the folder pane",

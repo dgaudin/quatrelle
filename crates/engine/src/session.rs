@@ -75,7 +75,7 @@ pub use opening::WindowScope;
 pub(crate) use opening::source_lines;
 pub use opening::{
     BodyWork, HELD_SOURCE_MAX, HeldSource, Loose, MAX_LOOSE, NOT_DOWNLOADED, PreparedBody, SOURCE_SHOWN, STILL_DOWNLOADING, SourceView,
-    TOLD_HAS_NO_TRASH, TOLD_IS_GONE, Toward, attached_key,
+    TOLD_HAS_NO_TRASH, TOLD_IN_TRASH, TOLD_IS_GONE, Told, Toward, attached_key,
 };
 pub use organize::{RuleAlert, RuleRead, RuleSends, RuleWork, RulesScope, RunAsk, junk, quick_steps, search_folders};
 pub use prefs::{

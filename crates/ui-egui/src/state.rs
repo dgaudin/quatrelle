@@ -42,6 +42,8 @@ pub struct UiState {
     /// The mail the new-mail notifications still up announced, and when it was last looked at
     /// (once a second at most): they're taken back once none of it is unread.
     pub(crate) mail_noted: Vec<quatrelle_engine::model::MessageKey>,
+    /// The accounts whose mail has shown a notification: one taken off takes its own back.
+    pub(crate) mail_noted_of: std::collections::BTreeSet<String>,
     pub(crate) mail_checked: f64,
     /// The unread mail in every Inbox as last told to the desktop (a dock's count), if it was.
     pub(crate) unread_told: Option<u32>,

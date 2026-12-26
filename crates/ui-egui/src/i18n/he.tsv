@@ -5312,11 +5312,11 @@ share	Decline	לסרב
 	As above	כמו למעלה
 	A message a rule files in another folder is told with all new mail only	הודעה שכלל מעביר לתיקייה אחרת מוכרזת רק עם כל הדואר החדש
 	Buttons on the notification	לחצנים בהתראה
-	They act on the message it shows, where the desktop shows buttons	הם פועלים על ההודעה המוצגת, במקום שבו שולחן העבודה מציג לחצנים
-	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	הם פועלים על ההודעה המוצגת, במקום שבו שולחן העבודה מציג לחצנים. כשהנושא מוסתר, אין לחצנים כל עוד המחשב נעול.
+	They act on the message it shows, where the desktop shows buttons; there are none while the computer is locked	הם פועלים על ההודעה המוצגת, במקום שבו שולחן העבודה מציג לחצנים; אין לחצנים כל עוד המחשב נעול
 notification	Flag	סימון
 	Nothing was done	לא נעשה דבר
 	That message isn't where its notification showed it any more, so nothing was done.	ההודעה כבר אינה במקום שבו ההתראה הציגה אותה, ולכן לא נעשה דבר.
+	That message is in Deleted Items already, so nothing was done.	ההודעה כבר נמצאת בפריטים שנמחקו, ולכן לא נעשה דבר.
 	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	בתיבת דואר זו אין פריטים שנמחקו, ולכן ההודעה לא נמחקה. יש לפתוח אותה כדי למחוק לצמיתות.
 	The message was deleted from its notification	ההודעה נמחקה מתוך ההתראה שלה
 	Deleted from its notification: {subject}	נמחקה מתוך ההתראה: {subject}

@@ -215,6 +215,7 @@ impl MailApp {
                 quitting: false,
                 put_away: false,
                 mail_noted: Vec::new(),
+                mail_noted_of: Default::default(),
                 mail_checked: 0.0,
                 unread_told: None,
                 loose_raise: None,

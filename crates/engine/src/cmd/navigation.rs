@@ -167,9 +167,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         // A new-mail notification clicked (issue #273): the message where it is.
         CommandSpec::new("message.reveal", "Show the message in its folder", "A notification", |s, v| {
             let k = parse_key(v).ok_or_else(|| CmdError::Params("`key` is required (account:validity:uid:folder)".into()))?;
+            if super::view::told(v)?.is_some_and(|told| s.told_is_another(&told)) {
+                return Err(CmdError::Failed("that message isn't there any more".into()));
+            }
             s.reveal_message(&k)
         })
-        .params(r#"{"key": "account:validity:uid:folder"} (its folder opened, the Focused or Other tab that has it, a filter hiding it lifted)"#),
+        .params(r#"{"key": "account:validity:uid:folder", "messageId"?: string, "date"?: Unix seconds (which message it was: another under that key isn't shown)} (its folder opened, the Focused or Other tab that has it, a filter hiding it lifted)"#),
 
         CommandSpec::new("message.popOut", "Open in new window", "Message list › Open", |s, v| {
             let k = match parse_key(v) {

@@ -575,7 +575,7 @@ impl Services for Desktop {
         self.mail_notes.show(note, &self.clicks);
         #[cfg(not(all(unix, not(target_os = "macos"))))]
         {
-            let about = notified::Target::Mail { opens: note.opens.clone(), buttons: note.buttons.clone(), discreet: note.discreet };
+            let about = notified::Target::Mail { opens: note.opens.clone(), buttons: note.buttons.clone() };
             notified::show_for(self, &note.title, &note.body, about, notified::Chime::new_mail(note.sound));
         }
     }
@@ -585,17 +585,22 @@ impl Services for Desktop {
         #[cfg(windows)]
         self.toasts.withdraw_mail();
     }
-    fn take_mail_answers(&mut self) -> Vec<(quatrelle_engine::model::MessageKey, quatrelle_engine::MailButton)> {
+    fn withdraw_mail_of(&mut self, account: &str) {
+        #[cfg(all(unix, not(target_os = "macos")))]
+        self.mail_notes.withdraw_of(account);
+        #[cfg(windows)]
+        self.toasts.withdraw_mail_of(account);
+        #[cfg(target_os = "macos")]
+        let _ = account;
+    }
+    fn take_mail_answers(&mut self) -> Vec<(quatrelle_engine::Told, quatrelle_engine::MailButton)> {
         self.clicks.take_mail()
     }
     fn notify(&mut self, title: &str, body: &str) {
-        self.notify_about(title, body, None);
-    }
-    fn notify_about(&mut self, title: &str, body: &str, opens: Option<quatrelle_engine::model::MessageKey>) {
-        notified::show(self, title, body, opens, notified::Chime::Silent);
+        notified::show(self, title, body, notified::Chime::Silent);
     }
     tray::ringing::call_services!();
-    fn notification_clicked(&mut self) -> Option<Option<quatrelle_engine::model::MessageKey>> {
+    fn notification_clicked(&mut self) -> Option<Option<quatrelle_engine::Told>> {
         self.clicks.take()
     }
     /// A reminder on the desktop. On Linux (and the BSDs) it's one that stays until answered,
@@ -663,7 +668,7 @@ impl Services for Desktop {
         #[cfg(not(all(unix, not(target_os = "macos"))))]
         {
             let _ = (key, snooze, dismiss);
-            notified::show(self, title, body, None, chime);
+            notified::show(self, title, body, chime);
         }
     }
     fn unread_count(&mut self, n: u32) {

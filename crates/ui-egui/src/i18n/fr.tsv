@@ -5315,11 +5315,11 @@ share	Decline	Refuser
 	As above	Comme ci-dessus
 	A message a rule files in another folder is told with all new mail only	Un message qu’une règle range dans un autre dossier n’est annoncé qu’avec tout le courrier nouveau
 	Buttons on the notification	Boutons sur la notification
-	They act on the message it shows, where the desktop shows buttons	Ils portent sur le message qu’elle montre, là où le bureau affiche des boutons
-	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	Ils portent sur le message qu’elle montre, là où le bureau affiche des boutons. L’objet étant masqué, il n’y en a pas quand l’ordinateur est verrouillé.
+	They act on the message it shows, where the desktop shows buttons; there are none while the computer is locked	Ils portent sur le message qu’elle montre, là où le bureau affiche des boutons ; il n’y en a pas quand l’ordinateur est verrouillé
 notification	Flag	Suivre
 	Nothing was done	Rien n’a été fait
 	That message isn't where its notification showed it any more, so nothing was done.	Ce message n’est plus là où sa notification le montrait : rien n’a été fait.
+	That message is in Deleted Items already, so nothing was done.	Ce message est déjà dans les Éléments supprimés : rien n’a été fait.
 	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	Cette boîte aux lettres n’a pas d’Éléments supprimés : le message n’a pas été supprimé. Ouvrez-le pour le supprimer définitivement.
 	The message was deleted from its notification	Le message a été supprimé depuis sa notification
 	Deleted from its notification: {subject}	Supprimé depuis sa notification : {subject}

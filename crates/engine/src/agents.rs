@@ -253,6 +253,11 @@ impl Session {
         if id == "talk.listen" {
             return Err("a shared sound is played for the user, who asks for it in the conversation".into());
         }
+        if id == "mail.fromNotification" {
+            return Err(
+                "a notification's buttons are the user's to press; an agent names the messages by `keys` to mail.markRead or mail.delete".into()
+            );
+        }
         if id == "nextcloud.signInPassword" {
             return Err("a Nextcloud password is the user's to type, in File › Info; an agent may ask for nextcloud.signIn, where the user signs in in the browser".into());
         }

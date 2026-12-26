@@ -293,7 +293,6 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "mail.markRead",
             "mail.markUnread",
             "mail.toggleRead",
-            "mail.fromNotification",
             "mail.flag",
             "mail.flagCustom",
             "mail.markAllRead",

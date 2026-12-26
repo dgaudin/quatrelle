@@ -5311,11 +5311,11 @@ share	Decline	Ablehnen
 	As above	Wie oben
 	A message a rule files in another folder is told with all new mail only	Eine Nachricht, die eine Regel in einen anderen Ordner verschiebt, wird nur bei „Alle neuen E-Mails“ gemeldet
 	Buttons on the notification	Schaltflächen auf der Benachrichtigung
-	They act on the message it shows, where the desktop shows buttons	Sie betreffen die gezeigte Nachricht, sofern der Desktop Schaltflächen anzeigt
-	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	Sie betreffen die gezeigte Nachricht, sofern der Desktop Schaltflächen anzeigt. Bei verborgenem Betreff gibt es keine, solange der Computer gesperrt ist.
+	They act on the message it shows, where the desktop shows buttons; there are none while the computer is locked	Sie betreffen die gezeigte Nachricht, sofern der Desktop Schaltflächen anzeigt; solange der Computer gesperrt ist, gibt es keine
 notification	Flag	Kennzeichnen
 	Nothing was done	Nichts wurde geändert
 	That message isn't where its notification showed it any more, so nothing was done.	Diese Nachricht ist nicht mehr dort, wo ihre Benachrichtigung sie gezeigt hat. Es wurde nichts geändert.
+	That message is in Deleted Items already, so nothing was done.	Diese Nachricht liegt bereits in „Gelöschte Elemente“. Es wurde nichts geändert.
 	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	Dieses Postfach hat keine Gelöschten Elemente, daher wurde die Nachricht nicht gelöscht. Öffnen Sie sie, um sie endgültig zu löschen.
 	The message was deleted from its notification	Die Nachricht wurde über ihre Benachrichtigung gelöscht
 	Deleted from its notification: {subject}	Über die Benachrichtigung gelöscht: {subject}
