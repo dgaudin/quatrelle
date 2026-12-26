@@ -2613,6 +2613,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "quatrelle-engine"
+version = "1.15.0"
+dependencies = [
+ "getrandom 0.4.3",
+ "log",
+ "quatrelle-mime",
+ "quatrelle-model",
+ "quatrelle-pgp",
+ "quatrelle-print",
+ "quatrelle-smime",
+ "quatrelle-store",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror",
+]
+
+[[package]]
 name = "quatrelle-fuzz"
 version = "0.0.0"
 dependencies = [
@@ -2623,6 +2641,7 @@ dependencies = [
  "outlook-pst-rw",
  "picky-asn1-der",
  "picky-krb",
+ "quatrelle-engine",
  "quatrelle-jmap",
  "quatrelle-mime",
  "quatrelle-model",

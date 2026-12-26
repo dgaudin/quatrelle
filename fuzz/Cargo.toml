@@ -76,6 +76,7 @@ bin = [
     { name = "edited_subjects", bench = false, test = false, doc = false, path = "fuzz_targets/organize/edited_subjects.rs" }, # the subjects changed here, read back within their caps, each on one line
     { name = "rules_kept", bench = false, test = false, doc = false, path = "fuzz_targets/organize/rules_kept.rs" }, # the rules a file keeps, read, tried and written again
     { name = "keymap", bench = false, test = false, doc = false, path = "fuzz_targets/settings/keymap.rs" }, # the user's own keyboard shortcuts, within their caps, nothing asked about first bound
+    { name = "list_look", bench = false, test = false, doc = false, path = "fuzz_targets/settings/list_look.rs" }, # how the message list looks, as the preferences keep it: columns, widths, sort, a folder's own, and the rules that change a row
     { name = "printing", bench = false, test = false, doc = false, path = "fuzz_targets/settings/printing.rs" }, # what CUPS' programs say of the printers, the pages typed, a page setup, and a document of hostile text and pictures laid out
     { name = "text_first", bench = false, test = false, doc = false, path = "fuzz_targets/text_first.rs" }, # Exchange's and Graph's answers, read as a message's text
     { name = "tnef", bench = false, test = false, doc = false, path = "fuzz_targets/tnef.rs" }, # Outlook's winmail.dat and compressed RTF
@@ -109,6 +110,7 @@ bin = [
 [dependencies]
 libfuzzer-sys = "0.4"
 # The Quatrelle crates under test, straight from this checkout.
+quatrelle-engine.path = "../crates/engine" # the preferences read
 quatrelle-jmap.path = "../crates/jmap" # the JMAP client
 quatrelle-mime.path = "../crates/mime" # MIME, HTML and markup
 quatrelle-model.path = "../crates/model" # iCalendar, vCard, search
