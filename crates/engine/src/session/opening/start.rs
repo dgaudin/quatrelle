@@ -205,6 +205,7 @@ impl Session {
             sizes: None,
             recovering: None,
             permissions: None,
+            invitations: None,
             work: Default::default(),
             assistant: None,
             llm_models: None,

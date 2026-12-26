@@ -455,6 +455,16 @@ pub enum Event {
         wrote: bool,
         error: Option<String>,
     },
+    /// The calendars shared with the account's owner that wait for their answer
+    /// ([`Job::ShareInvitations`]; `None` when they aren't known), whether an answer given was
+    /// taken, and why reading or answering failed.
+    ShareInvitations {
+        account: String,
+        ask: u64,
+        read: Option<super::ShareInvitations>,
+        done: bool,
+        error: Option<String>,
+    },
     /// Whom the server found to share a folder with ([`Job::FindSharees`]).
     Sharees {
         account: String,

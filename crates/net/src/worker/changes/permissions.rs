@@ -10,6 +10,7 @@ use super::*;
 use crate::ews_sharing;
 
 mod by_person;
+mod invitations;
 
 impl Worker {
     /// `folder`'s permissions, after writing `set` in place of them when given. A write that fails

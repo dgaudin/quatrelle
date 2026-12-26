@@ -38,7 +38,7 @@ pub use session::{
     Assistant, BodyWork, CalendarLook, Cancel, CardSearch, CardState, ChatNotify, CompactPhase, Compacted, Compose, CopyState, CtrlEnter, DayHours,
     DirectoryAnswer, DirectoryView, DraftWork, ElsewhereWork, Expansion, FIELD_NAMES, FIND_MAX, FOLDER_LISTS_MAX, FORMATTING_MAX, FieldId, Filed,
     Filing, FindIn, Finding, FolderRef, FolderSizes, FormatLook, FormatRule, Found, FraudWork, HELD_SOURCE_MAX, HeldSource, INDEX_MAX, ImportState,
-    IndexWork, ItemChoice, ItemKind, KnownCert, LIST_COLUMNS, Learn, Learnt, ListFilter, ListLayout, ListLook, Lock, Look, Loose,
+    IndexWork, InvitationsView, ItemChoice, ItemKind, KnownCert, LIST_COLUMNS, Learn, Learnt, ListFilter, ListLayout, ListLook, Lock, Look, Loose,
     MAX_LOOSE, MAX_SHOWN_MEMBERS, MAX_SUGGESTIONS, MAX_TOTAL, MEETINGS_PROFILE, MailState, MailTipsState, MarkWork, MessagePolicy, MoveTarget,
     NAMES_NOT_FOUND, NO_KEY_TO_ENCRYPT, NORMAL_TEXT, NOT_DOWNLOADED, NameChoice, NotesOrder, Notifying, Outcome, OwnKey, OwnView, PANICS_CAUGHT,
     PEOPLE_COLUMNS_AT_FIRST, PEOPLE_DOC, PEOPLE_MAX, PGP_DOC, PaneSection, PeopleColumn, PeopleKeys, PeopleList, PeopleView, PermissionsRefusal,

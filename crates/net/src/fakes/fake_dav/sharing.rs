@@ -178,7 +178,7 @@ impl Data {
                     .collect();
                 answer("207 Multi-Status", multistatus(&found))
             }
-            _ => None,
+            _ => self.invitation_answer(method, path, body),
         }
     }
 }

@@ -7,9 +7,11 @@
 
 use super::*;
 
+mod invitations;
 mod moved_across;
 mod opened;
 mod permissions;
+pub use invitations::InvitationsView;
 pub use opened::SharedFolder;
 pub use permissions::{PermissionsRefusal, PermissionsView, ShareNotice, share_levels};
 

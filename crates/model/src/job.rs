@@ -437,6 +437,10 @@ pub enum Job {
     /// The people and groups of a CalDAV or CardDAV server that `text` finds, to share `folder`
     /// with. Answered by [`Event::Sharees`].
     FindSharees { account: String, ask: u64, folder: PermissionFolder, text: String },
+    /// The calendars shared with the account's owner that its CalDAV server holds until they
+    /// answer; with `answer`, that answer given first, once. Answered by
+    /// [`Event::ShareInvitations`].
+    ShareInvitations { account: String, ask: u64, answer: Option<ShareAnswer> },
     /// A step of copying a folder within the account (Folder › Copy folder): the engine drives
     /// the copy a step at a time, each answered by [`Event::FolderCopied`] with `ask` back.
     /// IMAP: `to` is made at the first step, and nothing else (`made` false; one that is there
@@ -695,6 +699,7 @@ impl Job {
             | Job::RestoreRecoverable { account, .. }
             | Job::FolderPermissions { account, .. }
             | Job::FindSharees { account, .. }
+            | Job::ShareInvitations { account, .. }
             | Job::CopyFolder { account, .. }
             | Job::ExportPst { account, .. }
             | Job::GetRooms { account }
@@ -854,9 +859,9 @@ pub use copying::transfer;
 pub use copying::{COPY_BATCH, COPY_MAX_DEPTH, COPY_MAX_FOLDERS, COPY_MAX_MESSAGES, CopyMark};
 mod permissions;
 pub use permissions::{
-    ItemAccess, Level, MAX_PERMISSIONS, MAX_SHAREES, MAX_UNKNOWN_ENTRIES, PERMISSION_ADDRESS_BYTES,
+    INVITATION_CHANGED, ItemAccess, Level, MAX_PERMISSIONS, MAX_SHARE_INVITATIONS, MAX_SHAREES, MAX_UNKNOWN_ENTRIES, PERMISSION_ADDRESS_BYTES,
     PERMISSION_EXTERNAL_BYTES, PERMISSION_NAME_CHARS, PERMISSION_SID_BYTES, PERMISSIONS_CHANGED, Permission, PermissionChange, PermissionFolder,
-    PermissionGap, PermissionSet, ReadAccess, Rights, Role, SHAREE_TEXT_CHARS, ShareReply, Sharees,
+    PermissionGap, PermissionSet, ReadAccess, Rights, Role, SHAREE_TEXT_CHARS, ShareAnswer, ShareInvitation, ShareInvitations, ShareReply, Sharees,
     Terms, Who, everyone_widened, permission_changes, permission_gaps, permission_steps,
 };
 mod pgp;

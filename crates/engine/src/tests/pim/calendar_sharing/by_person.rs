@@ -6,7 +6,7 @@
 //! someone with an address only.
 
 use quatrelle_model::job::{
-    Job, Level, Permission, PermissionFolder, PermissionSet, Rights, Role, Sharees, Terms, Who,
+    Job, Level, Permission, PermissionFolder, PermissionSet, Rights, Role, ShareAnswer, ShareInvitation, ShareInvitations, Sharees, Terms, Who,
 };
 use quatrelle_model::pim::{BookInfo, CalendarInfo};
 use quatrelle_model::{Event, SyncStatus};
@@ -200,5 +200,44 @@ fn those_a_change_doesnt_name_stay_as_they_are() {
     more.push(at(user("ana@contoso.example"), Level::Reviewer));
     let said = write(&mut s, &more).unwrap();
     assert_eq!(said["changes"].as_array().map(Vec::len), Some(1), "{said}");
+    done(s);
+}
+
+/// A calendar shared with the owner is answered only as the server listed it, once, and the
+/// calendars are read again after; nothing is asked of a server before the person does.
+#[test]
+fn a_calendar_shared_with_me_is_answered_as_it_was_listed() {
+    let (mut s, id) = dav("share-dav-invited");
+    assert_eq!(s.invited_account(), None, "no calendars' home found yet");
+    assert!(s.run("calendar.invitations", &json!({})).is_err() && s.take_jobs().is_empty());
+    s.pim_mut(&id).caldav_home = Some("https://cloud.studio.example/dav/cal/".into());
+    assert_eq!(s.invited_account(), Some(id.as_str()));
+    assert!(s.run("calendar.answerInvitation", &json!({"id": "u1", "accept": true})).is_err(), "none read");
+    s.run("calendar.invitations", &json!({})).unwrap();
+    let Some(Job::ShareInvitations { ask, answer: None, .. }) = s.take_jobs().pop() else { panic!("asked") };
+    let to = ShareInvitation {
+        uid: "u1".into(),
+        host: "/cal/ana/".into(),
+        address: "ana@studio.example".into(),
+        calendar: "Work".into(),
+        ..Default::default()
+    };
+    let listed = |waiting: Vec<ShareInvitation>| Some(ShareInvitations { waiting, ..Default::default() });
+    // A late answer to another window is dropped.
+    s.apply(Event::ShareInvitations { account: id.clone(), ask: ask + 1, read: listed(vec![]), done: false, error: None });
+    assert!(s.invitations.as_ref().is_some_and(|v| v.loading));
+    s.apply(Event::ShareInvitations { account: id.clone(), ask, read: listed(vec![to.clone()]), done: false, error: None });
+    assert!(s.take_jobs().is_empty(), "reading them syncs nothing");
+    for junk in [json!({"id": "u2", "accept": true}), json!({"id": "u1"}), json!({"id": "u1", "accept": "yes"})] {
+        assert!(s.run("calendar.answerInvitation", &junk).is_err(), "{junk}");
+    }
+    s.run("calendar.answerInvitation", &json!({"id": "u1", "accept": true})).unwrap();
+    assert!(s.run("calendar.answerInvitation", &json!({"id": "u1", "accept": false})).is_err(), "one at a time");
+    assert_eq!(s.take_jobs(), [Job::ShareInvitations { account: id.clone(), ask, answer: Some(ShareAnswer { to, accept: true }) }]);
+    s.apply(Event::ShareInvitations { account: id.clone(), ask, read: listed(vec![]), done: true, error: None });
+    assert_eq!(s.take_jobs(), [Job::SyncDav { account: id.clone() }]);
+    assert!(s.invitations.as_ref().is_some_and(|v| v.answering.is_none() && v.answered.as_ref().is_some_and(|a| a.accept)));
+    s.run("calendar.closeInvitations", &json!({})).unwrap();
+    assert!(s.invitations.is_none());
     done(s);
 }

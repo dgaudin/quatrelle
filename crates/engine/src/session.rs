@@ -62,7 +62,7 @@ use listing::{
 pub use mailboxes::ElsewhereWork;
 pub use mailboxes::{
     ARCHIVE_READ_ONLY, CardState, CompactPhase, Compacted, CopyState, DirectoryAnswer, DirectoryView, Expansion, FIELD_NAMES, FieldId, FolderSizes,
-    INDEX_MAX, MAX_SHOWN_MEMBERS, MAX_SUGGESTIONS, MAX_TOTAL, MessagePolicy, PermissionsRefusal, PermissionsView, ROW_ACTIONS_MAX,
+    INDEX_MAX, InvitationsView, MAX_SHOWN_MEMBERS, MAX_SUGGESTIONS, MAX_TOTAL, MessagePolicy, PermissionsRefusal, PermissionsView, ROW_ACTIONS_MAX,
     RecoverBlock, Recovered, Recovering, RowAction, ShareNotice, SharedFolder, Sizes, Source, Suggestion, VIEW_ROWS, directory_people, fill_name,
     share_levels,
 };
@@ -597,6 +597,8 @@ pub struct Session {
     pub recovering: Option<Recovering>,
     /// A folder's permissions on its Exchange server, as last read (`shared_mailboxes/permissions.rs`).
     pub permissions: Option<PermissionsView>,
+    /// The calendars shared with an account's owner that wait for their answer, while their window is open.
+    pub invitations: Option<InvitationsView>,
     /// The work the engine drives itself, for Send / Receive › Show progress: folder copies on
     /// their way (`accounts/work.rs`).
     pub(crate) work: accounts::Work,

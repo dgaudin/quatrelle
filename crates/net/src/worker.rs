@@ -143,6 +143,7 @@ fn between_folders(j: &Job) -> bool {
             | Job::Apply { .. }
             | Job::FolderPermissions { .. }
             | Job::FindSharees { .. }
+            | Job::ShareInvitations { .. }
     )
 }
 
@@ -783,6 +784,7 @@ fn jumps_queue(j: &Job) -> bool {
             | Job::RestoreRecoverable { .. }
             | Job::FolderPermissions { .. }
             | Job::FindSharees { .. }
+            | Job::ShareInvitations { .. }
             | Job::FindCertificates { .. }
             | Job::SearchDirectory { .. }
             | Job::ExpandList { .. }

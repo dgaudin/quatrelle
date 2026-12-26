@@ -4,12 +4,14 @@
 //! `invite` in either dialect, the people its search finds, Microsoft 365's
 //! `calendarPermissions`. Everyone kept is named within the caps, without control or bidi
 //! characters, and nobody twice among those found; whoever a CalDAV server listed can be named
-//! back to it, in XML that reads the same.
+//! back to it, in XML that reads the same. And the calendars shared with the account's owner, as a
+//! server holds them until they answer: each on one line within its caps, its answer giving back
+//! the same invitation.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use quatrelle_model::job::{MAX_PERMISSIONS, MAX_SHAREES, MAX_UNKNOWN_ENTRIES, PERMISSION_EXTERNAL_BYTES, PERMISSION_NAME_CHARS, PermissionSet, Who};
-use quatrelle_net::dav::{Dialect, multistatus, share_xml, sharees_in, sharing_in};
+use quatrelle_model::job::{MAX_PERMISSIONS, MAX_SHARE_INVITATIONS, MAX_SHAREES, MAX_UNKNOWN_ENTRIES, PERMISSION_EXTERNAL_BYTES, PERMISSION_NAME_CHARS, PermissionSet, Who};
+use quatrelle_net::dav::{Dialect, invitation_in, multistatus, notifications_in, reply_xml, share_xml, sharees_in, sharing_in};
 
 fn named_safely(who: &Who) {
     let plain = |t: &str| !t.chars().any(|c| c.is_control() || quatrelle_model::pim::teams::is_invisible(c));
@@ -45,6 +47,22 @@ fuzz_target!(|data: &[u8]| {
     found.people.iter().for_each(named_safely);
     let keys: std::collections::HashSet<String> = found.people.iter().map(Who::key).collect();
     assert_eq!(keys.len(), found.people.len());
+    if let Ok((hrefs, _)) = notifications_in(&text) {
+        assert!(hrefs.len() <= MAX_SHARE_INVITATIONS);
+    }
+    if let Some((i, _)) = invitation_in(&text) {
+        for t in [&i.uid, &i.host, &i.to, &i.from, &i.address, &i.calendar] {
+            assert!(t.len() <= 1024.max(PERMISSION_NAME_CHARS * 4) && !t.chars().any(|c| c.is_control() || quatrelle_model::pim::teams::is_invisible(c)), "{i:?}");
+        }
+        assert!(!i.uid.is_empty() && !i.host.is_empty() && !i.address.is_empty());
+        for accept in [true, false] {
+            let doc = quatrelle_net::ews::parse(&reply_xml(&i, accept));
+            let said = doc.child("invite-reply").expect("an answer");
+            assert_eq!(said.text_of("in-reply-to"), Some(i.uid.as_str()));
+            assert_eq!(said.child("hosturl").and_then(|h| h.text_of("href")), Some(i.host.as_str()));
+            assert_eq!(said.child("invite-accepted").is_some(), accept);
+        }
+    }
     if let Ok(serde_json::Value::Array(list)) = serde_json::from_slice(data) {
         let shared = quatrelle_net::graph_pim::sharing::shared_in(&list);
         bounded(&shared.set);

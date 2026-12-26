@@ -48,6 +48,9 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         Job::FindSharees { account, ask, .. } => {
             emit(sh, Event::Sharees { account, ask, found: Default::default(), error: Some(BROWSER_FOLDERS.to_string()) });
         }
+        Job::ShareInvitations { account, ask, .. } => {
+            emit(sh, Event::ShareInvitations { account, ask, read: None, done: false, error: Some(BROWSER_FOLDERS.to_string()) });
+        }
         Job::SyncAll { .. } => {
             if client(sh, id).is_some() {
                 sync_all(sh, id).await;

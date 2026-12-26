@@ -9,6 +9,7 @@
 //! (`calendar-availability`), as Nextcloud's and Stalwart's do (`fake_dav/availability.rs`).
 
 mod availability;
+pub mod invitations;
 mod sharing;
 mod tasks;
 
@@ -20,6 +21,7 @@ use std::sync::{Arc, Mutex};
 
 use super::Stop;
 pub use availability::INBOX;
+pub use invitations::Invites;
 pub use sharing::{Given, Shares};
 pub use tasks::{LIST, Odd, TaskCollection};
 
@@ -104,6 +106,8 @@ pub struct Data {
     pub odd: Odd,
     /// How it shares its collections, and with whom (`sharing`).
     pub shares: Shares,
+    /// The calendars shared with its user that wait for their answer (`invitations`).
+    pub invites: Invites,
 }
 
 /// What a broken collection doesn't answer ([`Data::broken`]).

@@ -294,7 +294,7 @@ pub(super) fn quick_job(j: &Job, acc: &AccountConfig) -> bool {
             (acc.ews.is_some() || acc.graph.is_some() || dav::looks_for_calendars(acc))
                 && !matches!(folder, quatrelle_model::job::PermissionFolder::Mail { .. })
         }
-        Job::FindSharees { .. } => dav::looks_for_calendars(acc),
+        Job::FindSharees { .. } | Job::ShareInvitations { .. } => dav::looks_for_calendars(acc),
         Job::ServerFolderSizes { .. } | Job::FindCertificates { .. } | Job::SearchDirectory { .. } | Job::ExpandList { .. } => acc.ews.is_some(),
         Job::Directory { .. } => acc.ews.is_some() || acc.graph.is_some(),
         Job::SyncCalendars { calendars, .. } => acc.ews.is_some() && !calendars.is_empty(),

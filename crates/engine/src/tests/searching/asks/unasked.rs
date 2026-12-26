@@ -80,6 +80,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "task.foldGroup",
             "task.foldAll",
             "folder.closePermissions",
+            "calendar.closeInvitations",
             "folder.recoverClose",
             "loose.close",
             "teams.open",

@@ -55,6 +55,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.share_folder("calendar", p::req_str(v, "calendar")?, p::req_str(v, "email")?, p::req_str(v, "level")?, notice, p::bool(v, "confirm").unwrap_or(false))
         })
         .params(r#"{"calendar": string, "email": string (their address; on a server that shares with its own people alone, whom folder.findPeople found: their address or href), "level": "freeBusyTimeOnly"|"freeBusyTimeAndSubjectAndLocation"|"reviewer"|"editor", "subject"?: string, "body"?: string, "confirm"?: bool} (its permissions open first; without confirm only the summary; with it, written, read again, then a notice to them opened as a draft: nothing is sent)"#).asks(),
+        CommandSpec::new("calendar.invitations", "Calendars shared with me", "Calendar › Home › Open calendar", |s, v| s.share_invitations(p::str(v, "account")))
+            .params(r#"{"account"?: string (one whose calendars are on a CalDAV server; else the first)} (those a server holds until they're accepted: its answer comes in after)"#).asks(),
+        CommandSpec::new("calendar.answerInvitation", "Answer a calendar shared with me", "Calendar › Home › Open calendar", |s, v| {
+            s.answer_share_invitation(p::req_str(v, "id")?, p::bool(v, "accept").ok_or_else(|| CmdError::Params("accept: true or false".into()))?)
+        })
+        .params(r#"{"id": string (an invitation's, of those calendar.invitations read), "accept": bool} (accepted, the calendar comes with the sync that follows)"#).asks(),
+        CommandSpec::new("calendar.closeInvitations", "Close the calendars shared with me", "Calendar › Home › Open calendar", |s, _| s.close_invitations()),
         CommandSpec::new("contacts.share", "Share contacts", "People › Home › Share", |s, v| {
             let notice = (p::str(v, "subject").unwrap_or(""), p::str(v, "body").unwrap_or(""));
             s.share_folder("contacts", p::req_str(v, "book")?, p::req_str(v, "email")?, p::req_str(v, "level")?, notice, p::bool(v, "confirm").unwrap_or(false))

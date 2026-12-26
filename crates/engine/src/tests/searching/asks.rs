@@ -64,6 +64,8 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         // Sharing.
         ("calendar.subscribe", json!({"url": "https://example.org/c.ics"})),
         ("calendar.share", json!({"email": "a@b.c", "level": "editor"})),
+        ("calendar.invitations", json!({})),
+        ("calendar.answerInvitation", json!({"id": "u1", "accept": true})),
         ("contacts.share", json!({"email": "a@b.c", "level": "editor"})),
         // Files: read from disk, written to disk, opened, previewed.
         ("file.open", json!({"path": "/tmp/m.eml"})),

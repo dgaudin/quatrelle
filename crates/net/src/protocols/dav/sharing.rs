@@ -346,5 +346,8 @@ impl Dav {
     }
 }
 
+mod invitations;
+pub use invitations::{InvitationState, Invitations, invitation_in, notifications_in, reply_xml};
+
 #[cfg(test)]
 mod tests;

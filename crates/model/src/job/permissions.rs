@@ -9,7 +9,9 @@
 
 use serde::{Deserialize, Serialize};
 
+mod invitations;
 mod terms;
+pub use invitations::{INVITATION_CHANGED, MAX_SHARE_INVITATIONS, ShareAnswer, ShareInvitation, ShareInvitations};
 pub use terms::{MAX_SHAREES, Role, SHAREE_TEXT_CHARS, ShareReply, Sharees, Terms, permission_steps};
 
 /// The most entries a set is read with (more: the set is `cut`, and can't be written back), and
