@@ -5308,5 +5308,9 @@ color	None	无
 	this invitation changed on the server meanwhile: look at it again	此邀请在此期间已在服务器上更改：请重新查看
 	Accept the calendar “{calendar}” that {who} shares	接受 {who} 共享的日历“{calendar}”
 	Decline the calendar “{calendar}” that {who} shares	拒绝 {who} 共享的日历“{calendar}”
+	a public link to this one was made on the server since it was read, so nothing was written: anyone who has it can read everything in it. Look at it again, then confirm	读取后服务器上为此项创建了公开链接，因此未写入任何内容：任何拥有该链接的人都可以读取其中的全部内容。请重新查看后再确认
+	This list is also the calendar “{calendar}”: its appointments are shared with the same people.	此列表同时也是日历“{calendar}”：其中的约会会与相同的人共享。
+	This calendar also holds the task list “{list}”: its tasks are shared with the same people.	此日历还包含任务列表“{list}”：其中的任务会与相同的人共享。
+	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	接受后，日历的名称会注明来自谁，其约会的提醒会像您自己的一样在此响起。
 share	Accept	接受
 share	Decline	拒绝

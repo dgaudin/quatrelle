@@ -206,3 +206,22 @@ fn a_delegate_is_not_an_editor() {
     old.as_object_mut().unwrap().remove("role");
     assert_eq!(serde_json::from_value::<Rights>(old).unwrap(), Level::Editor.rights().unwrap());
 }
+
+/// A public link, or someone who can no longer be taken off, since: another set than the one the
+/// summary was made on; whether someone accepted meanwhile isn't.
+#[test]
+fn a_set_holds_while_its_terms_do() {
+    let terms = |public, fixed: &[&str], replied: bool| {
+        let who = user("ana@studio.example");
+        let mut terms = Terms { levels: vec![Level::Reviewer], public, fixed: fixed.iter().map(|k| k.to_string()).collect(), ..Default::default() };
+        if replied {
+            terms.replies.insert(who.key(), ShareReply::Waiting);
+        }
+        PermissionSet { calendar: true, entries: vec![entry(who, Level::Reviewer)], terms: Some(terms), ..Default::default() }
+    };
+    let seen = terms(false, &[], true);
+    assert!(seen.same_as(&terms(false, &[], false)));
+    assert!(!seen.same_as(&terms(true, &[], true)), "a public link");
+    assert!(!terms(true, &[], true).same_as(&seen), "one taken away");
+    assert!(!seen.same_as(&terms(false, &["ana"], true)));
+}

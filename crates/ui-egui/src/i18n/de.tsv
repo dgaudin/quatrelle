@@ -5296,5 +5296,9 @@ color	None	Keine
 	this invitation changed on the server meanwhile: look at it again	diese Einladung wurde inzwischen auf dem Server geändert: Sehen Sie sie noch einmal an
 	Accept the calendar “{calendar}” that {who} shares	Den Kalender „{calendar}“ annehmen, den {who} freigibt
 	Decline the calendar “{calendar}” that {who} shares	Den Kalender „{calendar}“ ablehnen, den {who} freigibt
+	a public link to this one was made on the server since it was read, so nothing was written: anyone who has it can read everything in it. Look at it again, then confirm	seit dem Lesen wurde auf dem Server ein öffentlicher Link dazu erstellt, daher wurde nichts geschrieben: Wer ihn hat, kann alles darin lesen. Sehen Sie noch einmal nach und bestätigen Sie dann
+	This list is also the calendar “{calendar}”: its appointments are shared with the same people.	Diese Liste ist zugleich der Kalender „{calendar}“: Seine Termine werden für dieselben Personen freigegeben.
+	This calendar also holds the task list “{list}”: its tasks are shared with the same people.	Dieser Kalender enthält auch die Aufgabenliste „{list}“: Deren Aufgaben werden für dieselben Personen freigegeben.
+	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	Nach dem Annehmen steht im Namen eines Kalenders, von wem er kommt, und die Erinnerungen seiner Termine melden sich hier wie die Ihrer eigenen.
 share	Accept	Annehmen
 share	Decline	Ablehnen

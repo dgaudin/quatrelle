@@ -59,6 +59,12 @@ pub(crate) fn draw_invitations(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut 
         } else if read.waiting.is_empty() && read.unread == 0 {
             ui.label(RichText::new(tl!("No calendar waits for your answer.")).color(t.dim));
         }
+        if !read.waiting.is_empty() {
+            let what =
+                tl!("Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.");
+            ui.add(egui::Label::new(RichText::new(what).color(t.dim)).wrap());
+            ui.add_space(4.0);
+        }
         egui::ScrollArea::vertical().max_height(320.0).auto_shrink([false, true]).show(ui, |ui| {
             for i in &read.waiting {
                 egui::Frame::new().fill(t.hover).corner_radius(6.0).inner_margin(egui::Margin::same(10)).show(ui, |ui| {

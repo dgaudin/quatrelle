@@ -41,6 +41,8 @@ pub(crate) use calendars::CalendarGroupForm;
 pub(crate) use calendars::{CalendarAsk, GroupAsk};
 pub use calendars::{CalendarForm, CalendarsForm, CopyCalendarForm, OpenWhat, SendCalendarForm};
 pub use folder_sizes::SizeSort;
+#[cfg(test)]
+pub(crate) use folders::principal_text;
 pub(crate) use folders::{open_invitations, open_permissions};
 pub use mailbox::*;
 pub use moving::MoveForm;

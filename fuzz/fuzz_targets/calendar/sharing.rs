@@ -56,7 +56,7 @@ fuzz_target!(|data: &[u8]| {
         }
         assert!(!i.uid.is_empty() && !i.host.is_empty() && !i.address.is_empty());
         for accept in [true, false] {
-            let doc = quatrelle_net::ews::parse(&reply_xml(&i, accept));
+            let doc = quatrelle_net::ews::parse(&reply_xml(&i, accept.then_some(i.calendar.as_str())));
             let said = doc.child("invite-reply").expect("an answer");
             assert_eq!(said.text_of("in-reply-to"), Some(i.uid.as_str()));
             assert_eq!(said.child("hosturl").and_then(|h| h.text_of("href")), Some(i.host.as_str()));

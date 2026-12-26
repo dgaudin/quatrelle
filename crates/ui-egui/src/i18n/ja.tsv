@@ -5297,5 +5297,9 @@ color	None	なし
 	this invitation changed on the server meanwhile: look at it again	この招待はその間にサーバーで変更されました。もう一度確認してください
 	Accept the calendar “{calendar}” that {who} shares	{who} が共有する予定表「{calendar}」を承諾
 	Decline the calendar “{calendar}” that {who} shares	{who} が共有する予定表「{calendar}」を辞退
+	a public link to this one was made on the server since it was read, so nothing was written: anyone who has it can read everything in it. Look at it again, then confirm	読み込んだ後にサーバーで公開リンクが作成されたため、何も書き込みませんでした。リンクを知っている人は誰でも中身をすべて読めます。もう一度確認してから確定してください
+	This list is also the calendar “{calendar}”: its appointments are shared with the same people.	この一覧は予定表「{calendar}」でもあります。その予定も同じ相手と共有されます。
+	This calendar also holds the task list “{list}”: its tasks are shared with the same people.	この予定表にはタスク リスト「{list}」も含まれています。そのタスクも同じ相手と共有されます。
+	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	承諾した予定表の名前には共有した人が示され、その予定のアラームは自分の予定と同じようにここで鳴ります。
 share	Accept	承諾
 share	Decline	辞退

@@ -159,3 +159,21 @@ fn a_microsoft_365_calendar_is_shared_person_by_person() {
     };
     assert!(said.contains("calendars only"), "{said}");
 }
+
+/// A public link made between the reading and the write: nothing is sent, and it's what's said.
+#[test]
+fn a_public_link_made_meanwhile_stops_the_write() {
+    let s = fake_dav::serve();
+    s.data.lock().unwrap().shares.dialect = Some(crate::dav::Dialect::CalendarServer);
+    let (mut w, pool, url) = on_dav(&s, "share-link");
+    let seen = ask(&mut w, &pool, &url, None, None).0.unwrap();
+    s.data.lock().unwrap().shares.public.push(CAL.into());
+    let wanted = vec![at(user("ana@studio.example"), Level::Reviewer)];
+    let (read, wrote, error) = ask(&mut w, &pool, &url, Some(wanted.clone()), Some(seen));
+    assert!(s.data.lock().unwrap().shares.posted.is_empty(), "nothing sent");
+    assert!(!wrote && error.as_deref() == Some(quatrelle_model::job::PUBLIC_LINK_APPEARED), "{error:?}");
+    // Shown with its link, then confirmed: written.
+    let now = read.unwrap();
+    assert!(now.is_public());
+    assert!(ask(&mut w, &pool, &url, Some(wanted), Some(now)).1);
+}

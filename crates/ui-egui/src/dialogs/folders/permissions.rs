@@ -11,12 +11,14 @@
 //! opened as a draft once the server has it (nothing is sent).
 
 mod finding;
+#[cfg(test)]
+pub(crate) use finding::principal_text;
 mod invitations;
 pub(crate) use invitations::{draw_invitations, open_invitations};
 
 use quatrelle_engine::model::job::{
-    ItemAccess, Level, Permission, PermissionChange, PermissionFolder, PermissionGap, PermissionSet, ReadAccess, Rights, Who, everyone_widened,
-    permission_changes,
+    INVITATION_CHANGED, ItemAccess, Level, PERMISSIONS_CHANGED, PUBLIC_LINK_APPEARED, Permission, PermissionChange, PermissionFolder, PermissionGap,
+    PermissionSet, ReadAccess, Rights, Who, everyone_widened, permission_changes,
 };
 
 use super::*;
@@ -169,7 +171,7 @@ fn gap_text(g: &PermissionGap) -> String {
 }
 
 /// The summary of a write, its warnings, and a dim line when nothing changes.
-fn summary(ui: &mut Ui, t: &Tokens, read: &PermissionSet, wanted: &[Permission]) {
+fn summary(ui: &mut Ui, t: &Tokens, read: &PermissionSet, wanted: &[Permission], also: Option<&String>) {
     let changes = permission_changes(read, wanted);
     egui::ScrollArea::vertical().id_salt("permissions-summary").max_height(260.0).show(ui, |ui| {
         if changes.is_empty() {
@@ -179,6 +181,7 @@ fn summary(ui: &mut Ui, t: &Tokens, read: &PermissionSet, wanted: &[Permission])
             ui.add(egui::Label::new(RichText::new(change_text(c)).color(t.text)).wrap());
         }
         finding::public_line(ui, t, read);
+        finding::also_line(ui, t, also);
         for who in everyone_widened(read.calendar, wanted) {
             ui.add(egui::Label::new(RichText::new(widened_text(&who, read.calendar)).color(t.warn).strong()).wrap());
         }
@@ -203,7 +206,7 @@ fn waiting(ui: &mut Ui, t: &Tokens, writing: bool) {
 /// permissions having changed since they were read (Quatrelle's word, not the server's).
 fn said(ui: &mut Ui, t: &Tokens, error: Option<&String>) {
     match error {
-        Some(e) if [quatrelle_engine::model::job::PERMISSIONS_CHANGED, quatrelle_engine::model::job::INVITATION_CHANGED].contains(&e.as_str()) => {
+        Some(e) if [PERMISSIONS_CHANGED, PUBLIC_LINK_APPEARED, INVITATION_CHANGED].contains(&e.as_str()) => {
             ui.add(egui::Label::new(RichText::new(crate::i18n::error(e)).color(t.warn)).wrap());
         }
         Some(e) => {
@@ -338,10 +341,11 @@ pub(crate) fn draw_permissions(ui: &mut Ui, f: &mut PermissionsForm, s: &Session
             !shut
         });
     };
+    let also = finding::also_text(s, &f.account, &f.folder);
     if f.reviewing {
         ui.label(RichText::new(tl!("What writing to the server changes:")).strong());
         ui.add_space(4.0);
-        summary(ui, t, read, &f.entries);
+        summary(ui, t, read, &f.entries, also.as_ref());
         ui.add_space(6.0);
         ui.add(egui::Label::new(RichText::new(tl!("The server is read again after, and what it kept is shown.")).color(t.dim).small()).wrap());
         let mut open = true;
@@ -363,6 +367,7 @@ pub(crate) fn draw_permissions(ui: &mut Ui, f: &mut PermissionsForm, s: &Session
     }
     let locked = read.unwritable();
     finding::public_line(ui, t, read);
+    finding::also_line(ui, t, also.as_ref());
     if let Some(why) = locked {
         ui.add(egui::Label::new(RichText::new(crate::i18n::error(why)).color(t.warn)).wrap());
     }
@@ -559,9 +564,10 @@ pub(crate) fn draw_share(ui: &mut Ui, f: &mut ShareForm, s: &Session, t: &Tokens
         Some(p) => p.rights = rights,
         None => wanted.push(Permission { who: who.clone(), rights, said: None, unreadable: false }),
     }
+    let also = finding::also_text(s, &f.account, &f.folder);
     if f.reviewing {
         ui.label(RichText::new(tl!("What writing to the server changes:")).strong());
-        summary(ui, t, read, &wanted);
+        summary(ui, t, read, &wanted, also.as_ref());
         ui.add_space(6.0);
         // Someone the server gives no address for has no message to open.
         ui.add_visible(
@@ -627,6 +633,7 @@ pub(crate) fn draw_share(ui: &mut Ui, f: &mut ShareForm, s: &Session, t: &Tokens
         return open;
     }
     finding::public_line(ui, t, read);
+    finding::also_line(ui, t, also.as_ref());
     ui.label(RichText::new(tl!("With whom?")).strong());
     let chosen = if find {
         if let Some(picked) = finding::search(ui, t, &mut f.email, v, f.who.as_ref(), acts) {

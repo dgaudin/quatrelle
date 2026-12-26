@@ -5298,5 +5298,9 @@ color	None	Geen
 	this invitation changed on the server meanwhile: look at it again	deze uitnodiging is intussen op de server gewijzigd: bekijk hem opnieuw
 	Accept the calendar “{calendar}” that {who} shares	De agenda "{calendar}" accepteren die {who} deelt
 	Decline the calendar “{calendar}” that {who} shares	De agenda "{calendar}" weigeren die {who} deelt
+	a public link to this one was made on the server since it was read, so nothing was written: anyone who has it can read everything in it. Look at it again, then confirm	sinds het lezen is er op de server een openbare link naar dit onderdeel gemaakt, dus er is niets geschreven: wie die heeft, kan alles erin lezen. Kijk opnieuw en bevestig dan
+	This list is also the calendar “{calendar}”: its appointments are shared with the same people.	Deze lijst is ook de agenda "{calendar}": de afspraken ervan worden met dezelfde mensen gedeeld.
+	This calendar also holds the task list “{list}”: its tasks are shared with the same people.	Deze agenda bevat ook de takenlijst "{list}": de taken ervan worden met dezelfde mensen gedeeld.
+	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	Na het accepteren staat in de naam van een agenda van wie die komt, en de herinneringen van de afspraken gaan hier af zoals die van je eigen agenda's.
 share	Accept	Accepteren
 share	Decline	Weigeren

@@ -5297,5 +5297,9 @@ color	None	ללא
 	this invitation changed on the server meanwhile: look at it again	ההזמנה הזו השתנתה בינתיים בשרת: יש לעיין בה שוב
 	Accept the calendar “{calendar}” that {who} shares	לאשר את לוח השנה "{calendar}" ששותף מאת {who}
 	Decline the calendar “{calendar}” that {who} shares	לסרב ללוח השנה "{calendar}" ששותף מאת {who}
+	a public link to this one was made on the server since it was read, so nothing was written: anyone who has it can read everything in it. Look at it again, then confirm	מאז הקריאה נוצר בשרת קישור ציבורי לפריט הזה, ולכן לא נכתב דבר: כל מי שיש לו הקישור יכול לקרוא בו הכול. בדקו שוב ואז אשרו
+	This list is also the calendar “{calendar}”: its appointments are shared with the same people.	הרשימה הזו היא גם לוח השנה "{calendar}": הפגישות שלו משותפות עם אותם אנשים.
+	This calendar also holds the task list “{list}”: its tasks are shared with the same people.	לוח השנה הזה מכיל גם את רשימת המשימות "{list}": המשימות שלה משותפות עם אותם אנשים.
+	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	לאחר האישור, שם לוח השנה מציין ממי הוא, והתזכורות של הפגישות שלו מצלצלות כאן כמו אלה שלכם.
 share	Accept	לאשר
 share	Decline	לסרב

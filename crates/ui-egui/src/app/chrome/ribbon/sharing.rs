@@ -26,7 +26,9 @@ pub(super) fn offered(s: &Session, candidates: Vec<Offered>) -> (Vec<Offered>, O
             None => ok.push(c),
             // One on this computer, or on a server that doesn't share, says less than one that
             // could be shared otherwise.
-            Some(r) if why.is_none_or(|w| matches!(w, PermissionsRefusal::NoServer | PermissionsRefusal::Local)) => why = Some(r),
+            Some(r) if why.is_none_or(|w| matches!(w, PermissionsRefusal::NoServer | PermissionsRefusal::NoSharing | PermissionsRefusal::Local)) => {
+                why = Some(r)
+            }
             Some(_) => {}
         }
     }

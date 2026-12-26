@@ -6,7 +6,7 @@
 //! window was open. Nobody is added there by a name or id a command makes up: what's shown and
 //! written is what the server gave.
 
-use quatrelle_model::job::{PermissionSet, SHAREE_TEXT_CHARS};
+use quatrelle_model::job::{NO_SHARING, PermissionSet, SHAREE_TEXT_CHARS};
 use quatrelle_model::pim::{Pim, is_local_book, is_local_task_list, is_web_calendar};
 
 use super::*;
@@ -25,27 +25,60 @@ pub(super) fn on_dav(folder: &PermissionFolder) -> bool {
     address(folder).is_some()
 }
 
+/// The most people a window remembers its searches found.
+const KNOWN_MAX: usize = 2000;
+
+/// Google's servers: its calendars and contacts are shared on its own pages alone.
+const GOOGLE: [&str; 3] = ["google.com", "googleapis.com", "googleusercontent.com"];
+
+/// The server `folder` is on, and whether it's its address books' side: what a server says of
+/// sharing holds for all it keeps of that kind.
+pub(super) fn server_of(folder: &PermissionFolder) -> Option<(String, bool)> {
+    let host = quatrelle_model::addr::trust::url_host(address(folder)?)?.to_ascii_lowercase();
+    Some((host, matches!(folder, PermissionFolder::Contacts { .. })))
+}
+
+/// What else of the collection goes with a folder shared: one that holds appointments and tasks
+/// is shared whole, from either side.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AlsoShared {
+    /// A task list's: the appointments of this calendar.
+    Appointments(String),
+    /// A calendar's: the tasks of this list.
+    Tasks(String),
+}
+
+impl AlsoShared {
+    pub(super) fn said(&self) -> serde_json::Value {
+        let (what, of) = match self {
+            AlsoShared::Appointments(of) => ("appointments", of),
+            AlsoShared::Tasks(of) => ("tasks", of),
+        };
+        serde_json::json!({"what": what, "of": of, "why": "the server keeps both in one collection, shared whole"})
+    }
+}
+
 /// Whether the collection `folder` names is the account's own to share, as its last sync listed
-/// it (one it can't write to isn't); `None` when it lists none.
+/// it (one it can't write to isn't, nor a list that's someone else's); `None` when it lists none.
 pub(super) fn dav_collection(pim: Option<&Pim>, folder: &PermissionFolder) -> Option<bool> {
     let pim = pim?;
     match folder {
         PermissionFolder::Calendar { id } => pim.calendars.iter().find(|c| c.id == *id && !is_web_calendar(id)).map(|c| !c.read_only && !c.not_own),
         PermissionFolder::Contacts { id } => pim.books.iter().find(|b| b.id == *id && !is_local_book(id)).map(|b| !b.read_only),
-        PermissionFolder::Tasks { id } => pim.task_lists.iter().find(|l| l.id == *id && !is_local_task_list(id)).map(|_| true),
+        PermissionFolder::Tasks { id } => pim.task_lists.iter().find(|l| l.id == *id && !is_local_task_list(id)).map(|l| !l.read_only && !l.foreign),
         PermissionFolder::Mail { .. } => None,
     }
 }
 
 /// The one person or group `text` names, by their address or what the server names them with,
-/// among those the search found and those listed already.
+/// among those the window's searches found and those listed already.
 pub(super) fn one_found(v: &PermissionsView, read: &PermissionSet, text: &str) -> Result<Who, CmdError> {
     let text = text.trim();
     let named = |w: &&Who| match w {
         Who::Principal { href, address, .. } => href == text || (!address.is_empty() && address.eq_ignore_ascii_case(text)),
         _ => false,
     };
-    let all = v.found.iter().flat_map(|f| f.people.iter()).chain(read.entries.iter().map(|e| &e.who));
+    let all = v.known.iter().chain(read.entries.iter().map(|e| &e.who));
     let mut one: Option<&Who> = None;
     for w in all.filter(named) {
         match one {
@@ -105,7 +138,50 @@ impl Session {
         v.finding = false;
         match error {
             Some(e) => v.error = Some(e),
-            None => v.found = Some(found),
+            None => {
+                // Each as the server names them now.
+                let now: std::collections::HashSet<String> = found.people.iter().map(Who::key).collect();
+                v.known.retain(|w| !now.contains(&w.key()));
+                v.known.extend(found.people.iter().cloned());
+                v.known.drain(..v.known.len().saturating_sub(KNOWN_MAX));
+                v.found = Some(found);
+            }
+        }
+    }
+
+    /// What else is shared when `folder` is: the appointments kept with a task list, the tasks kept
+    /// with a calendar.
+    pub fn also_shared(&self, account: &str, folder: &PermissionFolder) -> Option<AlsoShared> {
+        let id = address(folder)?;
+        let p = self.pim.get(account)?;
+        let calendar = p.calendars.iter().find(|c| c.id == id);
+        let list = p.task_lists.iter().find(|l| l.id == id);
+        match folder {
+            PermissionFolder::Tasks { .. } => {
+                let list = list.filter(|l| l.shared_kind || calendar.is_some())?;
+                Some(AlsoShared::Appointments(calendar.map_or(&list.name, |c| &c.name).clone()))
+            }
+            PermissionFolder::Calendar { .. } => list.map(|l| AlsoShared::Tasks(l.name.clone())),
+            _ => None,
+        }
+    }
+
+    /// Whether the server `folder` is on is known not to share: Google's, or one that said so when
+    /// it was last asked, since the program started.
+    pub(super) fn shares_nothing(&self, account: &str, folder: &PermissionFolder) -> bool {
+        let Some((host, contacts)) = server_of(folder) else { return false };
+        let google = GOOGLE.iter().any(|g| host.strip_suffix(g).is_some_and(|h| h.is_empty() || h.ends_with('.')));
+        google || self.unshared.contains(&(account.to_string(), host, contacts))
+    }
+
+    /// What the server's answer says of whether it shares: kept until it answers otherwise.
+    pub(super) fn note_sharing(&mut self, account: &str, folder: &PermissionFolder, read: bool, error: Option<&str>) {
+        let Some((host, contacts)) = server_of(folder) else { return };
+        let key = (account.to_string(), host, contacts);
+        if read {
+            self.unshared.remove(&key);
+        } else if error.is_some_and(|e| e.ends_with(NO_SHARING)) {
+            self.unshared.insert(key);
         }
     }
 }

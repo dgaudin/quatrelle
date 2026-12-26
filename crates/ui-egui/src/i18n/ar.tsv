@@ -5305,5 +5305,9 @@ color	None	بلا لون
 	this invitation changed on the server meanwhile: look at it again	تغيّرت هذه الدعوة على الخادم في هذه الأثناء: انظر إليها من جديد
 	Accept the calendar “{calendar}” that {who} shares	قبول التقويم «{calendar}» الذي يشاركه {who}
 	Decline the calendar “{calendar}” that {who} shares	رفض التقويم «{calendar}» الذي يشاركه {who}
+	a public link to this one was made on the server since it was read, so nothing was written: anyone who has it can read everything in it. Look at it again, then confirm	أُنشئ على الخادم رابط عام لهذا العنصر منذ قراءته، لذا لم يُكتب شيء: يمكن لكل من لديه الرابط قراءة كل ما فيه. راجعه مجددًا ثم أكّد
+	This list is also the calendar “{calendar}”: its appointments are shared with the same people.	هذه القائمة هي أيضًا التقويم «{calendar}»: تُشارَك مواعيده مع الأشخاص أنفسهم.
+	This calendar also holds the task list “{list}”: its tasks are shared with the same people.	يحتوي هذا التقويم أيضًا على قائمة المهام «{list}»: تُشارَك مهامها مع الأشخاص أنفسهم.
+	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	بعد القبول، يذكر اسم التقويم ممّن هو، وترنّ تذكيرات مواعيده هنا كتذكيرات تقاويمك.
 share	Accept	قبول
 share	Decline	رفض

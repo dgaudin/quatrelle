@@ -5,7 +5,7 @@
 //! changes is asked, once; read again after, whatever the answer was: an answer that got lost is
 //! settled by what the server lists, never by asking twice.
 
-use quatrelle_model::job::{Sharees, permission_gaps, permission_steps};
+use quatrelle_model::job::{PUBLIC_LINK_APPEARED, Sharees, permission_gaps, permission_steps};
 
 use super::*;
 
@@ -29,8 +29,10 @@ pub(super) fn exchanged<S>(
     let before = listed(&now).clone();
     let Some(set) = set else { return (Some(before), false, None) };
     // Never written but against what the person was shown.
-    if !seen.is_some_and(|seen| seen.same_as(&before)) {
-        return (Some(before), false, Some(NetError::Refused(PERMISSIONS_CHANGED.into())));
+    if !seen.as_ref().is_some_and(|seen| seen.same_as(&before)) {
+        let link = before.is_public() && seen.is_some_and(|seen| !seen.is_public());
+        let why = if link { PUBLIC_LINK_APPEARED } else { PERMISSIONS_CHANGED };
+        return (Some(before), false, Some(NetError::Refused(why.into())));
     }
     let (given, off) = permission_steps(&before, &set);
     let written = write(&now, &given, &off);

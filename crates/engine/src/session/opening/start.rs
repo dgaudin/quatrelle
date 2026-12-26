@@ -205,6 +205,7 @@ impl Session {
             sizes: None,
             recovering: None,
             permissions: None,
+            unshared: Default::default(),
             invitations: None,
             work: Default::default(),
             assistant: None,

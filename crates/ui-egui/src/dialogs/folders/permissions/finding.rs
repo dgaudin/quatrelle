@@ -4,17 +4,31 @@
 //! people and groups its search finds, on one that shares with its own alone; the few levels it
 //! gives; a public link it made; and the notice's words, which say how the share reaches them.
 
-use quatrelle_engine::PermissionsView;
 use quatrelle_engine::model::job::{ShareReply, Who};
+use quatrelle_engine::{AlsoShared, PermissionsView};
 
 use super::*;
 
-/// Someone of a CalDAV server, with what tells them from another of the same name: their address,
-/// else what the server calls them.
-pub(super) fn principal_text(w: &Who) -> String {
-    let id = w.address().or_else(|| w.server_id()).unwrap_or_default();
-    let name = w.shown();
-    let one = if name.eq_ignore_ascii_case(id) { name.to_string() } else { format!("{name} <{id}>") };
+/// The most of a name shown, so that what comes after it stays in the window (characters).
+const NAME_SHOWN: usize = 48;
+
+/// Someone of a CalDAV server: their name, what the server calls them, always, and their address.
+/// The name is what they chose, and on some servers the address too: only what the server calls
+/// them can't be another's.
+pub(crate) fn principal_text(w: &Who) -> String {
+    let id = w.server_id().unwrap_or_default();
+    let name = match w {
+        Who::Principal { name, .. } => name.trim(),
+        _ => w.shown(),
+    };
+    let mut one = match name.char_indices().nth(NAME_SHOWN) {
+        _ if name.is_empty() => id.to_string(),
+        Some((cut, _)) => format!("{}… [{id}]", name.get(..cut).unwrap_or_default()),
+        None => format!("{name} [{id}]"),
+    };
+    if let Some(address) = w.address().filter(|a| !a.eq_ignore_ascii_case(id)) {
+        one.push_str(&format!(" <{address}>"));
+    }
     if matches!(w, Who::Principal { group: true, .. }) { tf!("{name} (group)", name = one) } else { one }
 }
 
@@ -33,6 +47,24 @@ pub(super) fn public_line(ui: &mut Ui, t: &Tokens, read: &PermissionSet) {
         let said =
             tl!("There's a public link to this one: anyone who has it can read everything in it. It's made and removed on the server's own page.");
         ui.add(egui::Label::new(RichText::new(said).color(t.warn)).wrap());
+    }
+}
+
+/// Said when more than what's named is shared: a collection of appointments and tasks goes whole.
+pub(super) fn also_text(s: &Session, account: &str, folder: &PermissionFolder) -> Option<String> {
+    s.also_shared(account, folder).map(|also| match also {
+        AlsoShared::Appointments(calendar) => {
+            tf!("This list is also the calendar “{calendar}”: its appointments are shared with the same people.", calendar = calendar)
+        }
+        AlsoShared::Tasks(list) => {
+            tf!("This calendar also holds the task list “{list}”: its tasks are shared with the same people.", list = list)
+        }
+    })
+}
+
+pub(super) fn also_line(ui: &mut Ui, t: &Tokens, also: Option<&String>) {
+    if let Some(also) = also {
+        ui.add(egui::Label::new(RichText::new(also).color(t.warn)).wrap());
     }
 }
 

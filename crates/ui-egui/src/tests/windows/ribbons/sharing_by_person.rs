@@ -67,6 +67,7 @@ fn looks() -> Vec<Look> {
         shared: false,
         found,
         finding,
+        known: Vec::new(),
     };
     let ana = || person("users/ana", "Ana Diaz", "ana@studio.example");
     let mut out: Vec<Look> = Vec::new();
@@ -153,6 +154,7 @@ fn a_calendar_shared_with_me_is_accepted_from_the_ribbon() {
         "Ana Diaz <ana@studio.example> shares the calendar “Work” with you",
         "You could read it and change it.",
         "bo@studio.example shares a calendar with you",
+        "Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.",
     ] {
         assert!(drawn.iter().any(|t| t == said), "{said}: {drawn:?}");
     }
@@ -194,12 +196,12 @@ fn a_calendar_is_shared_with_someone_the_server_finds() {
     a.session.apply(Event::Sharees { account: id.clone(), ask, found: found(), error: None });
     // Two people of one name are told apart; nobody is taken by what was typed alone.
     let drawn = texts(&ctx, &mut a);
-    for who in ["Ana Diaz <ana@studio.example>", "Ana Diaz <ana2>", "Team (group)"] {
+    for who in ["Ana Diaz [ana] <ana@studio.example>", "Ana Diaz [ana2]", "Team [team] (group)"] {
         assert!(drawn.iter().any(|t| t == who), "{who}: {drawn:?}");
     }
     click(&ctx, &mut a, "Continue");
     assert!(matches!(&a.ui.dialog, Some(Dialog::Share(f)) if !f.reviewing), "nobody picked yet");
-    click(&ctx, &mut a, "Ana Diaz <ana@studio.example>");
+    click(&ctx, &mut a, "Ana Diaz [ana] <ana@studio.example>");
     texts(&ctx, &mut a);
     // Another search, and whoever was picked isn't any more.
     click(&ctx, &mut a, "Find");
@@ -209,11 +211,11 @@ fn a_calendar_is_shared_with_someone_the_server_finds() {
     click(&ctx, &mut a, "Find");
     a.session.apply(Event::Sharees { account: id.clone(), ask, found: found(), error: None });
     texts(&ctx, &mut a);
-    click(&ctx, &mut a, "Ana Diaz <ana@studio.example>");
+    click(&ctx, &mut a, "Ana Diaz [ana] <ana@studio.example>");
     texts(&ctx, &mut a);
     click(&ctx, &mut a, "Continue");
     let drawn = texts(&ctx, &mut a);
-    assert!(drawn.iter().any(|t| t == "Added: Ana Diaz <ana@studio.example>, Reviewer"), "whom and at which level: {drawn:?}");
+    assert!(drawn.iter().any(|t| t == "Added: Ana Diaz [ana] <ana@studio.example>, Reviewer"), "whom and at which level: {drawn:?}");
     assert!(a.session.permissions.as_ref().is_some_and(|v| !v.writing), "nothing written yet");
     click(&ctx, &mut a, "Share");
     let asked = a.session.permissions.as_ref().and_then(|v| v.asked.clone()).expect("written");
@@ -221,6 +223,67 @@ fn a_calendar_is_shared_with_someone_the_server_finds() {
     texts(&ctx, &mut a);
     assert!(a.ui.dialog.is_none(), "closed once the notice is open");
     assert!(a.session.all_composes().any(|c| c.to == "ana@studio.example" && c.body.contains("beside your own")), "the notice, a draft");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Someone's name is what they chose, and so may their address be: a long one, or one that looks
+/// like another person's line, never hides what the server calls them.
+#[test]
+fn what_the_server_calls_someone_is_always_shown() {
+    use crate::dialogs::principal_text;
+    assert_eq!(principal_text(&person("users/eve", "Ana Diaz", "ana@studio.example")), "Ana Diaz [eve] <ana@studio.example>");
+    assert_eq!(principal_text(&person("users/ana", "", "")), "ana");
+    let long = principal_text(&person("users/eve", &"A".repeat(200), "ana@studio.example"));
+    assert!(long.find("[eve]").is_some_and(|at| at < 64), "{long}");
+}
+
+/// Nextcloud's "Personal", shared from the tasks: the permissions window and its summary say the
+/// calendar's appointments go too, before anything is written; from the calendar, its tasks. A
+/// list that's someone else's isn't offered.
+#[test]
+fn a_task_list_that_is_a_calendar_says_so_before_the_write() {
+    use quatrelle_engine::model::pim::TaskListInfo;
+    let (mut a, dir) = app("ribbon-sharing-both");
+    let ctx = egui::Context::default();
+    let id =
+        a.session.run("account.add", &json!({"email": "zoe@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    a.session.apply(Event::Status { account: id.clone(), status: SyncStatus::Online { at: NOW } });
+    let p = a.session.pim_mut(&id);
+    p.calendars = vec![CalendarInfo { id: CAL.into(), name: "Personal".into(), ..Default::default() }];
+    let ana = "https://cloud.studio.example/dav/cal/ana/";
+    p.task_lists = vec![
+        TaskListInfo { id: CAL.into(), name: "Personal".into(), shared_kind: true, ..Default::default() },
+        TaskListInfo { id: ana.into(), name: "Of Ana".into(), read_only: true, ..Default::default() },
+    ];
+    a.session.take_jobs();
+    a.run("view.module", json!({"name": "tasks"}));
+    a.ui.tab = RibbonTab::Folder;
+    texts(&ctx, &mut a);
+    // One list alone can be: the button opens its window at once.
+    click(&ctx, &mut a, "Task list permissions");
+    let bo = person("users/bo", "Bo", "");
+    let v = a.session.permissions.clone().expect("the only list that's one's own");
+    assert_eq!(v.folder, PermissionFolder::Tasks { id: CAL.into() });
+    let read = PermissionSet { calendar: false, ..set(vec![at(bo.clone(), Level::Editor)]) };
+    a.session.apply(Event::FolderPermissions { account: id.clone(), ask: v.ask, read: Some(read), wrote: false, error: None });
+    let warned = "This list is also the calendar “Personal”: its appointments are shared with the same people.";
+    let drawn = texts(&ctx, &mut a);
+    assert!(drawn.iter().any(|t| t == warned), "in the window: {drawn:?}");
+    if let Some(Dialog::Permissions(f)) = &mut a.ui.dialog {
+        f.entries = vec![at(bo, Level::Reviewer)];
+        f.reviewing = true;
+    }
+    let drawn = texts(&ctx, &mut a);
+    assert!(drawn.iter().any(|t| t == warned) && drawn.iter().any(|t| t == "Write to the server"), "in the summary: {drawn:?}");
+    a.ui.dialog = None;
+    a.run("view.module", json!({"name": "calendar"}));
+    a.ui.tab = RibbonTab::Home;
+    texts(&ctx, &mut a);
+    click(&ctx, &mut a, "Share calendar");
+    let ask = a.session.permissions.as_ref().map(|v| v.ask).expect("asked for");
+    a.session.apply(Event::FolderPermissions { account: id, ask, read: Some(set(vec![])), wrote: false, error: None });
+    let drawn = texts(&ctx, &mut a);
+    assert!(drawn.iter().any(|t| t == "This calendar also holds the task list “Personal”: its tasks are shared with the same people."), "{drawn:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -242,6 +305,9 @@ fn save_them_to_look_at() {
         let ctx = egui::Context::default();
         a.ui.dark = Some(dark);
         a.ui.language = language.into();
+        // The calendar's collection holds tasks too.
+        let tasks = quatrelle_engine::model::pim::TaskListInfo { id: CAL.into(), name: "Work".into(), shared_kind: true, ..Default::default() };
+        a.session.pim_mut("sample").task_lists.push(tasks);
         let mut screen = Screen::new(egui::vec2(w, h), 1.0);
         for (what, permissions, invitations, dialog) in looks().into_iter().filter(|(what, ..)| format!("{name}-{what}").contains(&only)) {
             (a.session.permissions, a.session.invitations, a.ui.dialog) = (permissions, invitations, Some(dialog));

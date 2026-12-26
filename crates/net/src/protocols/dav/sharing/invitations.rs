@@ -10,6 +10,7 @@
 //! account's own server is, [`MAX_SHARE_INVITATIONS`] at most.
 
 use quatrelle_model::job::{MAX_SHARE_INVITATIONS, ShareInvitation, ShareInvitations};
+use quatrelle_model::mailto::percent_decode;
 
 use super::*;
 
@@ -110,10 +111,20 @@ pub fn notifications_in(xml: &str) -> Result<(Vec<String>, bool)> {
     Ok((out, false))
 }
 
-/// The body of an answer to `to` (§5.4.1).
-pub fn reply_xml(to: &ShareInvitation, accept: bool) -> String {
-    let said = if accept { "<cs:invite-accepted/>" } else { "<cs:invite-declined/>" };
-    let name = if to.calendar.is_empty() || !accept { String::new() } else { format!("<cs:summary>{}</cs:summary>", xml_escape(&to.calendar)) };
+/// The name a calendar accepted is given among the person's own: the one it was sent with, which
+/// is a stranger's choice, and the address it's from; numbered when one of `own` has it already.
+pub fn accepted_name(to: &ShareInvitation, own: &[String]) -> String {
+    let named = if to.calendar.is_empty() { to.address.clone() } else { format!("{} ({})", to.calendar, to.address) };
+    let taken: std::collections::HashSet<String> = own.iter().map(|o| plain_name(o).to_lowercase()).collect();
+    // One more number than there are names: one of them is free.
+    let mut all = std::iter::once(named.clone()).chain((2..=taken.len().saturating_add(1)).map(|n| format!("{named} {n}")));
+    all.find(|n| !taken.contains(&n.to_lowercase())).unwrap_or(named)
+}
+
+/// The body of an answer to `to` (§5.4.1): accepted under a name ([`accepted_name`]), or declined.
+pub fn reply_xml(to: &ShareInvitation, accepted: Option<&str>) -> String {
+    let said = if accepted.is_some() { "<cs:invite-accepted/>" } else { "<cs:invite-declined/>" };
+    let name = accepted.map(|n| format!("<cs:summary>{}</cs:summary>", xml_escape(n))).unwrap_or_default();
     format!(
         "<?xml version=\"1.0\" encoding=\"utf-8\"?><cs:invite-reply xmlns:d=\"{DAV}\" xmlns:cs=\"{CS}\"><d:href>{}</d:href>{said}\
          <cs:hosturl><d:href>{}</d:href></cs:hosturl><cs:in-reply-to>{}</cs:in-reply-to>{name}</cs:invite-reply>",
@@ -121,6 +132,20 @@ pub fn reply_xml(to: &ShareInvitation, accept: bool) -> String {
         xml_escape(&to.host),
         xml_escape(&to.uid)
     )
+}
+
+/// Whether `url` is right in `collection`, on the same server: one name more, that no server
+/// reads as a way out of it. What's deleted once answered is one of these alone.
+fn right_in(collection: &str, url: &str) -> bool {
+    let (Ok(collection), Ok(url)) = (Url::parse(collection), Url::parse(url)) else { return false };
+    let names = |path: &str| path.split('/').map(percent_decode).collect::<Vec<_>>();
+    let (base, all) = (names(collection.path.trim_end_matches('/')), names(&url.path));
+    let Some((last, before)) = all.split_last() else { return false };
+    collection.origin() == url.origin()
+        && before == base.as_slice()
+        && !matches!(last.as_str(), "" | "." | "..")
+        && !last.contains(['/', '\\', '?'])
+        && !last.chars().any(char::is_control)
 }
 
 impl Dav {
@@ -147,10 +172,13 @@ impl Dav {
         if resp.status != 207 {
             return Err(NetError::No(format!("the server didn't list its invitations (HTTP {})", resp.status)));
         }
+        if !on_it(&at) {
+            return Err(NetError::Protocol("the server keeps its invitations somewhere else".into()));
+        }
         let (hrefs, more) = notifications_in(&String::from_utf8_lossy(&resp.body))?;
         let mut out = Invitations { said: ShareInvitations { more, ..Default::default() }, ..Default::default() };
         for href in hrefs {
-            let Some(url) = self.absolute(&at, &href).ok().filter(|u| on_it(u)) else {
+            let Some(url) = self.absolute(&at, &href).ok().filter(|u| right_in(&at, u)) else {
                 out.said.unread += 1;
                 continue;
             };
@@ -175,9 +203,11 @@ impl Dav {
         Ok(out)
     }
 
-    /// Accept or decline `to`, in one request sent once to the calendars' home.
-    pub fn answer_invitation(&self, home: &str, to: &ShareInvitation, accept: bool) -> Result<()> {
-        let (resp, _) = self.answered("POST", home, None, &reply_xml(to, accept), &[])?;
+    /// Accept `to` (`own`: the names of the person's calendars, which it doesn't take) or decline
+    /// it, in one request sent once to the calendars' home.
+    pub fn answer_invitation(&self, home: &str, to: &ShareInvitation, accept: bool, own: &[String]) -> Result<()> {
+        let name = accept.then(|| accepted_name(to, own));
+        let (resp, _) = self.answered("POST", home, None, &reply_xml(to, name.as_deref()), &[])?;
         match resp.status {
             200..=299 => Ok(()),
             403 => Err(NetError::No(format!("the server refused ({})", forbidden(&resp.body)))),

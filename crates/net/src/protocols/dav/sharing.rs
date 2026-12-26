@@ -12,6 +12,7 @@
 //! way of naming someone that's too long, or holds a control or bidi character, isn't kept as
 //! one (the person is listed as one the server can't name, and left as they are).
 
+pub use quatrelle_model::job::NO_SHARING;
 use quatrelle_model::job::{
     Level, MAX_PERMISSIONS, MAX_SHAREES, MAX_UNKNOWN_ENTRIES, PERMISSION_ADDRESS_BYTES, PERMISSION_EXTERNAL_BYTES, PERMISSION_NAME_CHARS, Permission,
     PermissionSet, Rights, Role, SHAREE_TEXT_CHARS, ShareReply, Sharees, Terms, Who,
@@ -27,9 +28,8 @@ use crate::ews::El;
 const OC: &str = "http://owncloud.org/ns";
 const CS: &str = "http://calendarserver.org/ns/";
 
-/// Said of a server without either dialect, of a collection it won't share, and of one that's
-/// someone else's.
-pub const NO_SHARING: &str = "this server doesn't offer sharing in a way Quatrelle knows";
+/// Said of a collection the server won't share, and of one that's someone else's (of a server
+/// without either dialect: [`NO_SHARING`]).
 pub const NOT_SHAREABLE: &str = "the server doesn't let this one be shared";
 pub const NOT_THE_OWNER: &str = "this one belongs to someone else: only they can share it";
 

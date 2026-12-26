@@ -34,6 +34,8 @@ pub struct Invites {
     pub none: bool,
     /// Where it says it is, instead of its own.
     pub elsewhere: Option<String>,
+    /// Where the first one's notification is listed, instead of its own place.
+    pub first_at: Option<String>,
     /// Another kind of notification, and one that can't be read, among them.
     pub others: bool,
     /// The answers posted.
@@ -75,13 +77,21 @@ impl Data {
             ("PROPFIND", Some("")) => {
                 let mut all = vec![response(NOTIFICATIONS, "<d:resourcetype><d:collection/><cs:notification/></d:resourcetype>")];
                 let kind = |k: &str| format!("<d:resourcetype/><cs:notificationtype><cs:{k}/></cs:notificationtype>");
-                all.extend(self.invites.held.iter().map(|h| response(&format!("{NOTIFICATIONS}{}.xml", h.uid), &kind("invite-notification"))));
+                let mut moved = self.invites.first_at.clone();
+                all.extend(self.invites.held.iter().map(|h| {
+                    let at = moved.take().unwrap_or_else(|| format!("{NOTIFICATIONS}{}.xml", h.uid));
+                    response(&at, &kind("invite-notification"))
+                }));
                 if self.invites.others {
                     all.push(response(&format!("{NOTIFICATIONS}reply.xml"), &kind("invite-reply")));
                     all.push(response(&format!("{NOTIFICATIONS}broken.xml"), &kind("invite-notification")));
                 }
                 answer("207 Multi-Status", multistatus(&all))
             }
+            ("GET", _) if self.invites.first_at.as_deref() == Some(path) => match self.invites.held.first() {
+                Some(h) => answer("200 OK", message(h)),
+                None => answer("404 Not Found", String::new()),
+            },
             ("GET", Some("broken.xml")) => answer("200 OK", "<cs:notification><cs:invite-notification>".into()),
             ("GET", Some(file)) => match self.invites.held.iter().find(|h| file == format!("{}.xml", h.uid)) {
                 Some(h) => answer("200 OK", message(h)),

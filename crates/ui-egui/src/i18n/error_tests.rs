@@ -290,10 +290,11 @@ fn permissions_changed_since_read_is_translated() {
 #[test]
 fn why_a_share_cant_be_is_translated() {
     use quatrelle_engine::PermissionsRefusal as R;
-    use quatrelle_engine::model::job::INVITATION_CHANGED;
-    let reasons = [R::NotExchange, R::NoServer, R::Graph, R::NotOwn, R::Local, R::NoFolder, R::Offline].map(R::reason);
+    use quatrelle_engine::model::job::{INVITATION_CHANGED, PUBLIC_LINK_APPEARED};
+    let reasons = [R::NotExchange, R::NoServer, R::NoSharing, R::Graph, R::NotOwn, R::Local, R::NoFolder, R::Offline].map(R::reason);
     let server = [
         INVITATION_CHANGED,
+        PUBLIC_LINK_APPEARED,
         "this server doesn't offer sharing in a way Quatrelle knows",
         "the server doesn't let this one be shared",
         "this one belongs to someone else: only they can share it",

@@ -122,3 +122,53 @@ fn a_refusal_and_a_server_without_invitations_are_said() {
     assert!(read.is_none() && error.is_some());
     assert!(other.data.lock().unwrap().log.is_empty(), "{:?}", other.data.lock().unwrap().log);
 }
+
+/// A notification said to be somewhere else than right in the notifications' collection — one of
+/// the person's own appointments, by whatever way there — is neither read nor deleted.
+#[test]
+fn only_a_notification_is_ever_deleted() {
+    for at in [
+        "/dav/cal/work/ana.ics",
+        "/dav/notifications/me/../../cal/work/ana.ics",
+        "/dav/notifications/me/%2e%2e%2F%2e%2e%2Fcal%2Fwork%2Fana.ics",
+        "/dav/notifications/me/..",
+        "/dav/notifications/me",
+        "/dav/notifications/meg/ana.xml",
+    ] {
+        let s = fake_dav::serve();
+        let (mut w, pool) = worker(&s, "invited-beside");
+        s.data.lock().unwrap().invites.first_at = Some(at.into());
+        let read = ask(&mut w, &pool, None).0.expect("listed");
+        for ana in read.waiting.iter().filter(|i| i.uid == "ana") {
+            ask(&mut w, &pool, Some(ShareAnswer { to: ana.clone(), accept: false }));
+        }
+        let log = s.data.lock().unwrap().log.clone();
+        assert!(!log.iter().any(|l| l.starts_with("DELETE") || l == &format!("GET {at}")), "{at}: {log:?}");
+        assert_eq!((read.waiting.len(), read.unread), (1, 1), "{at}: said to be unreadable here");
+        // The other one, where it should be, is answered and taken away as before.
+        assert!(ask(&mut w, &pool, Some(ShareAnswer { to: read.waiting[0].clone(), accept: false })).1);
+        assert!(s.data.lock().unwrap().log.iter().any(|l| l == "DELETE /dav/notifications/me/bo.xml"));
+    }
+}
+
+/// Accepted, a calendar is named with whom it's from, and never as one of the person's own is.
+#[test]
+fn an_accepted_calendar_says_whom_its_from() {
+    for (own, name) in [
+        (vec!["Work & more"], "<cs:summary>Work &amp; more (ana@studio.example)</cs:summary>"),
+        (
+            vec!["WORK & more (Ana@studio.example)", "work & more (ana@studio.example) 2"],
+            "<cs:summary>Work &amp; more (ana@studio.example) 3</cs:summary>",
+        ),
+    ] {
+        let s = fake_dav::serve();
+        let (mut w, pool) = worker(&s, "invited-named");
+        let calendars = own.iter().map(|n| quatrelle_model::pim::CalendarInfo { id: (*n).into(), name: (*n).into(), ..Default::default() }).collect();
+        let pim = Pim { caldav_home: Some(format!("{}/dav/cal/", s.base)), calendars, ..Default::default() };
+        w.store.save_account_doc("a1", PIM_DOC, &pim).unwrap();
+        let ana = ask(&mut w, &pool, None).0.unwrap().waiting[0].clone();
+        assert!(ask(&mut w, &pool, Some(ShareAnswer { to: ana, accept: true })).1);
+        let posted = s.data.lock().unwrap().invites.posted.clone();
+        assert!(posted.iter().any(|p| p.contains(name)), "{own:?}: {posted:?}");
+    }
+}

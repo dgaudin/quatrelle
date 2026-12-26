@@ -58,7 +58,8 @@ impl Worker {
         let session = home.ok_or_else(|| NetError::No("this account's calendars aren't on a CalDAV server".into()));
         let (read, done, error) = match session.and_then(|home| Ok((self.dav_signed_in(&pim)?, home))) {
             Ok((dav, home)) => {
-                answered(|| dav.invitations(&home), |a| dav.answer_invitation(&home, &a.to, a.accept), |at| dav.forget_notification(at), answer)
+                let own: Vec<String> = pim.calendars.iter().map(|c| c.name.clone()).collect();
+                answered(|| dav.invitations(&home), |a| dav.answer_invitation(&home, &a.to, a.accept, &own), |at| dav.forget_notification(at), answer)
             }
             Err(e) => (None, false, Some(e)),
         };

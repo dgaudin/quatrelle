@@ -5299,5 +5299,9 @@ color	None	없음
 	this invitation changed on the server meanwhile: look at it again	그동안 서버에서 이 초대가 변경되었습니다. 다시 확인하세요
 	Accept the calendar “{calendar}” that {who} shares	{who} 님이 공유하는 "{calendar}" 일정 수락
 	Decline the calendar “{calendar}” that {who} shares	{who} 님이 공유하는 "{calendar}" 일정 거절
+	a public link to this one was made on the server since it was read, so nothing was written: anyone who has it can read everything in it. Look at it again, then confirm	읽은 뒤에 서버에 공개 링크가 만들어져 아무것도 쓰지 않았습니다. 링크가 있는 사람은 누구나 모든 내용을 읽을 수 있습니다. 다시 확인한 다음 확정하세요
+	This list is also the calendar “{calendar}”: its appointments are shared with the same people.	이 목록은 일정 "{calendar}"이기도 합니다. 그 약속도 같은 사람들과 공유됩니다.
+	This calendar also holds the task list “{list}”: its tasks are shared with the same people.	이 일정에는 작업 목록 "{list}"도 들어 있습니다. 그 작업도 같은 사람들과 공유됩니다.
+	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	수락한 일정의 이름에는 누가 공유했는지 표시되며, 그 약속의 미리 알림은 내 일정과 똑같이 여기에서 울립니다.
 share	Accept	수락
 share	Decline	거절

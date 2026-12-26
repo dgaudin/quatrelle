@@ -60,7 +60,7 @@ fn an_answer_gives_back_what_came_escaped() {
         calendar: "</cs:invite-reply>".into(),
         ..Default::default()
     };
-    let doc = crate::ews::parse(&reply_xml(&i, true));
+    let doc = crate::ews::parse(&reply_xml(&i, Some(&i.calendar)));
     let r = doc.child("invite-reply").unwrap();
     assert_eq!(r.text_of("in-reply-to"), Some(i.uid.as_str()));
     assert_eq!(r.child("hosturl").and_then(|h| h.text_of("href")), Some(i.host.as_str()));

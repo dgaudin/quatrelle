@@ -15,12 +15,13 @@
 //! server says they have what was given: nothing is sent.
 
 mod finding;
+pub use finding::AlsoShared;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use quatrelle_model::job::{
-    Level, MAX_PERMISSIONS, PERMISSION_NAME_CHARS, PERMISSIONS_CHANGED, Permission, PermissionFolder, PermissionGap, PermissionSet, Rights, Sharees,
-    Who, everyone_widened, permission_changes, permission_gaps,
+    Level, MAX_PERMISSIONS, PERMISSION_NAME_CHARS, PERMISSIONS_CHANGED, PUBLIC_LINK_APPEARED, Permission, PermissionFolder, PermissionGap,
+    PermissionSet, Rights, Sharees, Who, everyone_widened, permission_changes, permission_gaps,
 };
 
 use super::*;
@@ -41,6 +42,8 @@ pub enum PermissionsRefusal {
     /// A calendar, contacts or tasks on no server that shares them: an account of mail alone, or
     /// JMAP's.
     NoServer,
+    /// On a CalDAV or CardDAV server known not to share (Google's), or that has said so.
+    NoSharing,
     /// Microsoft 365 (Graph) shares calendars alone: its mail folders, contacts and tasks aren't.
     Graph,
     /// Not one of the account's own mailbox's folders: a shared mailbox's, a public folder, the
@@ -60,6 +63,7 @@ impl PermissionsRefusal {
             PermissionsRefusal::NoAccount => "no such account",
             PermissionsRefusal::NotExchange => "only an Exchange server keeps permissions on folders",
             PermissionsRefusal::NoServer => "only one kept on an Exchange, Microsoft 365, CalDAV or CardDAV server can be shared",
+            PermissionsRefusal::NoSharing => quatrelle_model::job::NO_SHARING,
             PermissionsRefusal::Graph => "Microsoft 365 lets another program share calendars only: share this one in Outlook",
             PermissionsRefusal::NotOwn => "only the folders of the account's own mailbox: not someone else's, a public folder or the online archive",
             PermissionsRefusal::Local => "this one is kept on this computer only: nobody else sees it",
@@ -107,6 +111,9 @@ pub struct PermissionsView {
     /// (Nextcloud); `finding` while it's asked.
     pub found: Option<Sharees>,
     pub finding: bool,
+    /// Everyone its searches found since the window opened, each as named last: any of them can be
+    /// added, not only those of the last search.
+    pub known: Vec<Who>,
 }
 
 /// The levels a share of a folder shared as `read` offers, from the least: availability,
@@ -216,6 +223,9 @@ impl Session {
         if !own {
             return Some(PermissionsRefusal::NotOwn);
         }
+        if a.config.ews.is_none() && !graph && self.shares_nothing(account, folder) {
+            return Some(PermissionsRefusal::NoSharing);
+        }
         if self.prefs.work_offline || !a.status.is_online() {
             return Some(PermissionsRefusal::Offline);
         }
@@ -262,6 +272,7 @@ impl Session {
             shared: false,
             found: None,
             finding: false,
+            known: Vec::new(),
         });
         self.jobs.push(Job::FolderPermissions { account: account.to_string(), ask, folder: folder.clone(), set: None, seen: None });
         Ok(serde_json::json!({"account": account, "kind": folder.kind(), "name": name}))
@@ -371,6 +382,7 @@ impl Session {
         let (v, read, set) = self.permissions_to_write(wanted)?;
         let changes = permission_changes(&read, &set);
         let widened = everyone_widened(read.calendar, &set);
+        let also = self.also_shared(&v.account, &v.folder).map(|a| a.said());
         if changes.is_empty() {
             // Already as asked: a share's notice can go at once (the server said so last).
             if confirm && let Some(share) = share {
@@ -385,7 +397,7 @@ impl Session {
         }
         if !confirm {
             return Ok(
-                serde_json::json!({"changes": changes, "widened": widened, "public": read.is_public(), "confirm": "nothing is written until this is run again with confirm: true"}),
+                serde_json::json!({"changes": changes, "widened": widened, "public": read.is_public(), "alsoShared": also, "confirm": "nothing is written until this is run again with confirm: true"}),
             );
         }
         log::info!("{}: {} folder permissions written ({} changes)", v.account, v.folder.kind(), changes.len());
@@ -401,7 +413,7 @@ impl Session {
         // The set the summary was made on goes with it: the server is held to it just before
         // the write, and someone given rights since isn't taken off unseen.
         self.jobs.push(Job::FolderPermissions { account: v.account.clone(), ask: v.ask, folder: v.folder.clone(), set: Some(set), seen: Some(read) });
-        Ok(serde_json::json!({"writing": true, "changes": changes, "widened": widened}))
+        Ok(serde_json::json!({"writing": true, "changes": changes, "widened": widened, "alsoShared": also}))
     }
 
     /// Share the folder open in the window with `email` at `level` (a calendar: availability,
@@ -458,7 +470,9 @@ impl Session {
 
     /// The server's answer about a folder's permissions came in.
     pub(in crate::session) fn permissions_read(&mut self, account: &str, ask: u64, read: Option<PermissionSet>, wrote: bool, error: Option<String>) {
-        let Some(v) = self.permissions.as_mut().filter(|v| v.ask == ask && v.account == account) else { return };
+        let Some(folder) = self.permissions.as_ref().filter(|v| v.ask == ask && v.account == account).map(|v| v.folder.clone()) else { return };
+        self.note_sharing(account, &folder, read.is_some(), error.as_deref());
+        let Some(v) = self.permissions.as_mut() else { return };
         let after_write = v.writing;
         v.loading = false;
         v.writing = false;
@@ -466,7 +480,7 @@ impl Session {
         v.error = error;
         // Nothing written: the permissions had changed since they were read. What the server has
         // now is shown, to be looked at and confirmed again; no gap, no share's notice.
-        let changed = after_write && !wrote && v.error.as_deref() == Some(PERMISSIONS_CHANGED);
+        let changed = after_write && !wrote && v.error.as_deref().is_some_and(|e| [PERMISSIONS_CHANGED, PUBLIC_LINK_APPEARED].contains(&e));
         if changed {
             v.asked = None;
             v.share = None;

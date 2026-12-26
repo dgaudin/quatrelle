@@ -5300,5 +5300,9 @@ color	None	Ninguno
 	this invitation changed on the server meanwhile: look at it again	esta invitación cambió entretanto en el servidor: mírela de nuevo
 	Accept the calendar “{calendar}” that {who} shares	Aceptar el calendario «{calendar}» que comparte {who}
 	Decline the calendar “{calendar}” that {who} shares	Rechazar el calendario «{calendar}» que comparte {who}
+	a public link to this one was made on the server since it was read, so nothing was written: anyone who has it can read everything in it. Look at it again, then confirm	desde que se leyó se creó en el servidor un enlace público a este elemento, así que no se escribió nada: quien lo tenga puede leerlo todo. Vuelva a mirarlo y confirme
+	This list is also the calendar “{calendar}”: its appointments are shared with the same people.	Esta lista es también el calendario «{calendar}»: sus citas se comparten con las mismas personas.
+	This calendar also holds the task list “{list}”: its tasks are shared with the same people.	Este calendario contiene también la lista de tareas «{list}»: sus tareas se comparten con las mismas personas.
+	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	Una vez aceptado, el nombre de un calendario dice de quién viene, y los avisos de sus citas suenan aquí como los de los suyos.
 share	Accept	Aceptar
 share	Decline	Rechazar

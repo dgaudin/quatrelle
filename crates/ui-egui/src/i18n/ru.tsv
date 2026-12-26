@@ -5301,5 +5301,9 @@ color	None	Нет
 	this invitation changed on the server meanwhile: look at it again	это приглашение тем временем изменилось на сервере: посмотрите его ещё раз
 	Accept the calendar “{calendar}” that {who} shares	Принять календарь «{calendar}», к которому открывает доступ {who}
 	Decline the calendar “{calendar}” that {who} shares	Отклонить календарь «{calendar}», к которому открывает доступ {who}
+	a public link to this one was made on the server since it was read, so nothing was written: anyone who has it can read everything in it. Look at it again, then confirm	с момента чтения на сервере появилась общедоступная ссылка на этот элемент, поэтому ничего не записано: любой, у кого она есть, может прочитать всё. Посмотрите ещё раз и подтвердите
+	This list is also the calendar “{calendar}”: its appointments are shared with the same people.	Этот список — также календарь «{calendar}»: его встречи становятся доступны тем же людям.
+	This calendar also holds the task list “{list}”: its tasks are shared with the same people.	В этом календаре есть и список задач «{list}»: его задачи становятся доступны тем же людям.
+	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	После принятия в названии календаря указано, от кого он, а напоминания о его встречах срабатывают здесь так же, как ваши.
 share	Accept	Принять
 share	Decline	Отклонить

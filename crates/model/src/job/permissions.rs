@@ -449,7 +449,8 @@ impl PermissionSet {
     }
 
     /// Whether `other` lists the same people with the same rights, in any order, and the same
-    /// entries it can't name: a summary made on this set still holds for it.
+    /// entries it can't name, a public link in both or in neither, and the same people who can't be
+    /// taken off: a summary made on this set still holds for it.
     pub fn same_as(&self, other: &PermissionSet) -> bool {
         let people = |s: &PermissionSet| {
             let mut v: Vec<(String, Rights, bool)> = s.entries.iter().map(|p| (p.who.key(), p.rights, p.unreadable)).collect();
@@ -461,7 +462,13 @@ impl PermissionSet {
             v.sort();
             v
         };
-        self.calendar == other.calendar && self.cut == other.cut && unknown(self) == unknown(other) && people(self) == people(other)
+        let fixed = |s: &PermissionSet| s.terms.as_ref().map(|t| t.fixed.clone()).unwrap_or_default();
+        self.calendar == other.calendar
+            && self.cut == other.cut
+            && self.is_public() == other.is_public()
+            && fixed(self) == fixed(other)
+            && unknown(self) == unknown(other)
+            && people(self) == people(other)
     }
 }
 
@@ -470,6 +477,13 @@ impl PermissionSet {
 /// Outlook or elsewhere). Written anyway, the set would take away what was given since, unseen.
 pub const PERMISSIONS_CHANGED: &str =
     "the permissions changed on the server since they were read, so nothing was written: look at them again, then confirm";
+
+/// The same, a public link made on the server since: whoever has it reads everything in the
+/// folder, which the summary didn't say.
+pub const PUBLIC_LINK_APPEARED: &str = "a public link to this one was made on the server since it was read, so nothing was written: anyone who has it can read everything in it. Look at it again, then confirm";
+
+/// What a server with no way of sharing Quatrelle knows is said to be.
+pub const NO_SHARING: &str = "this server doesn't offer sharing in a way Quatrelle knows";
 
 /// Which folder's permissions: one of the mailbox's mail folders (by its path), a calendar, an
 /// address book or a task list (by the ids the account keeps them under; a task list's empty

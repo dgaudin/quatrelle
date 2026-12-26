@@ -12,6 +12,8 @@ pub use go_to::GoTo;
 mod move_across;
 mod permissions;
 pub use move_across::NewFolder;
+#[cfg(test)]
+pub(crate) use permissions::principal_text;
 pub use permissions::{PermissionsForm, ShareForm};
 pub(crate) use permissions::{draw_invitations, draw_permissions, draw_share, open_invitations, open_permissions};
 

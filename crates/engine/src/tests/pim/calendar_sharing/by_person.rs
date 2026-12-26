@@ -14,14 +14,14 @@ use quatrelle_model::{Event, SyncStatus};
 use super::*;
 use crate::PermissionsRefusal as R;
 
-const CAL: &str = "https://cloud.studio.example/dav/cal/work/";
-const BOOK: &str = "https://cloud.studio.example/dav/card/main/";
+pub(super) const CAL: &str = "https://cloud.studio.example/dav/cal/work/";
+pub(super) const BOOK: &str = "https://cloud.studio.example/dav/card/main/";
 
-fn at(who: Who, level: Level) -> Permission {
+pub(super) fn at(who: Who, level: Level) -> Permission {
     Permission { who, rights: level.rights().unwrap_or_default(), said: None, unreadable: false }
 }
 
-fn person(id: &str, name: &str, address: &str) -> Who {
+pub(super) fn person(id: &str, name: &str, address: &str) -> Who {
     Who::Principal { href: format!("principal:principals/{id}"), name: name.into(), address: address.into(), group: id.starts_with("groups/") }
 }
 
@@ -29,7 +29,7 @@ fn user(address: &str) -> Who {
     Who::User { address: address.into(), name: String::new(), sid: String::new() }
 }
 
-fn nextcloud(entries: Vec<Permission>) -> PermissionSet {
+pub(super) fn nextcloud(entries: Vec<Permission>) -> PermissionSet {
     PermissionSet {
         calendar: true,
         entries,
@@ -39,7 +39,7 @@ fn nextcloud(entries: Vec<Permission>) -> PermissionSet {
 }
 
 /// An account of this address, connected, with `calendars` and `books`.
-fn account(name: &str, params: serde_json::Value, calendars: Vec<CalendarInfo>, books: Vec<BookInfo>) -> (Session, String) {
+pub(super) fn account(name: &str, params: serde_json::Value, calendars: Vec<CalendarInfo>, books: Vec<BookInfo>) -> (Session, String) {
     let mut s = Session::open(Some(temp(name)), quatrelle_model::dates::Clock::new(NOW, 0));
     let id = s.run("account.add", &params).unwrap()["account"].as_str().unwrap().to_string();
     s.apply(Event::Status { account: id.clone(), status: SyncStatus::Online { at: 1 } });
@@ -50,7 +50,7 @@ fn account(name: &str, params: serde_json::Value, calendars: Vec<CalendarInfo>, 
     (s, id)
 }
 
-fn dav(name: &str) -> (Session, String) {
+pub(super) fn dav(name: &str) -> (Session, String) {
     let calendar = |id: &str, read_only| CalendarInfo { id: id.into(), name: "Work".into(), read_only, ..Default::default() };
     account(
         name,
@@ -60,7 +60,7 @@ fn dav(name: &str) -> (Session, String) {
     )
 }
 
-fn opened(s: &mut Session, account: &str, kind: &str, id: &str, set: PermissionSet) -> u64 {
+pub(super) fn opened(s: &mut Session, account: &str, kind: &str, id: &str, set: PermissionSet) -> u64 {
     s.run("folder.permissions", &json!({"account": account, "kind": kind, "id": id})).unwrap();
     let Some(Job::FolderPermissions { ask, set: None, .. }) = s.take_jobs().pop() else { panic!("asked") };
     s.apply(Event::FolderPermissions { account: account.into(), ask, read: Some(set), wrote: false, error: None });

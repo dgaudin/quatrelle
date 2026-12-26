@@ -19,10 +19,13 @@ Microsoft asks for `calendarPermissions`.
 ## What a share goes through
 1. The server lists whom it's shared with now.
 2. Someone is chosen: their address typed, or picked among those the server found, each shown with
-   their address (or the server's name for them), so two people of one name are told apart. A name
-   typed but not picked is nobody.
+   their name, what the server calls them in brackets, and their address: `Ana Diaz [ana] <ana@studio.example>`.
+   The name is what they chose, and on a Nextcloud the address too: only the bracketed one can't be
+   someone else's. A name typed but not picked is nobody. Whoever any search of the window found can
+   be added until it closes (the last 2,000 of them).
 3. A summary says who gets which level, or loses it. Nothing has been written yet.
-4. The server is read again: if anything changed since the first reading, nothing is written.
+4. The server is read again: if anything changed since the first reading, nothing is written. A public
+   link made meanwhile stops it too, and is what the window says.
 5. **Only what changes is sent**, for the people it's about. Those left alone aren't named, so an
    answer that came in part takes nobody's access away.
 6. The server is read once more, and what it didn't do is said (Nextcloud leaves someone it doesn't
@@ -35,6 +38,15 @@ window shows how far it went.
 A server that lists more than 256 people, or someone it can't name plainly, is shown, and
 that share isn't changed here.
 
+A server known not to share isn't offered: Google's, and one that has said so since the program
+started (its calendars and its address books each say for themselves).
+
+## A list that is a calendar too
+Nextcloud's *Personal* holds appointments and tasks in one collection, and a collection is shared
+whole. The window, its summary, and the answer a command gives without `confirm` (`alsoShared`) say
+so and name the other side: sharing the list gives the calendar's appointments, sharing the calendar
+gives the list's tasks. A list that's read only or someone else's isn't offered.
+
 ## Public links
 Quatrelle never makes one. When the server says one exists (`CS:publish-url`), the window says so
 above the rest: anyone who has it reads the whole calendar. It's removed on the server's page.
@@ -45,7 +57,14 @@ answer (CalendarServer's way) holds an invitation: Calendar › Home › Open ca
 shared with me…** lists them, with who shares, their whole address, and whether the calendar could be
 changed too. Accept, and the calendars are read again; Decline, and the server is told. The server
 is asked only when the window is opened, 20 invitations at most; the shared calendar's address is
-given back to the server and never opened from here.
+given back to the server and never opened from here. An invitation listed anywhere else than right in
+the server's collection of notifications is counted as unreadable: only a notification is ever
+deleted.
+
+A calendar accepted is named with the address it's from, `Work (ana@studio.example)`, numbered when
+one of one's own has that name already. That name goes with the answer (`CS:summary`); a server that
+doesn't take it lists the calendar under the name its sender gave. Its reminders ring like those of
+one's own calendars, and the window says so before the answer.
 
 ## Commands
 `calendar.share`, `contacts.share`, `folder.permissions`, `folder.findPeople`,
