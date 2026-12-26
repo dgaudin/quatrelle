@@ -20,6 +20,7 @@ bin = [
     { name = "address_book", bench = false, test = false, doc = false, path = "fuzz_targets/net/exchange/address_book.rs" }, # an organisation's address book: NSPI's answers, the offline copy, colleagues' cards, the copy kept here
     { name = "work_time", bench = false, test = false, doc = false, path = "fuzz_targets/calendar/work_time.rs" }, # a mailbox's work time: Exchange's document read, changed in place and made again; Graph's workingHours and its zone of one's own read and written back
     { name = "availability", bench = false, test = false, doc = false, path = "fuzz_targets/calendar/availability.rs" }, # a CalDAV server's work time (RFC 7953 VAVAILABILITY): read whole within its caps, written back and read back the same
+    { name = "task", bench = false, test = false, doc = false, path = "fuzz_targets/calendar/task.rs" }, # a CalDAV server's task (VTODO): read within its caps, changed in place, followed as it repeats
     { name = "proppatch_status", bench = false, test = false, doc = false, path = "fuzz_targets/calendar/proppatch_status.rs" }, # how a CalDAV server says a work time written went: a PROPPATCH's multistatus
     { name = "crossing", bench = false, test = false, doc = false, path = "fuzz_targets/calendar/crossing.rs" }, # a CalDAV meeting crossed by an answer (412): the user's copy and the server's merged, that meeting only, no answer put back, nothing changed here lost
     { name = "ical", bench = false, test = false, doc = false, path = "fuzz_targets/ical.rs" }, # calendar files and WebDAV replies, rooms among them
