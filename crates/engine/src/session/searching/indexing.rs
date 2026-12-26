@@ -67,6 +67,8 @@ pub(crate) struct SearchIndex {
     pub(super) reread: Reread,
     /// The words of the files attached, by folder (`inside.rs`).
     pub(super) inside: HashMap<(String, String), super::inside::Inside>,
+    /// Folders whose words were looked for.
+    pub(super) looked_inside: HashSet<(String, String)>,
 }
 
 impl SearchIndex {
@@ -301,6 +303,7 @@ impl Session {
             ahead: None,
             reread: Reread::default(),
             inside: HashMap::new(),
+            looked_inside: HashSet::new(),
         });
     }
 

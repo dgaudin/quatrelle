@@ -57,6 +57,7 @@ fn two() -> Vec<(&'static str, Option<String>)> {
 fn window(store: &Store) -> Session {
     let mut s = Session::open(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW, 0));
     s.defer_index_reading(true);
+    s.prefs.search_in_files = true;
     s
 }
 
@@ -93,7 +94,11 @@ fn find(s: &mut Session, q: &str) -> Vec<String> {
 /// The file and the words shown for the only message found.
 fn shown(s: &mut Session) -> Option<(String, String)> {
     let list = s.list.clone();
-    assert!(!s.find_excerpts(&list));
+    // Looked for on the lane, someone being there or not.
+    while s.find_excerpts(&list) {
+        s.take_files_work(0).expect("the lane is asked").run();
+        s.take_files_work(0);
+    }
     let e = s.excerpt_of(&list.first()?.key)?;
     Some((e.file.clone(), e.text.clone()))
 }
@@ -153,11 +158,15 @@ fn what_the_files_say_is_found_once_nobody_is_at_the_window() {
     assert_eq!(store.reads(), read);
     // So does the command line, which reads no file by itself.
     let mut s = Session::open(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW, 0));
+    s.prefs.search_in_files = true;
     assert!(s.take_files_work(1_000).is_none());
     s.run("search.run", &json!({"query": "infile:cinnamon"})).unwrap();
     assert_eq!(s.list.len(), 1);
-    let r = s.agent_read("search_mail", &json!({"query": "infile:cinnamon"})).unwrap();
-    assert_eq!(r["messages"].as_array().unwrap().len(), 1, "an agent too");
+    // An agent doesn't: it can't open the files, nor guess what they say word by word.
+    for q in ["infile:cinnamon", "cinnamon", "\"cinnamon\""] {
+        let r = s.agent_read("search_mail", &json!({"query": q})).unwrap();
+        assert_eq!(r["messages"].as_array().unwrap().len(), 0, "{q}");
+    }
     done(s);
 }
 
@@ -199,6 +208,7 @@ fn what_goes_takes_its_files_words_along() {
     store.save_folder("a1", "INBOX", &quatrelle_store::FolderState { messages, ..st }).unwrap();
     let mut s = window(&store);
     assert_eq!(find(&mut s, "deposit"), NONE);
+    s.clock.now += 3600;
     let words = |store: &Store| String::from_utf8_lossy(&store.load_files_index("a1", "INBOX").unwrap_or_default()).into_owned();
     assert!(words(&store).contains("deposit"));
     assert!(away(&mut s));
@@ -261,7 +271,7 @@ fn turned_off_what_was_read_goes() {
 }
 
 /// The app stopped with no end as it read a message: that one is read alone the next time, given
-/// up the third, and the others are read.
+/// up if it stops it again, and the others are read.
 #[test]
 fn a_message_that_stops_the_app_is_given_up() {
     const NOTE: &str = "files-reading.json";
@@ -275,9 +285,9 @@ fn a_message_that_stops_the_app_is_given_up() {
     assert!(away(&mut window(&store)));
     assert_eq!(store.files_read("a1", "INBOX").len(), 2);
     assert!(left(&store).is_null());
-    // Alone, twice.
+    // Alone: the second time.
     store.forget_files("a1", "INBOX").unwrap();
-    note(2, &[(1, 1)]);
+    note(1, &[(1, 1)]);
     let mut s = window(&store);
     assert!(away(&mut s));
     assert_eq!(store.load_files_text(&key(1)).unwrap().files, []);
@@ -305,5 +315,128 @@ fn an_enciphered_message_isnt_read() {
         assert_eq!(store.load_files_text(&key(uid)).unwrap().files, [], "{uid}");
     }
     assert_eq!(find(&mut s, "infile:hidden"), NONE);
+    done(s);
+}
+
+fn words(store: &Store, folder: &str) -> Vec<u8> {
+    store.load_files_index("a1", folder).unwrap_or_default()
+}
+
+/// Off until it's turned on, and said so in the settings either way: a version that doesn't know
+/// it leaves it off.
+#[test]
+fn it_is_off_until_turned_on() {
+    let store = mailbox("inside-first", &two());
+    let mut s = Session::open(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW, 0));
+    s.defer_index_reading(true);
+    assert!(!s.prefs.search_in_files);
+    away(&mut s);
+    assert_eq!(store.files_read("a1", "INBOX").len(), 0);
+    for on in [false, true] {
+        s.prefs.search_in_files = on;
+        assert_eq!(serde_json::to_value(&s.prefs).unwrap()["searchInFiles"], on);
+    }
+    done(s);
+}
+
+/// Junk Email is never read, nor what is inside it; what was read of a folder that became it, or
+/// that the search left, goes.
+#[test]
+fn junk_is_never_read() {
+    let store = mailbox("inside-junk", &two());
+    let folder = |path: &str, role: FolderRole| Folder {
+        account: "a1".into(),
+        path: path.into(),
+        role,
+        delimiter: Some('/'),
+        selectable: true,
+        ..Default::default()
+    };
+    let mut folders = vec![
+        folder("INBOX", FolderRole::Inbox),
+        folder("Spam", FolderRole::Junk),
+        folder("Spam/Old", FolderRole::Other),
+        folder("Trips", FolderRole::Other),
+    ];
+    store.save_folders("a1", &folders).unwrap();
+    for f in ["Spam", "Spam/Old", "Trips"] {
+        let k = MessageKey { folder: f.into(), ..key(1) };
+        store.write_body(&k, mail("Offer", &[("o.txt", "a prize")]).as_bytes()).unwrap();
+        let m = Summary { key: k, subject: f.into(), date: NOW - 9, has_attachments: true, ..Default::default() };
+        store.save_folder("a1", f, &quatrelle_store::FolderState { validity: 1, messages: vec![m], ..Default::default() }).unwrap();
+    }
+    let read = |f: &str| store.files_read("a1", f).len();
+    let mut s = window(&store);
+    away(&mut s);
+    assert_eq!((read("INBOX"), read("Trips"), read("Spam"), read("Spam/Old")), (2, 1, 0, 0));
+    assert_eq!(find(&mut s, "prize"), ["Trips"]);
+    assert!(s.files_kept_size().is_some_and(|n| n > 0), "measured without them");
+    folders[3].archive = true;
+    folders[0].role = FolderRole::Junk;
+    store.save_folders("a1", &folders).unwrap();
+    let mut s = window(&store);
+    away(&mut s);
+    assert_eq!((read("INBOX"), read("Trips")), (0, 0));
+    done(s);
+}
+
+/// A message come: found, and the folder's words not written again for it alone before an hour. A
+/// start with nothing new reads nothing over, and still finds it.
+#[test]
+fn the_words_arent_written_again_for_each_message() {
+    let mut mails = two();
+    let store = mailbox("inside-few", &mails[..2]);
+    let mut s = window(&store);
+    away(&mut s);
+    let first = words(&store, "INBOX");
+    assert!(!first.is_empty());
+    mails[2].1 = Some(mail("Later", &[("l.txt", "cinnamon")]));
+    store.write_body(&key(3), mails[2].1.as_ref().unwrap().as_bytes()).unwrap();
+    let mut st = store.load_folder("a1", "INBOX").unwrap();
+    st.messages.push(Summary { key: key(3), subject: "Later".into(), date: NOW, has_attachments: true, ..Default::default() });
+    store.save_folder("a1", "INBOX", &st).unwrap();
+    s.clock.now += 700;
+    away(&mut s);
+    assert_eq!(store.files_read("a1", "INBOX").len(), 3);
+    assert_eq!(words(&store, "INBOX"), first, "not for one message");
+    let mut s = window(&store);
+    assert_eq!(find(&mut s, "cinnamon"), ["Later"], "in a new run, from its own text");
+    assert_eq!(find(&mut s, "deposit"), ["Lease"]);
+    s.clock.now += 3700;
+    away(&mut s);
+    assert_ne!(words(&store, "INBOX"), first, "after an hour");
+    done(s);
+}
+
+#[test]
+fn a_start_reads_no_folder_over() {
+    let store = mailbox("inside-start", &two()[..2]);
+    away(&mut window(&store));
+    // (Damaged on purpose: a pass over the folder would write it again.)
+    store.save_files_index("a1", "INBOX", b"damaged").unwrap();
+    let mut s = window(&store);
+    away(&mut s);
+    assert_eq!(words(&store, "INBOX"), b"damaged", "nothing changed: it isn't looked at");
+    // A search that can't read it has it done again.
+    find(&mut s, "deposit");
+    let mut s = window(&store);
+    away(&mut s);
+    assert_eq!(find(&mut s, "deposit"), ["Lease"]);
+    done(s);
+}
+
+/// No more than three thousand words of a message, and no number.
+#[test]
+fn so_many_words_of_a_message_are_kept() {
+    let letters = |n: usize| (0..4).map(|i| char::from(b'a' + u8::try_from(n / 26usize.pow(i) % 26).unwrap())).collect::<String>();
+    let long: String = (0..3500).map(|n| format!("{}\r\n", letters(n))).collect();
+    let store =
+        mailbox("inside-long", &[("Long", Some(mail("Long", &[("l.txt", &long)]))), ("Bill", Some(mail("Bill", &[("b.txt", "total 1240 due")])))]);
+    let mut s = window(&store);
+    away(&mut s);
+    let ix = quatrelle_model::search::FolderIndex::from_bytes("a1", "INBOX", &words(&store, "INBOX")).unwrap().index;
+    assert!((3000..3003).contains(&ix.words()), "{}", ix.words());
+    assert_eq!((ix.prefix("total").len(), ix.prefix("1240").len()), (1, 0));
+    assert_eq!(find(&mut s, "\"total 1240\""), ["Bill"], "a phrase is read in the file");
     done(s);
 }

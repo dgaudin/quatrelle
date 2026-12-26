@@ -5409,6 +5409,12 @@ Junk level	High	高
 	In the browser, the files attached to messages aren't searched.	在浏览器中，不会搜索附件的内容。
 	PDF, Word, Excel, PowerPoint, OpenDocument, text and web files, and attached messages. Only those already on this computer are read: nothing is downloaded for it, and a protected file is left out.	PDF、Word、Excel、PowerPoint、OpenDocument、文本和网页文件，以及附加的邮件。只读取已在此电脑上的文件：不会为此下载任何内容，受保护的文件会被略过。
 	Search inside attachments	在附件内容中搜索
-	They're read while you're away from the window. Type infile: before a word to look only in them.	在您不使用窗口时读取。在字词前键入 infile: 可只在附件内容中查找。
+	Their text is read while you're away from the window, never in Junk Email, and kept on this computer: about 5 MB for 1,000 files. A number is found only in a phrase with other words. Type infile: before a word to look only in them.	在您不使用窗口时读取其文字并保存在此计算机上，绝不读取“垃圾邮件”中的附件：每 1,000 个文件约 5 MB。数字只有在与其他字词组成的短语中才能找到。在字词前键入 infile: 可只在附件内容中查找。
+	The text of attachments isn't searched. Turned on, it's read while you're away from the window and kept on this computer.	目前不搜索附件的文字。启用后，会在您不使用窗口时读取这些文字并保存在此计算机上。
+	Attachments are read while you're away from the window. Those not read yet aren't found.	附件在您不使用窗口时读取。尚未读取的附件无法找到。
+	Look only in what the attachments say	只在附件的文字中查找
+	Folders left out of the search: the words of their attachments would take too much memory	未纳入搜索的文件夹：其附件的字词会占用过多内存
+	Messages whose attachments have more words than are kept: some aren't found	附件字词超过保存数量的邮件：部分字词无法找到
+	An attachment took too long to read. The others are read once Quatrelle is started again.	有一个附件读取时间过长。其余附件将在下次启动 Quatrelle 后读取。
 	Being read now	正在读取
 	Room it takes on this computer	在此电脑上占用的空间

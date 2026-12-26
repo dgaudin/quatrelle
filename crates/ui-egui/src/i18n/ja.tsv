@@ -5398,6 +5398,12 @@ Junk level	High	高
 	In the browser, the files attached to messages aren't searched.	ブラウザーでは、添付ファイルの中は検索されません。
 	PDF, Word, Excel, PowerPoint, OpenDocument, text and web files, and attached messages. Only those already on this computer are read: nothing is downloaded for it, and a protected file is left out.	PDF、Word、Excel、PowerPoint、OpenDocument、テキスト、Web の各ファイルと、添付されたメッセージが対象です。読み取るのは既にこのコンピューターにあるものだけで、そのために何かをダウンロードすることはありません。保護されたファイルは対象外です。
 	Search inside attachments	添付ファイルの中を検索する
-	They're read while you're away from the window. Type infile: before a word to look only in them.	ウィンドウを操作していない間に読み取られます。単語の前に infile: と入力すると、添付ファイルの中だけを検索します。
+	Their text is read while you're away from the window, never in Junk Email, and kept on this computer: about 5 MB for 1,000 files. A number is found only in a phrase with other words. Type infile: before a word to look only in them.	ウィンドウを操作していない間に内容が読み取られ、このコンピューターに保存されます。迷惑メールの中は読み取られません。目安は 1,000 ファイルで約 5 MB です。数字は、ほかの単語を含む語句の中でだけ見つかります。単語の前に infile: と入力すると、添付ファイルの中だけを検索します。
+	The text of attachments isn't searched. Turned on, it's read while you're away from the window and kept on this computer.	添付ファイルの内容は検索されていません。オンにすると、ウィンドウを操作していない間に内容が読み取られ、このコンピューターに保存されます。
+	Attachments are read while you're away from the window. Those not read yet aren't found.	添付ファイルは、ウィンドウを操作していない間に読み取られます。まだ読み取られていないものは見つかりません。
+	Look only in what the attachments say	添付ファイルの内容だけを検索する
+	Folders left out of the search: the words of their attachments would take too much memory	検索から除外されたフォルダー: 添付ファイルの単語がメモリを使いすぎるため
+	Messages whose attachments have more words than are kept: some aren't found	添付ファイルの単語が保存できる数より多いメッセージ: 見つからない単語があります
+	An attachment took too long to read. The others are read once Quatrelle is started again.	添付ファイルの読み取りに時間がかかりすぎました。残りは、次に Quatrelle を起動したときに読み取られます。
 	Being read now	読み取り中
 	Room it takes on this computer	このコンピューターでの使用容量

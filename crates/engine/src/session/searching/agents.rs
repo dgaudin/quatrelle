@@ -5,7 +5,8 @@
 //! it, over the folders' lists and the text of the messages downloaded, apart from the search
 //! box's own search: the window's list, selection, reading pane and search stay as they are.
 //! What a message's summary settles is settled from it; what needs its words is read from its
-//! text, the newest first, as many as [`TEXTS_READ`].
+//! text, the newest first, as many as [`TEXTS_READ`]. What the files attached say isn't searched:
+//! an agent can't open them, and would guess what they hold a word at a time.
 
 use std::cmp::Reverse;
 use std::sync::Arc;
@@ -75,15 +76,7 @@ impl Session {
             };
             texts_read += 1;
             let names = names.then(|| quatrelle_mime::index_doc(&raw).names.join("\n"));
-            let files = if m.has_attachments { self.files_said(&m.key) } else { None };
-            let doc = Doc {
-                summary: &m,
-                body: Some(&text),
-                names: names.as_deref(),
-                files: files.as_deref().map(Vec::as_slice),
-                indexed: false,
-                awaiting: false,
-            };
+            let doc = Doc { summary: &m, body: Some(&text), names: names.as_deref(), files: None, indexed: false, awaiting: false };
             if q.matches(&doc) {
                 hits.push(m);
             }

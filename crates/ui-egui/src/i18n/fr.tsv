@@ -5401,6 +5401,12 @@ Junk level	High	Élevé
 	In the browser, the files attached to messages aren't searched.	Dans le navigateur, la recherche ne regarde pas dans les pièces jointes.
 	PDF, Word, Excel, PowerPoint, OpenDocument, text and web files, and attached messages. Only those already on this computer are read: nothing is downloaded for it, and a protected file is left out.	Fichiers PDF, Word, Excel, PowerPoint, OpenDocument, texte et web, et messages joints. Seuls ceux qui sont déjà sur cet ordinateur sont lus : rien n’est téléchargé pour cela, et un fichier protégé est laissé de côté.
 	Search inside attachments	Chercher dans les pièces jointes
-	They're read while you're away from the window. Type infile: before a word to look only in them.	Elles sont lues quand vous n’êtes pas devant la fenêtre. Tapez infile: devant un mot pour ne chercher que dedans.
+	Their text is read while you're away from the window, never in Junk Email, and kept on this computer: about 5 MB for 1,000 files. A number is found only in a phrase with other words. Type infile: before a word to look only in them.	Leur texte est lu quand vous n’êtes pas devant la fenêtre, jamais dans le Courrier indésirable, et gardé sur cet ordinateur : environ 5 Mo pour 1 000 fichiers. Un nombre n’est trouvé que dans une expression avec d’autres mots. Tapez infile: devant un mot pour ne chercher que dedans.
+	The text of attachments isn't searched. Turned on, it's read while you're away from the window and kept on this computer.	La recherche ne regarde pas dans les pièces jointes. Si vous l’activez, leur texte est lu quand vous n’êtes pas devant la fenêtre et gardé sur cet ordinateur.
+	Attachments are read while you're away from the window. Those not read yet aren't found.	Les pièces jointes sont lues quand vous n’êtes pas devant la fenêtre. Celles qui ne sont pas encore lues ne sont pas trouvées.
+	Look only in what the attachments say	Chercher seulement dans le texte des pièces jointes
+	Folders left out of the search: the words of their attachments would take too much memory	Dossiers laissés hors de la recherche : les mots de leurs pièces jointes prendraient trop de mémoire
+	Messages whose attachments have more words than are kept: some aren't found	Messages dont les pièces jointes ont plus de mots qu’il n’en est gardé : certains ne sont pas trouvés
+	An attachment took too long to read. The others are read once Quatrelle is started again.	Une pièce jointe a mis trop de temps à être lue. Les autres le seront au prochain démarrage de Quatrelle.
 	Being read now	Lecture en cours
 	Room it takes on this computer	Place prise sur cet ordinateur

@@ -327,6 +327,7 @@ impl Session {
         // and the one open gone, so nothing can be written there any more.
         self.talk_reconcile();
         self.cache.retain(|(a, _), _| a != id);
+        self.files_account_gone(id);
         self.forget_echoes(id);
         self.subjects_account_gone(id);
         self.pim.remove(id);

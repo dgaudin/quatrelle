@@ -341,7 +341,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"on": s.prefs.search_in_files, "bytes": s.files_kept_size(), "foldersRead": read, "folders": folders}))
         })
         .params(
-            r#"{"on"?: bool} (on by default: the files attached to the mail kept here are read while nobody is at the window, and nothing is downloaded for it; off, what was read of them is removed; without `on`, the current value; `bytes`: what it takes on the disk, null until it's measured)"#,
+            r#"{"on"?: bool} (off by default. On, the files attached to the mail kept here are read while nobody is at the window, those in Junk Email never, and nothing is downloaded for it; off, what was read of them is removed; without `on`, the current value; `bytes`: what it takes on the disk, null until it's measured)"#,
         )
         .asks_when(|_, v| p::bool(v, "on").is_some()),
         // Home › Quick Steps

@@ -203,7 +203,12 @@ pub(super) fn search(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut wi
         (Icon::Read, "Subject", "subject:"),
         (Icon::Attach, "In attachments", "infile:"),
     ] {
-        if widgets::big_button(ui, icon, label, &t, true).clicked() {
+        let mut b = widgets::big_button(ui, icon, label, &t, true);
+        if term == "infile:" && s.files_lane() {
+            let on = s.prefs.search_in_files;
+            b = b.on_hover_text(if on { tl!("Look only in what the attachments say") } else { crate::panes::list::in_files::not_searched() });
+        }
+        if b.clicked() {
             let text = &mut st.search_text;
             if !text.is_empty() && !text.ends_with(' ') {
                 text.push(' ');

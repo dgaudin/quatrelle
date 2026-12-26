@@ -73,15 +73,53 @@ fn the_words_beside_the_index_narrow_too() {
     assert!(ix.candidates(&Query::parse("infile:budget")).is_empty(), "no files known");
 }
 
-/// A document is given so many new words and no more, those it has already aside.
+/// What a stranger wrote in a file fills no memory: no more than so many words of a message, none
+/// new once there are so many in all, and no number. What the index has already is added all the
+/// same: a full one still finds what comes next by the words everyone uses.
 #[test]
-fn a_document_is_given_so_many_words() {
+fn a_file_of_words_found_nowhere_else_is_bounded() {
     let mut ix = Index::new();
-    assert_eq!(ix.add_at_most(0, "one two one two", 3), 1);
-    assert_eq!(ix.add_at_most(0, "two three four five", 1), 0);
-    assert_eq!((ix.words(), ix.prefix("three").len(), ix.prefix("four").len()), (3, 1, 0));
-    assert_eq!(ix.add_at_most(1, "anything", 0), 0);
-    assert_eq!(ix.len(), 2, "it's a document all the same");
+    assert_eq!(ix.add_within(0, "one two one two", 3, 100), (1, true));
+    assert_eq!(ix.add_within(0, "two three", 1, 100), (0, true), "all in");
+    assert_eq!(ix.add_within(0, "one three two four", 0, 100), (0, false), "one is left out");
+    assert_eq!((ix.words(), ix.prefix("four").len()), (3, 0));
+    assert_eq!(ix.add_within(1, "five two one", 100, 3), (98, false), "full: those it has only");
+    assert_eq!((ix.prefix("one"), ix.prefix("five").len()), ([0, 1].into(), 0));
+    let mut ix = Index::new();
+    assert!(ix.add_within(0, "Invoice 2026-118, 1240.50 EUR, 12345ab, A4 covid19", 100, 100).1);
+    for (word, found) in [("invoice", 1), ("eur", 1), ("a4", 1), ("covid19", 1), ("2026", 0), ("118", 0), ("1240", 0), ("50", 0), ("12345ab", 0)] {
+        assert_eq!(ix.prefix(word).len(), found, "{word}");
+    }
+}
+
+/// A phrase with a number in it is found by its words: the file itself says the rest.
+#[test]
+fn a_number_in_a_phrase_doesnt_hide_it() {
+    let mut ix = Index::new();
+    ix.add(0, "a subject");
+    let mut files = Index::new();
+    files.add_within(0, "invoice 2026", 100, 100);
+    let beside = |w: &str, docs: std::ops::Range<u64>, out: &mut BTreeSet<u32>| {
+        out.extend(files.prefix(w).into_iter().filter(|d| docs.contains(&u64::from(*d))))
+    };
+    let of = |q: &str| ix.candidates_in(&Query::parse(q), .., &|w, d, out| beside(w, d.clone(), out)).len();
+    assert_eq!((of("\"invoice 2026\""), of("infile:\"invoice 2026\""), of("infile:\"receipt 2026\"")), (1, 1, 0));
+    assert_eq!((of("infile:2026"), of("infile:\"2026\"")), (0, 0), "alone, it isn't looked for");
+}
+
+/// Two words asked of the files are found in two files of a message, by the index and by reading
+/// them alike.
+#[test]
+fn words_may_be_in_two_files() {
+    let files = [FileText { name: "a".into(), text: "the lease".into() }, FileText { name: "b".into(), text: "the rent".into() }];
+    let m = Summary { subject: "Papers".into(), ..Default::default() };
+    let holds = |field: Field, ws: &[&str]| {
+        let term = Term::Words(field, ws.iter().map(|w| w.to_string()).collect());
+        let q = Query { clauses: vec![Clause { term, negated: false }], ..Default::default() };
+        q.matches(&Doc { summary: &m, body: Some("text"), names: None, files: Some(&files), indexed: false, awaiting: false })
+    };
+    assert!(holds(Field::Files, &["lease", "rent"]) && holds(Field::Any, &["papers", "rent"]));
+    assert!(!holds(Field::Files, &["lease", "papers"]));
 }
 
 /// What the index settles isn't read again; a phrase, a word left out, a side of an `OR` are.

@@ -245,6 +245,7 @@ fn ten_thousand_files() {
     let window = || {
         let mut s = Session::open(Some(store.clone()), Clock::new(NOW, 0));
         s.defer_index_reading(true);
+        s.prefs.search_in_files = true;
         let started = Instant::now();
         s.set_search_clock(Some(SearchClock { budget: Duration::from_millis(6), now: Box::new(move || started.elapsed()) }));
         s

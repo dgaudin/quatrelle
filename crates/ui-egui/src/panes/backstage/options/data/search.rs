@@ -25,7 +25,9 @@ pub(in crate::panes::backstage) fn search(s: &Session, st: &UiState, ui: &mut Ui
                 ui,
                 true,
                 tl!("Search inside attachments"),
-                Some(tl!("They're read while you're away from the window. Type infile: before a word to look only in them.")),
+                Some(tl!(
+                    "Their text is read while you're away from the window, never in Junk Email, and kept on this computer: about 5 MB for 1,000 files. A number is found only in a phrase with other words. Type infile: before a word to look only in them."
+                )),
                 &mut |ui| o.switch(ui, on, tl!("Search inside attachments"), "search.files", acts),
             );
             let bytes = s.files_kept_size();
@@ -34,11 +36,29 @@ pub(in crate::panes::backstage) fn search(s: &Session, st: &UiState, ui: &mut Ui
                 acts.push(Action::Run("search.files", json!({})));
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
             }
+            if !on {
+                return;
+            }
             let room = bytes.map_or_else(|| "…".to_string(), widgets::size_text);
             let about = if s.files_being_read() { Some(tl!("Being read now")) } else { None };
             o.setting(ui, false, tl!("Room it takes on this computer"), about, &mut |ui| {
                 ui.label(RichText::new(&room).color(t.dim));
             });
+            // What isn't found is said.
+            let (folders, messages) = s.files_left_out();
+            for (n, said) in [
+                (folders, tl!("Folders left out of the search: the words of their attachments would take too much memory")),
+                (messages, tl!("Messages whose attachments have more words than are kept: some aren't found")),
+            ] {
+                if n > 0 {
+                    o.setting(ui, false, said, None, &mut |ui| {
+                        ui.label(RichText::new(n.to_string()).color(t.dim));
+                    });
+                }
+            }
+            if s.files_reading_stopped() {
+                o.setting(ui, false, tl!("An attachment took too long to read. The others are read once Quatrelle is started again."), None, &mut |_| {});
+            }
         },
     );
 }

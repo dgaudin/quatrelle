@@ -5406,6 +5406,12 @@ Junk level	High	مرتفع
 	In the browser, the files attached to messages aren't searched.	في المتصفح، لا يشمل البحث محتوى الملفات المرفقة.
 	PDF, Word, Excel, PowerPoint, OpenDocument, text and web files, and attached messages. Only those already on this computer are read: nothing is downloaded for it, and a protected file is left out.	ملفات PDF وWord وExcel وPowerPoint وOpenDocument والملفات النصية وملفات الويب والرسائل المرفقة. لا يُقرأ إلا ما هو موجود بالفعل على هذا الكمبيوتر: لا يُنزَّل أي شيء لهذا الغرض، ويُستثنى الملف المحمي.
 	Search inside attachments	البحث داخل المرفقات
-	They're read while you're away from the window. Type infile: before a word to look only in them.	تُقرأ أثناء ابتعادك عن النافذة. اكتب infile: قبل كلمة للبحث فيها وحدها.
+	Their text is read while you're away from the window, never in Junk Email, and kept on this computer: about 5 MB for 1,000 files. A number is found only in a phrase with other words. Type infile: before a word to look only in them.	يُقرأ نصها أثناء ابتعادك عن النافذة، ولا يُقرأ أبدًا في البريد العشوائي، ويُحفظ على هذا الكمبيوتر: نحو 5 ميغابايت لكل 1000 ملف. لا يُعثر على رقم إلا في عبارة مع كلمات أخرى. اكتب infile: قبل كلمة للبحث فيها وحدها.
+	The text of attachments isn't searched. Turned on, it's read while you're away from the window and kept on this computer.	لا يشمل البحث نص المرفقات. عند تشغيل هذا الخيار، يُقرأ النص أثناء ابتعادك عن النافذة ويُحفظ على هذا الكمبيوتر.
+	Attachments are read while you're away from the window. Those not read yet aren't found.	تُقرأ المرفقات أثناء ابتعادك عن النافذة. لا يُعثر على ما لم يُقرأ منها بعد.
+	Look only in what the attachments say	البحث في نص المرفقات فقط
+	Folders left out of the search: the words of their attachments would take too much memory	مجلدات مستبعدة من البحث: ستشغل كلمات مرفقاتها ذاكرة أكثر من اللازم
+	Messages whose attachments have more words than are kept: some aren't found	رسائل تحتوي مرفقاتها على كلمات أكثر مما يُحفظ: لا يُعثر على بعضها
+	An attachment took too long to read. The others are read once Quatrelle is started again.	استغرقت قراءة أحد المرفقات وقتًا أطول من اللازم. ستُقرأ البقية بعد إعادة تشغيل Quatrelle.
 	Being read now	تجري القراءة الآن
 	Room it takes on this computer	المساحة المستخدمة على هذا الكمبيوتر

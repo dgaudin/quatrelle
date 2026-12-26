@@ -15,7 +15,7 @@ pub use arrivals::ARRIVALS_MAX;
 pub(crate) use arrivals::Arrivals;
 use handing::HANDED;
 pub use handing::Handed;
-pub use inside::KeptFiles;
+pub use inside::{FilesPass, KeptFiles};
 
 /// The end of the mark a message taken out of the Outbox has beside its files while any of them
 /// is left ([`Store::outbox_remove`]).

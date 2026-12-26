@@ -5400,6 +5400,12 @@ Junk level	High	Alto
 	In the browser, the files attached to messages aren't searched.	No navegador, a pesquisa não olha dentro dos arquivos anexados.
 	PDF, Word, Excel, PowerPoint, OpenDocument, text and web files, and attached messages. Only those already on this computer are read: nothing is downloaded for it, and a protected file is left out.	Arquivos PDF, Word, Excel, PowerPoint, OpenDocument, de texto e da web, e mensagens anexadas. Só são lidos os que já estão neste computador: nada é baixado para isso, e um arquivo protegido fica de fora.
 	Search inside attachments	Pesquisar dentro dos anexos
-	They're read while you're away from the window. Type infile: before a word to look only in them.	Eles são lidos enquanto você não está usando a janela. Digite infile: antes de uma palavra para procurar só neles.
+	Their text is read while you're away from the window, never in Junk Email, and kept on this computer: about 5 MB for 1,000 files. A number is found only in a phrase with other words. Type infile: before a word to look only in them.	O texto deles é lido enquanto você não está usando a janela, nunca em Lixo eletrônico, e guardado neste computador: cerca de 5 MB para 1.000 arquivos. Um número só é encontrado em uma frase com outras palavras. Digite infile: antes de uma palavra para procurar só neles.
+	The text of attachments isn't searched. Turned on, it's read while you're away from the window and kept on this computer.	O texto dos anexos não é pesquisado. Se você ativar, ele é lido enquanto você não está usando a janela e guardado neste computador.
+	Attachments are read while you're away from the window. Those not read yet aren't found.	Os anexos são lidos enquanto você não está usando a janela. Os que ainda não foram lidos não são encontrados.
+	Look only in what the attachments say	Procurar só no texto dos anexos
+	Folders left out of the search: the words of their attachments would take too much memory	Pastas deixadas fora da pesquisa: as palavras dos anexos ocupariam memória demais
+	Messages whose attachments have more words than are kept: some aren't found	Mensagens cujos anexos têm mais palavras do que as guardadas: algumas não são encontradas
+	An attachment took too long to read. The others are read once Quatrelle is started again.	Um anexo demorou demais para ser lido. Os outros serão lidos quando o Quatrelle for iniciado novamente.
 	Being read now	Lendo agora
 	Room it takes on this computer	Espaço ocupado neste computador

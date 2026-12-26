@@ -23,6 +23,19 @@ impl Query {
         self.clauses.iter().any(|c| needs(&c.term, c.negated, false))
     }
 
+    /// Whether the query looks for what the files say by name (`infile:`).
+    pub fn asks_files(&self) -> bool {
+        fn asks(t: &Term) -> bool {
+            match t {
+                Term::Phrase(f, _) | Term::Words(f, _) => *f == Field::Files,
+                Term::AnyOf(ts) => ts.iter().any(asks),
+                Term::All(cs) => cs.iter().any(|c| asks(&c.term)),
+                _ => false,
+            }
+        }
+        self.clauses.iter().any(|c| asks(&c.term))
+    }
+
     /// The words every message answering the query has, [folded](fold_word) as the index holds
     /// them: those of its positive text clauses, in positive groups too, never an `OR`'s (either
     /// side may be the one there). The index narrows by an `OR` as well, by either side
@@ -222,6 +235,11 @@ fn clause_matches(term: &Term, doc: &Doc<'_>, vouched: bool) -> bool {
         // Found through the index for these words: they're there (summary or body).
         Term::Words(Field::Any, ws) if vouched && doc.body.is_none() && ws.iter().all(|w| !w.contains(['@', '.'])) => true,
         Term::Words(Field::Files, ws) if vouched && doc.files.is_none() && ws.iter().all(|w| !w.contains(['@', '.'])) => true,
+        // One word in a file, the other in the message or in another file: as the index finds them.
+        Term::Words(f @ (Field::Any | Field::Files), ws) => {
+            let texts = field_texts(f, doc);
+            ws.iter().all(|w| texts.iter().any(|text| has_words(text, std::slice::from_ref(w))))
+        }
         Term::Words(f, ws) => field_texts(f, doc).iter().any(|text| has_words(text, ws)),
     }
 }

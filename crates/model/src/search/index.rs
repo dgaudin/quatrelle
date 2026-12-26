@@ -57,19 +57,35 @@ impl Index {
         new
     }
 
-    /// [`Index::add`], at most `most` words that the document doesn't have: how many more it may
-    /// be given. What a stranger wrote is indexed so: a file of words found nowhere else would
-    /// fill the memory.
-    pub fn add_at_most(&mut self, doc: u32, text: &str, most: usize) -> usize {
-        let mut left = most;
+    /// [`Index::add`] for what a stranger wrote in a file: at most `left` words the document
+    /// doesn't have, none that the index doesn't once it has `most` of them (a file of words found
+    /// nowhere else would fill the memory), and no [number](is_number), which a table has by the
+    /// thousand. How many more words the document may be given, and whether all of the text's are
+    /// in, numbers aside.
+    pub fn add_within(&mut self, doc: u32, text: &str, mut left: usize, most: usize) -> (usize, bool) {
+        let mut whole = true;
         self.docs.insert(doc);
-        for w in index_tokens(text) {
+        for w in index_tokens(text).filter(|w| !is_number(w)) {
+            let known = self.postings.get(w.as_ref());
+            if known.is_some_and(|docs| docs.binary_search(&doc).is_ok()) {
+                continue;
+            }
             if left == 0 {
-                break;
+                return (0, false);
+            }
+            if known.is_none() && self.postings.len() >= most {
+                whole = false;
+                continue;
             }
             self.add_word(doc, w, &mut |_| left -= 1);
         }
-        left
+        (left, whole)
+    }
+
+    /// Bytes it takes in memory, more or less: each word and its list are two boxes of their own.
+    pub fn memory(&self) -> usize {
+        let (words, listed, letters) = self.sizes();
+        words.saturating_mul(96).saturating_add(listed.saturating_mul(4)).saturating_add(letters)
     }
 
     /// How many different words it has.
@@ -353,11 +369,17 @@ impl Index {
             Term::All(cs) => self.holding_all(cs, docs, beside),
             t => {
                 let mut acc: Option<BTreeSet<u32>> = None;
-                for w in text_words(t) {
-                    let field = match t {
-                        Term::Words(f, _) | Term::Phrase(f, _) => f,
-                        _ => &Field::Any,
-                    };
+                let field = match t {
+                    Term::Words(f, _) | Term::Phrase(f, _) => f,
+                    _ => &Field::Any,
+                };
+                let mut words = text_words(t);
+                // The numbers of the files aren't kept: a phrase that may be in one is looked for
+                // by its other words, and read there.
+                if matches!((t, field), (Term::Phrase(..), Field::Any | Field::Files)) && words.iter().any(|w| !is_number(w)) {
+                    words.retain(|w| !is_number(w));
+                }
+                for w in words {
                     let mut hits = if *field == Field::Files { BTreeSet::new() } else { self.prefix_in(&w, docs.clone()) };
                     if matches!(field, Field::Any | Field::Files) {
                         let (start, end) = span(docs);

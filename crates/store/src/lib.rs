@@ -785,7 +785,7 @@ pub fn another_may_be_closing(within: std::time::Duration) {
 pub use accounts::{CompactStep, Compacted, Recompressed, Recompressing};
 use atomic::private_dir;
 pub use atomic::{check_writable, patient, write_atomic, write_atomic_with};
-pub use bodies::{ARRIVALS_MAX, Handed, KeptFiles};
+pub use bodies::{ARRIVALS_MAX, FilesPass, Handed, KeptFiles};
 use files::{Files, Routed};
 pub use folders::{Answers, Lists, Maybe, NOTED_MAX, NoteGuard, Noted, NumbersAside, ThreadIds, lists, message_ids, subject_id};
 #[cfg(not(target_arch = "wasm32"))]

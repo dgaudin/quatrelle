@@ -44,6 +44,8 @@ pub(crate) struct Ahead {
     out: bool,
     /// When the search began waiting for the folder it's at (the window's clock), 0: it isn't.
     since: i64,
+    /// The files' words are read back too.
+    files: bool,
     /// The lane didn't answer in time: the rest is taken back on the window's thread.
     given_up: bool,
 }
@@ -64,19 +66,19 @@ impl IndexWork {
         loop {
             // Nobody waits for it any more (the index was let go).
             let wanted = Arc::strong_count(&self.shared) > 1;
-            let next = {
+            let (next, files) = {
                 let mut a = lock(&self.shared);
                 let n = if wanted { a.asked.pop_front() } else { None };
                 a.working.clone_from(&n);
                 if n.is_none() {
                     a.out = false;
                 }
-                n
+                (n, a.files)
             };
             let Some((account, folder)) = next else { return };
             let version = self.store.folder_version(&account, &folder);
             let kept = prepare(&self.store, &account, &folder);
-            let inside = super::super::inside::load(&self.store, &account, &folder);
+            let inside = if files { super::super::inside::load(&self.store, &account, &folder) } else { None };
             let mut a = lock(&self.shared);
             a.working = None;
             a.ready.insert((account, folder), Prepared { version, kept, inside });
@@ -131,6 +133,7 @@ impl Session {
                 drop(a);
                 return Some(self.kept_folder(account, folder));
             }
+            a.files = self.prefs.search_in_files;
             let known = |a: &Ahead, f: &(String, String)| a.ready.contains_key(f) || a.working.as_ref() == Some(f) || a.asked.contains(f);
             if !known(&a, &k) {
                 a.asked.push_front(k.clone());
@@ -160,8 +163,9 @@ impl Session {
             }
         };
         let p = got?;
-        if let Some(i) = p.inside.filter(|_| self.prefs.search_in_files) {
-            ix.inside.entry(k).or_insert(i);
+        ix.looked_inside.insert(k.clone());
+        if let Some(i) = p.inside.filter(|_| self.prefs.search_in_files && !ix.inside.contains_key(&k)) {
+            self.hold_inside(ix, k, i);
         }
         // Its list changed since the lane took it back: taken back here, against the list now.
         if self.store.as_ref().map_or(0, |s| s.folder_version(account, folder)) != p.version {

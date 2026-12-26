@@ -133,6 +133,13 @@ pub fn index_tokens(text: &str) -> impl Iterator<Item = Cow<'_, str>> {
     words_and_parts(text).filter(|w| w.len() <= MAX_TOKEN_CHARS || w.chars().count() <= MAX_TOKEN_CHARS)
 }
 
+/// Whether a word is a number, or more digits than letters (`2026`, `12.50`, `00412b`): the files'
+/// words are kept without them.
+pub fn is_number(w: &str) -> bool {
+    let digits = w.chars().filter(|c| c.is_numeric()).count();
+    digits > w.chars().filter(|c| c.is_alphabetic()).count()
+}
+
 /// A text's words, folded, long ones too, each followed by its [`parts`]: what a text is checked
 /// against, here and in the calendar's search.
 pub(crate) fn words_and_parts(text: &str) -> impl Iterator<Item = Cow<'_, str>> {

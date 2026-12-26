@@ -5399,6 +5399,12 @@ Junk level	High	Hoog
 	In the browser, the files attached to messages aren't searched.	In de browser wordt niet in bijlagen gezocht.
 	PDF, Word, Excel, PowerPoint, OpenDocument, text and web files, and attached messages. Only those already on this computer are read: nothing is downloaded for it, and a protected file is left out.	PDF-, Word-, Excel-, PowerPoint-, OpenDocument-, tekst- en webbestanden en bijgevoegde berichten. Alleen wat al op deze computer staat, wordt gelezen: er wordt niets voor gedownload en een beveiligd bestand wordt overgeslagen.
 	Search inside attachments	In bijlagen zoeken
-	They're read while you're away from the window. Type infile: before a word to look only in them.	Ze worden gelezen terwijl u niet met het venster bezig bent. Typ infile: voor een woord om alleen daarin te zoeken.
+	Their text is read while you're away from the window, never in Junk Email, and kept on this computer: about 5 MB for 1,000 files. A number is found only in a phrase with other words. Type infile: before a word to look only in them.	Hun tekst wordt gelezen terwijl u niet met het venster bezig bent, nooit in Ongewenste e-mail, en op deze computer bewaard: ongeveer 5 MB voor 1.000 bestanden. Een getal wordt alleen gevonden in een woordgroep met andere woorden. Typ infile: voor een woord om alleen daarin te zoeken.
+	The text of attachments isn't searched. Turned on, it's read while you're away from the window and kept on this computer.	In de tekst van bijlagen wordt niet gezocht. Als u dit inschakelt, wordt die gelezen terwijl u niet met het venster bezig bent en op deze computer bewaard.
+	Attachments are read while you're away from the window. Those not read yet aren't found.	Bijlagen worden gelezen terwijl u niet met het venster bezig bent. Wat nog niet gelezen is, wordt niet gevonden.
+	Look only in what the attachments say	Alleen zoeken in de tekst van de bijlagen
+	Folders left out of the search: the words of their attachments would take too much memory	Mappen die niet worden doorzocht: de woorden van hun bijlagen zouden te veel geheugen innemen
+	Messages whose attachments have more words than are kept: some aren't found	Berichten waarvan de bijlagen meer woorden hebben dan er worden bewaard: sommige worden niet gevonden
+	An attachment took too long to read. The others are read once Quatrelle is started again.	Het lezen van een bijlage duurde te lang. De andere worden gelezen zodra Quatrelle opnieuw is gestart.
 	Being read now	Wordt nu gelezen
 	Room it takes on this computer	Ruimte op deze computer

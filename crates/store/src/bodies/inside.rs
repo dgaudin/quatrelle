@@ -9,7 +9,7 @@ use crate::*;
 /// Most bytes read back of one message's texts (they're written within a million characters), and
 /// of a folder's words.
 const MAX_TEXT: u64 = 16 << 20;
-const MAX_WORDS: u64 = 1 << 30;
+const MAX_WORDS: u64 = 256 << 20;
 
 /// What a message's files say, and the rule it was read by, as the one who read it numbers them.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -17,6 +17,26 @@ const MAX_WORDS: u64 = 1 << 30;
 pub struct KeptFiles {
     pub rule: u8,
     pub files: Vec<quatrelle_model::search::FileText>,
+}
+
+/// How far a folder's files were read, kept beside their words: a folder that didn't change since
+/// isn't gone through again at the next start.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FilesPass {
+    /// The rule they were read by ([`KeptFiles::rule`]).
+    pub rule: u8,
+    /// The folder's list then ([`Store::folder_version`]).
+    pub version: u64,
+    /// When its words were last written, and the messages come or gone since that aren't in them.
+    pub written: i64,
+    pub unwritten: usize,
+    /// When its newest message is from.
+    pub newest: i64,
+    /// Some of its messages have files and no source here.
+    pub waiting: bool,
+    /// Messages whose files have more words than are kept.
+    pub cut: usize,
 }
 
 impl Store {
@@ -54,6 +74,21 @@ impl Store {
     /// A message's source went, or isn't the same any more: what its files said goes.
     pub fn remove_files_text(&self, key: &MessageKey) {
         let _ = self.files.remove_file(&self.files_text_path(key));
+        self.forget_files_pass(&key.account, &key.folder);
+    }
+
+    pub fn save_files_pass(&self, account: &str, folder: &str, pass: &FilesPass) -> Result<()> {
+        self.write_json(&self.files_dir(account, folder).join("pass.json"), pass)
+    }
+
+    pub fn load_files_pass(&self, account: &str, folder: &str) -> Option<FilesPass> {
+        let bytes = self.files.read_within(&self.files_dir(account, folder).join("pass.json"), 4096).ok()?;
+        serde_json::from_slice(&bytes).ok()
+    }
+
+    /// The folder is to be gone through again: a source came or went.
+    pub fn forget_files_pass(&self, account: &str, folder: &str) {
+        let _ = self.files.remove_file(&self.files_dir(account, folder).join("pass.json"));
     }
 
     /// Keep the words of a folder's files (bytes of `quatrelle_model::search::FolderIndex`).
@@ -111,6 +146,9 @@ mod tests {
             }
             s.save_files_text(&key(4), &KeptFiles::default()).unwrap();
             s.save_files_index("a1", "INBOX", b"words").unwrap();
+            let pass = FilesPass { rule: 1, version: 7, ..Default::default() };
+            s.save_files_pass("a1", "INBOX", &pass).unwrap();
+            assert_eq!(s.load_files_pass("a1", "INBOX"), Some(pass), "store {n}");
             assert_eq!(s.load_files_text(&key(1)), Some(said("ground floor")), "store {n}");
             assert_eq!(s.load_files_text(&key(4)), Some(KeptFiles::default()), "read, and nothing in it");
             assert_eq!(s.files_read("a1", "INBOX"), (1..=4).map(|u| (3, u)).collect(), "store {n}");
@@ -118,6 +156,7 @@ mod tests {
             assert_eq!(s.folder_sizes("a1").unwrap(), mail, "store {n}: the mail's own size");
             assert_eq!(s.cached_bodies("a1", "INBOX", 3).len(), 4);
             s.remove_body(&key(1));
+            assert_eq!(s.load_files_pass("a1", "INBOX"), None, "store {n}: to be gone through again");
             s.write_body(&key(2), b"another").unwrap();
             s.keep_bodies(&[(key(3), b"another".to_vec())]).unwrap();
             assert_eq!(s.files_read("a1", "INBOX"), HashSet::from([(3, 4)]), "store {n}");

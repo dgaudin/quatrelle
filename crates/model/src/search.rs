@@ -43,9 +43,9 @@ mod parse;
 
 pub use advanced::Advanced;
 pub use dates::{DateBound, DatePoint, DateSpec, Edge, Relative};
-pub use excerpt::{Excerpt, file_excerpt, holds};
+pub use excerpt::{Excerpt, asked_of_files, file_excerpt, holds};
 pub(crate) use fold::words_and_parts;
-pub use fold::{MAX_TOKEN_CHARS, fold_mapped, fold_word, index_tokens, parts, tokens};
+pub use fold::{MAX_TOKEN_CHARS, fold_mapped, fold_word, index_tokens, is_number, parts, tokens};
 #[cfg(test)]
 use index::put_varint;
 pub use index::{Beside, FolderIndex, Index};

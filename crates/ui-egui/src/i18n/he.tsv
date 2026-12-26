@@ -5398,6 +5398,12 @@ Junk level	High	גבוהה
 	In the browser, the files attached to messages aren't searched.	בדפדפן, החיפוש אינו כולל את תוכן הקבצים המצורפים.
 	PDF, Word, Excel, PowerPoint, OpenDocument, text and web files, and attached messages. Only those already on this computer are read: nothing is downloaded for it, and a protected file is left out.	קובצי PDF, Word, Excel, PowerPoint, OpenDocument, טקסט ואינטרנט, והודעות מצורפות. נקראים רק אלה שכבר נמצאים במחשב זה: דבר אינו מורד לשם כך, וקובץ מוגן אינו נכלל.
 	Search inside attachments	חיפוש בתוך קבצים מצורפים
-	They're read while you're away from the window. Type infile: before a word to look only in them.	הם נקראים כאשר החלון אינו בשימוש. יש להקליד infile: לפני מילה כדי לחפש רק בהם.
+	Their text is read while you're away from the window, never in Junk Email, and kept on this computer: about 5 MB for 1,000 files. A number is found only in a phrase with other words. Type infile: before a word to look only in them.	הטקסט שלהם נקרא כאשר החלון אינו בשימוש, אף פעם לא בדואר זבל, ונשמר במחשב הזה: כ-5 MB לכל 1,000 קבצים. מספר נמצא רק בביטוי עם מילים אחרות. יש להקליד infile: לפני מילה כדי לחפש רק בהם.
+	The text of attachments isn't searched. Turned on, it's read while you're away from the window and kept on this computer.	החיפוש אינו כולל את הטקסט של הקבצים המצורפים. אם האפשרות מופעלת, הטקסט נקרא כאשר החלון אינו בשימוש ונשמר במחשב הזה.
+	Attachments are read while you're away from the window. Those not read yet aren't found.	קבצים מצורפים נקראים כאשר החלון אינו בשימוש. קבצים שעדיין לא נקראו אינם נמצאים.
+	Look only in what the attachments say	חיפוש רק בטקסט של הקבצים המצורפים
+	Folders left out of the search: the words of their attachments would take too much memory	תיקיות שאינן נכללות בחיפוש: המילים של הקבצים המצורפים שלהן יתפסו יותר מדי זיכרון
+	Messages whose attachments have more words than are kept: some aren't found	הודעות שבקבצים המצורפים שלהן יש יותר מילים מכפי שנשמר: חלקן אינן נמצאות
+	An attachment took too long to read. The others are read once Quatrelle is started again.	קריאת קובץ מצורף נמשכה זמן רב מדי. האחרים ייקראו לאחר הפעלה מחדש של Quatrelle.
 	Being read now	בקריאה כעת
 	Room it takes on this computer	המקום שהוא תופס במחשב זה

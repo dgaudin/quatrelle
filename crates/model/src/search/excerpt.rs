@@ -20,16 +20,21 @@ pub struct Excerpt {
     pub text: String,
 }
 
-/// Where a message's files answer a query that its own words (`own`: whether its summary or its
-/// text hold a term) don't: the first file holding the most of what's missing there, and its words around
-/// the first of them. `None` when the message answers by itself, or no file has them.
-pub fn file_excerpt(q: &Query, mut own: impl FnMut(&Term) -> bool, files: &[FileText]) -> Option<Excerpt> {
+/// What a query asks that a message's files may answer: its terms for them, less those the message
+/// answers by itself (`own`: whether its summary or its text hold a term).
+pub fn asked_of_files(q: &Query, mut own: impl FnMut(&Term) -> bool) -> Vec<Term> {
     let mut terms = Vec::new();
     q.clauses.iter().filter(|c| !c.negated).for_each(|c| looked_for(&c.term, &mut terms));
     terms.retain(|t| match t {
         Term::Words(Field::Any, _) | Term::Phrase(Field::Any, _) => !own(t),
         _ => true,
     });
+    terms.into_iter().cloned().collect()
+}
+
+/// Where a message's files answer these `terms` ([`asked_of_files`]): the first file holding the
+/// most of them, and its words around the first of them. `None` when no file has any.
+pub fn file_excerpt(terms: &[Term], files: &[FileText]) -> Option<Excerpt> {
     let held = |f: &FileText| terms.iter().filter(|t| holds(t, &f.text)).count();
     // The first of those that hold the most.
     let (n, file) = files.iter().map(|f| (held(f), f)).rev().max_by_key(|(n, _)| *n)?;
@@ -132,7 +137,7 @@ mod tests {
     }
 
     fn of(q: &str, own: &str, files: &[FileText]) -> Option<(String, String)> {
-        file_excerpt(&Query::parse(q), |t| holds(t, own), files).map(|e| (e.file, e.text))
+        file_excerpt(&asked_of_files(&Query::parse(q), |t| holds(t, own)), files).map(|e| (e.file, e.text))
     }
 
     #[test]

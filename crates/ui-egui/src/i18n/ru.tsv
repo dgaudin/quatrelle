@@ -5402,6 +5402,12 @@ Junk level	High	Высокий
 	In the browser, the files attached to messages aren't searched.	В браузере поиск внутри вложенных файлов не выполняется.
 	PDF, Word, Excel, PowerPoint, OpenDocument, text and web files, and attached messages. Only those already on this computer are read: nothing is downloaded for it, and a protected file is left out.	Файлы PDF, Word, Excel, PowerPoint, OpenDocument, текстовые и веб-файлы, а также вложенные сообщения. Читаются только те, что уже есть на этом компьютере: для этого ничего не загружается, а защищённые файлы пропускаются.
 	Search inside attachments	Искать внутри вложений
-	They're read while you're away from the window. Type infile: before a word to look only in them.	Они читаются, пока вы не работаете с окном. Введите infile: перед словом, чтобы искать только в них.
+	Their text is read while you're away from the window, never in Junk Email, and kept on this computer: about 5 MB for 1,000 files. A number is found only in a phrase with other words. Type infile: before a word to look only in them.	Их текст читается, пока вы не работаете с окном, но никогда в папке «Нежелательная почта», и хранится на этом компьютере: около 5 МБ на 1000 файлов. Число находится только во фразе с другими словами. Введите infile: перед словом, чтобы искать только в них.
+	The text of attachments isn't searched. Turned on, it's read while you're away from the window and kept on this computer.	Текст вложений не участвует в поиске. Если включить эту возможность, он читается, пока вы не работаете с окном, и хранится на этом компьютере.
+	Attachments are read while you're away from the window. Those not read yet aren't found.	Вложения читаются, пока вы не работаете с окном. Ещё не прочитанные не находятся.
+	Look only in what the attachments say	Искать только в тексте вложений
+	Folders left out of the search: the words of their attachments would take too much memory	Папки, исключённые из поиска: слова их вложений заняли бы слишком много памяти
+	Messages whose attachments have more words than are kept: some aren't found	Сообщения, во вложениях которых больше слов, чем хранится: некоторые не находятся
+	An attachment took too long to read. The others are read once Quatrelle is started again.	Чтение одного вложения заняло слишком много времени. Остальные будут прочитаны после следующего запуска Quatrelle.
 	Being read now	Идёт чтение
 	Room it takes on this computer	Занимаемое место на этом компьютере
