@@ -309,7 +309,9 @@ proptest! {
         chain::unpack(&bytes, &hows, usize::MAX, &mut m, &mut |b| ours.extend_from_slice(b)).unwrap();
         if let Ok(theirs) = one.decoded() {
             prop_assert!(ours.len() >= theirs.len(), "{} here, {} there", ours.len(), theirs.len());
-            prop_assert_eq!(&ours[..theirs.len()], &theirs[..]);
+            // (Damaged, a packing may be read here a letter further than there: the last byte there is then half of ours.)
+            let same = theirs.len().saturating_sub(usize::from(hurt.is_some()));
+            prop_assert_eq!(&ours[..same], &theirs[..same]);
         }
     }
 
