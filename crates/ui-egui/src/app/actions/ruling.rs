@@ -43,7 +43,15 @@ impl MailApp {
             } else {
                 (a.text, a.from)
             };
-            self.services.notify_mail(&title, &body, Some(a.message), self.session.prefs.notify_sound);
+            let buttons = if private { Vec::new() } else { self.note_buttons(&a.message) };
+            self.services.notify_mail(&MailNote {
+                title: new_mail::said(&title),
+                body: new_mail::said(&body),
+                opens: Some(a.message),
+                buttons,
+                discreet: !self.session.prefs.notifying.mail_text,
+                sound: self.session.prefs.notify_sound,
+            });
         }
     }
 }

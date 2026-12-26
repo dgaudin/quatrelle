@@ -74,6 +74,7 @@ impl MailApp {
         // Talk's calls ring and its notifications are answered, before the announcements below.
         self.talk_rings(ctx);
         self.chat_notices(ctx);
+        self.mail_notices(ctx);
         self.announce(ctx);
         // Reminders answered from their notification: as from the window's buttons; clicked:
         // the window comes forward, the Reminders window with it. (Before the due list is

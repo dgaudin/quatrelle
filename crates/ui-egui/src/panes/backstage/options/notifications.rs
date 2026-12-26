@@ -5,9 +5,9 @@
 //! itself does with the notifications and one to try, then a card per source: the mail, the
 //! reminders, Talk, Teams and Webex when they're used. Every change is a command (`notify.…`).
 
-use quatrelle_engine::model::dates;
 use quatrelle_engine::model::pim::teams::NotifyOf;
-use quatrelle_engine::{ChatService, SilenceFor, WORK_STEP, time_of_day_text};
+use quatrelle_engine::model::{FolderRole, dates};
+use quatrelle_engine::{AccountState, ChatService, MailButton, MailOf, SilenceFor, WORK_STEP, time_of_day_text};
 
 use super::work_days::{WEEKDAYS, in_reading_order};
 use super::*;
@@ -207,9 +207,73 @@ fn mail(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
                 (tl!("Show the subject"), Some(tl!("When off, only who wrote")), n.mail_text, "text"),
             ];
             rows(t, ui, "mail", false, &list, acts);
+            which_mail(s, t, ui, acts);
+            // macOS shows none without unsafe code, and a page of the web has no such notification.
+            if !cfg!(any(target_os = "macos", target_arch = "wasm32")) {
+                mail_buttons(s, t, ui, acts);
+            }
         }
         let label = tl!("Show an envelope in the notification area while new mail is unread");
         o.setting(ui, false, label, None, &mut |ui| o.switch(ui, p.envelope, label, "view.envelope", acts));
+    });
+}
+
+/// Which new mail is told: for them all, then an account apart where there are several.
+fn which_mail(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
+    let words = |of| match of {
+        MailOf::All => tl!("All new mail"),
+        MailOf::Inbox => tl!("What stays in the Inbox"),
+        MailOf::Focused => tl!("Focused only"),
+        MailOf::People => tl!("My contacts and favorites"),
+        MailOf::None => tl!("None"),
+    };
+    let n = &s.prefs.notifying;
+    // `account`: none for them all.
+    let mut choose = |ui: &mut Ui, account: Option<&str>, own: Option<MailOf>| {
+        let shown = own.map_or(tl!("As above"), words);
+        egui::ComboBox::from_id_salt(("options-notify-mail", account)).width(230.0).selected_text(shown).show_ui(ui, |ui| {
+            if account.is_some() && ui.selectable_label(own.is_none(), tl!("As above")).clicked() {
+                acts.push(Action::Run("notify.mail", json!({"account": account, "of": "default"})));
+            }
+            for of in MailOf::ALL {
+                if ui.selectable_label(own == Some(of), words(of)).clicked() {
+                    acts.push(Action::Run("notify.mail", json!({"account": account, "of": of.code()})));
+                }
+            }
+        });
+    };
+    let about = tl!("A message a rule files in another folder is told with all new mail only");
+    setting_row(ui, t, false, name(t, tl!("For which mail")), Some(note(t, about)), |ui| choose(ui, None, Some(n.mail_of)));
+    // (The Archives account and its like get no new mail.)
+    let told: Vec<&AccountState> = s.accounts.iter().filter(|a| a.folder(FolderRole::Inbox).is_some()).collect();
+    if told.len() < 2 && n.mail_accounts.is_empty() {
+        return;
+    }
+    for a in told {
+        let id = a.config.id.as_str();
+        setting_row(ui, t, false, name(t, a.shown_name()), None, |ui| choose(ui, Some(id), n.mail_accounts.get(id).copied()));
+    }
+}
+
+/// The buttons a new mail notification has.
+fn mail_buttons(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
+    let n = &s.prefs.notifying;
+    let about = if n.mail_text {
+        tl!("They act on the message it shows, where the desktop shows buttons")
+    } else {
+        tl!("They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.")
+    };
+    setting_row(ui, t, false, name(t, tl!("Buttons on the notification")), Some(note(t, about)), |ui| {
+        in_reading_order(ui, |ui| {
+            for b in MailButton::ALL {
+                let mut on = n.mail_buttons.contains(&b);
+                if widgets::checkbox_wrapped(ui, &mut on, crate::app::mail_button_words(b)).changed() {
+                    let buttons: Vec<&str> =
+                        MailButton::ALL.into_iter().filter(|x| if *x == b { on } else { n.mail_buttons.contains(x) }).map(MailButton::code).collect();
+                    acts.push(Action::Run("notify.mail", json!({"buttons": buttons})));
+                }
+            }
+        });
     });
 }
 

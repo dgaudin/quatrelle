@@ -12,6 +12,8 @@ mod cloud;
 mod contact_picture;
 mod contacts_files;
 pub(crate) use contact_picture::PictureAsk;
+mod new_mail;
+pub(crate) use new_mail::mail_button_words;
 mod pictures;
 mod ruling;
 mod signatures;
@@ -27,57 +29,7 @@ impl MailApp {
         self.ask_waiting();
         self.open_files_come();
         self.announce_rules();
-        let news = self.session.take_new_mail();
-        if !news.is_empty() {
-            // Issue #4: the system keeps its notifications (Windows, in its history): one for an
-            // account kept online only names neither sender nor subject.
-            let private = news.iter().any(|m| self.session.account(&m.key.account).is_some_and(|a| a.config.keeps_online()));
-            let (title, body) = match news.as_slice() {
-                _ if private => (
-                    if news.len() == 1 { tl!("New message").to_string() } else { tf!("{n} new messages", n = news.len()) },
-                    tl!("Open Quatrelle to read it.").to_string(),
-                ),
-                [m] if !self.session.prefs.notifying.mail_text => (m.from.display().to_string(), tl!("New message").to_string()),
-                [m] => (m.from.display().to_string(), if m.subject.is_empty() { tl!("(no subject)").to_string() } else { m.subject.clone() }),
-                many => {
-                    let mut who: Vec<&str> = Vec::new();
-                    for m in many.iter().rev() {
-                        let n = m.from.display();
-                        if !who.contains(&n) {
-                            who.push(n);
-                        }
-                    }
-                    let names = match who.as_slice() {
-                        [a] => (*a).to_string(),
-                        [a, b] => tf!("{a} and {b}", a = a, b = b),
-                        [a, b, ..] => tf!("{a}, {b} and others", a = a, b = b),
-                        [] => String::new(),
-                    };
-                    (tf!("{n} new messages", n = many.len()), tf!("From {names}", names = names))
-                }
-            };
-            // Only the system notification and the title's unread count announce mail. No
-            // RequestUserAttention: Windows keeps that highlight on the taskbar until focus returns.
-            // Clicked, it shows the newest of them (issue #273). With the system's new mail sound
-            // unless that's turned off (issue #308).
-            let newest = news.iter().max_by_key(|m| m.date).map(|m| m.key.clone());
-            self.services.notify_mail(&title, &body, newest, self.session.prefs.notify_sound);
-            self.ui.mail_noted.extend(news.iter().map(|m| m.key.clone()));
-            let excess = self.ui.mail_noted.len().saturating_sub(200);
-            self.ui.mail_noted.drain(..excess);
-        }
-        // The new-mail notifications go once the mail they announced is read (here or
-        // elsewhere), deleted or moved away: a dock counts the notifications left up.
-        if !self.ui.mail_noted.is_empty() {
-            let now = ctx.input(|i| i.time);
-            if now - self.ui.mail_checked >= 1.0 {
-                self.ui.mail_checked = now;
-                if !self.session.still_unread(&self.ui.mail_noted) {
-                    self.ui.mail_noted.clear();
-                    self.services.withdraw_mail();
-                }
-            }
-        }
+        self.announce_mail(ctx);
         // Teams' new messages, as the engine decides. A window that gains the focus isn't put away
         // any more (a second launch shows it again too), unless the same pass put it away (its
         // close button clicked while another window had the focus).

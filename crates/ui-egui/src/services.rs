@@ -17,7 +17,7 @@ mod notices;
 mod printing;
 
 pub use audio::{Audio, Playing, Recording, SPEEDS, Trouble};
-pub use notices::{ChatButtons, ChatNoteAction, ChatSpot, NoticesHidden};
+pub use notices::{ChatButtons, ChatNoteAction, ChatSpot, MailNote, NoticesHidden};
 pub use printing::{Abilities, COPIES_NOT_SAID, NO_DEFAULT_PRINTER, PrintJob, PrintOutcome, Printer, Printers, SENDING_BROKE, Sides};
 
 /// The network side: the desktop app plugs in `quatrelle-net`'s worker pool.
@@ -312,14 +312,18 @@ pub trait Services {
     /// Show a desktop notification (new mail, Teams' new messages): `body` is plain text. The
     /// default does nothing.
     fn notify(&mut self, _title: &str, _body: &str) {}
-    /// A new-mail notification, `key` the newest message it announced: clicked, the window comes
-    /// forward at that message where the desktop says so (issue #273). Kept so
-    /// [`Services::withdraw_mail`] can take it back once the mail it announced is read (a dock
-    /// counts the notifications left up). `sound`: with the system's new mail sound (issue
-    /// #308). The default is [`Services::notify_about`], silent.
-    fn notify_mail(&mut self, title: &str, body: &str, key: Option<quatrelle_engine::model::MessageKey>, sound: bool) {
-        let _ = sound;
-        self.notify_about(title, body, key);
+    /// A new-mail notification: clicked, the window comes forward at its message where the desktop
+    /// says so (issue #273); a button pressed comes back through [`Services::take_mail_answers`].
+    /// Kept so [`Services::withdraw_mail`] can take it back once the mail it announced is read (a
+    /// dock counts the notifications left up). The default is [`Services::notify_about`], silent
+    /// and without its buttons.
+    fn notify_mail(&mut self, note: &MailNote) {
+        self.notify_about(&note.title, &note.body, note.opens.clone());
+    }
+    /// The buttons pressed on new-mail notifications since the last call, oldest first: the
+    /// message each was about, and what to do to it.
+    fn take_mail_answers(&mut self) -> Vec<(quatrelle_engine::model::MessageKey, quatrelle_engine::MailButton)> {
+        Vec::new()
     }
     /// Take back the new-mail notifications still up: the mail they announced is read. The
     /// default does nothing.

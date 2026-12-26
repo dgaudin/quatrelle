@@ -12,10 +12,12 @@
 //! A notification can be about a conversation, Talk's or Teams' ([`Target::Chat`]): clicked, the
 //! window comes forward at its message ([`Clicks::take_chat`]). On Linux and the BSDs it has the
 //! buttons Reply and Mark as read where the notification server says it draws buttons
-//! ([`has_buttons`]); Windows' and macOS' have none without unsafe code.
+//! ([`has_buttons`]); Windows' and macOS' have none without unsafe code. New mail's own, there, are
+//! `mail_notes.rs`'s.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
+use quatrelle_engine::MailButton;
 use quatrelle_engine::model::MessageKey;
 
 use quatrelle_ui_egui::{ChatButtons, ChatNoteAction, ChatSpot};
@@ -52,7 +54,7 @@ impl Chime {
     /// written `ms-winsoundevent:Notification.Mail`, the sound Windows' settings call New Mail
     /// Notification; none is a toast marked silent); on a Mac its default notification sound for
     /// either; elsewhere the freedesktop sound theme's names, which the notification server plays.
-    fn name_on(self, windows: bool, mac: bool) -> Option<&'static str> {
+    pub(super) fn name_on(self, windows: bool, mac: bool) -> Option<&'static str> {
         match self {
             Chime::Silent => None,
             _ if windows => Some(match self {
@@ -209,6 +211,8 @@ struct Inner {
     clicked: Option<Option<MessageKey>>,
     /// The conversations' notifications answered, oldest first, at most [`ANSWERS_MAX`].
     chats: Vec<(ChatSpot, ChatNoteAction)>,
+    /// The buttons pressed on new mail's, the same way.
+    mail: Vec<(MessageKey, MailButton)>,
     wake: Option<egui::Context>,
 }
 
@@ -244,6 +248,24 @@ impl Clicks {
         if let Some(ctx) = &inner.wake {
             ctx.request_repaint();
         }
+    }
+
+    /// The button `what` of a notification about the message `key` pressed: kept, the window woken.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    pub(super) fn mail_pressed(&self, key: MessageKey, what: MailButton) {
+        let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
+        if inner.mail.len() >= ANSWERS_MAX {
+            inner.mail.remove(0);
+        }
+        inner.mail.push((key, what));
+        if let Some(ctx) = &inner.wake {
+            ctx.request_repaint();
+        }
+    }
+
+    /// The buttons pressed on new mail's notifications since last asked.
+    pub(crate) fn take_mail(&self) -> Vec<(MessageKey, MailButton)> {
+        std::mem::take(&mut self.inner.lock().unwrap_or_else(PoisonError::into_inner).mail)
     }
 
     /// What was done on the conversations' notifications since last asked.

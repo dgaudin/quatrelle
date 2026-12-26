@@ -14,6 +14,7 @@ use super::*;
 use crate::{Action, TrayAction, TrayIcon};
 
 mod emptying;
+mod told;
 
 /// What the fake notification area was shown, and what's done with its icon next.
 #[derive(Default)]
@@ -221,8 +222,8 @@ impl crate::Services for Sounding {
     fn open_path(&mut self, _: &std::path::Path) -> Result<(), String> {
         Err("refused".into())
     }
-    fn notify_mail(&mut self, _: &str, _: &str, _: Option<MessageKey>, sound: bool) {
-        self.0.borrow_mut().push(sound);
+    fn notify_mail(&mut self, note: &crate::MailNote) {
+        self.0.borrow_mut().push(note.sound);
     }
 }
 

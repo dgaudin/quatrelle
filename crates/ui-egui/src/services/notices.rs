@@ -1,9 +1,28 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! What a notification about a conversation carries, what was done on it, and what the desktop
-//! does with the notifications it is given.
+//! What a notification about new mail or a conversation carries, what was done on it, and what the
+//! desktop does with the notifications it is given.
 
-use quatrelle_engine::ChatService;
+use quatrelle_engine::model::MessageKey;
+use quatrelle_engine::{ChatService, MailButton};
+
+/// A new-mail notification ([`crate::Services::notify_mail`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MailNote {
+    pub title: String,
+    pub body: String,
+    /// The message shown, or the newest of those announced together: a click opens it.
+    pub opens: Option<MessageKey>,
+    /// The buttons and their words, Quatrelle's own, for that message; none on a notification of
+    /// several, nor on one that doesn't say which message it is about.
+    pub buttons: Vec<(MailButton, String)>,
+    /// The user asked that only who wrote be shown. While the computer is locked, or when it
+    /// can't be told whether it is, its buttons are left out, and one pressed does nothing: whoever
+    /// is in front of the screen isn't known.
+    pub discreet: bool,
+    /// With the system's new mail sound (issue #308).
+    pub sound: bool,
+}
 
 /// A place in a conversation: what a notification is about, and where a click on it goes.
 #[derive(Clone, Debug, PartialEq, Eq)]

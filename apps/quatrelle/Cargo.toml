@@ -162,6 +162,8 @@ wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
 [target.'cfg(all(unix, not(target_os = "macos")))'.dev-dependencies]
 # The drag test plays the user on a virtual X server (Xvfb).
 x11rb = { version = "0.13", features = ["xtest"] }
+# The notifications' tests talk to a notification server of their own, without a bus.
+zbus = { version = "6", default-features = false, features = ["default-rt", "p2p"] }
 
 # Dragging attachments out of the window to other apps (Linux and the BSDs: `xdnd.rs`).
 [target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]

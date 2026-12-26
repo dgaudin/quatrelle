@@ -17,6 +17,10 @@
 //! the Unity launcher signal on the session bus ([`Tray::count`]).
 
 pub(crate) mod hiding;
+#[cfg(all(unix, not(target_os = "macos")))]
+mod locked;
+#[cfg(all(unix, not(target_os = "macos")))]
+pub(crate) mod mail_notes;
 pub(crate) mod notified;
 pub(crate) mod ringing;
 use std::sync::Arc;

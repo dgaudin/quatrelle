@@ -71,7 +71,7 @@ pub use os_windows::APP_ID;
 pub use os_windows::trace_window;
 use os_windows::{first_frame, os_window, window_title};
 pub use services::{
-    Abilities, Audio, Backend, BrowserProfile, COPIES_NOT_SAID, ChatButtons, ChatNoteAction, ChatSpot, FileAsk, Lane, NO_DEFAULT_PRINTER,
+    Abilities, Audio, Backend, BrowserProfile, COPIES_NOT_SAID, ChatButtons, ChatNoteAction, ChatSpot, FileAsk, Lane, MailNote, NO_DEFAULT_PRINTER,
     NoticesHidden, NullBackend, NullServices, Playing, PrintJob, PrintOutcome, Printer, Printers, Recording, ReminderAction, RingAction,
     SENDING_BROKE, SPEEDS, Services, Sides, TrayAction, TrayIcon, Trouble, UpdateOutcome, UpdateState, Work,
 };

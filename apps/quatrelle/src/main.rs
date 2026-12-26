@@ -668,6 +668,10 @@ fn run(
                         let ctx = cc.egui_ctx.clone();
                         move || ctx.request_repaint()
                     })),
+                    // A click on new mail's notification opens its message, where the window can
+                    // come forward by itself.
+                    #[cfg(all(unix, not(target_os = "macos")))]
+                    mail_notes: desktop::tray::mail_notes::MailNotes::new(!native_wayland),
                     // The icon clicked wakes the window to come back (on the Inbox for new mail).
                     tray: desktop::tray::Tray::new(
                         Arc::new({

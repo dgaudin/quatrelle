@@ -82,7 +82,7 @@ pub(crate) struct Desktop {
     /// The new-mail notifications up: taken back once the mail they announced is read, so a
     /// dock's count of them (Ubuntu's) goes down with it.
     #[cfg(all(unix, not(target_os = "macos")))]
-    pub(crate) mail_notes: Arc<std::sync::Mutex<Vec<notify_rust::NotificationHandle>>>,
+    pub(crate) mail_notes: tray::mail_notes::MailNotes,
     /// The folder of the last file picked or saved: the next file dialog opens there (attaching
     /// several files from one folder, saving attachments beside each other), as figcraft's do.
     pub(crate) last_dir: Option<PathBuf>,
@@ -567,45 +567,18 @@ impl Services for Desktop {
     fn open_app_window(&mut self, program: &str, profile: Option<&str>, url: &str) -> Result<(), String> {
         browsers::launch(Path::new(program), profile, url)
     }
-    fn notify_mail(&mut self, title: &str, body: &str, opens: Option<quatrelle_engine::model::MessageKey>, sound: bool) {
-        // With the system's new mail sound unless that's turned off (issue #308).
-        let chime = notified::Chime::new_mail(sound);
+    fn notify_mail(&mut self, note: &quatrelle_ui_egui::MailNote) {
         #[cfg(all(unix, not(target_os = "macos")))]
-        {
-            // A click here only raises the window (the desktop's own doing): no message to open.
-            let _ = &opens;
-            let (title, body) = (title.to_string(), shown_as_text(body));
-            let notes = self.mail_notes.clone();
-            off_thread(std::thread::Builder::new().name("notify".into()), "notification", move || {
-                let mut n = notify_rust::Notification::new();
-                n.summary(&title).body(&body).appname("Quatrelle");
-                chime.put_on(&mut n);
-                match n.show() {
-                    Ok(handle) => {
-                        let mut up = notes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-                        up.push(handle);
-                        let excess = up.len().saturating_sub(50);
-                        up.drain(..excess);
-                    }
-                    Err(e) => log::warn!("notification: {e}"),
-                }
-            });
-        }
+        self.mail_notes.show(note, &self.clicks);
         #[cfg(not(all(unix, not(target_os = "macos"))))]
-        notified::show(self, title, body, opens, chime);
+        notified::show(self, &note.title, &note.body, note.opens.clone(), notified::Chime::new_mail(note.sound));
     }
     fn withdraw_mail(&mut self) {
         #[cfg(all(unix, not(target_os = "macos")))]
-        {
-            let up: Vec<_> = std::mem::take(&mut *self.mail_notes.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
-            if !up.is_empty() {
-                off_thread(std::thread::Builder::new().name("notify-close".into()), "notification", move || {
-                    for note in up {
-                        note.close();
-                    }
-                });
-            }
-        }
+        self.mail_notes.withdraw();
+    }
+    fn take_mail_answers(&mut self) -> Vec<(quatrelle_engine::model::MessageKey, quatrelle_engine::MailButton)> {
+        self.clicks.take_mail()
     }
     fn notify(&mut self, title: &str, body: &str) {
         self.notify_about(title, body, None);

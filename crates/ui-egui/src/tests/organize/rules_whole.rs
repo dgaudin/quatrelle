@@ -6,7 +6,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use quatrelle_engine::model::{MessageKey, Sensitivity};
+use quatrelle_engine::model::Sensitivity;
 
 use super::*;
 use crate::dialogs::{RuleAct, RuleDo, RuleForm};
@@ -355,8 +355,8 @@ impl crate::Services for Telling {
     fn open_path(&mut self, _: &std::path::Path) -> Result<(), String> {
         Err("refused".into())
     }
-    fn notify_mail(&mut self, title: &str, body: &str, _: Option<MessageKey>, _: bool) {
-        self.0.borrow_mut().push((title.into(), body.into()));
+    fn notify_mail(&mut self, note: &crate::MailNote) {
+        self.0.borrow_mut().push((note.title.clone(), note.body.clone()));
     }
 }
 

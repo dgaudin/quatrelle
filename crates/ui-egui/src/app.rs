@@ -24,8 +24,8 @@ mod windows;
 pub(crate) use agents::AgentAsk;
 pub use agents::{AGENTS_OFF, AgentAnswer, AgentLogLine, AgentOutcome, Agents};
 
-pub(crate) use actions::PictureAsk;
 pub(crate) use actions::cleaned_on_written_host;
+pub(crate) use actions::{PictureAsk, mail_button_words};
 pub use alt_code::alt_codes;
 pub use chrome::MIN_WINDOW_SIZE;
 pub(crate) use chrome::{ProgressWindow, SearchDrop, scope_label};
