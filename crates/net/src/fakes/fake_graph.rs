@@ -219,6 +219,8 @@ pub struct Data {
     pub(super) asked_verbs: bool,
     /// Set per request: its `$expand` names the message class (`0x001A`).
     pub(super) asked_kinds: bool,
+    /// The request asks what choice a vote carries.
+    pub(super) asked_votes: bool,
     /// A request whose `$expand` names the message class is refused (HTTP 400), as a server that
     /// takes no filter so long would.
     pub refuse_kinds: bool,
@@ -414,6 +416,9 @@ impl Data {
         let mut props = Vec::new();
         if !m.voting.is_empty() {
             props.push(json!({"id": "Binary {00062008-0000-0000-c000-000000000046} Id 0x8520", "value": crate::imap::base64(&m.voting)}));
+        }
+        if self.asked_votes && !m.vote.is_empty() {
+            props.push(json!({"id": "String {00062008-0000-0000-c000-000000000046} Id 0x8524", "value": m.vote}));
         }
         if self.asked_verbs {
             for (id, value) in [("Integer 0x1081", &m.verb), ("SystemTime 0x1082", &m.verb_time)] {

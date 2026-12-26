@@ -11,7 +11,7 @@ fn online(st: &Arc<Mutex<State>>, name: &str) -> (crate::worker::Pool, Store, st
     let imap_port = serve_tcp(st);
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let smtp_port = listener.local_addr().unwrap().port();
-    let (_, log) = crate::smtp::tests::serve_once_on(listener);
+    let (_, log) = crate::smtp::tests::serve_once_offering(listener, "250-test\r\n250-DSN\r\n250 AUTH PLAIN\r\n");
     let store = store(name);
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
     let account = AccountConfig {
@@ -55,13 +55,14 @@ fn copy_in(st: &Arc<Mutex<State>>, folder: &str) {
     }
 }
 
-/// Whoever was in Bcc is named in the user's own copy, as in Outlook's Sent Items, and never in what goes out.
+/// Whoever was in Bcc is named in the user's own copy, as in Outlook's Sent Items, and never in what goes out;
+/// so is the delivery receipt asked for.
 #[test]
 fn the_users_own_copy_names_who_was_in_bcc_and_what_goes_out_doesnt() {
     let st = State::new();
     let (mut pool, store, log) = online(&st, "sent-bcc");
     pool.submit(Job::Send {
-        options: Default::default(),
+        options: quatrelle_model::SendOptions { delivery_receipt: true, ..Default::default() },
         account: "a1".into(),
         id: 1,
         raw: b"From: me@studio.example\r\nTo: zoe@studio.example\r\nSubject: Copy please\r\nMessage-ID: <c@x>\r\n\r\nhi\r\n".to_vec(),
@@ -73,9 +74,12 @@ fn the_users_own_copy_names_who_was_in_bcc_and_what_goes_out_doesnt() {
     let said = log.join().unwrap();
     let (envelope, message) = said.split_once("DATA").unwrap();
     assert!(envelope.contains("RCPT TO:<kai@studio.example>") && !message.contains("kai@") && !message.contains("Bcc"), "{said}");
+    assert!(!message.contains("X-Quatrelle"), "{said}");
     copy_in(&st, "Sent");
     let raw = st.lock().unwrap().mailbox("Sent").unwrap().msgs[0].raw.clone();
     assert_eq!(quatrelle_mime::parse(&raw).unwrap().bcc.iter().map(|a| a.email.as_str()).collect::<Vec<_>>(), ["kai@studio.example"]);
+    // It keeps that a delivery receipt was asked for: nothing else of it would say.
+    assert!(quatrelle_mime::sent_says(&raw).is_some_and(|s| s.delivery_receipt && s.names_bcc));
     pool.submit(Job::Remove { account: "a1".into() });
     let _ = std::fs::remove_dir_all(store.root());
 }

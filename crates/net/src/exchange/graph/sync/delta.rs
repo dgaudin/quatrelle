@@ -228,7 +228,7 @@ fn apply(
             report.changed += usize::from(take_flags(m, f));
         }
         if let Some(item) = by_uid.get(&m.key.uid) {
-            report.changed += usize::from(take_kind(m, kind_of(item)));
+            report.changed += usize::from(take_kind(m, kind_of(item)) | take_votes(m, item));
         }
     }
     // New or changed: those the cache doesn't have come in whole.

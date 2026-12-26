@@ -9,9 +9,11 @@ use quatrelle_model::job::{COPY_IN_SENT, COPY_STAYED};
 use super::*;
 
 /// The message `raw`, gone to `recipients`, as the user's own copy keeps it: whoever was in Bcc named, as in
-/// Outlook's Sent Items. What went out, `raw`, never names them.
-pub(super) fn own_copy(raw: &[u8], recipients: &[String]) -> Vec<u8> {
-    crate::exchange::delayed::with_bcc(raw, recipients).unwrap_or_else(|_| raw.to_vec())
+/// Outlook's Sent Items, and that its delivery was to be reported (`receipt`), which its envelope alone said.
+/// What went out, `raw`, never says either.
+pub(super) fn own_copy(raw: &[u8], recipients: &[String], receipt: bool) -> Vec<u8> {
+    let noted = if receipt { quatrelle_mime::note_delivery_receipt(raw) } else { raw.to_vec() };
+    crate::exchange::delayed::with_bcc(&noted, recipients).unwrap_or(noted)
 }
 
 /// What's said when a sent copy couldn't be saved.
@@ -62,11 +64,18 @@ impl Worker {
     /// A sent message's copy put on the IMAP server: the folder it's in; `None`, none was wanted,
     /// or there's no Sent folder for it. A folder chosen that the server refuses (deleted
     /// meanwhile, read-only) gives way to Sent, which is said.
-    pub(super) fn append_copy(&mut self, raw: &[u8], recipients: &[String], sent_folder: Option<String>, copy: &SentCopy) -> Result<Option<String>> {
+    pub(super) fn append_copy(
+        &mut self,
+        raw: &[u8],
+        recipients: &[String],
+        sent_folder: Option<String>,
+        options: &SendOptions,
+    ) -> Result<Option<String>> {
+        let copy = &options.copy;
         if *copy == SentCopy::None {
             return Ok(None);
         }
-        let raw = &own_copy(raw, recipients);
+        let raw = &own_copy(raw, recipients, options.delivery_receipt);
         let mut given = sent_folder;
         let mut refused = false;
         if let Some(chosen) = copy.folder() {

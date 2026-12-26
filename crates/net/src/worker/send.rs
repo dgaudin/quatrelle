@@ -287,7 +287,7 @@ impl Worker {
                 .or(sent_folder.filter(|_| options.copy.folder().is_none()))
                 .or_else(|| self.folders.iter().find(|f| f.role == FolderRole::Sent).map(|f| f.path.clone()))
         } else {
-            match self.append_copy(raw, recipients, sent_folder, &options.copy) {
+            match self.append_copy(raw, recipients, sent_folder, options) {
                 Ok(Some(f)) => {
                     log::info!("{}: sent copy saved in {f}", self.acc.id);
                     Some(f)
@@ -521,10 +521,10 @@ impl Worker {
             if let Some(Conn::Pop) = self.conn.as_ref() {
                 let Some(folder) = self.local_copy_folder(sent_folder.clone(), &options.copy) else { return Ok(None) };
                 let flags = quatrelle_model::Flags { seen: true, ..Default::default() };
-                let copy = settling::own_copy(raw, recipients);
+                let copy = settling::own_copy(raw, recipients, options.delivery_receipt);
                 return crate::pop::file_locally(&self.store, &self.acc.id, &folder, &copy, flags, now()).map(|_| Some(folder));
             }
-            self.append_copy(raw, recipients, sent_folder.clone(), &options.copy)
+            self.append_copy(raw, recipients, sent_folder.clone(), options)
         })();
         match r {
             Ok(Some(folder)) => {

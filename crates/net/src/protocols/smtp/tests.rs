@@ -17,6 +17,11 @@ pub(crate) fn serve_once() -> (u16, std::thread::JoinHandle<String>) {
 
 /// The same, on a given listener.
 pub(crate) fn serve_once_on(l: TcpListener) -> (u16, std::thread::JoinHandle<String>) {
+    serve_once_offering(l, "250-test\r\n250 AUTH PLAIN\r\n")
+}
+
+/// The same, with its answer to `EHLO`.
+pub(crate) fn serve_once_offering(l: TcpListener, offers: &'static str) -> (u16, std::thread::JoinHandle<String>) {
     let port = l.local_addr().unwrap().port();
     let h = std::thread::spawn(move || {
         let (s, _) = l.accept().unwrap();
@@ -35,7 +40,7 @@ pub(crate) fn serve_once_on(l: TcpListener) -> (u16, std::thread::JoinHandle<Str
                     w.write_all(b"250 queued\r\n").unwrap();
                 }
             } else if cmd.starts_with("EHLO") {
-                w.write_all(b"250-test\r\n250 AUTH PLAIN\r\n").unwrap();
+                w.write_all(offers.as_bytes()).unwrap();
             } else if cmd.starts_with("AUTH") {
                 w.write_all(b"235 ok\r\n").unwrap();
             } else if cmd == "DATA" {

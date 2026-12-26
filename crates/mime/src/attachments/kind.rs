@@ -112,7 +112,7 @@ fn auto_replied(m: &Message<'_>) -> bool {
 }
 
 /// The `report-type` (lower case) of a message whose own `Content-Type` is `multipart/report`.
-fn report_type(m: &Message<'_>) -> Option<String> {
+pub(super) fn report_type(m: &Message<'_>) -> Option<String> {
     let c = m.root_part().content_type()?;
     if !(c.ctype().eq_ignore_ascii_case("multipart") && c.subtype().is_some_and(|s| s.eq_ignore_ascii_case("report"))) {
         return None;

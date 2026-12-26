@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Which message a delivery report is about, and what it says became of it for each recipient
 //! (RFC 3464): the id the sender gave the envelope (`Original-Envelope-Id`, which Quatrelle sets
-//! to the message's `Message-ID`), else the `Message-ID` of the message returned with it.
+//! to the message's `Message-ID`), else the `Message-ID` of the message returned with it, else the
+//! ones the report's own header says it answers.
 //!
 //! Anyone can write a report, so this only reads what it claims: whether it names a message that
 //! was sent is for the engine to find out. Everything is bounded: the status by
@@ -14,11 +15,13 @@ use super::kind::{MAX_KIND_PART, Report, report_of_status};
 use super::*;
 
 /// The most recipients kept from a report; more are only counted.
-pub const MAX_REPORTED: usize = 50;
+pub const MAX_REPORTED: usize = 200;
 /// The longest address kept, in characters (RFC 5321's 64 + 1 + 255).
-const ADDRESS_MAX: usize = 320;
+pub(super) const ADDRESS_MAX: usize = 320;
 /// The longest id kept, in characters.
 const ID_MAX: usize = 900;
+/// The most ids kept from one report.
+pub const MAX_IDS: usize = 6;
 
 /// What became of the message for one recipient.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,14 +60,14 @@ fn from_xtext(v: &str) -> String {
 }
 
 /// An id worth looking for: not empty, not too long, on one line.
-fn id(v: &str) -> Option<String> {
+pub(super) fn id(v: &str) -> Option<String> {
     let v = v.trim();
     let fits = v.chars().count() <= ID_MAX && !v.chars().any(|c| c.is_control() || c.is_whitespace());
     fits.then(|| norm_id(v)).filter(|v| !v.is_empty())
 }
 
 /// The fields of one block of a status, their folded lines joined.
-fn fields(block: &str) -> Vec<(String, String)> {
+pub(super) fn fields(block: &str) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     for line in block.lines() {
         if line.starts_with([' ', '\t']) {
@@ -77,6 +80,20 @@ fn fields(block: &str) -> Vec<(String, String)> {
         }
     }
     out
+}
+
+/// The ids a report's own header says it answers (`In-Reply-To`, then `References`, the last
+/// first), after those in `ids`: Exchange names the message there.
+pub(super) fn named_ids(m: &Message<'_>, ids: &mut Vec<String>) {
+    let answered = crate::ids(m.in_reply_to()).into_iter().chain(crate::ids(m.references()).into_iter().rev());
+    for given in answered.take(64).filter_map(|v| id(&v)) {
+        if ids.len() >= MAX_IDS {
+            break;
+        }
+        if !ids.contains(&given) {
+            ids.push(given);
+        }
+    }
 }
 
 /// What a message that is a delivery report says; `None` for any other, or one that names no
@@ -130,6 +147,7 @@ pub fn delivery_report(raw: &[u8]) -> Option<DeliveryReport> {
             out.ids.push(given);
         }
     }
+    named_ids(&m, &mut out.ids);
     (!out.recipients.is_empty()).then_some(out)
 }
 
@@ -166,6 +184,9 @@ mod tests {
             assert_eq!(delivery_report(&report(bare, returned)).unwrap().ids, ["m1@studio.example"]);
         }
         assert!(delivery_report(&report(bare, "")).unwrap().ids.is_empty());
+        // Nor returned: the report's own header says which it answers.
+        let answers = [b"In-Reply-To: <m1@studio.example>\r\n".as_slice(), &report(bare, "")].concat();
+        assert_eq!(delivery_report(&answers).unwrap().ids, ["m1@studio.example"]);
     }
 
     #[test]

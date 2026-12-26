@@ -441,6 +441,12 @@ impl Data {
                 crate::imap::base64(&it.voting)
             ));
         }
+        if !it.vote.is_empty() {
+            x.push_str(&format!(
+                "<t:ExtendedProperty><t:ExtendedFieldURI DistinguishedPropertySetId=\"Common\" PropertyId=\"34084\" PropertyType=\"String\"/><t:Value>{}</t:Value></t:ExtendedProperty>",
+                esc(&it.vote)
+            ));
+        }
         // What it answers, as its MAPI properties (`PidTagInReplyToId`, `PidTagInternetReferences`),
         // with the item's other extended properties: before the message's own fields, as the
         // schema orders them.

@@ -595,6 +595,7 @@ const HEADER_FIELDS: &str = concat!(
 <t:FieldURI FieldURI=\"item:DateTimeSent\"/><t:FieldURI FieldURI=\"message:InternetMessageId\"/>\
 <t:FieldURI FieldURI=\"item:HasAttachments\"/><t:FieldURI FieldURI=\"item:Size\"/>\
 <t:ExtendedFieldURI DistinguishedPropertySetId=\"Common\" PropertyId=\"34080\" PropertyType=\"Binary\"/>\
+<t:ExtendedFieldURI DistinguishedPropertySetId=\"Common\" PropertyId=\"34084\" PropertyType=\"String\"/>\
 <t:ExtendedFieldURI PropertyTag=\"0x5D01\" PropertyType=\"String\"/>\
 <t:ExtendedFieldURI PropertyTag=\"0x1042\" PropertyType=\"String\"/><t:ExtendedFieldURI PropertyTag=\"0x1039\" PropertyType=\"String\"/>\
 <t:FieldURI FieldURI=\"item:Sensitivity\"/><t:ExtendedFieldURI PropertyTag=\"0x0015\" PropertyType=\"SystemTime\"/>",

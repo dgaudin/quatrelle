@@ -113,3 +113,36 @@ fn a_server_that_refuses_the_longer_expand_still_lists_mail() {
     assert_eq!(refused, 1, "one refused request for the two folders");
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// The voting buttons and the choice a vote carries come with a listing, sources unread; mail kept
+/// from before takes them at the next one.
+#[test]
+fn votes_come_with_the_listing() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    d.deliver(&inbox, b"From: a@x.example\r\nSubject: Oui: Lunch\r\n\r\nx\r\n", true, "2024-05-01T09:00:00Z");
+    d.deliver(&inbox, b"From: a@x.example\r\nSubject: Lunch\r\n\r\nx\r\n", true, "2024-05-02T09:00:00Z");
+    d.messages[0].vote = "Oui".into();
+    d.messages[1].voting = quatrelle_model::voting::stream(&["Oui", "Non"]);
+    let server = serve(d);
+    let store = crate::fake::tests_store("graph-votes-listed");
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = crate::jmap::State::on_its_own();
+    crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
+    let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
+    for kept_before in [false, true] {
+        if kept_before {
+            let mut fs = store.load_folder("a1", "INBOX").unwrap();
+            for m in &mut fs.messages {
+                (m.vote, m.voting) = Default::default();
+            }
+            store.save_folder("a1", "INBOX", &fs).unwrap();
+            st.deltas.clear();
+        }
+        crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
+        let fs = store.load_folder("a1", "INBOX").unwrap();
+        let said: Vec<_> = fs.messages.iter().map(|m| (m.vote.as_str(), m.voting.len())).collect();
+        assert_eq!(said, [("", 2), ("Oui", 0)], "kept before: {kept_before}");
+    }
+    let _ = std::fs::remove_dir_all(store.root());
+}

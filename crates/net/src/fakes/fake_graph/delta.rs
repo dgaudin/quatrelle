@@ -52,6 +52,7 @@ impl Data {
                 if seen.folder != folder {
                     return err(400, "BadRequest", "The delta link is for another folder.");
                 }
+                self.asked_votes = seen.kinds;
                 (seen.since.clone(), seen.verbs, seen.kinds, seen.sorts, Some(seen.messages.clone()))
             }
             None => {

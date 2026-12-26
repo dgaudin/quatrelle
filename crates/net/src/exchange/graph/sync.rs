@@ -144,7 +144,7 @@ pub fn sync_folder_then(
     fs.window = opts.window;
     let mut wanted: HashMap<u32, Flags> = newest.iter().map(|(id, f)| Ok((st.number(id)?, f.clone()))).collect::<Result<_>>()?;
     // What each says it is (nothing, when the server wasn't asked or refused to say).
-    let said: HashMap<u32, (MessageKind, Smime)> = listed.iter().filter_map(|m| Some((st.known(m.get("id")?.as_str()?)?, kind_of(m)))).collect();
+    let said: HashMap<u32, &Value> = listed.iter().filter_map(|m| Some((st.known(m.get("id")?.as_str()?)?, m))).collect();
     // Found by a search of the server past the window: kept while still in the folder.
     let extra = st.found_outside(folder, &fs.messages, &wanted);
     for (found, f) in c.still_in(&id, &extra)? {
@@ -174,7 +174,7 @@ pub fn sync_folder_then(
             report.changed += usize::from(take_flags(m, f));
         }
         if let Some(what) = said.get(&m.key.uid) {
-            report.changed += usize::from(take_kind(m, *what));
+            report.changed += usize::from(take_kind(m, kind_of(what)) | take_votes(m, what));
         }
     }
     let missing: Vec<String> = newest.iter().filter(|(id, _)| st.known(id).is_none_or(|n| fs.find(n).is_none())).map(|(id, _)| id.clone()).collect();
@@ -249,6 +249,7 @@ pub(super) fn message_summary(m: &Value, key: MessageKey) -> Summary {
     s.preview = m.get("bodyPreview").and_then(Value::as_str).map(mime::preview).unwrap_or_default();
     s.has_attachments = m.get("hasAttachments").and_then(Value::as_bool).unwrap_or(false);
     s.voting = voting_choices(m);
+    s.vote = vote_of(m);
     let number = extended(m, "0x0036").and_then(|n| n.trim().parse::<i64>().ok());
     s.sensitivity = number.map(Sensitivity::from_number).unwrap_or(s.sensitivity);
     s.expires = extended(m, "0x0015").and_then(jmap::utc_date).map(expiry).filter(|t| *t != 0).unwrap_or(s.expires);
@@ -434,6 +435,30 @@ fn voting_choices(m: &Value) -> Vec<String> {
         .and_then(|v| crate::ews::unb64(v.trim()))
         .map(|b| voting::choices(&b))
         .unwrap_or_default()
+}
+
+/// The choice a vote carries (its `PidLidVerbResponse`, when asked for).
+fn vote_of(m: &Value) -> String {
+    m.get("singleValueExtendedProperties")
+        .and_then(Value::as_array)
+        .and_then(|props| props.iter().find(|p| p.get("id").and_then(Value::as_str).is_some_and(|id| id.to_ascii_lowercase().ends_with("id 0x8524"))))
+        .and_then(|p| p.get("value").and_then(Value::as_str))
+        .map(voting::answer)
+        .unwrap_or_default()
+}
+
+/// The voting buttons and the vote the server says of mail kept from before they were asked for
+/// with a listing; whether that changed. Not said, what's kept stays.
+fn take_votes(m: &mut Summary, said: &Value) -> bool {
+    let (voting, vote) = (voting_choices(said), vote_of(said));
+    let changed = (m.voting.is_empty() && !voting.is_empty()) || (m.vote.is_empty() && !vote.is_empty());
+    if m.voting.is_empty() {
+        m.voting = voting;
+    }
+    if m.vote.is_empty() {
+        m.vote = vote;
+    }
+    changed
 }
 
 /// Vote on a message (see [`Client::vote`]).

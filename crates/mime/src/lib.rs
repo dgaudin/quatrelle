@@ -52,11 +52,12 @@ pub use attachments::{
     is_protected_file, kind_of, known_code_page, parse_text_first, part_name, quoted_pictures, quoted_pictures_given, read_tnef, rtf_body,
     rtf_wraps_html, text_first, text_preview_kind, unsupported_code_page, utf16_code_page,
 };
-pub use attachments::{DeliveryReport, MAX_REPORTED, Reported, delivery_report};
+pub use attachments::{DeliveryReport, MAX_IDS, MAX_REPORTED, Reported, delivery_report};
 pub use attachments::{FileSizes, Files, file_sizes, files_by};
 #[doc(hidden)]
 pub use attachments::{IndexStats, index_doc_stats};
 pub use attachments::{MAX_KIND_PART, MeetingMail, Report, meeting_mail, message_kind, report_of_status};
+pub use attachments::{SentSays, note_delivery_receipt, read_receipt, sender_unconfirmed, sent_says};
 use attachments::{attached, body_html, body_text, dmarc_failed, files_of, has_real_attachments, header_raw, html_is_real};
 use files::attachment_name;
 pub use files::{OpenRisk, mime_from_name, open_risk, runs_code, sanitize_filename, title_filename};
@@ -201,6 +202,7 @@ fn summary_from_message(m: &Message<'_>, key: MessageKey, flags: Flags, size: u3
         expires: expires_of(m),
         voting: Vec::new(),
         voted: String::new(),
+        vote: String::new(),
         forward_of: forward_of(m),
         kind: attachments::from_header(m),
         // Set from the source when it came ([`Session::mentioned_arrived`]), not from the header.

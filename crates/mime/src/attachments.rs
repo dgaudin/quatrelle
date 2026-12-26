@@ -20,11 +20,12 @@ mod kept;
 mod kind;
 mod out;
 mod parts;
+mod receipt;
 mod server_html;
 mod text_first;
 mod tnef;
 pub(crate) mod uuencode;
-pub use delivery::{DeliveryReport, MAX_REPORTED, Reported, delivery_report};
+pub use delivery::{DeliveryReport, MAX_IDS, MAX_REPORTED, Reported, delivery_report};
 pub use index_text::{INDEX_RULE, IndexDoc, MAX_INDEX_CHARS, index_doc};
 #[doc(hidden)]
 pub use index_text::{IndexStats, index_doc_stats};
@@ -36,6 +37,7 @@ pub use out::{attachment_out, attachments_out};
 pub(crate) use parts::base64_before_footer;
 use parts::sent_bytes;
 pub(crate) use parts::{body_html, body_text, contents, dmarc_failed, files_of, head, header_raw, part_text};
+pub use receipt::{SentSays, note_delivery_receipt, read_receipt, sender_unconfirmed, sent_says};
 pub(crate) use server_html::html_is_real;
 pub use text_first::{MOST_PENDING_FILES, PendingFile, is_protected_file, parse_text_first, part_name, text_first};
 

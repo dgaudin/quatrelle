@@ -20,6 +20,7 @@ impl Data {
         self.deferred.asked = query.contains("0x3FEF") || query.contains("0x3fef");
         self.asked_verbs = query.contains("$expand=singleValueExtendedProperties") && query.contains("0x1081");
         self.options.asked = query.contains("$expand=singleValueExtendedProperties") && query.contains("0x0036");
+        self.asked_votes = query.contains("$expand=singleValueExtendedProperties") && query.contains("0x8524");
         self.asked_kinds = query.contains("$expand=singleValueExtendedProperties") && query.contains("0x001A");
         self.sorting.asked = query.contains("inferenceClassification") || query.contains("categories");
         if self.refuse_kinds && self.asked_kinds {

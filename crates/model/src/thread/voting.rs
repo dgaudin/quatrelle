@@ -94,6 +94,34 @@ pub fn response_subject(choice: &str, subject: &str) -> String {
     if subject.is_empty() { choice.trim().to_string() } else { format!("{}: {subject}", choice.trim()) }
 }
 
+/// The longest choice read from an answer, in characters (what a stream's count holds).
+const CHOICE_MAX: usize = 255;
+
+/// The choice an answer carries (`PidLidVerbResponse`), as it's kept: on one line, bounded; empty
+/// for one too long or that says nothing.
+pub fn answer(given: &str) -> String {
+    let given = given.trim();
+    if given.chars().count() > CHOICE_MAX || given.chars().any(char::is_control) { String::new() } else { given.to_string() }
+}
+
+/// Which of `choices` the choice `given` is, whatever its case.
+pub fn choice_of<'a>(given: &str, choices: &'a [String]) -> Option<&'a str> {
+    let given = given.trim().to_lowercase();
+    choices.iter().map(|c| c.trim()).find(|c| !given.is_empty() && c.to_lowercase() == given)
+}
+
+/// Which of `choices` the subject of an answer names, as [`response_subject`] writes it: for an
+/// answer that came without its property (through a server that doesn't keep it, or listed by an
+/// earlier version). The longest that fits: a choice may begin with another.
+pub fn choice_in_subject<'a>(subject: &str, choices: &'a [String]) -> Option<&'a str> {
+    let subject = subject.trim().to_lowercase();
+    let named = |c: &str| {
+        let c = c.to_lowercase();
+        !c.is_empty() && subject.strip_prefix(&c).is_some_and(|rest| rest.is_empty() || rest.starts_with(':'))
+    };
+    choices.iter().map(|c| c.trim()).filter(|c| named(c)).max_by_key(|c| c.len())
+}
+
 struct Reader<'a> {
     b: &'a [u8],
     at: usize,
@@ -221,5 +249,19 @@ mod tests {
     fn response_subjects() {
         assert_eq!(response_subject("Yes", "Lunch on Friday?"), "Yes: Lunch on Friday?");
         assert_eq!(response_subject(" No ", ""), "No");
+    }
+
+    #[test]
+    fn an_answers_choice_is_one_of_the_messages() {
+        let choices: Vec<String> = ["Yes", "Yes: with changes", "Größe"].map(String::from).into();
+        assert_eq!(choice_in_subject("yes: Lunch", &choices), Some("Yes"));
+        assert_eq!(choice_in_subject("Yes: with changes: Lunch", &choices), Some("Yes: with changes"));
+        assert_eq!(choice_in_subject("GRÖSSE", &choices), None, "another word");
+        assert_eq!(choice_in_subject("größe", &choices), Some("Größe"));
+        for other in ["", "Yesterday: Lunch", "Re: Yes: Lunch", "Lunch"] {
+            assert_eq!(choice_in_subject(other, &choices), None, "{other}");
+        }
+        assert_eq!((choice_of(" YES ", &choices), choice_of("Maybe", &choices), choice_of("", &[String::new()])), (Some("Yes"), None, None));
+        assert_eq!((answer(" Oui "), answer("a\nb"), answer(&"x".repeat(256))), ("Oui".into(), String::new(), String::new()));
     }
 }

@@ -468,6 +468,10 @@ pub struct Summary {
     /// The choice this user sent from here, once the vote has gone.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub voted: String,
+    /// The choice its sender made with the voting buttons of the message it answers, as Exchange
+    /// says it (`PidLidVerbResponse`); empty for other mail.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub vote: String,
     /// Signed or encrypted with S/MIME, as its header says (a claim until the message is opened
     /// and checked; an encrypted one may be signed inside too).
     #[serde(default, skip_serializing_if = "Smime::is_none")]

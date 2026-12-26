@@ -102,6 +102,17 @@ fn voting_buttons_go_out_as_outlook_reads_them() {
     assert_eq!(quatrelle_model::voting::choices(&item.voting), ["Oui", "Non", "Peut-être"]);
     assert!(data.sent.iter().all(|m| !String::from_utf8_lossy(m).contains(quatrelle_mime::VOTING_HEADER)));
     assert!(String::from_utf8_lossy(&item.raw).contains("Lunch on Friday?"));
+    drop(data);
+    // An answer's choice is read with the list.
+    let mut st = crate::jmap::State::on_its_own();
+    crate::ews::list_folders(&c, &mut st, "a1").unwrap();
+    let store = crate::fake::tests_store("ews-votes-listed");
+    server.data.lock().unwrap().items[0].vote = "Peut-être".into();
+    let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
+    crate::ews::sync_folder(&c, &mut st, &store, "a1", "Sent Items", &opts).unwrap();
+    let kept = store.load_folder("a1", "Sent Items").unwrap();
+    assert_eq!((kept.messages[0].vote.as_str(), kept.messages[0].voting.len()), ("Peut-être", 3));
+    let _ = std::fs::remove_dir_all(store.root());
 }
 
 /// Exchange's hidden folders (Working Set…) aren't listed: Outlook doesn't show them, and

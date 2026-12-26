@@ -204,7 +204,7 @@ fn take_in(st: &mut State, store: &Store, at: Place, items: Vec<Value>, since: O
                     here.received = received(m).unwrap_or(0);
                 }
                 report.changed += usize::from(take_flags(here, &flags(m)));
-                report.changed += usize::from(take_kind(here, kind_of(m)));
+                report.changed += usize::from(take_kind(here, kind_of(m)) | super::take_votes(here, m));
             }
             None => {
                 let key = MessageKey { account: at.account.to_string(), folder: at.folder.to_string(), validity: VALIDITY, uid };
