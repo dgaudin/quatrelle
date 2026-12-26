@@ -54,12 +54,11 @@ impl Session {
             return kept.cloned().ok_or_else(|| not_theirs(&r, "aside"));
         }
         if let Some(id) = r.remote_id.clone() {
-            let kept = self.known_rules().find(|k| k.remote_id.as_ref() == Some(&id)).ok_or_else(|| not_theirs(&r, "remoteId"))?;
-            if kept.account != r.account {
-                // For another account's mail now: its server never knew it.
-                (r.remote_id, r.priority) = (None, None);
-            } else {
-                r.priority = r.priority.or(kept.priority);
+            match self.known_rules().find(|k| k.remote_id.as_ref() == Some(&id)) {
+                Some(kept) if kept.account == r.account => r.priority = r.priority.or(kept.priority),
+                // For another account's mail now: its server never knew it. Or an id nobody here knows: its rule was
+                // deleted on the server while it was being changed. Either way a rule to make, over none that's there.
+                _ => (r.remote_id, r.priority) = (None, None),
             }
         }
         if r.priority.is_some() && !self.known_rules().any(|k| k.priority == r.priority && k.remote_id == r.remote_id) {

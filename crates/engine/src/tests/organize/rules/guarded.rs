@@ -28,7 +28,6 @@ fn no_field_of_a_rule_brings_in_one_that_sends() {
     for (field, value) in [
         ("aside", json!(whole.to_string())),
         ("whole", whole.clone()),
-        ("remoteId", json!("R1")),
         ("priority", json!(1)),
         ("refused", json!("no")),
         ("agreed", json!([ZOE])),
@@ -46,7 +45,13 @@ fn no_field_of_a_rule_brings_in_one_that_sends() {
         }
     }
     // Its own fields: one that sends is asked about, whatever else it says.
-    for (field, value) in [("enabled", json!(true)), ("stop", json!(true)), ("matchAll", json!(false)), ("exceptions", json!([{"if": "bulk"}]))] {
+    for (field, value) in [
+        ("remoteId", json!("R1")),
+        ("enabled", json!(true)),
+        ("stop", json!(true)),
+        ("matchAll", json!(false)),
+        ("exceptions", json!([{"if": "bulk"}])),
+    ] {
         let mut r = serde_json::to_value(everything()).unwrap();
         r[field] = value;
         assert!(s.run_for_agent("rules.add", &json!({"rule": r})).unwrap().get("ask").is_some(), "{field}");
@@ -54,6 +59,20 @@ fn no_field_of_a_rule_brings_in_one_that_sends() {
     assert!(s.rules.is_empty(), "{:?}", s.rules);
     let s = again(s);
     assert!(!s.rules.iter().any(|r| r.enabled && r.sends()), "{:?}", s.rules);
+    done(s);
+}
+
+/// A rule deleted on the server while it was being changed in the window: what's saved still has the id
+/// it had, that nobody here knows any more. It's a rule to make, as it now reads; refused, the
+/// change was lost.
+#[test]
+fn a_rule_whose_id_is_gone_is_one_to_make() {
+    let (mut s, id) = account("rules-id-gone");
+    let mut r = serde_json::to_value(rule(vec![Condition::Subject("invoice due".into())], vec![RuleAction::MarkRead])).unwrap();
+    (r["account"], r["remoteId"], r["priority"]) = (json!(id), json!("R1"), json!(4));
+    s.run("rules.set", &json!({"rules": [r]})).unwrap();
+    assert!(s.rules.len() == 1 && s.rules[0].remote_id.is_none() && s.rules[0].priority.is_none(), "{:?}", s.rules);
+    assert_eq!(s.rules[0].conditions, [Condition::Subject("invoice due".into())]);
     done(s);
 }
 
