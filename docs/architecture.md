@@ -603,6 +603,17 @@ finds. A message whose source is here is the index's to find or not. An IMAP or 
 word for a name: what it finds for the rest of such a search isn't listed (for `-attachment:` it
 is, as mail not downloaded is by the index: its files aren't known).
 
+**What the files attached say** ([search.md](search.md)) is a second index a folder, apart from the
+first, whose format an older version still reads. `mime::files_text` gives a message's files' text
+(`attachments/inside.rs`; hayro for PDF, behind a count of what its streams unpack to,
+`inside/pdf/safe.rs`), `InsideWork` (`engine/src/session/searching/inside/work.rs`) reads the
+messages kept here on a lane of its own while the window is quiet, and the store keeps a text a
+message and the folder's words (`store/src/bodies/inside.rs`). A search looks its words up in both:
+`Index::candidates_in` takes the second as `Beside`, each folder's words staying as they were kept
+with where its messages are in the search's index (`searching/inside.rs`), so nothing is merged and
+turning it off drops them. `infile:` (`Field::Files`) is looked for in the second alone. A phrase, a
+word left out or a side of an `OR` reads the texts of the candidates, as it does their bodies.
+
 An IMAP server is asked the same way (`sync::search_folders`): the query's clauses become `SEARCH`
 keys (`sync::imap_criteria`, RFC 3501 §6.4.4 — `TEXT` for words anywhere, `FROM`/`SUBJECT`/
 `BODY`, `OR TO … CC …` for `to:`, `UNSEEN`/`FLAGGED`/`KEYWORD`, `NOT`), a word that isn't plain
