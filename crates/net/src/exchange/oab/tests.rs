@@ -81,7 +81,7 @@ pub(crate) fn packed(file: &[u8], most: usize) -> Vec<u8> {
     [3, 1, most as u32, file.len() as u32].iter().for_each(|n| b.extend(n.to_le_bytes()));
     for (i, block) in file.chunks(most).enumerate() {
         let mut data = Vec::new();
-        if i % 2 == 0 {
+        if i.is_multiple_of(2) {
             for (k, chunk) in block.chunks(32 << 10).enumerate() {
                 let chunk = stored(k == 0, chunk);
                 data.extend((chunk.len() as u16).to_le_bytes());
@@ -90,7 +90,7 @@ pub(crate) fn packed(file: &[u8], most: usize) -> Vec<u8> {
         } else {
             data.extend(block);
         }
-        let head = [u32::from(i % 2 == 0), data.len() as u32, block.len() as u32, crc32fast::hash(block)];
+        let head = [u32::from(i.is_multiple_of(2)), data.len() as u32, block.len() as u32, crc32fast::hash(block)];
         head.iter().for_each(|n| b.extend(n.to_le_bytes()));
         b.extend(data);
     }
@@ -103,7 +103,7 @@ fn colleague(i: u32) -> Colleague {
         address: format!("p{i}@contoso.example"),
         kind: if i % 100 == 7 { AddresseeKind::Room } else { AddresseeKind::Person },
         title: "Engineer".into(),
-        office: if i % 3 == 0 { "B12".into() } else { String::new() },
+        office: if i.is_multiple_of(3) { "B12".into() } else { String::new() },
         ..Default::default()
     }
 }

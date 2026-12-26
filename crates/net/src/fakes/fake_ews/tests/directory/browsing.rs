@@ -16,7 +16,7 @@ fn colleague(i: u32) -> Colleague {
         kind: if i == 3 { AddresseeKind::Room } else { AddresseeKind::Person },
         title: "Engineer".into(),
         department: "Research".into(),
-        office: if i % 2 == 0 { "B12".into() } else { String::new() },
+        office: if i.is_multiple_of(2) { "B12".into() } else { String::new() },
         phone: "+1 555 0100".into(),
         ..Default::default()
     }
