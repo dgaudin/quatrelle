@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The picked task, written on in place as Outlook's task form has it: its subject, the day it
-//! starts and the day it's due, its status, priority and % complete, its reminder, Private, and
-//! its notes. A choice is saved as it's made; text once it's left.
+//! starts and the day it's due (and by what time), how it repeats, its status, priority and % complete, its reminder, Private, the task
+//! it's a step of, and its notes. A choice is saved as it's made; text once it's left.
 
+use quatrelle_engine::TaskKeeps;
 use quatrelle_engine::model::pim::{Task, TaskStatus};
 use serde_json::Value;
 
 use super::*;
-use crate::pim_dialogs::pickers;
+use crate::pim_dialogs::{pickers, recurrence};
 
 /// The form as typed.
 #[derive(Clone, Debug, Default)]
@@ -26,6 +27,12 @@ pub(crate) struct Form {
     said: Option<String>,
     start: String,
     due: String,
+    /// The time it's due by, where one is kept.
+    due_time: String,
+    /// The dialog that says how it repeats, while it's open.
+    repeat: Option<recurrence::RecurrenceUi>,
+    /// A step being typed.
+    new_step: String,
     /// Its reminder: on, and the day and time.
     remind: bool,
     remind_day: String,
@@ -53,6 +60,9 @@ impl Form {
             said: None,
             start: t.start.map(pickers::text_of).unwrap_or_default(),
             due: t.due.map(pickers::text_of).unwrap_or_default(),
+            due_time: t.due_time.map(clock_time).unwrap_or_default(),
+            repeat: None,
+            new_step: String::new(),
             remind: t.reminder.is_some(),
             remind_day,
             remind_time,
@@ -102,7 +112,9 @@ impl Form {
         let subject = self.typed_subject().map(str::to_string);
         let notes = self.typed_notes().then(|| self.notes.clone());
         let before = self.said.take();
+        let (repeat, new_step) = (self.repeat.take(), std::mem::take(&mut self.new_step));
         *self = Form::of(task, s);
+        (self.repeat, self.new_step) = (repeat, new_step);
         if let Some(subject) = subject {
             self.subject = subject;
         }
@@ -113,16 +125,39 @@ impl Form {
         self.said = if under { Some(said.to_string()) } else { before.filter(|_| kept) };
     }
 
+    /// The dialog that says how `task` repeats, opened.
+    pub(crate) fn open_repeat(&mut self, task: &Task, keeps: TaskKeeps, today: i64, ctx: &egui::Context) {
+        let day = task.first_day().unwrap_or(today);
+        let mut st = recurrence::RecurrenceUi::open(task.rrule.as_deref().unwrap_or("weekly"), day, pickers::first_day(ctx) as usize);
+        let refused = (!keeps.after_done).then_some(quatrelle_engine::TODO_COUNTS_FROM_DUE);
+        st.task = Some(recurrence::TaskRepeat { after_done: task.after_done, refused });
+        self.repeat = Some(st);
+    }
+
+    /// The day it's due as typed, with its time, for `task.update`; `None` while they don't read.
+    fn due(&self) -> Option<Value> {
+        let day = pickers::text_of(pickers::day_of(&self.due)?);
+        if self.due_time.trim().is_empty() {
+            return Some(json!(day));
+        }
+        Some(json!(format!("{day}T{}", typed_time(&self.due_time)?)))
+    }
+
     /// The reminder as typed, for `task.update`: `None` while it doesn't read.
     fn reminder(&self) -> Option<Value> {
         if !self.remind {
             return Some(Value::Null);
         }
         let day = pickers::day_of(&self.remind_day)?;
-        let (h, m) = self.remind_time.trim().split_once(':')?;
-        let (h, m) = (h.parse::<u32>().ok().filter(|h| *h < 24)?, m.parse::<u32>().ok().filter(|m| *m < 60)?);
-        Some(json!(format!("{}T{h:02}:{m:02}", pickers::text_of(day))))
+        Some(json!(format!("{}T{}", pickers::text_of(day), typed_time(&self.remind_time)?)))
     }
+}
+
+/// A time of day typed (`9:05`), as `HH:MM`; `None` while it doesn't read.
+fn typed_time(text: &str) -> Option<String> {
+    let (h, m) = text.trim().split_once(':')?;
+    let (h, m) = (h.parse::<u32>().ok().filter(|h| *h < 24)?, m.parse::<u32>().ok().filter(|m| *m < 60)?);
+    Some(format!("{h:02}:{m:02}"))
 }
 
 /// What a task's form says when the task changed elsewhere in what was typed in a box left.
@@ -225,11 +260,15 @@ pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui
             }
         }
         // Where it stands, in a line: late, due when, or done when.
+        let long_date = |d: i64| match task.due_time.filter(|_| !task.is_complete()) {
+            Some(at) => format!("{} {}", crate::calendar::long_date(d), clock_time(at)),
+            None => crate::calendar::long_date(d),
+        };
         let said = match (task.completed, task.due) {
-            (Some(d), _) if task.is_complete() => tf!("Completed on {date}", date = crate::calendar::long_date(d)),
-            (_, Some(d)) if task.is_overdue(today) => tf!("Overdue: due {date}", date = crate::calendar::long_date(d)),
+            (Some(d), _) if task.is_complete() => tf!("Completed on {date}", date = long_date(d)),
+            (_, Some(d)) if task.is_overdue(today) => tf!("Overdue: due {date}", date = long_date(d)),
             (_, Some(d)) if d == today => tl!("Due today").to_string(),
-            (_, Some(d)) => tf!("Due {date}", date = crate::calendar::long_date(d)),
+            (_, Some(d)) => tf!("Due {date}", date = long_date(d)),
             _ => tl!("No due date").to_string(),
         };
         ui.add_space(2.0);
@@ -238,21 +277,42 @@ pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui
         egui::Grid::new(("task-fields", &task.uid)).num_columns(2).spacing([14.0, 10.0]).show(ui, |ui| {
             // Its own pickers, each task's (two can be open, each in its window).
             let (start_id, due_id) = (format!("task-start-{}", task.uid), format!("task-due-{}", task.uid));
-            for (label, text, key, id) in [("Start date", &mut f.start, "start", &start_id), ("Due date", &mut f.due, "due", &due_id)] {
-                ui.label(RichText::new(tl!(label)).color(t.dim));
+            let keeps = s.task_keeps(&task.uid);
+            ui.label(RichText::new(tl!("Start date")).color(t.dim));
+            ui.horizontal(|ui| {
+                if pickers::date(ui, t, &start_id, &mut f.start, today)
+                    && let Some(d) = pickers::day_of(&f.start)
+                {
+                    update(acts, json!({"start": pickers::text_of(d)}));
+                }
+                if !f.start.is_empty() && widgets::tiny_icon_button(ui, Icon::Close, "None", t).clicked() {
+                    f.start.clear();
+                    update(acts, json!({"start": null}));
+                }
+            });
+            ui.end_row();
+            ui.label(RichText::new(tl!("Due date")).color(t.dim));
+            ui.vertical(|ui| {
+                let mut changed = false;
                 ui.horizontal(|ui| {
-                    if pickers::date(ui, t, id, text, today)
-                        && let Some(d) = pickers::day_of(text)
-                    {
-                        update(acts, json!({ key: pickers::text_of(d) }));
-                    }
-                    if !text.is_empty() && widgets::tiny_icon_button(ui, Icon::Close, "None", t).clicked() {
-                        text.clear();
-                        update(acts, json!({ key: null }));
+                    changed |= pickers::date(ui, t, &due_id, &mut f.due, today);
+                    if !f.due.is_empty() && widgets::tiny_icon_button(ui, Icon::Close, "None", t).clicked() {
+                        f.due.clear();
+                        f.due_time.clear();
+                        update(acts, json!({"due": null}));
                     }
                 });
-                ui.end_row();
-            }
+                if keeps.time && task.due.is_some() {
+                    changed |= pickers::time(ui, t, &mut f.due_time);
+                }
+                if changed && let Some(due) = f.due() {
+                    update(acts, json!({"due": due}));
+                }
+            });
+            ui.end_row();
+            ui.label(RichText::new(tl!("Repeat")).color(t.dim));
+            ui.vertical(|ui| repeat_row(s, f, t, ui, task, (today, keeps), acts));
+            ui.end_row();
             ui.label(RichText::new(tl!("Status")).color(t.dim));
             egui::ComboBox::from_id_salt(("task-status", &task.uid)).width(190.0).selected_text(tl!(task.status.label())).show_ui(ui, |ui| {
                 for st in TaskStatus::ALL {
@@ -290,7 +350,9 @@ pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui
             ui.end_row();
             ui.label(RichText::new(tl!("Reminder")).color(t.dim));
             ui.horizontal(|ui| {
-                let mut changed = ui.checkbox(&mut f.remind, "").changed();
+                let r = ui.checkbox(&mut f.remind, "");
+                r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, f.remind, tl!("Reminder")));
+                let mut changed = r.changed();
                 if f.remind {
                     changed |= pickers::date(ui, t, &format!("task-remind-{}", task.uid), &mut f.remind_day, today);
                     changed |= pickers::time(ui, t, &mut f.remind_time);
@@ -302,8 +364,9 @@ pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui
             ui.end_row();
             ui.label(RichText::new(tl!("Private")).color(t.dim));
             let mut private = task.private;
-            if ui.add_enabled(!to_do, egui::Checkbox::new(&mut private, "")).on_disabled_hover_text(tl!(quatrelle_engine::TODO_DOESNT_KEEP)).changed()
-            {
+            let r = ui.add_enabled(!to_do, egui::Checkbox::new(&mut private, "")).on_disabled_hover_text(tl!(quatrelle_engine::TODO_DOESNT_KEEP));
+            r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, !to_do, private, tl!("Private")));
+            if r.changed() {
                 update(acts, json!({"private": private}));
             }
             ui.end_row();
@@ -318,6 +381,22 @@ pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui
                 });
                 ui.end_row();
             }
+            if keeps.steps {
+                ui.label(RichText::new(tl!("Step of")).color(t.dim));
+                let up = Some(task.parent.as_str()).filter(|p| !p.is_empty()).and_then(|p| s.task_ref(p)).map(|p| p.task.subject.clone());
+                let shown = up.as_deref().unwrap_or(tl!("None"));
+                egui::ComboBox::from_id_salt(("task-parent", &task.uid)).width(190.0).truncate().selected_text(shown).show_ui(ui, |ui| {
+                    if ui.selectable_label(task.parent.is_empty(), tl!("None")).clicked() && !task.parent.is_empty() {
+                        update(acts, json!({"parent": null}));
+                    }
+                    for (uid, subject) in s.task_can_be_under(&task.uid, MOST_PARENTS) {
+                        if ui.selectable_label(task.parent == uid, subject).clicked() && task.parent != uid {
+                            update(acts, json!({"parent": uid}));
+                        }
+                    }
+                });
+                ui.end_row();
+            }
             // Made from a message: it opens from here, found on this computer.
             if task.message_id().is_some() {
                 ui.label(RichText::new(tl!("Message")).color(t.dim));
@@ -327,6 +406,16 @@ pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui
                 ui.end_row();
             }
         });
+        // A step under it: typed, Enter makes it, and the box stays for the next.
+        if s.task_keeps(&task.uid).steps && !task.is_complete() {
+            ui.add_space(12.0);
+            let r = ui.add(egui::TextEdit::singleline(&mut f.new_step).hint_text(tl!("Type a new step")).desired_width(f32::INFINITY));
+            if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !f.new_step.trim().is_empty() {
+                acts.push(Action::Run("task.create", json!({"subject": f.new_step.trim(), "parent": task.uid})));
+                f.new_step.clear();
+                r.request_focus();
+            }
+        }
         ui.add_space(12.0);
         let notes = ui.add(egui::TextEdit::multiline(&mut f.notes).hint_text(tl!("Notes")).desired_rows(10).desired_width(f32::INFINITY));
         if notes.lost_focus() {
@@ -335,4 +424,50 @@ pub(crate) fn show(s: &Session, kept: &mut Option<Form>, t: &Tokens, ui: &mut Ui
         ui.add_space(8.0);
         ui.label(RichText::new(tf!("In {account}", account = r.account)).color(t.faint).small());
     });
+}
+
+/// The most tasks Step of offers.
+const MOST_PARENTS: usize = 200;
+
+/// How the task repeats: in words, a click opening the dialog that changes it; and Skip
+/// occurrence, on to the next one with this one neither done nor kept.
+fn repeat_row(s: &Session, f: &mut Form, t: &Tokens, ui: &mut Ui, task: &Task, (today, keeps): (i64, TaskKeeps), acts: &mut Vec<Action>) {
+    let day = task.first_day().unwrap_or(today);
+    let words = match task.rrule.as_deref() {
+        _ if keeps.repeat_unread => tl!("Custom").to_string(),
+        Some(rule) => recurrence::task_words(rule, task.after_done, day),
+        None => tl!("Doesn't repeat").to_string(),
+    };
+    let change = ui.add_enabled(!keeps.repeat_unread, egui::Button::new(words).wrap());
+    if change.on_disabled_hover_text(tl!("Its repeat couldn't be read here: change it on its server")).clicked() {
+        f.open_repeat(task, keeps, today, ui.ctx());
+    }
+    if task.rrule.is_some() && s.task_can_skip(&task.uid) && ui.button(tl!("Skip occurrence")).clicked() {
+        acts.push(Action::Run("task.skip", json!({"uid": task.uid})));
+    }
+    let Some(st) = f.repeat.as_mut() else { return };
+    let window = egui::Id::unique(("task-repeat", &task.uid)).value();
+    let v = match recurrence::dialog(ui.ctx(), st, t, window, today) {
+        None => return,
+        Some(recurrence::Closed::Cancelled) => None,
+        Some(recurrence::Closed::Removed) => task.rrule.is_some().then(|| json!({"uid": task.uid, "repeat": null})),
+        Some(recurrence::Closed::Rule(r)) if st.after_done() => Some(json!({"uid": task.uid, "repeat": r.rule_after(), "repeatFrom": "done"})),
+        Some(recurrence::Closed::Rule(r)) => {
+            let mut v = json!({"uid": task.uid, "repeat": r.rule(), "repeatFrom": "due"});
+            // On to the first day it falls on, as an appointment's: its start as many days along.
+            let along = r.first_from(day).saturating_sub(day);
+            if along > 0 {
+                let time = task.due_time.map(|at| format!("T{}", clock_time(at))).unwrap_or_default();
+                if let Some(start) = task.start {
+                    v["start"] = json!(pickers::text_of(start.saturating_add(along)));
+                }
+                if let Some(due) = task.due.or(task.start.is_none().then_some(day)) {
+                    v["due"] = json!(format!("{}{time}", pickers::text_of(due.saturating_add(along))));
+                }
+            }
+            Some(v)
+        }
+    };
+    f.repeat = None;
+    acts.extend(v.map(|v| Action::Run("task.update", v)));
 }

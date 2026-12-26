@@ -260,6 +260,40 @@ impl Recurrence {
             Freq::Yearly if n == 1 => tf!("Every year on {day} {month}", day = self.month_day, month = month),
             Freq::Yearly => tf!("Every {n} years on {day} {month}", n = n, day = self.month_day, month = month),
         };
+        self.until(what)
+    }
+
+    /// As a rule counted from the day the last one was done: every so many days, weeks, months or
+    /// years, and its end.
+    pub fn rule_after(&self) -> String {
+        let unit = match self.freq {
+            Freq::Daily => "DAILY",
+            Freq::Weekly => "WEEKLY",
+            Freq::Monthly => "MONTHLY",
+            Freq::Yearly => "YEARLY",
+        };
+        let end = self.rule().split(';').filter(|p| p.starts_with("COUNT=") || p.starts_with("UNTIL=")).map(|p| format!(";{p}")).collect::<String>();
+        format!("FREQ={unit};INTERVAL={}{end}", self.interval.max(1))
+    }
+
+    /// [`Recurrence::rule_after`] in words.
+    pub fn describe_after(&self) -> String {
+        let n = self.interval.max(1);
+        let what = match self.freq {
+            Freq::Daily if n == 1 => tl!("Again a day after it's done").to_string(),
+            Freq::Daily => tf!("Again {n} days after it's done", n = n),
+            Freq::Weekly if n == 1 => tl!("Again a week after it's done").to_string(),
+            Freq::Weekly => tf!("Again {n} weeks after it's done", n = n),
+            Freq::Monthly if n == 1 => tl!("Again a month after it's done").to_string(),
+            Freq::Monthly => tf!("Again {n} months after it's done", n = n),
+            Freq::Yearly if n == 1 => tl!("Again a year after it's done").to_string(),
+            Freq::Yearly => tf!("Again {n} years after it's done", n = n),
+        };
+        self.until(what)
+    }
+
+    /// `what`, and its end.
+    fn until(&self, what: String) -> String {
         match self.ends {
             Ends::Never => what,
             Ends::After(c) => tf!("{what}, {n} times", what = what, n = c),
@@ -268,9 +302,26 @@ impl Recurrence {
     }
 }
 
-/// The Appointment Recurrence dialog's state, while it's open over the appointment's window.
+/// How a task repeats, in words: its rule from `day` (its first day), or counted from the day it's
+/// done. "Custom" for a rule the dialog can't show.
+pub(crate) fn task_words(rule: &str, after_done: bool, day: i64) -> String {
+    Recurrence::from_rule(rule, day).map_or_else(|| tl!("Custom").to_string(), |r| if after_done { r.describe_after() } else { r.describe() })
+}
+
+/// A task's part of the dialog: it can count from the day the last one was done.
+#[derive(Clone, Debug, Default)]
+pub struct TaskRepeat {
+    pub after_done: bool,
+    /// Why it can't, where its server has no such repeat.
+    pub refused: Option<&'static str>,
+}
+
+/// The Appointment Recurrence dialog's state, while it's open over the appointment's window (or
+/// the task's).
 #[derive(Clone, Debug, Default)]
 pub struct RecurrenceUi {
+    /// A task's, not an appointment's.
+    pub task: Option<TaskRepeat>,
     pub r: Recurrence,
     /// The interval, the counts and the day as typed.
     pub interval: String,
@@ -304,6 +355,7 @@ impl RecurrenceUi {
         };
         let (y, m, d) = civil_from_days(until);
         RecurrenceUi {
+            task: None,
             interval: r.interval.max(1).to_string(),
             month_day: r.month_day.to_string(),
             count: match r.ends {
@@ -316,11 +368,16 @@ impl RecurrenceUi {
         }
     }
 
+    /// Whether it counts from the day it was done.
+    pub fn after_done(&self) -> bool {
+        self.task.as_ref().is_some_and(|t| t.after_done)
+    }
+
     /// The repeat as typed, if every field reads.
     fn read(&self) -> Option<Recurrence> {
         let mut r = self.r.clone();
         r.interval = self.interval.trim().parse().ok().filter(|n| (1..=999).contains(n))?;
-        if !r.relative && matches!(r.freq, Freq::Monthly | Freq::Yearly) {
+        if !self.after_done() && !r.relative && matches!(r.freq, Freq::Monthly | Freq::Yearly) {
             r.month_day = self.month_day.trim().parse().ok().filter(|n| (1..=31).contains(n))?;
         }
         r.ends = match r.ends {
@@ -332,6 +389,10 @@ impl RecurrenceUi {
                 Ends::By(days_from_civil(y, m, d))
             }
         };
+        if self.after_done() {
+            r.weekdays_only = false;
+            return Some(r);
+        }
         (r.freq != Freq::Weekly || r.days.iter().any(|d| *d)).then_some(r)
     }
 }
@@ -350,7 +411,8 @@ pub fn dialog(ctx: &egui::Context, st: &mut RecurrenceUi, t: &Tokens, window: u6
     let mut closed = None;
     egui::Modal::new(egui::Id::unique(("appointment-recurrence", window))).show(ctx, |ui| {
         ui.set_width(460.0);
-        ui.label(RichText::new(tl!("Appointment Recurrence")).font(theme::bold(15.0)).color(t.text));
+        let title = if st.task.is_some() { tl!("Task Recurrence") } else { tl!("Appointment Recurrence") };
+        ui.label(RichText::new(title).font(theme::bold(15.0)).color(t.text));
         ui.add_space(8.0);
         ui.label(RichText::new(tl!("Recurrence pattern")).color(t.dim));
         ui.horizontal_top(|ui| {
@@ -360,8 +422,15 @@ pub fn dialog(ctx: &egui::Context, st: &mut RecurrenceUi, t: &Tokens, window: u6
                 }
             });
             ui.add_space(16.0);
-            ui.vertical(|ui| pattern(ui, st));
+            ui.vertical(|ui| if st.after_done() { every_unit(ui, st) } else { pattern(ui, st) });
         });
+        if let Some(task) = st.task.as_mut() {
+            ui.add_space(6.0);
+            let r = ui.add_enabled(task.refused.is_none(), egui::Checkbox::new(&mut task.after_done, tl!("Count from the day it was done")));
+            if let Some(why) = task.refused {
+                r.on_disabled_hover_text(tl!(why));
+            }
+        }
         ui.add_space(10.0);
         ui.label(RichText::new(tl!("Range of recurrence")).color(t.dim));
         ui.radio_value(&mut st.r.ends, Ends::Never, tl!("No end date"));
@@ -383,7 +452,8 @@ pub fn dialog(ctx: &egui::Context, st: &mut RecurrenceUi, t: &Tokens, window: u6
         let read = st.read();
         if let Some(r) = &read {
             ui.add_space(6.0);
-            ui.label(RichText::new(r.describe()).color(t.dim).small());
+            let words = if st.after_done() { r.describe_after() } else { r.describe() };
+            ui.label(RichText::new(words).color(t.dim).small());
         }
         ui.add_space(10.0);
         ui.horizontal(|ui| {
@@ -401,6 +471,21 @@ pub fn dialog(ctx: &egui::Context, st: &mut RecurrenceUi, t: &Tokens, window: u6
         });
     });
     closed
+}
+
+/// Every so many days, weeks, months or years: all a repeat counted from the day it's done says.
+fn every_unit(ui: &mut Ui, st: &mut RecurrenceUi) {
+    let unit = match st.r.freq {
+        Freq::Daily => tl!("day(s)"),
+        Freq::Weekly => tl!("week(s)"),
+        Freq::Monthly => tl!("month(s)"),
+        Freq::Yearly => tl!("year(s)"),
+    };
+    ui.horizontal(|ui| {
+        ui.label(tl!("Every"));
+        ui.add(egui::TextEdit::singleline(&mut st.interval).desired_width(40.0));
+        ui.label(unit);
+    });
 }
 
 /// The pattern's choices, for the kind picked.

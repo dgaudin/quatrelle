@@ -5025,3 +5025,33 @@ margins	Normal	Normales
 	this computer has no default printer	cet ordinateur n’a pas d’imprimante par défaut
 	the printer doesn't say whether it makes copies: print one at a time	l’imprimante ne dit pas si elle fait plusieurs exemplaires : imprimez-les un à la fois
 	what sends it to the printer broke down	ce qui l’envoie à l’imprimante est tombé en panne
+# Tasks: how one repeats, its steps, and the lists kept on a calendar server.
+	Again a day after it's done	De nouveau un jour après avoir été faite
+	Again {n} days after it's done	De nouveau {n} jours après avoir été faite
+	Again a week after it's done	De nouveau une semaine après avoir été faite
+	Again {n} weeks after it's done	De nouveau {n} semaines après avoir été faite
+	Again a month after it's done	De nouveau un mois après avoir été faite
+	Again {n} months after it's done	De nouveau {n} mois après avoir été faite
+	Again a year after it's done	De nouveau un an après avoir été faite
+	Again {n} years after it's done	De nouveau {n} ans après avoir été faite
+	Count from the day it was done	Compter à partir du jour où elle a été faite
+	Doesn't repeat	Ne se répète pas
+	Task Recurrence	Périodicité de la tâche
+	week(s)	semaine(s)
+	Skip occurrence	Passer cette fois
+	Stop repeating	Ne plus répéter
+	Step of	Étape de
+	Step of {name}	Étape de la tâche {name}
+	Type a new step	Taper une nouvelle étape
+	{account}, on this computer	{account}, sur cet ordinateur
+	The list is deleted on its server at the next sync, with its tasks.	La liste est supprimée sur son serveur à la prochaine synchronisation, avec ses tâches.
+	This task will be deleted here and on its server.	Cette tâche sera supprimée ici et sur son serveur.
+	Microsoft To Do repeats a task from the day it was due, not from the day it was done	Microsoft To Do répète une tâche à partir du jour où elle était à faire, pas du jour où elle a été faite
+	this account's server keeps the day a task is due, not a time	le serveur de ce compte garde le jour où une tâche est à faire, pas l’heure
+	that list can only be read: its server lets no one change it from this account	cette liste ne peut qu’être lue : son serveur ne la laisse pas modifier depuis ce compte
+	Its repeat couldn't be read here: change it on its server	Sa périodicité n’a pas pu être lue ici : changez-la sur son serveur
+	its repeat couldn't be read, so it isn't changed here: edit it on its server	sa périodicité n’a pas pu être lue, elle n’est donc pas modifiée ici : modifiez-la sur son serveur
+	cut on read, too long to edit here: edit it on its server	tronqué à la lecture, trop long à modifier ici : modifiez-le sur son serveur
+	these tasks are kept in one of the account's calendars: it's changed as a calendar	ces tâches sont dans un des calendriers du compte : il se modifie comme un calendrier
+	a task on a calendar server moves only to another of its account's lists there	une tâche d’un serveur de calendriers ne va que dans une autre liste de son compte sur ce serveur
+	this is its last time: mark it complete, or delete it	c’est la dernière fois : marquez-la comme terminée, ou supprimez-la

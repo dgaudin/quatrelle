@@ -8,6 +8,7 @@
 
 use egui::{Margin, RichText, Sense, Ui, pos2, vec2};
 use quatrelle_engine::model::dates::{self, civil_from_days};
+use quatrelle_engine::model::pim::Task;
 use quatrelle_engine::model::pim::tasks::{TaskArrange, TaskView};
 use quatrelle_engine::{Session, TaskAt, TaskHeading, TaskLine, TaskRef, TodoRef};
 use serde_json::json;
@@ -131,6 +132,14 @@ impl TasksUi {
         self.draft_focus = true;
     }
 
+    /// The picked task's Recurrence dialog, opened.
+    #[cfg(test)]
+    pub(crate) fn open_repeat(&mut self, s: &Session, ctx: &egui::Context) {
+        if let (Some(f), Some(r)) = (self.form.as_mut(), self.selected.as_deref().and_then(|u| s.task_ref(u))) {
+            f.open_repeat(r.task, s.task_keeps(&r.task.uid), dates::today(&s.clock), ctx);
+        }
+    }
+
     /// The My Tasks list shown (`todo`: the To-Do List).
     pub(crate) fn list_shown(&self) -> &str {
         list_of(self)
@@ -198,6 +207,8 @@ pub(crate) fn list_name(list: &quatrelle_engine::TaskList) -> String {
         tl!("To-Do List").to_string()
     } else if list.archive {
         i18n::tc("folder", "Online Archive").to_string()
+    } else if list.here {
+        tf!("{account}, on this computer", account = list.name)
     } else {
         list.name.clone()
     }
@@ -214,6 +225,12 @@ pub(crate) fn list_label(s: &Session, list: &quatrelle_engine::TaskList) -> Stri
         }
         _ => name,
     }
+}
+
+/// A list's color, as its server says it (`0xRRGGBB`).
+fn list_color(rgb: u32) -> egui::Color32 {
+    let [_, r, g, b] = rgb.to_be_bytes();
+    egui::Color32::from_rgb(r, g, b)
 }
 
 /// The id of the My Tasks list shown (`todo`: the To-Do List).
@@ -234,13 +251,26 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     ui.add_space(2.0);
     let lists = s.task_lists();
     let chosen = list_of(&st.tasks).to_string();
+    let mut above: Option<&str> = None;
     for list in &lists {
         let picked = list.id == chosen;
+        // Every list of its server's, none of its own here: its address over them.
+        if list.list.is_some() && list.account.as_deref() != above {
+            let email = list.account.as_deref().and_then(|a| s.account(a)).map(|x| x.config.email.clone()).unwrap_or_default();
+            ui.add(egui::Label::new(RichText::new(email).color(t.dim)).truncate());
+        }
+        above = list.account.as_deref();
         // An account's other lists, under its own.
         let resp = ui
             .horizontal(|ui| {
                 if list.list.is_some() {
                     ui.add_space(14.0);
+                }
+                // Its color on its server.
+                if let Some(color) = list.color {
+                    let (dot, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
+                    ui.painter().circle_filled(dot.center(), 5.0, list_color(color));
+                    ui.painter().circle_stroke(dot.center(), 5.0, egui::Stroke::new(1.0, t.border));
                 }
                 ui.selectable_label(picked, RichText::new(list_name(list)).color(t.text))
             })
@@ -393,13 +423,13 @@ fn list_pane(
         for (n, l) in lines.iter().enumerate() {
             match l {
                 TaskLine::Heading { heading, key, count, folded } => heading_line(t, ui, list_id, (heading, key, *count, *folded), acts),
-                TaskLine::Row(i, _) => {
+                TaskLine::Row(i, depth) => {
                     let Some(r) = list.get(*i) else { continue };
                     ui.push_id(("task-line", n), |ui| {
                         if view == TaskView::Detailed {
-                            detail_row(s, tu, t, ui, r, today, acts);
+                            detail_row(s, tu, t, ui, (r, *depth), today, acts);
                         } else {
-                            row(s, tu, t, ui, r, today, acts);
+                            row(s, tu, t, ui, (r, *depth), today, acts);
                         }
                     });
                 }
@@ -415,6 +445,44 @@ pub(crate) fn short_day(day: i64) -> String {
     let wd = usize::try_from((day + 3).rem_euclid(7)).unwrap_or(0);
     let name = crate::calendar::DAYS.get(wd).copied().unwrap_or("");
     tf!("{weekday} {day}/{month}", weekday = tl!(name), day = d, month = format!("{m:02}"))
+}
+
+/// A time of day (minutes from midnight) as the boxes write it: `09:05`.
+pub(crate) fn clock_time(at: u16) -> String {
+    format!("{:02}:{:02}", at / 60, at % 60)
+}
+
+/// When a row is due, as the lists show it: its day, and the time a task has.
+pub(crate) fn due_words(r: &TodoRef) -> Option<String> {
+    let day = short_day(r.due()?);
+    Some(match r.task().and_then(|t| t.task.due_time) {
+        Some(at) => format!("{day} {}", clock_time(at)),
+        None => day,
+    })
+}
+
+/// How a task repeats, in words; `None` when it doesn't.
+pub(crate) fn repeat_words(t: &Task) -> Option<String> {
+    let day = t.first_day().or(t.completed).unwrap_or(0);
+    Some(crate::pim_dialogs::recurrence::task_words(t.rrule.as_deref()?, t.after_done, day))
+}
+
+/// A row as a screen reader says it: its subject, that it's done or late, when it's due, how it
+/// repeats and the task it's a step of.
+pub(crate) fn spoken(s: &Session, r: &TodoRef, today: i64) -> String {
+    let mut out = vec![r.subject().to_string()];
+    if r.is_complete() {
+        out.push(tl!("Completed").to_string());
+    } else if let Some(due) = due_words(r) {
+        let late = r.due().is_some_and(|d| d < today);
+        out.push(if late { tf!("Overdue: due {date}", date = due) } else { tf!("Due {date}", date = due) });
+    }
+    if let Some(t) = r.task().map(|t| &t.task) {
+        out.extend(repeat_words(t));
+        let up = Some(t.parent.as_str()).filter(|p| !p.is_empty()).and_then(|p| s.task_ref(p));
+        out.extend(up.map(|p| tf!("Step of {name}", name = p.task.subject)));
+    }
+    out.join(", ")
 }
 
 /// What a heading says: the window's own words translated, a category's name as the category
@@ -442,6 +510,7 @@ fn heading_line(t: &Tokens, ui: &mut Ui, list: &str, (heading, key, count, folde
     let fold = |on: bool| Action::Run("task.foldGroup", json!({"list": list, "group": key, "folded": on}));
     let tip = if folded { "Expand this group" } else { "Collapse this group" };
     let resp = ui.interact(row.response.rect, ui.scope_id().with(("task-heading", key)), Sense::click()).on_hover_text(tl!(tip));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{} {count}: {}", heading_text(heading), tl!(tip))));
     if resp.clicked() {
         acts.push(fold(!folded));
     }

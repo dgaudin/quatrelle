@@ -15,16 +15,36 @@ pub(super) fn detail_header(ui: &mut Ui, t: &Tokens) {
         for (label, width) in
             [("Subject", 220.0), ("Status", 120.0), ("Due date", 90.0), ("% Complete", 76.0), ("Categories", 120.0), ("In folder", 130.0)]
         {
-            ui.add_sized(vec2(width, 18.0), egui::Label::new(RichText::new(tl!(label)).font(theme::bold(12.0)).color(t.dim)).truncate());
+            column(ui, width, RichText::new(tl!(label)).font(theme::bold(12.0)).color(t.dim));
         }
     });
     let line = ui.available_rect_before_wrap();
     ui.painter().line_segment([line.left_top(), line.right_top()], egui::Stroke::new(1.0, t.border));
 }
 
+/// A column of a row of the Detailed view; an empty one takes its room and says nothing.
+fn cell(ui: &mut Ui, width: f32, text: String, color: egui::Color32) -> egui::Response {
+    let size = vec2(width, 18.0);
+    if text.is_empty() {
+        return ui.allocate_exact_size(size, Sense::hover()).1;
+    }
+    column(ui, width, RichText::new(text).color(color).small())
+}
+
+/// `text` in `width`, from its start.
+fn column(ui: &mut Ui, width: f32, text: RichText) -> egui::Response {
+    let from_start = egui::Layout::left_to_right(egui::Align::Center);
+    ui.allocate_ui_with_layout(vec2(width, 18.0), from_start, |ui| {
+        ui.set_min_size(vec2(width, 18.0));
+        ui.add(egui::Label::new(text).truncate())
+    })
+    .inner
+}
+
 /// A row of the Detailed view: its tick and the columns, a click picking it.
-pub(super) fn detail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, r: &TodoRef, today: i64, acts: &mut Vec<Action>) {
+pub(super) fn detail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, (r, depth): (&TodoRef, u8), today: i64, acts: &mut Vec<Action>) {
     let id = r.uid();
+    let along = indent(depth, 220.0);
     let done = r.is_complete();
     let late = !done && r.due().is_some_and(|d| d < today);
     let sink = ui.push_id(("task-detail", &id), |ui| {
@@ -37,6 +57,7 @@ pub(super) fn detail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui,
             } else {
                 ui.painter().circle_stroke(tick.center(), 6.5, egui::Stroke::new(1.3, if late { t.danger } else { t.dim }));
             }
+            tick_resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, done, tl!("Mark Complete")));
             if tick_resp.clicked() {
                 match r {
                     TodoRef::Task(task) if s.task_ref(&task.task.uid).is_some() => {
@@ -46,32 +67,38 @@ pub(super) fn detail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui,
                     TodoRef::Mail(mail) => acts.push(Action::Run("mail.flag", json!({"key": mail.key.to_id(), "complete": !done, "on": done}))),
                 }
             }
-            ui.add_space(4.0);
-            ui.add_sized(vec2(220.0, 18.0), egui::Label::new(RichText::new(r.subject()).color(if done { t.faint } else { t.text })).truncate());
+            // The tick takes no room by itself.
+            ui.add_space(26.0 + along);
+            column(ui, 220.0 - along, RichText::new(r.subject()).color(if done { t.faint } else { t.text }));
             let status = match r {
                 TodoRef::Task(task) => tl!(task.task.status.label()).to_string(),
                 TodoRef::Mail(mail) => if mail.complete { tl!("Completed") } else { tl!("Flagged") }.to_string(),
             };
-            ui.add_sized(vec2(120.0, 18.0), egui::Label::new(RichText::new(status).color(t.dim).small()).truncate());
-            let due = r.due().map(short_day).unwrap_or_default();
-            ui.add_sized(vec2(90.0, 18.0), egui::Label::new(RichText::new(due).color(if late { t.danger } else { t.dim }).small()).truncate());
+            cell(ui, 120.0, status, t.dim);
+            let due = due_words(r).unwrap_or_default();
+            let said = cell(ui, 90.0, due, if late { t.danger } else { t.dim });
+            if let Some(repeat) = r.task().and_then(|x| repeat_words(&x.task)) {
+                said.on_hover_text(repeat);
+            }
             let percent = r.task().map(|task| format!("{} %", task.task.percent)).unwrap_or_default();
-            ui.add_sized(vec2(76.0, 18.0), egui::Label::new(RichText::new(percent).color(t.dim).small()).truncate());
+            cell(ui, 76.0, percent, t.dim);
             let categories = match r {
                 TodoRef::Task(t) => t.task.categories.join(", "),
                 TodoRef::Mail(m) => m.categories.join(", "),
             };
-            ui.add_sized(vec2(120.0, 18.0), egui::Label::new(RichText::new(categories).color(t.dim).small()).truncate());
+            cell(ui, 120.0, categories, t.dim);
             let folder = match r {
                 TodoRef::Task(task) => s.task_folder_name(task),
                 TodoRef::Mail(mail) => mail.key.folder.clone(),
             };
-            ui.add_sized(vec2(130.0, 18.0), egui::Label::new(RichText::new(folder).color(t.dim).small()).truncate());
+            cell(ui, 130.0, folder, t.dim);
         })
         .response
         .interact(Sense::click())
     });
     let resp = sink.inner;
+    let selected = tu.selected.as_deref() == Some(id.as_str());
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, spoken(s, r, today)));
     if resp.clicked() {
         tu.selected = Some(id.clone());
     }
@@ -92,6 +119,7 @@ pub(super) fn detail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui,
                 acts.push(Action::Run("task.complete", json!({"uid": task.task.uid, "done": !done})));
                 ui.close();
             }
+            repeat_menu(s, ui, &task.task, acts);
             if task.task.message_id().is_some() && ui.button(tl!("Open the message")).clicked() {
                 acts.push(Action::Run("task.openMessage", json!({"uid": task.task.uid})));
                 ui.close();
@@ -115,10 +143,31 @@ pub(super) fn detail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui,
     });
 }
 
+/// How far along a step's row begins, `depth` tasks over it: never so far that half of `width`
+/// isn't left for its subject.
+fn indent(depth: u8, width: f32) -> f32 {
+    (f32::from(depth) * 20.0).min((width / 2.0).max(0.0))
+}
+
+/// The part of a task's menu for one that repeats: Skip occurrence, and Stop repeating.
+fn repeat_menu(s: &Session, ui: &mut Ui, task: &Task, acts: &mut Vec<Action>) {
+    if task.rrule.is_none() {
+        return;
+    }
+    if ui.add_enabled(s.task_can_skip(&task.uid), egui::Button::new((widgets::menu_icon(Some(Icon::Sync)), tl!("Skip occurrence")))).clicked() {
+        acts.push(Action::Run("task.skip", json!({"uid": task.uid})));
+        ui.close();
+    }
+    if ui.button((widgets::menu_icon(None), tl!("Stop repeating"))).clicked() {
+        acts.push(Action::Run("task.update", json!({"uid": task.uid, "repeat": null})));
+        ui.close();
+    }
+}
+
 /// One row of the To-Do List: a task, or a flagged message (an envelope, its follow-up).
-pub(super) fn row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, r: &TodoRef, today: i64, acts: &mut Vec<Action>) {
+pub(super) fn row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, (r, depth): (&TodoRef, u8), today: i64, acts: &mut Vec<Action>) {
     match r {
-        TodoRef::Task(task) => task_row(s, tu, t, ui, task, today, acts),
+        TodoRef::Task(task) => task_row(s, tu, t, ui, (r, task, depth), today, acts),
         TodoRef::Mail(mail) => mail_row(s, tu, t, ui, mail, today, acts),
     }
 }
@@ -157,6 +206,7 @@ fn mail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, mail: &quatr
             icons::paint(ui.painter(), tick.shrink(3.0), Icon::Read, t.faint);
         }
     }
+    tick_resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, done, tl!("Mark Complete")));
     if tick_resp.clicked() {
         let p = if done { json!({"key": id, "on": true}) } else { json!({"key": id, "complete": true}) };
         acts.push(Action::Run("mail.flag", p));
@@ -234,7 +284,7 @@ fn mail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, mail: &quatr
 /// One task: its tick, its subject (struck through once done, red once late), and on the far
 /// side its due day, priority, reminder and categories. A click picks it; right-click gives
 /// Mark Complete and Delete.
-fn task_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, r: &TaskRef, today: i64, acts: &mut Vec<Action>) {
+fn task_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, (row, r, depth): (&TodoRef, &TaskRef, u8), today: i64, acts: &mut Vec<Action>) {
     let task = &r.task;
     let rtl = i18n::current().rtl();
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
@@ -242,8 +292,9 @@ fn task_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, r: &TaskRef,
     if picked || resp.hovered() {
         ui.painter().rect_filled(rect.shrink2(vec2(6.0, 1.0)), 4.0, if picked { t.accent_soft } else { t.hover });
     }
-    // Positions from the row's start (its right in a right-to-left language).
-    let at = |from: f32| if rtl { rect.right() - from } else { rect.left() + from };
+    // Positions from the row's start (its right in a right-to-left language), a step's further in.
+    let along = indent(depth, rect.width());
+    let at = |from: f32| if rtl { rect.right() - along - from } else { rect.left() + along + from };
     let done = task.is_complete();
     let late = task.is_overdue(today);
     // The tick: a ring, filled with a tick once done (or shown faintly under the pointer).
@@ -262,6 +313,7 @@ fn task_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, r: &TaskRef,
             icons::paint(ui.painter(), tick.shrink(3.0), Icon::Read, t.faint);
         }
     }
+    tick_resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, done, tl!("Mark Complete")));
     // Someone else's task (kept apart, read-only) isn't ticked from here.
     let theirs = s.task_ref(&task.uid).is_none();
     if tick_resp.clicked() && !theirs {
@@ -273,8 +325,9 @@ fn task_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, r: &TaskRef,
         let x = if rtl { rect.left() + from } else { rect.right() - from - w };
         egui::Rect::from_min_size(pos2(x, rect.center().y - 9.0), vec2(w, 18.0))
     };
-    if let Some(due) = task.due {
-        let text = short_day(due);
+    // In a list too narrow for all of it, the subject's first words come before what's here.
+    let fits = |edge: f32, w: f32| along + 48.0 + 60.0 + edge + w <= rect.width();
+    if let Some(text) = due_words(row) {
         let color = if late {
             t.danger
         } else if done {
@@ -284,31 +337,42 @@ fn task_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, r: &TaskRef,
         };
         let g = widgets::one_line(ui, &text, theme::regular(12.0), color, 110.0);
         let w = g.size().x;
-        ui.painter().galley(side(edge, w).left_center() - vec2(0.0, g.size().y / 2.0), g, color);
-        edge += w + 12.0;
+        if fits(edge, w) {
+            ui.painter().galley(side(edge, w).left_center() - vec2(0.0, g.size().y / 2.0), g, color);
+            edge += w + 12.0;
+        }
     }
     let mut mark = |icon: Icon, color: egui::Color32, tip: &str| {
+        if !fits(edge, 16.0) {
+            return;
+        }
         let r = side(edge, 16.0);
         icons::paint(ui.painter(), r, icon, color);
-        ui.interact(r, ui.scope_id().with(("task-mark", &task.uid, tip)), Sense::hover()).on_hover_text(tl!(tip));
+        ui.interact(r, ui.scope_id().with(("task-mark", &task.uid, tip)), Sense::hover()).on_hover_text(tip);
         edge += 22.0;
     };
+    if let Some(words) = repeat_words(task) {
+        mark(Icon::Sync, t.dim, &words);
+    }
     if task.reminder.is_some() {
-        mark(Icon::Reminder, t.dim, "Reminder");
+        mark(Icon::Reminder, t.dim, tl!("Reminder"));
     }
     match task.importance {
-        1.. => mark(Icon::Important, t.danger, "High Importance"),
-        ..0 => mark(Icon::LowImportance, t.accent, "Low Importance"),
+        1.. => mark(Icon::Important, t.danger, tl!("High Importance")),
+        ..0 => mark(Icon::LowImportance, t.accent, tl!("Low Importance")),
         0 => {}
     }
     for c in task.categories.iter().take(3) {
+        if !fits(edge, 10.0) {
+            break;
+        }
         let dot = side(edge, 10.0);
         ui.painter().circle_filled(dot.center(), 5.0, theme::category_color(s.category_color_of(c), t.dark));
         ui.interact(dot, ui.scope_id().with(("task-category", &task.uid, c)), Sense::hover()).on_hover_text(c);
         edge += 16.0;
     }
     // The subject, in what's left.
-    let room = (rect.width() - 48.0 - edge).max(40.0);
+    let room = (rect.width() - along - 48.0 - edge).max(40.0);
     let color = if done {
         t.faint
     } else if late {
@@ -325,6 +389,7 @@ fn task_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, r: &TaskRef,
         ui.painter().line_segment([pos2(top.x, y), pos2(top.x + size.x, y)], egui::Stroke::new(1.0, t.faint));
     }
     ui.painter().galley(top, g, color);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, picked, spoken(s, row, today)));
     if resp.clicked() {
         tu.selected = Some(task.uid.clone());
     }
@@ -341,6 +406,7 @@ fn task_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, r: &TaskRef,
             acts.push(Action::Run("task.complete", json!({"uid": task.uid, "done": !done})));
             ui.close();
         }
+        repeat_menu(s, ui, task, acts);
         // Made from a message: it opens, found on this computer.
         if task.message_id().is_some() && ui.button((widgets::menu_icon(Some(Icon::Unread)), tl!("Open the message"))).clicked() {
             acts.push(Action::Run("task.openMessage", json!({"uid": task.uid})));

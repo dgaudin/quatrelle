@@ -5024,3 +5024,33 @@ margins	Normal	보통
 	this computer has no default printer	이 컴퓨터에 기본 프린터가 없습니다
 	the printer doesn't say whether it makes copies: print one at a time	프린터가 여러 매 인쇄를 지원하는지 알 수 없습니다. 한 매씩 인쇄하세요
 	what sends it to the printer broke down	프린터로 보내는 작업이 중단되었습니다
+# Tasks: how one repeats, its steps, and the lists kept on a calendar server.
+	Again a day after it's done	완료하고 하루 뒤에 다시
+	Again {n} days after it's done	완료하고 {n}일 뒤에 다시
+	Again a week after it's done	완료하고 일주일 뒤에 다시
+	Again {n} weeks after it's done	완료하고 {n}주 뒤에 다시
+	Again a month after it's done	완료하고 한 달 뒤에 다시
+	Again {n} months after it's done	완료하고 {n}개월 뒤에 다시
+	Again a year after it's done	완료하고 1년 뒤에 다시
+	Again {n} years after it's done	완료하고 {n}년 뒤에 다시
+	Count from the day it was done	완료한 날부터 계산
+	Doesn't repeat	반복 안 함
+	Task Recurrence	작업 되풀이
+	week(s)	주마다
+	Skip occurrence	이번은 건너뛰기
+	Stop repeating	반복 중지
+	Step of	상위 작업
+	Step of {name}	‘{name}’의 단계
+	Type a new step	새 단계 입력
+	{account}, on this computer	{account}, 이 컴퓨터
+	The list is deleted on its server at the next sync, with its tasks.	목록은 다음 동기화 시 작업과 함께 서버에서 삭제됩니다.
+	This task will be deleted here and on its server.	이 작업은 여기와 서버에서 삭제됩니다.
+	Microsoft To Do repeats a task from the day it was due, not from the day it was done	Microsoft To Do는 작업을 완료한 날이 아니라 기한 날부터 반복합니다
+	this account's server keeps the day a task is due, not a time	이 계정의 서버는 작업의 기한 날짜만 보관하고 시간은 보관하지 않습니다
+	that list can only be read: its server lets no one change it from this account	이 목록은 읽기만 할 수 있습니다. 서버가 이 계정에서 변경하는 것을 허용하지 않습니다
+	Its repeat couldn't be read here: change it on its server	반복을 여기서 읽을 수 없습니다. 서버에서 변경하세요
+	its repeat couldn't be read, so it isn't changed here: edit it on its server	반복을 읽을 수 없어 여기서 변경하지 않습니다. 서버에서 편집하세요
+	cut on read, too long to edit here: edit it on its server	읽을 때 잘렸고 여기서 편집하기에는 너무 깁니다. 서버에서 편집하세요
+	these tasks are kept in one of the account's calendars: it's changed as a calendar	이 작업들은 계정의 일정 중 하나에 보관됩니다. 일정으로 변경하세요
+	a task on a calendar server moves only to another of its account's lists there	일정 서버의 작업은 그 서버에 있는 같은 계정의 다른 목록으로만 이동할 수 있습니다
+	this is its last time: mark it complete, or delete it	이번이 마지막입니다. 완료로 표시하거나 삭제하세요

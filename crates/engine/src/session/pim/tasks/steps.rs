@@ -37,6 +37,22 @@ impl Session {
         Ok(())
     }
 
+    /// The tasks that task `uid` can be made a step of: their uids and subjects, by subject, those
+    /// to do alone, at most `most`.
+    pub fn task_can_be_under(&self, uid: &str, most: usize) -> Vec<(String, String)> {
+        let Some(at) = self.task_ref(uid) else { return Vec::new() };
+        let under: HashSet<String> = self.steps_under(at.account, uid).into_iter().collect();
+        let tasks = self.pim.get(at.account).map(|p| p.tasks.as_slice()).unwrap_or_default();
+        let mut out: Vec<(String, String)> = tasks
+            .iter()
+            .filter(|t| t.list == at.list && t.task.uid != uid && !t.task.is_complete() && !under.contains(&t.task.uid))
+            .map(|t| (t.task.uid.clone(), t.task.subject.clone()))
+            .collect();
+        out.sort_by_cached_key(|(uid, subject)| (subject.to_lowercase(), uid.clone()));
+        out.truncate(most);
+        out
+    }
+
     /// The steps of task `uid`, and theirs, in the same list of `account`.
     pub(super) fn steps_under(&self, account: &str, uid: &str) -> Vec<String> {
         let tasks = self.pim.get(account).map(|p| p.tasks.as_slice()).unwrap_or_default();

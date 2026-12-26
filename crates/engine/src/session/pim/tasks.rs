@@ -92,6 +92,19 @@ pub const TODO_DOESNT_KEEP: &str = "Microsoft To Do keeps neither Private nor a 
 pub const DAYS_ALONE: &str = "this account's server keeps the day a task is due, not a time";
 pub const TODO_COUNTS_FROM_DUE: &str = "Microsoft To Do repeats a task from the day it was due, not from the day it was done";
 
+/// What a task can be given where it's kept ([`Session::task_keeps`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TaskKeeps {
+    /// The time it's due by, not its day alone.
+    pub time: bool,
+    /// Steps under it.
+    pub steps: bool,
+    /// A repeat counted from the day it was done.
+    pub after_done: bool,
+    /// It repeats in a way that couldn't be read: left as it is.
+    pub repeat_unread: bool,
+}
+
 /// Said of a change to a field its read cut short.
 const CUT_ON_READ: &str = "cut on read, too long to edit here: edit it on its server";
 
@@ -195,20 +208,32 @@ impl Session {
         theirs().find(|l| !l.shared_kind).or_else(|| theirs().next()).map(|l| l.id.clone()).unwrap_or_default()
     }
 
+    /// What the server of `list` of `account` keeps of a task.
+    fn list_keeps(&self, account: &str, list: &str) -> TaskKeeps {
+        let whole = !self.server_repeats(account) || quatrelle_model::pim::is_local_task_list(list);
+        let to_do = matches!(self.task_list_server(account), Some(TaskListServer::Graph));
+        TaskKeeps { time: whole, steps: whole, after_done: whole || !to_do, repeat_unread: false }
+    }
+
+    /// What task `uid` can be given where it's kept: the window offers nothing else.
+    pub fn task_keeps(&self, uid: &str) -> TaskKeeps {
+        let Some(t) = self.task_ref(uid) else { return TaskKeeps::default() };
+        let stored = self.pim.get(t.account).and_then(|p| p.tasks.iter().find(|s| s.task.uid == uid));
+        TaskKeeps { repeat_unread: stored.is_some_and(|s| s.cut.recurrence), ..self.list_keeps(t.account, t.list) }
+    }
+
     /// What this task's server doesn't keep of a change, said why.
     fn not_kept(&self, account: &str, list: &str, change: &TaskChange) -> Result<(), CmdError> {
         let refused = |why: &str| Err(CmdError::Disabled(why.into()));
-        if !self.server_repeats(account) || quatrelle_model::pim::is_local_task_list(list) {
-            return Ok(());
-        }
-        if matches!(change.due_time, Some(Some(_))) {
+        let keeps = self.list_keeps(account, list);
+        if !keeps.time && matches!(change.due_time, Some(Some(_))) {
             return refused(DAYS_ALONE);
         }
-        if change.parent.as_deref().is_some_and(|p| !p.is_empty()) {
+        if !keeps.steps && change.parent.as_deref().is_some_and(|p| !p.is_empty()) {
             return refused(steps::NO_STEPS);
         }
         let after_done = matches!(change.repeat, Some(Some((_, true))));
-        if after_done && matches!(self.task_list_server(account), Some(TaskListServer::Graph)) {
+        if after_done && !keeps.after_done {
             return refused(TODO_COUNTS_FROM_DUE);
         }
         Ok(())

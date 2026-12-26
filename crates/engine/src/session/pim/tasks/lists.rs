@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Task lists made, renamed and deleted (the Folder tab of Tasks). An account whose server
-//! keeps no tasks (IMAP, CalDAV, a Microsoft 365 account whose To Do wasn't allowed yet: their
-//! tasks stay on this computer) changes its lists here at once. On-premises Exchange (EWS) and
-//! Microsoft To Do change them here at once and keep the change
-//! in [`Pim::task_list_changes`] for the next sync to do the same there (a folder of tasks under
+//! keeps no tasks (IMAP, a CalDAV server without task lists, a Microsoft 365 account whose To Do
+//! wasn't allowed yet: their tasks stay on this computer) changes its lists here at once.
+//! On-premises Exchange (EWS), Microsoft To Do and a CalDAV server change them here at once and
+//! keep the change in [`Pim::task_list_changes`] for the next sync to do the same there (a folder of tasks under
 //! its Tasks, or a Microsoft To Do list), which reads the lists again after: a new one shows then,
 //! as a new address book does. The account's own list (its Tasks folder), the online archive's and a shared mailbox's
 //! are never renamed or deleted from here.

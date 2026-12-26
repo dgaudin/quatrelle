@@ -265,6 +265,8 @@ fn notice_wordings() -> BTreeSet<String> {
     out.extend(quatrelle_engine::TEAMS_LOCAL_REFUSALS.map(str::to_string));
     // Why a Microsoft To Do task's Private and % Complete are greyed.
     out.insert(quatrelle_engine::TODO_DOESNT_KEEP.to_string());
+    // Why a task's time, its repeat or a list's tasks can't be changed.
+    out.extend([quatrelle_engine::DAYS_ALONE, quatrelle_engine::TODO_COUNTS_FROM_DUE, quatrelle_engine::LIST_READ_ONLY].map(str::to_string));
     out.insert(quatrelle_engine::model::organize::ACROSS_ON_SERVER.to_string());
     // The keychain's refusal, as the network layer puts it before what the system said.
     out.insert(format!("{}: {{error}}", quatrelle_engine::model::job::NO_KEYCHAIN));

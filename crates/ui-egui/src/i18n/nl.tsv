@@ -5023,3 +5023,33 @@ margins	Normal	Normaal
 	this computer has no default printer	deze computer heeft geen standaardprinter
 	the printer doesn't say whether it makes copies: print one at a time	de printer zegt niet of hij exemplaren maakt: druk ze een voor een af
 	what sends it to the printer broke down	wat het naar de printer stuurt, is vastgelopen
+# Tasks: how one repeats, its steps, and the lists kept on a calendar server.
+	Again a day after it's done	Opnieuw een dag nadat de taak is voltooid
+	Again {n} days after it's done	Opnieuw {n} dagen nadat de taak is voltooid
+	Again a week after it's done	Opnieuw een week nadat de taak is voltooid
+	Again {n} weeks after it's done	Opnieuw {n} weken nadat de taak is voltooid
+	Again a month after it's done	Opnieuw een maand nadat de taak is voltooid
+	Again {n} months after it's done	Opnieuw {n} maanden nadat de taak is voltooid
+	Again a year after it's done	Opnieuw een jaar nadat de taak is voltooid
+	Again {n} years after it's done	Opnieuw {n} jaar nadat de taak is voltooid
+	Count from the day it was done	Tellen vanaf de dag waarop de taak is voltooid
+	Doesn't repeat	Wordt niet herhaald
+	Task Recurrence	Terugkeerpatroon van taak
+	week(s)	week/weken
+	Skip occurrence	Deze keer overslaan
+	Stop repeating	Niet meer herhalen
+	Step of	Stap van
+	Step of {name}	Stap van {name}
+	Type a new step	Typ een nieuwe stap
+	{account}, on this computer	{account}, op deze computer
+	The list is deleted on its server at the next sync, with its tasks.	De lijst wordt bij de volgende synchronisatie op de server verwijderd, met de taken erin.
+	This task will be deleted here and on its server.	Deze taak wordt hier en op de server verwijderd.
+	Microsoft To Do repeats a task from the day it was due, not from the day it was done	Microsoft To Do herhaalt een taak vanaf de vervaldatum, niet vanaf de dag waarop die is voltooid
+	this account's server keeps the day a task is due, not a time	de server van dit account bewaart de dag waarop een taak vervalt, geen tijd
+	that list can only be read: its server lets no one change it from this account	die lijst kan alleen worden gelezen: de server laat geen wijzigingen toe vanuit dit account
+	Its repeat couldn't be read here: change it on its server	Het terugkeerpatroon kon hier niet worden gelezen: wijzig het op de server
+	its repeat couldn't be read, so it isn't changed here: edit it on its server	het terugkeerpatroon kon niet worden gelezen en wordt hier dus niet gewijzigd: bewerk het op de server
+	cut on read, too long to edit here: edit it on its server	afgekapt bij het lezen, te lang om hier te bewerken: bewerk het op de server
+	these tasks are kept in one of the account's calendars: it's changed as a calendar	deze taken staan in een van de agenda’s van het account: die wordt als agenda gewijzigd
+	a task on a calendar server moves only to another of its account's lists there	een taak op een agendaserver gaat alleen naar een andere lijst van het account op die server
+	this is its last time: mark it complete, or delete it	dit is de laatste keer: markeer de taak als voltooid of verwijder die

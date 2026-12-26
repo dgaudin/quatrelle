@@ -5033,3 +5033,33 @@ margins	Normal	普通
 	this computer has no default printer	此计算机没有默认打印机
 	the printer doesn't say whether it makes copies: print one at a time	打印机未说明能否打印多份：请逐份打印
 	what sends it to the printer broke down	向打印机发送的过程发生故障
+# Tasks: how one repeats, its steps, and the lists kept on a calendar server.
+	Again a day after it's done	完成一天后再次出现
+	Again {n} days after it's done	完成 {n} 天后再次出现
+	Again a week after it's done	完成一周后再次出现
+	Again {n} weeks after it's done	完成 {n} 周后再次出现
+	Again a month after it's done	完成一个月后再次出现
+	Again {n} months after it's done	完成 {n} 个月后再次出现
+	Again a year after it's done	完成一年后再次出现
+	Again {n} years after it's done	完成 {n} 年后再次出现
+	Count from the day it was done	从完成之日算起
+	Doesn't repeat	不重复
+	Task Recurrence	任务周期
+	week(s)	周
+	Skip occurrence	跳过这一次
+	Stop repeating	停止重复
+	Step of	所属任务
+	Step of {name}	“{name}”的步骤
+	Type a new step	键入新步骤
+	{account}, on this computer	{account}，在此计算机上
+	The list is deleted on its server at the next sync, with its tasks.	列表会在下次同步时连同其中的任务一起从服务器上删除。
+	This task will be deleted here and on its server.	此任务将在这里和其服务器上被删除。
+	Microsoft To Do repeats a task from the day it was due, not from the day it was done	Microsoft To Do 从任务的截止日期开始重复，而不是从完成之日
+	this account's server keeps the day a task is due, not a time	此帐户的服务器只保存任务的截止日期，不保存时间
+	that list can only be read: its server lets no one change it from this account	该列表只能读取：其服务器不允许从此帐户更改它
+	Its repeat couldn't be read here: change it on its server	无法在此处读取其重复方式：请在其服务器上更改
+	its repeat couldn't be read, so it isn't changed here: edit it on its server	无法读取其重复方式，因此不在此处更改：请在其服务器上编辑
+	cut on read, too long to edit here: edit it on its server	读取时被截断，太长而无法在此处编辑：请在其服务器上编辑
+	these tasks are kept in one of the account's calendars: it's changed as a calendar	这些任务保存在此帐户的某个日历中：请将其作为日历更改
+	a task on a calendar server moves only to another of its account's lists there	日历服务器上的任务只能移动到同一帐户在该服务器上的其他列表
+	this is its last time: mark it complete, or delete it	这是最后一次：请将其标记为完成，或将其删除

@@ -315,6 +315,7 @@ fn todo_mini_row(s: &Session, t: &Tokens, ui: &mut Ui, row: &quatrelle_engine::T
     } else {
         ui.painter().circle_stroke(tick.center(), 5.5, egui::Stroke::new(1.2, if late { t.danger } else { t.dim }));
     }
+    tick_resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, done, tl!("Mark Complete")));
     if tick_resp.clicked() {
         match row {
             quatrelle_engine::TodoRef::Task(task) => {
@@ -327,8 +328,7 @@ fn todo_mini_row(s: &Session, t: &Tokens, ui: &mut Ui, row: &quatrelle_engine::T
         }
     }
     let mut edge = 4.0;
-    if let Some(due) = row.due() {
-        let text = crate::tasks::short_day(due);
+    if let Some(text) = crate::tasks::due_words(row) {
         let color = if late { t.danger } else { t.faint };
         let g = widgets::one_line(ui, &text, theme::regular(10.5), color, 80.0);
         let w = g.size().x;
@@ -351,6 +351,7 @@ fn todo_mini_row(s: &Session, t: &Tokens, ui: &mut Ui, row: &quatrelle_engine::T
         ui.painter().line_segment([egui::pos2(top.x, rect.center().y), egui::pos2(top.x + size.x, rect.center().y)], egui::Stroke::new(1.0, t.faint));
     }
     ui.painter().galley(top, g, color);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, crate::tasks::spoken(s, row, today)));
     if resp.double_clicked() {
         match row {
             quatrelle_engine::TodoRef::Task(task) => acts.push(Action::OpenTask(task.task.uid.clone())),

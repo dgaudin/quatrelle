@@ -5022,3 +5022,33 @@ margins	Normal	רגילים
 	this computer has no default printer	אין מדפסת ברירת מחדל במחשב הזה
 	the printer doesn't say whether it makes copies: print one at a time	המדפסת אינה מציינת אם היא מדפיסה כמה עותקים: יש להדפיס אחד בכל פעם
 	what sends it to the printer broke down	מה ששולח אותו למדפסת קרס
+# Tasks: how one repeats, its steps, and the lists kept on a calendar server.
+	Again a day after it's done	שוב יום אחרי שהושלמה
+	Again {n} days after it's done	שוב {n} ימים אחרי שהושלמה
+	Again a week after it's done	שוב שבוע אחרי שהושלמה
+	Again {n} weeks after it's done	שוב {n} שבועות אחרי שהושלמה
+	Again a month after it's done	שוב חודש אחרי שהושלמה
+	Again {n} months after it's done	שוב {n} חודשים אחרי שהושלמה
+	Again a year after it's done	שוב שנה אחרי שהושלמה
+	Again {n} years after it's done	שוב {n} שנים אחרי שהושלמה
+	Count from the day it was done	לספור מהיום שבו הושלמה
+	Doesn't repeat	לא חוזרת
+	Task Recurrence	מופע חוזר של משימה
+	week(s)	שבועות
+	Skip occurrence	דלג על הפעם הזו
+	Stop repeating	הפסק לחזור
+	Step of	שלב של
+	Step of {name}	שלב של {name}
+	Type a new step	הקלד שלב חדש
+	{account}, on this computer	{account}, במחשב הזה
+	The list is deleted on its server at the next sync, with its tasks.	הרשימה נמחקת מהשרת שלה בסנכרון הבא, עם המשימות שבה.
+	This task will be deleted here and on its server.	משימה זו תימחק כאן ובשרת שלה.
+	Microsoft To Do repeats a task from the day it was due, not from the day it was done	Microsoft To Do חוזר על משימה מתאריך היעד שלה, ולא מהיום שבו הושלמה
+	this account's server keeps the day a task is due, not a time	השרת של חשבון זה שומר את היום שבו משימה אמורה להסתיים, לא את השעה
+	that list can only be read: its server lets no one change it from this account	את הרשימה הזו אפשר רק לקרוא: השרת שלה לא מאפשר לשנות אותה מחשבון זה
+	Its repeat couldn't be read here: change it on its server	לא ניתן היה לקרוא כאן את אופן החזרה: שנה אותו בשרת
+	its repeat couldn't be read, so it isn't changed here: edit it on its server	לא ניתן היה לקרוא את אופן החזרה, ולכן הוא לא משתנה כאן: ערוך אותו בשרת
+	cut on read, too long to edit here: edit it on its server	נחתך בקריאה, ארוך מדי לעריכה כאן: ערוך אותו בשרת
+	these tasks are kept in one of the account's calendars: it's changed as a calendar	משימות אלה נמצאות באחד מלוחות השנה של החשבון: משנים אותו כלוח שנה
+	a task on a calendar server moves only to another of its account's lists there	משימה בשרת לוחות שנה עוברת רק לרשימה אחרת של אותו חשבון באותו שרת
+	this is its last time: mark it complete, or delete it	זו הפעם האחרונה: סמן אותה כהושלמה, או מחק אותה

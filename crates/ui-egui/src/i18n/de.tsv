@@ -5021,3 +5021,33 @@ margins	Normal	Normal
 	this computer has no default printer	dieser Computer hat keinen Standarddrucker
 	the printer doesn't say whether it makes copies: print one at a time	der Drucker gibt nicht an, ob er mehrere Exemplare druckt: Drucken Sie sie einzeln
 	what sends it to the printer broke down	der Teil, der an den Drucker sendet, ist ausgefallen
+# Tasks: how one repeats, its steps, and the lists kept on a calendar server.
+	Again a day after it's done	Erneut einen Tag nach Erledigung
+	Again {n} days after it's done	Erneut {n} Tage nach Erledigung
+	Again a week after it's done	Erneut eine Woche nach Erledigung
+	Again {n} weeks after it's done	Erneut {n} Wochen nach Erledigung
+	Again a month after it's done	Erneut einen Monat nach Erledigung
+	Again {n} months after it's done	Erneut {n} Monate nach Erledigung
+	Again a year after it's done	Erneut ein Jahr nach Erledigung
+	Again {n} years after it's done	Erneut {n} Jahre nach Erledigung
+	Count from the day it was done	Ab dem Tag der Erledigung zählen
+	Doesn't repeat	Wird nicht wiederholt
+	Task Recurrence	Aufgabenserie
+	week(s)	Woche(n)
+	Skip occurrence	Dieses Mal auslassen
+	Stop repeating	Nicht mehr wiederholen
+	Step of	Schritt von
+	Step of {name}	Schritt von {name}
+	Type a new step	Neuen Schritt eingeben
+	{account}, on this computer	{account}, auf diesem Computer
+	The list is deleted on its server at the next sync, with its tasks.	Die Liste wird bei der nächsten Synchronisierung auf ihrem Server gelöscht, samt ihrer Aufgaben.
+	This task will be deleted here and on its server.	Diese Aufgabe wird hier und auf ihrem Server gelöscht.
+	Microsoft To Do repeats a task from the day it was due, not from the day it was done	Microsoft To Do wiederholt eine Aufgabe ab dem Tag, an dem sie fällig war, nicht ab dem Tag, an dem sie erledigt wurde
+	this account's server keeps the day a task is due, not a time	der Server dieses Kontos speichert den Tag, an dem eine Aufgabe fällig ist, keine Uhrzeit
+	that list can only be read: its server lets no one change it from this account	diese Liste kann nur gelesen werden: Ihr Server lässt von diesem Konto aus keine Änderung zu
+	Its repeat couldn't be read here: change it on its server	Die Wiederholung konnte hier nicht gelesen werden: Ändern Sie sie auf dem Server
+	its repeat couldn't be read, so it isn't changed here: edit it on its server	die Wiederholung konnte nicht gelesen werden und wird hier daher nicht geändert: Bearbeiten Sie sie auf dem Server
+	cut on read, too long to edit here: edit it on its server	beim Lesen gekürzt, zu lang, um es hier zu bearbeiten: Bearbeiten Sie es auf dem Server
+	these tasks are kept in one of the account's calendars: it's changed as a calendar	diese Aufgaben liegen in einem der Kalender des Kontos: Er wird als Kalender geändert
+	a task on a calendar server moves only to another of its account's lists there	eine Aufgabe auf einem Kalenderserver lässt sich nur in eine andere Liste ihres Kontos dort verschieben
+	this is its last time: mark it complete, or delete it	das ist das letzte Mal: Markieren Sie sie als erledigt, oder löschen Sie sie

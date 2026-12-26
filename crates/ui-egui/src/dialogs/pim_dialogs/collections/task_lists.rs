@@ -71,6 +71,9 @@ pub(crate) fn draw_task_list_change(ui: &mut Ui, f: &mut TaskListForm, s: &Sessi
         let after = match server {
             Some(quatrelle_engine::TaskListServer::Exchange) => tl!("On Exchange they go to Deleted Items."),
             Some(quatrelle_engine::TaskListServer::Graph) => tl!("On Microsoft To Do the list is deleted at the next sync, with its tasks."),
+            Some(quatrelle_engine::TaskListServer::Dav) => {
+                tl!("The list is deleted on its server at the next sync, with its tasks.")
+            }
             _ => tl!("They can't be brought back from Quatrelle."),
         };
         ui.add(egui::Label::new(RichText::new(after).color(t.dim).small()).wrap());
@@ -125,12 +128,16 @@ pub(crate) fn draw_delete_task(ui: &mut Ui, uid: &str, subject: &str, s: &Sessio
     } else {
         title(ui, t, &tf!("Delete “{name}”?", name = subject));
     }
-    let server = s.task_ref(uid).and_then(|r| s.task_list_server(r.account));
+    // A CalDAV server's own lists alone: those kept on this computer stay off it.
+    let dav = quatrelle_engine::TaskListServer::Dav;
+    let server =
+        s.task_ref(uid).and_then(|r| s.task_list_server(r.account).filter(|x| *x != dav || quatrelle_engine::model::pim::is_dav_task_list(r.list)));
     let text = match server {
         Some(quatrelle_engine::TaskListServer::Exchange) => {
             tl!("This task will be deleted here and on the Exchange server, where it goes to Deleted Items.")
         }
         Some(quatrelle_engine::TaskListServer::Graph) => tl!("This task will be deleted here and on Microsoft To Do."),
+        Some(quatrelle_engine::TaskListServer::Dav) => tl!("This task will be deleted here and on its server."),
         _ => tl!("This task will be deleted. This can't be undone."),
     };
     ui.add(egui::Label::new(RichText::new(text).color(t.dim)).wrap());

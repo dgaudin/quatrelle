@@ -11,6 +11,8 @@ use super::main_ribbon::{click, size, texts};
 use super::*;
 use crate::RibbonTab;
 
+mod repeating;
+
 /// The sample's Tasks shown, on `tab`, its own list, a task in it picked.
 fn tasks(name: &str, tab: RibbonTab) -> (MailApp, std::path::PathBuf, egui::Context, String) {
     let (mut a, dir) = app(name);

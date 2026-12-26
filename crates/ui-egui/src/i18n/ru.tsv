@@ -5026,3 +5026,33 @@ margins	Normal	Обычные
 	this computer has no default printer	на этом компьютере нет принтера по умолчанию
 	the printer doesn't say whether it makes copies: print one at a time	принтер не сообщает, делает ли он копии: печатайте по одной
 	what sends it to the printer broke down	сбой при отправке на принтер
+# Tasks: how one repeats, its steps, and the lists kept on a calendar server.
+	Again a day after it's done	Снова через день после выполнения
+	Again {n} days after it's done	Снова через {n} дн. после выполнения
+	Again a week after it's done	Снова через неделю после выполнения
+	Again {n} weeks after it's done	Снова через {n} нед. после выполнения
+	Again a month after it's done	Снова через месяц после выполнения
+	Again {n} months after it's done	Снова через {n} мес. после выполнения
+	Again a year after it's done	Снова через год после выполнения
+	Again {n} years after it's done	Снова через {n} г. после выполнения
+	Count from the day it was done	Считать со дня выполнения
+	Doesn't repeat	Не повторяется
+	Task Recurrence	Повторение задачи
+	week(s)	нед.
+	Skip occurrence	Пропустить этот раз
+	Stop repeating	Больше не повторять
+	Step of	Шаг задачи
+	Step of {name}	Шаг задачи «{name}»
+	Type a new step	Введите новый шаг
+	{account}, on this computer	{account}, на этом компьютере
+	The list is deleted on its server at the next sync, with its tasks.	Список удаляется на своём сервере при следующей синхронизации вместе с его задачами.
+	This task will be deleted here and on its server.	Эта задача будет удалена здесь и на своём сервере.
+	Microsoft To Do repeats a task from the day it was due, not from the day it was done	Microsoft To Do повторяет задачу со дня срока, а не со дня выполнения
+	this account's server keeps the day a task is due, not a time	сервер этой учётной записи хранит день срока задачи, но не время
+	that list can only be read: its server lets no one change it from this account	этот список можно только читать: сервер не позволяет менять его из этой учётной записи
+	Its repeat couldn't be read here: change it on its server	Повторение не удалось прочитать здесь: измените его на сервере
+	its repeat couldn't be read, so it isn't changed here: edit it on its server	повторение не удалось прочитать, поэтому здесь оно не меняется: измените его на сервере
+	cut on read, too long to edit here: edit it on its server	обрезано при чтении, слишком длинно, чтобы править здесь: измените на сервере
+	these tasks are kept in one of the account's calendars: it's changed as a calendar	эти задачи хранятся в одном из календарей учётной записи: он меняется как календарь
+	a task on a calendar server moves only to another of its account's lists there	задачу на сервере календарей можно переместить только в другой список той же учётной записи на нём
+	this is its last time: mark it complete, or delete it	это последний раз: отметьте задачу как выполненную или удалите её

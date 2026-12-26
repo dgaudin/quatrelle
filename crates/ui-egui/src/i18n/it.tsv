@@ -5024,3 +5024,33 @@ margins	Normal	Normali
 	this computer has no default printer	questo computer non ha una stampante predefinita
 	the printer doesn't say whether it makes copies: print one at a time	la stampante non dice se fa più copie: stampale una alla volta
 	what sends it to the printer broke down	ciò che lo invia alla stampante si è interrotto
+# Tasks: how one repeats, its steps, and the lists kept on a calendar server.
+	Again a day after it's done	Di nuovo un giorno dopo il completamento
+	Again {n} days after it's done	Di nuovo {n} giorni dopo il completamento
+	Again a week after it's done	Di nuovo una settimana dopo il completamento
+	Again {n} weeks after it's done	Di nuovo {n} settimane dopo il completamento
+	Again a month after it's done	Di nuovo un mese dopo il completamento
+	Again {n} months after it's done	Di nuovo {n} mesi dopo il completamento
+	Again a year after it's done	Di nuovo un anno dopo il completamento
+	Again {n} years after it's done	Di nuovo {n} anni dopo il completamento
+	Count from the day it was done	Conta dal giorno in cui è stata completata
+	Doesn't repeat	Non si ripete
+	Task Recurrence	Ricorrenza attività
+	week(s)	settimana/e
+	Skip occurrence	Salta questa volta
+	Stop repeating	Non ripetere più
+	Step of	Passaggio di
+	Step of {name}	Passaggio di {name}
+	Type a new step	Digita un nuovo passaggio
+	{account}, on this computer	{account}, su questo computer
+	The list is deleted on its server at the next sync, with its tasks.	L’elenco viene eliminato dal suo server alla prossima sincronizzazione, con le sue attività.
+	This task will be deleted here and on its server.	Questa attività verrà eliminata qui e dal suo server.
+	Microsoft To Do repeats a task from the day it was due, not from the day it was done	Microsoft To Do ripete un’attività dal giorno in cui scadeva, non dal giorno in cui è stata completata
+	this account's server keeps the day a task is due, not a time	il server di questo account conserva il giorno di scadenza di un’attività, non l’ora
+	that list can only be read: its server lets no one change it from this account	quell’elenco si può solo leggere: il suo server non permette di modificarlo da questo account
+	Its repeat couldn't be read here: change it on its server	Non è stato possibile leggere qui la ricorrenza: modificala sul suo server
+	its repeat couldn't be read, so it isn't changed here: edit it on its server	non è stato possibile leggere la ricorrenza, quindi qui non viene modificata: modificala sul suo server
+	cut on read, too long to edit here: edit it on its server	troncato alla lettura, troppo lungo da modificare qui: modificalo sul suo server
+	these tasks are kept in one of the account's calendars: it's changed as a calendar	queste attività sono in uno dei calendari dell’account: si modifica come un calendario
+	a task on a calendar server moves only to another of its account's lists there	un’attività su un server di calendari si sposta solo in un altro elenco del suo account su quel server
+	this is its last time: mark it complete, or delete it	è l’ultima volta: segnala come completata o eliminala

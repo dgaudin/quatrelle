@@ -9,7 +9,7 @@ use super::*;
 
 /// The controls a screen reader would read as nameless or as "unknown", in a frame drawn with
 /// AccessKit on: `role: name` for each, nameless ones as `role: ?`.
-fn unnamed(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
+pub(in crate::tests) fn unnamed(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
     let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), ..Default::default() };
     let mut out = ctx.run_ui(input, |ui| a.ui(ui));
     out.textures_delta.clear();

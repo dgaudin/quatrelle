@@ -390,9 +390,13 @@ impl Session {
             let done = MailWords::fill(&self.word("{n}% complete"), &[("n", &t.percent.min(100).to_string())]);
             status = format!("{status} · {done}");
         }
+        let mut due = self.task_day(t.due);
+        if let Some(at) = t.due_time.filter(|_| t.due.is_some()) {
+            due.push_str(&format!(" {:02}:{:02}", at / 60, at % 60));
+        }
         let header = vec![
             (self.word("Start date"), self.task_day(t.start)),
-            (self.word("Due date"), self.task_day(t.due)),
+            (self.word("Due date"), due),
             (self.word("Status"), status),
             (self.word("Priority"), self.priority_word(t.importance)),
             (self.word("Reminder"), t.reminder.map(|at| self.mail_words.time(at, &self.clock)).unwrap_or_default()),

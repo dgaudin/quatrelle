@@ -5030,3 +5030,33 @@ margins	Normal	عادية
 	this computer has no default printer	لا توجد طابعة افتراضية على هذا الكمبيوتر
 	the printer doesn't say whether it makes copies: print one at a time	لا تذكر الطابعة هل تطبع عدة نسخ: اطبعها واحدة تلو الأخرى
 	what sends it to the printer broke down	تعطّل ما يرسله إلى الطابعة
+# Tasks: how one repeats, its steps, and the lists kept on a calendar server.
+	Again a day after it's done	مرة أخرى بعد يوم من إكمالها
+	Again {n} days after it's done	مرة أخرى بعد {n} أيام من إكمالها
+	Again a week after it's done	مرة أخرى بعد أسبوع من إكمالها
+	Again {n} weeks after it's done	مرة أخرى بعد {n} أسابيع من إكمالها
+	Again a month after it's done	مرة أخرى بعد شهر من إكمالها
+	Again {n} months after it's done	مرة أخرى بعد {n} أشهر من إكمالها
+	Again a year after it's done	مرة أخرى بعد سنة من إكمالها
+	Again {n} years after it's done	مرة أخرى بعد {n} سنوات من إكمالها
+	Count from the day it was done	العدّ من يوم إكمالها
+	Doesn't repeat	لا تتكرر
+	Task Recurrence	تكرار المهمة
+	week(s)	أسبوع (أسابيع)
+	Skip occurrence	تخطي هذه المرة
+	Stop repeating	إيقاف التكرار
+	Step of	خطوة من
+	Step of {name}	خطوة من {name}
+	Type a new step	اكتب خطوة جديدة
+	{account}, on this computer	{account}، على هذا الكمبيوتر
+	The list is deleted on its server at the next sync, with its tasks.	تُحذف القائمة من خادمها عند المزامنة التالية، مع مهامها.
+	This task will be deleted here and on its server.	ستُحذف هذه المهمة هنا وعلى خادمها.
+	Microsoft To Do repeats a task from the day it was due, not from the day it was done	يكرر Microsoft To Do المهمة من يوم استحقاقها، لا من يوم إكمالها
+	this account's server keeps the day a task is due, not a time	يحفظ خادم هذا الحساب يوم استحقاق المهمة، لا الوقت
+	that list can only be read: its server lets no one change it from this account	يمكن قراءة هذه القائمة فقط: لا يسمح خادمها بتغييرها من هذا الحساب
+	Its repeat couldn't be read here: change it on its server	تعذّرت قراءة تكرارها هنا: غيّره على خادمها
+	its repeat couldn't be read, so it isn't changed here: edit it on its server	تعذّرت قراءة تكرارها، لذلك لا يُغيَّر هنا: حرّره على خادمها
+	cut on read, too long to edit here: edit it on its server	اقتُطع عند القراءة، وهو أطول من أن يُحرَّر هنا: حرّره على خادمه
+	these tasks are kept in one of the account's calendars: it's changed as a calendar	هذه المهام محفوظة في أحد تقاويم الحساب: يُغيَّر كتقويم
+	a task on a calendar server moves only to another of its account's lists there	لا تنتقل مهمة على خادم تقويم إلا إلى قائمة أخرى من قوائم حسابها على ذلك الخادم
+	this is its last time: mark it complete, or delete it	هذه هي المرة الأخيرة: ضع عليها علامة مكتملة، أو احذفها
