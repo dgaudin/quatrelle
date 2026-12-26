@@ -5,6 +5,7 @@
 
 use super::matching::{has_phrase, has_words, text_words};
 use super::*;
+use crate::pim::teams::{is_invisible, one_line};
 
 /// Characters shown before the word found, and in all.
 const BEFORE: usize = 30;
@@ -36,7 +37,7 @@ pub fn file_excerpt(q: &Query, mut own: impl FnMut(&Term) -> bool, files: &[File
         return None;
     }
     let at = terms.iter().filter(|t| holds(t, &file.text)).filter_map(|t| place(t, &file.text)).min()?;
-    Some(Excerpt { file: file.name.clone(), text: around(&file.text, at) })
+    Some(Excerpt { file: one_line(&file.name), text: around(&file.text, at) })
 }
 
 /// The terms a file's text may answer, in groups and lists too.
@@ -110,6 +111,9 @@ fn around(text: &str, at: usize) -> String {
             space = true;
             continue;
         }
+        if is_invisible(c) {
+            continue;
+        }
         if std::mem::take(&mut space) {
             out.push(' ');
         }
@@ -144,6 +148,9 @@ mod tests {
         assert_eq!(of("absent", "", &files), None);
         assert_eq!(of("-lease", "", &files), None, "nothing to show for a word left out");
         assert!(of("\"of the lease\"", "", &files).unwrap().1.contains("of the lease"));
+        // What turns the reading round, in a name or a text, isn't shown.
+        let turned = [file("lease\u{202E}fdp\n.exe", "the \u{202E}deposit\u{2066} paid")];
+        assert_eq!(of("deposit", "", &turned).unwrap(), ("leasefdp .exe".into(), "the deposit paid".into()));
         // The word the message lacks is the one shown.
         assert_eq!(of("ana budget", "from ana", &[file("b.txt", "ana, then the budget")]).unwrap().1, "ana, then the budget");
     }
