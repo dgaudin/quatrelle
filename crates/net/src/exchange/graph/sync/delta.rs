@@ -292,32 +292,19 @@ pub(super) fn first_round(c: &Client, id: &str, window: usize, since: Option<i64
     // The round's messages are asked with the listing's fields and properties, so what changed
     // comes whole (flags, what it is); a server that refused the longer `$expand` still does
     // delta queries, by the shorter one (as a listing is asked then).
-    let path = |plain: bool| {
+    let path = |ask: Ask| {
         let filter = at.map(|at| format!("&$filter=receivedDateTime%20ge%20{}", http::pct(&super::super::utc(at))));
-        url_of(c, id, plain) + &filter.unwrap_or_default()
+        url_of(c, id, ask) + &filter.unwrap_or_default()
     };
-    if c.plain_expand.load(std::sync::atomic::Ordering::Relaxed) {
-        return walk(c, path(true));
-    }
-    match walk(c, path(false)) {
-        Ok(Walk::Refused(_)) => {
-            // Asked again without the kinds: only if that one goes through was the refusal the
-            // kinds' (a delta query refused anyway leaves the listings asking them).
-            let plain = walk(c, path(true));
-            if matches!(plain, Ok(Walk::Done { .. })) {
-                c.plain_expand.store(true, std::sync::atomic::Ordering::Relaxed);
-                log::warn!("Graph refused asking what messages are in a delta query; not asked again in this session");
-            }
-            plain
-        }
-        other => other,
-    }
+    // Only if a shorter one goes through was the refusal the longer one's (a delta query refused
+    // anyway leaves the listings asking all of it).
+    c.asks.each(|ask| walk(c, path(ask)), |r| matches!(r, Ok(Walk::Refused(_))), |r| matches!(r, Ok(Walk::Done { .. })))
 }
 
 /// The address of folder `id`'s first delta round, with no date to filter by: the whole folder,
-/// asked by the shorter `$expand` when `plain`.
-pub(super) fn url_of(c: &Client, id: &str, plain: bool) -> String {
-    let expand = if plain { VERB_EXPAND } else { KINDS_VERB_EXPAND };
+/// its messages' properties as `ask` says.
+pub(super) fn url_of(c: &Client, id: &str, ask: Ask) -> String {
+    let expand = ask.listing();
     format!("{}/me/mailFolders/{}/messages/delta?$select={LIST_FIELDS}&{expand}", c.base, seg(id))
 }
 

@@ -15,7 +15,6 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use quatrelle_mime as mime;
 use quatrelle_model::organize::Rule;
@@ -27,6 +26,7 @@ use crate::http::{self, Request, Response};
 use crate::jmap::{self, Mailbox, State, VALIDITY};
 use crate::sync::{SyncOptions, SyncReport, WordQuery, fill_from_source};
 use crate::{NetError, Result};
+use asked::{Ask, Asks, VERB_EXPAND};
 
 /// The Graph endpoint accounts use.
 pub const DEFAULT_URL: &str = "https://graph.microsoft.com/v1.0";
@@ -50,28 +50,6 @@ pub(crate) const MAX_PAGES: usize = 200;
 const MAX_FOLDERS: usize = 5000;
 const FOLDER_FIELDS: &str = "id,displayName,parentFolderId,childFolderCount,totalItemCount,unreadItemCount";
 const HEADER_FIELDS: &str = "id,isRead,isDraft,flag,subject,from,sender,toRecipients,ccRecipients,replyTo,receivedDateTime,sentDateTime,bodyPreview,hasAttachments,internetMessageId,internetMessageHeaders,categories,inferenceClassification";
-/// The voting buttons (`PidLidVerbStream`), asked for with a message's details, with the last
-/// thing done with it ([`VERB_EXPAND`]).
-const VOTING_EXPAND: &str = "$expand=singleValueExtendedProperties($filter=id%20eq%20'Binary%20%7B00062008-0000-0000-C000-000000000046%7D%20Id%200x8520'\
-     %20or%20id%20eq%20'Integer%200x1081'%20or%20id%20eq%20'SystemTime%200x1082')";
-/// What a message is, as Exchange keeps it: its class (`PidTagMessageClass`) and its icon
-/// (`PidTagIconIndex`), how it asks to be treated (`PidTagSensitivity`) and until when it's worth
-/// reading (`PidTagExpiryTime`), asked for with the verb ([`KINDS_VOTING_EXPAND`], [`KINDS_VERB_EXPAND`]),
-/// its voting buttons and the choice a vote carries (`PidLidVerbResponse`).
-const KINDS_VOTING_EXPAND: &str = "$expand=singleValueExtendedProperties($filter=id%20eq%20'Binary%20%7B00062008-0000-0000-C000-000000000046%7D%20Id%200x8520'\
-     %20or%20id%20eq%20'Integer%200x1081'%20or%20id%20eq%20'SystemTime%200x1082'%20or%20id%20eq%20'Integer%200x1080'%20or%20id%20eq%20'String%200x001A'\
-     %20or%20id%20eq%20'Integer%200x0036'%20or%20id%20eq%20'SystemTime%200x0015'\
-     %20or%20id%20eq%20'String%20%7B00062008-0000-0000-C000-000000000046%7D%20Id%200x8524')";
-/// The last thing done with a message, as Outlook keeps it and Graph has no field for: replied
-/// to or forwarded (`PidTagLastVerbExecuted`), and when (`PidTagLastVerbExecutionTime`), asked
-/// for wherever its marks are.
-const VERB_EXPAND: &str = "$expand=singleValueExtendedProperties($filter=id%20eq%20'Integer%200x1081'%20or%20id%20eq%20'SystemTime%200x1082')";
-/// [`VERB_EXPAND`] with what the message is ([`KINDS_VOTING_EXPAND`]): a folder's listing asks for it.
-const KINDS_VERB_EXPAND: &str = "$expand=singleValueExtendedProperties($filter=id%20eq%20'Integer%200x1081'%20or%20id%20eq%20'SystemTime%200x1082'\
-     %20or%20id%20eq%20'Integer%200x1080'%20or%20id%20eq%20'String%200x001A'\
-     %20or%20id%20eq%20'Integer%200x0036'%20or%20id%20eq%20'SystemTime%200x0015'\
-     %20or%20id%20eq%20'Binary%20%7B00062008-0000-0000-C000-000000000046%7D%20Id%200x8520'\
-     %20or%20id%20eq%20'String%20%7B00062008-0000-0000-C000-000000000046%7D%20Id%200x8524')";
 /// The choice a vote carries (`PidLidVerbResponse`), as Graph names the property.
 const VERB_RESPONSE_ID: &str = "String {00062008-0000-0000-C000-000000000046} Id 0x8524";
 /// `$select` for folder listings. `internetMessageHeaders` is left out on purpose: it is
@@ -152,9 +130,9 @@ pub struct Client {
     base: String,
     /// `Bearer <token>`, sealed: open only while a request is made ([`Client::authorized`]).
     auth: quatrelle_shield::Sealed,
-    /// The server refused the longer `$expand` (what a message is): the shorter one is asked from
-    /// then on, for as long as this session lasts, and its copies share it.
-    plain_expand: Arc<AtomicBool>,
+    /// What the server takes in a message's `$expand`: what it refused isn't asked again, for as
+    /// long as this session lasts, and its copies share it.
+    asks: Arc<Asks>,
     /// Most bytes a delta round's pages, or a whole listing's, take in together ([`ROUND_BYTES`]).
     round_bytes: usize,
     /// The connections kept open to the server, shared with its copies.
@@ -232,7 +210,7 @@ impl Client {
         if !url.https && !matches!(url.host.as_str(), "127.0.0.1" | "localhost") {
             return Err(NetError::Tls("the Graph address isn't https".into()));
         }
-        let c = Client { base, auth: bearer_of(token), plain_expand: Arc::default(), round_bytes: ROUND_BYTES, kept: Arc::default() };
+        let c = Client { base, auth: bearer_of(token), asks: Arc::default(), round_bytes: ROUND_BYTES, kept: Arc::default() };
         c.get("/me/mailFolders/inbox?$select=id")?;
         Ok(c)
     }
@@ -254,13 +232,7 @@ impl Client {
     /// something on a thread of its own (a message's whole source, while the main session goes
     /// on). A token renewed here later isn't known to the copy.
     pub(crate) fn sibling(&self) -> Client {
-        Client {
-            base: self.base.clone(),
-            auth: self.auth.clone(),
-            plain_expand: self.plain_expand.clone(),
-            round_bytes: self.round_bytes,
-            kept: self.kept.clone(),
-        }
+        Client { base: self.base.clone(), auth: self.auth.clone(), asks: self.asks.clone(), round_bytes: self.round_bytes, kept: self.kept.clone() }
     }
 
     /// The mail folders, with roles for the well-known ones (the Outbox among them); Exchange's
@@ -365,29 +337,18 @@ impl Client {
         // time is both. A time before 1970 asks for all of it.
         let since = since.filter(|t| *t > 0);
         let filter = since.map(|t| format!("$filter={}&", http::pct(&format!("receivedDateTime ge {}", utc(t))))).unwrap_or_default();
-        let list = |expand: &str| {
+        let list = |ask: Ask| {
             self.all(
                 &format!(
-                    "{me}/mailFolders/{}/messages?{filter}$top={page}&$orderby=receivedDateTime%20desc&$select={LIST_FIELDS}&{expand}",
-                    seg(folder)
+                    "{me}/mailFolders/{}/messages?{filter}$top={page}&$orderby=receivedDateTime%20desc&$select={LIST_FIELDS}&{}",
+                    seg(folder),
+                    ask.listing()
                 ),
                 window.min(100_000),
             )
         };
-        // A server that refuses the longer `$expand` still lists the mail, by the shorter one.
-        let mut entries = if self.plain_expand.load(Ordering::Relaxed) {
-            list(VERB_EXPAND)?
-        } else {
-            match list(KINDS_VERB_EXPAND) {
-                Err(NetError::No(_)) => {
-                    let entries = list(VERB_EXPAND)?;
-                    self.plain_expand.store(true, Ordering::Relaxed);
-                    log::warn!("Graph refused asking what messages are; not asked again in this session");
-                    entries
-                }
-                r => r?,
-            }
-        };
+        // A server that refuses a longer `$expand` still lists the mail, by a shorter one.
+        let mut entries = self.asks.each(list, |r| matches!(r, Err(NetError::No(_))), Result::is_ok)?;
         // Measured here as the server measures it, should it list older mail all the same: one
         // whose received time can't be read is older than any (its summary would have none).
         entries.retain(|m| m["id"].is_string() && since.is_none_or(|t| received(m).is_some_and(|r| r >= t)));
@@ -434,18 +395,14 @@ impl Client {
     /// the order asked.
     fn headers_each(&self, ids: &[String], owner: Option<&str>) -> Result<Vec<(u16, Value)>> {
         let me = who(owner);
-        let ask = |expand: &str| {
+        let ask = |ask: Ask| {
+            let expand = ask.details();
             let reqs: Vec<(&str, String, Option<Value>)> =
                 ids.iter().map(|id| ("GET", format!("{me}/messages/{}?$select={HEADER_FIELDS}&{expand}", seg(id)), None)).collect();
             self.batch(&reqs)
         };
-        let mut answers = if self.plain_expand.load(Ordering::Relaxed) { ask(VOTING_EXPAND)? } else { ask(KINDS_VOTING_EXPAND)? };
-        // Refused for the longer `$expand` (not found, or gone, is another answer): asked again by the shorter.
-        if !self.plain_expand.load(Ordering::Relaxed) && answers.iter().any(|(s, _)| *s == 400) {
-            answers = ask(VOTING_EXPAND)?;
-            self.plain_expand.store(true, Ordering::Relaxed);
-        }
-        Ok(answers)
+        // Refused for a longer `$expand` (not found, or gone, is another answer): asked again by a shorter.
+        self.asks.each(ask, |r| r.as_ref().is_ok_and(|l| l.iter().any(|(s, _)| *s == 400)), Result::is_ok)
     }
 
     /// A message's MIME source.
@@ -571,7 +528,7 @@ fn extended<'a>(m: &'a Value, tag: &str) -> Option<&'a str> {
         .as_str()
 }
 
-/// What a message is, as Exchange says it ([`KINDS_VERB_EXPAND`]): its kind
+/// What a message is, as Exchange says it ([`Ask::listing`]): its kind
 /// ([`MessageKind::from_exchange`], by its class then its icon) and what protects it
 /// ([`Smime::from_class`]). Neither asked for, or neither said, it is ordinary mail.
 fn kind_of(m: &Value) -> (MessageKind, Smime) {
@@ -642,6 +599,7 @@ fn importance_header(m: &Value) -> String {
     }
 }
 
+mod asked;
 mod beside;
 mod between;
 mod conn;

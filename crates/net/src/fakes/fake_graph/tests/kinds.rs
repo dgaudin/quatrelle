@@ -110,8 +110,36 @@ fn a_server_that_refuses_the_longer_expand_still_lists_mail() {
     let projects = store.load_folder("a1", "Projects").unwrap();
     assert!(projects.messages.iter().any(|m| m.subject == "replied" && m.flags.answered), "its arrow is read");
     let refused = server.data.lock().unwrap().calls.iter().filter(|c| c.contains("0x001A")).count();
-    assert_eq!(refused, 1, "one refused request for the two folders");
+    assert_eq!(refused, 2, "refused with the votes and without, once for the two folders");
     let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// One that refuses the votes alone still says what messages are, in a listing and in a delta query;
+/// asked once (and once more by a listing after a delta query refused whatever it asks).
+#[test]
+fn a_server_that_refuses_the_votes_still_says_what_messages_are() {
+    for delta in [false, true] {
+        let mut d = Data::default();
+        let inbox = d.folder("Inbox", None, Some("inbox"));
+        let other = d.folder("Projects", None, None);
+        mail(&mut d, &inbox);
+        mail(&mut d, &other);
+        (d.refuse_votes, d.delta_refused) = (true, !delta);
+        let server = serve(d);
+        let store = crate::fake::tests_store(&format!("graph-votes-refused-{delta}"));
+        let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+        let mut st = crate::jmap::State::on_its_own();
+        crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
+        let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
+        for folder in ["INBOX", "Projects"] {
+            crate::graph::sync_folder(&c, &mut st, &store, "a1", folder, &opts).unwrap();
+            let kept = store.load_folder("a1", folder).unwrap();
+            assert!(kept.messages.iter().any(|m| !matches!(m.kind, MessageKind::Plain | MessageKind::Unknown)), "{folder}, delta {delta}");
+        }
+        let calls = server.data.lock().unwrap().calls.clone();
+        assert_eq!(calls.iter().filter(|c| c.contains("0x8524")).count(), if delta { 1 } else { 2 }, "delta {delta}: {calls:?}");
+        let _ = std::fs::remove_dir_all(store.root());
+    }
 }
 
 /// The voting buttons and the choice a vote carries come with a listing, sources unread; mail kept

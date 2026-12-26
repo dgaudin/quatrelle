@@ -23,7 +23,7 @@ impl Data {
         self.asked_votes = query.contains("$expand=singleValueExtendedProperties") && query.contains("0x8524");
         self.asked_kinds = query.contains("$expand=singleValueExtendedProperties") && query.contains("0x001A");
         self.sorting.asked = query.contains("inferenceClassification") || query.contains("categories");
-        if self.refuse_kinds && self.asked_kinds {
+        if (self.refuse_kinds && self.asked_kinds) || (self.refuse_votes && query.contains("0x8524")) {
             let e = json!({"error": {"code": "BadRequest", "message": "The filter is too long."}});
             return (400, e.to_string().into_bytes(), "application/json");
         }

@@ -7,7 +7,6 @@
 //! on the way goes on from there at the next sync of the same run.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::Ordering;
 
 use quatrelle_jmap::{LinkOf, Round};
 
@@ -53,8 +52,8 @@ pub(super) fn sync(
     }
     let begun = go_on_from(st, store, at)?;
     let mut resumed = begun.is_some();
-    // Asked by the shorter `$expand` once the longer was refused (as a listing is).
-    let mut plainer = false;
+    // Asked by a shorter `$expand` once a longer was refused (as a listing is).
+    let mut ask = c.asks.now();
     let mut round = match begun {
         Some(round) => round,
         None => {
@@ -67,7 +66,8 @@ pub(super) fn sync(
                     return Err(stopped());
                 }
             }
-            Round { next: url_of(c, at.id, c.plain_expand.load(Ordering::Relaxed)), ..Default::default() }
+            ask = c.asks.now();
+            Round { next: url_of(c, at.id, ask), ..Default::default() }
         }
     };
     // What the round said since the list last took it in.
@@ -83,12 +83,13 @@ pub(super) fn sync(
             Ok(Page::Stop(_)) if resumed => {
                 resumed = false;
                 fresh.clear();
-                round = Round { next: url_of(c, at.id, c.plain_expand.load(Ordering::Relaxed)), ..Default::default() };
+                ask = c.asks.now();
+                round = Round { next: url_of(c, at.id, ask), ..Default::default() };
                 continue;
             }
-            Ok(Page::Stop(Walk::Refused(_))) if !plainer && round.said.is_empty() && !c.plain_expand.load(Ordering::Relaxed) => {
-                plainer = true;
-                round.next = url_of(c, at.id, true);
+            Ok(Page::Stop(Walk::Refused(_))) if round.said.is_empty() && ask.shorter().is_some() => {
+                ask = ask.shorter().unwrap_or(ask);
+                round.next = url_of(c, at.id, ask);
                 continue;
             }
             Ok(Page::Stop(stop)) => {
@@ -105,9 +106,7 @@ pub(super) fn sync(
                 return Err(e);
             }
         };
-        if plainer && !c.plain_expand.swap(true, Ordering::Relaxed) {
-            log::warn!("Graph refused asking what messages are in a delta query; not asked again in this session");
-        }
+        c.asks.took(ask);
         for m in items {
             let Some(id) = m.get("id").and_then(Value::as_str).map(str::to_string) else { continue };
             // (A later page wins.)

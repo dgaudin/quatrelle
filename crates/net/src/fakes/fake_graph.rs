@@ -224,6 +224,8 @@ pub struct Data {
     /// A request whose `$expand` names the message class is refused (HTTP 400), as a server that
     /// takes no filter so long would.
     pub refuse_kinds: bool,
+    /// A request whose `$expand` names the choice of a vote is refused so, the shorter ones taken.
+    pub refuse_votes: bool,
     /// A folder's messages listed at most this many a page (`None`: all of `$top` at once), the
     /// rest through `@odata.nextLink`.
     pub page_messages: Option<usize>,
