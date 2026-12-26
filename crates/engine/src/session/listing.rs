@@ -121,6 +121,18 @@ pub enum Arrange {
     Account,
     /// High importance first, then normal, then low.
     Importance,
+    /// Sent last first, by the message's own date, under Today, Yesterday…
+    Sent,
+    /// By the folder it's in, A to Z.
+    Folder,
+    /// By the first person copied, A to Z.
+    Cc,
+    /// Confidential first, then private, personal, and the rest.
+    Sensitivity,
+    /// By the day its follow-up is due, the first first; those without one last.
+    Due,
+    /// By when it expires, the first first; those that never do last.
+    Expires,
 }
 
 impl Arrange {
@@ -139,6 +151,28 @@ impl Arrange {
         Arrange::Importance,
     ];
 
+    /// Every arrangement: those of the gallery, and those only the heading of a column added to
+    /// the table gives.
+    pub const EVERY: [Arrange; 17] = [
+        Arrange::Date,
+        Arrange::From,
+        Arrange::To,
+        Arrange::Categories,
+        Arrange::Flag,
+        Arrange::Size,
+        Arrange::Subject,
+        Arrange::Type,
+        Arrange::Attachments,
+        Arrange::Account,
+        Arrange::Importance,
+        Arrange::Sent,
+        Arrange::Folder,
+        Arrange::Cc,
+        Arrange::Sensitivity,
+        Arrange::Due,
+        Arrange::Expires,
+    ];
+
     pub fn code(self) -> &'static str {
         match self {
             Arrange::Date => "date",
@@ -152,11 +186,17 @@ impl Arrange {
             Arrange::Attachments => "attachments",
             Arrange::Account => "account",
             Arrange::Importance => "importance",
+            Arrange::Sent => "sent",
+            Arrange::Folder => "folder",
+            Arrange::Cc => "cc",
+            Arrange::Sensitivity => "sensitivity",
+            Arrange::Due => "due",
+            Arrange::Expires => "expires",
         }
     }
 
     pub fn from_code(s: &str) -> Option<Arrange> {
-        Arrange::ALL.into_iter().find(|a| a.code() == s)
+        Arrange::EVERY.into_iter().find(|a| a.code() == s)
     }
 
     /// The name shown in the View tab and above the list.
@@ -173,6 +213,12 @@ impl Arrange {
             Arrange::Attachments => "Attachments",
             Arrange::Account => "Account",
             Arrange::Importance => "Importance",
+            Arrange::Sent => "Sent on",
+            Arrange::Folder => "In folder",
+            Arrange::Cc => "Cc",
+            Arrange::Sensitivity => "Sensitivity",
+            Arrange::Due => "Due date",
+            Arrange::Expires => "Expires",
         }
     }
 }
@@ -187,6 +233,10 @@ pub(crate) trait ArrangeKeys {
     fn account_name(&self, m: &Summary) -> String;
     /// What kind of message it is.
     fn kind_known(&self, m: &Summary) -> MessageKind;
+    /// Its folder's name.
+    fn folder_name(&self, m: &Summary) -> String;
+    /// The day its follow-up is due, if any.
+    fn due_day(&self, m: &Summary) -> Option<i64>;
 }
 
 /// Arranging by what a message says of itself alone: no categories known, its account by its id,
@@ -207,6 +257,14 @@ impl ArrangeKeys for Plain {
     fn kind_known(&self, m: &Summary) -> MessageKind {
         m.kind
     }
+
+    fn folder_name(&self, m: &Summary) -> String {
+        m.key.folder.clone()
+    }
+
+    fn due_day(&self, _: &Summary) -> Option<i64> {
+        None
+    }
 }
 
 impl ArrangeKeys for Session {
@@ -225,6 +283,15 @@ impl ArrangeKeys for Session {
     fn kind_known(&self, m: &Summary) -> MessageKind {
         self.kind_of(m)
     }
+
+    fn folder_name(&self, m: &Summary) -> String {
+        let name = self.folder(&m.key.account, &m.key.folder).map(|f| f.server_name().map_or_else(|| f.display_name().to_string(), str::to_string));
+        name.unwrap_or_else(|| m.key.folder.clone())
+    }
+
+    fn due_day(&self, m: &Summary) -> Option<i64> {
+        self.follow_up_due(m)
+    }
 }
 
 /// Who a message is shown under: a name, else the address, else nothing.
@@ -233,7 +300,7 @@ pub(super) fn person(a: Option<&quatrelle_model::EmailAddress>) -> String {
 }
 
 /// The fixed headings an arranged list shows (for translations).
-pub const ARRANGE_HEADINGS: [&str; 24] = [
+pub const ARRANGE_HEADINGS: [&str; 33] = [
     "Under 10 KB",
     "10 to 25 KB",
     "25 to 100 KB",
@@ -258,6 +325,15 @@ pub const ARRANGE_HEADINGS: [&str; 24] = [
     "High importance",
     "Normal importance",
     "Low importance",
+    "Confidential",
+    "Private",
+    "Personal",
+    "Normal",
+    "Overdue",
+    "Later",
+    "No due date",
+    "Expired",
+    "Never expires",
 ];
 
 /// Where a list arranged by the flag puts a message: flagged first, then those marked complete.
@@ -301,6 +377,36 @@ pub(super) fn importance_group(importance: i8) -> &'static str {
     }
 }
 
+/// The heading a list arranged by sensitivity shows a message under.
+pub(crate) fn sensitivity_group(s: quatrelle_model::Sensitivity) -> &'static str {
+    use quatrelle_model::Sensitivity as S;
+    match s {
+        S::Confidential => "Confidential",
+        S::Private => "Private",
+        S::Personal => "Personal",
+        S::Normal => "Normal",
+    }
+}
+
+/// The heading a list arranged by the day follow-ups are due shows one due on `due` under.
+pub(super) fn due_group(due: Option<i64>, today: i64) -> &'static str {
+    match due {
+        None => "No due date",
+        Some(d) if d < today => "Overdue",
+        Some(d) if d == today => "Today",
+        Some(_) => "Later",
+    }
+}
+
+/// The heading a list arranged by expiry shows a message under.
+pub(super) fn expiry_group(expires: i64, now: i64) -> &'static str {
+    match expires {
+        0 => "Never expires",
+        e if quatrelle_model::expired(e, now) => "Expired",
+        _ => "Later",
+    }
+}
+
 /// A message's name in a list arranged by a name (sender, recipient, subject, categories,
 /// account), lower-cased: what it's sorted by. None for the other arrangements.
 fn name_key<'a>(arrange: Arrange, keys: &'a dyn ArrangeKeys) -> Option<Box<dyn Fn(&Summary) -> String + 'a>> {
@@ -310,8 +416,28 @@ fn name_key<'a>(arrange: Arrange, keys: &'a dyn ArrangeKeys) -> Option<Box<dyn F
         Arrange::Subject => Some(Box::new(|m: &Summary| m.base_subject().to_lowercase())),
         Arrange::Categories => Some(Box::new(move |m: &Summary| keys.category_names(m).to_lowercase())),
         Arrange::Account => Some(Box::new(move |m: &Summary| keys.account_name(m).to_lowercase())),
+        Arrange::Folder => Some(Box::new(move |m: &Summary| keys.folder_name(m).to_lowercase())),
+        Arrange::Cc => Some(Box::new(|m: &Summary| person(m.cc.first()).to_lowercase())),
+        // Looked up once each; those without a day last.
+        Arrange::Due => Some(Box::new(move |m: &Summary| format!("{:020}", keys.due_day(m).map_or(i64::MAX, |d| d.max(0))))),
         _ => None,
     }
+}
+
+/// The more its sender asked for it to be kept to oneself, the higher.
+fn sensitivity_rank(m: &Summary) -> u8 {
+    use quatrelle_model::Sensitivity as S;
+    match m.sensitivity {
+        S::Normal => 0,
+        S::Personal => 1,
+        S::Private => 2,
+        S::Confidential => 3,
+    }
+}
+
+/// When it expires; one that never does, after all the others.
+fn expiry(m: &Summary) -> i64 {
+    if m.expires == 0 { i64::MAX } else { m.expires }
 }
 
 /// The order of two messages in a list arranged by other than a name, before newest first.
@@ -322,9 +448,18 @@ fn by_rank(arrange: Arrange, keys: &dyn ArrangeKeys, a: &Summary, b: &Summary) -
         Arrange::Attachments => b.has_attachments.cmp(&a.has_attachments),
         Arrange::Importance => b.importance.signum().cmp(&a.importance.signum()),
         Arrange::Type => type_rank(keys.kind_known(a)).0.cmp(&type_rank(keys.kind_known(b)).0),
-        Arrange::Date | Arrange::From | Arrange::To | Arrange::Subject | Arrange::Categories | Arrange::Account => {
-            b.received_at().cmp(&a.received_at())
-        }
+        Arrange::Sent => b.date.cmp(&a.date),
+        Arrange::Sensitivity => sensitivity_rank(b).cmp(&sensitivity_rank(a)),
+        Arrange::Expires => expiry(a).cmp(&expiry(b)),
+        Arrange::Date
+        | Arrange::From
+        | Arrange::To
+        | Arrange::Subject
+        | Arrange::Categories
+        | Arrange::Account
+        | Arrange::Folder
+        | Arrange::Cc
+        | Arrange::Due => b.received_at().cmp(&a.received_at()),
     }
 }
 

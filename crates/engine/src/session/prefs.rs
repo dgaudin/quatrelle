@@ -24,7 +24,7 @@ mod webex_rooms;
 mod work_time;
 pub use calendar_look::*;
 pub use choices::*;
-pub use columns::{LIST_COLUMNS, TABLE_COLUMNS};
+pub use columns::{ADDED_COLUMNS, FOLDER_LISTS_MAX, LIST_COLUMNS, ListLook, TABLE_COLUMNS, column_bounds, column_width};
 pub use defaults::{ALL_DAY_REMINDER, Defaults, Original, REMINDER};
 pub use notifying::{ChatNotify, Notifying};
 pub use people_look::*;
@@ -293,10 +293,21 @@ pub struct Prefs {
     #[serde(deserialize_with = "columns::checked_hidden_columns")]
     pub hidden_columns: BTreeSet<String>,
     /// The table's columns in the order they were moved to (#358), by their names in
-    /// [`TABLE_COLUMNS`] ([`Prefs::table_columns`] gives them all); empty while they stand in
+    /// [`TABLE_COLUMNS`] ([`ListLook::columns`] gives them all); empty while they stand in
     /// their own. Read leniently: unknown or repeated names are left out.
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "columns::checked_column_order")]
     pub column_order: Vec<String>,
+    /// The table's columns added to those it starts with, by their names in [`ADDED_COLUMNS`].
+    #[serde(skip_serializing_if = "BTreeSet::is_empty", deserialize_with = "columns::checked_added_columns")]
+    pub added_columns: BTreeSet<String>,
+    /// The widths the table's columns were dragged to, in points, by their names in
+    /// [`TABLE_COLUMNS`]; one not in it is as wide as the table sets it.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "columns::checked_column_widths")]
+    pub column_widths: BTreeMap<String, u16>,
+    /// The folders whose list has columns and a sort of its own ([`Session::list_look`]); the
+    /// others share those above.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "columns::checked_folder_lists")]
+    pub folder_lists: BTreeMap<String, ListLook>,
     /// The table shows a column of checkboxes (#358), a message's ticked while it's selected:
     /// off until it's chosen in the columns' menu, so no one's list changes unasked.
     pub checkbox_column: bool,
@@ -595,6 +606,9 @@ impl Default for Prefs {
             reverse_sort: false,
             hidden_columns: BTreeSet::new(),
             column_order: Vec::new(),
+            added_columns: BTreeSet::new(),
+            column_widths: BTreeMap::new(),
+            folder_lists: BTreeMap::new(),
             checkbox_column: false,
             striped_list: false,
             category_names: false,

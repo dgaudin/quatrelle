@@ -73,10 +73,9 @@ enum Stands {
 }
 
 impl Session {
-    /// The heading a message goes under, as the list is arranged (`date`: its row's, a
+    /// The heading a message goes under in a list arranged by `arrange` (`date`: its row's, a
     /// conversation's newest message's).
-    fn heading_for(&self, m: Option<&Summary>, date: i64) -> Row {
-        let arrange = self.prefs.arrange;
+    fn heading_for(&self, arrange: Arrange, m: Option<&Summary>, date: i64) -> Row {
         let heading = match arrange {
             Arrange::Date => Row::Header(DateGroup::of(date, &self.clock).label()),
             Arrange::From => Row::Group(m.map(|m| person(Some(&m.from))).unwrap_or_default()),
@@ -93,6 +92,12 @@ impl Session {
             Arrange::Account => Row::Group(m.map(|m| self.account_name(m)).unwrap_or_default()),
             Arrange::Type => Row::Header(type_rank(m.map_or(quatrelle_model::MessageKind::Plain, |m| self.kind_of(m))).1),
             Arrange::Importance => Row::Header(importance_group(m.map_or(0, |m| m.importance))),
+            Arrange::Sent => Row::Header(DateGroup::of(m.map_or(0, |m| m.date), &self.clock).label()),
+            Arrange::Folder => Row::Group(m.map(|m| self.folder_name(m)).unwrap_or_default()),
+            Arrange::Cc => Row::Group(m.map(|m| person(m.cc.first())).unwrap_or_default()),
+            Arrange::Sensitivity => Row::Header(sensitivity_group(m.map(|m| m.sensitivity).unwrap_or_default())),
+            Arrange::Due => Row::Header(due_group(m.and_then(|m| self.follow_up_due(m)), quatrelle_model::dates::today(&self.clock))),
+            Arrange::Expires => Row::Header(expiry_group(m.map_or(0, |m| m.expires), self.clock.now)),
         };
         match heading {
             Row::Group(g) if g.trim().is_empty() => Row::Header(match arrange {
@@ -115,7 +120,7 @@ impl Session {
         }
         let shown = self.prefs.conversations && !self.threads.is_empty();
         let date = if shown { self.thread_at(i).map_or(m.received_at(), |t| t.latest) } else { m.received_at() };
-        heading_text(&self.heading_for(Some(m), date)).map(str::to_string)
+        heading_text(&self.heading_for(self.arrange(), Some(m), date)).map(str::to_string)
     }
 
     /// Whether the heading shown as `heading` is collapsed, its mail hidden under it.
@@ -170,11 +175,12 @@ impl Session {
     pub(crate) fn build_rows(&self) -> (Vec<Row>, Vec<u32>, Vec<u32>) {
         let mut out = Vec::with_capacity(self.list.len() + 8);
         let mut out_of = Vec::with_capacity(self.list.len());
+        let arrange = self.arrange();
         let mut last: Option<Row> = None;
         let mut hidden = false;
         // Whether the message was given a row: none under a heading collapsed.
         let mut push = |out: &mut Vec<Row>, index: usize, count: usize, unread: usize, date: i64| -> bool {
-            let heading = self.heading_for(self.list.get(index).map(|m| &**m), date);
+            let heading = self.heading_for(arrange, self.list.get(index).map(|m| &**m), date);
             if last.as_ref() != Some(&heading) {
                 hidden = heading_text(&heading).is_some_and(|h| self.folded.has(h));
                 out.push(heading.clone());

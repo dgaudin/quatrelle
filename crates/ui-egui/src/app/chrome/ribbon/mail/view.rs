@@ -26,6 +26,8 @@ fn arrange_icon(a: Arrange) -> Icon {
         Arrange::Attachments => Icon::Attach,
         Arrange::Account => Icon::Inbox,
         Arrange::Importance => Icon::Important,
+        // Given by a column's heading alone, never in the gallery.
+        Arrange::Sent | Arrange::Folder | Arrange::Cc | Arrange::Sensitivity | Arrange::Due | Arrange::Expires => Icon::ChevronDown,
     }
 }
 
@@ -105,10 +107,10 @@ fn arrangement_group(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec
     for column in Arrange::ALL.chunks(3) {
         widgets::small_stack(ui, |ui| {
             for &a in column {
-                if widgets::small_toggle(ui, arrange_icon(a), a.label(), t, s.prefs.arrange == a)
+                if widgets::small_toggle(ui, arrange_icon(a), a.label(), t, s.arrange() == a)
                     .on_hover_text(tf!("Arrange by: {field}", field = tl!(a.label())))
                     .clicked()
-                    && s.prefs.arrange != a
+                    && s.arrange() != a
                 {
                     acts.push(Action::Run("view.arrange", json!({"by": a.code()})));
                 }
@@ -116,7 +118,7 @@ fn arrangement_group(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec
         });
     }
     widgets::small_stack(ui, |ui| {
-        if widgets::small_toggle(ui, Icon::ChevronUp, "Reverse sort", t, s.prefs.reverse_sort).clicked() {
+        if widgets::small_toggle(ui, Icon::ChevronUp, "Reverse sort", t, s.reverse_sort()).clicked() {
             acts.push(Action::Run("view.reverseSort", json!({})));
         }
         // The table's columns, shown or left out (the list is a table at the bottom or off).

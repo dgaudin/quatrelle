@@ -31,6 +31,11 @@ fn the_list_of_messages_prints_as_it_is_shown() {
     s.prefs.hidden_columns.insert("size".into());
     let (text, _, _) = printed(&mut s, "messages.exportPdf", json!({}), "list-less");
     assert!(!has(&text, "Size") && has(&text, "Subject"));
+    // One added is on it too, with what it says.
+    s.run("view.column", &json!({"name": "folder", "on": true})).unwrap();
+    let (text, _, _) = printed(&mut s, "messages.exportPdf", json!({}), "list-more");
+    assert!(has(&text, "In folder") && has(&text, "Categories") && text.matches("(Inbox)").count() >= shown, "{text}");
+    s.run("view.column", &json!({"name": "folder", "on": false})).unwrap();
     let (text, pages, _) = printed(&mut s, "messages.exportPdf", json!({"keys": [first.key.to_id()]}), "list-one");
     assert_eq!((pages, text.matches("2026-").count()), (1, 2), "the row's date, and the day it's printed under the page: {text}");
     // The words are the window's, a folder's name too.

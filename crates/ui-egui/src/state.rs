@@ -314,8 +314,8 @@ pub struct UiState {
     pub(crate) list_rows: Option<list::ListRows>,
     /// The rows drawn whose preview is still to be worked out from their source.
     pub(crate) want_previews: Vec<MessageKey>,
-    /// The message table's column widths, as dragged (see `list::ColumnWidths`).
-    pub list_columns: list::ColumnWidths,
+    /// The message table's column whose width is being dragged, and how wide it is so far.
+    pub(crate) column_dragged: Option<(list::Col, f32)>,
     /// Notes: the search, the note selected in the grid, and the notes open in windows.
     pub(crate) notes_query: String,
     /// The calendar's search (issue #33): what's typed, the switches, what it found.

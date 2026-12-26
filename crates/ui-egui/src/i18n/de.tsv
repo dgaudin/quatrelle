@@ -5205,3 +5205,21 @@ margins	Normal	Normal
 	then deletes the message here	löscht dann die Nachricht hier
 	there is no such template: {error}	diese Vorlage gibt es nicht: {error}
 	{who}: {text}	{who}: {text}
+
+# The columns of the message list chosen, folder by folder.
+	Sent on	Gesendet am
+	Expires	Läuft ab
+	Never expires	Läuft nie ab
+	Remove this column	Diese Spalte entfernen
+	More columns	Weitere Spalten
+	Choose columns	Spalten auswählen
+	Choose columns…	Spalten auswählen…
+	The subject is always there	Der Betreff ist immer da
+	Only for this folder, with its sort order	Nur für diesen Ordner, mit seiner Sortierung
+	Its columns and its sort order then stay as they are when the other folders' change	Seine Spalten und seine Sortierung bleiben dann, wie sie sind, wenn sich die der anderen Ordner ändern
+	Apply to every folder	Auf alle Ordner anwenden
+	Apply to the folders within it	Auf seine Unterordner anwenden
+	Column width	Spaltenbreite
+	Columns and sort of this folder's own	Eigene Spalten und Sortierung für diesen Ordner
+	Give this folder's columns and sort to other folders	Spalten und Sortierung dieses Ordners auf andere Ordner übertragen
+	Those a narrow list has no room for come back once it's wider	Spalten, für die in einer schmalen Liste kein Platz ist, erscheinen wieder, sobald sie breiter ist

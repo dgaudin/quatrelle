@@ -5214,3 +5214,21 @@ margins	Normal	عادية
 	then deletes the message here	ثم تحذف الرسالة هنا
 	there is no such template: {error}	لا يوجد قالب بهذا الاسم: {error}
 	{who}: {text}	{who}: {text}
+
+# The columns of the message list chosen, folder by folder.
+	Sent on	تاريخ الإرسال
+	Expires	تاريخ انتهاء الصلاحية
+	Never expires	لا تنتهي صلاحيته
+	Remove this column	إزالة هذا العمود
+	More columns	أعمدة أخرى
+	Choose columns	اختيار الأعمدة
+	Choose columns…	اختيار الأعمدة…
+	The subject is always there	الموضوع موجود دائمًا
+	Only for this folder, with its sort order	لهذا المجلد فقط، مع ترتيب فرزه
+	Its columns and its sort order then stay as they are when the other folders' change	تبقى أعمدته وترتيب فرزه كما هي عندما تتغير أعمدة المجلدات الأخرى
+	Apply to every folder	تطبيق على كل المجلدات
+	Apply to the folders within it	تطبيق على المجلدات التي بداخله
+	Column width	عرض العمود
+	Columns and sort of this folder's own	أعمدة وفرز خاصان بهذا المجلد
+	Give this folder's columns and sort to other folders	إعطاء أعمدة هذا المجلد وفرزه لمجلدات أخرى
+	Those a narrow list has no room for come back once it's wider	الأعمدة التي لا تتسع لها القائمة الضيقة تعود عند توسيعها

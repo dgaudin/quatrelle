@@ -5208,3 +5208,21 @@ margins	Normal	보통
 	then deletes the message here	그런 다음 여기에 있는 메시지를 삭제합니다
 	there is no such template: {error}	없는 템플릿입니다: {error}
 	{who}: {text}	{who}: {text}
+
+# The columns of the message list chosen, folder by folder.
+	Sent on	보낸 날짜
+	Expires	만료
+	Never expires	만료되지 않음
+	Remove this column	이 열 제거
+	More columns	다른 열
+	Choose columns	열 선택
+	Choose columns…	열 선택…
+	The subject is always there	제목은 항상 표시됩니다
+	Only for this folder, with its sort order	이 폴더에만 적용(정렬 순서 포함)
+	Its columns and its sort order then stay as they are when the other folders' change	다른 폴더의 열과 정렬 순서가 바뀌어도 이 폴더의 것은 그대로 유지됩니다
+	Apply to every folder	모든 폴더에 적용
+	Apply to the folders within it	하위 폴더에 적용
+	Column width	열 너비
+	Columns and sort of this folder's own	이 폴더만의 열과 정렬
+	Give this folder's columns and sort to other folders	이 폴더의 열과 정렬을 다른 폴더에 적용
+	Those a narrow list has no room for come back once it's wider	좁은 목록에 들어가지 않는 열은 목록을 넓히면 다시 나타납니다

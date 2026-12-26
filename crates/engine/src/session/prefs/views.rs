@@ -25,7 +25,7 @@ use looks::{normal, primary};
 pub const VIEW_NAME_MAX: usize = 64;
 /// The most views of the person's own a module keeps.
 pub const VIEWS_MAX: usize = 30;
-/// The most settings a saved view keeps: it has seven at most; more is a damaged file.
+/// The most settings a saved view keeps: it has ten at most; more is a damaged file.
 const SETTINGS_MAX: usize = 32;
 /// The longest setting's name, and text, kept.
 const SETTING_NAME_MAX: usize = 64;
@@ -456,6 +456,11 @@ impl Session {
     pub(crate) fn save_view(&mut self, m: ViewModule, list: &str, name: &str, replace: bool) -> Result<String, CmdError> {
         let name = view_name(name)
             .ok_or_else(|| CmdError::Params(format!("a view's name is 1 to {VIEW_NAME_MAX} characters, without a control character")))?;
+        // In a folder with columns of its own, those shown are the view's, and so every folder's.
+        if m == ViewModule::Mail {
+            let shown = self.list_look();
+            self.set_look_of_view(shown);
+        }
         let look = self.look_now(m, list);
         let own = self.prefs.views.own.entry(m.code().to_string()).or_default();
         let full = own.len() >= VIEWS_MAX;

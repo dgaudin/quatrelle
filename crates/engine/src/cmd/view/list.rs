@@ -2,7 +2,8 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! Commands: how the message list looks (File › Options › Mail): every other message shaded,
-//! the categories by name, a tagged message tinted; the table's columns moved.
+//! the categories by name, a tagged message tinted; the table's columns moved, made
+//! wider or narrower, kept for one folder or given to the others.
 
 use super::*;
 
@@ -24,8 +25,25 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"on"?: bool (default: the other way)}"#),
         CommandSpec::new("view.columnOrder", "Column order", "Message list › Column headings", column_order).params(
-            r#"{"order"?: [column] (these first, in this order; the rest as they stand), "reset"?: true (Quatrelle's own order)} (column: importance, icon, attachments, from, subject, received, size, categories, flag) → the order"#,
+            r#"{"order"?: [column] (these first, in this order; the rest as they stand), "reset"?: true (Quatrelle's own order)} (column: checkboxes, importance, icon, attachments, from, to, cc, subject, received, sent, size, folder, account, categories, sensitivity, due, expires, flag) → the order"#,
         ),
+        CommandSpec::new("view.columnWidth", "Column width", "Message list › Column headings", column_width).params(
+            r#"{"name"?: column (one that can be dragged: from, to, cc, received, sent, size, folder, account, categories, sensitivity, due, expires), "width"?: number (points; none: as the table sets it), "reset"?: true (every column)} → the widths set"#,
+        ),
+        CommandSpec::new("view.ownColumns", "Columns and sort of this folder's own", "Message list › Column headings", |s, v| {
+            let on = p::bool(v, "on").unwrap_or(!s.has_own_list());
+            Ok(json!({"on": s.set_own_list(on)?}))
+        })
+        .params(r#"{"on"?: bool (the folder shown keeps its own; false: it shares the others' again; default: the other way)}"#),
+        CommandSpec::new("view.giveColumns", "Give this folder's columns and sort to other folders", "Message list › Column headings", |s, v| {
+            let within = match p::str(v, "to") {
+                Some("all") => false,
+                Some("within") => true,
+                _ => return Err(CmdError::Params("`to` is `all` or `within`".into())),
+            };
+            Ok(json!({"changed": s.give_list_look(within)?}))
+        })
+        .params(r#"{"to": "all" (every folder)|"within" (the folders within the one shown)} → how many folders had others of their own"#),
     ]
 }
 
@@ -35,7 +53,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
 fn column_order(s: &mut Session, v: &Value) -> CmdResult {
     use crate::session::TABLE_COLUMNS;
     if p::bool(v, "reset") == Some(true) {
-        s.prefs.column_order.clear();
+        s.change_list_look(|l| l.order.clear());
     } else if let Some(order) = v.get("order") {
         let names = order.as_array().ok_or_else(|| CmdError::Params("`order` is a list of columns".into()))?;
         if names.len() > TABLE_COLUMNS.len() {
@@ -52,9 +70,27 @@ fn column_order(s: &mut Session, v: &Value) -> CmdResult {
             }
             first.push(known);
         }
-        let rest: Vec<&'static str> = s.prefs.table_columns().into_iter().filter(|c| !first.contains(c)).collect();
+        let rest: Vec<&'static str> = s.list_look().columns().into_iter().filter(|c| !first.contains(c)).collect();
         first.extend(rest);
-        s.prefs.set_column_order(&first);
+        s.change_list_look(|l| l.set_order(&first));
     }
-    Ok(json!({"order": s.prefs.table_columns()}))
+    Ok(json!({"order": s.list_look().columns()}))
+}
+
+/// A column of the list shown as wide as asked, or as the table sets it; every one with `reset`.
+fn column_width(s: &mut Session, v: &Value) -> CmdResult {
+    if p::bool(v, "reset") == Some(true) {
+        s.change_list_look(|l| l.widths.clear());
+    } else {
+        let name = p::req_str(v, "name")?;
+        if crate::session::column_bounds(name).is_none() {
+            return Err(CmdError::Params(format!("`{name}` isn't a column with a width to set")));
+        }
+        let width = match v.get("width") {
+            None | Some(Value::Null) => None,
+            Some(w) => Some(w.as_f64().ok_or_else(|| CmdError::Params("`width` is a number of points".into()))?),
+        };
+        s.change_list_look(|l| l.set_width(name, width));
+    }
+    Ok(json!({"widths": s.list_look().widths}))
 }

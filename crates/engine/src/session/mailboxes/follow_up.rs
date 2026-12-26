@@ -181,6 +181,14 @@ impl Session {
         });
         if ops.iter().any(|(_, o)| !o.is_empty()) || days_changed {
             self.remember(Undo::FollowUp { ops, days: was });
+            self.arrange_by_due_again();
+        }
+    }
+
+    /// A list arranged by the day follow-ups are due, once those days have changed here.
+    fn arrange_by_due_again(&mut self) {
+        if self.arrange() == Arrange::Due {
+            self.refresh_list();
         }
     }
 
@@ -198,6 +206,7 @@ impl Session {
             put_title(&mut self.prefs.follow_up_title, w.id.clone(), w.title);
             put_day(&mut self.prefs.follow_up_done, w.id, w.done);
         }
+        self.arrange_by_due_again();
     }
 
     /// Flag the selection for follow-up by a day (`None`: no date), or (`complete`) mark it

@@ -97,31 +97,6 @@ fn module_name(m: ViewModule) -> &'static str {
     }
 }
 
-/// The message table's columns that can be left out (the checkboxes: chosen, #358), with their
-/// names, in `TABLE_COLUMNS`' order.
-const MAIL_COLUMNS: [(&str, &str); 7] = [
-    ("checkboxes", "Checkboxes"),
-    ("importance", "Importance"),
-    ("icon", "Message icon"),
-    ("attachments", "Attachments"),
-    ("size", "Size"),
-    ("categories", "Categories"),
-    ("flag", "Flag status"),
-];
-
-/// Mail's table's columns, each shown or left out (View › Add columns, View settings), in the
-/// order they stand (#358).
-pub(crate) fn mail_column_menu(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
-    let ordered = s.prefs.table_columns().into_iter().filter_map(|code| MAIL_COLUMNS.into_iter().find(|(name, _)| *name == code));
-    for (name, label) in ordered {
-        // The checkboxes are off until chosen (#358), the others shown until left out.
-        let mut on = if name == "checkboxes" { s.prefs.checkbox_column } else { !s.prefs.hidden_columns.contains(name) };
-        if ui.checkbox(&mut on, tl!(label)).clicked() {
-            acts.push(Action::Run("view.column", json!({"name": name, "on": on})));
-        }
-    }
-}
-
 /// Save the view: a name of the person's; one of theirs named so takes what's shown now (said
 /// first); none past the most a module keeps.
 pub(super) fn draw_save(ui: &mut Ui, f: &mut SaveViewForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
@@ -309,11 +284,11 @@ fn pick<T: Copy + PartialEq>(ui: &mut Ui, id: &str, now: T, all: &[(T, &str)], m
 fn mail_settings(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
     let p = &s.prefs;
     setting(ui, tl!("Arrange by"), |ui| {
-        let all: Vec<(Arrange, &str)> = Arrange::ALL.iter().map(|a| (*a, a.label())).collect();
-        pick(ui, "view-settings-arrange", p.arrange, &all, |a| acts.push(Action::Run("view.arrange", json!({"by": a.code()}))));
+        let all: Vec<(Arrange, &str)> = Arrange::EVERY.iter().map(|a| (*a, a.label())).collect();
+        pick(ui, "view-settings-arrange", s.arrange(), &all, |a| acts.push(Action::Run("view.arrange", json!({"by": a.code()}))));
     });
     setting(ui, tl!("Reverse sort"), |ui| {
-        let mut on = p.reverse_sort;
+        let mut on = s.reverse_sort();
         if ui.add(egui::Checkbox::without_text(&mut on)).clicked() {
             acts.push(Action::Run("view.reverseSort", json!({"on": on})));
         }

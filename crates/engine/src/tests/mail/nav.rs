@@ -374,6 +374,8 @@ fn arranged_before(list: &mut [Summary], arrange: Arrange, reverse: bool) {
             Arrange::Account => text(a.key.account.clone()).cmp(&text(b.key.account.clone())),
             Arrange::Type => type_order(a.kind).cmp(&type_order(b.kind)),
             Arrange::Importance => b.importance.signum().cmp(&a.importance.signum()),
+            // The headings' own of columns added later: `list_look` has them.
+            Arrange::Sent | Arrange::Folder | Arrange::Cc | Arrange::Sensitivity | Arrange::Due | Arrange::Expires => std::cmp::Ordering::Equal,
         };
         let primary = if reverse { primary.reverse() } else { primary };
         primary.then_with(|| b.date.cmp(&a.date)).then_with(|| b.key.cmp(&a.key))

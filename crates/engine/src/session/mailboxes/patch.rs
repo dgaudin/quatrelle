@@ -32,7 +32,7 @@ impl Session {
             Op::SetFlag { keys, flag, .. } => (
                 keys,
                 matches!((flag, filter), (Flag::Seen, ListFilter::Unread) | (Flag::Flagged, ListFilter::Flagged)),
-                *flag == Flag::Flagged && self.prefs.arrange == Arrange::Flag,
+                *flag == Flag::Flagged && matches!(self.arrange(), Arrange::Flag | Arrange::Due),
                 false,
                 *flag == Flag::Seen,
             ),
@@ -43,14 +43,13 @@ impl Session {
                 keys,
                 filter == ListFilter::Categorized,
                 // A category's keyword moves mail in a list arranged by its categories.
-                (keyword.eq_ignore_ascii_case(FOLLOW_UP_COMPLETE) && self.prefs.arrange == Arrange::Flag)
-                    || self.prefs.arrange == Arrange::Categories,
+                (keyword.eq_ignore_ascii_case(FOLLOW_UP_COMPLETE) && self.arrange() == Arrange::Flag) || self.arrange() == Arrange::Categories,
                 keyword.eq_ignore_ascii_case(PINNED),
                 false,
             ),
-            // A follow-up's dates and reminder: the row shows them, the filter and the
-            // arrangement leave them alone.
-            Op::SetFollowUp { keys, .. } => (keys, false, false, false, false),
+            // A follow-up's dates and reminder: the row shows them, the filter leaves them alone,
+            // the list arranged by them is arranged again.
+            Op::SetFollowUp { keys, .. } => (keys, false, self.arrange() == Arrange::Due, false, false),
             _ => return false,
         };
         if self.search.is_some() || self.view == View::Outbox || !self.nav_fresh() {
@@ -100,7 +99,7 @@ impl Session {
                 });
             }
             if rearranged {
-                arrange_list_with(&mut list, self.prefs.arrange, self.prefs.reverse_sort, self);
+                arrange_list_with(&mut list, self.arrange(), self.reverse_sort(), self);
             }
             self.take_list(list);
             return true;
@@ -150,7 +149,7 @@ impl Session {
             return;
         }
         let Some(i) = self.index_of(&now.key) else { return };
-        let (filter, arrange) = (self.filter, self.prefs.arrange);
+        let (filter, arrange) = (self.filter, self.arrange());
         let shown_by = (threads && self.prefs.conversations)
             || (files && (filter == ListFilter::Attachments || arrange == Arrange::Attachments))
             || (size && arrange == Arrange::Size)

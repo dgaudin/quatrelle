@@ -497,6 +497,9 @@ pub enum Dialog {
     GoToFolder(folders::GoTo),
     /// Every key of the window, with the user's own (File › Options › General).
     Shortcuts(Box<other::ShortcutList>),
+    /// Choose columns: the message table's, each shown or left out, and their order
+    /// (`organize/columns.rs`).
+    ListColumns,
 }
 
 pub(crate) fn title(ui: &mut Ui, t: &Tokens, s: &str) {
@@ -776,7 +779,8 @@ fn body(
         | Dialog::RuleAsk(..)
         | Dialog::SaveView(..)
         | Dialog::ManageViews(..)
-        | Dialog::ViewSettings(..) => organize::draw(ui, d, s, people, t, acts),
+        | Dialog::ViewSettings(..)
+        | Dialog::ListColumns => organize::draw(ui, d, s, people, t, acts),
         Dialog::AddressBook(f) => names::address_book(ui, f, s, t, acts),
         Dialog::Colleague(f) => colleague::draw(ui, f, s, t, acts),
         Dialog::SelectNames(..)

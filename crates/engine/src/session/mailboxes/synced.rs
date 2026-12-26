@@ -163,7 +163,7 @@ impl Session {
         let touched: HashSet<u32> = removed.iter().copied().chain(upserts.iter().map(|m| m.key.uid)).collect();
         let mut list = std::mem::take(&mut self.list);
         list.retain(|m| !(m.key.account == account && m.key.folder == folder && touched.contains(&m.key.uid)));
-        let order = arranged(self.prefs.arrange, self.prefs.reverse_sort, self);
+        let order = arranged(self.arrange(), self.reverse_sort(), self);
         let mut come: Vec<Arc<Summary>> = upserts.iter().filter(|m| shows(self, m)).cloned().collect();
         come.sort_by(|a, b| order(a, b));
         // The two in order, one pass.

@@ -5217,3 +5217,21 @@ margins	Normal	普通
 	then deletes the message here	然后在此处删除该邮件
 	there is no such template: {error}	没有这个模板：{error}
 	{who}: {text}	{who}：{text}
+
+# The columns of the message list chosen, folder by folder.
+	Sent on	发送时间
+	Expires	到期时间
+	Never expires	永不过期
+	Remove this column	移除此列
+	More columns	更多列
+	Choose columns	选择列
+	Choose columns…	选择列…
+	The subject is always there	主题始终显示
+	Only for this folder, with its sort order	仅用于此文件夹（包括排序方式）
+	Its columns and its sort order then stay as they are when the other folders' change	其他文件夹的列和排序方式更改时，此文件夹的保持不变
+	Apply to every folder	应用到所有文件夹
+	Apply to the folders within it	应用到其子文件夹
+	Column width	列宽
+	Columns and sort of this folder's own	此文件夹专用的列和排序方式
+	Give this folder's columns and sort to other folders	将此文件夹的列和排序方式应用到其他文件夹
+	Those a narrow list has no room for come back once it's wider	列表过窄时放不下的列，会在列表变宽后重新显示

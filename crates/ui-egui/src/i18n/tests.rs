@@ -358,7 +358,7 @@ pub(crate) fn interface_strings() -> BTreeSet<String> {
     for p in SnoozeUntil::ALL {
         out.insert(p.label().to_string());
     }
-    for a in quatrelle_engine::Arrange::ALL {
+    for a in quatrelle_engine::Arrange::EVERY {
         out.insert(a.label().to_string());
     }
     for a in quatrelle_engine::RowAction::ALL {

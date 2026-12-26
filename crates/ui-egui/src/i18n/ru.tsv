@@ -5210,3 +5210,21 @@ margins	Normal	Обычные
 	then deletes the message here	затем удаляет письмо здесь
 	there is no such template: {error}	такого шаблона нет: {error}
 	{who}: {text}	{who}: {text}
+
+# The columns of the message list chosen, folder by folder.
+	Sent on	Дата отправки
+	Expires	Истекает
+	Never expires	Не истекает
+	Remove this column	Убрать этот столбец
+	More columns	Другие столбцы
+	Choose columns	Выбор столбцов
+	Choose columns…	Выбрать столбцы…
+	The subject is always there	Тема показывается всегда
+	Only for this folder, with its sort order	Только для этой папки, вместе с её сортировкой
+	Its columns and its sort order then stay as they are when the other folders' change	Её столбцы и сортировка останутся прежними, когда изменятся у других папок
+	Apply to every folder	Применить ко всем папкам
+	Apply to the folders within it	Применить к вложенным папкам
+	Column width	Ширина столбца
+	Columns and sort of this folder's own	Собственные столбцы и сортировка этой папки
+	Give this folder's columns and sort to other folders	Передать столбцы и сортировку этой папки другим папкам
+	Those a narrow list has no room for come back once it's wider	Столбцы, которым не хватает места в узком списке, вернутся, когда он станет шире

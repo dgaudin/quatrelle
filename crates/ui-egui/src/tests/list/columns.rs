@@ -9,6 +9,8 @@ use egui::accesskit::Role;
 
 use super::*;
 
+mod choosing;
+
 const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
 
 /// The sample in the table, the reading pane at the bottom (the table as wide as the window).
@@ -46,12 +48,12 @@ fn a_right_click_on_the_header_chooses_the_columns() {
     assert!(a.session.prefs.hidden_columns.contains("size"), "left out");
     frame_sized(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)], SIZE);
 
-    a.ui.list_columns.who = Some(320.0);
+    a.run("view.columnWidth", json!({"name": "from", "width": 320}));
     let subject = settled_text_at(&ctx, &mut a, "Subject", SIZE).expect("the Subject heading");
     let shapes = right_click(&ctx, &mut a, subject);
     let reset = text_at(&shapes, "Reset column widths").expect("Reset column widths");
     click_at(&ctx, &mut a, reset, 1, SIZE);
-    assert_eq!(a.ui.list_columns, crate::panes::list::ColumnWidths::default(), "every width put back");
+    assert!(a.session.list_look().widths.is_empty(), "every width put back");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -126,7 +128,7 @@ fn an_unknown_size_is_empty() {
 
 /// Where `name`'s column stands among the table's.
 fn place(a: &MailApp, name: &str) -> Option<usize> {
-    a.session.prefs.table_columns().iter().position(|c| *c == name)
+    a.session.list_look().columns().iter().position(|c| *c == name)
 }
 
 /// A heading dragged moves its column (#358): a line shows where it goes while it's dragged, and
@@ -146,11 +148,11 @@ fn a_heading_dragged_moves_its_column() {
         |s| matches!(s, egui::Shape::LineSegment { points, stroke } if stroke.width == 2.0 && points[0].x == points[1].x && points[0].x < from.x),
     );
     assert!(line, "a line where it goes");
-    assert_eq!(place(&a, "received"), Some(6), "not moved before it's let go");
+    assert!(place(&a, "received") > place(&a, "from"), "not moved before it's let go");
     frame_sized(&ctx, &mut a, vec![press(from, false)], SIZE);
     frame_sized(&ctx, &mut a, vec![], SIZE);
-    assert!(place(&a, "received") < place(&a, "from"), "{:?}", a.session.prefs.table_columns());
-    assert_eq!(place(&a, "received"), Some(4), "between the paperclip and the sender");
+    assert!(place(&a, "received") < place(&a, "from"), "{:?}", a.session.list_look().columns());
+    assert_eq!(place(&a, "received"), place(&a, "attachments").map(|p| p + 1), "between the paperclip and the sender");
     let r = settled_text_at(&ctx, &mut a, "Received", SIZE).expect("the Received heading");
     assert!(r.x < settled_text_at(&ctx, &mut a, "From", SIZE).expect("the From heading").x, "drawn where it stands");
     let _ = std::fs::remove_dir_all(dir);
@@ -166,7 +168,7 @@ fn the_menu_moves_a_column_and_puts_them_back() {
     let left = text_at(&shapes, "Move left").expect("Move left");
     assert!(text_at(&shapes, "Move right").is_some());
     click_at(&ctx, &mut a, left, 1, SIZE);
-    assert!(place(&a, "subject") < place(&a, "from"), "{:?}", a.session.prefs.table_columns());
+    assert!(place(&a, "subject") < place(&a, "from"), "{:?}", a.session.list_look().columns());
     frame_sized(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)], SIZE);
 
     let subject = settled_text_at(&ctx, &mut a, "Subject", SIZE).expect("the Subject heading");
@@ -174,7 +176,7 @@ fn the_menu_moves_a_column_and_puts_them_back() {
     let reset = text_at(&shapes, "Reset column order").expect("Reset column order");
     click_at(&ctx, &mut a, reset, 1, SIZE);
     assert!(a.session.prefs.column_order.is_empty(), "every column back");
-    assert_eq!(a.session.prefs.table_columns(), quatrelle_engine::TABLE_COLUMNS);
+    assert_eq!(a.session.list_look().columns(), quatrelle_engine::TABLE_COLUMNS);
     let _ = std::fs::remove_dir_all(dir);
 }
 

@@ -338,7 +338,7 @@ impl MailApp {
                 people_picked: Default::default(),
                 list_rows: None,
                 want_previews: Vec::new(),
-                list_columns: list::ColumnWidths::default(),
+                column_dragged: None,
                 notes_query: String::new(),
                 cal_search: calendar::CalSearch::default(),
                 months_drag: 0.0,
@@ -690,7 +690,7 @@ impl MailApp {
 
     /// Preferences and theme for the app to save.
     pub fn saved_state(&self) -> Value {
-        json!({ "prefs": self.session.settings_to_save().to_saved(), "dark": self.ui.dark, "systemAccent": self.ui.system_accent, "ribbonCollapsed": self.ui.ribbon_collapsed, "language": self.ui.language, "windows": self.ui.places, "peopleView": self.session.prefs.people_view, "peopleList": self.session.prefs.people_list, "listColumns": self.ui.list_columns, "envelope": self.session.envelope_keys() })
+        json!({ "prefs": self.session.settings_to_save().to_saved(), "dark": self.ui.dark, "systemAccent": self.ui.system_accent, "ribbonCollapsed": self.ui.ribbon_collapsed, "language": self.ui.language, "windows": self.ui.places, "peopleView": self.session.prefs.people_view, "peopleList": self.session.prefs.people_list, "listColumns": self.session.prefs.earlier_widths(), "envelope": self.session.envelope_keys() })
     }
 
     /// What [`MailApp::saved_state`] kept, taken back; `Value::Null` when nothing was yet.
@@ -718,6 +718,12 @@ impl MailApp {
                 && let Some(pl) = saved_key(v, "peopleList")
             {
                 p.people_list = pl;
+            }
+            // The table's widths the same.
+            if saved.and_then(|s| s.get("columnWidths")).is_none()
+                && let Some(widths) = v.get("listColumns")
+            {
+                p.carry_over_widths(widths);
             }
             let offline = p.work_offline;
             self.session.prefs = p;
@@ -753,9 +759,6 @@ impl MailApp {
         self.ui.dark = v.get("dark").and_then(Value::as_bool);
         self.ui.system_accent = v.get("systemAccent").and_then(Value::as_bool).unwrap_or(true);
         self.ui.ribbon_collapsed = v.get("ribbonCollapsed").and_then(Value::as_bool).unwrap_or(false);
-        if let Some(c) = saved_key::<list::ColumnWidths>(v, "listColumns") {
-            self.ui.list_columns = c.clamped();
-        }
         if let Some(w) = saved_key(v, "windows") {
             self.ui.places = w;
         }

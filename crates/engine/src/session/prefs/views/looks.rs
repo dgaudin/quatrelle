@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! What a view keeps, module by module: the settings each View tab already sets, by the names
-//! the commands show them — in Mail the arrangement and its order, the table's columns left
-//! out, conversations, the preview line, the list's layout and its filter; in the Calendar the
+//! the commands show them — in Mail the arrangement and its order, the table's columns (left
+//! out, added, their order and their widths), conversations, the preview line, the list's layout and its filter; in the Calendar the
 //! arrangement (Day to Next 7 days) and, but in Month, the time scale; in People its view and,
 //! in the List view, the columns and the sort; in Tasks the list's view, its arrangement (but in
 //! Prioritized) and its order. Read as they are now, a saved value checked and put as it is set
@@ -31,6 +31,34 @@ fn hidden_columns<'a>(names: impl Iterator<Item = &'a str>) -> Value {
     Value::Array(set.into_iter().map(Value::from).collect())
 }
 
+/// Mail's table's columns added, by name: those this version knows, once, in order.
+fn added_columns<'a>(names: impl Iterator<Item = &'a str>) -> Value {
+    let set: BTreeSet<&str> = names.filter_map(|n| ADDED_COLUMNS.into_iter().find(|c| *c == n)).collect();
+    Value::Array(set.into_iter().map(Value::from).collect())
+}
+
+/// The order of Mail's table's columns; none while it's Quatrelle's own.
+fn column_order<'a>(names: impl Iterator<Item = &'a str>) -> Value {
+    let mut look = ListLook::default();
+    look.set_order(&names.collect::<Vec<_>>());
+    Value::Array(look.order.into_iter().map(Value::from).collect())
+}
+
+/// The widths of Mail's table's columns, each as `name:points`.
+fn column_widths<'a>(items: impl Iterator<Item = &'a str>) -> Value {
+    let mut look = ListLook::default();
+    for (name, w) in items.filter_map(|i| i.split_once(':')) {
+        if let Ok(w) = w.parse::<u16>() {
+            look.set_width(name, Some(f64::from(w)));
+        }
+    }
+    widths_said(&look.widths)
+}
+
+fn widths_said(widths: &BTreeMap<String, u16>) -> Value {
+    Value::Array(widths.iter().map(|(name, w)| Value::from(format!("{name}:{w}"))).collect())
+}
+
 /// People's columns, by code: those this version knows, once, in their order.
 fn people_columns<'a>(codes: impl Iterator<Item = &'a str>) -> Value {
     let mut list = PeopleList { columns: Vec::new(), sort: None, descending: false };
@@ -52,6 +80,9 @@ pub(super) fn normal(m: ViewModule, name: &str, value: &Value) -> Option<Value> 
         }
         (ViewModule::Mail, "arrange") => code(text.and_then(Arrange::from_code).map(Arrange::code)),
         (ViewModule::Mail, "hiddenColumns") => texts().map(hidden_columns),
+        (ViewModule::Mail, "addedColumns") => texts().map(added_columns),
+        (ViewModule::Mail, "columnOrder") => texts().map(column_order),
+        (ViewModule::Mail, "columnWidths") => texts().map(column_widths),
         (ViewModule::Mail, "layout") => code(text.and_then(ListLayout::from_code).map(ListLayout::code)),
         (ViewModule::Mail, "filter") => {
             code(text.and_then(|t| ListFilter::EVERY.into_iter().find(|f| f.code().eq_ignore_ascii_case(t))).map(ListFilter::code))
@@ -87,7 +118,9 @@ pub(super) fn quatrelle_look(m: ViewModule, code: &str) -> Option<Look> {
             };
             put("arrange", Arrange::Date.code().into());
             put("reverse", false.into());
-            put("hiddenColumns", Value::Array(Vec::new()));
+            for columns in ["hiddenColumns", "addedColumns", "columnOrder", "columnWidths"] {
+                put(columns, Value::Array(Vec::new()));
+            }
             put("conversations", false.into());
             put("preview", preview.into());
             put("layout", layout.code().into());
@@ -154,6 +187,9 @@ impl Session {
                 put("arrange", p.arrange.code().into());
                 put("reverse", p.reverse_sort.into());
                 put("hiddenColumns", hidden_columns(p.hidden_columns.iter().map(String::as_str)));
+                put("addedColumns", added_columns(p.added_columns.iter().map(String::as_str)));
+                put("columnOrder", column_order(p.column_order.iter().map(String::as_str)));
+                put("columnWidths", widths_said(&p.column_widths));
                 put("conversations", p.conversations.into());
                 put("preview", p.show_preview.into());
                 put("layout", p.list_layout.code().into());
@@ -205,18 +241,34 @@ impl Session {
             |k: &str| known.get(k).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect::<Vec<_>>());
         match m {
             ViewModule::Mail => {
+                // Over what the list shown has: a view from before a setting leaves it as it is.
+                let was = self.arrange();
+                let mut l = self.list_look();
                 if let Some(a) = text("arrange").and_then(Arrange::from_code) {
-                    // Another arrangement has other headings: all of them expanded.
-                    if a != self.prefs.arrange {
-                        self.folded = Default::default();
-                    }
-                    self.prefs.arrange = a;
+                    l.arrange = a;
                 }
                 if let Some(r) = on("reverse") {
-                    self.prefs.reverse_sort = r;
+                    l.reverse = r;
                 }
                 if let Some(hidden) = texts("hiddenColumns") {
-                    self.prefs.hidden_columns = hidden.into_iter().collect();
+                    l.hidden = hidden.into_iter().collect();
+                }
+                if let Some(added) = texts("addedColumns") {
+                    l.added = added.into_iter().collect();
+                }
+                if let Some(order) = texts("columnOrder") {
+                    l.set_order(&order);
+                }
+                if let Some(widths) = texts("columnWidths") {
+                    l.widths.clear();
+                    for (name, w) in widths.iter().filter_map(|i| i.split_once(':')) {
+                        l.set_width(name, w.parse().ok());
+                    }
+                }
+                self.set_look_of_view(l);
+                // Another arrangement has other headings: all of them expanded.
+                if self.arrange() != was {
+                    self.folded = Default::default();
                 }
                 let threads = on("conversations").filter(|c| *c != self.prefs.conversations);
                 if let Some(c) = threads {

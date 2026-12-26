@@ -5206,3 +5206,21 @@ margins	Normal	רגילים
 	then deletes the message here	ואז מוחק את ההודעה כאן
 	there is no such template: {error}	אין תבנית כזאת: {error}
 	{who}: {text}	{who}: {text}
+
+# The columns of the message list chosen, folder by folder.
+	Sent on	נשלח בתאריך
+	Expires	פג תוקף
+	Never expires	לא פג תוקף לעולם
+	Remove this column	הסרת העמודה הזאת
+	More columns	עמודות נוספות
+	Choose columns	בחירת עמודות
+	Choose columns…	בחירת עמודות…
+	The subject is always there	הנושא מוצג תמיד
+	Only for this folder, with its sort order	רק לתיקייה הזאת, כולל סדר המיון שלה
+	Its columns and its sort order then stay as they are when the other folders' change	העמודות וסדר המיון שלה נשארים אז כפי שהם כשאלה של התיקיות האחרות משתנים
+	Apply to every folder	החלה על כל התיקיות
+	Apply to the folders within it	החלה על תיקיות המשנה שלה
+	Column width	רוחב עמודה
+	Columns and sort of this folder's own	עמודות ומיון משלה לתיקייה הזאת
+	Give this folder's columns and sort to other folders	העברת העמודות והמיון של התיקייה הזאת לתיקיות אחרות
+	Those a narrow list has no room for come back once it's wider	עמודות שאין להן מקום ברשימה צרה חוזרות כשהיא מתרחבת

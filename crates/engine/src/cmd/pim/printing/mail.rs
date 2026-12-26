@@ -217,6 +217,8 @@ impl Session {
     /// under its headings: the columns of the list, in their order.
     pub fn list_doc(&self, only: Option<&[MessageKey]>) -> print::Doc {
         let sent = matches!(self.view_role(), Some(FolderRole::Sent | FolderRole::Drafts | FolderRole::Outbox)) || self.view == crate::View::Outbox;
+        // The recipients under the sender's heading, unless they've a column of their own.
+        let sent = sent && !self.list_look().shows("to");
         let columns = self.printed_columns(sent);
         let mut rows: Vec<Vec<print::Cell>> = vec![columns.iter().map(|c| c.heading()).collect()];
         let row = |m: &Summary, count: usize, unread: usize| -> Vec<print::Cell> {
@@ -263,11 +265,11 @@ impl Session {
     /// The list's columns as they're printed: those shown, in their order, without the
     /// checkboxes; the marks (importance, attachments, flag) narrow, the subject the widest.
     fn printed_columns(&self, sent: bool) -> Vec<Column> {
-        let shown = |c: &&'static str| !matches!(*c, "checkboxes" | "icon") && !self.prefs.hidden_columns.contains(*c);
-        self.prefs
-            .table_columns()
+        let look = self.list_look();
+        let mut columns: Vec<Column> = look
+            .columns()
             .into_iter()
-            .filter(shown)
+            .filter(|c| !matches!(*c, "checkboxes" | "icon") && look.shows(c))
             .map(|code| {
                 let (name, share) = match code {
                     "importance" => ("!".to_string(), 3.0),
@@ -277,11 +279,25 @@ impl Session {
                     "received" => (self.word("Received"), 21.0),
                     "size" => (self.word("Size"), 7.5),
                     "categories" => (self.word("Categories"), 12.0),
+                    "to" => (self.word("To"), 21.0),
+                    "cc" => (self.word("Cc"), 21.0),
+                    "sent" => (self.word("Sent on"), 21.0),
+                    "folder" => (self.word("In folder"), 14.0),
+                    "account" => (self.word("Account"), 16.0),
+                    "sensitivity" => (self.word("Sensitivity"), 12.0),
+                    "due" => (self.word("Due date"), 12.0),
+                    "expires" => (self.word("Expires"), 21.0),
                     _ => (FLAG.to_string(), 4.0),
                 };
                 Column { code, name, share }
             })
-            .collect()
+            .collect();
+        // Those added take their room from all of them.
+        let all: f32 = columns.iter().map(|c| c.share).sum();
+        if all > 100.0 {
+            columns.iter_mut().for_each(|c| c.share *= 100.0 / all);
+        }
+        columns
     }
 
     /// What a message has in one of the list's columns.
@@ -304,6 +320,17 @@ impl Session {
             "categories" => {
                 self.categories_of(m).iter().take(20).map(|c| short(&(self.mail_words.print.category)(&c.name))).collect::<Vec<_>>().join(", ")
             }
+            "to" => short(&quatrelle_model::addr::display_list(&m.to)),
+            "cc" => short(&quatrelle_model::addr::display_list(&m.cc)),
+            "sent" => self.mail_words.time(m.date, &self.clock),
+            "folder" => {
+                let name = self.folder(&m.key.account, &m.key.folder).map_or_else(|| m.key.folder.clone(), |f| f.display_name().to_string());
+                short(&(self.mail_words.print.folder)(&name))
+            }
+            "account" => self.account(&m.key.account).map(|a| short(a.own_name().unwrap_or(&a.config.email))).unwrap_or_default(),
+            "sensitivity" if !m.sensitivity.is_normal() => self.word(crate::session::sensitivity_group(m.sensitivity)),
+            "due" => self.follow_up_due(m).map(|d| self.print_day(d)).unwrap_or_default(),
+            "expires" if m.expires != 0 => self.mail_words.time(m.expires, &self.clock),
             "flag" if m.flags.follow_up_complete() => "✓".into(),
             "flag" if m.flags.flagged => FLAG.into(),
             _ => String::new(),

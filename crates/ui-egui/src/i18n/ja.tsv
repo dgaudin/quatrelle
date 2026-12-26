@@ -5206,3 +5206,21 @@ margins	Normal	標準
 	then deletes the message here	その後、ここにあるメッセージを削除します
 	there is no such template: {error}	そのテンプレートはありません: {error}
 	{who}: {text}	{who}: {text}
+
+# The columns of the message list chosen, folder by folder.
+	Sent on	送信日時
+	Expires	有効期限
+	Never expires	無期限
+	Remove this column	この列を外す
+	More columns	その他の列
+	Choose columns	列の選択
+	Choose columns…	列の選択…
+	The subject is always there	件名は常に表示されます
+	Only for this folder, with its sort order	このフォルダーだけ（並べ替えも含む）
+	Its columns and its sort order then stay as they are when the other folders' change	ほかのフォルダーの列や並べ替えが変わっても、このフォルダーのものはそのまま残ります
+	Apply to every folder	すべてのフォルダーに適用
+	Apply to the folders within it	サブフォルダーに適用
+	Column width	列の幅
+	Columns and sort of this folder's own	このフォルダー専用の列と並べ替え
+	Give this folder's columns and sort to other folders	このフォルダーの列と並べ替えをほかのフォルダーに適用
+	Those a narrow list has no room for come back once it's wider	一覧の幅が狭くて入らない列は、広げるとまた表示されます

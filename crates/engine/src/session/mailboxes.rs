@@ -485,7 +485,7 @@ impl Session {
             let other = self.focus_other;
             list.retain(|m| self.is_focused(m) != other);
         }
-        arrange_list_with(&mut list, self.prefs.arrange, self.prefs.reverse_sort, self);
+        arrange_list_with(&mut list, self.arrange(), self.reverse_sort(), self);
         self.take_list(list);
     }
 
@@ -501,7 +501,7 @@ impl Session {
         // arranged otherwise, the reading pane still shows the open message's, worked out once
         // with the first message opened (`thread_at`) rather than with every rebuild.
         let conversations = self.prefs.conversations;
-        let shown = conversations && self.prefs.arrange == Arrange::Date;
+        let shown = conversations && self.arrange() == Arrange::Date;
         let all = if shown {
             self.nav.threaded();
             threads(&list)

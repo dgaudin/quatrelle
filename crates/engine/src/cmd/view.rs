@@ -205,20 +205,20 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"value": "auto" (a table when the reading pane is at the bottom or off)|"cards"|"table"}"#),
         CommandSpec::new("view.arrange", "Arrange by", "View › Arrangement", |s, v| {
             let by = p::req_str(v, "by")?;
-            let codes = || crate::session::Arrange::ALL.map(|a| a.code()).join(", ");
+            let codes = || crate::session::Arrange::EVERY.map(|a| a.code()).join(", ");
             let arrange = crate::session::Arrange::from_code(by).ok_or_else(|| CmdError::Params(format!("`{by}` isn't one of {}", codes())))?;
             // Another arrangement has other headings: it starts with all of them expanded.
-            if arrange != s.prefs.arrange {
+            if arrange != s.arrange() {
                 s.folded = Default::default();
             }
-            s.prefs.arrange = arrange;
             // A new arrangement starts in its natural order.
-            s.prefs.reverse_sort = p::bool(v, "reverse").unwrap_or(false);
+            let reverse = p::bool(v, "reverse").unwrap_or(false);
+            s.change_list_look(|l| (l.arrange, l.reverse) = (arrange, reverse));
             s.refresh_list();
-            Ok(json!({"by": s.prefs.arrange.code(), "reverse": s.prefs.reverse_sort}))
+            Ok(json!({"by": s.arrange().code(), "reverse": s.reverse_sort()}))
         })
         .params(
-            r#"{"by": "date"|"from"|"to"|"categories"|"flag"|"size"|"subject"|"type"|"attachments"|"account"|"importance", "reverse"?: bool}"#,
+            r#"{"by": "date"|"from"|"to"|"categories"|"flag"|"size"|"subject"|"type"|"attachments"|"account"|"importance"|"sent"|"folder"|"cc"|"sensitivity"|"due"|"expires", "reverse"?: bool}"#,
         ),
         CommandSpec::new("list.collapse", "Expand or collapse the list's headings", "View › Arrangement", |s, v| {
             let heading = match v.get("heading") {
@@ -242,22 +242,20 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 s.prefs.checkbox_column = p::bool(v, "on").unwrap_or(!s.prefs.checkbox_column);
                 return Ok(json!({"name": name, "on": s.prefs.checkbox_column}));
             }
-            let Some(name) = crate::session::LIST_COLUMNS.into_iter().find(|c| *c == name) else {
-                return Err(CmdError::Params(format!("`{name}` isn't one of checkboxes, {}", crate::session::LIST_COLUMNS.join(", "))));
+            let names = || crate::session::LIST_COLUMNS.into_iter().chain(crate::session::ADDED_COLUMNS);
+            let Some(name) = names().find(|c| *c == name) else {
+                return Err(CmdError::Params(format!("`{name}` isn't one of checkboxes, {}", names().collect::<Vec<_>>().join(", "))));
             };
-            let on = p::bool(v, "on").unwrap_or(s.prefs.hidden_columns.contains(name));
-            if on {
-                s.prefs.hidden_columns.remove(name);
-            } else {
-                s.prefs.hidden_columns.insert(name.to_string());
-            }
+            let on = p::bool(v, "on").unwrap_or(!s.list_look().shows(name));
+            s.change_list_look(|l| l.show(name, on));
             Ok(json!({"name": name, "on": on}))
         })
-        .params(r#"{"name": "checkboxes"|"importance"|"icon"|"attachments"|"size"|"categories"|"flag", "on"?: bool (shown; default: the other way)}"#),
+        .params(r#"{"name": "checkboxes"|"importance"|"icon"|"attachments"|"from"|"received"|"size"|"categories"|"flag"|"to"|"cc"|"sent"|"folder"|"account"|"sensitivity"|"due"|"expires", "on"?: bool (shown; default: the other way)}"#),
         CommandSpec::new("view.reverseSort", "Reverse sort", "View › Arrangement", |s, v| {
-            s.prefs.reverse_sort = p::bool(v, "on").unwrap_or(!s.prefs.reverse_sort);
+            let on = p::bool(v, "on").unwrap_or(!s.reverse_sort());
+            s.change_list_look(|l| l.reverse = on);
             s.refresh_list();
-            Ok(json!({"on": s.prefs.reverse_sort}))
+            Ok(json!({"on": on}))
         })
         .params(r#"{"on"?: bool}"#),
         CommandSpec::new("view.folderPane", "Minimize the folder pane", "View › Layout", |s, v| {

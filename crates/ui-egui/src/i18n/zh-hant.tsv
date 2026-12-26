@@ -5220,3 +5220,21 @@ margins	Normal	標準
 	then deletes the message here	然後在此處刪除該郵件
 	there is no such template: {error}	沒有這個範本：{error}
 	{who}: {text}	{who}：{text}
+
+# The columns of the message list chosen, folder by folder.
+	Sent on	傳送時間
+	Expires	到期時間
+	Never expires	永不到期
+	Remove this column	移除此欄
+	More columns	更多欄
+	Choose columns	選擇欄
+	Choose columns…	選擇欄…
+	The subject is always there	主旨一律顯示
+	Only for this folder, with its sort order	僅用於此資料夾（包括排序方式）
+	Its columns and its sort order then stay as they are when the other folders' change	其他資料夾的欄和排序方式變更時，此資料夾的保持不變
+	Apply to every folder	套用到所有資料夾
+	Apply to the folders within it	套用到其子資料夾
+	Column width	欄寬
+	Columns and sort of this folder's own	此資料夾專用的欄和排序方式
+	Give this folder's columns and sort to other folders	將此資料夾的欄和排序方式套用到其他資料夾
+	Those a narrow list has no room for come back once it's wider	清單過窄時放不下的欄，會在清單變寬後重新顯示

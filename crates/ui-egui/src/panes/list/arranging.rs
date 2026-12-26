@@ -38,22 +38,24 @@ pub(super) fn heading_row(ui: &mut Ui, s: &Session, t: &theme::Tokens, r: Rect, 
     }
 }
 
-/// Arrange the list by…, as a menu (the list's own); with the table's `widths`, its Columns too
+/// Arrange the list by…, as a menu (the list's own); in the table (`columns`), its Columns too
 /// (#345), as the header's right-click has them.
-pub(crate) fn arrange_menu(ui: &mut Ui, s: &Session, widths: Option<&mut ColumnWidths>, acts: &mut Vec<Action>) {
-    for a in quatrelle_engine::Arrange::ALL {
-        if ui.selectable_label(s.prefs.arrange == a, tl!(a.label())).clicked() {
+pub(crate) fn arrange_menu(ui: &mut Ui, s: &Session, columns: bool, acts: &mut Vec<Action>) {
+    let now = s.arrange();
+    // Those a column added gives only while the list is arranged so.
+    for a in quatrelle_engine::Arrange::EVERY.into_iter().filter(|a| *a == now || quatrelle_engine::Arrange::ALL.contains(a)) {
+        if ui.selectable_label(now == a, tl!(a.label())).clicked() {
             acts.push(Action::Run("view.arrange", json!({"by": a.code()})));
             ui.close();
         }
     }
     ui.separator();
-    if ui.selectable_label(s.prefs.reverse_sort, tl!("Reverse sort")).clicked() {
+    if ui.selectable_label(s.reverse_sort(), tl!("Reverse sort")).clicked() {
         acts.push(Action::Run("view.reverseSort", json!({})));
         ui.close();
     }
-    if let Some(widths) = widths {
+    if columns {
         ui.separator();
-        ui.menu_button(tl!("Columns"), |ui| columns_menu(ui, s, widths, acts));
+        ui.menu_button(tl!("Columns"), |ui| columns_menu(ui, s, acts));
     }
 }

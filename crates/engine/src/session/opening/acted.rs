@@ -35,7 +35,7 @@ impl Session {
     /// though the reading pane still knows the conversation.
     pub fn row_stands_for(&self, key: &MessageKey) -> Vec<MessageKey> {
         let alone = || vec![key.clone()];
-        let folds = self.prefs.conversations && self.prefs.arrange == Arrange::Date;
+        let folds = self.prefs.conversations && self.arrange() == Arrange::Date;
         let row = if folds { self.msg_row_of(key) } else { None };
         if row.is_none_or(|p| self.row_key(p) != Some(key) || self.row_holds(p) < 2) {
             return alone();

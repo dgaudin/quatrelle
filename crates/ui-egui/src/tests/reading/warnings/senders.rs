@@ -187,7 +187,7 @@ fn a_warned_row_in_the_table_has_its_sign() {
     // The reading pane below and the From column dragged wider: room for the name, the address
     // and the tag.
     a.run("view.readingPane", json!({"value": "bottom"}));
-    a.ui.list_columns.who = Some(420.0);
+    a.run("view.columnWidth", json!({"name": "from", "width": 420}));
     frame(&ctx, &mut a, vec![]);
     let wide = drawn(&ctx, &mut a);
     assert!(wide.iter().any(|t| t == "<zoe.park.director@gmail.com>" || t == "<…@gmail.com>"), "the address drawn: {wide:?}");

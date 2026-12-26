@@ -20,6 +20,7 @@ pub(crate) fn table_row(
     acts: &mut Vec<Action>,
 ) {
     let id = ui.make_persistent_id(("row", &m.key));
+    let to_named = who_is_to(cols, sent_view);
     let resp = ui.interact(r, id, Sense::click_and_drag());
     let hovered = ui.rect_contains_pointer(r) && !ui.ctx().is_being_dragged(id) || resp.hovered();
     // Selected, its own message is; lit, any of its conversation: as the cards tell them apart.
@@ -28,7 +29,7 @@ pub(crate) fn table_row(
     let unread = if count > 1 { unread_in_thread > 0 } else { !m.flags.seen };
     // What the sender check says about the sender, as the list's rows say it.
     let marks = if sent_view { quatrelle_engine::SenderMarks::default() } else { s.sender_marks(m) };
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, lit, row_spoken(s, m, &marks, unread, sent_view)));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, lit, row_spoken(s, m, &marks, unread, to_named, cols)));
     let p = ui.painter_at(r);
     // At rest, its ground (every other message's shade, when asked).
     let fill = if lit {
@@ -127,7 +128,7 @@ pub(crate) fn table_row(
                 }
             }
             Col::Who => {
-                let who = if sent_view { addr::display_list(&m.to) } else { m.from.display().to_string() };
+                let who = if to_named { addr::display_list(&m.to) } else { m.from.display().to_string() };
                 let who = if count > 1 { format!("{who}  ({count})") } else { who };
                 text_cell(&p, who, t.text, 13.0);
             }
@@ -160,6 +161,11 @@ pub(crate) fn table_row(
             Col::Received => {
                 let when = crate::i18n::date(&dates::full_time(m.received_at(), &s.clock));
                 text_cell(&p, when, if unread { t.accent } else { t.dim }, 12.0);
+            }
+            Col::To | Col::Cc | Col::Sent | Col::Folder | Col::Account | Col::Sensitivity | Col::Due | Col::Expires => {
+                if let Some(said) = added_text(s, m, c) {
+                    text_cell(&p, said, t.dim, 12.0);
+                }
             }
             // Empty when the server didn't say (Microsoft Graph's mail), never "0 bytes".
             Col::Size if m.size == 0 => {}
@@ -228,4 +234,21 @@ pub(crate) fn table_row(
 pub(crate) fn preview_shown<'a>(s: &'a Session, m: &'a Summary) -> std::borrow::Cow<'a, str> {
     let preview = s.preview_of(m);
     if s.outbox_entry(&m.key).is_some() { crate::i18n::error(preview).into() } else { preview.into() }
+}
+
+/// What a message has in a column added to the table; none: its cell is empty.
+pub(crate) fn added_text(s: &Session, m: &Summary, c: Col) -> Option<String> {
+    let time = |at: i64| crate::i18n::date(&dates::full_time(at, &s.clock));
+    let said = match c {
+        Col::To => addr::display_list(&m.to),
+        Col::Cc => addr::display_list(&m.cc),
+        Col::Sent => time(m.date),
+        Col::Folder => s.folder(&m.key.account, &m.key.folder).map_or_else(|| m.key.folder.clone(), |f| crate::i18n::folder(f).to_string()),
+        Col::Account => account_short(s, &m.key.account)?,
+        Col::Sensitivity if m.sensitivity != Default::default() => crate::dialogs::sensitivity_name(m.sensitivity).to_string(),
+        Col::Due => crate::panes::tasks::short_day(s.follow_up_due(m)?),
+        Col::Expires if m.expires != 0 => time(m.expires),
+        _ => return None,
+    };
+    (!said.is_empty()).then_some(said)
 }

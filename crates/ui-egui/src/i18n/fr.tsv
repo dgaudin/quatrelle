@@ -5209,3 +5209,21 @@ margins	Normal	Normales
 	then deletes the message here	puis supprime le message ici
 	there is no such template: {error}	ce modèle n’existe pas : {error}
 	{who}: {text}	{who} : {text}
+
+# The columns of the message list chosen, folder by folder.
+	Sent on	Envoyé le
+	Expires	Expire le
+	Never expires	N’expire jamais
+	Remove this column	Retirer cette colonne
+	More columns	Autres colonnes
+	Choose columns	Choisir les colonnes
+	Choose columns…	Choisir les colonnes…
+	The subject is always there	L’objet est toujours affiché
+	Only for this folder, with its sort order	Seulement pour ce dossier, avec son tri
+	Its columns and its sort order then stay as they are when the other folders' change	Ses colonnes et son tri restent alors tels quels quand ceux des autres dossiers changent
+	Apply to every folder	Appliquer à tous les dossiers
+	Apply to the folders within it	Appliquer à ses sous-dossiers
+	Column width	Largeur de colonne
+	Columns and sort of this folder's own	Colonnes et tri propres à ce dossier
+	Give this folder's columns and sort to other folders	Donner les colonnes et le tri de ce dossier à d’autres dossiers
+	Those a narrow list has no room for come back once it's wider	Celles qui ne tiennent pas dans une liste étroite reviennent quand elle est plus large

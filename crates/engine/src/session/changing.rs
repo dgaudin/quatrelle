@@ -423,6 +423,7 @@ impl Session {
                 }
                 self.organizing_follows_folder(account, from, to, delimiter);
                 self.start_follows_folder(account, from, to, delimiter);
+                self.lists_follow_folder(account, from, to, delimiter);
             }
             Op::DeleteFolder { path } => {
                 self.cache.retain(|(acc, f), _| acc != account || !quatrelle_model::is_within(f, path, delimiter));
@@ -430,6 +431,7 @@ impl Session {
                     favs.retain(|f| f.account != account || !quatrelle_model::is_within(&f.folder, path, delimiter));
                 }
                 self.prefs.unread_folders.retain(|f| f.account != account || !quatrelle_model::is_within(&f.folder, path, delimiter));
+                self.lists_forget(account, Some(path), delimiter);
                 if matches!(&self.view, View::Folder { account: va, folder } if va == account && quatrelle_model::is_within(folder, path, delimiter))
                 {
                     self.view = self.default_view();

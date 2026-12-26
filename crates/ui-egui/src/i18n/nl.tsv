@@ -5207,3 +5207,21 @@ margins	Normal	Normaal
 	then deletes the message here	verwijdert het bericht daarna hier
 	there is no such template: {error}	dit sjabloon bestaat niet: {error}
 	{who}: {text}	{who}: {text}
+
+# The columns of the message list chosen, folder by folder.
+	Sent on	Verzonden op
+	Expires	Verloopt
+	Never expires	Verloopt nooit
+	Remove this column	Deze kolom verwijderen
+	More columns	Meer kolommen
+	Choose columns	Kolommen kiezen
+	Choose columns…	Kolommen kiezen…
+	The subject is always there	Het onderwerp staat er altijd
+	Only for this folder, with its sort order	Alleen voor deze map, met de sortering
+	Its columns and its sort order then stay as they are when the other folders' change	De kolommen en de sortering blijven dan zoals ze zijn wanneer die van de andere mappen veranderen
+	Apply to every folder	Op alle mappen toepassen
+	Apply to the folders within it	Op de submappen toepassen
+	Column width	Kolombreedte
+	Columns and sort of this folder's own	Eigen kolommen en sortering voor deze map
+	Give this folder's columns and sort to other folders	Kolommen en sortering van deze map aan andere mappen geven
+	Those a narrow list has no room for come back once it's wider	Kolommen waarvoor in een smalle lijst geen plaats is, komen terug als die breder is

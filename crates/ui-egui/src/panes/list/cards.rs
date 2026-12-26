@@ -34,7 +34,7 @@ pub(super) fn message_row(
     // What the sender check says about the sender: a warning, their address, External (never
     // for the user's own mail, nor in Sent, which lists whom it went to).
     let marks = if sent_view { quatrelle_engine::SenderMarks::default() } else { s.sender_marks(m) };
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, lit, row_spoken(s, m, &marks, unread, sent_view)));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, lit, row_spoken(s, m, &marks, unread, sent_view, &[])));
     let p = ui.painter_at(r);
     let sel = crate::motion::toward(ui.ctx(), id.with("selected"), lit, crate::motion::NORMAL);
     let hover = crate::motion::toward(ui.ctx(), id.with("hover"), hovered, crate::motion::FAST);
@@ -299,7 +299,7 @@ fn cut_middle(name: &str, most: usize) -> String {
 /// An account as a row of All Inboxes names it: its address up to the @, as Favorites names it,
 /// unless another account's starts the same, when it's the whole address. One with a name of its
 /// own goes by it.
-fn account_short(s: &Session, id: &str) -> Option<String> {
+pub(super) fn account_short(s: &Session, id: &str) -> Option<String> {
     let account = s.account(id)?;
     if let Some(name) = account.own_name() {
         return Some(name.to_string());

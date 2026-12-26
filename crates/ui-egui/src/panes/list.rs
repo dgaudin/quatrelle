@@ -90,11 +90,11 @@ mod labels;
 mod spoken;
 mod table;
 use arranging::{arrange_menu, heading_row};
-use cards::message_row;
 pub(crate) use cards::short_place;
+use cards::{account_short, message_row};
 use spoken::{has_expired, row_spoken, strike};
-pub use table::ColumnWidths;
 use table::*;
+pub(crate) use table::{Col, column_name};
 
 const HEADER_H: f32 = 30.0;
 
@@ -139,7 +139,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
         ui.horizontal(|ui| {
             // How the list is arranged, kept at the right (as Outlook's "By Date" above its list):
             // the tabs wrap in what's left, so long words (Dutch, German…) never run into it.
-            let arrange = tf!("By {field} ⏷", field = tl!(s.prefs.arrange.label()));
+            let arrange = tf!("By {field} ⏷", field = tl!(s.arrange().label()));
             let right = if s.search.is_none() {
                 ui.painter().layout_no_wrap(arrange.clone(), egui::TextStyle::Small.resolve(ui.style()), t.dim).size().x + 54.0
             } else {
@@ -184,7 +184,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             });
             if s.search.is_none() {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let rev = s.prefs.reverse_sort;
+                    let rev = s.reverse_sort();
                     if ui
                         .add(egui::Button::new(RichText::new(if rev { "↓" } else { "↑" }).color(t.dim)).frame_when_inactive(false))
                         .on_hover_text(tl!("Reverse sort"))
@@ -194,8 +194,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                     }
                     let r = ui.add(egui::Button::new(RichText::new(arrange).color(t.dim).small()).frame_when_inactive(false));
                     // In the table, its columns too, for the keyboard (#345).
-                    let widths = s.list_as_table().then_some(&mut st.list_columns);
-                    egui::Popup::menu(&r).show(|ui| arrange_menu(ui, s, widths, acts));
+                    egui::Popup::menu(&r).show(|ui| arrange_menu(ui, s, s.list_as_table(), acts));
                 });
             }
         });
@@ -209,9 +208,9 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     // A table where the list is wide (see `Session::list_as_table`): its headings stay put above
     // the rows, sized as the rows are (the scroll bar's width aside).
     let table = s.list_as_table();
-    let cols = columns(ui.available_width() - ui.spacing().scroll.bar_width - 2.0, &st.list_columns, &s.prefs.hidden_columns, &laid_order(s));
+    let cols = columns(ui.available_width() - ui.spacing().scroll.bar_width - 2.0, &s.list_look(), s.prefs.checkbox_column, st.column_dragged);
     if table {
-        table_header(s, &t, ui, &cols, sent_view, &mut st.list_columns, acts);
+        table_header(s, &t, ui, &cols, sent_view, &mut st.column_dragged, acts);
     }
 
     // The row height differs between the table and the list (the fork's table keeps its own

@@ -190,7 +190,7 @@ fn columns_and_the_conversations_list_are_switched() {
         s.run("view.column", &json!({"name": name, "on": false})).unwrap();
     }
     assert_eq!(s.prefs.hidden_columns.len(), crate::session::LIST_COLUMNS.len());
-    for bad in [json!({"name": "subject"}), json!({"name": "from"}), json!({}), json!({"name": 3})] {
+    for bad in [json!({"name": "subject"}), json!({"name": "subject"}), json!({}), json!({"name": 3})] {
         assert!(s.run("view.column", &bad).is_err(), "{bad}");
     }
     assert!(!s.prefs.expand_conversation);
