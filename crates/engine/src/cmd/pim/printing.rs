@@ -24,7 +24,7 @@ mod setup;
 mod trifold;
 
 pub use mail::{FilesWork, MemosWork, PrintFile, PrintFileIs};
-pub use making::PdfMaker;
+pub use making::{PdfMaker, PrintPicture, PrintTypeface};
 
 /// The light grey a list's lines are drawn in, the shade of its heading, the grey of what's
 /// said of something under it.

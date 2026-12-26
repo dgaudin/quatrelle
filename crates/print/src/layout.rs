@@ -4,11 +4,14 @@
 //! The pages laid out: the title, the header under it, a rule, the text, then the blocks, and
 //! each page's number; what's drawn where, in points from a page's bottom left.
 
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+
 use crate::face::Face;
 use crate::picture::Image;
 use crate::setup::{MARK_SIZE, Room};
 use crate::visual;
-use crate::{Doc, MAX_PAGES};
+use crate::{Doc, Line, MAX_PAGES};
 
 /// The height of the line saying the rest was left out.
 const CUT_LEAD: f32 = 18.0;
@@ -24,6 +27,7 @@ pub(crate) enum Op {
         y: f32,
         text: String,
         color: Option<[u8; 3]>,
+        italic: bool,
     },
     /// A rectangle filled, from its bottom left.
     Fill {
@@ -50,16 +54,39 @@ pub(crate) enum Op {
         h: f32,
         turned: bool,
     },
+    /// A box with round corners, from its bottom left: filled, a line around it.
+    Round {
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        radius: f32,
+        fill: Option<[u8; 3]>,
+        line: Option<Line>,
+    },
+    /// A picture covering a rectangle, from its bottom left, its own shape kept: what's past the
+    /// rectangle is left out, and what's not between the heights `from` and `to`.
+    Cover {
+        image: Image,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        from: f32,
+        to: f32,
+    },
 }
 
 impl Op {
     /// The same `dy` higher.
     pub(crate) fn shifted(self, dy: f32) -> Op {
         match self {
-            Op::Text { font, size, x, y, text, color } => Op::Text { font, size, x, y: y + dy, text, color },
+            Op::Text { font, size, x, y, text, color, italic } => Op::Text { font, size, x, y: y + dy, text, color, italic },
             Op::Fill { x, y, w, h, color } => Op::Fill { x, y: y + dy, w, h, color },
             Op::Line { x1, y1, x2, y2, width, color } => Op::Line { x1, y1: y1 + dy, x2, y2: y2 + dy, width, color },
             Op::Picture { image, x, y, w, h, turned } => Op::Picture { image, x, y: y + dy, w, h, turned },
+            Op::Round { x, y, w, h, radius, fill, line } => Op::Round { x, y: y + dy, w, h, radius, fill, line },
+            Op::Cover { image, x, y, w, h, from, to } => Op::Cover { image, x, y: y + dy, w, h, from: from + dy, to: to + dy },
         }
     }
 }
@@ -79,11 +106,15 @@ pub(crate) struct Pages {
     pub(crate) most: usize,
     /// The pages ran out: what's left isn't laid out.
     pub(crate) full: bool,
+    /// The typefaces a message's words can be in, by name: the fonts after the first two, two each.
+    pub(crate) families: Vec<String>,
+    /// Set, what's being laid out is of no use any more.
+    pub(crate) stop: Option<Arc<AtomicBool>>,
 }
 
 impl Pages {
     pub(crate) fn new(at: Room) -> Pages {
-        Pages { list: vec![Vec::new()], y: at.top, at, rtl: false, bare: Vec::new(), most: MAX_PAGES, full: false }
+        Pages { list: vec![Vec::new()], y: at.top, at, rtl: false, bare: Vec::new(), most: MAX_PAGES, full: false, families: Vec::new(), stop: None }
     }
 
     /// Where a page's first line goes.
@@ -154,7 +185,7 @@ impl Pages {
     fn set(&mut self, face: &Face<'_>, (font, size, color): Style, (left, right): (f32, f32), y: f32, text: &str, way: Way) {
         let text = visual::line(text, way.rtl, |c| face.has(c));
         let x = if way.at_right { (right - face.text_width(&text, size)).max(left) } else { left };
-        self.push(Op::Text { font, size, x, y, text, color });
+        self.push(Op::Text { font, size, x, y, text, color, italic: false });
     }
 }
 
@@ -184,13 +215,13 @@ type Style = (usize, f32, Option<[u8; 3]>);
 
 /// The document (and those after it) on pages of its setup's size, and whether they ran out before
 /// its end.
-pub(crate) fn lay_out(doc: &Doc, faces: &[Face<'_>]) -> (Vec<Vec<Op>>, bool) {
+pub(crate) fn lay_out(doc: &Doc, faces: &[Face<'_>], families: Vec<String>, stop: Option<Arc<AtomicBool>>) -> (Vec<Vec<Op>>, bool) {
     let (regular, bold) = match faces {
         [r, b, ..] => (r, b),
         _ => return (vec![Vec::new()], false),
     };
     let mut pages = Pages::new(doc.setup.room());
-    pages.rtl = doc.rtl;
+    (pages.rtl, pages.families, pages.stop) = (doc.rtl, families, stop);
     let mut cut = !one(doc, faces, (regular, bold), &mut pages);
     for next in &doc.next {
         if cut || !pages.next_page() {
@@ -282,7 +313,7 @@ fn marks(doc: &Doc, face: &Face<'_>, pages: &mut Pages) {
                     1 => (at.w - w) / 2.0,
                     _ => at.right - w,
                 };
-                page.push(Op::Text { font: 0, size: MARK_SIZE, x: x.max(0.0), y, text, color: Some([115, 115, 115]) });
+                page.push(Op::Text { font: 0, size: MARK_SIZE, x: x.max(0.0), y, text, color: Some([115, 115, 115]), italic: false });
             }
         }
     }

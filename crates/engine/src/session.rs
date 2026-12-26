@@ -613,6 +613,11 @@ pub struct Session {
     pub print_fonts: Option<(std::sync::Arc<Vec<u8>>, Option<std::sync::Arc<Vec<u8>>>)>,
     /// The fonts a PDF draws what those don't have with, as the window does (upstream issue #291).
     pub print_fallbacks: Vec<std::sync::Arc<dyn AsRef<[u8]> + Send + Sync>>,
+    /// The typefaces messages are written in that this computer has (set by the app).
+    pub print_typefaces: Vec<crate::PrintTypeface>,
+    /// What makes a picture's bytes dots on paper (set by the app, which reads pictures): with none,
+    /// a message's pictures print as their descriptions.
+    pub print_pictures: Option<crate::PrintPicture>,
     /// The paper PDFs are laid out on: the system's default, else its region's (set by the
     /// window as it makes its first PDF; A4 until then, and in the CLI).
     pub print_paper: quatrelle_print::Paper,

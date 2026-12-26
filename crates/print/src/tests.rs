@@ -197,7 +197,7 @@ fn a_long_list_goes_on_over_pages_under_its_headings() {
     assert_eq!(text.matches("(Name) Tj").count(), n, "the headings on each page");
     assert!(text.contains("(Person 0) Tj") && text.contains("(p299@studio.example) Tj"));
     // Each page's rows are under its headings, none below the bottom margin.
-    let laid = layout::lay_out(&doc, &writer::faces(None).0).0;
+    let laid = layout::lay_out(&doc, &writer::faces(None).0, Vec::new(), None).0;
     for page in &laid {
         for op in page {
             if let layout::Op::Text { y, size, .. } = op
@@ -220,7 +220,7 @@ fn a_box_says_how_many_it_left_out() {
         blocks: vec![Block::Table(Table { rows: vec![vec![boxed]], width: Some(Width::Pt(120.0)), ..Default::default() })],
         ..Default::default()
     };
-    let laid = layout::lay_out(&doc, &writer::faces(None).0).0;
+    let laid = layout::lay_out(&doc, &writer::faces(None).0, Vec::new(), None).0;
     let texts: Vec<&str> =
         laid.iter().flatten().filter_map(|op| if let layout::Op::Text { text, .. } = op { Some(text.as_str()) } else { None }).collect();
     let events = texts.iter().filter(|t| t.starts_with("Event")).count();

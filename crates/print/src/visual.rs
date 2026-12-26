@@ -52,6 +52,29 @@ pub(crate) fn line(text: &str, rtl: bool, has: impl Fn(char) -> bool) -> String 
     out
 }
 
+/// Whether some of `text` is read from the right.
+pub(crate) fn has_rtl(text: &str) -> bool {
+    text.chars().any(from_right)
+}
+
+/// The stretches of a line in the order they're drawn from the left, and whether each is read from
+/// the right: for a line whose looks change, each stretch then drawn by [`line`].
+pub(crate) fn stretches(text: &str, rtl: bool) -> Vec<(std::ops::Range<usize>, bool)> {
+    if text.len() > MAX_LINE {
+        return vec![(0..text.len(), false)];
+    }
+    let info = BidiInfo::new(text, Some(if rtl { Level::rtl() } else { Level::ltr() }));
+    let mut out = Vec::new();
+    for para in &info.paragraphs {
+        let (levels, runs) = info.visual_runs(para, para.range.clone());
+        out.extend(runs.into_iter().map(|r| {
+            let back = levels.get(r.start).is_some_and(Level::is_rtl);
+            (r, back)
+        }));
+    }
+    out
+}
+
 /// A bracket as it looks in text read from the right.
 fn turned(c: char) -> char {
     const PAIRS: [(char, char); 6] = [('(', ')'), ('[', ']'), ('{', '}'), ('<', '>'), ('«', '»'), ('‹', '›')];

@@ -9,10 +9,10 @@ use std::fmt::Write as _;
 
 use std::sync::Arc;
 
-use crate::Fonts;
 use crate::face::{Face, Font};
 use crate::layout::Op;
 use crate::picture::Image;
+use crate::{Fonts, Line};
 
 pub(crate) fn compress(data: &[u8]) -> Vec<u8> {
     miniz_oxide::deflate::compress_to_vec_zlib(data, 6)
@@ -36,8 +36,9 @@ fn info_string(s: &str) -> String {
 }
 
 /// The regular and bold fonts: the ones given when they can be embedded, else Helvetica; and
-/// the fallbacks the writer draws with (`/F3` on), with an embedded regular font only.
-pub(crate) fn faces(fonts: Option<Fonts<'_>>) -> (Vec<Face<'_>>, Vec<Face<'_>>) {
+/// the fallbacks the writer draws with (named after them), with an embedded regular font only. After
+/// the first two, each typeface's own two, by the names that come last.
+pub(crate) fn faces(fonts: Option<Fonts<'_>>) -> (Vec<Face<'_>>, Vec<Face<'_>>, Vec<String>) {
     match fonts.and_then(|f| Face::parse(f.regular).map(|r| (r, f))) {
         Some((regular, f)) => {
             // Measured with the fallbacks the writer has, in the same order.
@@ -46,24 +47,40 @@ pub(crate) fn faces(fonts: Option<Fonts<'_>>) -> (Vec<Face<'_>>, Vec<Face<'_>>) 
             // Without a bold font, the regular one drawn thicker: Helvetica hasn't its letters.
             let bold = f.bold.and_then(Face::parse).or_else(|| Face::parse(f.regular).map(Face::thicker));
             let bold = bold.map_or(Face::Helvetica { bold: true }, |b| b.with_fallbacks(&usable));
-            (vec![regular.with_fallbacks(&usable), bold], extra)
+            let mut faces = vec![regular.with_fallbacks(&usable), bold];
+            let mut names = Vec::new();
+            for t in f.typefaces.iter().take(MOST_TYPEFACES) {
+                let Some(own) = Face::parse(t.regular) else { continue };
+                let Some(bold) = t.bold.and_then(Face::parse).or_else(|| Face::parse(t.regular).map(Face::thicker)) else { continue };
+                faces.extend([own.with_fallbacks(&usable), bold.with_fallbacks(&usable)]);
+                names.push(t.name.to_string());
+            }
+            (faces, extra, names)
         }
-        None => (vec![Face::Helvetica { bold: false }, Face::Helvetica { bold: true }], Vec::new()),
+        None => {
+            let faces =
+                vec![Face::Helvetica { bold: false }, Face::Helvetica { bold: true }, Face::Courier { bold: false }, Face::Courier { bold: true }];
+            (faces, Vec::new(), vec![crate::MONOSPACE.to_string()])
+        }
     }
 }
 
+/// Most typefaces of its own a document has.
+const MOST_TYPEFACES: usize = 24;
+
 /// The operators drawing `text` in `faces[font]` at `size`, from where the text matrix is: each
 /// piece another font draws ([`Face::pieces`]) goes on from where the one before ended, in that
-/// font (`/F1` regular, `/F2` bold, `/F3` on the fallbacks).
+/// font (`/F1` regular, `/F2` bold, the typefaces' own after them, then the fallbacks).
 fn show_text(faces: &mut [Face<'_>], fallbacks: &mut [Face<'_>], font: usize, size: f32, text: &str) -> String {
     let mut c = String::new();
     let pieces = faces.get(font).map(|f| f.pieces(text)).unwrap_or_default();
+    let own = faces.len();
     let mut current = font + 1;
     let _ = write!(c, "/F{current} {size:.1} Tf");
     for (k, piece) in pieces {
         let (f, enc) = match k {
             0 => (font + 1, faces.get_mut(font).map(|f| f.encode(&piece)).unwrap_or_default()),
-            k => (k + 2, fallbacks.get_mut(k - 1).map(|f| f.encode(&piece)).unwrap_or_default()),
+            k => (own + k, fallbacks.get_mut(k - 1).map(|f| f.encode(&piece)).unwrap_or_default()),
         };
         if f != current {
             let _ = write!(c, " /F{f} {size:.1} Tf");
@@ -111,19 +128,63 @@ fn content(page: &[Op], faces: &mut [Face<'_>], fallbacks: &mut [Face<'_>], pict
                     writeln!(c, "q {w:.2} 0 0 {h:.2} {x:.2} {y:.2} cm /Im{n} Do Q")
                 };
             }
-            Op::Text { font, size, x, y, text, color } => {
+            Op::Round { x, y, w, h, radius, fill, line } => {
+                let _ = writeln!(c, "{}", round((*x, *y, *w, *h), *radius, *fill, *line));
+            }
+            Op::Cover { image, x, y, w, h, from, to } => {
+                let Some(n) = pictures.name(image) else { continue };
+                let (iw, ih) = (image.width as f32, image.height as f32);
+                let k = (w / iw).max(h / ih);
+                let (cw, ch) = (iw * k, ih * k);
+                let _ = writeln!(
+                    c,
+                    "q {x:.2} {from:.2} {w:.2} {:.2} re W n {cw:.2} 0 0 {ch:.2} {:.2} {:.2} cm /Im{n} Do Q",
+                    to - from,
+                    x + (w - cw) / 2.0,
+                    y + (h - ch) / 2.0
+                );
+            }
+            Op::Text { font, size, x, y, text, color, italic } => {
                 let shown = show_text(faces, fallbacks, *font, *size, text);
+                // Letters leaning, for a font without its italic.
+                let lean = if *italic { "0.2" } else { "0" };
                 let ink = rgb(color.unwrap_or([0, 0, 0]));
                 let _ = if faces.get(*font).is_some_and(Face::is_heavy) {
                     // Filled, and drawn round in the same colour.
-                    writeln!(c, "q {ink} RG {:.2} w BT {ink} rg 2 Tr 1 0 0 1 {x:.2} {y:.2} Tm {shown} ET Q", size / 30.0)
+                    writeln!(c, "q {ink} RG {:.2} w BT {ink} rg 2 Tr 1 0 {lean} 1 {x:.2} {y:.2} Tm {shown} ET Q", size / 30.0)
                 } else {
-                    writeln!(c, "BT {ink} rg 1 0 0 1 {x:.2} {y:.2} Tm {shown} ET")
+                    writeln!(c, "BT {ink} rg 1 0 {lean} 1 {x:.2} {y:.2} Tm {shown} ET")
                 };
             }
         }
     }
     c
+}
+
+/// The operators drawing a box with round corners (each a Bézier curve near enough to a circle's
+/// quarter): filled, a line around it.
+fn round((x, y, w, h): (f32, f32, f32, f32), radius: f32, fill: Option<[u8; 3]>, line: Option<Line>) -> String {
+    let (r, l, b) = (radius.clamp(0.0, (w.min(h) / 2.0).max(0.0)), x + w, y + h);
+    let k = r * 0.4477;
+    let mut out = String::from("q");
+    if let Some(c) = fill {
+        let _ = write!(out, " {} rg", rgb(c));
+    }
+    if let Some(n) = line {
+        let _ = write!(out, " {} RG {:.2} w", rgb(n.color), n.width);
+    }
+    let _ = write!(out, " {:.2} {y:.2} m {:.2} {y:.2} l", x + r, l - r);
+    let _ = write!(out, " {:.2} {y:.2} {l:.2} {:.2} {l:.2} {:.2} c {l:.2} {:.2} l", l - k, y + k, y + r, b - r);
+    let _ = write!(out, " {l:.2} {:.2} {:.2} {b:.2} {:.2} {b:.2} c {:.2} {b:.2} l", b - k, l - k, l - r, x + r);
+    let _ = write!(out, " {:.2} {b:.2} {x:.2} {:.2} {x:.2} {:.2} c {x:.2} {:.2} l", x + k, b - k, b - r, y + r);
+    let _ = write!(out, " {x:.2} {:.2} {:.2} {y:.2} {:.2} {y:.2} c h", y + k, x + k, x + r);
+    out.push_str(match (fill.is_some(), line.is_some()) {
+        (true, true) => " B Q",
+        (true, false) => " f Q",
+        (false, true) => " S Q",
+        (false, false) => " n Q",
+    });
+    out
 }
 
 /// The PDF of these pages of the document, `w` by `h` points, in the order of `list` (`None` a
@@ -142,7 +203,7 @@ pub(crate) fn write(
     wanted.dedup();
     let mut pictures = Pictures(Vec::new());
     for op in wanted.iter().filter_map(|n| pages.get(*n)).flatten() {
-        if let Op::Picture { image, .. } = op
+        if let Op::Picture { image, .. } | Op::Cover { image, .. } = op
             && pictures.name(image).is_none()
         {
             pictures.0.push((image.clone(), 0));
@@ -154,16 +215,18 @@ pub(crate) fn write(
     add(&mut objects, Vec::new()); // catalog, filled in last
     add(&mut objects, Vec::new()); // pages, filled in last
     add(&mut objects, format!("<< /Producer (Quatrelle {}) /Title {} >>", env!("CARGO_PKG_VERSION"), info_string(title)).into_bytes());
-    let mut files = Vec::new();
+    let (mut files, own) = (Vec::new(), faces.len());
     let mut fonts_dict: String = faces
         .iter()
         .enumerate()
+        // A typeface only when the text drew a character with it, as the fallbacks.
+        .filter(|(i, f)| *i < 2 || f.is_used())
         .map(|(i, f)| format!("/F{} {} 0 R", i + 1, font_objects(f, i, &mut objects, &mut files)))
         .collect::<Vec<_>>()
         .join(" ");
     // A fallback only when the text drew a character with it (each is the whole font file).
-    for (k, f) in extra.iter().enumerate().filter(|(_, f)| matches!(f, Face::Embedded { used, .. } if !used.is_empty())) {
-        let _ = write!(fonts_dict, " /F{} {} 0 R", k + 3, font_objects(f, k + 2, &mut objects, &mut files));
+    for (k, f) in extra.iter().enumerate().filter(|(_, f)| f.is_used()) {
+        let _ = write!(fonts_dict, " /F{} {} 0 R", own + k + 1, font_objects(f, own + k, &mut objects, &mut files));
     }
     for (image, at) in &mut pictures.0 {
         *at = picture_object(image, &mut objects);
@@ -242,6 +305,10 @@ fn font_objects(f: &Face<'_>, i: usize, objects: &mut Vec<Vec<u8>>, files: &mut 
             let name = if *bold { "Helvetica-Bold" } else { "Helvetica" };
             return add(objects, format!("<< /Type /Font /Subtype /Type1 /BaseFont /{name} /Encoding /WinAnsiEncoding >>").into_bytes());
         }
+        Face::Courier { bold } => {
+            let name = if *bold { "Courier-Bold" } else { "Courier" };
+            return add(objects, format!("<< /Type /Font /Subtype /Type1 /BaseFont /{name} /Encoding /WinAnsiEncoding >>").into_bytes());
+        }
         Face::Embedded { data, font, used, .. } => (data, font, used),
     };
     let upem = font.units_per_em();
@@ -273,7 +340,7 @@ fn font_objects(f: &Face<'_>, i: usize, objects: &mut Vec<Vec<u8>>, files: &mut 
         scale(m.ascent),
         scale(m.descent),
         scale(m.cap_height.unwrap_or(m.ascent)),
-        if i == 1 { 140 } else { 80 }
+        if i % 2 == 1 { 140 } else { 80 }
     );
     let desc_ref = add(objects, descriptor.into_bytes());
     let mut w = String::from("[");

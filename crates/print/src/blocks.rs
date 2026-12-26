@@ -227,7 +227,7 @@ pub(crate) fn draw_line(faces: &[Face<'_>], ops: &mut Vec<Op>, line: &Laid, (x, 
             let y = baseline + p.size * 0.3;
             ops.push(Op::Line { x1: px, y1: y, x2: px + wide, y2: y, width: (p.size / 16.0).max(0.4), color: p.color.unwrap_or([0, 0, 0]) });
         }
-        ops.push(Op::Text { font: p.font, size: p.size, x: px, y: baseline, text, color: p.color });
+        ops.push(Op::Text { font: p.font, size: p.size, x: px, y: baseline, text, color: p.color, italic: false });
     }
 }
 
@@ -251,6 +251,7 @@ pub(crate) fn lay(pages: &mut Pages, faces: &[Face<'_>], block: &Block) {
         Block::Columns(c) => columns::lay(pages, faces, c),
         Block::Picture { image, points } => picture::lay(pages, image, *points),
         Block::Sheet { image, points } => picture::sheet(pages, image, *points),
+        Block::Message(parts) => crate::message::lay(pages, faces, parts),
         Block::PageBreak => {
             if pages.y < pages.top() {
                 pages.next_page();

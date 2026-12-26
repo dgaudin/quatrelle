@@ -22,6 +22,10 @@ pub(crate) enum Face<'a> {
     Helvetica {
         bold: bool,
     },
+    /// The standard font of code: every letter as wide.
+    Courier {
+        bold: bool,
+    },
 }
 
 /// What the layout and the writer read from a font file to embed (skrifa, in font units).
@@ -90,6 +94,11 @@ impl<'a> Face<'a> {
         self
     }
 
+    /// Whether the pages drew something with it (always, for a standard font: it takes nothing).
+    pub(crate) fn is_used(&self) -> bool {
+        !matches!(self, Face::Embedded { used, .. } if used.is_empty())
+    }
+
     pub(crate) fn is_heavy(&self) -> bool {
         matches!(self, Face::Embedded { heavy: true, .. })
     }
@@ -115,7 +124,7 @@ impl<'a> Face<'a> {
     pub(crate) fn has(&self, c: char) -> bool {
         match self {
             Face::Embedded { font, fallbacks, .. } => font.glyph(c) != 0 || fallbacks.iter().any(|f| f.glyph(c) != 0),
-            Face::Helvetica { .. } => c == '?' || win_ansi(c) != b'?',
+            Face::Helvetica { .. } | Face::Courier { .. } => c == '?' || win_ansi(c) != b'?',
         }
     }
 
@@ -130,6 +139,7 @@ impl<'a> Face<'a> {
                 k => fallbacks.get(k - 1).map_or(0.0, |f| f.width(c)),
             },
             Face::Helvetica { bold } => helvetica_width(c, *bold),
+            Face::Courier { .. } => 600.0,
         }
     }
 
@@ -165,7 +175,7 @@ impl<'a> Face<'a> {
                 hex.push('>');
                 hex
             }
-            Face::Helvetica { .. } => {
+            Face::Helvetica { .. } | Face::Courier { .. } => {
                 let mut lit = String::from("(");
                 for c in s.chars().filter(|c| !ignorable(*c)) {
                     match win_ansi(c) {

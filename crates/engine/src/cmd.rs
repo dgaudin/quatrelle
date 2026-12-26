@@ -178,7 +178,7 @@ mod files;
 pub use crate::session::pim::{MAX_FILE_CARDS, MAX_FILE_EVENTS};
 pub use files::is_message_file;
 pub(crate) use files::message_preview;
-pub use pim::{CalStyle, FilesWork, MemosWork, PdfMaker, PrintFile, PrintFileIs};
+pub use pim::{CalStyle, FilesWork, MemosWork, PdfMaker, PrintFile, PrintFileIs, PrintPicture, PrintTypeface};
 pub(crate) use pim::{meeting_given, rule_given};
 pub(crate) use teams::{
     access as meeting_access_given, addresses as addresses_given, meeting_named, outgoing_param as outgoing_given, parts as message_parts,

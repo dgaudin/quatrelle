@@ -13,10 +13,14 @@
 //! Rust, no I/O: the caller writes the bytes.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 mod blocks;
 pub mod cups;
 mod face;
 mod layout;
+mod message;
 mod paper;
 mod picked;
 mod picture;
@@ -28,6 +32,7 @@ mod whole_words;
 mod writer;
 
 pub use blocks::{Columns, HourEvent, Hours, HoursDay, OtherHours};
+pub use message::{Drawing, Grid, GridCell, Over, Para, Part, Place, Side};
 pub use paper::Paper;
 pub use picked::{MAX_COPIES, Picked, page_ranges};
 pub use picture::{Image, MAX_SIDE};
@@ -63,6 +68,8 @@ pub enum Block {
     /// Lines, each its runs, each wrapped to the width.
     Text(Vec<Vec<Run>>),
     Table(Table),
+    /// A message's body, as it reads.
+    Message(Vec<Part>),
     /// Days with their hours, as a calendar's day and week views show them.
     Hours(Hours),
     /// Blocks side by side (a day, its tasks and its week).
@@ -92,6 +99,15 @@ pub struct Run {
     pub color: Option<[u8; 3]>,
     /// Struck through (a task done).
     pub strike: bool,
+    // What follows is a message's body's alone ([`Block::Message`]).
+    pub italic: bool,
+    pub underline: bool,
+    /// The colour behind it.
+    pub background: Option<[u8; 3]>,
+    /// Its typeface, by the name one of [`Fonts::typefaces`] has.
+    pub family: Option<Arc<str>>,
+    /// A picture, in place of its text.
+    pub picture: Option<Arc<Drawing>>,
 }
 
 /// A line along a cell's side.
@@ -151,7 +167,21 @@ pub struct Fonts<'a> {
     /// first that has a character drawing it, as on screen (upstream issue #291: they printed as
     /// empty boxes). Each is embedded only when a character of the document needs it.
     pub fallbacks: &'a [&'a [u8]],
+    /// The typefaces a message's words can be in ([`Run::family`]); one that can't be embedded is
+    /// the regular font.
+    pub typefaces: &'a [Typeface<'a>],
 }
+
+/// A typeface by its name; without a bold, its regular font drawn thicker.
+#[derive(Clone, Copy, Debug)]
+pub struct Typeface<'a> {
+    pub name: &'a str,
+    pub regular: &'a [u8],
+    pub bold: Option<&'a [u8]>,
+}
+
+/// The typeface of code: Courier when no font of this name is given.
+pub const MONOSPACE: &str = "monospace";
 
 /// Most pages laid out (a very long message is cut, with a note).
 pub const MAX_PAGES: usize = 500;
@@ -202,8 +232,16 @@ pub struct Made {
 /// The pages `picked` of the document as PDF bytes; an error when it picks none there is, or more
 /// than one document holds.
 pub fn pdf_of(doc: &Doc, fonts: Option<Fonts<'_>>, picked: &Picked) -> Result<Made, String> {
-    let (mut faces, mut extra) = writer::faces(fonts);
-    let (pages, cut) = layout::lay_out(doc, &faces);
+    pdf_unless(doc, fonts, picked, None)
+}
+
+/// [`pdf_of`], given up once `stop` is set (another thread's: what's shown changed meanwhile).
+pub fn pdf_unless(doc: &Doc, fonts: Option<Fonts<'_>>, picked: &Picked, stop: Option<Arc<AtomicBool>>) -> Result<Made, String> {
+    let (mut faces, mut extra, families) = writer::faces(fonts);
+    let (pages, cut) = layout::lay_out(doc, &faces, families, stop.clone());
+    if stop.is_some_and(|s| s.load(Ordering::Relaxed)) {
+        return Err("stopped".into());
+    }
     let list = picked.list(pages.len()).ok_or(picked::TOO_MANY)?;
     if list.is_empty() {
         return Err("no such page".into());
