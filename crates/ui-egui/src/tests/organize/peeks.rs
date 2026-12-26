@@ -56,6 +56,9 @@ fn resting_on_a_module_shows_its_peek() {
     let shapes = step(&mut a, 3.9, vec![]);
     let heading = text_at(&shapes, "Calendar").expect("the peek's heading");
     assert!(heading.x > 48.0, "beside the bar, over none of its buttons");
+    // Day after day: Friday's all-day appointment isn't said before today's.
+    let today = text_at(&shapes, "Today").filter(|p| p.x < 330.0).expect("today's appointments");
+    assert!(text_at(&shapes, "Poster to the print shop").is_none_or(|p| p.y > today.y), "in the order of the days");
     // In it, and it stays; out of both, it goes.
     let inside = egui::pos2(120.0, calendar.y + 60.0);
     step(&mut a, 4.0, moved(inside));

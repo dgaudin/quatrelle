@@ -149,12 +149,14 @@ fn calendar_part(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Acti
     ui.add_space(8.0);
     let now = s.clock.now;
     // Each account's main calendar whether ticked or not (upstream #433); the others as ticked.
-    let items: Vec<_> = s.todo_appointments(now, now + 7 * 86_400).into_iter().filter(|i| i.end > now).collect();
+    let mut items: Vec<_> = s.todo_appointments(now, now + 7 * 86_400).into_iter().filter(|i| i.end > now).collect();
     if items.is_empty() {
         ui.label(RichText::new(tl!("Nothing planned in the coming week.")).color(t.dim).small());
         return;
     }
     let now_day = today(s);
+    // Day after day: the all-day ones come first in the list, whatever their day.
+    items.sort_by_key(|i| day_of(i.start, s).max(now_day));
     let mut last_day = None;
     for item in items.iter().take(20) {
         let day = day_of(item.start, s).max(now_day);
