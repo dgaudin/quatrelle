@@ -44,6 +44,7 @@ pub mod smime;
 mod subject;
 pub use smime::pgp;
 mod trackers;
+pub use attachments::pdf;
 pub use attachments::uuencode::{UuFile, files as uuencoded_files};
 pub use attachments::{
     AttachmentInfo, AttachmentKind, HtmlRefs, INDEX_RULE, IndexDoc, MAX_INDEX_CHARS, MAX_WANTED, MOST_PENDING_FILES, PendingFile, Tnef, TnefBody,

@@ -5,18 +5,16 @@
 //! pure Rust) and a frame of a video (from the platform, when it has a way: see
 //! [`Services::video_frame`](crate::Services::video_frame)).
 //!
-//! Attachments are hostile input: sizes are capped and the renderer runs behind a panic guard.
+//! Attachments are hostile input: a PDF is opened by [`open_pdf`] alone, which bounds what it
+//! unpacks to, sizes are capped and the renderer runs behind a panic guard.
 
 use std::sync::Arc;
 
 use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_interpret::font::{FontData, FontQuery, StandardFont};
-use hayro::hayro_syntax::Pdf;
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{PixmapSettings, RenderCache, RenderSettings};
-
-/// Largest PDF rendered for a thumbnail.
-const MAX_PDF: usize = 40 << 20;
+use quatrelle_engine::mime::pdf::{PdfUse, open_pdf};
 
 /// The interface's fonts (regular, bold), shared with the work that draws PDF pages rather than
 /// copied for each page.
@@ -63,10 +61,6 @@ type OnPaper = (egui::ColorImage, usize, (f32, f32));
 
 /// [`pdf_page`], and the page's size on paper.
 pub fn pdf_page_on_paper(data: &Arc<Vec<u8>>, n: usize, fit: Fit, limit: u32, fonts: Fonts) -> Option<OnPaper> {
-    if data.len() > MAX_PDF || !data.windows(5).take(1024).any(|w| w == b"%PDF-") {
-        return None;
-    }
-    let data = Arc::clone(data);
     let regular: Option<FontData> = fonts.0.map(|f| f as FontData);
     let bold: Option<FontData> = fonts.1.map(|f| f as FontData).or_else(|| regular.clone());
     let interpreter = InterpreterSettings {
@@ -77,10 +71,10 @@ pub fn pdf_page_on_paper(data: &Arc<Vec<u8>>, n: usize, fit: Fit, limit: u32, fo
         ..Default::default()
     };
     let rendered = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
-        let pdf = Pdf::new(data).ok()?;
-        let pages = pdf.pages();
-        let count = pages.len();
-        let page = pages.get(n)?;
+        // (What it unpacks to is counted first: past what memory holds, no guard helps.)
+        let pdf = open_pdf(data, PdfUse::Drawing, &mut || true)?;
+        let count = pdf.page_count();
+        let (page, _) = pdf.page(n)?;
         let (w, h) = page.render_dimensions();
         if !(w.is_finite() && h.is_finite()) || w < 1.0 || h < 1.0 {
             return None;
@@ -172,6 +166,23 @@ mod tests {
         assert_eq!(pages, 1);
         assert!(img.size[0] <= 2048 && img.size[1] <= 2048, "{:?}", img.size);
         assert!(img.size[1] > 2000, "as big as it may be: {:?}", img.size);
+    }
+
+    /// PDFs of a few kilobytes whose page unpacks to two gigabytes: not drawn, small or big, nor
+    /// printed (all three come here). hayro unpacked them whole; without the memory for it, the app
+    /// closed as the message was looked at.
+    #[test]
+    fn a_pdf_that_unpacks_without_end_isnt_drawn() {
+        let bombs: [(&str, &[u8]); 3] = [
+            ("twice", include_bytes!("../../../../fuzz/seeds/files_text/bomb_twice.pdf")),
+            ("by reference", include_bytes!("../../../../fuzz/seeds/files_text/bomb_by_reference.pdf")),
+            ("in letters", include_bytes!("../../../../fuzz/seeds/files_text/bomb_in_letters.pdf")),
+        ];
+        for (what, pdf) in bombs {
+            eprintln!("{what}");
+            assert!(pdf_first_page(pdf, 200, (None, None)).is_none(), "{what}");
+            assert!(pdf_page_on_paper(&Arc::new(pdf.to_vec()), 0, Fit::Dots(300), u32::MAX, (None, None)).is_none(), "{what}");
+        }
     }
 
     /// Text in each standard font, drawn with two different fonts as the regular and bold ones:

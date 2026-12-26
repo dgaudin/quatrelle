@@ -5,27 +5,27 @@
 //! What is only in a picture (a scan) isn't read; the text a scanner's software put behind one is.
 //! No picture is decoded, and nothing is drawn.
 //!
-//! hayro bounds how deep a PDF is nested, not how much it unpacks to: [`safe`] looks at that
+//! hayro bounds how deep a PDF is nested, not how much it unpacks to: [`open_pdf`] looks at that
 //! first. It runs behind a panic guard, and stops when enough is written or whoever waits says
 //! so, by unwinding from the drawing it asks for.
+//!
+//! hayro's own fonts and its tables for Asian text aren't in Quatrelle: a letter in a font the PDF
+//! doesn't carry is read by its name, its font being a blank one; one of a PDF that counts on
+//! those tables without saying what its letters mean isn't read.
 
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::sync::Arc;
 
 use hayro_interpret::font::{Glyph, GlyphRun};
 use hayro_interpret::hayro_cmap::{BfString, WritingMode};
-use hayro_interpret::hayro_syntax::Pdf;
 use hayro_interpret::kurbo::{Affine, BezPath, Point, Rect, Vec2};
 use hayro_interpret::{
     BlendMode, ClipPath, Context, Device, DrawMode, DrawProps, Image, ImageDrawProps, InterpreterCache, InterpreterSettings, SoftMask, interpret_page,
 };
 
 use super::Written;
+use crate::pdf::{MAX_PDF, PdfUse, open_pdf};
 
-mod safe;
-use safe::safe;
-
-/// The biggest PDF read (as the one drawn for its thumbnail).
-const MAX_PDF: usize = 40 << 20;
 /// Most pages read.
 const MAX_PAGES: usize = 2_000;
 /// Units to an em, as hayro places a letter.
@@ -36,28 +36,49 @@ struct Enough;
 
 /// A PDF's text added to `out`: whether the PDF was sound (one that isn't keeps the pages before).
 pub(super) fn text(data: &[u8], out: &mut Written<'_>) -> bool {
-    if data.len() > MAX_PDF || !safe(data, &mut || !out.full()) {
+    if data.len() > MAX_PDF {
         return false;
     }
     let read = catch_unwind(AssertUnwindSafe(|| {
-        // One that asks for a password isn't opened (nor is any enciphered one: see `safe`).
-        let Ok(pdf) = Pdf::new(data.to_vec()) else { return };
-        let settings = InterpreterSettings::default();
+        let Some(pdf) = open_pdf(&Arc::new(data.to_vec()), PdfUse::Text, &mut || !out.full()) else { return false };
+        let blank: Arc<Vec<u8>> = Arc::new(blank_font());
+        let settings = InterpreterSettings { font_resolver: Arc::new(move |_| Some((blank.clone(), 0))), ..Default::default() };
         let cache = InterpreterCache::new();
-        for page in pdf.pages().iter().take(MAX_PAGES) {
+        for n in 0..pdf.page_count().min(MAX_PAGES) {
             if out.full() {
-                return;
+                return true;
             }
+            let Some((page, xref)) = pdf.page(n) else { return false };
             let mut letters = Letters { out: &mut *out, at: None, run: None };
-            let mut context = Context::new(Affine::IDENTITY, Rect::new(0.0, 0.0, 1.0, 1.0), &cache, pdf.xref(), settings.clone());
+            let mut context = Context::new(Affine::IDENTITY, Rect::new(0.0, 0.0, 1.0, 1.0), &cache, xref, settings.clone());
             interpret_page(page, &mut context, &mut letters);
             letters.out.line();
         }
+        true
     }));
     match read {
-        Ok(()) => true,
+        Ok(sound) => sound,
         Err(why) => why.is::<Enough>(),
     }
+}
+
+/// A font that draws nothing, of the two tables one can't be without: hayro says nothing of a
+/// letter it has no font for.
+fn blank_font() -> Vec<u8> {
+    let mut head = [0u8; 54];
+    // Its version, the number every font has there, and 1000 units to an em.
+    for (at, bytes) in [(0, &[0u8, 1][..]), (12, &[0x5f, 0x0f, 0x3c, 0xf5]), (18, &[0x03, 0xe8])] {
+        head.iter_mut().skip(at).zip(bytes).for_each(|(h, b)| *h = *b);
+    }
+    // Version 0.5, one glyph.
+    let maxp = [0, 0, 0x50, 0, 0, 1];
+    let mut out = vec![0, 1, 0, 0, 0, 2, 0, 32, 0, 1, 0, 0];
+    out.extend(b"head\0\0\0\0\0\0\0\x2c\0\0\0\x36");
+    out.extend(b"maxp\0\0\0\0\0\0\0\x64\0\0\0\x06");
+    out.extend(head);
+    out.extend([0, 0]);
+    out.extend(maxp);
+    out
 }
 
 /// Where the last letter ended, which way its line goes and how tall it is.

@@ -21,6 +21,7 @@ mod kept;
 mod kind;
 mod out;
 mod parts;
+pub mod pdf;
 mod receipt;
 mod server_html;
 mod text_first;

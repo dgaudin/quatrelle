@@ -27,7 +27,13 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 # Finding MIME boundaries for search without parsing (and decoding) every part: wasm too.
 memchr = "2"
 miniz_oxide = "0.9"
-hayro-interpret = "0.10"
+# PDF: reading the text of an attached one, and counting what any unpacks to before it's drawn
+# (pdf.rs), with the reader, the inflater and the JBIG2 headers hayro itself uses. Without its fonts
+# (Foxit's) nor its tables for Asian text, which one crate asking for would turn on for all.
+hayro-syntax = "0.10"
+hayro-jbig2 = { version = "0.5", default-features = false, features = ["std"] }
+zlib-rs = { version = "0.6", default-features = false, features = ["rust-allocator"] }
+hayro-interpret = { version = "0.10", default-features = false }
 # Markdown pasted into a message (CommonMark with tables and strikethrough), read into HTML by
 # Quatrelle's own writer: no HTML renderer, no command-line options. Pure Rust, wasm too.
 pulldown-cmark = { version = "0.13", default-features = false }

@@ -26,7 +26,7 @@ mod tests;
 
 /// The rule [`files_text`] reads by, numbered: raised with any change to what it gives of the same
 /// files, so that what was read by the one before is read again.
-pub const FILES_RULE: u8 = 1;
+pub const FILES_RULE: u8 = 2;
 
 /// The biggest message whose files are read, in bytes of its source.
 pub const MAX_FILES_SOURCE: usize = 96 << 20;

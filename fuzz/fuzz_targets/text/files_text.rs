@@ -5,8 +5,11 @@
 //! that starts with `=`, its name on it), or a text file, HTML or RTF.
 #![no_main]
 
+use std::sync::Arc;
+
 use libfuzzer_sys::fuzz_target;
 use quatrelle_mime as mime;
+use quatrelle_mime::pdf::{PdfUse, open_pdf};
 
 /// The bytes a zip of these parts has, none of them packed: what's in them is what is tried.
 fn zip(parts: &[(&[u8], Vec<u8>)]) -> Vec<u8> {
@@ -71,8 +74,21 @@ fuzz_target!(|data: &[u8]| {
         b'{' => message("a.rtf", "application/rtf", data),
         _ => data.to_vec(),
     };
-    // Stopped after so many questions, as the clock stops it.
-    let mut left = 200_000u32;
+    // Stopped after so many questions, as the clock stops it: a PDF sooner (one a 32 KB unpacked), or
+    // the bombs among the seeds would take all the time. One counted short still gets to its reader.
+    let most = if first == b'%' { 1_000u32 } else { 200_000 };
+    let mut left = most;
+    if first == b'%' {
+        // The same door as it's drawn (thumbnail, preview, printing): the pictures are looked at too.
+        let pdf = open_pdf(&Arc::new(data.to_vec()), PdfUse::Drawing, &mut || {
+            left = left.saturating_sub(1);
+            left > 0
+        });
+        if let Some(pdf) = pdf {
+            (0..pdf.page_count().min(3)).for_each(|n| drop(pdf.page(n)));
+        }
+    }
+    left = most;
     let got = mime::files_text(&raw, &mut || {
         left = left.saturating_sub(1);
         left > 0

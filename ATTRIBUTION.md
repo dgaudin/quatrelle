@@ -14,7 +14,10 @@ and the Bitstream Vera licence), Noto Emoji (SIL Open Font License 1.1), and Joh
 emoji-icon-font with egui's subset of it, egui-icons (MIT). Builds made with `CRAFT_FONTS_DIR` (the releases) embed
 the fonts listed in [storytold/craft-fonts](https://github.com/storytold/craft-fonts)' `ATTRIBUTION.md`
 (SIL Open Font License 1.1); none are in this repository, and each one's licence is shown on the
-About page. On Linux, the title bar drawn under GNOME's Wayland session (winit's
+About page. What reads and draws PDFs, [hayro](https://github.com/LaurenzV/hayro) (MIT or Apache-2.0),
+can carry fourteen of Foxit's fonts and Adobe's tables for Asian text: Quatrelle is built without either
+(`deny.toml` refuses them), and a PDF that doesn't carry its fonts is read for search with a font of no
+letters written in code. On Linux, the title bar drawn under GNOME's Wayland session (winit's
 `wayland-csd-adwaita`, from [sctk-adwaita](https://github.com/PolyMeilex/sctk-adwaita), MIT)
 writes the title in the desktop's title-bar font, found with `fc-match`; only when there is none
 does it fall back to the Cantarell Regular that crate embeds (SIL Open Font License 1.1). The app icon files in `assets/app-icon/`
@@ -57,6 +60,9 @@ unchanged into `vendor/outlook-pst-rw/` (`vendor/README.md` says from which comm
 | `assets/app-icon/hicolor/scalable/apps/ai.storyteller.quatrelle.svg` | Quatrelle contributors | Rendered by `cargo xtask icons` (`xtask/src/icons.rs`) | MIT OR Apache-2.0 |
 | `assets/app-icon/quatrelle-1024.png` | Quatrelle contributors | Rendered by `cargo xtask icons` (`xtask/src/icons.rs`) | MIT OR Apache-2.0 |
 | `fuzz/seeds/files_text/message.eml` | Quatrelle contributors | Written as a fuzzing seed (a made-up message with a text attached) | MIT OR Apache-2.0 |
+| `fuzz/seeds/files_text/bomb_by_reference.pdf` | Quatrelle contributors | Written as a fuzzing seed (a page that would unpack to 2 GB, its packings named by reference; `crates/mime/src/attachments/pdf/tests.rs` writes it) | MIT OR Apache-2.0 |
+| `fuzz/seeds/files_text/bomb_in_letters.pdf` | Quatrelle contributors | Written as a fuzzing seed (a page that would unpack to 2 GB, written in letters between two packings; `crates/mime/src/attachments/pdf/tests.rs` writes it) | MIT OR Apache-2.0 |
+| `fuzz/seeds/files_text/bomb_twice.pdf` | Quatrelle contributors | Written as a fuzzing seed (a page packed twice that would unpack to 2 GB; `crates/mime/src/attachments/pdf/tests.rs` writes it) | MIT OR Apache-2.0 |
 | `fuzz/seeds/files_text/packed.pdf` | Quatrelle contributors | Written as a fuzzing seed (a page of a few made-up words, its stream packed) | MIT OR Apache-2.0 |
 | `fuzz/seeds/files_text/plain.pdf` | Quatrelle contributors | Written as a fuzzing seed (a page of a few made-up words) | MIT OR Apache-2.0 |
 | `fuzz/seeds/photo/geotagged.jpg` | Quatrelle contributors | Written byte by byte as a fuzzing seed (a few header bytes, no picture) | MIT OR Apache-2.0 |

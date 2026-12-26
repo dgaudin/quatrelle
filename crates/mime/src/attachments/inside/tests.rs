@@ -144,20 +144,20 @@ fn an_enciphered_message_gives_nothing() {
 }
 
 /// A PDF of a few kilobytes whose page says it's gigabytes long: refused before hayro unpacks it,
-/// however it's packed. (Without `safe`, the test takes the memory it says.)
+/// however it's packed. (Without `open_pdf`, the test takes the memory it says.)
 #[test]
 fn a_pdf_that_unpacks_without_end_is_refused() {
-    let zeros = deflated(&vec![b' '; 100 << 20]);
+    let zeros = deflated(&vec![b' '; 300 << 20]);
     let twice = deflated(&zeros);
     let hex: String = zeros.iter().map(|b| format!("{b:02x}")).collect();
     let began = Instant::now();
     for (what, filter, data) in [
         ("one packing", "/Filter /FlateDecode", &zeros),
         ("one in the other", "/Filter [/FlateDecode /FlateDecode]", &twice),
-        ("under another name", "/Filter /Whatever", &zeros),
         ("written in letters", "/Filter [/ASCIIHexDecode /FlateDecode]", &hex.into_bytes()),
-        ("runs", "/Filter /RL", &b"\x81a\x80".to_vec()),
-        ("LZW, its name in numbers", "/Filter /#4cZWDecode", &b"\x80\x0b".to_vec()),
+        ("named by reference", "/Filter 6 0 R", &b"text".to_vec()),
+        ("one of several by reference", "/Filter [/FlateDecode 6 0 R]", &b"text".to_vec()),
+        ("runs", "/Filter /RL", &b"\x81a".repeat(5 << 20)),
     ] {
         let mut on = || true;
         let mut out = Written::new(1000, &mut on);
@@ -267,4 +267,18 @@ fn streams_that_never_end_are_refused() {
     let mut on = || true;
     assert!(!pdf::text(&data, &mut Written::new(1000, &mut on)));
     assert!(began.elapsed() < Duration::from_secs(5), "{:?}", began.elapsed());
+}
+
+/// Bombs hidden further than the beginning of what unpacks, or in how they say they're packed.
+#[test]
+fn a_hidden_bomb_is_refused() {
+    let mut missed = Vec::new();
+    for (what, data) in crate::pdf::tests::bombs(600) {
+        let mut on = || true;
+        let began = Instant::now();
+        if pdf::text(&data, &mut Written::new(1000, &mut on)) {
+            missed.push((what, data.len(), began.elapsed()));
+        }
+    }
+    assert!(missed.is_empty(), "{missed:?}");
 }

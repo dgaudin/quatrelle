@@ -75,3 +75,9 @@ multiple-versions = "allow"
 # Our own crates depend on each other by path without a version. Wildcards from anywhere else
 # could not be published to crates.io in the first place.
 wildcards = "allow"
+
+# hayro's own fonts (Foxit's) and its tables for Asian text: never in the app. One crate asking for
+# them, by its default features, would turn them on for all.
+[[bans.features]]
+crate = "hayro-interpret"
+deny = ["embed-fonts", "embed-cmaps"]
