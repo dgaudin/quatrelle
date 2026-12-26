@@ -269,6 +269,21 @@ fn an_agent_is_not_given_the_copy() {
     assert!(s.take_jobs().iter().all(|j| !matches!(j, Job::SearchDirectory { .. })));
 }
 
+/// Nor who was seen in the address book's window, though the user is offered them.
+#[test]
+fn an_agent_is_not_given_who_was_seen() {
+    let (mut s, org) = organisation();
+    s.directory_view(&org, "", 0, 30);
+    asked(&mut s);
+    let (ask, answer) = page(0, 40);
+    says(&mut s, ask, answer);
+    let typed = json!({"window": 1, "field": "to", "text": "person"});
+    let n = |r: crate::CmdResult| r.unwrap().as_array().unwrap().len();
+    assert_eq!(n(s.run("people.suggest", &typed)), 8);
+    assert_eq!(n(s.run_for_agent("people.suggest", &typed)), 0);
+    assert_eq!(n(s.run_for_agent("contacts.suggest", &json!({"query": "person"}))), 0);
+}
+
 /// What a server can't do is said as that, and not asked again; what failed is, a minute later.
 /// The people seen before are shown meanwhile, with their day.
 #[test]

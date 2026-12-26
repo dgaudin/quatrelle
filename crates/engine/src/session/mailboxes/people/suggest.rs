@@ -262,10 +262,14 @@ impl Session {
                     .collect()
             })
             .unwrap_or_default();
+        // What the organisation's directory answered, and who was seen in its window, is the user's alone: an agent
+        // asks for it (`directory.list`). The contact groups are among them, theirs.
+        let agent = self.for_agent();
         let index: Vec<Candidate> = self
             .people
             .index
             .iter()
+            .filter(|(_, e)| !agent || e.who.kind == AddresseeKind::ContactGroup)
             .filter_map(|(key, e)| {
                 // A contact group's key is its reference, not an address.
                 let address = if e.who.address.is_empty() { "" } else { key.as_str() };
