@@ -296,6 +296,75 @@ fn a_row_is_named_and_stays_in_its_column() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The names of the rows a screen reader is told are picked.
+fn picked(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
+    ctx.enable_accesskit();
+    let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE)), ..Default::default() };
+    let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+    out.textures_delta.clear();
+    let nodes = out.platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default();
+    let on = |n: &egui::accesskit::Node| n.toggled() == Some(egui::accesskit::Toggled::True);
+    nodes.iter().filter(|(_, n)| on(n)).filter_map(|(_, n)| n.label()).filter(|l| l.starts_with("Person")).map(str::to_string).collect()
+}
+
+/// The one picked is a person, not a row: the list changed under them, they're still the one
+/// shown as picked, wherever they are.
+#[test]
+fn the_one_picked_is_followed_in_the_list() {
+    let (mut a, dir, org) = opened("directory-followed");
+    let ctx = egui::Context::default();
+    texts(&ctx, &mut a, SIZE);
+    first_page(&mut a, &org, 5);
+    let drawn = texts(&ctx, &mut a, SIZE);
+    click_at(&ctx, &mut a, at(&drawn, "Person 00002").center(), 1, SIZE);
+    let told = |n: &str| vec![format!("{n}, Engineer, Research, B12, +1 555 0100")];
+    assert_eq!(picked(&ctx, &mut a), told("Person 00002"));
+    // Two people went from the server's list.
+    says(&mut a, &org, DirectoryAsk::Page { offset: 0 }, Ok(DirectorySaid::Page { total: 3, people: (2..5).map(person).collect() }));
+    assert_eq!(picked(&ctx, &mut a), told("Person 00002"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The address book has someone else's address where one was asked for (another of theirs, or
+/// not): the card says so, and a message goes to the address it shows.
+#[test]
+fn a_card_at_another_address_says_so() {
+    let (mut a, dir, org) = opened("directory-other-address");
+    a.session.prefs.new_mail_window = false;
+    let ctx = egui::Context::default();
+    a.act(crate::Action::Run("directory.card", json!({"account": org, "address": "old@contoso.example"})));
+    a.ui.dialog = Some(Dialog::Colleague(Box::new(ColleagueForm::new(&org, EmailAddress::new("Old", "old@contoso.example")))));
+    let ask = DirectoryAsk::Card { address: "old@contoso.example".into() };
+    let card = |i| Ok(DirectorySaid::Card { card: Some(Box::new(ColleagueCard { who: person(i), ..Default::default() })) });
+    says(&mut a, &org, ask.clone(), card(1));
+    let drawn = texts(&ctx, &mut a, SIZE);
+    assert!(has(&drawn, "For old@contoso.example, the address book gives this person, whose address is another."));
+    assert!(has(&drawn, "p1@contoso.example"));
+    click_at(&ctx, &mut a, at(&drawn, "New message").center(), 1, SIZE);
+    let to: Vec<String> = a.session.all_composes().map(|c| c.to.clone()).collect();
+    assert!(to.len() == 1 && to[0].contains("p1@contoso.example") && !to[0].contains("old@"), "{to:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A copy the server offers no more is said to be old, with its day, and can still be removed.
+#[test]
+fn a_copy_no_longer_offered_is_said_to_be_old() {
+    use quatrelle_engine::model::addr::directory::book::BookFile;
+    let (mut a, dir, org) = opened("directory-old-copy");
+    let ctx = egui::Context::default();
+    let mut file = BookFile::new(1, NOW - 86_400);
+    assert!(file.push(&person(1)));
+    a.act(crate::Action::Run("directory.download", json!({"account": org})));
+    says(&mut a, &org, DirectoryAsk::Copy { known: None }, Ok(DirectorySaid::Book { book: file.into(), fresh: true }));
+    assert!(!has(&texts(&ctx, &mut a, SIZE), "no longer offers"));
+    a.act(crate::Action::Run("directory.download", json!({"account": org})));
+    says(&mut a, &org, DirectoryAsk::Copy { known: Some(1) }, Err(DirectoryNo::NoCopy));
+    let drawn = texts(&ctx, &mut a, SIZE);
+    assert!(has(&drawn, "The server no longer offers a copy: this one, of ") && has(&drawn, "Remove the copy") && has(&drawn, "Person 00001"));
+    assert!(!has(&drawn, "The people you see are kept instead"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The window and a card, drawn in light and dark for the tour and the pseudo-language's.
 pub(crate) fn tour(ctx: &egui::Context, a: &mut MailApp) {
     let org = with_exchange(a);
@@ -385,7 +454,7 @@ fn save_the_address_book_to_look_at() {
             }
             _ => {
                 if let Some(Dialog::AddressBook(f)) = a.ui.dialog.as_mut() {
-                    f.listing.picked = Some((2, people[2].who().email()));
+                    f.listing.picked = Some(people[2].who().email());
                 }
             }
         }

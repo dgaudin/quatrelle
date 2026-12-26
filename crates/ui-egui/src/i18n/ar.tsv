@@ -4932,3 +4932,5 @@ key	Right	سهم لليمين
 	Colleague's details	تفاصيل زميل
 	Keep a copy of the address book	الاحتفاظ بنسخة من دفتر العناوين
 	Remove the copy of the address book	إزالة نسخة دفتر العناوين
+	For {address}, the address book gives this person, whose address is another.	يعطي دفتر العناوين هذا الشخص للعنوان {address}، وعنوانه مختلف.
+	The server no longer offers a copy: this one, of {date}, won't be renewed.	لم يعد الخادم يوفّر نسخة: هذه النسخة، بتاريخ {date}، لن تُجدَّد.

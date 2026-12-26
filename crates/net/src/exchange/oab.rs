@@ -111,7 +111,7 @@ pub(crate) fn take(c: &Client, known: Option<u32>, now: i64) -> std::result::Res
 fn get(c: &Client, url: &str, max: usize) -> Result<Option<Vec<u8>>> {
     let resp = c.signed(Request::get(url, max))?;
     match resp.status {
-        200 => Ok(Some(resp.body.to_vec())),
+        200 => Ok(Some(resp.body)),
         403 | 404 | 410 => Ok(None),
         n => Err(NetError::Protocol(format!("the offline address book answered HTTP {n}"))),
     }

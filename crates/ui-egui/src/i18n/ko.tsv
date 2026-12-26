@@ -4926,3 +4926,5 @@ key	Right	오른쪽 화살표
 	Colleague's details	동료 세부 정보
 	Keep a copy of the address book	주소록 복사본 보관
 	Remove the copy of the address book	주소록 복사본 제거
+	For {address}, the address book gives this person, whose address is another.	{address}에 대해 주소록이 제시한 사람이며, 주소가 다릅니다.
+	The server no longer offers a copy: this one, of {date}, won't be renewed.	서버에서 더 이상 복사본을 제공하지 않습니다. {date}의 이 복사본은 갱신되지 않습니다.

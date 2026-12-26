@@ -4927,3 +4927,5 @@ key	Right	Droite
 	Colleague's details	Fiche d’un collègue
 	Keep a copy of the address book	Garder une copie du carnet d’adresses
 	Remove the copy of the address book	Supprimer la copie du carnet d’adresses
+	For {address}, the address book gives this person, whose address is another.	Pour {address}, le carnet d’adresses donne cette personne, dont l’adresse est différente.
+	The server no longer offers a copy: this one, of {date}, won't be renewed.	Le serveur ne propose plus de copie : celle-ci, du {date}, ne sera plus renouvelée.

@@ -349,7 +349,6 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "mail.readPolicy",
             "compose.mailTips",
             "compose.checkNames",
-            "contacts.directory",
             "people.resolve",
             "people.expand",
             "contact.photo",

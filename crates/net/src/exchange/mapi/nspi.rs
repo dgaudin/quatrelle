@@ -133,7 +133,14 @@ impl Book {
 /// this account. The network's failures, and a server that's busy, are not.
 fn refusal(why: &Fail) -> bool {
     match why {
-        Fail::NotOffered(_) | Fail::Code(_) | Fail::Status(_) | Fail::Error(_) | Fail::Rop { .. } | Fail::Unreadable(_) => true,
+        Fail::NotOffered(_) | Fail::Rop { .. } => true,
+        // Not that the context was lost, this question too large, or the endpoint stopping
+        // ([MS-OXCMAPIHTTP] 2.2.3.3.3).
+        Fail::Code(code) => !matches!(code, 1 | 6 | 9 | 10 | 13 | 15 | 17 | 18),
+        // `MAPI_E_NO_ACCESS`, `MAPI_E_NO_SUPPORT`, `MAPI_E_LOGON_FAILED`: any other may be this answer's alone.
+        Fail::Status(code) | Fail::Error(code) => matches!(code, 0x8007_0005 | 0x8004_0102 | 0x8004_0111),
+        // One answer that can't be read says nothing of the next.
+        Fail::Unreadable(_) => false,
         Fail::Http(status) => (400..500).contains(status) && !matches!(status, 408 | 429),
         // Refused here alone: EWS took the same sign-in.
         Fail::Net(NetError::Auth(_)) => true,

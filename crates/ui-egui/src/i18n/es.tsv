@@ -4927,3 +4927,5 @@ key	Right	Derecha
 	Colleague's details	Datos de un compañero o compañera
 	Keep a copy of the address book	Guardar una copia de la libreta de direcciones
 	Remove the copy of the address book	Quitar la copia de la libreta de direcciones
+	For {address}, the address book gives this person, whose address is another.	Para {address}, la libreta de direcciones da esta persona, cuya dirección es otra.
+	The server no longer offers a copy: this one, of {date}, won't be renewed.	El servidor ya no ofrece una copia: esta, del {date}, no se renovará.

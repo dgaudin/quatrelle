@@ -22,7 +22,7 @@ impl Client {
         if query.is_empty() {
             return Ok((Vec::new(), false));
         }
-        if let Some(m) = self.resolve_whole(&query)? {
+        if let Some(m) = self.resolve_whole(&query, "Default")? {
             return Ok(colleagues_of(&m));
         }
         // Nothing begins so, as far as this server resolves names: the other documented way.
@@ -41,14 +41,14 @@ impl Client {
         if address.is_empty() {
             return Ok(None);
         }
-        Ok(self.resolve_whole(&format!("SMTP:{address}"))?.and_then(|m| card_of(&m, &address)))
+        Ok(self.resolve_whole(&format!("SMTP:{address}"), "AllProperties")?.and_then(|m| card_of(&m, &address)))
     }
 
-    /// `ResolveNames` in the organisation's address book alone, with all it keeps of each; `None`
-    /// when it finds no one.
-    fn resolve_whole(&self, entry: &str) -> Result<Option<El>> {
+    /// `ResolveNames` in the organisation's address book alone, with as much of each as `shape`
+    /// says (all of it, certificates and reports too, only for a card); `None` when it finds no one.
+    fn resolve_whole(&self, entry: &str, shape: &str) -> Result<Option<El>> {
         let doc = self.call(&format!(
-            "<m:ResolveNames ReturnFullContactData=\"true\" SearchScope=\"ActiveDirectory\" ContactDataShape=\"AllProperties\">\
+            "<m:ResolveNames ReturnFullContactData=\"true\" SearchScope=\"ActiveDirectory\" ContactDataShape=\"{shape}\">\
              <m:UnresolvedEntry>{}</m:UnresolvedEntry></m:ResolveNames>",
             esc(entry)
         ))?;

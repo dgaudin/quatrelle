@@ -11,9 +11,10 @@
 //! for when it's opened, so two who manage each other go round nothing. What a server repeats is
 //! kept once a page, and [`PAGES`] pages at most.
 
+use quatrelle_model::addr::directory::book::BOOK_DOC;
 use quatrelle_model::addr::directory::{Colleague, ColleagueCard, DirectoryAsk, DirectoryNo, DirectorySaid, PAGE};
 
-use super::offline::Kept;
+use super::offline::{Kept, SEEN_DOC};
 use super::*;
 
 /// The most pages kept of an account's address book, and the most cards.
@@ -25,6 +26,9 @@ pub const VIEW_ROWS: usize = 300;
 const GIVEN_UP: i64 = 120;
 /// Pages and cards older than this are asked again when they're wanted (seconds).
 const FRESH: i64 = 900;
+/// A single letter is searched once it's been alone this long (seconds): it's most often the first
+/// of a name still being typed.
+const PAUSE: i64 = 2;
 /// The most people a search of the copy, or of the people seen, lists.
 const FOUND: usize = 500;
 
@@ -38,13 +42,23 @@ pub enum CardState {
     No(DirectoryNo),
 }
 
+/// A page as far as the server gave it.
+struct Page {
+    people: Vec<Colleague>,
+    at: i64,
+    /// No more of it is to come: it's full, the list ends there, or the server gave nothing more.
+    whole: bool,
+}
+
 /// An account's address book, as far as it was looked at.
 #[derive(Default)]
 pub(crate) struct Browsed {
     /// The pages answered, by the place each starts at, and the order they came in.
-    pages: HashMap<u32, (Vec<Colleague>, i64)>,
+    pages: HashMap<u32, Page>,
     order: VecDeque<u32>,
     total: Option<u32>,
+    /// What's typed, and since when.
+    typed: Option<(String, i64)>,
     /// The last search answered.
     found: Option<(String, Vec<Colleague>, bool)>,
     /// The page or search asked, and when; and the one wanted after it.
@@ -152,10 +166,16 @@ impl Session {
             let start = u32::try_from(i.checked_div(page).unwrap_or(0).saturating_mul(page)).unwrap_or(u32::MAX);
             // One a little old is shown while it's asked again.
             let kept = b.pages.get(&start);
-            if missing.is_none() && !kept.is_some_and(|(_, at)| now.saturating_sub(*at) < FRESH) {
-                missing = Some(start);
+            let place = i.checked_rem(page).unwrap_or(0);
+            if missing.is_none() {
+                missing = match kept.filter(|p| now.saturating_sub(p.at) < FRESH) {
+                    None => Some(start),
+                    // A server may give fewer than a page: the rest is asked for from there.
+                    Some(p) if !p.whole && place >= p.people.len() => Some(start.saturating_add(u32::try_from(p.people.len()).unwrap_or(PAGE))),
+                    Some(_) => None,
+                };
             }
-            shown.push(kept.map(|(p, _)| p.get(i.checked_rem(page).unwrap_or(0)).cloned().unwrap_or_default()));
+            shown.push(kept.and_then(|p| p.people.get(place).cloned().or_else(|| p.whole.then(Colleague::default))));
         }
         // The last place scrolled to is the one wanted; what was passed by isn't asked.
         b.wanted = missing.map(|offset| DirectoryAsk::Page { offset });
@@ -169,6 +189,9 @@ impl Session {
 
     fn search_view(&mut self, account: &str, query: &str, from: usize, rows: usize, now: i64) -> DirectoryView {
         let b = self.contacts.directory.browsed.entry(account.to_string()).or_default();
+        if b.typed.as_ref().is_none_or(|(q, _)| q != query) {
+            b.typed = Some((query.to_string(), now));
+        }
         if let Some((q, found, more)) = &b.found
             && q == query
         {
@@ -183,8 +206,18 @@ impl Session {
             b.wanted = None;
             return DirectoryView { no: Some(no), ..b.kept.seen_view(query, from, rows) };
         }
-        b.wanted = Some(DirectoryAsk::Search { query: query.to_string() });
+        let alone = b.typed.as_ref().map_or(0, |(_, since)| now.saturating_sub(*since));
+        let settled = query.chars().nth(1).is_some() || alone >= PAUSE;
+        b.wanted = settled.then(|| DirectoryAsk::Search { query: query.to_string() });
         DirectoryView { searching: true, ..Default::default() }
+    }
+
+    /// The person comes back to the list, or changes what they look for: what failed, but may not
+    /// again, is asked again at once. What the server can't do stays as it is.
+    pub fn directory_again(&mut self, account: &str) {
+        let Some(b) = self.contacts.directory.browsed.get_mut(account) else { return };
+        b.list_no.take_if(|(no, _)| no.may_pass());
+        b.search_no.take_if(|(_, no, _)| no.may_pass());
     }
 
     /// The question wanted, asked when none is out.
@@ -255,9 +288,7 @@ impl Session {
             (DirectoryAsk::Page { offset }, Ok(DirectorySaid::Page { total, people })) => {
                 seen.extend(people.iter().filter(|p| !p.address.is_empty()).cloned());
                 (b.total, b.list_no) = (Some(total), None);
-                if b.pages.insert(offset, (people, now)).is_none() {
-                    b.order.push_back(offset);
-                }
+                b.page(offset, total, people, now);
                 while b.order.len() > PAGES {
                     if let Some(old) = b.order.pop_front() {
                         b.pages.remove(&old);
@@ -299,13 +330,48 @@ impl Session {
     /// An account is gone: so is its address book.
     pub(crate) fn forget_browsed(&mut self, account: &str) {
         self.contacts.directory.browsed.remove(account);
-        // The index went whole: the others' people come back to it.
-        let others: Vec<Addressee> = self.contacts.directory.browsed.values().flat_map(|b| b.kept.people()).collect();
-        self.index_directory(&others);
+        // Nor does it stay in the data file, which may.
+        if let Some(store) = &self.store {
+            for doc in [BOOK_DOC, SEEN_DOC] {
+                if let Err(e) = store.remove_account_doc(account, doc) {
+                    log::warn!("{account}: {doc}: {e}");
+                }
+            }
+        }
+        self.reindex_seen();
+    }
+
+    /// The index of people was emptied: those the address books showed come back to it.
+    pub(super) fn reindex_seen(&mut self) {
+        let seen: Vec<Addressee> = self.contacts.directory.browsed.values().flat_map(|b| b.kept.people()).collect();
+        self.index_directory(&seen);
     }
 }
 
 impl Browsed {
+    /// People answered from the `offset`th on: a page's beginning, or what comes after what a
+    /// shorter answer gave of it.
+    fn page(&mut self, offset: u32, total: u32, mut people: Vec<Colleague>, now: i64) {
+        let into = offset.checked_rem(PAGE).unwrap_or(0);
+        let start = offset.saturating_sub(into);
+        let size = |n: u32| usize::try_from(n).unwrap_or(usize::MAX);
+        let nothing = people.is_empty();
+        people.truncate(size(PAGE.saturating_sub(into)));
+        let full = size(total.saturating_sub(start).min(PAGE));
+        if into > 0 {
+            // Let go of meanwhile, it's asked for again from its beginning.
+            if let Some(p) = self.pages.get_mut(&start).filter(|p| p.people.len() == size(into)) {
+                p.people.append(&mut people);
+                p.whole = nothing || p.people.len() >= full;
+            }
+            return;
+        }
+        let whole = nothing || people.len() >= full;
+        if self.pages.insert(start, Page { people, at: now, whole }).is_none() {
+            self.order.push_back(start);
+        }
+    }
+
     fn card(&mut self, address: &str, state: CardState, now: i64) {
         if self.cards.insert(address.to_string(), (state, now)).is_none() {
             self.card_order.push_back(address.to_string());

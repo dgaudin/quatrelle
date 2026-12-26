@@ -123,6 +123,19 @@ fn a_server_that_cannot_be_browsed_is_not_asked_again() {
     assert!(book.page(&c, 0).is_err());
     assert_eq!(hits(), before);
 
+    // An answer that can't be read, or an error that isn't a refusal, says nothing of the next.
+    let mut d = with_book(5);
+    d.mapi.book.cut_at = Some(60);
+    let server = serve(d);
+    let c = client(&server);
+    let mut book = Book::default();
+    assert!(book.page(&c, 0).is_err() && !book.is_off());
+    server.data.lock().unwrap().mapi.book.cut_at = None;
+    server.data.lock().unwrap().mapi.book.refused = Some(("QueryRows", 0x8007_000E));
+    assert!(book.page(&c, 0).is_err() && !book.is_off(), "out of memory, this once");
+    server.data.lock().unwrap().mapi.book.refused = None;
+    assert_eq!(book.page(&c, 0).unwrap().1.len(), 5);
+
     let mut d = with_book(150);
     d.mapi.book.forgets_after = Some(1);
     let server = serve(d);
@@ -175,10 +188,10 @@ fn hostile_rows_are_read_plain_and_bounded() {
             assert!(people.len() <= 1000);
         }
     }
-    let nobody = vec![None; 1_001];
+    let nobody = vec![None; 101];
     let rows = |n: usize| super::super::super::route::mapi::nspi::rows(0, 9, &[0x3900_0003], &nobody[..n]);
-    assert_eq!(table::rows(&rows(1_000)).unwrap().1.len(), 1_000);
-    assert!(table::rows(&rows(1_001)).is_err(), "more rows than an answer has");
+    assert_eq!(table::rows(&rows(100)).unwrap().1.len(), 100);
+    assert!(table::rows(&rows(101)).is_err(), "more rows than asked for");
 }
 
 /// The worker answers each question; what isn't offered is said as that.
@@ -211,6 +224,8 @@ fn the_worker_lists_searches_and_opens_a_card() {
     assert_eq!((card.postal.as_str(), card.assistant.as_str()), ("1 High St\n123 Town\nUtopia", "Cy"));
     assert_eq!(c.colleague_card("nobody@contoso.example").unwrap(), None);
     assert_eq!(c.colleague_card("not an address").unwrap(), None);
+    let shapes = server.data.lock().unwrap().shapes.clone();
+    assert_eq!(shapes, ["Default", "AllProperties", "AllProperties"], "all that's kept of someone for their card alone");
     assert_eq!(server.data.lock().unwrap().scopes.len(), 3, "one card asks one question: neither the manager nor the reports");
 
     let (mut pool, dir) = running(&server, "book");

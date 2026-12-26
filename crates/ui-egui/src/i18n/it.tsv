@@ -4926,3 +4926,5 @@ key	Right	Destra
 	Colleague's details	Scheda di un collega
 	Keep a copy of the address book	Conserva una copia della rubrica
 	Remove the copy of the address book	Rimuovi la copia della rubrica
+	For {address}, the address book gives this person, whose address is another.	Per {address} la rubrica indica questa persona, il cui indirizzo è diverso.
+	The server no longer offers a copy: this one, of {date}, won't be renewed.	Il server non offre più una copia: questa, del {date}, non verrà aggiornata.

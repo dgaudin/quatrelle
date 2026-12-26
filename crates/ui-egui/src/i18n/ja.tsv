@@ -4924,3 +4924,5 @@ key	Right	→
 	Colleague's details	同僚の詳細
 	Keep a copy of the address book	アドレス帳のコピーを保存
 	Remove the copy of the address book	アドレス帳のコピーを削除
+	For {address}, the address book gives this person, whose address is another.	{address} に対してアドレス帳が示すのはこのユーザーですが、アドレスは異なります。
+	The server no longer offers a copy: this one, of {date}, won't be renewed.	サーバーはコピーを提供しなくなりました。{date} のこのコピーは更新されません。

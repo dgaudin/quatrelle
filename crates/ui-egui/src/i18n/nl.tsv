@@ -4925,3 +4925,5 @@ key	Right	Rechts
 	Colleague's details	Gegevens van een collega
 	Keep a copy of the address book	Een kopie van het adresboek bewaren
 	Remove the copy of the address book	Kopie van het adresboek verwijderen
+	For {address}, the address book gives this person, whose address is another.	Voor {address} geeft het adresboek deze persoon, met een ander adres.
+	The server no longer offers a copy: this one, of {date}, won't be renewed.	De server biedt geen kopie meer aan: deze van {date} wordt niet meer vernieuwd.

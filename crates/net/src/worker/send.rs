@@ -18,9 +18,10 @@ const TICKED_AT_ONCE: usize = 2;
 
 /// The second connection's next job among those waiting: a message to send first (a question
 /// asked as recipients are written, MailTips, never holds one back), then the others in the
-/// order they came.
+/// order they came, the address book's window (a question as each name is typed) after them.
 fn next_quick(waiting: &mut VecDeque<Job>) -> Option<Job> {
-    let first = waiting.iter().position(|j| matches!(j, Job::Send { .. })).unwrap_or(0);
+    let first = waiting.iter().position(|j| matches!(j, Job::Send { .. }));
+    let first = first.or_else(|| waiting.iter().position(|j| !matches!(j, Job::Directory { .. }))).unwrap_or(0);
     waiting.remove(first)
 }
 
@@ -561,10 +562,12 @@ mod tests {
             sent_folder: None,
             options: Default::default(),
         };
-        let mut waiting: VecDeque<Job> = [tips(1), send, tips(2)].into_iter().collect();
+        let search = Job::Directory { account: "a1".into(), ask: quatrelle_model::addr::directory::DirectoryAsk::Search { query: "ana".into() } };
+        let mut waiting: VecDeque<Job> = [search, tips(1), send, tips(2)].into_iter().collect();
         assert!(matches!(next_quick(&mut waiting), Some(Job::Send { id: 3, .. })), "the send first");
         assert!(matches!(next_quick(&mut waiting), Some(Job::GetMailTips { ask: 1, .. })));
         assert!(matches!(next_quick(&mut waiting), Some(Job::GetMailTips { ask: 2, .. })));
+        assert!(matches!(next_quick(&mut waiting), Some(Job::Directory { .. })), "the address book looked through last");
         assert!(next_quick(&mut waiting).is_none());
     }
 

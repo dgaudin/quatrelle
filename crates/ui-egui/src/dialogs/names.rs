@@ -54,7 +54,7 @@ impl AddressSearch {
         // The directory's rows are what's in sight of it: looked at each frame, as it scrolls.
         if let Some(account) = self.source.strip_prefix("directory:").map(str::to_string) {
             if std::mem::take(&mut self.stale) {
-                self.listing.restart();
+                self.listing.restart(s);
                 self.list.clear();
             }
             self.listing.refresh(s, &account, &self.query);
@@ -80,7 +80,7 @@ impl AddressSearch {
     /// The person picked in the list.
     pub fn picked(&self) -> Option<&EmailAddress> {
         if self.in_directory() {
-            return self.listing.picked.as_ref().map(|(_, a)| a);
+            return self.listing.picked.as_ref();
         }
         self.selected.and_then(|i| self.list.get(i))
     }

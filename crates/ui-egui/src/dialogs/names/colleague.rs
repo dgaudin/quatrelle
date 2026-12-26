@@ -86,6 +86,10 @@ pub(in crate::dialogs) fn draw(ui: &mut Ui, f: &mut ColleagueForm, s: &Session, 
             Some(tf!("The address book couldn't be reached: {error}", error = crate::i18n::error(why)))
         }
         Some(CardState::No(_)) => Some(tl!("This server doesn't give its people's details.").to_string()),
+        // Another address of theirs, or someone else: what's shown, and written to, is what the server has.
+        Some(CardState::Known(c)) if !c.who.address.eq_ignore_ascii_case(f.who.email.trim()) => {
+            Some(tf!("For {address}, the address book gives this person, whose address is another.", address = f.who.email))
+        }
         Some(CardState::Known(_)) => None,
     };
     if let Some(note) = note {

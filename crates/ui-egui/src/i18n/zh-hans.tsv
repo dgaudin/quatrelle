@@ -4935,3 +4935,5 @@ key	Right	向右键
 	Colleague's details	同事的详细信息
 	Keep a copy of the address book	保留通讯簿的副本
 	Remove the copy of the address book	删除通讯簿的副本
+	For {address}, the address book gives this person, whose address is another.	对于 {address}，通讯簿给出的是此人，其地址不同。
+	The server no longer offers a copy: this one, of {date}, won't be renewed.	服务器不再提供副本：{date} 的这份副本不会再更新。

@@ -4923,3 +4923,5 @@ key	Right	Rechts
 	Colleague's details	Angaben zu einem Kollegen oder einer Kollegin
 	Keep a copy of the address book	Eine Kopie des Adressbuchs behalten
 	Remove the copy of the address book	Kopie des Adressbuchs entfernen
+	For {address}, the address book gives this person, whose address is another.	Für {address} nennt das Adressbuch diese Person, deren Adresse eine andere ist.
+	The server no longer offers a copy: this one, of {date}, won't be renewed.	Der Server bietet keine Kopie mehr an: Diese vom {date} wird nicht mehr erneuert.

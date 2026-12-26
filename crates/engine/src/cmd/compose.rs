@@ -57,7 +57,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(has_compose),
         CommandSpec::new("contacts.directory", "Search the directory", "Message › Names", search_directory).params(
             r#"{"query": string (the start of a name, a first or last name, an alias or an address), "account"?: string (an Exchange account)}"#,
-        ),
+        )
+        .asks(),
         CommandSpec::new("compose.replaceText", "Replace a stretch of the message", "Message", compose_replace_text)
             .params(
                 r#"{"from": number (byte offset), "to": number, "text": string, "field"?: "body" (default) | "subject" (the subject: byte offsets into it)}"#,

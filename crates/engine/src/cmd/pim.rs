@@ -405,6 +405,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"query"?: string}"#),
         CommandSpec::new("contact.addressBook", "Address book", "Message › Names", |s, v| {
             let source = p::str(v, "source").map_or_else(|| s.prefs.address_book.clone(), str::to_string);
+            if s.for_agent() && source.starts_with("directory:") {
+                return Err(CmdError::Failed("the organisation's address book is listed by `directory.list`, which asks the user; another is named by `source`".into()));
+            }
             let list = s.address_book(&source, p::str(v, "query").unwrap_or_default());
             Ok(json!(list.iter().map(|a| json!({"name": a.name, "email": a.email})).collect::<Vec<_>>()))
         })

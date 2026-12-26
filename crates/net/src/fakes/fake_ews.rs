@@ -326,6 +326,8 @@ pub struct Data {
     pub list_members: Vec<(String, Vec<(String, String)>)>,
     /// The `SearchScope` of each `ResolveNames` asked.
     pub scopes: Vec<String>,
+    /// How much of each person it asked for: its `ContactDataShape`, empty when none.
+    pub shapes: Vec<String>,
     /// The `User-Agent` of each request.
     pub agents: Vec<String>,
     /// The scheme each request's `Authorization` named (`""`: none), in order: what went before
@@ -595,6 +597,7 @@ impl Default for Data {
             unsaid_members: false,
             list_members: Vec::new(),
             scopes: Vec::new(),
+            shapes: Vec::new(),
             agents: Vec::new(),
             authorizations: Vec::new(),
             no_auth: Vec::new(),

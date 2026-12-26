@@ -19,10 +19,13 @@ use super::browsing::{DirectoryView, cut};
 use super::*;
 
 /// The account's file of the people seen, and the largest one read.
-const SEEN_DOC: &str = "directory-seen.json";
+pub(super) const SEEN_DOC: &str = "directory-seen.json";
 const SEEN_BYTES: u64 = 4 << 20;
 /// The most people seen kept: the oldest go first.
 const SEEN: usize = 2_000;
+/// Someone not seen for this long (seconds) isn't kept, nor suggested: half a year.
+const SEEN_FOR: i64 = 180 * DAY;
+const DAY: i64 = 86_400;
 /// The most addresses whose answer is kept at hand.
 const LOOKED: usize = 200;
 /// The file is written this long after a change (seconds), not at each answer.
@@ -63,6 +66,8 @@ pub(crate) struct Kept {
     opening: bool,
     /// The copy is being taken, since when.
     copying: Option<i64>,
+    /// The copies asked for and not answered: one taken off this computer on its way is among them.
+    out: u32,
     /// When the copy was last compared with the server's.
     looked: i64,
     /// Why it couldn't be taken.
@@ -120,6 +125,19 @@ impl Kept {
         self.doc.people.iter().map(|p| p.who.who())
     }
 
+    /// Those last seen too long ago go (told apart by the day: this is asked often). Whether any did.
+    fn expire(&mut self, now: i64) -> bool {
+        let since = oldest(now);
+        // The last seen last.
+        if !self.doc.people.first().is_some_and(|p| p.at < since) {
+            return false;
+        }
+        self.doc.people.retain(|p| p.at >= since);
+        self.looked_for.borrow_mut().clear();
+        self.changed.get_or_insert(now);
+        true
+    }
+
     /// Whether the copy is being taken: one nobody answered for in an hour isn't.
     fn is_copying(&self, now: i64) -> bool {
         self.copying.is_some_and(|since| now.saturating_sub(since) < COPY_GIVEN_UP)
@@ -173,6 +191,11 @@ impl Kept {
     }
 }
 
+/// The day before which someone seen isn't kept.
+fn oldest(now: i64) -> i64 {
+    now.saturating_sub(now.rem_euclid(DAY)).saturating_sub(SEEN_FOR)
+}
+
 impl Session {
     /// What's kept of an account's address book, read the first time it's wanted: the people
     /// seen here, the copy by the network layer ([`DirectoryAsk::Open`]).
@@ -180,6 +203,7 @@ impl Session {
         if !self.account(account).is_some_and(|a| a.config.ews.is_some()) {
             return;
         }
+        let now = self.clock.now;
         let kept = &mut self.contacts.directory.browsed.entry(account.to_string()).or_default().kept;
         if kept.read {
             return;
@@ -197,7 +221,12 @@ impl Session {
         // The file may have been changed: read as a server's answer is.
         let over = doc.people.len().saturating_sub(SEEN);
         doc.people.drain(..over);
-        doc.people = doc.people.into_iter().map(|p| SeenOne { who: p.who.cleaned(), at: p.at }).filter(|p| !p.who.address.is_empty()).collect();
+        doc.people = doc
+            .people
+            .into_iter()
+            .map(|p| SeenOne { who: p.who.cleaned(), at: p.at.min(now) })
+            .filter(|p| !p.who.address.is_empty() && p.at >= oldest(now))
+            .collect();
         kept.opening = doc.copy;
         kept.doc = doc;
         let people: Vec<Addressee> = kept.people().collect();
@@ -221,8 +250,12 @@ impl Session {
         }
     }
 
-    /// The copies kept, for the suggestions: `account`'s alone when it's one that has one.
+    /// The copies kept, for the suggestions: `account`'s alone when it's one that has one. None for
+    /// an agent, which the whole organisation would be given to a few at a time, unasked.
     pub(crate) fn copies(&self, account: Option<&str>) -> Vec<&Book> {
+        if self.for_agent() {
+            return Vec::new();
+        }
         let of = |id: &str| self.contacts.directory.browsed.get(id).and_then(|b| b.kept.copy());
         match account.and_then(of) {
             Some(book) => vec![book],
@@ -267,6 +300,8 @@ impl Session {
         if k.is_copying(now) {
             return;
         }
+        // One given up isn't waited for any more.
+        k.out = if k.copying.is_some() { 1 } else { k.out.saturating_add(1) };
         (k.copying, k.looked, k.no) = (Some(now), now, None);
         let known = k.copy.as_ref().map(Book::seq);
         self.jobs.push(Job::Directory { account: account.to_string(), ask: DirectoryAsk::Copy { known } });
@@ -279,13 +314,14 @@ impl Session {
         }
         let b = self.contacts.directory.browsed.entry(account.to_string()).or_default();
         // One on its way isn't kept when it comes ([`Session::apply_copy`]).
-        b.kept = Kept { read: true, ..Default::default() };
+        b.kept = Kept { read: true, out: b.kept.out, ..Default::default() };
         if let Some(store) = &self.store {
             for doc in [BOOK_DOC, SEEN_DOC] {
                 store.remove_account_doc(account, doc).map_err(|e| CmdError::Failed(e.to_string()))?;
             }
         }
         self.clear_directory_index();
+        self.reindex_seen();
         self.contacts.changed();
         Ok(json!({"kept": false}))
     }
@@ -293,8 +329,11 @@ impl Session {
     pub(super) fn apply_copy(&mut self, account: &str, ask: &DirectoryAsk, answer: Result<DirectorySaid, DirectoryNo>) {
         let Some(k) = self.contacts.directory.browsed.get_mut(account).map(|b| &mut b.kept) else { return };
         let taken = matches!(ask, DirectoryAsk::Copy { .. });
-        // Taken off this computer meanwhile: what comes goes too.
-        let unwanted = if taken { k.copying.take().is_none() } else { !std::mem::take(&mut k.opening) };
+        // Taken off this computer meanwhile: what comes goes too, unless it was asked for again.
+        let unwanted = if taken { k.copying.is_none() && k.copy.is_none() } else { !std::mem::take(&mut k.opening) };
+        if taken {
+            k.out = k.out.saturating_sub(1);
+        }
         if unwanted {
             if matches!(answer, Ok(DirectorySaid::Book { fresh: true, .. }))
                 && let Some(store) = &self.store
@@ -303,6 +342,13 @@ impl Session {
                 log::warn!("{account}: a copy of the address book nobody wants any more stays: {e}");
             }
             return;
+        }
+        if taken {
+            // Two were asked for: the first one good is taken, and only the last one's failure said.
+            if !matches!(answer, Ok(DirectorySaid::Book { .. })) && (k.copying.is_none() || k.out > 0) {
+                return;
+            }
+            k.copying = None;
         }
         match answer {
             Ok(DirectorySaid::Book { book, .. }) => {
@@ -328,8 +374,14 @@ impl Session {
     /// The people seen saved when it's time, and the copies compared with the server's once a
     /// day. Called often: cheap when nothing is due.
     pub(crate) fn directory_due(&mut self) {
-        self.keep_seen_due();
         let now = self.clock.now;
+        let aged = self.contacts.directory.browsed.values_mut().map(|b| b.kept.expire(now)).filter(|gone| *gone).count();
+        if aged > 0 {
+            self.clear_directory_index();
+            self.reindex_seen();
+            self.contacts.changed();
+        }
+        self.keep_seen_due();
         let due: Vec<String> = self
             .accounts
             .iter()

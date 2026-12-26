@@ -31,8 +31,8 @@ pub struct Listing {
     rows: usize,
     /// How wide the rows were last drawn.
     across: f32,
-    /// The one clicked: they stay picked while the list goes on.
-    pub picked: Option<(usize, EmailAddress)>,
+    /// The one clicked: they stay picked while the list goes on, wherever they are in it.
+    pub picked: Option<EmailAddress>,
 }
 
 impl Listing {
@@ -40,6 +40,7 @@ impl Listing {
     pub(super) fn refresh(&mut self, s: &mut Session, account: &str, query: &str) {
         if self.account != account {
             *self = Listing { account: account.to_string(), ..Default::default() };
+            s.directory_again(account);
         }
         let rows = if self.rows == 0 { FIRST } else { self.rows };
         self.view = s.directory_view(account, query, self.from, rows);
@@ -49,7 +50,8 @@ impl Listing {
     }
 
     /// Back at the top, no one picked: the search changed.
-    pub(super) fn restart(&mut self) {
+    pub(super) fn restart(&mut self, s: &mut Session) {
+        s.directory_again(&self.account);
         (self.from, self.picked) = (0, None);
     }
 
@@ -124,12 +126,12 @@ pub(super) fn list(ui: &mut Ui, id: egui::Id, f: &mut Listing, query: &str, t: &
         for i in range {
             let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
             f.across = rect.width();
-            let on = f.picked.as_ref().is_some_and(|(p, _)| *p == i);
             let Some(c) = f.row(i) else {
                 cell(ui, rect.shrink2(vec2(6.0, 0.0)), "…", theme::regular(13.5), t.faint);
                 continue;
             };
             let who = c.who().email();
+            let on = !c.address.is_empty() && f.picked.as_ref().is_some_and(|p| p.email.eq_ignore_ascii_case(&c.address));
             let mut words = vec![c.display()];
             words.extend([c.title.as_str(), c.department.as_str(), c.office.as_str(), c.phone.as_str()].into_iter().filter(|x| !x.is_empty()));
             r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, !c.address.is_empty(), on, words.join(", ")));
@@ -148,13 +150,17 @@ pub(super) fn list(ui: &mut Ui, id: egui::Id, f: &mut Listing, query: &str, t: &
             let r = r.on_hover_text(format!("{}\n{}", words.join("\n"), c.address));
             chosen |= r.double_clicked();
             if r.clicked() || r.double_clicked() {
-                f.picked = Some((i, who));
+                f.picked = Some(who);
             }
         }
     });
     // What the window holds, asked for at the next frame, with a few rows past each end.
     let from = seen.start.saturating_sub(10);
     let rows = seen.len().saturating_add(20).clamp(FIRST, VIEW_ROWS);
+    // One letter is searched after a moment, with nothing else to draw a frame for.
+    if f.view.searching {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
+    }
     if (from, rows) != (f.from, f.rows) {
         (f.from, f.rows) = (from, rows);
         ui.ctx().request_repaint();
@@ -182,8 +188,11 @@ fn said(ui: &mut Ui, f: &Listing, query: &str, t: &Tokens) {
         None => None,
     };
     let seen = v.seen.map(|_| tf!("People seen before, up to {date}, kept on this computer", date = f.seen_on));
+    // A copy with nothing newer to come.
+    let old = (v.copy.is_some() && f.copy.no == Some(DirectoryNo::NoCopy))
+        .then(|| tf!("The server no longer offers a copy: this one, of {date}, won't be renewed.", date = f.copied_on));
     egui::Frame::new().inner_margin(Margin { left: 6, right: 6, top: 4, bottom: 0 }).show(ui, |ui| {
-        for line in [line, seen].into_iter().flatten() {
+        for line in [line, seen, old].into_iter().flatten() {
             ui.add(egui::Label::new(RichText::new(line).color(t.dim).small()).wrap());
         }
     });
@@ -213,11 +222,11 @@ pub(super) fn copy(ui: &mut Ui, f: &Listing, t: &Tokens, acts: &mut Vec<Action>)
             Some(DirectoryNo::Failed { why }) => {
                 ui.label(small(tf!("The copy couldn't be taken: {error}", error = crate::i18n::error(why))));
             }
-            Some(_) => {
+            Some(_) if f.copy.kept.is_none() => {
                 ui.label(small(tl!("This server offers no copy of its address book. The people you see are kept instead.").to_string()));
                 return;
             }
-            None => {}
+            _ => {}
         }
         let run = |id: &'static str| Action::Run(id, json!({"account": f.account}));
         let tip = tl!("To look someone up without the server, and as you type a name. Compared with the server's once a day.");

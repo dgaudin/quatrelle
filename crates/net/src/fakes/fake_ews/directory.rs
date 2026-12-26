@@ -34,6 +34,7 @@ impl Data {
         let scope = op.attr("SearchScope").unwrap_or("ActiveDirectory").to_string();
         if self.scopes.len() < 1000 {
             self.scopes.push(scope.clone());
+            self.shapes.push(op.attr("ContactDataShape").unwrap_or_default().to_string());
         }
         let entry = op.child("UnresolvedEntry").map(|e| e.text.clone()).unwrap_or_default();
         // grommunio doesn't resolve an X.500 name.

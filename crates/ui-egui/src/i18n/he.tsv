@@ -4924,3 +4924,5 @@ key	Right	חץ ימינה
 	Colleague's details	פרטי עמית לעבודה
 	Keep a copy of the address book	שמירת עותק של פנקס הכתובות
 	Remove the copy of the address book	הסרת העותק של פנקס הכתובות
+	For {address}, the address book gives this person, whose address is another.	עבור {address} פנקס הכתובות נותן את האדם הזה, שכתובתו אחרת.
+	The server no longer offers a copy: this one, of {date}, won't be renewed.	השרת אינו מציע עוד עותק: עותק זה, מ-{date}, לא יחודש.

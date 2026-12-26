@@ -4938,3 +4938,5 @@ key	Right	向右鍵
 	Colleague's details	同事的詳細資料
 	Keep a copy of the address book	保留通訊錄的複本
 	Remove the copy of the address book	移除通訊錄的複本
+	For {address}, the address book gives this person, whose address is another.	對於 {address}，通訊錄提供的是此人，其地址不同。
+	The server no longer offers a copy: this one, of {date}, won't be renewed.	伺服器不再提供複本：{date} 的這份複本不會再更新。

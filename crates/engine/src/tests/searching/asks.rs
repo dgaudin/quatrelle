@@ -175,6 +175,12 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("contact.exportPdf", json!({"path": "/tmp/c.pdf"})),
         ("people.exportPdf", json!({"path": "/tmp/p.pdf"})),
         ("task.exportPdf", json!({"path": "/tmp/t.pdf"})),
+        // The organisation's people, by whoever's name begins so.
+        ("contacts.directory", json!({"query": "zo"})),
+        ("directory.list", json!({})),
+        ("directory.card", json!({"address": "ann@contoso.example"})),
+        ("directory.download", json!({})),
+        ("directory.forget", json!({})),
         ("tasks.exportPdf", json!({"path": "/tmp/t.pdf"})),
         ("calendar.exportPdf", json!({"path": "/tmp/c.pdf"})),
         // A message going out, gone for good before it went.

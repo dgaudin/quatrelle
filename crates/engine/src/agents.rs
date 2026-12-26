@@ -312,6 +312,11 @@ impl Session {
         ran
     }
 
+    /// Whether the command running is an agent's.
+    pub(crate) fn for_agent(&self) -> bool {
+        self.talk_chats.groups.by_agent
+    }
+
     /// Whether agents read the account `id`: not one kept from them.
     pub fn agent_sees(&self, id: &str) -> bool {
         !self.prefs.agents_hidden.iter().any(|a| a == id)

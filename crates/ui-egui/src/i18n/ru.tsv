@@ -4928,3 +4928,5 @@ key	Right	Вправо
 	Colleague's details	Сведения о коллеге
 	Keep a copy of the address book	Хранить копию адресной книги
 	Remove the copy of the address book	Удалить копию адресной книги
+	For {address}, the address book gives this person, whose address is another.	Для адреса {address} адресная книга указывает этого человека, адрес которого другой.
+	The server no longer offers a copy: this one, of {date}, won't be renewed.	Сервер больше не предоставляет копию: эта, от {date}, обновляться не будет.

@@ -4926,3 +4926,5 @@ key	Right	Direita
 	Colleague's details	Dados de um colega
 	Keep a copy of the address book	Manter uma cópia do catálogo de endereços
 	Remove the copy of the address book	Remover a cópia do catálogo de endereços
+	For {address}, the address book gives this person, whose address is another.	Para {address}, o catálogo de endereços indica esta pessoa, cujo endereço é outro.
+	The server no longer offers a copy: this one, of {date}, won't be renewed.	O servidor não oferece mais uma cópia: esta, de {date}, não será renovada.

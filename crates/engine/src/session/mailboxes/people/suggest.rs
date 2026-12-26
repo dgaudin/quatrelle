@@ -210,6 +210,10 @@ impl Session {
         if q.is_empty() {
             return Vec::new();
         }
+        // An agent isn't given all the user is, nor is what it's given shown to them.
+        if self.for_agent() {
+            return self.suggestion_pass(account, kinds, &q);
+        }
         let (revision, now) = (self.contacts_revision(), self.clock.now);
         let reading = self.contacts_pending();
         if let Some(c) = self.people.suggest_cache.get(&field)

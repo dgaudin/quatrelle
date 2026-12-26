@@ -114,12 +114,159 @@ fn a_name_typed_is_searched_once_it_settles() {
     for q in ["a", "an", "ann", "ann "] {
         assert!(s.directory_view(&org, q, 0, 30).searching);
     }
-    assert_eq!(asked(&mut s), [DirectoryAsk::Search { query: "a".into() }]);
-    says(&mut s, DirectoryAsk::Search { query: "a".into() }, Ok(DirectorySaid::Found { people: vec![colleague(1)], more: true }));
+    assert_eq!(asked(&mut s), [DirectoryAsk::Search { query: "an".into() }], "one letter alone waits");
+    says(&mut s, DirectoryAsk::Search { query: "an".into() }, Ok(DirectorySaid::Found { people: vec![colleague(1)], more: true }));
     assert_eq!(asked(&mut s), [DirectoryAsk::Search { query: "ann".into() }]);
     says(&mut s, DirectoryAsk::Search { query: "ann".into() }, Ok(DirectorySaid::Found { people: vec![colleague(2)], more: false }));
     let v = s.directory_view(&org, "ann", 0, 30);
     assert_eq!((v.rows, v.more, v.searching), (vec![Some(colleague(2))], false, false));
+    // One letter (a whole name, in some languages) is searched once nothing more is typed.
+    assert!(s.directory_view(&org, "李", 0, 30).searching && asked(&mut s).is_empty());
+    s.clock.now += 2;
+    assert!(s.directory_view(&org, "李", 0, 30).searching);
+    assert_eq!(asked(&mut s), [DirectoryAsk::Search { query: "李".into() }]);
+}
+
+/// A server that gives fewer people than a page asked for: those after are asked for from where
+/// it stopped, none left out and no empty row; one that gives no more ends there.
+#[test]
+fn a_short_page_is_gone_on_with() {
+    let (mut s, org) = organisation();
+    let part = |from: u32, to: u32| Ok(DirectorySaid::Page { total: 250, people: (from..to).map(colleague).collect() });
+    s.directory_view(&org, "", 0, 100);
+    asked(&mut s);
+    says(&mut s, DirectoryAsk::Page { offset: 0 }, part(0, 60));
+    let v = s.directory_view(&org, "", 0, 100);
+    assert_eq!((v.rows[59].clone(), v.rows[60].clone(), v.searching), (Some(colleague(59)), None, true), "on its way, not an empty row");
+    assert_eq!(asked(&mut s), [DirectoryAsk::Page { offset: 60 }]);
+    says(&mut s, DirectoryAsk::Page { offset: 60 }, part(60, 100));
+    let v = s.directory_view(&org, "", 0, 100);
+    assert!((0..100).all(|i| v.rows[i as usize] == Some(colleague(i))) && !v.searching);
+    s.directory_view(&org, "", 200, 100);
+    assert_eq!(asked(&mut s), [DirectoryAsk::Page { offset: 200 }]);
+    says(&mut s, DirectoryAsk::Page { offset: 200 }, part(200, 210));
+    s.directory_view(&org, "", 200, 100);
+    assert_eq!(asked(&mut s), [DirectoryAsk::Page { offset: 210 }]);
+    says(&mut s, DirectoryAsk::Page { offset: 210 }, part(0, 0));
+    assert!(!s.directory_view(&org, "", 200, 100).searching);
+    assert!(asked(&mut s).is_empty(), "it has no more");
+}
+
+/// Taken off this computer then asked for again while the first is on its way: the copy stays,
+/// in memory and on the disk, whichever of the two answers comes first, or fails.
+#[test]
+fn a_copy_forgotten_then_asked_for_again_stays() {
+    for first_fails in [false, true] {
+        let store = Store::memory();
+        let (mut s, org) = organisation_in(store.clone());
+        s.run("directory.download", &json!({})).unwrap();
+        s.run("directory.forget", &json!({})).unwrap();
+        s.run("directory.download", &json!({})).unwrap();
+        let ask = DirectoryAsk::Copy { known: None };
+        assert_eq!(asked(&mut s), [ask.clone(), ask.clone()]);
+        let good = || Ok(DirectorySaid::Book { book: copy(5, 1), fresh: true });
+        let first = if first_fails { Err(DirectoryNo::Failed { why: "busy".into() }) } else { good() };
+        // The network layer writes the file, then answers.
+        let write = || store.save_account_doc(&org, "directory.json", &BookFile::from(copy(5, 1))).unwrap();
+        if !first_fails {
+            write();
+        }
+        says(&mut s, ask.clone(), first);
+        write();
+        says(&mut s, ask, good());
+        let state = s.directory_copy(&org);
+        assert_eq!((state.kept, state.taking, state.no), (Some((5, 5_000)), false, None), "{first_fails}");
+        assert_eq!(store.snapshot(|f| f.contains("directory.json")).len(), 1, "{first_fails}: the file too");
+    }
+}
+
+/// The copy of one account forgotten leaves the people seen in another's, suggested still.
+#[test]
+fn forgetting_a_copy_leaves_the_others_people() {
+    let (mut s, org) = organisation();
+    let mut other = s.account(&org).unwrap().config.clone();
+    (other.id, other.email) = (String::new(), "ann@fabrikam.example".into());
+    s.add_account(other, None).unwrap();
+    let other = s.accounts.iter().find(|a| a.config.email.contains("fabrikam")).unwrap().config.id.clone();
+    let sam = Colleague { name: "Sam Reed".into(), address: "sam@fabrikam.example".into(), ..Default::default() };
+    for (account, who) in [(&org, colleague(1)), (&other, sam)] {
+        let ask = DirectoryAsk::Search { query: "xx".into() };
+        s.apply(Event::Directory { account: account.clone(), ask, answer: Ok(DirectorySaid::Found { people: vec![who], more: false }) });
+    }
+    s.run("directory.forget", &json!({"account": org})).unwrap();
+    let field = crate::FieldId { window: 1, name: "to" };
+    let mut offered = |q: &str| s.people_suggest(field, None, &quatrelle_model::addr::Accepts::RECIPIENTS, q).len();
+    assert_eq!((offered("person"), offered("sam")), (0, 1));
+}
+
+/// The people seen go half a year after they were last, whether Quatrelle ran meanwhile or not;
+/// a day in the future is today.
+#[test]
+fn the_people_seen_go_after_a_while() {
+    const DAY: i64 = 86_400;
+    let store = Store::memory();
+    let (mut s, org) = organisation_in(store.clone());
+    s.clock.now = 1_000 * DAY;
+    let found = |i| Ok(DirectorySaid::Found { people: vec![colleague(i)], more: false });
+    says(&mut s, DirectoryAsk::Search { query: "old".into() }, found(1));
+    s.clock.now += 100 * DAY;
+    says(&mut s, DirectoryAsk::Search { query: "new".into() }, found(2));
+    s.clock.now += 11;
+    s.tick();
+    s.clock.now += 100 * DAY;
+    s.tick();
+    let known = |s: &Session| [1, 2].map(|i| s.colleague_kept(&org, &format!("p{i}@contoso.example")).is_some());
+    assert_eq!(known(&s), [false, true]);
+    let field = crate::FieldId { window: 1, name: "to" };
+    let accepts = quatrelle_model::addr::Accepts::RECIPIENTS;
+    assert_eq!(s.people_suggest(field, Some(&org), &accepts, "person").len(), 1, "nor suggested");
+    s.clock.now += 11;
+    s.tick();
+    drop(s);
+    let mut s = Session::open(Some(store), quatrelle_model::dates::Clock::new(1_300 * DAY, 0));
+    assert!(s.people_suggest(field, Some(&org), &accepts, "person").is_empty());
+}
+
+/// An account removed, its data file kept: neither the copy of its organisation's address book
+/// nor the people seen stay in that file, which can be opened again or given to someone.
+#[test]
+fn a_data_file_kept_has_no_address_book() {
+    let dir = std::env::temp_dir().join(format!("quatrelle-engine-directory-file-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let store = Store::open_packed(dir.join("app"), dir.join("Files")).unwrap();
+    let (mut s, org) = organisation_in(store.clone());
+    store.save_account_doc(&org, "directory.json", &BookFile::from(copy(5, 1))).unwrap();
+    store.save_account_doc(&org, "directory-seen.json", &json!({"copy": true})).unwrap();
+    store.save_account_doc(&org, "other.json", &json!({"kept": true})).unwrap();
+    let kept = s.remove_account(&org).unwrap()["dataFile"].as_str().expect("a data file kept").to_string();
+    let other = Store::open_packed(dir.join("other"), dir.join("Other Files")).unwrap();
+    other.import_data_file("again", std::path::Path::new(&kept)).unwrap();
+    let doc = |name: &str| other.load_account_doc::<Value>("again", name).unwrap();
+    assert_eq!(doc("other.json"), json!({"kept": true}));
+    assert_eq!((doc("directory.json"), doc("directory-seen.json")), (Value::Null, Value::Null));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// What suggests people to an agent leaves the copy out, and what the user is offered in the
+/// same field is still theirs; the directory's server is asked for an agent only by what asks first.
+#[test]
+fn an_agent_is_not_given_the_copy() {
+    let (mut s, org) = organisation();
+    says(&mut s, DirectoryAsk::Search { query: "xx".into() }, Ok(DirectorySaid::Found { people: vec![], more: false }));
+    s.run("directory.download", &json!({})).unwrap();
+    says(&mut s, DirectoryAsk::Copy { known: None }, Ok(DirectorySaid::Book { book: copy(50, 1), fresh: true }));
+    asked(&mut s);
+    let typed = json!({"window": 1, "field": "to", "text": "person"});
+    let n = |r: crate::CmdResult| r.unwrap().as_array().unwrap().len();
+    for _ in 0..2 {
+        assert_eq!(n(s.run("people.suggest", &typed)), 8);
+        assert_eq!(n(s.run_for_agent("people.suggest", &typed)), 0);
+        assert_eq!(n(s.run_for_agent("contacts.suggest", &json!({"query": "person"}))), 0);
+    }
+    assert!(s.registry().get("contacts.directory").unwrap().asks.is_some());
+    let book = json!({"source": format!("directory:{org}"), "query": "person"});
+    assert!(s.run_for_agent("contact.addressBook", &book).is_err());
+    assert!(s.take_jobs().iter().all(|j| !matches!(j, Job::SearchDirectory { .. })));
 }
 
 /// What a server can't do is said as that, and not asked again; what failed is, a minute later.
@@ -143,6 +290,12 @@ fn what_a_server_cannot_do_is_said() {
     let v = s.directory_view(&org, "par", 0, 30);
     assert_eq!((v.no, v.rows), (Some(DirectoryNo::Failed { why: "offline".into() }), vec![Some(zoe)]));
     asked(&mut s);
+    s.directory_again(&org);
+    s.directory_view(&org, "par", 0, 30);
+    assert_eq!(asked(&mut s), [DirectoryAsk::Search { query: "par".into() }], "at the person's next gesture");
+    says(&mut s, DirectoryAsk::Search { query: "par".into() }, Err(DirectoryNo::Failed { why: "offline".into() }));
+    s.directory_again(&org);
+    assert!(s.directory_view(&org, "", 0, 30).no == Some(DirectoryNo::NotBrowsable) && asked(&mut s).is_empty(), "what it can't do isn't");
     s.clock.now += 61;
     s.directory_view(&org, "par", 0, 30);
     assert_eq!(asked(&mut s), [DirectoryAsk::Search { query: "par".into() }]);
@@ -267,6 +420,8 @@ fn the_people_seen_are_kept_and_go_with_the_account() {
     assert_eq!(asked(&mut s), [DirectoryAsk::Open]);
     says(&mut s, DirectoryAsk::Open, Ok(DirectorySaid::Book { book: copy(5, 1), fresh: false }));
     assert_eq!(s.directory_view(&org, "", 0, 30).total, 5);
+    let files = || store.snapshot(|f| f.contains("directory")).len();
+    assert!(files() > 0);
     s.remove_account(&org).unwrap();
-    assert!(store.written().keys().all(|f| !f.contains("directory")), "{:?}", store.written().keys());
+    assert_eq!(files(), 0);
 }

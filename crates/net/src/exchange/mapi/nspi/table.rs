@@ -18,7 +18,7 @@ const NOT_FOUND: u32 = 0x8004_010F;
 const UNSPECIFIED: u16 = 0x0000;
 const ERROR: u16 = 0x000A;
 /// The most rows an answer is read for (a page's).
-const MAX_ROWS: u32 = 1000;
+const MAX_ROWS: u32 = quatrelle_model::addr::directory::PAGE;
 /// The longest text read, in UTF-16 units or bytes (the server cuts at 255).
 const MAX_TEXT: usize = 8 << 10;
 
