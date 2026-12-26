@@ -5324,3 +5324,31 @@ notification	Flag	Sinalizar
 	Deleted from its notification: {subject}	Excluída pela notificação: {subject}
 	Act on the message of a notification	Agir na mensagem de uma notificação
 	Which new mail is told	Quais novos e-mails são anunciados
+# What became of a message sent: its votes and its receipts
+	{choice}: {n}	{choice}: {n}
+	No answer: {n}	Sem resposta: {n}
+	Not delivered: {n}	Não entregue: {n}
+	Delayed: {n}	Atrasada: {n}
+	Delivered: {n}	Entregue: {n}
+	Read: {n}	Lida: {n}
+	Deleted unread: {n}	Excluída sem ler: {n}
+	No receipt yet	Nenhuma confirmação ainda
+	This message asked for no vote and no receipt, and nothing was reported about it.	Esta mensagem não pedia voto nem confirmação, e nada foi informado sobre ela.
+	Looking for the answers and the receipts…	Procurando as respostas e as confirmações…
+	Show each recipient	Mostrar cada destinatário
+	Hide the recipients	Ocultar os destinatários
+	Answered {choice}, {when}	Respondeu {choice}, {when}
+	Not delivered, {when}	Não entregue, {when}
+	Not delivered yet, {when}	Ainda não entregue, {when}
+	Delivered, {when}	Entregue, {when}
+	Read, {when}	Lida, {when}
+	Deleted unread, {when}	Excluída sem ler, {when}
+	Nothing said of its delivery yet	Nada ainda sobre a entrega
+	Nothing said of its reading yet	Nada ainda sobre a leitura
+	Not counted:	Não contados:
+	{who} ({what}): your server couldn't confirm who this is from.	{who} ({what}): seu servidor não pôde confirmar de quem isto vem.
+	{who} ({what}): this message wasn't sent to this address from here.	{who} ({what}): esta mensagem não foi enviada a este endereço a partir daqui.
+	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	A cópia desta mensagem guardada aqui não diz quem estava em Cco: essas pessoas não estão na lista.
+	Reports not downloaded yet: {n}	Relatórios ainda não baixados: {n}
+	There was too much mail to look through: some answers or receipts may be missing.	Havia mensagens demais para examinar: podem faltar respostas ou confirmações.
+	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Esta confirmação de leitura não corresponde a nenhuma mensagem encontrada entre as enviadas. Talvez não seja sobre uma das suas.

@@ -5326,3 +5326,31 @@ notification	Flag	Пометить
 	Deleted from its notification: {subject}	Удалено из уведомления: {subject}
 	Act on the message of a notification	Действие с сообщением из уведомления
 	Which new mail is told	О какой новой почте сообщать
+# What became of a message sent: its votes and its receipts
+	{choice}: {n}	{choice}: {n}
+	No answer: {n}	Без ответа: {n}
+	Not delivered: {n}	Не доставлено: {n}
+	Delayed: {n}	Задерживается: {n}
+	Delivered: {n}	Доставлено: {n}
+	Read: {n}	Прочитано: {n}
+	Deleted unread: {n}	Удалено непрочитанным: {n}
+	No receipt yet	Уведомлений пока нет
+	This message asked for no vote and no receipt, and nothing was reported about it.	В этом письме не запрашивались ни голосование, ни уведомления, и о нём ничего не сообщалось.
+	Looking for the answers and the receipts…	Поиск ответов и уведомлений…
+	Show each recipient	Показать каждого получателя
+	Hide the recipients	Скрыть получателей
+	Answered {choice}, {when}	Ответ: {choice}, {when}
+	Not delivered, {when}	Не доставлено, {when}
+	Not delivered yet, {when}	Ещё не доставлено, {when}
+	Delivered, {when}	Доставлено, {when}
+	Read, {when}	Прочитано, {when}
+	Deleted unread, {when}	Удалено непрочитанным, {when}
+	Nothing said of its delivery yet	О доставке пока ничего не известно
+	Nothing said of its reading yet	О прочтении пока ничего не известно
+	Not counted:	Не учтено:
+	{who} ({what}): your server couldn't confirm who this is from.	{who} ({what}): ваш сервер не смог подтвердить, от кого это.
+	{who} ({what}): this message wasn't sent to this address from here.	{who} ({what}): это письмо не отправлялось отсюда на этот адрес.
+	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	В хранящейся здесь копии этого письма не указано, кто был в скрытой копии: этих людей нет в списке.
+	Reports not downloaded yet: {n}	Отчётов ещё не загружено: {n}
+	There was too much mail to look through: some answers or receipts may be missing.	Писем для просмотра было слишком много: некоторые ответы или уведомления могут отсутствовать.
+	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Это уведомление о прочтении не соответствует ни одному из найденных отправленных писем. Возможно, оно не о вашем письме.

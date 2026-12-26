@@ -305,7 +305,9 @@ fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action
                 }
 
                 assistant::panel(s, &t, ui, &r.key, acts);
-                if let Some((choices, voted)) = &voting {
+                if s.is_sent_copy(&r.key) {
+                    header::tracking::card(s, &t, ui, &r.key);
+                } else if let Some((choices, voted)) = &voting {
                     vote_bar(ui, &t, &r.key, choices, voted, vote_sending.as_deref(), acts);
                     ui.add_space(8.0);
                 }

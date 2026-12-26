@@ -5330,3 +5330,31 @@ notification	Flag	علامة
 	Deleted from its notification: {subject}	حُذفت من إشعارها: {subject}
 	Act on the message of a notification	تنفيذ إجراء على رسالة إشعار
 	Which new mail is told	أي بريد جديد يُعلن عنه
+# What became of a message sent: its votes and its receipts
+	{choice}: {n}	{choice}: {n}
+	No answer: {n}	بلا رد: {n}
+	Not delivered: {n}	لم تُسلَّم: {n}
+	Delayed: {n}	متأخرة: {n}
+	Delivered: {n}	سُلِّمت: {n}
+	Read: {n}	قُرئت: {n}
+	Deleted unread: {n}	حُذفت دون قراءة: {n}
+	No receipt yet	لا إيصال بعد
+	This message asked for no vote and no receipt, and nothing was reported about it.	لم تطلب هذه الرسالة تصويتًا ولا إيصالًا، ولم يُبلَّغ عنها بشيء.
+	Looking for the answers and the receipts…	جارٍ البحث عن الردود والإيصالات…
+	Show each recipient	إظهار كل مستلم
+	Hide the recipients	إخفاء المستلمين
+	Answered {choice}, {when}	الرد: {choice}، {when}
+	Not delivered, {when}	لم تُسلَّم، {when}
+	Not delivered yet, {when}	لم تُسلَّم بعد، {when}
+	Delivered, {when}	سُلِّمت، {when}
+	Read, {when}	قُرئت، {when}
+	Deleted unread, {when}	حُذفت دون قراءة، {when}
+	Nothing said of its delivery yet	لا معلومات عن تسليمها بعد
+	Nothing said of its reading yet	لا معلومات عن قراءتها بعد
+	Not counted:	غير محسوبة:
+	{who} ({what}): your server couldn't confirm who this is from.	{who} ({what}): لم يتمكن خادمك من تأكيد مصدر هذا.
+	{who} ({what}): this message wasn't sent to this address from here.	{who} ({what}): لم تُرسَل هذه الرسالة إلى هذا العنوان من هنا.
+	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	نسخة هذه الرسالة المحفوظة هنا لا تذكر من كان في النسخة المخفية: هؤلاء ليسوا في القائمة.
+	Reports not downloaded yet: {n}	تقارير لم تُنزَّل بعد: {n}
+	There was too much mail to look through: some answers or receipts may be missing.	كان هناك بريد أكثر مما يمكن فحصه: قد تنقص بعض الردود أو الإيصالات.
+	This read receipt matches no message found in your sent mail. It may not be about one of yours.	لا يطابق إيصال القراءة هذا أي رسالة موجودة في بريدك المرسل. قد لا يخص رسالة منك.

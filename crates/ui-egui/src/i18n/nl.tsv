@@ -5323,3 +5323,31 @@ notification	Flag	Markeren
 	Deleted from its notification: {subject}	Vanuit de melding verwijderd: {subject}
 	Act on the message of a notification	Iets doen met het bericht van een melding
 	Which new mail is told	Welke nieuwe e-mail wordt gemeld
+# What became of a message sent: its votes and its receipts
+	{choice}: {n}	{choice}: {n}
+	No answer: {n}	Geen antwoord: {n}
+	Not delivered: {n}	Niet bezorgd: {n}
+	Delayed: {n}	Vertraagd: {n}
+	Delivered: {n}	Bezorgd: {n}
+	Read: {n}	Gelezen: {n}
+	Deleted unread: {n}	Ongelezen verwijderd: {n}
+	No receipt yet	Nog geen bevestiging
+	This message asked for no vote and no receipt, and nothing was reported about it.	Dit bericht vroeg niet om een stem of een bevestiging, en er is niets over gemeld.
+	Looking for the answers and the receipts…	Antwoorden en bevestigingen zoeken…
+	Show each recipient	Elke ontvanger tonen
+	Hide the recipients	Ontvangers verbergen
+	Answered {choice}, {when}	Antwoordde {choice}, {when}
+	Not delivered, {when}	Niet bezorgd, {when}
+	Not delivered yet, {when}	Nog niet bezorgd, {when}
+	Delivered, {when}	Bezorgd, {when}
+	Read, {when}	Gelezen, {when}
+	Deleted unread, {when}	Ongelezen verwijderd, {when}
+	Nothing said of its delivery yet	Nog niets over de bezorging
+	Nothing said of its reading yet	Nog niets over het lezen
+	Not counted:	Niet meegeteld:
+	{who} ({what}): your server couldn't confirm who this is from.	{who} ({what}): uw server kon niet bevestigen van wie dit komt.
+	{who} ({what}): this message wasn't sent to this address from here.	{who} ({what}): dit bericht is niet van hieruit naar dit adres verzonden.
+	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	De kopie van dit bericht die hier wordt bewaard, vermeldt niet wie er in BCC stond: die personen staan niet in de lijst.
+	Reports not downloaded yet: {n}	Nog niet gedownloade rapporten: {n}
+	There was too much mail to look through: some answers or receipts may be missing.	Er was te veel post om te doorzoeken: er kunnen antwoorden of bevestigingen ontbreken.
+	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Deze leesbevestiging hoort bij geen bericht dat bij uw verzonden berichten is gevonden. Misschien gaat het niet over een van uw berichten.

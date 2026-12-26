@@ -14,7 +14,7 @@ use super::*;
 const SHOWN: usize = 5;
 
 /// One line above the message: its icon, and its text, in small, on as many lines as it needs.
-fn line(ui: &mut Ui, icon: Icon, tint: Color32, text: &str, color: Color32) {
+pub(super) fn line(ui: &mut Ui, icon: Icon, tint: Color32, text: &str, color: Color32) {
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         let (ir, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
@@ -71,13 +71,13 @@ pub(super) fn about(s: &Session, t: &Tokens, ui: &mut Ui, key: &MessageKey, p: &
 fn report(t: &Tokens, ui: &mut Ui, a: &quatrelle_engine::AboutSent, acts: &mut Vec<Action>) {
     // What it claims is worth its message: without one, only that it matches nothing.
     let Some(sent) = &a.sent else {
-        line(
-            ui,
-            Icon::Warning,
-            t.warn,
-            tl!("This delivery report matches no message found in your sent mail. It may not be about one of yours."),
-            t.text,
-        );
+        let reading = a.report.recipients.iter().any(|r| matches!(r.action, Report::Displayed | Report::Deleted));
+        let why = if reading {
+            tl!("This read receipt matches no message found in your sent mail. It may not be about one of yours.")
+        } else {
+            tl!("This delivery report matches no message found in your sent mail. It may not be about one of yours.")
+        };
+        line(ui, Icon::Warning, t.warn, why, t.text);
         return;
     };
     for r in a.report.recipients.iter().take(SHOWN) {

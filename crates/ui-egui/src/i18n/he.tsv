@@ -5322,3 +5322,31 @@ notification	Flag	סימון
 	Deleted from its notification: {subject}	נמחקה מתוך ההתראה: {subject}
 	Act on the message of a notification	פעולה על ההודעה שבהתראה
 	Which new mail is told	על איזה דואר חדש להודיע
+# What became of a message sent: its votes and its receipts
+	{choice}: {n}	{choice}: {n}
+	No answer: {n}	ללא תשובה: {n}
+	Not delivered: {n}	לא נמסרה: {n}
+	Delayed: {n}	מתעכבת: {n}
+	Delivered: {n}	נמסרה: {n}
+	Read: {n}	נקראה: {n}
+	Deleted unread: {n}	נמחקה בלי שנקראה: {n}
+	No receipt yet	עדיין אין אישור
+	This message asked for no vote and no receipt, and nothing was reported about it.	הודעה זו לא ביקשה הצבעה או אישור, ולא דווח עליה דבר.
+	Looking for the answers and the receipts…	מחפש את התשובות והאישורים…
+	Show each recipient	הצגת כל נמען
+	Hide the recipients	הסתרת הנמענים
+	Answered {choice}, {when}	התשובה: {choice}, {when}
+	Not delivered, {when}	לא נמסרה, {when}
+	Not delivered yet, {when}	טרם נמסרה, {when}
+	Delivered, {when}	נמסרה, {when}
+	Read, {when}	נקראה, {when}
+	Deleted unread, {when}	נמחקה בלי שנקראה, {when}
+	Nothing said of its delivery yet	עדיין אין מידע על המסירה
+	Nothing said of its reading yet	עדיין אין מידע על הקריאה
+	Not counted:	לא נספרו:
+	{who} ({what}): your server couldn't confirm who this is from.	{who} ({what}): השרת שלך לא הצליח לאשר ממי זה הגיע.
+	{who} ({what}): this message wasn't sent to this address from here.	{who} ({what}): הודעה זו לא נשלחה מכאן לכתובת הזו.
+	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	העותק של ההודעה הזו ששמור כאן אינו מציין מי היה בעותק מוסתר: אנשים אלה אינם ברשימה.
+	Reports not downloaded yet: {n}	דוחות שטרם הורדו: {n}
+	There was too much mail to look through: some answers or receipts may be missing.	היה יותר מדי דואר לעבור עליו: ייתכן שחסרות תשובות או אישורים.
+	This read receipt matches no message found in your sent mail. It may not be about one of yours.	אישור קריאה זה אינו תואם לאף הודעה שנמצאה בדואר ששלחת. ייתכן שאינו נוגע להודעה שלך.

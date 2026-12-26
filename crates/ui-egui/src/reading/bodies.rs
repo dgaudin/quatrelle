@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use quatrelle_engine::model::Summary;
-use quatrelle_engine::{BodyWork, PreparedBody, PreviewsRead, RuleRead};
+use quatrelle_engine::{BodyWork, PreparedBody, PreviewsRead, RuleRead, TracksRead};
 
 use super::*;
 use crate::{Lane, MailApp, Work};
@@ -35,6 +35,8 @@ pub(crate) struct Bodies {
     previews: Arc<Mutex<Option<PreviewsRead>>>,
     /// What it read for the rules, one batch at a time.
     rules: Arc<Mutex<Option<RuleRead>>>,
+    /// What became of a message sent, looked for in the mail received.
+    tracks: Arc<Mutex<Option<TracksRead>>>,
 }
 
 #[cfg(test)]
@@ -102,6 +104,32 @@ impl MailApp {
         }
         let Some(work) = self.session.take_rules_work() else { return };
         let (done, ctx2) = (self.ui.bodies.rules.clone(), ctx.clone());
+        let run = Box::new(move || {
+            let read = work.run();
+            *lock(&done) = Some(read);
+            ctx2.request_repaint();
+        });
+        if let Err(work) = self.services.background(Lane::Previews, Work { run, cancelled: Arc::new(AtomicBool::new(false)), first: false }) {
+            (work.run)();
+        }
+    }
+
+    /// The answers to a message sent, and its receipts, are looked for on the previews lane while
+    /// it's shown, one message at a time; here when no lane takes it.
+    pub(crate) fn track_sent(&mut self, ctx: &egui::Context) {
+        let read = lock(&self.ui.bodies.tracks).take();
+        if let Some(read) = read {
+            self.session.finish_tracking(read);
+            ctx.request_repaint();
+        }
+        let Some(work) = self.session.take_track_work() else {
+            // Mail came since: looked at again when it's due.
+            if let Some(secs) = self.session.tracking_due_in() {
+                ctx.request_repaint_after(std::time::Duration::from_secs(secs.max(1)));
+            }
+            return;
+        };
+        let (done, ctx2) = (self.ui.bodies.tracks.clone(), ctx.clone());
         let run = Box::new(move || {
             let read = work.run();
             *lock(&done) = Some(read);

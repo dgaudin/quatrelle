@@ -5321,3 +5321,31 @@ notification	Flag	Kennzeichnen
 	Deleted from its notification: {subject}	Über die Benachrichtigung gelöscht: {subject}
 	Act on the message of a notification	Auf die Nachricht einer Benachrichtigung reagieren
 	Which new mail is told	Welche neuen E-Mails gemeldet werden
+# What became of a message sent: its votes and its receipts
+	{choice}: {n}	{choice}: {n}
+	No answer: {n}	Ohne Antwort: {n}
+	Not delivered: {n}	Nicht zugestellt: {n}
+	Delayed: {n}	Verzögert: {n}
+	Delivered: {n}	Zugestellt: {n}
+	Read: {n}	Gelesen: {n}
+	Deleted unread: {n}	Ungelesen gelöscht: {n}
+	No receipt yet	Noch keine Bestätigung
+	This message asked for no vote and no receipt, and nothing was reported about it.	Diese Nachricht bat weder um eine Abstimmung noch um eine Bestätigung, und es wurde nichts über sie gemeldet.
+	Looking for the answers and the receipts…	Antworten und Bestätigungen werden gesucht…
+	Show each recipient	Alle Empfänger einzeln anzeigen
+	Hide the recipients	Empfänger ausblenden
+	Answered {choice}, {when}	Hat {choice} geantwortet, {when}
+	Not delivered, {when}	Nicht zugestellt, {when}
+	Not delivered yet, {when}	Noch nicht zugestellt, {when}
+	Delivered, {when}	Zugestellt, {when}
+	Read, {when}	Gelesen, {when}
+	Deleted unread, {when}	Ungelesen gelöscht, {when}
+	Nothing said of its delivery yet	Noch nichts zur Zustellung
+	Nothing said of its reading yet	Noch nichts zum Lesen
+	Not counted:	Nicht gezählt:
+	{who} ({what}): your server couldn't confirm who this is from.	{who} ({what}): Ihr Server konnte nicht bestätigen, von wem das stammt.
+	{who} ({what}): this message wasn't sent to this address from here.	{who} ({what}): Diese Nachricht wurde von hier nicht an diese Adresse gesendet.
+	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	Die hier aufbewahrte Kopie dieser Nachricht sagt nicht, wer unter Bcc stand: Diese Personen fehlen in der Liste.
+	Reports not downloaded yet: {n}	Noch nicht heruntergeladene Berichte: {n}
+	There was too much mail to look through: some answers or receipts may be missing.	Es gab zu viele Nachrichten zu durchsuchen: Antworten oder Bestätigungen können fehlen.
+	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Diese Lesebestätigung passt zu keiner Nachricht, die unter Ihren gesendeten gefunden wurde. Vielleicht betrifft sie keine von Ihnen.

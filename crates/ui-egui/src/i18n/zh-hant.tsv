@@ -5336,3 +5336,31 @@ notification	Flag	標幟
 	Deleted from its notification: {subject}	已從通知中刪除：{subject}
 	Act on the message of a notification	對通知中的郵件執行動作
 	Which new mail is told	通知哪些新郵件
+# What became of a message sent: its votes and its receipts
+	{choice}: {n}	{choice}：{n}
+	No answer: {n}	未回覆：{n}
+	Not delivered: {n}	未送達：{n}
+	Delayed: {n}	延遲：{n}
+	Delivered: {n}	已送達：{n}
+	Read: {n}	已讀：{n}
+	Deleted unread: {n}	未讀即刪除：{n}
+	No receipt yet	尚無回條
+	This message asked for no vote and no receipt, and nothing was reported about it.	此郵件未要求投票或回條，也沒有關於它的報告。
+	Looking for the answers and the receipts…	正在尋找回覆和回條…
+	Show each recipient	顯示每位收件者
+	Hide the recipients	隱藏收件者
+	Answered {choice}, {when}	回覆了「{choice}」，{when}
+	Not delivered, {when}	未送達，{when}
+	Not delivered yet, {when}	尚未送達，{when}
+	Delivered, {when}	已送達，{when}
+	Read, {when}	已讀，{when}
+	Deleted unread, {when}	未讀即刪除，{when}
+	Nothing said of its delivery yet	尚無送達資訊
+	Nothing said of its reading yet	尚無閱讀資訊
+	Not counted:	未計入：
+	{who} ({what}): your server couldn't confirm who this is from.	{who}（{what}）：您的伺服器無法確認這來自誰。
+	{who} ({what}): this message wasn't sent to this address from here.	{who}（{what}）：此郵件並未從這裡傳送到該地址。
+	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	此處保存的郵件複本未說明密件副本寄給了誰：這些人不在清單中。
+	Reports not downloaded yet: {n}	尚未下載的報告：{n}
+	There was too much mail to look through: some answers or receipts may be missing.	需要尋找的郵件太多：可能缺少部分回覆或回條。
+	This read receipt matches no message found in your sent mail. It may not be about one of yours.	在您已傳送的郵件中找不到與此讀取回條相符的郵件。它可能與您的郵件無關。

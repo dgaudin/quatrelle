@@ -5325,3 +5325,31 @@ notification	Flag	Suivre
 	Deleted from its notification: {subject}	Supprimé depuis sa notification : {subject}
 	Act on the message of a notification	Agir sur le message d’une notification
 	Which new mail is told	Quel courrier nouveau est annoncé
+# What became of a message sent: its votes and its receipts
+	{choice}: {n}	{choice} : {n}
+	No answer: {n}	Sans réponse : {n}
+	Not delivered: {n}	Non remis : {n}
+	Delayed: {n}	En retard : {n}
+	Delivered: {n}	Remis : {n}
+	Read: {n}	Lu : {n}
+	Deleted unread: {n}	Supprimé sans être lu : {n}
+	No receipt yet	Pas encore d’accusé
+	This message asked for no vote and no receipt, and nothing was reported about it.	Ce message ne demandait ni vote ni accusé, et rien n’a été signalé à son sujet.
+	Looking for the answers and the receipts…	Recherche des réponses et des accusés…
+	Show each recipient	Afficher chaque destinataire
+	Hide the recipients	Masquer les destinataires
+	Answered {choice}, {when}	A répondu {choice}, {when}
+	Not delivered, {when}	Non remis, {when}
+	Not delivered yet, {when}	Pas encore remis, {when}
+	Delivered, {when}	Remis, {when}
+	Read, {when}	Lu, {when}
+	Deleted unread, {when}	Supprimé sans être lu, {when}
+	Nothing said of its delivery yet	Rien encore sur sa remise
+	Nothing said of its reading yet	Rien encore sur sa lecture
+	Not counted:	Non comptés :
+	{who} ({what}): your server couldn't confirm who this is from.	{who} ({what}) : votre serveur n’a pas pu confirmer de qui cela vient.
+	{who} ({what}): this message wasn't sent to this address from here.	{who} ({what}) : ce message n’a pas été envoyé à cette adresse depuis ici.
+	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	La copie de ce message gardée ici ne dit pas qui était en Cci : ces personnes ne sont pas dans la liste.
+	Reports not downloaded yet: {n}	Rapports pas encore téléchargés : {n}
+	There was too much mail to look through: some answers or receipts may be missing.	Il y avait trop de courrier à parcourir : des réponses ou des accusés peuvent manquer.
+	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Cet accusé de lecture ne correspond à aucun message trouvé dans vos envois. Il ne concerne peut-être pas l’un des vôtres.

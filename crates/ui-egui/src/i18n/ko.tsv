@@ -5324,3 +5324,31 @@ notification	Flag	플래그
 	Deleted from its notification: {subject}	알림에서 삭제함: {subject}
 	Act on the message of a notification	알림의 메시지에 작업 수행
 	Which new mail is told	알릴 새 메일
+# What became of a message sent: its votes and its receipts
+	{choice}: {n}	{choice}: {n}
+	No answer: {n}	응답 없음: {n}
+	Not delivered: {n}	배달되지 않음: {n}
+	Delayed: {n}	지연됨: {n}
+	Delivered: {n}	배달됨: {n}
+	Read: {n}	읽음: {n}
+	Deleted unread: {n}	읽지 않고 삭제함: {n}
+	No receipt yet	아직 확인 메일 없음
+	This message asked for no vote and no receipt, and nothing was reported about it.	이 메시지는 투표나 확인을 요청하지 않았고, 이에 대해 보고된 것도 없습니다.
+	Looking for the answers and the receipts…	응답과 확인 메일을 찾는 중…
+	Show each recipient	받는 사람별로 보기
+	Hide the recipients	받는 사람 숨기기
+	Answered {choice}, {when}	{choice}(으)로 응답, {when}
+	Not delivered, {when}	배달되지 않음, {when}
+	Not delivered yet, {when}	아직 배달되지 않음, {when}
+	Delivered, {when}	배달됨, {when}
+	Read, {when}	읽음, {when}
+	Deleted unread, {when}	읽지 않고 삭제함, {when}
+	Nothing said of its delivery yet	배달에 대한 소식이 아직 없음
+	Nothing said of its reading yet	읽음에 대한 소식이 아직 없음
+	Not counted:	집계하지 않음:
+	{who} ({what}): your server couldn't confirm who this is from.	{who}({what}): 누가 보낸 것인지 서버에서 확인하지 못했습니다.
+	{who} ({what}): this message wasn't sent to this address from here.	{who}({what}): 이 메시지는 여기에서 이 주소로 보내지 않았습니다.
+	The copy of this message kept here doesn't say who was in Bcc: they aren't in the list.	여기에 보관된 이 메시지의 사본에는 숨은 참조가 누구였는지 나와 있지 않아 목록에 없습니다.
+	Reports not downloaded yet: {n}	아직 다운로드하지 않은 보고서: {n}
+	There was too much mail to look through: some answers or receipts may be missing.	살펴볼 메일이 너무 많아 일부 응답이나 확인 메일이 빠졌을 수 있습니다.
+	This read receipt matches no message found in your sent mail. It may not be about one of yours.	이 읽음 확인과 일치하는 보낸 메시지를 찾지 못했습니다. 내가 보낸 메시지에 관한 것이 아닐 수 있습니다.

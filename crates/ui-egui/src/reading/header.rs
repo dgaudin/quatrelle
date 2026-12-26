@@ -10,6 +10,7 @@ use super::*;
 use quatrelle_engine::model::Summary;
 
 mod about;
+pub(super) mod tracking;
 
 /// The narrowest the sender's column gets with the reply group beside it (narrower, the group
 /// goes under the header).
@@ -433,6 +434,11 @@ fn action_row(
         }
         if item(ui, Icon::Forward, "Forward as attachment") {
             acts.push(Action::Run("mail.forwardAsAttachment", json!({})));
+            ui.close();
+        }
+        // The answers and receipts of a message sent from here, whatever it asked for.
+        if s.is_sent_copy(&r.key) && item(ui, Icon::Vote, "Tracking") {
+            acts.push(Action::Run("mail.tracking", json!({"key": r.key.to_id()})));
             ui.close();
         }
         // Sent again, or the start of a new one.
