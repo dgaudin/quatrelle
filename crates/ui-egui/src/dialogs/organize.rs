@@ -11,6 +11,7 @@ use quatrelle_engine::model::search::from_people;
 mod columns;
 mod deleted;
 mod follow_up;
+mod formatting;
 mod quick_step;
 mod rule_ask;
 mod rule_form;
@@ -18,6 +19,7 @@ mod views;
 
 pub(crate) use columns::mail_column_menu;
 pub use follow_up::*;
+pub use formatting::*;
 pub use quick_step::*;
 pub use rule_ask::*;
 pub use rule_form::*;
@@ -502,6 +504,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
         Dialog::ManageViews(f) => views::draw_manage(ui, f, s, t, acts),
         Dialog::ViewSettings(f) => views::draw_settings(ui, f, s, t, acts),
         Dialog::ListColumns => columns::draw(ui, s, t, acts),
+        Dialog::Formatting => formatting::draw_list(ui, s, t, acts),
+        Dialog::EditFormat(f) => formatting::draw_rule(ui, f, s, people, t, acts),
         // Every other kind is shown by its own group (`body`).
         _ => true,
     }

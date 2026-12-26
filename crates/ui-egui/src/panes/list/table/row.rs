@@ -5,7 +5,8 @@
 
 use super::*;
 
-/// A message as a table row: its cells in the columns, bold while unread.
+/// A message as a table row: its cells in the columns, as the rules and Quatrelle's own
+/// looks have it (bold while unread).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn table_row(
     s: &Session,
@@ -17,6 +18,7 @@ pub(crate) fn table_row(
     (count, unread_in_thread): (usize, usize),
     sent_view: bool,
     ground: Color32,
+    style: &quatrelle_engine::RowStyle,
     acts: &mut Vec<Action>,
 ) {
     let id = ui.make_persistent_id(("row", &m.key));
@@ -29,7 +31,7 @@ pub(crate) fn table_row(
     let unread = if count > 1 { unread_in_thread > 0 } else { !m.flags.seen };
     // What the sender check says about the sender, as the list's rows say it.
     let marks = if sent_view { quatrelle_engine::SenderMarks::default() } else { s.sender_marks(m) };
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, lit, row_spoken(s, m, &marks, unread, to_named, cols)));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, lit, row_spoken(s, m, &marks, unread, to_named, cols, &style.names)));
     let p = ui.painter_at(r);
     // At rest, its ground (every other message's shade, when asked).
     let fill = if lit {
@@ -46,19 +48,18 @@ pub(crate) fn table_row(
     row_line(&p, t, r, 0.0);
     let two_lines = r.height() > 30.0;
     let line1 = if two_lines { r.min.y + 11.0 } else { r.center().y };
-    let font = |size: f32| if unread { theme::bold(size) } else { theme::regular(size) };
+    let look = RowLook::of(s, t, m, style, unread, fill);
     let mut clicked_action = false;
-    let expired = has_expired(s, m);
     for &(c, x0, x1) in cols {
         let cell = Rect::from_x_y_ranges(r.min.x + x0..=r.min.x + x1, r.y_range());
         let text_cell = |p: &egui::Painter, text: String, color: Color32, size: f32| {
             let (text, rtl) = crate::bidi::shown(&text);
-            let g = p.layout_no_wrap(text.into_owned(), font(size), color);
+            let g = look.line(p, &text, size, color, None);
             let inner = cell.shrink2(vec2(6.0, 0.0));
             let x = if rtl { (inner.max.x - g.size().x).max(inner.min.x) } else { inner.min.x };
             let (at, size) = (egui::pos2(x, line1 - g.size().y / 2.0), g.size());
             p.with_clip_rect(inner).galley(at, g, color);
-            if c == Col::Subject && expired {
+            if if c == Col::Subject { look.strike_subject } else { look.strike } {
                 strike(&p.with_clip_rect(inner), at, size, color);
             }
         };
@@ -109,7 +110,7 @@ pub(crate) fn table_row(
                 // of the column, the address its domain at least. In a narrow column the tag took
                 // it all and the name went (the row is still heard as External).
                 let tag = external_galley(&p, t).size().x + 16.0;
-                let name_w = p.layout_no_wrap(who.clone(), font(13.0), t.text).size().x.min(inner.width() * 0.45);
+                let name_w = look.line(&p, &who, 13.0, look.who, None).size().x.min(inner.width() * 0.45);
                 let domain_w = match m.from.email.trim().rsplit_once('@') {
                     Some((_, domain)) if marks.address => p.layout_no_wrap(format!("<…@{domain}>"), theme::regular(12.5), t.dim).size().x + 6.0,
                     _ => 0.0,
@@ -119,28 +120,26 @@ pub(crate) fn table_row(
                 }
                 let clip = p.with_clip_rect(Rect::from_x_y_ranges(left..=right.max(left), r.y_range()));
                 if marks.address {
-                    let top = line1 - p.layout_no_wrap(who.clone(), font(13.0), t.text).size().y / 2.0;
-                    sender_with_address(ui, &clip, t, (left, right, top), &who, font(13.0), m.from.email.trim(), count);
+                    let top = line1 - look.line(&p, &who, 13.0, look.who, None).size().y / 2.0;
+                    sender_with_address(ui, &clip, t, (left, right, top), &who, (&look, 13.0), m.from.email.trim(), count);
                 } else {
                     let who = if count > 1 { format!("{who}  ({count})") } else { who };
-                    let g = widgets::one_line(ui, &crate::bidi::shown(&who).0, font(13.0), t.text, (right - left).max(1.0));
-                    clip.galley(egui::pos2(left, line1 - g.size().y / 2.0), g, t.text);
+                    let g = look.line(&p, &crate::bidi::shown(&who).0, 13.0, look.who, Some(right - left));
+                    let (at, size) = (egui::pos2(left, line1 - g.size().y / 2.0), g.size());
+                    clip.galley(at, g, look.who);
+                    if look.strike {
+                        strike(&clip, at, size, look.who);
+                    }
                 }
             }
             Col::Who => {
                 let who = if to_named { addr::display_list(&m.to) } else { m.from.display().to_string() };
                 let who = if count > 1 { format!("{who}  ({count})") } else { who };
-                text_cell(&p, who, t.text, 13.0);
+                text_cell(&p, who, look.who, 13.0);
             }
             Col::Subject => {
                 let subject = if m.subject.is_empty() { tl!("(no subject)").to_string() } else { m.subject.clone() };
-                let color = if expired {
-                    t.dim
-                } else if unread {
-                    t.accent
-                } else {
-                    t.text
-                };
+                let color = look.subject;
                 if s.has_draft_reply(m) {
                     // A reply waiting in Drafts: `[Draft]` before the subject.
                     let inner = cell.shrink2(vec2(6.0, 0.0));
@@ -148,10 +147,10 @@ pub(crate) fn table_row(
                     let rest = Rect::from_x_y_ranges(inner.min.x + g.size().x + 5.0..=inner.max.x, inner.y_range());
                     p.with_clip_rect(inner).galley(egui::pos2(inner.min.x, line1 - g.size().y / 2.0), g, t.danger);
                     let (text, _) = crate::bidi::shown(&subject);
-                    let g = p.layout_no_wrap(text.into_owned(), font(13.0), color);
+                    let g = look.line(&p, &text, 13.0, color, None);
                     let (at, size) = (egui::pos2(rest.min.x, line1 - g.size().y / 2.0), g.size());
                     p.with_clip_rect(rest).galley(at, g, color);
-                    if expired {
+                    if look.strike_subject {
                         strike(&p.with_clip_rect(rest), at, size, color);
                     }
                 } else {
@@ -160,16 +159,16 @@ pub(crate) fn table_row(
             }
             Col::Received => {
                 let when = crate::i18n::date(&dates::full_time(m.received_at(), &s.clock));
-                text_cell(&p, when, if unread { t.accent } else { t.dim }, 12.0);
+                text_cell(&p, when, look.date, 12.0);
             }
             Col::To | Col::Cc | Col::Sent | Col::Folder | Col::Account | Col::Sensitivity | Col::Due | Col::Expires => {
                 if let Some(said) = added_text(s, m, c) {
-                    text_cell(&p, said, t.dim, 12.0);
+                    text_cell(&p, said, look.rest, 12.0);
                 }
             }
             // Empty when the server didn't say (Microsoft Graph's mail), never "0 bytes".
             Col::Size if m.size == 0 => {}
-            Col::Size => text_cell(&p, widgets::human_size(m.size as usize), t.dim, 12.0),
+            Col::Size => text_cell(&p, widgets::human_size(m.size as usize), look.rest, 12.0),
             // By name when asked (#356), as many as the column has room for; else a coloured
             // dot each and the first one's name.
             Col::Categories if s.prefs.category_names => {

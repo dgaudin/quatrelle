@@ -185,8 +185,10 @@ impl Session {
         }
     }
 
-    /// A list arranged by the day follow-ups are due, once those days have changed here.
+    /// The days follow-ups are due changed here: the rows show them (a rule may look at them),
+    /// and a list arranged by them is arranged again.
     fn arrange_by_due_again(&mut self) {
+        self.revision = self.revision.wrapping_add(1);
         if self.arrange() == Arrange::Due {
             self.refresh_list();
         }

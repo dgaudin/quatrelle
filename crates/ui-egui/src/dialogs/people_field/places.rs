@@ -15,6 +15,7 @@ pub(crate) fn dialog_windows(d: &Dialog) -> Vec<u64> {
     match d {
         Dialog::OpenSharedCalendar(_) | Dialog::OpenSharedMailbox { .. } | Dialog::ForwardMeeting(_) | Dialog::Group(_) => vec![DIALOG_WINDOWS],
         Dialog::EditRule(f) => f.people_fields().into_iter().map(|(field, _)| field.window).collect(),
+        Dialog::EditFormat(f) => f.people_fields().into_iter().map(|(field, _)| field.window).collect(),
         Dialog::SearchFolder(f) if f.needs().0 => vec![DIALOG_WINDOWS],
         _ => Vec::new(),
     }
@@ -49,6 +50,12 @@ pub(crate) fn prepare(people: &mut PeopleFields, s: &mut Session, d: &mut Dialog
         Dialog::Share(f) if f.book => f.search.refresh(s),
         Dialog::EditRule(f) => {
             let account = s.directory_account(f.account.as_deref());
+            for (field, text) in f.people_fields() {
+                people.prepare(s, field, account.as_deref(), accepts_of(field.name), text);
+            }
+        }
+        Dialog::EditFormat(f) => {
+            let account = s.directory_account(None);
             for (field, text) in f.people_fields() {
                 people.prepare(s, field, account.as_deref(), accepts_of(field.name), text);
             }

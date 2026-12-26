@@ -12,6 +12,7 @@ mod choices;
 mod columns;
 mod contact_flags;
 mod defaults;
+mod formatting;
 mod notifying;
 mod people_look;
 mod printing;
@@ -26,6 +27,7 @@ pub use calendar_look::*;
 pub use choices::*;
 pub use columns::{ADDED_COLUMNS, FOLDER_LISTS_MAX, LIST_COLUMNS, ListLook, TABLE_COLUMNS, column_bounds, column_width};
 pub use defaults::{ALL_DAY_REMINDER, Defaults, Original, REMINDER};
+pub use formatting::{FORMATTING_MAX, FormatLook, FormatRule, MailState, RowStyle, list_answers};
 pub use notifying::{ChatNotify, Notifying};
 pub use people_look::*;
 pub use printing::{MARGIN_MAX, PAGE_TEXT_MAX, PRINT_STYLES, PageMark, PageMarks, PageSetup, PageSetups};
@@ -308,6 +310,15 @@ pub struct Prefs {
     /// others share those above.
     #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "columns::checked_folder_lists")]
     pub folder_lists: BTreeMap<String, ListLook>,
+    /// Conditional formatting: the person's rules, in their order ([`Session::row_style`]).
+    #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "formatting::checked")]
+    pub formatting: Vec<FormatRule>,
+    /// Quatrelle's own looks: unread mail in bold and in the accent's colour, a message that has
+    /// expired dim and struck. On unless turned off.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub unread_look: bool,
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub expired_look: bool,
     /// The table shows a column of checkboxes (#358), a message's ticked while it's selected:
     /// off until it's chosen in the columns' menu, so no one's list changes unasked.
     pub checkbox_column: bool,
@@ -607,6 +618,9 @@ impl Default for Prefs {
             hidden_columns: BTreeSet::new(),
             column_order: Vec::new(),
             added_columns: BTreeSet::new(),
+            formatting: Vec::new(),
+            unread_look: true,
+            expired_look: true,
             column_widths: BTreeMap::new(),
             folder_lists: BTreeMap::new(),
             checkbox_column: false,

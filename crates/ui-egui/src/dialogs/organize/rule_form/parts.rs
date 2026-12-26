@@ -343,7 +343,7 @@ fn kilobytes(text: &str) -> Result<Option<u32>, String> {
 }
 
 impl RuleCond {
-    pub(super) fn of(c: &Condition) -> RuleCond {
+    pub(crate) fn of(c: &Condition) -> RuleCond {
         let mut f = RuleCond { was: Some(c.clone()), ..Default::default() };
         (f.test, f.text) = match c {
             // As the field writes them: a text with a comma in quotes, so it reads back whole.
@@ -401,7 +401,7 @@ impl RuleCond {
     }
 
     /// The test the fields say, or what they lack.
-    pub(super) fn condition(&self) -> Result<Condition, String> {
+    pub(crate) fn condition(&self) -> Result<Condition, String> {
         if let Some(was) = self.was.as_ref().filter(|w| self.says(&RuleCond::of(w))) {
             return Ok(was.clone());
         }

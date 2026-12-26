@@ -337,6 +337,7 @@ impl MailApp {
                 people_book: None,
                 people_picked: Default::default(),
                 list_rows: None,
+                row_styles: Default::default(),
                 want_previews: Vec::new(),
                 column_dragged: None,
                 notes_query: String::new(),

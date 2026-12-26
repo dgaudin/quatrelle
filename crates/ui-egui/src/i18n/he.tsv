@@ -5224,3 +5224,26 @@ margins	Normal	רגילים
 	Columns and sort of this folder's own	עמודות ומיון משלה לתיקייה הזאת
 	Give this folder's columns and sort to other folders	העברת העמודות והמיון של התיקייה הזאת לתיקיות אחרות
 	Those a narrow list has no room for come back once it's wider	עמודות שאין להן מקום ברשימה צרה חוזרות כשהיא מתרחבת
+
+# Conditional formatting.
+	Conditional formatting	עיצוב מותנה
+	Conditional formatting…	עיצוב מותנה…
+	How messages look in the list, by what they are. Every rule that holds counts; the first one that gives a color keeps it.	איך ההודעות נראות ברשימה, לפי מה שהן. כל כלל שמתקיים נחשב; הצבע הוא של הכלל הראשון שקובע צבע.
+	No rule of yours yet	עדיין אין כללים משלך
+	Quatrelle's own	של Quatrelle
+	Unread mail in bold, in the color of Quatrelle	דואר שלא נקרא בהדגשה, בצבע של Quatrelle
+	Mail that has expired, dim and struck through	דואר שפג תוקפו, מעומעם ועם קו חוצה
+	When a message is all of these	כשההודעה עונה על כל אלה
+	It looks like this	היא נראית כך
+	Background	רקע
+	Bold	מודגש
+	Italic	נטוי
+	A message in the list	הודעה ברשימה
+	A screen reader says the rule's name. A color too pale or too dark to read is adjusted.	קורא מסך אומר את שם הכלל. צבע בהיר או כהה מכדי לקרוא מותאם.
+	Choose how these messages look	יש לבחור איך ההודעות האלה נראות
+	Color {n}	צבע {n}
+	Red	אדום
+	Orange	כתום
+	Purple	סגול
+	Teal	טורקיז
+color	None	ללא

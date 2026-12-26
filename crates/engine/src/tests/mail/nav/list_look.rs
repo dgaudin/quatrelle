@@ -6,6 +6,8 @@
 
 use super::*;
 
+mod formatting;
+
 /// Every other message shaded: off at first, switched by its command, kept with the
 /// preferences, and read back as saved.
 #[test]

@@ -13,7 +13,7 @@ mod drawing;
 mod parts;
 mod said;
 
-pub(super) use drawing::edit_rule;
+pub(super) use drawing::{Widths, edit_rule, named, tests_rows};
 pub use parts::*;
 pub(crate) use said::*;
 

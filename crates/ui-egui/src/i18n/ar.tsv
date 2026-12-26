@@ -5232,3 +5232,26 @@ margins	Normal	عادية
 	Columns and sort of this folder's own	أعمدة وفرز خاصان بهذا المجلد
 	Give this folder's columns and sort to other folders	إعطاء أعمدة هذا المجلد وفرزه لمجلدات أخرى
 	Those a narrow list has no room for come back once it's wider	الأعمدة التي لا تتسع لها القائمة الضيقة تعود عند توسيعها
+
+# Conditional formatting.
+	Conditional formatting	التنسيق الشرطي
+	Conditional formatting…	التنسيق الشرطي…
+	How messages look in the list, by what they are. Every rule that holds counts; the first one that gives a color keeps it.	مظهر الرسائل في القائمة بحسب ماهيتها. تُطبَّق كل قاعدة ينطبق شرطها، ويبقى لون أول قاعدة تحدد لونًا.
+	No rule of yours yet	لا توجد قواعد لك بعد
+	Quatrelle's own	من Quatrelle
+	Unread mail in bold, in the color of Quatrelle	البريد غير المقروء بخط عريض وبلون Quatrelle
+	Mail that has expired, dim and struck through	البريد المنتهية صلاحيته باهت ومشطوب
+	When a message is all of these	عندما تكون الرسالة كل ما يلي
+	It looks like this	يكون مظهرها هكذا
+	Background	الخلفية
+	Bold	عريض
+	Italic	مائل
+	A message in the list	رسالة في القائمة
+	A screen reader says the rule's name. A color too pale or too dark to read is adjusted.	يقرأ قارئ الشاشة اسم القاعدة. يُعدَّل اللون إذا كان أفتح أو أغمق من أن يُقرأ.
+	Choose how these messages look	اختر مظهر هذه الرسائل
+	Color {n}	اللون {n}
+	Red	أحمر
+	Orange	برتقالي
+	Purple	أرجواني
+	Teal	أزرق مخضر
+color	None	بلا لون

@@ -8,7 +8,8 @@ use super::*;
 /// To a screen reader a row is one item of the list: who, the subject, when, and what its
 /// markers show (a sender to check, external, unread, flagged or completed, what the message is
 /// or was done with, attachments), its categories, and what the columns added to the table (`cols`;
-/// none for a card) have of it, each under its heading's name.
+/// none for a card) have of it, each under its heading's name; last, the
+/// names of the person's rules that change its look (`rules`), as a colour says nothing here.
 pub(super) fn row_spoken(
     s: &Session,
     m: &Summary,
@@ -16,6 +17,7 @@ pub(super) fn row_spoken(
     unread: bool,
     sent_view: bool,
     cols: &[(Col, f32, f32)],
+    rules: &[String],
 ) -> String {
     let mut who = if sent_view { m.to.first().map(|a| a.display().to_string()).unwrap_or_default() } else { m.from.display().to_string() };
     if marks.address {
@@ -51,6 +53,7 @@ pub(super) fn row_spoken(
             spoken.push(format!("{}: {said}", column_name(*c, false)));
         }
     }
+    spoken.extend(rules.iter().cloned());
     spoken.join(", ")
 }
 

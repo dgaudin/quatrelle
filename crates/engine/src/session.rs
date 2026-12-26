@@ -77,13 +77,13 @@ pub use opening::{
 pub use organize::{RuleAlert, RuleRead, RuleSends, RuleWork, RulesScope, RunAsk, junk, quick_steps, search_folders};
 pub use prefs::{
     ADDED_COLUMNS, AGENTS_ALWAYS_MAX, ALL_DAY_REMINDER, AgreedWork, CalendarLook, ChatNotify, CtrlEnter, DayHours, Defaults, FOLDER_LISTS_MAX,
-    LIST_COLUMNS, ListLayout, ListLook, Look, MARGIN_MAX, MEETINGS_PROFILE, NORMAL_TEXT, NotesOrder, Notifying, Original, OwnView, PAGE_TEXT_MAX,
-    PEOPLE_COLUMNS_AT_FIRST, PRINT_STYLES, PageMark, PageMarks, PageSetup, PageSetups, PeopleColumn, PeopleList, PeopleView, PictureLoading, Prefs,
-    QuatrelleView, Quiet, READING_ZOOM, RECENT_EMOJI, REMINDER, ReadInPane, ReadingPane, SavedViews, SecondZone, SenderAddresses, Silence,
-    SilenceFor, StartAt, TABLE_COLUMNS, TEXT_SIZE_RANGE, TEXT_SIZES, TIME_SCALE, TIME_SCALES, TodoBar, VIEW_NAME_MAX, VIEWS_MAX, ViewItem,
-    ViewModule, ViewRef, WEBEX_ROOM_LINE_MAX, WEBEX_ROOM_LINES_MAX, WEBEX_ROOM_NAME_MAX, WEBEX_ROOMS_MAX, WORK_HOURS, WORK_STEP, WebexRoom,
-    ZONE_LABEL_MAX, ZoneColumn, ahead_on, column_bounds, column_width, is_profile_dir, parse_time_of_day, quatrelle_views, same_name, text_size_step,
-    time_in, time_of_day_text, view_name, work_hours_valid, zone_label,
+    FORMATTING_MAX, FormatLook, FormatRule, LIST_COLUMNS, ListLayout, ListLook, Look, MARGIN_MAX, MEETINGS_PROFILE, MailState, NORMAL_TEXT,
+    NotesOrder, Notifying, Original, OwnView, PAGE_TEXT_MAX, PEOPLE_COLUMNS_AT_FIRST, PRINT_STYLES, PageMark, PageMarks, PageSetup, PageSetups,
+    PeopleColumn, PeopleList, PeopleView, PictureLoading, Prefs, QuatrelleView, Quiet, READING_ZOOM, RECENT_EMOJI, REMINDER, ReadInPane, ReadingPane,
+    RowStyle, SavedViews, SecondZone, SenderAddresses, Silence, SilenceFor, StartAt, TABLE_COLUMNS, TEXT_SIZE_RANGE, TEXT_SIZES, TIME_SCALE,
+    TIME_SCALES, TodoBar, VIEW_NAME_MAX, VIEWS_MAX, ViewItem, ViewModule, ViewRef, WEBEX_ROOM_LINE_MAX, WEBEX_ROOM_LINES_MAX, WEBEX_ROOM_NAME_MAX,
+    WEBEX_ROOMS_MAX, WORK_HOURS, WORK_STEP, WebexRoom, ZONE_LABEL_MAX, ZoneColumn, ahead_on, column_bounds, column_width, is_profile_dir,
+    list_answers, parse_time_of_day, quatrelle_views, same_name, text_size_step, time_in, time_of_day_text, view_name, work_hours_valid, zone_label,
 };
 use searching::SearchIndex;
 pub use searching::{

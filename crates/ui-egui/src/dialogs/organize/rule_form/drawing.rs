@@ -11,7 +11,7 @@ use super::*;
 /// How wide a row's list of tests is, its contacts field and its other fields: narrower in a
 /// narrow window, where the form would run past both its sides.
 #[derive(Clone, Copy)]
-struct Widths {
+pub(in crate::dialogs::organize) struct Widths {
     test: f32,
     people: f32,
     words: f32,
@@ -19,7 +19,7 @@ struct Widths {
 
 impl Widths {
     /// For a form of `width`: each row also has its × and the gaps between.
-    fn of(width: f32) -> Widths {
+    pub(in crate::dialogs::organize) fn of(width: f32) -> Widths {
         let room = (width - 50.0).max(120.0);
         let people = RULE_FIELD_W.min(room * 0.53);
         Widths { test: 230.0_f32.min(room * 0.47), people, words: 220.0_f32.min(people - 8.0) }
@@ -27,7 +27,7 @@ impl Widths {
 }
 
 /// Names a control for a screen reader, when nothing beside it does.
-fn named(ui: &Ui, r: &egui::Response, name: &str) {
+pub(in crate::dialogs::organize) fn named(ui: &Ui, r: &egui::Response, name: &str) {
     ui.ctx().accesskit_node_builder(r.id, |n| n.set_label(name));
 }
 
@@ -128,10 +128,12 @@ fn looked_for(ui: &mut Ui, id: usize, c: &mut RuleCond, s: &Session, w: f32) {
 }
 
 /// The rows of `tests`, a rule's conditions or its exceptions, their contacts fields numbered
-/// from `from`.
-fn tests_rows(
+/// from `from`; `offered`: the tests to choose among.
+#[allow(clippy::too_many_arguments)]
+pub(in crate::dialogs::organize) fn tests_rows(
     ui: &mut Ui,
     tests: &mut Vec<RuleCond>,
+    offered: fn(RuleTest) -> bool,
     from: usize,
     s: &Session,
     people: &mut PeopleFields,
@@ -146,7 +148,7 @@ fn tests_rows(
         ui.horizontal_top(|ui| {
             let before = c.test;
             egui::ComboBox::from_id_salt(("rule-test", id)).width(w.test).truncate().height(420.0).selected_text(c.test.label()).show_ui(ui, |ui| {
-                for x in RuleTest::ALL {
+                for x in RuleTest::ALL.into_iter().filter(|x| offered(*x)) {
                     ui.selectable_value(&mut c.test, x, x.label());
                 }
             });
@@ -270,7 +272,7 @@ pub(in crate::dialogs::organize) fn edit_rule(
     }
     // The directory the names are looked up in, when an account has one (Ctrl+K and Expand).
     let directory = s.directory_account(f.account.as_deref());
-    tests_rows(ui, &mut f.conditions, 0, s, people, directory.as_deref(), w, t, acts);
+    tests_rows(ui, &mut f.conditions, |_| true, 0, s, people, directory.as_deref(), w, t, acts);
     if ui.button(tl!(if f.conditions.is_empty() { "+ Add a condition" } else { "+ Add another condition" })).clicked() {
         f.conditions.push(RuleCond::default());
     }
@@ -278,7 +280,7 @@ pub(in crate::dialogs::organize) fn edit_rule(
     if !f.exceptions.is_empty() {
         ui.add_space(8.0);
         ui.label(RichText::new(tl!("Unless it matches any of these")).strong());
-        tests_rows(ui, &mut f.exceptions, EXCEPTIONS, s, people, directory.as_deref(), w, t, acts);
+        tests_rows(ui, &mut f.exceptions, |_| true, EXCEPTIONS, s, people, directory.as_deref(), w, t, acts);
     }
     if ui.button(tl!(if f.exceptions.is_empty() { "+ Add an exception" } else { "+ Add another exception" })).clicked() {
         f.exceptions.push(RuleCond::default());

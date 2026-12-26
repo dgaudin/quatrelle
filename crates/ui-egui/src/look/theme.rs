@@ -221,6 +221,16 @@ pub fn category_wash(t: &Tokens, c: Color32) -> Color32 {
     readable_wash(t, c, if t.dark { 0.22 } else { 0.12 }, true)
 }
 
+/// Text of the colour `c` on `ground`: `c` itself, or as much nearer the theme's text as it takes
+/// to read there (4.5:1).
+pub fn readable_on(t: &Tokens, c: Color32, ground: Color32) -> Color32 {
+    const STEPS: u8 = 20;
+    let (from, to, ground) = (rgb(c), rgb(t.text), rgb(ground));
+    let read = (0..STEPS).map(|k| mix(from, to, f32::from(k) / f32::from(STEPS))).find(|x| contrast(*x, ground) >= 4.5);
+    let [r, g, b] = read.unwrap_or(to);
+    Color32::from_rgb(r, g, b)
+}
+
 /// A category's label in the list (#356): its name in the theme's text on a pale ground of its
 /// colour `c`, paler where the name wouldn't read.
 pub fn category_label_fill(t: &Tokens, c: Color32) -> Color32 {
@@ -569,6 +579,29 @@ mod tests {
                 assert_ne!(label, rgb(t.surface), "{at}: still tinted");
             }
             assert!(contrast(rgb(t.dim), rgb(striped_row(&t))) >= 4.5, "dark {}", t.dark);
+        }
+    }
+
+    /// Whatever colour a rule gives a row's text, it reads (4.5) on every ground a row has: the
+    /// pane's, the pointer's, the selection's, the striped shade and every wash, light and dark,
+    /// with the system's accent too; one that read already is left as it is.
+    #[test]
+    fn a_rules_colour_reads_on_every_ground() {
+        let colors = 0..quatrelle_engine::model::organize::CATEGORY_COLORS;
+        for own in [Tokens::light(), Tokens::dark()] {
+            let yellow = own.with_accent(Some(Color32::from_rgb(0xFF, 0xC6, 0x00)));
+            for t in [own, yellow] {
+                let mut grounds = vec![t.surface, t.hover_row, t.accent_soft, striped_row(&t)];
+                grounds.extend(colors.clone().map(|i| category_wash(&t, category_color(i, t.dark))));
+                for (i, ground) in colors.clone().flat_map(|i| grounds.iter().map(move |g| (i, *g))) {
+                    let c = category_color(i, t.dark);
+                    let read = readable_on(&t, c, ground);
+                    assert!(contrast(rgb(read), rgb(ground)) >= 4.5, "colour {i} on {ground:?}, dark {}: {read:?}", t.dark);
+                    if contrast(rgb(c), rgb(ground)) >= 4.5 {
+                        assert_eq!(rgb(read), rgb(c));
+                    }
+                }
+            }
         }
     }
 

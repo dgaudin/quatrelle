@@ -62,5 +62,15 @@ fn the_list_over_a_big_folder() {
         a.run("view.listLayout", json!({"value": layout}));
         frames(&ctx, &mut a, layout);
     }
+    // The same with rules that change how rows look, and columns added.
+    let rule = |k: u8| json!({"name": format!("Rule {k}"), "conditions": [{"if": "subject", "value": format!("{k}")}], "look": {"color": k, "fill": k, "italic": true}});
+    a.session.run("view.formatting", &json!({"rules": (0..6).map(rule).collect::<Vec<_>>()})).unwrap();
+    for column in ["to", "folder", "due"] {
+        a.session.run("view.column", &json!({"name": column, "on": true})).unwrap();
+    }
+    for layout in ["cards", "table"] {
+        a.run("view.listLayout", json!({"value": layout}));
+        frames(&ctx, &mut a, &format!("{layout} with rules and columns"));
+    }
     let _ = std::fs::remove_dir_all(dir);
 }

@@ -20,7 +20,7 @@ fn table(name: &str) -> (MailApp, std::path::PathBuf, egui::Context) {
 }
 
 /// What each row says to a screen reader.
-fn rows_said(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
+pub(in crate::tests::list) fn rows_said(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
     ctx.enable_accesskit();
     frame_sized(ctx, a, vec![], SIZE);
     let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE)), ..Default::default() };

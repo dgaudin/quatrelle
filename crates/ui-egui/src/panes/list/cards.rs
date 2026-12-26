@@ -16,6 +16,7 @@ pub(super) fn message_row(
     (count, unread_in_thread): (usize, usize),
     sent_view: bool,
     ground: Color32,
+    style: &quatrelle_engine::RowStyle,
     acts: &mut Vec<Action>,
 ) {
     let id = ui.make_persistent_id(("row", &m.key));
@@ -34,7 +35,7 @@ pub(super) fn message_row(
     // What the sender check says about the sender: a warning, their address, External (never
     // for the user's own mail, nor in Sent, which lists whom it went to).
     let marks = if sent_view { quatrelle_engine::SenderMarks::default() } else { s.sender_marks(m) };
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, lit, row_spoken(s, m, &marks, unread, sent_view, &[])));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, lit, row_spoken(s, m, &marks, unread, sent_view, &[], &style.names)));
     let p = ui.painter_at(r);
     let sel = crate::motion::toward(ui.ctx(), id.with("selected"), lit, crate::motion::NORMAL);
     let hover = crate::motion::toward(ui.ctx(), id.with("hover"), hovered, crate::motion::FAST);
@@ -44,6 +45,21 @@ pub(super) fn message_row(
         p.rect_filled(Rect::from_min_size(r.min + vec2(4.0, 8.0), vec2(3.0, r.height() - 16.0)), 2.0, t.accent);
     }
     row_line(&p, t, r, 8.0);
+    // Its text reads on the ground it comes to, not on those it passes through.
+    let look = RowLook::of(
+        s,
+        t,
+        m,
+        style,
+        unread,
+        if lit {
+            t.accent_soft
+        } else if hovered {
+            t.hover_row
+        } else {
+            ground
+        },
+    );
 
     let compact = s.prefs.compact;
     let mut x = r.min.x + 14.0;
@@ -61,7 +77,7 @@ pub(super) fn message_row(
     let line1 = r.min.y + if compact { 7.0 } else { 11.0 };
     // Sender (or recipients in Sent) and time.
     let time = crate::i18n::date(&dates::list_time(m.received_at(), &s.clock));
-    let time_g = p.layout_no_wrap(time, if unread { theme::bold(12.0) } else { theme::regular(12.0) }, if unread { t.accent } else { t.dim });
+    let time_g = look.line(&p, &time, 12.0, look.date, None);
     let mut tw = time_g.size().x;
     p.galley(egui::pos2(right - tw, line1 + 1.0), time_g, t.dim);
     // A list of several folders' mail: each row says where it is, before its time.
@@ -83,15 +99,18 @@ pub(super) fn message_row(
     let who = if sent_view { tf!("To: {names}", names = addr::display_list(&m.to)) } else { m.from.display().to_string() };
     let who = if count > 1 && !marks.address { format!("{who}  ({count})") } else { who };
     let (who, who_rtl) = crate::bidi::shown(&who);
-    let who_font = if unread { theme::bold(14.0) } else { theme::regular(14.0) };
     let who_right = right - tw - 8.0;
     if marks.address {
-        sender_with_address(ui, &p, t, (name_x, who_right, line1), &who, who_font, m.from.email.trim(), count);
+        sender_with_address(ui, &p, t, (name_x, who_right, line1), &who, (&look, 14.0), m.from.email.trim(), count);
     } else {
-        let who_g = p.layout_no_wrap(who.into_owned(), who_font, t.text);
+        let who_g = look.line(&p, &who, 14.0, look.who, None);
         // Right-to-left text starts at the right, so that's where it goes when it doesn't fit.
         let who_x = if who_rtl { (who_right - 2.0 - who_g.size().x).max(name_x) } else { name_x };
-        p.with_clip_rect(Rect::from_x_y_ranges(name_x..=who_right, r.y_range())).galley(egui::pos2(who_x, line1), who_g, t.text);
+        let (clip, size) = (p.with_clip_rect(Rect::from_x_y_ranges(name_x..=who_right, r.y_range())), who_g.size());
+        clip.galley(egui::pos2(who_x, line1), who_g, look.who);
+        if look.strike {
+            strike(&clip, egui::pos2(who_x, line1), size, look.who);
+        }
     }
 
     // Subject with markers.
@@ -161,23 +180,16 @@ pub(super) fn message_row(
         p.galley(egui::pos2(x, line2), g, t.danger);
     }
     let subject = if m.subject.is_empty() { tl!("(no subject)").to_string() } else { m.subject.clone() };
-    let expired = has_expired(s, m);
-    let subj_color = if expired {
-        t.dim
-    } else if unread {
-        t.accent
-    } else {
-        t.text
-    };
+    let subj_color = look.subject;
     let (subject, subj_rtl) = crate::bidi::shown(&subject);
-    let subj_g = p.layout_no_wrap(subject.into_owned(), if unread { theme::bold(13.0) } else { theme::regular(13.0) }, subj_color);
+    let subj_g = look.line(&p, &subject, 13.0, subj_color, None);
     let buttons_w = (s.prefs.row_actions.len().min(quatrelle_engine::ROW_ACTIONS_MAX) as f32) * 24.0 - 2.0;
     let subj_right = right - icons_w.max(if hovered { buttons_w } else { 0.0 }) - 4.0;
     let subj_x = if subj_rtl { (subj_right - subj_g.size().x).max(subj_left) } else { subj_left };
     let subj_p = p.with_clip_rect(Rect::from_x_y_ranges(subj_left..=subj_right, r.y_range()));
     let subj_size = subj_g.size();
     subj_p.galley(egui::pos2(subj_x, line2), subj_g, subj_color);
-    if expired {
+    if look.strike_subject {
         strike(&subj_p, egui::pos2(subj_x, line2), subj_size, subj_color);
     }
     let preview = preview_shown(s, m);

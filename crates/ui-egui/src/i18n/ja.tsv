@@ -5224,3 +5224,26 @@ margins	Normal	標準
 	Columns and sort of this folder's own	このフォルダー専用の列と並べ替え
 	Give this folder's columns and sort to other folders	このフォルダーの列と並べ替えをほかのフォルダーに適用
 	Those a narrow list has no room for come back once it's wider	一覧の幅が狭くて入らない列は、広げるとまた表示されます
+
+# Conditional formatting.
+	Conditional formatting	条件付き書式
+	Conditional formatting…	条件付き書式…
+	How messages look in the list, by what they are. Every rule that holds counts; the first one that gives a color keeps it.	メッセージの内容に応じた一覧での見た目です。当てはまるルールはすべて適用され、色は最初に色を指定したルールのものになります。
+	No rule of yours yet	まだルールがありません
+	Quatrelle's own	Quatrelle の標準
+	Unread mail in bold, in the color of Quatrelle	未読メールを太字と Quatrelle の色で表示
+	Mail that has expired, dim and struck through	期限切れのメールを薄く、取り消し線付きで表示
+	When a message is all of these	メッセージが次のすべてに当てはまるとき
+	It looks like this	次のように表示
+	Background	背景
+	Bold	太字
+	Italic	斜体
+	A message in the list	一覧のメッセージ
+	A screen reader says the rule's name. A color too pale or too dark to read is adjusted.	スクリーンリーダーはルールの名前を読み上げます。薄すぎたり濃すぎたりして読めない色は調整されます。
+	Choose how these messages look	これらのメッセージの見た目を選んでください
+	Color {n}	色 {n}
+	Red	赤
+	Orange	オレンジ
+	Purple	紫
+	Teal	青緑
+color	None	なし

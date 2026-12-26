@@ -5227,3 +5227,26 @@ margins	Normal	Normales
 	Columns and sort of this folder's own	Columnas y orden propios de esta carpeta
 	Give this folder's columns and sort to other folders	Dar las columnas y el orden de esta carpeta a otras carpetas
 	Those a narrow list has no room for come back once it's wider	Las que no caben en una lista estrecha vuelven cuando se ensancha
+
+# Conditional formatting.
+	Conditional formatting	Formato condicional
+	Conditional formatting…	Formato condicional…
+	How messages look in the list, by what they are. Every rule that holds counts; the first one that gives a color keeps it.	El aspecto de los mensajes en la lista, según lo que son. Cuentan todas las reglas que se cumplen; el color es el de la primera que da uno.
+	No rule of yours yet	Aún no tiene ninguna regla
+	Quatrelle's own	De Quatrelle
+	Unread mail in bold, in the color of Quatrelle	Los no leídos en negrita, en el color de Quatrelle
+	Mail that has expired, dim and struck through	Los mensajes caducados, atenuados y tachados
+	When a message is all of these	Cuando un mensaje cumple todo esto
+	It looks like this	Se ve así
+	Background	Fondo
+	Bold	Negrita
+	Italic	Cursiva
+	A message in the list	Un mensaje en la lista
+	A screen reader says the rule's name. A color too pale or too dark to read is adjusted.	El lector de pantalla dice el nombre de la regla. Un color demasiado claro u oscuro para leerse se ajusta.
+	Choose how these messages look	Elija el aspecto de estos mensajes
+	Color {n}	Color {n}
+	Red	Rojo
+	Orange	Naranja
+	Purple	Morado
+	Teal	Verde azulado
+color	None	Ninguno

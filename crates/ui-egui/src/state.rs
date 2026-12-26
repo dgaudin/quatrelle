@@ -312,6 +312,8 @@ pub struct UiState {
     pub(crate) people_picked: crate::people::picking::Picked,
     /// The message list's rows and where each starts, kept while the list stays the same.
     pub(crate) list_rows: Option<list::ListRows>,
+    /// What conditional formatting gives the rows drawn (`list::looks`).
+    pub(crate) row_styles: list::RowStyles,
     /// The rows drawn whose preview is still to be worked out from their source.
     pub(crate) want_previews: Vec<MessageKey>,
     /// The message table's column whose width is being dragged, and how wide it is so far.

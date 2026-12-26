@@ -313,6 +313,11 @@ fn mail_settings(ui: &mut Ui, s: &Session, acts: &mut Vec<Action>) {
             acts.push(Action::Run("view.preview", json!({"on": on})));
         }
     });
+    setting(ui, tl!("Conditional formatting"), |ui| {
+        if ui.button(tl!("Conditional formatting…")).clicked() {
+            acts.push(Action::Dialog(Dialog::Formatting));
+        }
+    });
     setting(ui, tl!("Columns"), |ui| {
         ui.vertical(|ui| {
             mail_column_menu(ui, s, acts);

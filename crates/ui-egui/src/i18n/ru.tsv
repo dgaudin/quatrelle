@@ -5228,3 +5228,26 @@ margins	Normal	Обычные
 	Columns and sort of this folder's own	Собственные столбцы и сортировка этой папки
 	Give this folder's columns and sort to other folders	Передать столбцы и сортировку этой папки другим папкам
 	Those a narrow list has no room for come back once it's wider	Столбцы, которым не хватает места в узком списке, вернутся, когда он станет шире
+
+# Conditional formatting.
+	Conditional formatting	Условное форматирование
+	Conditional formatting…	Условное форматирование…
+	How messages look in the list, by what they are. Every rule that holds counts; the first one that gives a color keeps it.	Как выглядят письма в списке в зависимости от того, какие они. Действуют все подходящие правила; цвет берётся из первого, где он задан.
+	No rule of yours yet	Своих правил пока нет
+	Quatrelle's own	Собственные правила Quatrelle
+	Unread mail in bold, in the color of Quatrelle	Непрочитанные письма полужирным, цветом Quatrelle
+	Mail that has expired, dim and struck through	Письма с истёкшим сроком — бледные и зачёркнутые
+	When a message is all of these	Когда письмо отвечает всем условиям
+	It looks like this	Оно выглядит так
+	Background	Фон
+	Bold	Полужирный
+	Italic	Курсив
+	A message in the list	Письмо в списке
+	A screen reader says the rule's name. A color too pale or too dark to read is adjusted.	Программа чтения с экрана называет правило. Слишком бледный или тёмный цвет подправляется.
+	Choose how these messages look	Выберите, как выглядят эти письма
+	Color {n}	Цвет {n}
+	Red	Красный
+	Orange	Оранжевый
+	Purple	Фиолетовый
+	Teal	Бирюзовый
+color	None	Нет

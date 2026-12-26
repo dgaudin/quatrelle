@@ -5226,3 +5226,26 @@ margins	Normal	보통
 	Columns and sort of this folder's own	이 폴더만의 열과 정렬
 	Give this folder's columns and sort to other folders	이 폴더의 열과 정렬을 다른 폴더에 적용
 	Those a narrow list has no room for come back once it's wider	좁은 목록에 들어가지 않는 열은 목록을 넓히면 다시 나타납니다
+
+# Conditional formatting.
+	Conditional formatting	조건부 서식
+	Conditional formatting…	조건부 서식…
+	How messages look in the list, by what they are. Every rule that holds counts; the first one that gives a color keeps it.	메시지의 상태에 따른 목록에서의 모양입니다. 해당하는 규칙이 모두 적용되며, 색은 색을 지정한 첫 번째 규칙을 따릅니다.
+	No rule of yours yet	아직 만든 규칙이 없습니다
+	Quatrelle's own	Quatrelle 기본
+	Unread mail in bold, in the color of Quatrelle	읽지 않은 메일을 굵게, Quatrelle 색으로 표시
+	Mail that has expired, dim and struck through	만료된 메일을 흐리게, 취소선으로 표시
+	When a message is all of these	메시지가 다음에 모두 해당할 때
+	It looks like this	다음과 같이 표시
+	Background	배경
+	Bold	굵게
+	Italic	기울임꼴
+	A message in the list	목록의 메시지
+	A screen reader says the rule's name. A color too pale or too dark to read is adjusted.	화면 읽기 프로그램은 규칙의 이름을 읽습니다. 너무 옅거나 짙어 읽기 어려운 색은 조정됩니다.
+	Choose how these messages look	이 메시지의 모양을 선택하세요
+	Color {n}	색 {n}
+	Red	빨강
+	Orange	주황
+	Purple	보라
+	Teal	청록
+color	None	없음

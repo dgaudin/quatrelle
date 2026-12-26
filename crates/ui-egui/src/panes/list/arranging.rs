@@ -54,6 +54,10 @@ pub(crate) fn arrange_menu(ui: &mut Ui, s: &Session, columns: bool, acts: &mut V
         acts.push(Action::Run("view.reverseSort", json!({})));
         ui.close();
     }
+    if ui.button(tl!("Conditional formatting…")).clicked() {
+        acts.push(Action::Dialog(crate::dialogs::Dialog::Formatting));
+        ui.close();
+    }
     if columns {
         ui.separator();
         ui.menu_button(tl!("Columns"), |ui| columns_menu(ui, s, acts));

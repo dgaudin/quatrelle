@@ -19,6 +19,7 @@ fn reads_as<T: serde::de::DeserializeOwned>(item: &serde_json::Value) -> Result<
 const LISTS: &[(&str, ItemCheck)] = &[
     ("categories", reads_as::<quatrelle_model::organize::Category>),
     ("quickSteps", reads_as::<quick_steps::QuickStep>),
+    ("formatting", reads_as::<FormatRule>),
     ("searchFolders", reads_as::<search_folders::SearchFolder>),
     ("favorites", reads_as::<FolderRef>),
     ("unreadFolders", reads_as::<FolderRef>),

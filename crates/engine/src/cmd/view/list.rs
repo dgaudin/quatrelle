@@ -35,6 +35,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"on": s.set_own_list(on)?}))
         })
         .params(r#"{"on"?: bool (the folder shown keeps its own; false: it shares the others' again; default: the other way)}"#),
+        CommandSpec::new("view.formatting", "Conditional formatting", "View › Current view › View settings", formatting).params(
+            r#"{"rules"?: [{"name": string, "enabled"?: bool, "states"?: ["unread"|"flagged"|"overdue"|"expired"], "conditions"?: [a mail rule's (`rules.set`), but its text's, its headers' and a meeting request's], "look": {"color"?: 0-25, "fill"?: 0-25, "bold"?: bool, "italic"?: bool, "strike"?: bool}}] (all of them, in their order), "unread"?: bool, "expired"?: bool (Quatrelle's own looks)} → the rules as they are"#,
+        ),
         CommandSpec::new("view.giveColumns", "Give this folder's columns and sort to other folders", "Message list › Column headings", |s, v| {
             let within = match p::str(v, "to") {
                 Some("all") => false,
@@ -93,4 +96,29 @@ fn column_width(s: &mut Session, v: &Value) -> CmdResult {
         s.change_list_look(|l| l.set_width(name, width));
     }
     Ok(json!({"widths": s.list_look().widths}))
+}
+
+/// Conditional formatting: the rules set, all of them, or none when one can't be; Quatrelle's own
+/// looks on or off; with nothing named, as they are.
+fn formatting(s: &mut Session, v: &Value) -> CmdResult {
+    use crate::session::{FORMATTING_MAX, FormatRule};
+    let mut rules = None;
+    if let Some(list) = v.get("rules") {
+        let list = list.as_array().ok_or_else(|| CmdError::Params("`rules` is a list".into()))?;
+        if list.len() > FORMATTING_MAX {
+            return Err(CmdError::Params(format!("at most {FORMATTING_MAX} rules")));
+        }
+        let read = |r: &Value| serde_json::from_value::<FormatRule>(r.clone()).map_err(|e| CmdError::Params(e.to_string()));
+        rules = Some(list.iter().map(read).collect::<Result<Vec<_>, _>>()?);
+    }
+    if let Some(rules) = rules {
+        s.prefs.formatting = rules;
+    }
+    if let Some(on) = p::bool(v, "unread") {
+        s.prefs.unread_look = on;
+    }
+    if let Some(on) = p::bool(v, "expired") {
+        s.prefs.expired_look = on;
+    }
+    Ok(json!({"rules": s.prefs.formatting, "unread": s.prefs.unread_look, "expired": s.prefs.expired_look}))
 }

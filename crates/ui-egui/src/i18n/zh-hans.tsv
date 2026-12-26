@@ -5235,3 +5235,26 @@ margins	Normal	普通
 	Columns and sort of this folder's own	此文件夹专用的列和排序方式
 	Give this folder's columns and sort to other folders	将此文件夹的列和排序方式应用到其他文件夹
 	Those a narrow list has no room for come back once it's wider	列表过窄时放不下的列，会在列表变宽后重新显示
+
+# Conditional formatting.
+	Conditional formatting	条件格式
+	Conditional formatting…	条件格式…
+	How messages look in the list, by what they are. Every rule that holds counts; the first one that gives a color keeps it.	邮件在列表中的外观取决于其特征。所有符合的规则都会生效；颜色取自第一条指定颜色的规则。
+	No rule of yours yet	还没有您的规则
+	Quatrelle's own	Quatrelle 自带
+	Unread mail in bold, in the color of Quatrelle	未读邮件以粗体和 Quatrelle 的颜色显示
+	Mail that has expired, dim and struck through	已过期的邮件以浅色和删除线显示
+	When a message is all of these	当邮件符合以下所有条件时
+	It looks like this	显示为
+	Background	背景
+	Bold	粗体
+	Italic	斜体
+	A message in the list	列表中的邮件
+	A screen reader says the rule's name. A color too pale or too dark to read is adjusted.	屏幕阅读器会读出规则的名称。过浅或过深而难以辨认的颜色会自动调整。
+	Choose how these messages look	请选择这些邮件的外观
+	Color {n}	颜色 {n}
+	Red	红色
+	Orange	橙色
+	Purple	紫色
+	Teal	蓝绿色
+color	None	无

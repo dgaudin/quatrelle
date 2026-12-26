@@ -5238,3 +5238,26 @@ margins	Normal	標準
 	Columns and sort of this folder's own	此資料夾專用的欄和排序方式
 	Give this folder's columns and sort to other folders	將此資料夾的欄和排序方式套用到其他資料夾
 	Those a narrow list has no room for come back once it's wider	清單過窄時放不下的欄，會在清單變寬後重新顯示
+
+# Conditional formatting.
+	Conditional formatting	條件式格式
+	Conditional formatting…	條件式格式…
+	How messages look in the list, by what they are. Every rule that holds counts; the first one that gives a color keeps it.	郵件在清單中的外觀取決於其特徵。所有符合的規則都會生效；顏色取自第一條指定顏色的規則。
+	No rule of yours yet	尚無您的規則
+	Quatrelle's own	Quatrelle 內建
+	Unread mail in bold, in the color of Quatrelle	未讀郵件以粗體和 Quatrelle 的顏色顯示
+	Mail that has expired, dim and struck through	已過期的郵件以淺色和刪除線顯示
+	When a message is all of these	當郵件符合以下所有條件時
+	It looks like this	顯示為
+	Background	背景
+	Bold	粗體
+	Italic	斜體
+	A message in the list	清單中的郵件
+	A screen reader says the rule's name. A color too pale or too dark to read is adjusted.	螢幕助讀程式會讀出規則的名稱。過淺或過深而難以辨認的顏色會自動調整。
+	Choose how these messages look	請選擇這些郵件的外觀
+	Color {n}	顏色 {n}
+	Red	紅色
+	Orange	橙色
+	Purple	紫色
+	Teal	藍綠色
+color	None	無

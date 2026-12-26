@@ -62,6 +62,7 @@ impl Dialog {
                         | Dialog::ReplaceOutlookRules { back: true, .. }
                 )
             }
+            Dialog::Formatting => matches!(d, Dialog::EditFormat(_)),
             Dialog::FolderProperties { .. } => matches!(d, Dialog::FolderSize { .. }),
             _ => false,
         }
@@ -138,6 +139,7 @@ impl Dialog {
             Dialog::TalkLater(f) => f.error = Some(e),
             Dialog::TalkEntering(f) => f.error = Some(e),
             Dialog::EditRule(f) => f.error = Some(e),
+            Dialog::EditFormat(f) => f.error = Some(e),
             Dialog::SearchFolder(f) => f.error = Some(e),
             Dialog::QuickStep(f) => f.error = Some(e),
             Dialog::EditAccount(f) => {

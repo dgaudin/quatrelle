@@ -35,7 +35,7 @@ fn moment(t: i64, clock: Option<&dates::Clock>) -> String {
 }
 
 /// What a condition looks at.
-fn say_condition(c: &Condition, clock: Option<&dates::Clock>) -> String {
+pub(crate) fn say_condition(c: &Condition, clock: Option<&dates::Clock>) -> String {
     match c {
         Condition::From(t) => tf!("from “{text}”", text = t),
         Condition::To(t) => tf!("to “{text}”", text = t),

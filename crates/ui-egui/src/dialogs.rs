@@ -500,6 +500,10 @@ pub enum Dialog {
     /// Choose columns: the message table's, each shown or left out, and their order
     /// (`organize/columns.rs`).
     ListColumns,
+    /// Conditional formatting: the rules of how messages look in the list, and one of them
+    /// written (`organize/formatting.rs`).
+    Formatting,
+    EditFormat(Box<FormatForm>),
 }
 
 pub(crate) fn title(ui: &mut Ui, t: &Tokens, s: &str) {
@@ -780,7 +784,9 @@ fn body(
         | Dialog::SaveView(..)
         | Dialog::ManageViews(..)
         | Dialog::ViewSettings(..)
-        | Dialog::ListColumns => organize::draw(ui, d, s, people, t, acts),
+        | Dialog::ListColumns
+        | Dialog::Formatting
+        | Dialog::EditFormat(..) => organize::draw(ui, d, s, people, t, acts),
         Dialog::AddressBook(f) => names::address_book(ui, f, s, t, acts),
         Dialog::Colleague(f) => colleague::draw(ui, f, s, t, acts),
         Dialog::SelectNames(..)

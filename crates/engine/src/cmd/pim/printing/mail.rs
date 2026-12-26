@@ -222,8 +222,10 @@ impl Session {
         let columns = self.printed_columns(sent);
         let mut rows: Vec<Vec<print::Cell>> = vec![columns.iter().map(|c| c.heading()).collect()];
         let row = |m: &Summary, count: usize, unread: usize| -> Vec<print::Cell> {
-            let bold = if count > 1 { unread > 0 } else { !m.flags.seen };
-            columns.iter().map(|c| c.cell(self.printed_field(c.code, m, sent, count), bold)).collect()
+            let unread = if count > 1 { unread > 0 } else { !m.flags.seen };
+            let look = self.row_style(m, unread).look;
+            let bold = unread && self.prefs.unread_look || look.bold;
+            columns.iter().map(|c| c.cell(self.printed_field(c.code, m, sent, count), bold, look.strike)).collect()
         };
         let mut left = 0usize;
         match only {
@@ -351,12 +353,12 @@ struct Column {
 }
 
 impl Column {
-    fn cell(&self, text: String, bold: bool) -> print::Cell {
-        print::Cell { width: Some(print::Width::Percent(self.share)), ..cell(vec![vec![print::Run { bold, size: Some(8.5), ..run(text) }]]) }
+    fn cell(&self, text: String, bold: bool, strike: bool) -> print::Cell {
+        print::Cell { width: Some(print::Width::Percent(self.share)), ..cell(vec![vec![print::Run { bold, strike, size: Some(8.5), ..run(text) }]]) }
     }
 
     fn heading(&self) -> print::Cell {
-        print::Cell { background: Some(SHADE), nowrap: true, ..self.cell(self.name.clone(), true) }
+        print::Cell { background: Some(SHADE), nowrap: true, ..self.cell(self.name.clone(), true, false) }
     }
 }
 

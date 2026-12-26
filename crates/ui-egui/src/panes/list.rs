@@ -87,11 +87,14 @@ mod arranging;
 mod cards;
 pub(crate) mod icon_column;
 mod labels;
+mod looks;
 mod spoken;
 mod table;
 use arranging::{arrange_menu, heading_row};
 pub(crate) use cards::short_place;
 use cards::{account_short, message_row};
+use looks::RowLook;
+pub(crate) use looks::RowStyles;
 use spoken::{has_expired, row_spoken, strike};
 use table::*;
 pub(crate) use table::{Col, column_name};
@@ -229,6 +232,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
         st.list_rows = Some(ListRows { key, tops, odd: banded(rows), total: y });
     }
     let Some(cached) = st.list_rows.take() else { return };
+    st.row_styles.begin(s);
     let ListRows { tops, odd, total, .. } = &cached;
     let (tops, total) = (tops.as_slice(), *total);
     if rows.is_empty() {
@@ -302,11 +306,15 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                         st.want_previews.push(m.key.clone());
                     }
                     let r = Rect::from_min_size(origin + vec2(0.0, top), vec2(width, mh));
-                    let ground = row_ground(s, &t, m, odd.get(i).copied().unwrap_or(false));
+                    let style = st.row_styles.of(s, m, if *count > 1 { *unread > 0 } else { !m.flags.seen });
+                    let ground = match style.look.fill {
+                        Some(c) => theme::category_wash(&t, theme::category_color(c, t.dark)),
+                        None => row_ground(s, &t, m, odd.get(i).copied().unwrap_or(false)),
+                    };
                     if table {
-                        table_row(s, &t, ui, r, &cols, m, (*count, *unread), sent_view, ground, acts);
+                        table_row(s, &t, ui, r, &cols, m, (*count, *unread), sent_view, ground, &style, acts);
                     } else {
-                        message_row(s, &t, ui, r, m, (*count, *unread), sent_view, ground, acts);
+                        message_row(s, &t, ui, r, m, (*count, *unread), sent_view, ground, &style, acts);
                     }
                 }
             }
@@ -467,7 +475,7 @@ fn sender_with_address(
     t: &theme::Tokens,
     at: (f32, f32, f32),
     who: &str,
-    who_font: egui::FontId,
+    (look, size): (&RowLook, f32),
     email: &str,
     count: usize,
 ) {
@@ -475,7 +483,7 @@ fn sender_with_address(
     let room = (right - left).max(1.0);
     let more = if count > 1 { format!("  ({count})") } else { String::new() };
     let font = theme::regular(12.5);
-    let name_w = p.layout_no_wrap(who.to_string(), who_font.clone(), t.text).size().x;
+    let name_w = look.line(p, who, size, look.who, None).size().x;
     // `max` last: `clamp` would panic on a room under a point and a half.
     let cap = (room - name_w.min(room * 0.45) - 6.0).min(room * 0.7).max(1.0);
     let full = format!("<{email}>{more}");
@@ -486,11 +494,14 @@ fn sender_with_address(
     };
     let ag = widgets::one_line(ui, &address, font, t.dim, cap);
     let aw = ag.size().x;
-    let who_g = widgets::one_line(ui, who, who_font, t.text, (room - aw - 6.0).max(1.0));
-    let nw = who_g.size().x;
+    let who_g = look.line(p, who, size, look.who, Some(room - aw - 6.0));
+    let (nw, named) = (who_g.size().x, who_g.size());
     // The address in the middle of the name's line (it's a little smaller).
     let lift = (who_g.size().y - ag.size().y) / 2.0;
-    p.galley(egui::pos2(left, top), who_g, t.text);
+    p.galley(egui::pos2(left, top), who_g, look.who);
+    if look.strike {
+        strike(p, egui::pos2(left, top), named, look.who);
+    }
     p.galley(egui::pos2(left + nw + 6.0, top + lift.max(0.0)), ag, t.dim);
 }
 

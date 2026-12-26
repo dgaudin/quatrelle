@@ -5225,3 +5225,26 @@ margins	Normal	Normaal
 	Columns and sort of this folder's own	Eigen kolommen en sortering voor deze map
 	Give this folder's columns and sort to other folders	Kolommen en sortering van deze map aan andere mappen geven
 	Those a narrow list has no room for come back once it's wider	Kolommen waarvoor in een smalle lijst geen plaats is, komen terug als die breder is
+
+# Conditional formatting.
+	Conditional formatting	Voorwaardelijke opmaak
+	Conditional formatting…	Voorwaardelijke opmaak…
+	How messages look in the list, by what they are. Every rule that holds counts; the first one that gives a color keeps it.	Hoe berichten er in de lijst uitzien, naargelang wat ze zijn. Elke regel die klopt telt mee; de kleur komt van de eerste regel die er een geeft.
+	No rule of yours yet	Nog geen eigen regels
+	Quatrelle's own	Van Quatrelle zelf
+	Unread mail in bold, in the color of Quatrelle	Ongelezen e-mail vet, in de kleur van Quatrelle
+	Mail that has expired, dim and struck through	Verlopen e-mail, grijs en doorgehaald
+	When a message is all of these	Als een bericht dit allemaal is
+	It looks like this	Ziet het er zo uit
+	Background	Achtergrond
+	Bold	Vet
+	Italic	Cursief
+	A message in the list	Een bericht in de lijst
+	A screen reader says the rule's name. A color too pale or too dark to read is adjusted.	Een schermlezer zegt de naam van de regel. Een kleur die te licht of te donker is om te lezen, wordt aangepast.
+	Choose how these messages look	Kies hoe deze berichten eruitzien
+	Color {n}	Kleur {n}
+	Red	Rood
+	Orange	Oranje
+	Purple	Paars
+	Teal	Blauwgroen
+color	None	Geen

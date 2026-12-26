@@ -10,6 +10,7 @@ mod columns;
 mod deleting;
 mod elsewhere;
 pub(in crate::tests) mod follow_up;
+mod formatting;
 mod kinds;
 mod list_big;
 mod look;
