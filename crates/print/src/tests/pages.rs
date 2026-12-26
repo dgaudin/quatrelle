@@ -10,6 +10,7 @@ use crate::layout::Op;
 fn laid(doc: &Doc) -> Vec<Vec<(String, f32, f32)>> {
     let faces = writer::faces(None).0;
     layout::lay_out(doc, &faces)
+        .0
         .iter()
         .map(|page| {
             page.iter()
@@ -99,7 +100,7 @@ fn pictures_fit_their_page() {
         ],
         ..doc("Pictures")
     };
-    let pages = layout::lay_out(&d, &writer::faces(None).0);
+    let pages = layout::lay_out(&d, &writer::faces(None).0).0;
     assert_eq!(pages.len(), 3);
     let drawn = |n: usize| {
         pages[n].iter().find_map(|op| if let Op::Picture { x, y, w, h, turned, .. } = op { Some((*x, *y, *w, *h, *turned)) } else { None })
@@ -180,6 +181,7 @@ fn a_document_written_from_the_right() {
         ..Default::default()
     };
     let texts: Vec<(String, f32, f32)> = layout::lay_out(&d, &faces)
+        .0
         .iter()
         .flatten()
         .filter_map(|op| match op {

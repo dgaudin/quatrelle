@@ -18,7 +18,7 @@ mod printing;
 
 pub use audio::{Audio, Playing, Recording, SPEEDS, Trouble};
 pub use notices::{ChatButtons, ChatNoteAction, ChatSpot, NoticesHidden};
-pub use printing::{Abilities, PrintJob, PrintOutcome, Printer, Printers, Sides};
+pub use printing::{Abilities, COPIES_NOT_SAID, NO_DEFAULT_PRINTER, PrintJob, PrintOutcome, Printer, Printers, SENDING_BROKE, Sides};
 
 /// The network side: the desktop app plugs in `quatrelle-net`'s worker pool.
 pub trait Backend {

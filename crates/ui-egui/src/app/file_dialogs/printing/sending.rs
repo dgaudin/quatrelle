@@ -3,7 +3,14 @@
 //! What's chosen on the print page sent where it goes — a printer, the system's print window, a PDF
 //! saved or opened in its viewer — and Quick print.
 
+use quatrelle_engine::model::pim::teams::short_line;
+
 use super::*;
+
+/// The longest a program's or a system's words of why it didn't print are shown and logged.
+const WHY_CHARS: usize = 300;
+/// What the printer's queue calls a message that came encrypted: never its subject.
+const NEUTRAL: &str = "Quatrelle";
 
 impl MailApp {
     /// Quick print: the open message at once on the default printer, where the system has a way
@@ -16,11 +23,18 @@ impl MailApp {
             Ok(doc) => doc,
             Err(e) => return self.session.notice(e.to_string(), true),
         };
-        if self.services.printers(false) == Printers::NoWay {
-            return self.act(Action::Print);
+        match self.services.printers(false) {
+            Printers::NoWay => return self.act(Action::Print),
+            // None is picked for the user: the page has them all.
+            Printers::Found(list) if !list.iter().any(|p| p.default) => {
+                self.ui.files.sending.refused = Some(tl!("This computer has no default printer: pick the one to print on").to_string());
+                return self.act(Action::Print);
+            }
+            _ => {}
         }
+        let encrypted = self.session.reading.as_ref().is_some_and(|r| self.session.opened_encrypted(&r.key));
         let job = PrintJob {
-            title: self.message_file_name(),
+            title: if encrypted { NEUTRAL.to_string() } else { self.message_file_name() },
             pdf: Vec::new(),
             printer: None,
             copies: 1,
@@ -29,20 +43,28 @@ impl MailApp {
             sides: None,
         };
         let maker = self.session.pdf_maker();
-        let rx = self.off_the_window(Arc::default(), move || maker.pages(&doc, &Picked::default()).map(|m| m.pdf));
+        let rx = self.off_the_window(Arc::default(), move || maker.pages(&doc, &Picked::default()));
         self.ui.files.sending.preparing = Some((rx, Way::Printer(Box::new(job))));
         // Refused, the page opens for the message it was, in its window.
         self.ui.files.sending.awaited = None;
         self.ui.files.printing = Some(self.where_asked(Action::Print));
     }
 
-    /// The pages asked for made, to go where `ask` says.
+    /// The pages asked for made, to go where `ask` says: those of the document shown, never of one
+    /// before it.
     pub(super) fn send_pages(&mut self, page: &mut PrintPage, ask: Ask) {
         if self.ui.files.sending.awaited.is_some() || self.ui.files.sending.preparing.is_some() {
             page.error = Some(tl!("Another document is being sent to the printer").to_string());
             return;
         }
-        let Some(shown) = page.preview.shown.clone() else { return };
+        let Some(shown) = page.preview.shown.clone().filter(|_| page.up_to_date()) else {
+            page.error = Some(tl!("The pages aren't ready yet: print once they're shown").to_string());
+            return;
+        };
+        if ask == Ask::Print && !page.has_printer() {
+            page.error = Some(tl!("No printer is chosen: pick the one to print on").to_string());
+            return;
+        }
         let mut picked = match page.picked() {
             Ok(p) => p,
             Err(wrong) => {
@@ -52,6 +74,8 @@ impl MailApp {
         };
         page.error = None;
         let title = self.printed_name(&page.what);
+        let encrypted = matches!(&page.what, What::Mail { open: Some(m), table: false, selected, .. } if m.encrypted && selected.len() < 2);
+        let queue = |title: String| if encrypted { NEUTRAL.to_string() } else { title };
         let way = match ask {
             Ask::Print => {
                 let mut copies = page.copies.max(1);
@@ -59,11 +83,17 @@ impl MailApp {
                 if page.abilities.as_ref().and_then(|a| a.copies).is_some_and(|most| most < copies) {
                     (picked.copies, picked.two_sided) = (copies, page.sides != Sides::One);
                     copies = 1;
+                    if !picked.fits(shown.pages) {
+                        page.error = Some(tl!("That's more pages than one document holds: ask for fewer pages, or fewer copies").to_string());
+                        return;
+                    }
                 }
-                self.ui.files.sending.printer = page.printer.clone();
+                if page.chosen {
+                    self.ui.files.sending.printer = page.printer.clone();
+                }
                 let sides = page.abilities.as_ref().is_none_or(|a| a.two_sided != Some(false)).then_some(page.sides);
                 let job = PrintJob {
-                    title,
+                    title: queue(title),
                     pdf: Vec::new(),
                     printer: page.printer.clone(),
                     copies,
@@ -73,7 +103,7 @@ impl MailApp {
                 };
                 Way::Printer(Box::new(job))
             }
-            Ask::Window => Way::Window(title),
+            Ask::Window => Way::Window(queue(title)),
             Ask::Save => Way::Save(title),
             _ => Way::View(title),
         };
@@ -81,20 +111,11 @@ impl MailApp {
         let rx = if picked == Picked::default() {
             // The document shown is the one sent.
             let (tx, rx) = mpsc::channel();
-            let _ = tx.send(Ok(shown.pdf.to_vec()));
+            let _ = tx.send(Ok(Made { pdf: shown.pdf.to_vec(), pages: shown.pages, cut: false }));
             rx
         } else {
-            match self.document(page) {
-                Ok(doc) => {
-                    let maker: PdfMaker = self.session.pdf_maker();
-                    self.off_the_window(Arc::default(), move || maker.pages(&doc, &picked).map(|m| m.pdf))
-                }
-                Err(e) => {
-                    page.sending = false;
-                    page.error = Some(crate::i18n::error(&e));
-                    return;
-                }
-            }
+            let maker = self.session.pdf_maker();
+            self.off_the_window(Arc::default(), move || maker.pages(&shown.doc, &picked))
         };
         self.ui.files.sending.preparing = Some((rx, way));
     }
@@ -129,14 +150,19 @@ impl MailApp {
         let Some((_, way)) = self.ui.files.sending.preparing.take() else { return };
         ctx.request_repaint();
         let pdf = match made {
-            Ok(pdf) => pdf,
+            // Sent unseen, with nobody told that its end is missing: the page says it.
+            Ok(made) if made.cut && self.ui.files.printing.is_some() => {
+                let n = quatrelle_engine::print::MAX_PAGES;
+                return self.not_printed(&tf!("it has more than {n} pages, and one document holds no more", n = n));
+            }
+            Ok(made) => made.pdf,
             Err(e) => return self.not_printed(&crate::i18n::error(&e)),
         };
         match way {
             Way::Printer(mut job) => {
                 job.pdf = pdf;
                 if self.services.print_on(*job) {
-                    self.ui.files.sending.awaited = Some(self.ui.files.printing.is_some());
+                    self.ui.files.sending.awaited = Some(true);
                 } else {
                     self.not_printed(tl!("there's no way to a printer from here"));
                 }
@@ -189,6 +215,8 @@ impl MailApp {
     /// It couldn't be printed, and why: said on the print page; Quick print opens it, for the
     /// message it was asked for.
     fn not_printed(&mut self, why: &str) {
+        // A program's or a server's words, or a driver's.
+        let why = short_line(why, WHY_CHARS);
         log::warn!("printing: {why}");
         let said = tf!("It couldn't be printed: {error}", error = why);
         if let Some(page) = self.ui.print_page.as_mut() {
@@ -232,8 +260,51 @@ impl MailApp {
                     page.sending = false;
                 }
             }
-            PrintOutcome::Failed(why) => self.not_printed(&why),
+            PrintOutcome::Failed(why) => self.not_printed(&crate::i18n::error(&why)),
+            PrintOutcome::Perhaps(why) => {
+                log::warn!("printing: it may have gone all the same: {}", short_line(&why, WHY_CHARS));
+                self.ui.files.printing = None;
+                if let Some(page) = self.ui.print_page.as_mut() {
+                    page.sending = false;
+                }
+                self.page_error(tl!("It may have been printed: look at the printer's queue before you try again").to_string());
+            }
         }
         ctx.request_repaint();
+    }
+    /// As Quatrelle closes: what was asked of a printer goes on to it, its pages still being made
+    /// too. True while it isn't there yet; the app waits a moment at most. The system's own print
+    /// window isn't waited for: it's the user's to answer.
+    pub fn printing_closing(&mut self) -> bool {
+        let sending = &mut self.ui.files.sending;
+        if let Some((rx, Way::Printer(_))) = &sending.preparing {
+            let made = match rx.try_recv() {
+                Err(mpsc::TryRecvError::Empty) => return true,
+                made => made,
+            };
+            let Some((_, Way::Printer(mut job))) = sending.preparing.take() else { return false };
+            let Ok(Ok(made)) = made else {
+                log::warn!("printing: closed before its pages could be made");
+                return false;
+            };
+            job.pdf = made.pdf;
+            if !self.services.print_on(*job) {
+                return false;
+            }
+            self.ui.files.sending.awaited = Some(true);
+        }
+        if self.ui.files.sending.awaited != Some(true) {
+            return false;
+        }
+        match self.services.take_printed() {
+            None => true,
+            Some(outcome) => {
+                self.ui.files.sending.awaited = None;
+                if let PrintOutcome::Failed(why) | PrintOutcome::Perhaps(why) = outcome {
+                    log::warn!("printing, as Quatrelle closed: {}", short_line(&why, WHY_CHARS));
+                }
+                false
+            }
+        }
     }
 }

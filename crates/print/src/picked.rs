@@ -3,9 +3,11 @@
 //! Which of a document's pages are written (`1-3, 5, 8-`), and how many times, where the printer
 //! can't make copies itself.
 
-/// Most copies written in a document, and most pages it then has.
+/// Most copies written in a document, and most pages it then has: past them nothing is written.
 pub const MAX_COPIES: u16 = 999;
 const MAX_WRITTEN: usize = 5_000;
+/// Said of more than that.
+pub(crate) const TOO_MANY: &str = "that's more pages than one document holds: ask for fewer pages, or fewer copies";
 /// Most ranges read.
 const MAX_RANGES: usize = 200;
 
@@ -28,27 +30,33 @@ impl Default for Picked {
 }
 
 impl Picked {
-    /// The pages written, in order, of a document of `total` (from 0); `None` is a blank one.
-    pub(crate) fn list(&self, total: usize) -> Vec<Option<usize>> {
+    /// Whether one document holds them all, of one of `total` pages.
+    pub fn fits(&self, total: usize) -> bool {
+        self.list(total).is_some()
+    }
+
+    /// The pages written, in order, of a document of `total` (from 0), a `None` among them a blank
+    /// one; none of them when there'd be more than [`MAX_WRITTEN`], rather than fewer copies than
+    /// asked.
+    pub(crate) fn list(&self, total: usize) -> Option<Vec<Option<usize>>> {
         let mut once: Vec<Option<usize>> = Vec::new();
         if self.ranges.is_empty() {
             once.extend((0..total).map(Some));
         } else {
-            for (from, to) in self.ranges.iter().take(MAX_RANGES) {
+            for (from, to) in &self.ranges {
                 let (from, to) = ((*from).max(1) as usize, (*to as usize).min(total));
-                once.extend((from..=to).map(|p| Some(p - 1)));
-                if once.len() > MAX_WRITTEN {
-                    break;
+                if (to + 1).saturating_sub(from) > MAX_WRITTEN - once.len() {
+                    return None;
                 }
+                once.extend((from..=to).map(|p| Some(p - 1)));
             }
         }
-        once.truncate(MAX_WRITTEN);
         let copies = usize::from(self.copies.clamp(1, MAX_COPIES));
         if copies > 1 && self.two_sided && once.len() % 2 == 1 {
             once.push(None);
         }
-        let fit = if once.is_empty() { 1 } else { (MAX_WRITTEN / once.len()).max(1) };
-        once.iter().copied().cycle().take(once.len() * copies.min(fit)).collect()
+        let all = once.len().checked_mul(copies).filter(|n| *n <= MAX_WRITTEN)?;
+        Some(once.iter().copied().cycle().take(all).collect())
     }
 }
 
@@ -85,8 +93,8 @@ pub fn page_ranges(text: &str) -> Option<Vec<(u32, u32)>> {
 mod tests {
     use super::*;
 
-    fn some(pages: &[usize]) -> Vec<Option<usize>> {
-        pages.iter().map(|p| Some(*p)).collect()
+    fn some(pages: &[usize]) -> Option<Vec<Option<usize>>> {
+        Some(pages.iter().map(|p| Some(*p)).collect())
     }
 
     #[test]
@@ -109,11 +117,23 @@ mod tests {
         assert_eq!(pick(&[(4, u32::MAX)], 1, false).list(5), some(&[3, 4]));
         assert_eq!(pick(&[(9, 12)], 1, false).list(5), some(&[]), "past the end");
         assert_eq!(pick(&[], 2, false).list(2), some(&[0, 1, 0, 1]));
-        assert_eq!(pick(&[], 2, true).list(1), vec![Some(0), None, Some(0), None], "each copy on its own sheet");
+        assert_eq!(pick(&[], 2, true).list(1), Some(vec![Some(0), None, Some(0), None]), "each copy on its own sheet");
         assert_eq!(pick(&[], 1, true).list(1), some(&[0]));
-        // Never more than so many pages, whatever is asked.
-        assert!(pick(&[(1, u32::MAX); 100], 1, false).list(500).len() <= MAX_WRITTEN);
-        assert!(pick(&[], u16::MAX, true).list(499).len() <= MAX_WRITTEN);
-        assert_eq!(pick(&[], u16::MAX, false).list(0), vec![]);
+        assert_eq!(pick(&[], u16::MAX, false).list(0), some(&[]));
+    }
+
+    /// More pages than one document holds are refused: fewer copies than asked went to the printer,
+    /// nothing said.
+    #[test]
+    fn past_the_bound_nothing_is_written() {
+        let pick = |ranges: &[(u32, u32)], copies, two_sided| Picked { ranges: ranges.to_vec(), copies, two_sided };
+        assert_eq!(pick(&[], 10, false).list(500).map(|l| l.len()), Some(MAX_WRITTEN), "all it holds");
+        for too_many in [pick(&[], 11, false), pick(&[], 10, true), pick(&[(1, u32::MAX); 100], 1, false), pick(&[(1, 400)], 13, false)] {
+            assert_eq!((too_many.list(if too_many.two_sided { 499 + 2 } else { 500 }), too_many.fits(501)), (None, false), "{too_many:?}");
+        }
+        let doc = crate::Doc { body: "line\n".repeat(200), ..Default::default() };
+        assert_eq!(crate::pdf_of(&doc, None, &pick(&[], MAX_COPIES, false)).err().as_deref(), None, "a few pages, each copy of them");
+        let doc = crate::Doc { body: "line\n".repeat(1_000), ..Default::default() };
+        assert_eq!(crate::pdf_of(&doc, None, &pick(&[], MAX_COPIES, false)).err().as_deref(), Some(TOO_MANY));
     }
 }

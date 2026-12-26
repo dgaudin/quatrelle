@@ -41,8 +41,8 @@ pub(crate) enum Printed {
 pub(crate) enum Attached {
     #[default]
     None,
-    Making(Arc<AtomicBool>, std::sync::mpsc::Receiver<Made>),
-    Made(Made),
+    Making(Arc<AtomicBool>, std::sync::mpsc::Receiver<Result<Made, String>>),
+    Made(Arc<Made>),
 }
 
 /// What they came to: their pages, and how it went with each, in their order.

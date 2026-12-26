@@ -28,7 +28,7 @@ pub use columns::{LIST_COLUMNS, TABLE_COLUMNS};
 pub use defaults::{ALL_DAY_REMINDER, Defaults, Original, REMINDER};
 pub use notifying::{ChatNotify, Notifying};
 pub use people_look::*;
-pub use printing::{MARGIN_MAX, PAGE_TEXT_MAX, PRINT_STYLES, PageMark, PageSetup, PageSetups};
+pub use printing::{MARGIN_MAX, PAGE_TEXT_MAX, PRINT_STYLES, PageMark, PageMarks, PageSetup, PageSetups};
 pub use quiet::{Quiet, Silence, SilenceFor};
 pub use second_zone::{SecondZone, ZONE_LABEL_MAX, ZoneColumn, ahead_on, time_in, zone_label};
 pub use start::StartAt;

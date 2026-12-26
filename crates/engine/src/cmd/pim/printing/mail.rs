@@ -3,9 +3,14 @@
 //! Mail on paper: a message as a memo, several one after the other, and the list as a table, its
 //! columns and headings as the list has them.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use quatrelle_model::dates::Clock;
 use quatrelle_model::{MessageKey, Summary};
 
 use super::*;
+use crate::session::Readable;
 use crate::{NOT_DOWNLOADED, Row, mime};
 
 /// Most messages printed whole at once, and most bytes of them read.
@@ -40,16 +45,20 @@ const MAX_FILES: usize = 50;
 const MAX_FILES_BYTES: usize = 96 << 20;
 const MAX_TEXT: usize = 2 << 20;
 
-impl Session {
-    /// The attachments of the message read, to print with it: those shown in the text left out
-    /// (they aren't files to the reader).
-    pub fn print_files(&self) -> Result<Vec<PrintFile>, CmdError> {
-        self.whole_here()?;
-        let r = self.reading.as_ref().ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
-        let m = r.parsed.as_ref().ok_or_else(|| CmdError::Disabled(crate::STILL_DOWNLOADING.into()))?;
-        let raw = self.readable_raw(&r.key).ok_or_else(|| CmdError::Failed(NOT_DOWNLOADED.into()))?;
+/// The attachments of a message, to be read off the window's thread ([`Session::print_files`]).
+pub struct FilesWork {
+    source: Readable,
+    message: Arc<mime::Parsed>,
+    words: MailWords,
+    clock: Clock,
+}
+
+impl FilesWork {
+    /// Each attachment and what it is; given up (those read alone) once `stop`ped.
+    pub fn read(&self, stop: &AtomicBool) -> Result<Vec<PrintFile>, CmdError> {
+        let raw = self.source.raw().ok_or_else(|| CmdError::Failed(NOT_DOWNLOADED.into()))?;
         let mut bytes = 0usize;
-        let files = m.attachments.iter().filter(|a| !a.inline).take(MAX_FILES).map(|a| {
+        let files = self.message.attachments.iter().filter(|a| !a.inline).take(MAX_FILES).take_while(|_| !stop.load(Ordering::Relaxed)).map(|a| {
             // Its bytes, within what's left of the room for them all.
             let mut data = || {
                 let data = mime::attachment_data(&raw, a.index).filter(|d| !d.is_empty() && bytes.saturating_add(d.len()) <= MAX_FILES_BYTES)?;
@@ -59,7 +68,9 @@ impl Session {
             let what = match (a.kind(), mime::text_preview_kind(&a.mime, &a.name)) {
                 (mime::AttachmentKind::Image, _) => data().map(PrintFileIs::Picture),
                 (mime::AttachmentKind::Pdf, _) => data().map(PrintFileIs::Pdf),
-                (_, Some("message")) => data().and_then(|d| mime::parse(&d)).map(|m| PrintFileIs::Message(Box::new(self.memo(&m)))),
+                (_, Some("message")) => {
+                    data().and_then(|d| mime::parse(&d)).map(|m| PrintFileIs::Message(Box::new(memo(&self.words, &self.clock, &m))))
+                }
                 // A web page isn't its source.
                 _ if is_web_page(&a.mime, &a.name) => Some(PrintFileIs::Other),
                 (_, Some(_)) => mime::attachment_text(&raw, a.index).map(|t| PrintFileIs::Text(print::cut(&t, MAX_TEXT).to_string())),
@@ -69,34 +80,92 @@ impl Session {
         });
         Ok(files.collect())
     }
+}
+
+/// Messages to print one after the other, to be read off the window's thread
+/// ([`Session::memos_work`]).
+pub struct MemosWork {
+    messages: Vec<ToPrint>,
+    /// How many were asked for, those past [`MAX_MEMOS`] too.
+    asked: usize,
+    words: MailWords,
+    clock: Clock,
+}
+
+enum ToPrint {
+    /// Read already.
+    Read(Arc<mime::Parsed>),
+    /// To be read, and its time in the list.
+    Kept(Box<Readable>, i64),
+}
+
+impl MemosWork {
+    /// The document, its page setup still to be given, and how many of the messages aren't in it;
+    /// given up (those read alone) once `stop`ped.
+    pub fn make(&self, stop: &AtomicBool) -> Result<(print::Doc, usize), CmdError> {
+        let mut docs: Vec<print::Doc> = Vec::new();
+        let mut bytes = 0usize;
+        for message in self.messages.iter().take_while(|_| !stop.load(Ordering::Relaxed)) {
+            let doc = match message {
+                ToPrint::Read(m) => memo(&self.words, &self.clock, m),
+                ToPrint::Kept(source, date) => {
+                    if bytes >= MAX_MEMO_BYTES {
+                        continue;
+                    }
+                    let Some(raw) = source.raw() else { continue };
+                    bytes = bytes.saturating_add(raw.len());
+                    let Some(mut m) = mime::parse(&raw) else { continue };
+                    if m.date <= 0 {
+                        m.date = *date;
+                    }
+                    memo(&self.words, &self.clock, &m)
+                }
+            };
+            docs.push(doc);
+        }
+        let left = self.asked.saturating_sub(docs.len());
+        let mut docs = docs.into_iter();
+        let none = if self.asked == 0 { "select a message first" } else { NOT_DOWNLOADED };
+        let first = docs.next().ok_or_else(|| CmdError::Disabled(none.into()))?;
+        Ok((print::Doc { next: docs.collect(), ..first }, left))
+    }
+}
+
+/// A message as it prints: subject, header, text and the names of its attachments, its page setup still
+/// to be given.
+fn memo(words: &MailWords, clock: &Clock, m: &mime::Parsed) -> print::Doc {
+    // In the window's language, the date as Quatrelle writes it there (upstream issue #291).
+    let w = &words.print;
+    let mut header = vec![(w.from.clone(), m.from.to_string())];
+    if !m.to.is_empty() {
+        header.push((w.to.clone(), quatrelle_model::addr::format_list(&m.to)));
+    }
+    if !m.cc.is_empty() {
+        header.push((w.cc.clone(), quatrelle_model::addr::format_list(&m.cc)));
+    }
+    if m.date > 0 {
+        header.push((w.date.clone(), words.time(m.date, clock)));
+    }
+    let files: Vec<String> = m.attachments.iter().filter(|a| !a.inline).map(|a| a.name.clone()).collect();
+    if !files.is_empty() {
+        header.push((w.attachments.clone(), files.join(", ")));
+    }
+    print::Doc { title: m.subject.clone(), header, body: m.text.clone(), cut: w.cut.clone(), rtl: w.rtl, ..Default::default() }
+}
+
+impl Session {
+    /// The attachments of the message read, to print with it: those shown in the text left out
+    /// (they aren't files to the reader). They're read by [`FilesWork::read`], on any thread.
+    pub fn print_files(&self) -> Result<FilesWork, CmdError> {
+        self.whole_here()?;
+        let r = self.reading.as_ref().ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
+        let m = r.parsed.as_ref().ok_or_else(|| CmdError::Disabled(crate::STILL_DOWNLOADING.into()))?;
+        Ok(FilesWork { source: self.readable(&r.key), message: m.clone(), words: self.mail_words.clone(), clock: self.clock })
+    }
 
     /// A message as it prints: subject, header, text and the names of its attachments.
     pub(crate) fn memo(&self, m: &mime::Parsed) -> print::Doc {
-        // In the window's language, the date as Quatrelle writes it there (upstream issue #291).
-        let w = &self.mail_words.print;
-        let mut header = vec![(w.from.clone(), m.from.to_string())];
-        if !m.to.is_empty() {
-            header.push((w.to.clone(), quatrelle_model::addr::format_list(&m.to)));
-        }
-        if !m.cc.is_empty() {
-            header.push((w.cc.clone(), quatrelle_model::addr::format_list(&m.cc)));
-        }
-        if m.date > 0 {
-            header.push((w.date.clone(), self.mail_words.time(m.date, &self.clock)));
-        }
-        let files: Vec<String> = m.attachments.iter().filter(|a| !a.inline).map(|a| a.name.clone()).collect();
-        if !files.is_empty() {
-            header.push((w.attachments.clone(), files.join(", ")));
-        }
-        print::Doc {
-            title: m.subject.clone(),
-            header,
-            body: m.text.clone(),
-            cut: w.cut.clone(),
-            setup: self.print_setup("memo", &m.subject),
-            rtl: w.rtl,
-            ..Default::default()
-        }
+        print::Doc { setup: self.print_setup("memo", &m.subject), ..memo(&self.mail_words, &self.clock, m) }
     }
 
     /// Messages as `messages.exportPdf`'s params ask: the list, or each one whole.
@@ -126,29 +195,22 @@ impl Session {
     /// These messages one after the other, each on pages of its own, and how many of them aren't
     /// in it: those whose text isn't on this computer, and those past [`MAX_MEMOS`].
     pub fn memos(&self, keys: &[MessageKey]) -> Result<(print::Doc, usize), CmdError> {
-        let mut docs: Vec<print::Doc> = Vec::new();
-        let mut bytes = 0usize;
-        for key in keys.iter().take(MAX_MEMOS) {
+        let (mut doc, left) = self.memos_work(keys).make(&AtomicBool::new(false))?;
+        doc.setup = self.print_setup("memo", &doc.title);
+        Ok((doc, left))
+    }
+
+    /// [`Session::memos`] to be made on any thread: hundreds of messages are read for it.
+    pub fn memos_work(&self, keys: &[MessageKey]) -> MemosWork {
+        let one = |key: &MessageKey| {
             // The one read is as it's shown (its protection taken off, its time told).
-            let read = self.reading.as_ref().filter(|r| r.key == *key && !r.text_first).and_then(|r| r.parsed.clone());
-            let doc = match read {
-                Some(m) => self.memo(&m),
-                None => {
-                    let Some(raw) = self.readable_raw(key).filter(|_| bytes < MAX_MEMO_BYTES) else { continue };
-                    bytes = bytes.saturating_add(raw.len());
-                    let Some(mut m) = mime::parse(&raw) else { continue };
-                    if m.date <= 0 {
-                        m.date = self.summary(key).map_or(0, |s| s.date);
-                    }
-                    self.memo(&m)
-                }
-            };
-            docs.push(doc);
-        }
-        let left = keys.len() - docs.len();
-        let mut docs = docs.into_iter();
-        let first = docs.next().ok_or_else(|| CmdError::Disabled(if keys.is_empty() { "select a message first" } else { NOT_DOWNLOADED }.into()))?;
-        Ok((print::Doc { next: docs.collect(), ..first }, left))
+            match self.reading.as_ref().filter(|r| r.key == *key && !r.text_first).and_then(|r| r.parsed.clone()) {
+                Some(m) => ToPrint::Read(m),
+                None => ToPrint::Kept(Box::new(self.readable(key)), self.summary(key).map_or(0, |s| s.date)),
+            }
+        };
+        let messages = keys.iter().take(MAX_MEMOS).map(one).collect();
+        MemosWork { messages, asked: keys.len(), words: self.mail_words.clone(), clock: self.clock }
     }
 
     /// The list of messages as it's shown (`only`, these alone, in this order), a row to each,

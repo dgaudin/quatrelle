@@ -5024,3 +5024,15 @@ margins	Normal	標準
 	the system's print window isn't available	系統列印視窗無法使用
 	Save messages as PDF	將郵件另存為 PDF
 	Left	左
+# Printing: only what's shown and chosen is sent, and what may have gone is said
+	No printer is chosen: pick the one to print on	尚未選擇印表機：請選擇要使用的印表機
+	The printers couldn't be looked for	無法尋找印表機
+	Only its first {n} pages are here: one document holds no more	這裡只有前 {n} 頁：一份文件容納不下更多
+	That's more pages than one document holds: ask for fewer pages, or fewer copies	頁數超過一份文件所能容納的數量：請減少頁數或份數
+	This computer has no default printer: pick the one to print on	這部電腦沒有預設印表機：請選擇要使用的印表機
+	The pages aren't ready yet: print once they're shown	頁面尚未準備好：請在頁面顯示後再列印
+	it has more than {n} pages, and one document holds no more	它超過 {n} 頁，一份文件容納不下更多
+	It may have been printed: look at the printer's queue before you try again	可能已經列印：再試一次之前請先查看印表機佇列
+	this computer has no default printer	這部電腦沒有預設印表機
+	the printer doesn't say whether it makes copies: print one at a time	印表機未說明能否列印多份：請逐份列印
+	what sends it to the printer broke down	傳送到印表機的程序發生故障

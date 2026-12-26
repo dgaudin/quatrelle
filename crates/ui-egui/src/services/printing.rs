@@ -25,6 +25,8 @@ pub enum Printers {
     Asking,
     /// These, none sometimes.
     Found(Vec<Printer>),
+    /// They couldn't be asked for.
+    Unknown,
 }
 
 /// A document to print ([`Services::print_on`](super::Services::print_on)).
@@ -43,6 +45,11 @@ pub struct PrintJob {
     pub sides: Option<Sides>,
 }
 
+/// Why the app itself didn't print, in the catalogs ([`PrintOutcome::Failed`]).
+pub const NO_DEFAULT_PRINTER: &str = "this computer has no default printer";
+pub const COPIES_NOT_SAID: &str = "the printer doesn't say whether it makes copies: print one at a time";
+pub const SENDING_BROKE: &str = "what sends it to the printer broke down";
+
 /// How a printing asked for went ([`Services::take_printed`](super::Services::take_printed)).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PrintOutcome {
@@ -52,4 +59,7 @@ pub enum PrintOutcome {
     Cancelled,
     /// It couldn't be: why, in the system's words.
     Failed(String),
+    /// Given up, or lost sight of, once it had begun to go: it may have been printed. Why, for the
+    /// log.
+    Perhaps(String),
 }

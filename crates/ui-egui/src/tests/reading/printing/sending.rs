@@ -14,9 +14,10 @@ fn print_sends_the_pages_shown_to_the_printer_chosen() {
     ctrl_p(&ctx, &mut a);
     {
         let page = shown(&mut a);
-        page.printer = Some("Photo".into());
+        page.choose("Photo");
         (page.copies, page.sides) = (3, Sides::LongEdge);
     }
+    settle(&ctx, &mut a);
     let shown_pdf = shown(&mut a).preview.shown.clone().unwrap().pdf;
     ask(&ctx, &mut a, Ask::Print);
     {

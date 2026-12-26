@@ -25,7 +25,7 @@ mod talk_threads;
 pub(super) use card::card_from;
 use card::picture_kept;
 
-pub use printing::{CalStyle, PdfMaker, PrintFile, PrintFileIs};
+pub use printing::{CalStyle, FilesWork, MemosWork, PdfMaker, PrintFile, PrintFileIs};
 pub(crate) use talk::meeting_given;
 pub(crate) use talk_rooms::{rule_given, up_to};
 

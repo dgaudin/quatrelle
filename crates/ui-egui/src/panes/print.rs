@@ -49,6 +49,8 @@ pub(crate) struct Memo {
     pub(crate) doc: Arc<Doc>,
     /// Its attachments' names; none of them printed until asked.
     pub(crate) files: Vec<String>,
+    /// It came encrypted: what's outside of its pages (the printer's queue) doesn't say its subject.
+    pub(crate) encrypted: bool,
 }
 
 /// What's printed.
@@ -114,9 +116,13 @@ pub(crate) struct PrintPage {
     pub(crate) what: What,
     /// Something of `what` changed: the document is made again.
     pub(crate) changed: bool,
+    /// It's being made: what the preview has meanwhile is the one before.
+    pub(crate) making: bool,
     /// The printers, what the one chosen can do, and which it is.
     pub(crate) printers: Printers,
     pub(crate) printer: Option<String>,
+    /// That one was picked here, by hand.
+    pub(crate) chosen: bool,
     pub(crate) abilities: Option<Abilities>,
     /// The system has a print window of its own; files are handed over as downloads.
     pub(crate) window: bool,
@@ -137,15 +143,21 @@ pub(crate) struct PrintPage {
     pub(crate) preview: Preview,
     /// The page setup's choices are shown.
     more: bool,
-    /// The keyboard goes to Print, once.
+    /// The keyboard goes to Print, once it can be pressed; and it was there while it last could.
     keyboard_to_print: bool,
+    keyboard_on_print: bool,
     pub(crate) ask: Option<Ask>,
     pub(crate) sending: bool,
     /// Why the last sending failed, until the next; and why there are no pages to show.
     pub(crate) error: Option<String>,
     pub(crate) broken: Option<String>,
-    /// Said beside the document: messages left out of it.
+    /// Said beside the document: messages left out of it, and that it ends before what it was made
+    /// of (more pages than one has).
     pub(crate) left_out: usize,
+    pub(crate) cut: bool,
+    /// The messages the document shown was read from, and in which language: read once, not at
+    /// each change of the page setup.
+    pub(crate) memos: Option<(Vec<MessageKey>, &'static str)>,
     pub(crate) closing: bool,
 }
 
@@ -156,8 +168,10 @@ impl PrintPage {
             at,
             what,
             changed: true,
+            making: false,
             printers: Printers::Asking,
             printer: None,
+            chosen: false,
             abilities: None,
             window: false,
             downloads: false,
@@ -173,11 +187,14 @@ impl PrintPage {
             preview: Preview::default(),
             more: false,
             keyboard_to_print: true,
+            keyboard_on_print: false,
             ask: None,
             sending: false,
             error: None,
             broken: None,
             left_out: 0,
+            cut: false,
+            memos: None,
             closing: false,
         }
     }
@@ -201,6 +218,23 @@ impl PrintPage {
         }
     }
 
+    /// The printer picked by hand: the one offered again next time.
+    pub(crate) fn choose(&mut self, printer: &str) {
+        (self.printer, self.chosen, self.abilities) = (Some(printer.to_string()), true, None);
+    }
+
+    /// Whether there's a printer to print on: one of the list, chosen or the system's default one.
+    pub(crate) fn has_printer(&self) -> bool {
+        matches!(self.printers, Printers::Found(_)) && self.printer.is_some()
+    }
+
+    /// Whether what the preview shows is what's asked for: nothing changed since, no page still
+    /// being laid out, no attachment still being made ready. Only that is ever sent.
+    pub(crate) fn up_to_date(&self) -> bool {
+        let files = !self.files || self.what.with_files().is_none() || matches!(self.attached, attached::Attached::Made(_));
+        self.preview.shown.is_some() && !self.changed && !self.making && files
+    }
+
     /// The pages asked for; what's wrong with what was typed.
     pub(crate) fn picked(&self) -> Result<Picked, &'static str> {
         let pages = self.preview.pages();
@@ -208,7 +242,11 @@ impl PrintPage {
         if self.some && (ranges.is_empty() || pages.is_some_and(|n| ranges.iter().all(|(from, _)| *from as usize > n))) {
             return Err("There's no such page");
         }
-        Ok(Picked { ranges, ..Default::default() })
+        let picked = Picked { ranges, ..Default::default() };
+        if pages.is_some_and(|n| !picked.fits(n)) {
+            return Err("That's more pages than one document holds: ask for fewer pages, or fewer copies");
+        }
+        Ok(picked)
     }
 
     /// How many pages will print.

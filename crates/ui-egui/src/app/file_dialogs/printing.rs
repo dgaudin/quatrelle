@@ -19,8 +19,8 @@ use crate::panes::print::attached::{self, Attached};
 use crate::panes::print::preview::Done;
 use crate::panes::print::{Ask, Memo, Place, PrintPage, What};
 use crate::services::{PrintJob, Printers, Sides};
-use quatrelle_engine::PdfMaker;
 use quatrelle_engine::print::{Doc, Made, Picked};
+use quatrelle_engine::{FilesWork, MemosWork, PageMarks, PageSetup, Paper, PdfMaker};
 
 mod sending;
 mod window;
@@ -50,17 +50,77 @@ enum Way {
 #[derive(Default)]
 pub(crate) struct Sending {
     /// The document the print page shows, being made.
-    making: Option<(mpsc::Receiver<Result<Made, String>>, (f32, f32), Arc<AtomicBool>)>,
+    making: Option<(mpsc::Receiver<Result<Laid, String>>, Arc<AtomicBool>)>,
     /// The pages to send, being made.
-    preparing: Option<(mpsc::Receiver<Result<Vec<u8>, String>>, Way)>,
-    /// Handed to the system: its answer is awaited. True for one asked without the print page.
+    preparing: Option<(mpsc::Receiver<Result<Made, String>>, Way)>,
+    /// Handed to the system: its answer is awaited. True for one on its way to a printer, false
+    /// for the system's print window.
     awaited: Option<bool>,
-    /// The printer chosen last, for the next time the page opens.
+    /// The printer picked last by hand, for the next time the page opens.
     printer: Option<String>,
     /// A PDF to save, while the system asks where; its name.
     pdf: Option<(String, Vec<u8>)>,
     /// Why Quick print failed, for the page it opens.
     refused: Option<String>,
+}
+
+impl Sending {
+    /// What's being made for the page is of no use any more.
+    fn stop_making(&mut self) {
+        if let Some((_, stop)) = self.making.take() {
+            stop.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
+/// What the print page's document is made from.
+enum Source {
+    /// Made here: short work.
+    Here(Box<Doc>),
+    /// The messages read for the one shown, laid out again, and how many are left out.
+    Read(Arc<Doc>, usize),
+    /// Messages still to be read.
+    Memos(Box<MemosWork>),
+}
+
+/// The making of the print page's document, whole: done off the window's thread (hundreds of
+/// messages to read, pictures to pack).
+struct Layout {
+    source: Source,
+    memos: Option<(Vec<MessageKey>, &'static str)>,
+    setup: PageSetup,
+    marks: PageMarks,
+    paper: Paper,
+    attached: Option<Arc<attached::Made>>,
+    maker: PdfMaker,
+    language: i18n::Lang,
+}
+
+/// The document made.
+struct Laid {
+    doc: Arc<Doc>,
+    made: Made,
+    left_out: usize,
+    memos: Option<(Vec<MessageKey>, &'static str)>,
+}
+
+impl Layout {
+    fn lay_out(self, stop: &AtomicBool) -> Result<Laid, String> {
+        // The thread's own: a message's dates are written in it.
+        i18n::set_current(self.language);
+        let (mut doc, left_out) = match self.source {
+            Source::Here(doc) => (*doc, 0),
+            Source::Read(doc, left_out) => ((*doc).clone(), left_out),
+            Source::Memos(work) => work.make(stop).map_err(|e| e.to_string())?,
+        };
+        doc.setup = self.marks.setup(&self.setup, &doc.title);
+        doc.setup.paper = self.paper;
+        if let Some(made) = self.attached {
+            doc.blocks.extend(made.blocks.iter().cloned());
+        }
+        let made = self.maker.pages(&doc, &Picked::default())?;
+        Ok(Laid { doc: Arc::new(doc), made, left_out, memos: self.memos })
+    }
 }
 
 /// How often, at most, the window looks for an answer while something is under way.
@@ -135,7 +195,7 @@ impl MailApp {
         let r = self.session.reading.as_ref()?;
         let doc = self.session.message_doc().ok()?;
         let files = r.parsed.as_ref()?.attachments.iter().filter(|a| !a.inline).map(|a| a.name.clone()).collect();
-        Some(Memo { key: r.key.clone(), doc: Arc::new(doc), files })
+        Some(Memo { key: r.key.clone(), doc: Arc::new(doc), files, encrypted: self.session.opened_encrypted(&r.key) })
     }
 
     /// Print in the own window of the message `key`, which stands in as the one read: there.
@@ -172,7 +232,7 @@ impl MailApp {
             self.ui.backstage = Some(Backstage::new(Page::Print));
             self.ui.focus_main |= page.error.is_some();
         }
-        self.ui.files.sending.making = None;
+        self.ui.files.sending.stop_making();
         self.ui.print_page = Some(Box::new(page));
     }
 
@@ -206,6 +266,7 @@ impl MailApp {
             if page.at == Place::Main && self.ui.backstage.as_ref().is_some_and(|b| b.page == Page::Print) {
                 self.ui.backstage = None;
             }
+            self.ui.files.sending.stop_making();
             ctx.request_repaint();
             return;
         }
@@ -226,8 +287,9 @@ impl MailApp {
         self.ui.print_page = Some(page);
     }
 
-    /// The printers once they're known: the one chosen last, or the default one; and what the
-    /// one chosen can do.
+    /// The printers once they're known: the one picked last by hand, or the system's default one,
+    /// and what it can do. Never another, even alone: one on the network announces itself, and a
+    /// stranger's isn't chosen, nor asked anything, until the user picks it.
     fn follow_printers(&mut self, page: &mut PrintPage) {
         if page.printers == Printers::Asking {
             page.printers = self.services.printers(false);
@@ -236,8 +298,8 @@ impl MailApp {
             && page.printer.as_ref().is_none_or(|p| !list.iter().any(|x| x.id == *p))
         {
             let last = self.ui.files.sending.printer.as_ref().and_then(|p| list.iter().find(|x| x.id == *p));
-            page.printer =
-                last.or_else(|| list.iter().find(|p| p.default)).or_else(|| list.first().filter(|_| list.len() == 1)).map(|p| p.id.clone());
+            page.chosen = last.is_some();
+            page.printer = last.or_else(|| list.iter().find(|p| p.default)).map(|p| p.id.clone());
             page.abilities = None;
         }
         if page.abilities.is_none()
@@ -273,8 +335,8 @@ impl MailApp {
         match &page.attached {
             Attached::None => {
                 let Some(key) = page.what.with_files().map(|m| m.key.clone()) else { return };
-                let files = match self.files_of(&key) {
-                    Ok(files) => files,
+                let work = match self.files_of(&key) {
+                    Ok(work) => work,
                     Err(e) => {
                         page.files = false;
                         page.error = Some(crate::i18n::error(&e));
@@ -282,12 +344,21 @@ impl MailApp {
                     }
                 };
                 let (fonts, stop) = (self.ui.fonts.clone(), Arc::new(AtomicBool::new(false)));
-                let stopped = stop.clone();
-                let rx = self.off_the_window(stop.clone(), move || attached::make(files, &fonts, &stopped));
+                let (stopped, language) = (stop.clone(), i18n::current());
+                let rx = self.off_the_window(stop.clone(), move || {
+                    // The thread's own: an attached message's date is written in it.
+                    i18n::set_current(language);
+                    let files = work.read(&stopped).map_err(|e| e.to_string())?;
+                    Ok(attached::make(files, &fonts, &stopped))
+                });
                 page.attached = Attached::Making(stop, rx);
             }
             Attached::Making(_, rx) => match rx.try_recv() {
-                Ok(made) => (page.attached, page.changed) = (Attached::Made(made), true),
+                Ok(Ok(made)) => (page.attached, page.changed) = (Attached::Made(Arc::new(made)), true),
+                Ok(Err(e)) => {
+                    (page.files, page.attached) = (false, Attached::None);
+                    page.error = Some(crate::i18n::error(&e));
+                }
                 Err(mpsc::TryRecvError::Empty) => {}
                 // What drew them broke down: none is printed, and that's said.
                 Err(mpsc::TryRecvError::Disconnected) => {
@@ -301,7 +372,7 @@ impl MailApp {
     }
 
     /// The files attached to the message `key`, read in the reading pane or in a window.
-    fn files_of(&mut self, key: &MessageKey) -> Result<Vec<quatrelle_engine::PrintFile>, String> {
+    fn files_of(&mut self, key: &MessageKey) -> Result<FilesWork, String> {
         if self.session.reading.as_ref().is_some_and(|r| r.key == *key) {
             return self.session.print_files().map_err(|e| e.to_string());
         }
@@ -310,77 +381,78 @@ impl MailApp {
         files
     }
 
-    /// The document made again when something in it changed, and taken once it's made.
+    /// The document made again when something in it changed, and taken once it's made. Nothing
+    /// is shown, nor sent, of one that couldn't be.
     fn make_document(&mut self, page: &mut PrintPage) {
+        let failed = |page: &mut PrintPage, e: String| {
+            (page.preview.shown, page.memos) = (None, None);
+            page.broken = Some(e);
+        };
         if page.changed {
-            page.changed = false;
-            if let Some((_, _, stop)) = self.ui.files.sending.making.take() {
-                stop.store(true, Ordering::Relaxed);
-            }
-            match self.document(page) {
-                Ok(doc) => {
-                    let (maker, size) = (self.session.pdf_maker(), doc.setup.size());
+            (page.changed, page.broken) = (false, None);
+            self.ui.files.sending.stop_making();
+            match self.layout(page) {
+                Ok(layout) => {
                     let stop = Arc::new(AtomicBool::new(false));
-                    let rx = self.off_the_window(stop.clone(), move || maker.pages(&doc, &Picked::default()));
-                    self.ui.files.sending.making = Some((rx, size, stop));
+                    let stopped = stop.clone();
+                    let rx = self.off_the_window(stop.clone(), move || layout.lay_out(&stopped));
+                    self.ui.files.sending.making = Some((rx, stop));
                 }
-                Err(e) => {
-                    page.preview.shown = None;
-                    page.broken = Some(crate::i18n::error(&e));
-                }
+                Err(e) => failed(page, crate::i18n::error(&e)),
             }
         }
-        let Some((rx, size, _)) = &self.ui.files.sending.making else { return };
+        page.making = false;
+        let Some((rx, _)) = &self.ui.files.sending.making else { return };
         match rx.try_recv() {
-            Ok(Ok(made)) => page.preview.show(made.pdf, made.pages, *size),
-            Ok(Err(e)) => page.broken = Some(crate::i18n::error(&e)),
-            Err(mpsc::TryRecvError::Empty) => return,
-            Err(mpsc::TryRecvError::Disconnected) => page.broken = Some(tl!("The pages couldn't be laid out").to_string()),
+            Ok(Ok(Laid { doc, made, left_out, memos })) => {
+                (page.left_out, page.cut, page.memos) = (left_out, made.cut, memos);
+                page.preview.show(doc, made.pdf, made.pages);
+            }
+            Ok(Err(e)) => failed(page, crate::i18n::error(&e)),
+            Err(mpsc::TryRecvError::Empty) => {
+                page.making = true;
+                return;
+            }
+            Err(mpsc::TryRecvError::Disconnected) => failed(page, tl!("The pages couldn't be laid out").to_string()),
         }
         self.ui.files.sending.making = None;
     }
 
-    /// The document the page prints, as it's set up.
-    fn document(&self, page: &mut PrintPage) -> Result<Doc, String> {
+    /// What the page's document is made from, as it's set up.
+    fn layout(&self, page: &PrintPage) -> Result<Layout, String> {
         let s = &self.session;
-        page.broken = None;
-        page.left_out = 0;
-        let mut doc = match &page.what {
-            What::Mail { table: true, only_selected, selected, .. } => s.list_doc((*only_selected).then_some(selected.as_slice())),
+        let here = |doc: Doc| Source::Here(Box::new(doc));
+        let printed = |id: &str, v: Value| s.printout(id, &v).map(here).map_err(|e| e.to_string());
+        let mut memos = None;
+        let source = match &page.what {
+            What::Mail { table: true, only_selected, selected, .. } => here(s.list_doc((*only_selected).then_some(selected.as_slice()))),
             What::Mail { selected, .. } if selected.len() > 1 => {
-                let (doc, left) = s.memos(selected).map_err(|e| e.to_string())?;
-                page.left_out = left;
-                doc
+                let of = (selected.clone(), page.language);
+                let read =
+                    page.preview.shown.as_ref().filter(|_| page.memos.as_ref() == Some(&of)).map(|d| Source::Read(d.doc.clone(), page.left_out));
+                memos = Some(of);
+                read.unwrap_or_else(|| Source::Memos(Box::new(s.memos_work(selected))))
             }
             // As it was when it was asked for, once the reading pane has gone on.
             What::Mail { open: Some(m), .. } => match s.message_doc().ok().filter(|_| s.reading.as_ref().is_some_and(|r| r.key == m.key)) {
-                Some(now) => now,
-                None => (*m.doc).clone(),
+                Some(now) => here(now),
+                None => Source::Read(m.doc.clone(), 0),
             },
             What::Mail { .. } => return Err("open a message first".into()),
-            What::Calendar { from, to, style } => {
-                s.printout("calendar.exportPdf", &json!({"from": from, "to": to, "style": style.code()})).map_err(|e| e.to_string())?
-            }
-            What::People { picked: Some(uid), only_picked: true, .. } => {
-                s.printout("contact.exportPdf", &json!({"uid": uid})).map_err(|e| e.to_string())?
-            }
-            What::People { listed, .. } => s.people_doc(listed),
-            What::Tasks { picked: Some(uid), only_picked: true, .. } => {
-                s.printout("task.exportPdf", &json!({"uid": uid})).map_err(|e| e.to_string())?
-            }
-            What::Tasks { list: (list, query, completed), .. } => s.tasks_doc(list, query, *completed),
-            What::Form { id, params, .. } => s.printout(id, params).map_err(|e| e.to_string())?,
+            What::Calendar { from, to, style } => printed("calendar.exportPdf", json!({"from": from, "to": to, "style": style.code()}))?,
+            What::People { picked: Some(uid), only_picked: true, .. } => printed("contact.exportPdf", json!({"uid": uid}))?,
+            What::People { listed, .. } => here(s.people_doc(listed)),
+            What::Tasks { picked: Some(uid), only_picked: true, .. } => printed("task.exportPdf", json!({"uid": uid}))?,
+            What::Tasks { list: (list, query, completed), .. } => here(s.tasks_doc(list, query, *completed)),
+            What::Form { id, params, .. } => printed(id, params.clone())?,
         };
-        doc.setup = s.setup_as(&page.setup, &doc.title);
-        doc.setup.paper = page.paper_used();
         // Only with the message by itself: not after the list, once that's chosen.
-        if page.files
-            && page.what.with_files().is_some()
-            && let Attached::Made(made) = &page.attached
-        {
-            doc.blocks.extend(made.blocks.iter().cloned());
-        }
-        Ok(doc)
+        let attached = match &page.attached {
+            Attached::Made(made) if page.files && page.what.with_files().is_some() => Some(made.clone()),
+            _ => None,
+        };
+        let (setup, marks, paper) = (page.setup.clone(), s.page_marks(), page.paper_used());
+        Ok(Layout { source, memos, setup, marks, paper, attached, maker: s.pdf_maker(), language: i18n::current() })
     }
 
     /// The pages on screen drawn on the printing thread, those done taken.

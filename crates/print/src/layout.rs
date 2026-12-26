@@ -182,11 +182,12 @@ impl Way {
 /// A text's font (0 regular, 1 bold), size and colour.
 type Style = (usize, f32, Option<[u8; 3]>);
 
-/// The document (and those after it) on pages of its setup's size.
-pub(crate) fn lay_out(doc: &Doc, faces: &[Face<'_>]) -> Vec<Vec<Op>> {
+/// The document (and those after it) on pages of its setup's size, and whether they ran out before
+/// its end.
+pub(crate) fn lay_out(doc: &Doc, faces: &[Face<'_>]) -> (Vec<Vec<Op>>, bool) {
     let (regular, bold) = match faces {
         [r, b, ..] => (r, b),
-        _ => return vec![Vec::new()],
+        _ => return (vec![Vec::new()], false),
     };
     let mut pages = Pages::new(doc.setup.room());
     pages.rtl = doc.rtl;
@@ -207,7 +208,7 @@ pub(crate) fn lay_out(doc: &Doc, faces: &[Face<'_>]) -> Vec<Vec<Op>> {
         pages.set(bold, (1, 11.0, None), sides, y, said, Way::of(said, doc.rtl));
     }
     marks(doc, regular, &mut pages);
-    pages.list
+    (pages.list, cut)
 }
 
 /// One document from the top of the page the pages are at: its title, its header, its text, its

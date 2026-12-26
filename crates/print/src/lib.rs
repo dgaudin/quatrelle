@@ -154,7 +154,7 @@ pub struct Fonts<'a> {
 }
 
 /// Most pages laid out (a very long message is cut, with a note).
-const MAX_PAGES: usize = 500;
+pub const MAX_PAGES: usize = 500;
 
 /// The title printed: the document's, `(no subject)` when it has none.
 fn title_of(doc: &Doc) -> String {
@@ -194,18 +194,22 @@ pub fn pdf(doc: &Doc, fonts: Option<Fonts<'_>>) -> Result<Vec<u8>, String> {
 pub struct Made {
     pub pdf: Vec<u8>,
     pub pages: usize,
+    /// More than [`MAX_PAGES`] pages: the document ends before what it was made of (its last page
+    /// says so).
+    pub cut: bool,
 }
 
-/// The pages `picked` of the document as PDF bytes; an error when it picks none there is.
+/// The pages `picked` of the document as PDF bytes; an error when it picks none there is, or more
+/// than one document holds.
 pub fn pdf_of(doc: &Doc, fonts: Option<Fonts<'_>>, picked: &Picked) -> Result<Made, String> {
     let (mut faces, mut extra) = writer::faces(fonts);
-    let pages = layout::lay_out(doc, &faces);
-    let list = picked.list(pages.len());
+    let (pages, cut) = layout::lay_out(doc, &faces);
+    let list = picked.list(pages.len()).ok_or(picked::TOO_MANY)?;
     if list.is_empty() {
         return Err("no such page".into());
     }
     let (w, h) = doc.setup.size();
-    Ok(Made { pdf: writer::write(&title_of(doc), &pages, &list, &mut faces, &mut extra, (w, h)), pages: pages.len() })
+    Ok(Made { pdf: writer::write(&title_of(doc), &pages, &list, &mut faces, &mut extra, (w, h)), pages: pages.len(), cut })
 }
 
 /// What a PDF's pages draw, as written: each compressed stream inflated (one too large left

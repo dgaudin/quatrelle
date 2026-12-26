@@ -5009,3 +5009,15 @@ margins	Normal	Normal
 	the system's print window isn't available	das Druckfenster des Systems ist nicht verfügbar
 	Save messages as PDF	Nachrichten als PDF speichern
 	Left	Links
+# Printing: only what's shown and chosen is sent, and what may have gone is said
+	No printer is chosen: pick the one to print on	Es ist kein Drucker ausgewählt: Wählen Sie den aus, auf dem gedruckt werden soll
+	The printers couldn't be looked for	Die Drucker konnten nicht gesucht werden
+	Only its first {n} pages are here: one document holds no more	Nur die ersten {n} Seiten sind hier: Mehr fasst ein Dokument nicht
+	That's more pages than one document holds: ask for fewer pages, or fewer copies	Das sind mehr Seiten, als ein Dokument fasst: Wählen Sie weniger Seiten oder weniger Exemplare
+	This computer has no default printer: pick the one to print on	Dieser Computer hat keinen Standarddrucker: Wählen Sie den aus, auf dem gedruckt werden soll
+	The pages aren't ready yet: print once they're shown	Die Seiten sind noch nicht fertig: Drucken Sie, sobald sie angezeigt werden
+	it has more than {n} pages, and one document holds no more	es hat mehr als {n} Seiten, und mehr fasst ein Dokument nicht
+	It may have been printed: look at the printer's queue before you try again	Möglicherweise wurde schon gedruckt: Sehen Sie in der Druckerwarteschlange nach, bevor Sie es erneut versuchen
+	this computer has no default printer	dieser Computer hat keinen Standarddrucker
+	the printer doesn't say whether it makes copies: print one at a time	der Drucker gibt nicht an, ob er mehrere Exemplare druckt: Drucken Sie sie einzeln
+	what sends it to the printer broke down	der Teil, der an den Drucker sendet, ist ausgefallen

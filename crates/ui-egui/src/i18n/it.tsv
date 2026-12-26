@@ -5012,3 +5012,15 @@ margins	Normal	Normali
 	the system's print window isn't available	la finestra di stampa del sistema non è disponibile
 	Save messages as PDF	Salva messaggi come PDF
 	Left	Sinistra
+# Printing: only what's shown and chosen is sent, and what may have gone is said
+	No printer is chosen: pick the one to print on	Nessuna stampante scelta: scegli quella su cui stampare
+	The printers couldn't be looked for	Non è stato possibile cercare le stampanti
+	Only its first {n} pages are here: one document holds no more	Qui ci sono solo le prime {n} pagine: un documento non ne contiene di più
+	That's more pages than one document holds: ask for fewer pages, or fewer copies	Sono più pagine di quante ne contenga un documento: chiedi meno pagine o meno copie
+	This computer has no default printer: pick the one to print on	Questo computer non ha una stampante predefinita: scegli quella su cui stampare
+	The pages aren't ready yet: print once they're shown	Le pagine non sono ancora pronte: stampa quando sono visibili
+	it has more than {n} pages, and one document holds no more	ha più di {n} pagine, e un documento non ne contiene di più
+	It may have been printed: look at the printer's queue before you try again	Potrebbe essere stato stampato: controlla la coda della stampante prima di riprovare
+	this computer has no default printer	questo computer non ha una stampante predefinita
+	the printer doesn't say whether it makes copies: print one at a time	la stampante non dice se fa più copie: stampale una alla volta
+	what sends it to the printer broke down	ciò che lo invia alla stampante si è interrotto

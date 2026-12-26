@@ -5011,3 +5011,15 @@ margins	Normal	Normaal
 	the system's print window isn't available	het afdrukvenster van het systeem is niet beschikbaar
 	Save messages as PDF	Berichten opslaan als pdf
 	Left	Links
+# Printing: only what's shown and chosen is sent, and what may have gone is said
+	No printer is chosen: pick the one to print on	Er is geen printer gekozen: kies op welke u wilt afdrukken
+	The printers couldn't be looked for	De printers konden niet worden gezocht
+	Only its first {n} pages are here: one document holds no more	Alleen de eerste {n} pagina's staan hier: meer past er niet in één document
+	That's more pages than one document holds: ask for fewer pages, or fewer copies	Dat zijn meer pagina's dan er in één document passen: vraag minder pagina's of minder exemplaren
+	This computer has no default printer: pick the one to print on	Deze computer heeft geen standaardprinter: kies op welke u wilt afdrukken
+	The pages aren't ready yet: print once they're shown	De pagina's zijn nog niet klaar: druk af zodra ze worden getoond
+	it has more than {n} pages, and one document holds no more	het heeft meer dan {n} pagina's, en meer past er niet in één document
+	It may have been printed: look at the printer's queue before you try again	Het is misschien al afgedrukt: kijk in de wachtrij van de printer voordat u het opnieuw probeert
+	this computer has no default printer	deze computer heeft geen standaardprinter
+	the printer doesn't say whether it makes copies: print one at a time	de printer zegt niet of hij exemplaren maakt: druk ze een voor een af
+	what sends it to the printer broke down	wat het naar de printer stuurt, is vastgelopen

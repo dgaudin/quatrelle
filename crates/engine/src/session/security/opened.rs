@@ -30,6 +30,66 @@ pub(crate) fn is_encrypted(raw: &[u8]) -> bool {
     }
 }
 
+/// A message's source, wherever it is, and what was decrypted of it: read away from the session (a
+/// printing reads hundreds). No `Debug`, as [`Opened`].
+pub(crate) struct Readable {
+    key: MessageKey,
+    store: Option<Store>,
+    held: Option<Arc<[u8]>>,
+    opened: Option<Vec<u8>>,
+    /// The message shows the sender named inside its protection.
+    theirs: bool,
+}
+
+impl Readable {
+    /// The message as it reads ([`Session::readable_raw`]).
+    pub(crate) fn raw(&self) -> Option<Vec<u8>> {
+        let kept = self.store.as_ref().and_then(|s| s.read_body(&self.key)).or_else(|| self.held.as_ref().map(|h| h.to_vec()))?;
+        Some(taken_off(kept, self.opened.as_deref(), self.theirs).0)
+    }
+}
+
+/// `raw` with its protection taken off, `opened` what was decrypted of it ([`Session::as_written`]).
+fn taken_off(raw: Vec<u8>, opened: Option<&[u8]>, theirs: bool) -> (Vec<u8>, bool, bool) {
+    let mut cur = raw;
+    let (mut signed, mut encrypted) = (false, false);
+    for _ in 0..4 {
+        cur = match mime::smime::protection(&cur) {
+            mime::smime::Protection::None => {
+                let pgp = !matches!(mime::pgp::protection(&cur), mime::pgp::Protection::None);
+                let sealed = is_encrypted(&cur);
+                match pgp::readable_pgp(&cur, opened, theirs) {
+                    Some(next) => {
+                        encrypted |= sealed;
+                        signed |= pgp && !sealed;
+                        next
+                    }
+                    None => break,
+                }
+            }
+            mime::smime::Protection::Signed { content, .. } => {
+                signed = true;
+                put_back(&cur, &content, theirs).0
+            }
+            mime::smime::Protection::Opaque(cms) => match smime::carried(&cms) {
+                Ok(c) => {
+                    signed = true;
+                    put_back(&cur, &c, theirs).0
+                }
+                Err(_) => break,
+            },
+            mime::smime::Protection::Encrypted(_) => match opened {
+                Some(entity) => {
+                    encrypted = true;
+                    mime::smime::with_entity(&cur, entity)
+                }
+                None => break,
+            },
+        };
+    }
+    (cur, signed, encrypted)
+}
+
 /// The most decrypted messages held in memory at once.
 pub(super) const OPENED_MAX: usize = 64;
 
@@ -100,47 +160,21 @@ impl Session {
         Some(self.as_written(key, self.kept_or_held(key)?).0)
     }
 
+    /// What reading `key` takes, to be taken to another thread: [`Session::readable_raw`] there.
+    pub(crate) fn readable(&self, key: &MessageKey) -> Readable {
+        Readable {
+            key: key.clone(),
+            store: self.store.clone(),
+            held: self.held_source(key).map(HeldSource::shared),
+            opened: self.opened.get(key).map(|(entity, _)| entity.clone()),
+            theirs: self.shows_sender_inside(key),
+        }
+    }
+
     /// `raw` (message `key`) with its protection taken off as far as it can be (an encryption
     /// not decrypted yet stays), and whether a signature and an encryption were.
     pub(crate) fn as_written(&self, key: &MessageKey, raw: Vec<u8>) -> (Vec<u8>, bool, bool) {
-        let mut cur = raw;
-        let theirs = self.shows_sender_inside(key);
-        let (mut signed, mut encrypted) = (false, false);
-        for _ in 0..4 {
-            cur = match mime::smime::protection(&cur) {
-                mime::smime::Protection::None => {
-                    let pgp = !matches!(mime::pgp::protection(&cur), mime::pgp::Protection::None);
-                    let sealed = is_encrypted(&cur);
-                    match self.readable_pgp(key, &cur, theirs) {
-                        Some(next) => {
-                            encrypted |= sealed;
-                            signed |= pgp && !sealed;
-                            next
-                        }
-                        None => break,
-                    }
-                }
-                mime::smime::Protection::Signed { content, .. } => {
-                    signed = true;
-                    put_back(&cur, &content, theirs).0
-                }
-                mime::smime::Protection::Opaque(cms) => match smime::carried(&cms) {
-                    Ok(c) => {
-                        signed = true;
-                        put_back(&cur, &c, theirs).0
-                    }
-                    Err(_) => break,
-                },
-                mime::smime::Protection::Encrypted(_) => match self.opened.get(key) {
-                    Some((entity, _)) => {
-                        encrypted = true;
-                        mime::smime::with_entity(&cur, entity)
-                    }
-                    None => break,
-                },
-            };
-        }
-        (cur, signed, encrypted)
+        taken_off(raw, self.opened.get(key).map(|(entity, _)| entity.as_slice()), self.shows_sender_inside(key))
     }
 
     /// Whether what was decrypted for `key` is to be taken: the answer to its last asking

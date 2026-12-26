@@ -318,29 +318,6 @@ impl Session {
         self.show_again(&key);
     }
 
-    /// A layer of OpenPGP taken off as [`Session::readable_raw`] reads: nothing checked again
-    /// (`theirs`: the message shows the sender named inside it).
-    pub(crate) fn readable_pgp(&self, key: &MessageKey, cur: &[u8], theirs: bool) -> Option<Vec<u8>> {
-        match mime::pgp::protection(cur) {
-            mime::pgp::Protection::None => None,
-            mime::pgp::Protection::Signed { content, .. } => Some(put_back(cur, &content, theirs).0),
-            mime::pgp::Protection::Encrypted(_) => self.opened.get(key).map(|(entity, _)| mime::smime::with_entity(cur, entity)),
-            mime::pgp::Protection::Inline { body, charset } => match openpgp::inline(&body)? {
-                openpgp::Inline::Signed(block) => {
-                    let (text, _) = openpgp::verify_cleartext(block, &[]).ok()?;
-                    Some(mime::smime::with_entity(cur, &mime::pgp::text_entity(text.as_bytes(), &charset)))
-                }
-                openpgp::Inline::Message(block) if openpgp::is_encrypted(block) => {
-                    self.opened.get(key).map(|(entity, _)| mime::smime::with_entity(cur, entity))
-                }
-                openpgp::Inline::Message(block) => {
-                    let d = openpgp::open_within(block, &[], INLINE_MAX).ok()?;
-                    Some(mime::smime::with_entity(cur, &mime::pgp::text_entity(&d.data, &charset)))
-                }
-            },
-        }
-    }
-
     /// Messages shown that couldn't be decrypted for want of a key of the account's, shown
     /// again now that it has one.
     pub(super) fn show_again_without_key(&mut self, account: &str) {
@@ -349,5 +326,26 @@ impl Session {
         for k in keys {
             self.show_again(&k);
         }
+    }
+}
+
+/// A layer of OpenPGP taken off as [`Session::readable_raw`] reads: nothing checked again
+/// (`opened`: what was decrypted of it; `theirs`: the message shows the sender named inside it).
+pub(crate) fn readable_pgp(cur: &[u8], opened: Option<&[u8]>, theirs: bool) -> Option<Vec<u8>> {
+    match mime::pgp::protection(cur) {
+        mime::pgp::Protection::None => None,
+        mime::pgp::Protection::Signed { content, .. } => Some(put_back(cur, &content, theirs).0),
+        mime::pgp::Protection::Encrypted(_) => opened.map(|entity| mime::smime::with_entity(cur, entity)),
+        mime::pgp::Protection::Inline { body, charset } => match openpgp::inline(&body)? {
+            openpgp::Inline::Signed(block) => {
+                let (text, _) = openpgp::verify_cleartext(block, &[]).ok()?;
+                Some(mime::smime::with_entity(cur, &mime::pgp::text_entity(text.as_bytes(), &charset)))
+            }
+            openpgp::Inline::Message(block) if openpgp::is_encrypted(block) => opened.map(|entity| mime::smime::with_entity(cur, entity)),
+            openpgp::Inline::Message(block) => {
+                let d = openpgp::open_within(block, &[], INLINE_MAX).ok()?;
+                Some(mime::smime::with_entity(cur, &mime::pgp::text_entity(&d.data, &charset)))
+            }
+        },
     }
 }

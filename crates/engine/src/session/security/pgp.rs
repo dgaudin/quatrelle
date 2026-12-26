@@ -19,7 +19,7 @@ mod reading;
 mod writing;
 pub use people::{Learn, Learnt, PEOPLE_DOC, PEOPLE_MAX, PeopleKeys, PersonKey};
 pub(crate) use people::{OfferedKey, offered};
-pub(crate) use reading::Step;
+pub(crate) use reading::{Step, readable_pgp};
 pub(crate) use writing::short_certificate;
 pub use writing::{NO_KEY_TO_ENCRYPT, Reach, Scheme};
 

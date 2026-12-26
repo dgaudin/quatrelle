@@ -46,7 +46,7 @@ impl HeldSource {
         &self.bytes
     }
 
-    pub(super) fn shared(&self) -> Arc<[u8]> {
+    pub(crate) fn shared(&self) -> Arc<[u8]> {
         self.bytes.clone()
     }
 }

@@ -37,7 +37,7 @@ fn group(ui: &mut Ui, t: &Tokens, name: &str) -> Id {
 fn head(ui: &mut Ui, page: &mut PrintPage, t: &Tokens) {
     // In the browser, the PDF is what's printed: from the viewer it opens in.
     if page.downloads {
-        if widgets::accent_button(ui, Icon::Print, "Download as a PDF", t, page.preview.pages().is_some()).clicked() {
+        if widgets::accent_button(ui, Icon::Print, "Download as a PDF", t, ready(page)).clicked() {
             page.ask = Some(Ask::Save);
         }
         line(ui, tl!("It's printed from the PDF viewer it opens in"), t.dim);
@@ -64,14 +64,20 @@ fn head(ui: &mut Ui, page: &mut PrintPage, t: &Tokens) {
             }
             return;
         }
-        let any = matches!(&page.printers, Printers::Found(p) if !p.is_empty());
-        let on = any && ready(page);
+        // Never one nobody chose: a printer on the network announces itself.
+        let on = page.has_printer() && ready(page);
         let print = widgets::accent_button(ui, Icon::Print, "Print", t, on);
         if print.clicked() {
             page.ask = Some(Ask::Print);
         }
         // Ctrl+P, then Enter: the keyboard is on Print once there's something to print, as Outlook's
-        // page has it, unless something else has it already.
+        // page has it, unless something else has it already. It comes back after the pages were
+        // laid out again: a button that can't be pressed lets go of it.
+        if on {
+            page.keyboard_on_print = print.has_focus();
+        } else if std::mem::take(&mut page.keyboard_on_print) {
+            page.keyboard_to_print = true;
+        }
         if on && page.keyboard_to_print {
             page.keyboard_to_print = false;
             if ui.ctx().memory(|m| m.focused().is_none()) {
@@ -86,12 +92,15 @@ fn head(ui: &mut Ui, page: &mut PrintPage, t: &Tokens) {
         let said = if n == 1 { tl!("1 page").to_string() } else { tf!("{n} pages", n = n) };
         line(ui, &said, t.dim);
     }
+    if page.printer.is_none() && matches!(&page.printers, Printers::Found(p) if !p.is_empty()) {
+        line(ui, tl!("No printer is chosen: pick the one to print on"), t.text);
+    }
     error(ui, page, t);
 }
 
-/// Whether there's something to send.
+/// Whether what's shown can be sent, as it is.
 fn ready(page: &PrintPage) -> bool {
-    page.preview.pages().is_some() && !page.changed && page.picked().is_ok()
+    page.up_to_date() && page.picked().is_ok()
 }
 
 fn error(ui: &mut Ui, page: &PrintPage, t: &Tokens) {
@@ -100,6 +109,9 @@ fn error(ui: &mut Ui, page: &PrintPage, t: &Tokens) {
     }
     if page.left_out > 0 {
         line(ui, &tf!("{n} of the messages aren't in it: their text isn't on this computer", n = page.left_out), t.warn);
+    }
+    if page.cut {
+        line(ui, &tf!("Only its first {n} pages are here: one document holds no more", n = quatrelle_engine::print::MAX_PAGES), t.warn);
     }
 }
 
@@ -113,6 +125,7 @@ fn printer(ui: &mut Ui, page: &mut PrintPage, t: &Tokens) {
         match &page.printers {
             Printers::Found(list) if !list.is_empty() => {
                 let shown = page.printer.as_deref().map(shown_name).unwrap_or_else(|| tl!("Choose a printer").to_string());
+                let mut picked = None;
                 let combo =
                     ComboBox::from_id_salt("print-printer").width(ui.available_width() - 34.0).truncate().selected_text(shown).show_ui(ui, |ui| {
                         for p in list {
@@ -120,14 +133,17 @@ fn printer(ui: &mut Ui, page: &mut PrintPage, t: &Tokens) {
                             let name = shown_name(&p.id);
                             let name = if p.default { tf!("{name} (default)", name = name) } else { name };
                             if ui.selectable_label(on, name).clicked() && !on {
-                                page.printer = Some(p.id.clone());
-                                page.abilities = None;
+                                picked = Some(p.id.clone());
                             }
                         }
                     });
                 combo.response.labelled_by(label);
+                if let Some(id) = picked {
+                    page.choose(&id);
+                }
             }
             Printers::Found(_) => line(ui, tl!("This computer has no printer"), t.dim),
+            Printers::Unknown => line(ui, tl!("The printers couldn't be looked for"), t.danger),
             _ => {
                 ui.add(egui::Spinner::new().size(14.0).color(t.dim));
                 ui.label(RichText::new(tl!("Looking for the printers…")).color(t.dim));

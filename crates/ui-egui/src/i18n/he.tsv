@@ -5010,3 +5010,15 @@ margins	Normal	רגילים
 	the system's print window isn't available	חלון ההדפסה של המערכת אינו זמין
 	Save messages as PDF	שמירת הודעות כ־PDF
 	Left	שמאל
+# Printing: only what's shown and chosen is sent, and what may have gone is said
+	No printer is chosen: pick the one to print on	לא נבחרה מדפסת: יש לבחור על איזו להדפיס
+	The printers couldn't be looked for	לא ניתן היה לחפש את המדפסות
+	Only its first {n} pages are here: one document holds no more	כאן רק {n} העמודים הראשונים: מסמך אחד אינו מכיל יותר
+	That's more pages than one document holds: ask for fewer pages, or fewer copies	אלה יותר עמודים ממה שמסמך אחד מכיל: יש לבקש פחות עמודים או פחות עותקים
+	This computer has no default printer: pick the one to print on	אין מדפסת ברירת מחדל במחשב הזה: יש לבחור על איזו להדפיס
+	The pages aren't ready yet: print once they're shown	העמודים עדיין לא מוכנים: אפשר להדפיס כשהם מוצגים
+	it has more than {n} pages, and one document holds no more	יש בו יותר מ־{n} עמודים, ומסמך אחד אינו מכיל יותר
+	It may have been printed: look at the printer's queue before you try again	ייתכן שכבר הודפס: כדאי לבדוק את תור המדפסת לפני ניסיון נוסף
+	this computer has no default printer	אין מדפסת ברירת מחדל במחשב הזה
+	the printer doesn't say whether it makes copies: print one at a time	המדפסת אינה מציינת אם היא מדפיסה כמה עותקים: יש להדפיס אחד בכל פעם
+	what sends it to the printer broke down	מה ששולח אותו למדפסת קרס

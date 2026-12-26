@@ -190,7 +190,7 @@ impl MailApp {
 
     pub(crate) fn act(&mut self, a: Action) {
         // What saves the open message or its files, its text alone here, is refused before
-        // asking where: there'd be nothing to save there.
+        // asking where: there'd be nothing to save there. Print is the other modules' too.
         if matches!(
             a,
             Action::SaveAttachment(_)
@@ -200,7 +200,8 @@ impl MailApp {
                 | Action::ExportPdf
                 | Action::Print
                 | Action::QuickPrint
-        ) && let Some(why) = self.session.reading.as_ref().filter(|r| r.text_first).map(crate::reading::still_coming)
+        ) && (!matches!(a, Action::Print) || self.session.module == Module::Mail)
+            && let Some(why) = self.session.reading.as_ref().filter(|r| r.text_first).map(crate::reading::still_coming)
         {
             self.session.notice(why, true);
             return;

@@ -97,8 +97,8 @@ pub use session::{
 };
 // Calendar, People and Tasks on paper (upstream issue #329), the list of messages, and how each
 // style's pages are set up.
-pub use cmd::{CalStyle, PdfMaker, PrintFile, PrintFileIs};
-pub use session::{MARGIN_MAX, PAGE_TEXT_MAX, PRINT_STYLES, PageMark, PageSetup, PageSetups};
+pub use cmd::{CalStyle, FilesWork, MemosWork, PdfMaker, PrintFile, PrintFileIs};
+pub use session::{MARGIN_MAX, PAGE_TEXT_MAX, PRINT_STYLES, PageMark, PageMarks, PageSetup, PageSetups};
 // A message sent again, or made the start of a new one.
 pub use session::{AGAIN_FILES_MAX, AGAIN_PEOPLE_MAX, AGAIN_REFUSALS, AgainAsk};
 // What a message asks of its sending, and the message a delivery report is about.

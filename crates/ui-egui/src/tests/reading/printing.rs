@@ -14,6 +14,7 @@ use crate::panes::print::{Ask, Place, PrintPage, What};
 use crate::{Abilities, PrintJob, PrintOutcome, Printer, Printers, Sides};
 
 mod page;
+mod safe;
 mod sending;
 
 /// What the window asked of the desktop, and how the desktop answers, shared with the test.
@@ -38,6 +39,10 @@ struct Desk {
     /// How many times the system's paper was asked for, and how many before it's known.
     papers: usize,
     paper_late: usize,
+    /// Printers asked what they can do.
+    asked: Vec<String>,
+    /// There's a printing thread, and this is what it was given and hasn't done.
+    held: Option<Vec<crate::Work>>,
 }
 
 impl Default for Desk {
@@ -58,6 +63,8 @@ impl Default for Desk {
             downloaded: Vec::new(),
             papers: 0,
             paper_late: 0,
+            asked: Vec::new(),
+            held: None,
         }
     }
 }
@@ -81,8 +88,19 @@ impl crate::Services for Desktop {
     fn printers(&mut self, _again: bool) -> Printers {
         self.desk.borrow().printers.clone()
     }
-    fn printer_abilities(&mut self, _id: &str) -> Option<Abilities> {
-        Some(self.desk.borrow().abilities.clone())
+    fn printer_abilities(&mut self, id: &str) -> Option<Abilities> {
+        let mut desk = self.desk.borrow_mut();
+        desk.asked.push(id.to_string());
+        Some(desk.abilities.clone())
+    }
+    fn background(&mut self, lane: crate::Lane, work: crate::Work) -> Result<(), crate::Work> {
+        match self.desk.borrow_mut().held.as_mut().filter(|_| lane == crate::Lane::Printing) {
+            Some(held) => {
+                held.push(work);
+                Ok(())
+            }
+            None => Err(work),
+        }
     }
     fn print_on(&mut self, job: PrintJob) -> bool {
         let mut desk = self.desk.borrow_mut();

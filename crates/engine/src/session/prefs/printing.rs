@@ -207,28 +207,12 @@ impl Session {
     /// The page setup a document of `style`, titled `title`, is laid out with: the one kept for the
     /// style, on the printer's paper (or the region's) when it names none.
     pub fn print_setup(&self, style: &str, title: &str) -> Setup {
-        self.setup_as(&self.prefs.print_setups.of(style), title)
+        self.page_marks().setup(&self.prefs.print_setups.of(style), title)
     }
 
-    /// `setup` as a document titled `title` is laid out with it.
-    pub fn setup_as(&self, setup: &PageSetup, title: &str) -> Setup {
-        let points = |m: u16| f32::from(m) * 72.0 / 254.0;
-        let said = |m: &PageMark| match m {
-            PageMark::None => Mark::None,
-            PageMark::Page => Mark::Page,
-            PageMark::PageOf => Mark::PageOf,
-            PageMark::Date => Mark::Text(self.mail_words.time(self.clock.now, &self.clock)),
-            PageMark::Name => Mark::Text(self.printed_by()),
-            PageMark::Title => Mark::Text(quatrelle_print::cut(title.trim(), PAGE_TEXT_MAX).to_string()),
-            PageMark::Text(t) => Mark::Text(t.clone()),
-        };
-        Setup {
-            paper: setup.paper.and_then(Paper::named).unwrap_or(self.print_paper),
-            landscape: setup.landscape,
-            margins: setup.margins.map(points),
-            header: setup.header.each_ref().map(said),
-            footer: setup.footer.each_ref().map(said),
-        }
+    /// What a page setup says of its own (the time, who prints), to be taken to another thread.
+    pub fn page_marks(&self) -> PageMarks {
+        PageMarks { paper: self.print_paper, date: self.mail_words.time(self.clock.now, &self.clock), name: self.printed_by() }
     }
 
     /// Who prints: the name of the first account that has one, else its address.
@@ -236,6 +220,37 @@ impl Session {
         let named = self.accounts.iter().find(|a| !a.config.name.trim().is_empty());
         let said = named.map(|a| a.config.name.clone()).or_else(|| self.accounts.first().map(|a| a.config.email.clone()));
         quatrelle_model::pim::teams::short_line(&said.unwrap_or_default(), PAGE_TEXT_MAX)
+    }
+}
+
+/// What a page setup says that isn't in it: the system's paper, the time, who prints.
+#[derive(Clone, Debug)]
+pub struct PageMarks {
+    paper: Paper,
+    date: String,
+    name: String,
+}
+
+impl PageMarks {
+    /// `setup` as a document titled `title` is laid out with it.
+    pub fn setup(&self, setup: &PageSetup, title: &str) -> Setup {
+        let points = |m: u16| f32::from(m) * 72.0 / 254.0;
+        let said = |m: &PageMark| match m {
+            PageMark::None => Mark::None,
+            PageMark::Page => Mark::Page,
+            PageMark::PageOf => Mark::PageOf,
+            PageMark::Date => Mark::Text(self.date.clone()),
+            PageMark::Name => Mark::Text(self.name.clone()),
+            PageMark::Title => Mark::Text(quatrelle_print::cut(title.trim(), PAGE_TEXT_MAX).to_string()),
+            PageMark::Text(t) => Mark::Text(t.clone()),
+        };
+        Setup {
+            paper: setup.paper.and_then(Paper::named).unwrap_or(self.paper),
+            landscape: setup.landscape,
+            margins: setup.margins.map(points),
+            header: setup.header.each_ref().map(said),
+            footer: setup.footer.each_ref().map(said),
+        }
     }
 }
 

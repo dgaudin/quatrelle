@@ -255,6 +255,8 @@ fn notice_wordings() -> BTreeSet<String> {
     // Why a subject's copy may stay beside its message (IMAP and JMAP alike).
     out.insert(quatrelle_engine::model::job::COPY_STAYS.to_string());
     out.insert(quatrelle_engine::NAMES_NOT_FOUND.to_string());
+    // Why the app didn't print.
+    out.extend([crate::NO_DEFAULT_PRINTER, crate::COPIES_NOT_SAID, crate::SENDING_BROKE].map(str::to_string));
     out.insert(quatrelle_engine::STILL_COMING.to_string());
     out.insert(quatrelle_engine::NOT_DOWNLOADED.to_string());
     out.insert(quatrelle_engine::STILL_DOWNLOADING.to_string());

@@ -47,6 +47,8 @@ pub(crate) enum Zoom {
 #[derive(Clone)]
 pub(crate) struct Shown {
     pub(crate) pdf: Arc<Vec<u8>>,
+    /// What it was laid out from: some of its pages, or copies of them, are written from it.
+    pub(crate) doc: Arc<Doc>,
     pub(crate) pages: usize,
     /// A page's width and height, in points.
     pub(crate) size: (f32, f32),
@@ -127,7 +129,8 @@ impl Preview {
     }
 
     /// A document made: what was being drawn of the last one is dropped.
-    pub(crate) fn show(&mut self, pdf: Vec<u8>, pages: usize, size: (f32, f32)) {
+    pub(crate) fn show(&mut self, doc: Arc<Doc>, pdf: Vec<u8>, pages: usize) {
+        let size = doc.setup.size();
         self.stale.store(true, Ordering::Relaxed);
         self.stale = Arc::new(AtomicBool::new(false));
         self.drawing.clear();
@@ -139,7 +142,7 @@ impl Preview {
         self.drawn.retain(|n, _| *n < pages);
         self.failed.clear();
         self.at = self.at.min(pages.saturating_sub(1));
-        self.shown = Some(Shown { pdf: Arc::new(pdf), pages, size, version });
+        self.shown = Some(Shown { pdf: Arc::new(pdf), doc, pages, size, version });
     }
 
     /// The pages drawn since last asked, made textures; those of another document dropped. Whether

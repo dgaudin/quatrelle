@@ -51,7 +51,9 @@ fn what_shows_as_nothing_prints_as_nothing() {
 #[test]
 fn a_text_too_long_ends_with_the_documents_words() {
     let huge = "y\n".repeat(30_000);
-    let english = text_of(&pdf(&doc(&huge), None).unwrap());
+    let made = pdf_of(&doc(&huge), None, &Picked::default()).unwrap();
+    assert!(made.cut && !pdf_of(&doc("y"), None, &Picked::default()).unwrap().cut, "and it's told");
+    let english = text_of(&made.pdf);
     assert!(english.contains("(\\(The rest of the message didn't fit in this document.\\)) Tj"), "{}", english.len());
     let own = Doc { cut: "(La suite n'a pas tenu.)".into(), ..doc(&huge) };
     let said = text_of(&pdf(&own, None).unwrap());
@@ -195,7 +197,7 @@ fn a_long_list_goes_on_over_pages_under_its_headings() {
     assert_eq!(text.matches("(Name) Tj").count(), n, "the headings on each page");
     assert!(text.contains("(Person 0) Tj") && text.contains("(p299@studio.example) Tj"));
     // Each page's rows are under its headings, none below the bottom margin.
-    let laid = layout::lay_out(&doc, &writer::faces(None).0);
+    let laid = layout::lay_out(&doc, &writer::faces(None).0).0;
     for page in &laid {
         for op in page {
             if let layout::Op::Text { y, size, .. } = op
@@ -218,7 +220,7 @@ fn a_box_says_how_many_it_left_out() {
         blocks: vec![Block::Table(Table { rows: vec![vec![boxed]], width: Some(Width::Pt(120.0)), ..Default::default() })],
         ..Default::default()
     };
-    let laid = layout::lay_out(&doc, &writer::faces(None).0);
+    let laid = layout::lay_out(&doc, &writer::faces(None).0).0;
     let texts: Vec<&str> =
         laid.iter().flatten().filter_map(|op| if let layout::Op::Text { text, .. } = op { Some(text.as_str()) } else { None }).collect();
     let events = texts.iter().filter(|t| t.starts_with("Event")).count();
