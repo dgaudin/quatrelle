@@ -3018,7 +3018,6 @@ presence	Offline	離線
 	this account has as many task lists as Quatrelle keeps	此帳戶的工作清單已達 Quatrelle 保留的上限
 	no such account	沒有這個帳戶
 	only an Exchange server keeps permissions on folders	只有 Exchange 伺服器保存資料夾的權限
-	Microsoft 365's folder permissions aren't read by Quatrelle yet	Quatrelle 尚不讀取 Microsoft 365 的資料夾權限
 	only the folders of the account's own mailbox: not someone else's, a public folder or the online archive	僅限該帳戶自己信箱的資料夾：不包括他人的、公用資料夾或線上封存
 	this one is kept on this computer only: nobody else sees it	這個只保存在這台電腦上：別人看不到
 	no such folder	沒有這個資料夾
@@ -5268,3 +5267,49 @@ color	None	無
 	(This message is too complex to be printed as it reads: here is its text alone.)	（此郵件過於複雜，無法依顯示的樣子列印：這裡僅有其文字。）
 	A message here is too complex to be printed as it reads: only its text is	有一封郵件過於複雜，無法依顯示的樣子列印：這裡僅有其文字
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} 未儲存：Quatrelle 在 PDF 產生之前已關閉
+# Sharing on CalDAV, CardDAV and Microsoft 365.
+	{name} (group)	{name}（群組）
+	hasn't accepted yet	尚未接受
+	declined	已拒絕
+	the server doesn't know them	伺服器不認識此人
+	There's a public link to this one: anyone who has it can read everything in it. It's made and removed on the server's own page.	此項目有一個公開連結：任何擁有連結的人都能讀取其中的全部內容。連結在伺服器自己的頁面上建立和移除。
+	A name on the server	伺服器上的名稱
+	The server finds nobody by that name.	伺服器找不到叫這個名字的人。
+	The server found more people: type more of the name.	伺服器找到了更多人：請輸入更完整的名稱。
+	Hello,\n\nI've shared "{what}" with you ({level}). It shows up beside your own the next time your program synchronises.\n\n{name}\n	您好：\n\n我已與您共用「{what}」（{level}）。您的程式下次同步時，它會顯示在您自己的內容旁邊。\n\n{name}\n
+	Hello,\n\nI've shared "{what}" with you ({level}). Your calendar program, or the server's own page, asks you to accept it first.\n\n{name}\n	您好：\n\n我已與您共用「{what}」（{level}）。您的行事曆程式或伺服器的頁面會先請您接受。\n\n{name}\n
+	The server did as asked: it's shared.	伺服器已依要求共用。
+	Delegate	代理人
+	Delegate, private appointments too	代理人，包括私人約會
+	Microsoft 365 lets another program share calendars only: share this one in Outlook	Microsoft 365 只允許其他程式共用行事曆：請在 Outlook 中共用此項目
+	Find people to share with	尋找共用對象
+	the server lists more people than Quatrelle can tell apart: change this on the server's own page	伺服器列出的人數超出 Quatrelle 能分辨的範圍：請在伺服器自己的頁面上變更
+	this server doesn't offer sharing in a way Quatrelle knows	此伺服器沒有 Quatrelle 所知的共用方式
+	the server doesn't let this one be shared	伺服器不允許共用此項目
+	this one belongs to someone else: only they can share it	此項目屬於別人：只有對方才能共用
+	only one kept on an Exchange, Microsoft 365, CalDAV or CardDAV server can be shared	只有保存在 Exchange、Microsoft 365、CalDAV 或 CardDAV 伺服器上的內容才能共用
+	Calendars shared with me	與我共用的行事曆
+	Calendars shared with me…	與我共用的行事曆…
+	Answer a calendar shared with me	回覆與我共用的行事曆
+	Close the calendars shared with me	關閉與我共用的行事曆
+	Accept or decline the calendars other people of your server share with you	接受或拒絕您伺服器上其他人與您共用的行事曆
+	this account's calendars aren't on a CalDAV server	此帳戶的行事曆不在 CalDAV 伺服器上
+	connect first: the server holds the invitations	請先連線：邀請保存在伺服器上
+	{who} shares a calendar with you	{who} 與您共用一個行事曆
+	{who} shares the calendar “{calendar}” with you	{who} 與您共用行事曆「{calendar}」
+	The invitations aren't open any more.	邀請已不再開啟。
+	Reading the invitations on the server…	正在讀取伺服器上的邀請…
+	Giving the server your answer…	正在將您的回覆交給伺服器…
+	Accepted: the calendar comes with the sync that just started.	已接受：行事曆會隨剛開始的同步到來。
+	Declined: the server has your answer.	已拒絕：伺服器已收到您的回覆。
+	This server doesn't wait for an answer: a calendar shared with you shows up at the next sync.	此伺服器不等待回覆：與您共用的行事曆會在下次同步時顯示。
+	No calendar waits for your answer.	沒有行事曆在等待您的回覆。
+	You could read it and change it.	您可以讀取並變更它。
+	You could read it, not change it.	您可以讀取它，但不能變更。
+	The server holds more: answer these, then read again.	伺服器上還有更多：請先回覆這些，然後重新讀取。
+	Invitations that can't be read here: {n}. Answer them on the server's own page.	無法在此讀取的邀請：{n}。請在伺服器自己的頁面上回覆。
+	this invitation changed on the server meanwhile: look at it again	此邀請在此期間已在伺服器上變更：請重新檢視
+	Accept the calendar “{calendar}” that {who} shares	接受 {who} 共用的行事曆「{calendar}」
+	Decline the calendar “{calendar}” that {who} shares	拒絕 {who} 共用的行事曆「{calendar}」
+share	Accept	接受
+share	Decline	拒絕

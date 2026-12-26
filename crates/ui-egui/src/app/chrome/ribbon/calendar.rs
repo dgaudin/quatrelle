@@ -118,6 +118,18 @@ fn open_calendar(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Act
             acts.push(Action::Dialog(Dialog::open_calendars()));
             ui.close();
         }
+        // A CalDAV server that waits for an answer before showing a calendar shared there.
+        if let Some(account) = s.invited_account() {
+            let r = ui.add_enabled(s.invitations_refused(account).is_none(), egui::Button::new(tl!("Calendars shared with me…")));
+            let r = match s.invitations_refused(account) {
+                Some(why) => r.on_disabled_hover_text(tl!(why)),
+                None => r.on_hover_text(tl!("Accept or decline the calendars other people of your server share with you")),
+            };
+            if r.clicked() {
+                crate::dialogs::open_invitations(account, acts);
+                ui.close();
+            }
+        }
         if ui.button(tl!("From the Internet…")).clicked() {
             acts.push(Action::Dialog(Dialog::SubscribeCalendar { url: String::new(), name: String::new(), google: None, error: None }));
             ui.close();
@@ -175,10 +187,10 @@ fn listed(s: &Session) -> Vec<(&str, &CalendarInfo)> {
         .collect()
 }
 
-/// The account's own calendars on an Exchange server whose permissions can be read now, and why
-/// none can when that's so.
+/// The user's own calendars on a server that shares them, whose permissions can be read now, and
+/// why none can when that's so.
 fn permission_calendars(s: &Session) -> (Vec<sharing::Offered>, Option<&'static str>) {
-    let own = listed(s).into_iter().filter(|(_, c)| c.id == "ews:calendar" || c.id.starts_with("ews:folder:"));
+    let own = listed(s).into_iter().filter(|(_, c)| c.is_own());
     let candidates = own.map(|(a, c)| sharing::Offered {
         account: a.to_string(),
         folder: quatrelle_engine::model::job::PermissionFolder::Calendar { id: c.id.clone() },

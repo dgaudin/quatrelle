@@ -13,7 +13,7 @@ mod move_across;
 mod permissions;
 pub use move_across::NewFolder;
 pub use permissions::{PermissionsForm, ShareForm};
-pub(crate) use permissions::{draw_permissions, draw_share, open_permissions};
+pub(crate) use permissions::{draw_invitations, draw_permissions, draw_share, open_invitations, open_permissions};
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {

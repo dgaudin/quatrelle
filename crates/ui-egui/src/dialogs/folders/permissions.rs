@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Dialogs: a folder's permissions on its Exchange server, and a calendar or contacts shared.
+//! Dialogs: a folder's permissions on its server, and a calendar or contacts shared (on a server
+//! that takes people one by one, [`finding`]).
 //! What's listed is what the server said last ([`Session::permissions`], read each time the
 //! window opens); the window edits a copy of it — a person's level or rights right by right,
 //! someone added from the address book or typed, someone taken off — then shows the summary of
@@ -8,6 +9,10 @@
 //! a second click. What the server kept is then read again and listed; where it isn't what was
 //! asked, the window says so. A share is the same write for one person, and a notice to them
 //! opened as a draft once the server has it (nothing is sent).
+
+mod finding;
+mod invitations;
+pub(crate) use invitations::{draw_invitations, open_invitations};
 
 use quatrelle_engine::model::job::{
     ItemAccess, Level, Permission, PermissionChange, PermissionFolder, PermissionGap, PermissionSet, ReadAccess, Rights, Who, everyone_widened,
@@ -43,6 +48,8 @@ pub struct ShareForm {
     pub folder: PermissionFolder,
     pub name: String,
     pub email: String,
+    /// Whom the server's search found and was picked, where it shares with its own people alone.
+    pub who: Option<Who>,
     pub level: Level,
     pub book: bool,
     pub search: AddressSearch,
@@ -74,6 +81,7 @@ pub(crate) fn open_permissions(account: &str, folder: PermissionFolder, name: &s
             folder,
             name: name.to_string(),
             email: String::new(),
+            who: None,
             level,
             book: false,
             search: AddressSearch::new(),
@@ -107,6 +115,7 @@ fn who_text(w: &Who) -> String {
         Who::User { name, address, .. } if !name.is_empty() && !address.is_empty() && !name.eq_ignore_ascii_case(address) => {
             format!("{name} <{address}>")
         }
+        Who::Principal { .. } => finding::principal_text(w),
         other => other.shown().to_string(),
     }
 }
@@ -169,6 +178,7 @@ fn summary(ui: &mut Ui, t: &Tokens, read: &PermissionSet, wanted: &[Permission])
         for c in &changes {
             ui.add(egui::Label::new(RichText::new(change_text(c)).color(t.text)).wrap());
         }
+        finding::public_line(ui, t, read);
         for who in everyone_widened(read.calendar, wanted) {
             ui.add(egui::Label::new(RichText::new(widened_text(&who, read.calendar)).color(t.warn).strong()).wrap());
         }
@@ -193,7 +203,7 @@ fn waiting(ui: &mut Ui, t: &Tokens, writing: bool) {
 /// permissions having changed since they were read (Quatrelle's word, not the server's).
 fn said(ui: &mut Ui, t: &Tokens, error: Option<&String>) {
     match error {
-        Some(e) if e == quatrelle_engine::model::job::PERMISSIONS_CHANGED => {
+        Some(e) if [quatrelle_engine::model::job::PERMISSIONS_CHANGED, quatrelle_engine::model::job::INVITATION_CHANGED].contains(&e.as_str()) => {
             ui.add(egui::Label::new(RichText::new(crate::i18n::error(e)).color(t.warn)).wrap());
         }
         Some(e) => {
@@ -288,7 +298,7 @@ fn address_field(
 }
 
 pub(crate) fn draw_permissions(ui: &mut Ui, f: &mut PermissionsForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    ui.set_width(660.0);
+    ui.set_width(660.0_f32.min(ui.ctx().content_rect().width() - 80.0));
     title(ui, t, "Permissions");
     let account = s.account(&f.account).map(|a| a.config.email.clone()).unwrap_or_default();
     ui.label(RichText::new(format!("{} · {account}", f.name)).color(t.dim));
@@ -352,6 +362,7 @@ pub(crate) fn draw_permissions(ui: &mut Ui, f: &mut PermissionsForm, s: &Session
         return open;
     }
     let locked = read.unwritable();
+    finding::public_line(ui, t, read);
     if let Some(why) = locked {
         ui.add(egui::Label::new(RichText::new(crate::i18n::error(why)).color(t.warn)).wrap());
     }
@@ -361,11 +372,14 @@ pub(crate) fn draw_permissions(ui: &mut Ui, f: &mut PermissionsForm, s: &Session
         for (i, p) in f.entries.iter().enumerate() {
             let on = f.selected == Some(i);
             ui.horizontal(|ui| {
-                let row = format!("{}  —  {}", who_text(&p.who), level_text(p, calendar));
+                let mut row = format!("{}  —  {}", who_text(&p.who), level_text(p, calendar));
+                if let Some(reply) = finding::reply_text(read, &p.who) {
+                    row.push_str(&format!("  ({reply})"));
+                }
                 if ui.selectable_label(on, row).clicked() {
                     f.selected = Some(i);
                 }
-                if on && !p.who.is_everyone() && locked.is_none() && ui.small_button(tl!("Take off")).clicked() {
+                if on && read.removable(&p.who) && locked.is_none() && ui.small_button(tl!("Take off")).clicked() {
                     remove = Some(i);
                 }
             });
@@ -384,11 +398,16 @@ pub(crate) fn draw_permissions(ui: &mut Ui, f: &mut PermissionsForm, s: &Session
     ui.separator();
     if let Some(p) = f.selected.and_then(|i| f.entries.get_mut(i)) {
         ui.label(RichText::new(who_text(&p.who)).strong());
-        ui.add_enabled_ui(locked.is_none(), |ui| rights_editor(ui, p, calendar));
+        ui.add_enabled_ui(
+            locked.is_none(),
+            |ui| {
+                if read.terms.is_some() { finding::level_picker(ui, p, read) } else { rights_editor(ui, p, calendar) }
+            },
+        );
         if p.who.is_everyone() && p.rights.beyond_the_usual(calendar) {
             ui.add(egui::Label::new(RichText::new(widened_text(&p.who, calendar)).color(t.warn).strong()).wrap());
         }
-        if p.unreadable {
+        if p.unreadable && read.terms.is_none() {
             ui.label(RichText::new(tl!("The server gave some of these rights oddly: choose them again before writing.")).color(t.warn).small());
         }
         ui.separator();
@@ -396,6 +415,16 @@ pub(crate) fn draw_permissions(ui: &mut Ui, f: &mut PermissionsForm, s: &Session
     // Someone added, at the least level that lets them see the folder.
     ui.add_enabled_ui(locked.is_none(), |ui| {
         ui.label(RichText::new(tl!("Add someone")).strong());
+        if read.terms.as_ref().is_some_and(|t| t.find) {
+            if let Some(who) = finding::search(ui, t, &mut f.adding, v, None, acts) {
+                f.selected = f.entries.iter().position(|p| p.who.key() == who.key());
+                if f.selected.is_none() {
+                    f.entries.push(Permission { who, rights: Level::Reviewer.rights().unwrap_or_default(), said: None, unreadable: false });
+                    f.selected = Some(f.entries.len() - 1);
+                }
+            }
+            return;
+        }
         let address = address_field(ui, t, &mut f.adding, &mut f.book, &mut f.search, "permissions-book", acts);
         let known = |a: &str| f.entries.iter().any(|p| p.who.address().is_some_and(|x| x.eq_ignore_ascii_case(a)));
         let own = account.eq_ignore_ascii_case(f.adding.trim());
@@ -403,7 +432,8 @@ pub(crate) fn draw_permissions(ui: &mut Ui, f: &mut PermissionsForm, s: &Session
         if ui.add_enabled(ok, egui::Button::new(tl!("Add"))).clicked()
             && let Some(address) = address
         {
-            let level = if calendar { Level::FreeBusyTimeOnly } else { Level::Reviewer };
+            let least = quatrelle_engine::share_levels(read, calendar).first().copied();
+            let level = least.unwrap_or(Level::Reviewer);
             let who = Who::User { address, name: String::new(), sid: String::new() };
             f.entries.push(Permission { who, rights: level.rights().unwrap_or_default(), said: None, unreadable: false });
             f.selected = Some(f.entries.len() - 1);
@@ -426,7 +456,7 @@ pub(crate) fn draw_permissions(ui: &mut Ui, f: &mut PermissionsForm, s: &Session
     }
     said(ui, t, v.error.as_ref().or(f.error.as_ref()));
     let changed = !permission_changes(read, &f.entries).is_empty();
-    let stuck = f.entries.iter().any(|p| p.unreadable);
+    let stuck = read.terms.is_none() && f.entries.iter().any(|p| p.unreadable);
     ui.add_space(6.0);
     button_row(ui, |ui| {
         let ready = changed && locked.is_none() && !stuck;
@@ -445,23 +475,20 @@ pub(crate) fn draw_permissions(ui: &mut Ui, f: &mut PermissionsForm, s: &Session
     })
 }
 
-/// The levels a share offers, each with what it lets the person do.
-fn offered(calendar: bool) -> &'static [(Level, &'static str)] {
-    if calendar {
-        &[
-            (Level::FreeBusyTimeOnly, "They see when you're busy"),
-            (Level::FreeBusyTimeAndSubjectAndLocation, "They also see each appointment's subject and place"),
-            (Level::Reviewer, "They see every detail"),
-            (Level::Editor, "They can also change, add and delete"),
-        ]
-    } else {
-        &[(Level::Reviewer, "They see the contacts"), (Level::Editor, "They can also change, add and delete")]
+/// What a level a share offers lets the person do.
+fn meaning(level: Level, calendar: bool) -> &'static str {
+    match level {
+        Level::FreeBusyTimeOnly => tl!("They see when you're busy"),
+        Level::FreeBusyTimeAndSubjectAndLocation => tl!("They also see each appointment's subject and place"),
+        Level::Reviewer if calendar => tl!("They see every detail"),
+        Level::Reviewer => tl!("They see the contacts"),
+        _ => tl!("They can also change, add and delete"),
     }
 }
 
 pub(crate) fn draw_share(ui: &mut Ui, f: &mut ShareForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     let calendar = f.folder.is_calendar();
-    ui.set_width(560.0);
+    ui.set_width(560.0_f32.min(ui.ctx().content_rect().width() - 80.0));
     title(ui, t, if calendar { "Share calendar" } else { "Share contacts" });
     let account = s.account(&f.account).map(|a| (a.config.email.clone(), a.config.name.clone())).unwrap_or_default();
     ui.label(RichText::new(format!("{} · {}", f.name, account.0)).color(t.dim));
@@ -486,11 +513,20 @@ pub(crate) fn draw_share(ui: &mut Ui, f: &mut ShareForm, s: &Session, t: &Tokens
     };
     // Nothing was written (the engine refused, or the permissions had changed since they were
     // read): back to the form, why said there.
-    if f.asked && v.gaps.is_none() {
+    if f.asked && v.gaps.is_none() && !v.shared {
         f.asked = false;
         f.reviewing = false;
     }
     if f.asked {
+        if v.shared {
+            // Given, with nobody to write to about it.
+            ui.label(RichText::new(tl!("The server did as asked: it's shared.")).color(t.dim));
+            let open = close_row(ui);
+            if !open {
+                close(acts);
+            }
+            return open;
+        }
         // Answered without the notice: the server didn't give what was asked.
         ui.label(RichText::new(tl!("The server didn't give what was asked, so no notice was opened.")).color(t.warn));
         for g in v.gaps.iter().flatten() {
@@ -507,10 +543,18 @@ pub(crate) fn draw_share(ui: &mut Ui, f: &mut ShareForm, s: &Session, t: &Tokens
         ui.add(egui::Label::new(RichText::new(crate::i18n::error(why)).color(t.warn)).wrap());
         return close_row(ui);
     }
+    let offered = quatrelle_engine::share_levels(read, calendar);
+    if !offered.contains(&f.level) {
+        f.level = offered.first().copied().unwrap_or(Level::Reviewer);
+    }
+    let find = read.terms.as_ref().is_some_and(|t| t.find);
     let email = f.email.trim().to_ascii_lowercase();
     let mut wanted = read.entries.clone();
     let rights: Rights = f.level.rights().unwrap_or_default();
-    let who = Who::User { address: email.clone(), name: String::new(), sid: String::new() };
+    let who = match &f.who {
+        Some(who) if find => who.clone(),
+        _ => Who::User { address: email.clone(), name: String::new(), sid: String::new() },
+    };
     match wanted.iter_mut().find(|p| p.who.key() == who.key()) {
         Some(p) => p.rights = rights,
         None => wanted.push(Permission { who: who.clone(), rights, said: None, unreadable: false }),
@@ -519,7 +563,9 @@ pub(crate) fn draw_share(ui: &mut Ui, f: &mut ShareForm, s: &Session, t: &Tokens
         ui.label(RichText::new(tl!("What writing to the server changes:")).strong());
         summary(ui, t, read, &wanted);
         ui.add_space(6.0);
-        ui.add(
+        // Someone the server gives no address for has no message to open.
+        ui.add_visible(
+            who.address().is_some(),
             egui::Label::new(
                 RichText::new(tl!("Once the server has it, a message to them opens as a draft for you to read and send: nothing is sent by itself."))
                     .color(t.dim)
@@ -533,7 +579,10 @@ pub(crate) fn draw_share(ui: &mut Ui, f: &mut ShareForm, s: &Session, t: &Tokens
                 let (kind, id) = kind_and_id(&f.folder);
                 let me = if account.1.trim().is_empty() { account.0.clone() } else { account.1.clone() };
                 let level = tl!(f.level.label()).to_string();
-                let (subject, body) = if calendar {
+                let dav = read.terms.is_some() && s.account(&f.account).is_some_and(|a| a.config.graph.is_none());
+                let (subject, body) = if dav {
+                    finding::notice(calendar, &f.name, &level, &me, find)
+                } else if calendar {
                     (
                         tf!("Calendar shared with you: {calendar}", calendar = f.name),
                         tf!(
@@ -558,7 +607,11 @@ pub(crate) fn draw_share(ui: &mut Ui, f: &mut ShareForm, s: &Session, t: &Tokens
                 };
                 let folder_key = if kind == "calendar" { "calendar" } else { "book" };
                 let command = if kind == "calendar" { "calendar.share" } else { "contacts.share" };
-                let mut params = json!({"email": email, "level": f.level, "subject": subject, "body": body, "confirm": true});
+                let named = match &who {
+                    Who::Principal { href, .. } => href.clone(),
+                    _ => email.clone(),
+                };
+                let mut params = json!({"email": named, "level": f.level, "subject": subject, "body": body, "confirm": true});
                 params[folder_key] = json!(id);
                 acts.push(Action::Run(command, params));
                 f.asked = true;
@@ -573,19 +626,34 @@ pub(crate) fn draw_share(ui: &mut Ui, f: &mut ShareForm, s: &Session, t: &Tokens
         });
         return open;
     }
+    finding::public_line(ui, t, read);
     ui.label(RichText::new(tl!("With whom?")).strong());
-    let address = address_field(ui, t, &mut f.email, &mut f.book, &mut f.search, "share-book", acts);
-    if let Some(now) = address.as_deref().and_then(|a| read.get(&Who::User { address: a.to_string(), name: String::new(), sid: String::new() })) {
+    let chosen = if find {
+        if let Some(picked) = finding::search(ui, t, &mut f.email, v, f.who.as_ref(), acts) {
+            f.who = Some(picked);
+        }
+        // Someone picked is one of those listed: another search, and nobody is.
+        let listed = |w: &Who| !v.finding && v.found.as_ref().is_some_and(|x| x.people.iter().any(|p| p.key() == w.key()));
+        f.who = f.who.take().filter(listed);
+        f.who.clone()
+    } else {
+        address_field(ui, t, &mut f.email, &mut f.book, &mut f.search, "share-book", acts).map(|address| Who::User {
+            address,
+            name: String::new(),
+            sid: String::new(),
+        })
+    };
+    if let Some(now) = chosen.as_ref().and_then(|w| read.get(w)) {
         ui.label(RichText::new(tf!("They have now: {level}", level = level_text(now, calendar))).color(t.dim).small());
     }
     ui.add_space(6.0);
     ui.label(RichText::new(tl!("What they can do")).strong());
-    for (level, what) in offered(calendar) {
-        ui.radio_value(&mut f.level, *level, format!("{} — {}", tl!(level.label()), tl!(what)));
+    for level in offered {
+        ui.radio_value(&mut f.level, level, format!("{} — {}", tl!(level.label()), meaning(level, calendar)));
     }
     said(ui, t, v.error.as_ref().or(f.error.as_ref()));
     let own = account.0.eq_ignore_ascii_case(&email);
-    let ready = address.is_some() && !own;
+    let ready = chosen.is_some() && !own;
     let (next, cancel) = buttons(ui, t, "Continue", ready);
     if next && ready {
         f.error = None;

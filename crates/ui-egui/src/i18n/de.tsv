@@ -3015,7 +3015,6 @@ presence	Offline	Offline
 	this account has as many task lists as Quatrelle keeps	dieses Konto hat so viele Aufgabenlisten, wie Quatrelle aufbewahrt
 	no such account	dieses Konto gibt es nicht
 	only an Exchange server keeps permissions on folders	nur ein Exchange-Server speichert Berechtigungen für Ordner
-	Microsoft 365's folder permissions aren't read by Quatrelle yet	Quatrelle liest die Ordnerberechtigungen von Microsoft 365 noch nicht
 	only the folders of the account's own mailbox: not someone else's, a public folder or the online archive	nur die Ordner des eigenen Postfachs des Kontos: nicht die einer anderen Person, kein öffentlicher Ordner und nicht das Onlinearchiv
 	this one is kept on this computer only: nobody else sees it	dieser wird nur auf diesem Computer gespeichert: niemand sonst sieht ihn
 	no such folder	diesen Ordner gibt es nicht
@@ -5253,3 +5252,49 @@ color	None	Keine
 	(This message is too complex to be printed as it reads: here is its text alone.)	(Diese Nachricht ist zu komplex, um so gedruckt zu werden, wie sie sich liest: hier steht nur ihr Text.)
 	A message here is too complex to be printed as it reads: only its text is	Eine Nachricht hier ist zu komplex, um so gedruckt zu werden, wie sie sich liest: nur ihr Text ist da
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} wurde nicht gespeichert: Quatrelle wurde geschlossen, bevor die PDF fertig war
+# Sharing on CalDAV, CardDAV and Microsoft 365.
+	{name} (group)	{name} (Gruppe)
+	hasn't accepted yet	hat noch nicht angenommen
+	declined	hat abgelehnt
+	the server doesn't know them	dem Server nicht bekannt
+	There's a public link to this one: anyone who has it can read everything in it. It's made and removed on the server's own page.	Hierzu gibt es einen öffentlichen Link: Wer ihn hat, kann alles darin lesen. Er wird auf der Seite des Servers erstellt und entfernt.
+	A name on the server	Ein Name auf dem Server
+	The server finds nobody by that name.	Der Server findet niemanden mit diesem Namen.
+	The server found more people: type more of the name.	Der Server hat weitere Personen gefunden: Geben Sie mehr vom Namen ein.
+	Hello,\n\nI've shared "{what}" with you ({level}). It shows up beside your own the next time your program synchronises.\n\n{name}\n	Hallo,\n\nich habe „{what}“ für Sie freigegeben ({level}). Bei der nächsten Synchronisierung Ihres Programms erscheint es neben Ihren eigenen.\n\n{name}\n
+	Hello,\n\nI've shared "{what}" with you ({level}). Your calendar program, or the server's own page, asks you to accept it first.\n\n{name}\n	Hallo,\n\nich habe „{what}“ für Sie freigegeben ({level}). Ihr Kalenderprogramm oder die Seite des Servers fragt Sie zuerst, ob Sie annehmen.\n\n{name}\n
+	The server did as asked: it's shared.	Der Server hat es wie gewünscht freigegeben.
+	Delegate	Stellvertreter
+	Delegate, private appointments too	Stellvertreter, auch private Termine
+	Microsoft 365 lets another program share calendars only: share this one in Outlook	Microsoft 365 lässt andere Programme nur Kalender freigeben: Geben Sie dies in Outlook frei
+	Find people to share with	Personen zum Freigeben suchen
+	the server lists more people than Quatrelle can tell apart: change this on the server's own page	der Server führt mehr Personen auf, als Quatrelle unterscheiden kann: Ändern Sie dies auf der Seite des Servers
+	this server doesn't offer sharing in a way Quatrelle knows	dieser Server bietet keine Freigabe an, die Quatrelle kennt
+	the server doesn't let this one be shared	der Server lässt hierfür keine Freigabe zu
+	this one belongs to someone else: only they can share it	dies gehört jemand anderem: Nur diese Person kann es freigeben
+	only one kept on an Exchange, Microsoft 365, CalDAV or CardDAV server can be shared	nur was auf einem Exchange-, Microsoft 365-, CalDAV- oder CardDAV-Server liegt, kann freigegeben werden
+	Calendars shared with me	Für mich freigegebene Kalender
+	Calendars shared with me…	Für mich freigegebene Kalender…
+	Answer a calendar shared with me	Auf einen für mich freigegebenen Kalender antworten
+	Close the calendars shared with me	Für mich freigegebene Kalender schließen
+	Accept or decline the calendars other people of your server share with you	Kalender annehmen oder ablehnen, die andere Personen Ihres Servers für Sie freigeben
+	this account's calendars aren't on a CalDAV server	die Kalender dieses Kontos liegen nicht auf einem CalDAV-Server
+	connect first: the server holds the invitations	stellen Sie zuerst die Verbindung her: Der Server bewahrt die Einladungen auf
+	{who} shares a calendar with you	{who} gibt einen Kalender für Sie frei
+	{who} shares the calendar “{calendar}” with you	{who} gibt den Kalender „{calendar}“ für Sie frei
+	The invitations aren't open any more.	Die Einladungen sind nicht mehr geöffnet.
+	Reading the invitations on the server…	Einladungen auf dem Server werden gelesen…
+	Giving the server your answer…	Ihre Antwort wird an den Server gegeben…
+	Accepted: the calendar comes with the sync that just started.	Angenommen: Der Kalender kommt mit der soeben gestarteten Synchronisierung.
+	Declined: the server has your answer.	Abgelehnt: Der Server hat Ihre Antwort.
+	This server doesn't wait for an answer: a calendar shared with you shows up at the next sync.	Dieser Server wartet nicht auf eine Antwort: Ein für Sie freigegebener Kalender erscheint bei der nächsten Synchronisierung.
+	No calendar waits for your answer.	Kein Kalender wartet auf Ihre Antwort.
+	You could read it and change it.	Sie könnten ihn lesen und ändern.
+	You could read it, not change it.	Sie könnten ihn lesen, nicht ändern.
+	The server holds more: answer these, then read again.	Der Server hat noch mehr: Beantworten Sie diese und lesen Sie dann neu.
+	Invitations that can't be read here: {n}. Answer them on the server's own page.	Hier nicht lesbare Einladungen: {n}. Beantworten Sie sie auf der Seite des Servers.
+	this invitation changed on the server meanwhile: look at it again	diese Einladung wurde inzwischen auf dem Server geändert: Sehen Sie sie noch einmal an
+	Accept the calendar “{calendar}” that {who} shares	Den Kalender „{calendar}“ annehmen, den {who} freigibt
+	Decline the calendar “{calendar}” that {who} shares	Den Kalender „{calendar}“ ablehnen, den {who} freigibt
+share	Accept	Annehmen
+share	Decline	Ablehnen

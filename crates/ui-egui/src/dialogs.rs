@@ -41,7 +41,7 @@ pub(crate) use calendars::CalendarGroupForm;
 pub(crate) use calendars::{CalendarAsk, GroupAsk};
 pub use calendars::{CalendarForm, CalendarsForm, CopyCalendarForm, OpenWhat, SendCalendarForm};
 pub use folder_sizes::SizeSort;
-pub(crate) use folders::open_permissions;
+pub(crate) use folders::{open_invitations, open_permissions};
 pub use mailbox::*;
 pub use moving::MoveForm;
 pub(crate) use names::colleague;
@@ -274,6 +274,8 @@ pub enum Dialog {
     Permissions(Box<folders::PermissionsForm>),
     /// A calendar or contacts shared with someone (Home › Share).
     Share(Box<folders::ShareForm>),
+    /// The calendars shared with an account's owner that wait for their answer.
+    Invitations,
     /// A calendar made, renamed or deleted, from its menu in the side pane.
     CalendarChange(Box<CalendarForm>),
     /// A calendar group made, renamed, deleted or made of the calendars shown.
@@ -832,6 +834,7 @@ fn body(
         Dialog::AcceptProposal(f) => pim_dialogs::accept_proposal(ui, f, s, t, acts),
         Dialog::Permissions(f) => folders::draw_permissions(ui, f, s, t, acts),
         Dialog::Share(f) => folders::draw_share(ui, f, s, t, acts),
+        Dialog::Invitations => folders::draw_invitations(ui, s, t, acts),
         Dialog::CalendarChange(f) => calendars::draw_change(ui, f, s, t, acts),
         Dialog::CalendarGroupChange(f) => calendars::draw_group_change(ui, f, s, t, acts),
         Dialog::SendCalendar(f) => calendars::draw_send(ui, f, s, t, acts),

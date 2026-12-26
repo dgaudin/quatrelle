@@ -3012,7 +3012,6 @@ presence	Offline	غير متصل
 	this account has as many task lists as Quatrelle keeps	لدى هذا الحساب أكبر عدد من قوائم المهام يحتفظ به Quatrelle
 	no such account	هذا الحساب غير موجود
 	only an Exchange server keeps permissions on folders	خادم Exchange وحده يحفظ أذونات المجلدات
-	Microsoft 365's folder permissions aren't read by Quatrelle yet	لا يقرأ Quatrelle أذونات مجلدات Microsoft 365 بعد
 	only the folders of the account's own mailbox: not someone else's, a public folder or the online archive	مجلدات صندوق بريد الحساب نفسه فقط: لا مجلدات شخص آخر ولا مجلد عام ولا الأرشيف عبر الإنترنت
 	this one is kept on this computer only: nobody else sees it	هذا محفوظ على هذا الكمبيوتر فقط: لا يراه أحد غيرك
 	no such folder	هذا المجلد غير موجود
@@ -5262,3 +5261,49 @@ color	None	بلا لون
 	(This message is too complex to be printed as it reads: here is its text alone.)	(هذه الرسالة معقّدة جدًا فلا يمكن طباعتها كما تُقرأ: هذا نصها فقط.)
 	A message here is too complex to be printed as it reads: only its text is	توجد رسالة معقّدة جدًا فلا يمكن طباعتها كما تُقرأ: هنا نصها فقط
 	{path} wasn't saved: Quatrelle closed before the PDF was made	لم يُحفظ {path}: أُغلق Quatrelle قبل أن يكتمل ملف PDF
+# Sharing on CalDAV, CardDAV and Microsoft 365.
+	{name} (group)	{name} (مجموعة)
+	hasn't accepted yet	لم يقبل بعد
+	declined	رفض
+	the server doesn't know them	الخادم لا يعرف هذا الشخص
+	There's a public link to this one: anyone who has it can read everything in it. It's made and removed on the server's own page.	يوجد رابط عام إلى هذا العنصر: يستطيع كل من لديه الرابط قراءة كل ما فيه. يُنشأ الرابط ويُزال في صفحة الخادم.
+	A name on the server	اسم على الخادم
+	The server finds nobody by that name.	لا يجد الخادم أحدًا بهذا الاسم.
+	The server found more people: type more of the name.	وجد الخادم أشخاصًا آخرين: اكتب جزءًا أكبر من الاسم.
+	Hello,\n\nI've shared "{what}" with you ({level}). It shows up beside your own the next time your program synchronises.\n\n{name}\n	مرحبًا،\n\nشاركتُ «{what}» معك ({level}). سيظهر بجانب ما لديك عند المزامنة التالية لبرنامجك.\n\n{name}\n
+	Hello,\n\nI've shared "{what}" with you ({level}). Your calendar program, or the server's own page, asks you to accept it first.\n\n{name}\n	مرحبًا،\n\nشاركتُ «{what}» معك ({level}). سيطلب منك برنامج التقويم أو صفحة الخادم القبول أولًا.\n\n{name}\n
+	The server did as asked: it's shared.	نفّذ الخادم المطلوب: تمت المشاركة.
+	Delegate	مفوَّض
+	Delegate, private appointments too	مفوَّض، مع المواعيد الخاصة
+	Microsoft 365 lets another program share calendars only: share this one in Outlook	لا يسمح Microsoft 365 لبرنامج آخر إلا بمشاركة التقاويم: شارك هذا في Outlook
+	Find people to share with	البحث عن أشخاص للمشاركة معهم
+	the server lists more people than Quatrelle can tell apart: change this on the server's own page	يسرد الخادم أشخاصًا أكثر مما يستطيع Quatrelle تمييزه: غيّر هذا في صفحة الخادم
+	this server doesn't offer sharing in a way Quatrelle knows	لا يوفّر هذا الخادم طريقة مشاركة يعرفها Quatrelle
+	the server doesn't let this one be shared	لا يسمح الخادم بمشاركة هذا
+	this one belongs to someone else: only they can share it	هذا يخص شخصًا آخر: هو وحده يستطيع مشاركته
+	only one kept on an Exchange, Microsoft 365, CalDAV or CardDAV server can be shared	لا يمكن مشاركة إلا ما يُحفظ على خادم Exchange أو Microsoft 365 أو CalDAV أو CardDAV
+	Calendars shared with me	التقاويم المشتركة معي
+	Calendars shared with me…	التقاويم المشتركة معي…
+	Answer a calendar shared with me	الرد على تقويم مشترك معي
+	Close the calendars shared with me	إغلاق التقاويم المشتركة معي
+	Accept or decline the calendars other people of your server share with you	قبول أو رفض التقاويم التي يشاركها معك أشخاص آخرون على خادمك
+	this account's calendars aren't on a CalDAV server	تقاويم هذا الحساب ليست على خادم CalDAV
+	connect first: the server holds the invitations	اتصل أولًا: الدعوات محفوظة على الخادم
+	{who} shares a calendar with you	يشارك {who} تقويمًا معك
+	{who} shares the calendar “{calendar}” with you	يشارك {who} التقويم «{calendar}» معك
+	The invitations aren't open any more.	لم تعد الدعوات مفتوحة.
+	Reading the invitations on the server…	قراءة الدعوات على الخادم…
+	Giving the server your answer…	تسليم ردك إلى الخادم…
+	Accepted: the calendar comes with the sync that just started.	تم القبول: يصل التقويم مع المزامنة التي بدأت للتو.
+	Declined: the server has your answer.	تم الرفض: لدى الخادم ردك.
+	This server doesn't wait for an answer: a calendar shared with you shows up at the next sync.	لا ينتظر هذا الخادم ردًا: يظهر التقويم المشترك معك عند المزامنة التالية.
+	No calendar waits for your answer.	لا يوجد تقويم ينتظر ردك.
+	You could read it and change it.	يمكنك قراءته وتغييره.
+	You could read it, not change it.	يمكنك قراءته دون تغييره.
+	The server holds more: answer these, then read again.	لدى الخادم المزيد: أجب عن هذه ثم اقرأ من جديد.
+	Invitations that can't be read here: {n}. Answer them on the server's own page.	دعوات لا يمكن قراءتها هنا: {n}. أجب عنها في صفحة الخادم.
+	this invitation changed on the server meanwhile: look at it again	تغيّرت هذه الدعوة على الخادم في هذه الأثناء: انظر إليها من جديد
+	Accept the calendar “{calendar}” that {who} shares	قبول التقويم «{calendar}» الذي يشاركه {who}
+	Decline the calendar “{calendar}” that {who} shares	رفض التقويم «{calendar}» الذي يشاركه {who}
+share	Accept	قبول
+share	Decline	رفض

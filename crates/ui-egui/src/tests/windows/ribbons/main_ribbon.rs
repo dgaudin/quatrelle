@@ -63,6 +63,7 @@ pub(in crate::tests) fn tour(a: &mut MailApp, ctx: &egui::Context) {
     super::people_ribbon::tour(a, ctx);
     super::tasks_ribbon::tour(a, ctx);
     super::sharing_ribbon::tour(a, ctx);
+    super::sharing_by_person::tour(a, ctx);
     super::views_ribbon::tour(a, ctx);
 }
 

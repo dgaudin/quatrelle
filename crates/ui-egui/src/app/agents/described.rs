@@ -198,6 +198,18 @@ impl MailApp {
                     said.extend(["email", "level"]);
                 }
             }
+            "calendar.answerInvitation" => {
+                let invitation = text("id").and_then(|id| s.invitations.as_ref()?.waiting(id));
+                if let (Some(i), Some(accept)) = (invitation, params.get("accept").and_then(Value::as_bool)) {
+                    let name = if i.calendar.is_empty() { tl!("Calendar") } else { i.calendar.as_str() };
+                    out.push(if accept {
+                        tf!("Accept the calendar “{calendar}” that {who} shares", calendar = name, who = i.address)
+                    } else {
+                        tf!("Decline the calendar “{calendar}” that {who} shares", calendar = name, who = i.address)
+                    });
+                    said.extend(["id", "accept"]);
+                }
+            }
             "pgp.backup" => {
                 if let Some(p) = &path {
                     path_said(&mut out, tf!("Back up the private key to {path}", path = p));

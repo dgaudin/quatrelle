@@ -3012,7 +3012,6 @@ presence	Offline	לא מחובר
 	this account has as many task lists as Quatrelle keeps	לחשבון זה יש מספר רשימות המשימות המרבי ש-Quatrelle שומר
 	no such account	החשבון הזה לא קיים
 	only an Exchange server keeps permissions on folders	רק שרת Exchange שומר הרשאות על תיקיות
-	Microsoft 365's folder permissions aren't read by Quatrelle yet	Quatrelle עדיין לא קורא הרשאות של תיקיות Microsoft 365
 	only the folders of the account's own mailbox: not someone else's, a public folder or the online archive	רק התיקיות של תיבת הדואר של החשבון עצמו: לא של אדם אחר, לא תיקייה ציבורית ולא הארכיון המקוון
 	this one is kept on this computer only: nobody else sees it	זה נשמר רק במחשב הזה: אף אחד אחר לא רואה אותו
 	no such folder	התיקייה הזו לא קיימת
@@ -5254,3 +5253,49 @@ color	None	ללא
 	(This message is too complex to be printed as it reads: here is its text alone.)	(ההודעה הזו מורכבת מכדי להדפיס אותה כפי שהיא נקראת: הנה הטקסט שלה בלבד.)
 	A message here is too complex to be printed as it reads: only its text is	יש כאן הודעה מורכבת מכדי להדפיס אותה כפי שהיא נקראת: רק הטקסט שלה מופיע
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} לא נשמר: Quatrelle נסגר לפני שקובץ ה-PDF היה מוכן
+# Sharing on CalDAV, CardDAV and Microsoft 365.
+	{name} (group)	{name} (קבוצה)
+	hasn't accepted yet	עדיין לא אישר/ה
+	declined	סירב/ה
+	the server doesn't know them	השרת לא מכיר את האדם הזה
+	There's a public link to this one: anyone who has it can read everything in it. It's made and removed on the server's own page.	יש לפריט זה קישור ציבורי: כל מי שהקישור בידו יכול לקרוא את כל התוכן. הקישור נוצר ומוסר בדף של השרת.
+	A name on the server	שם בשרת
+	The server finds nobody by that name.	השרת לא מוצא אף אחד בשם הזה.
+	The server found more people: type more of the name.	השרת מצא אנשים נוספים: יש להקליד חלק גדול יותר מהשם.
+	Hello,\n\nI've shared "{what}" with you ({level}). It shows up beside your own the next time your program synchronises.\n\n{name}\n	שלום,\n\nשיתפתי איתך את "{what}" ({level}). הוא יופיע לצד הפריטים שלך בסנכרון הבא של התוכנה שלך.\n\n{name}\n
+	Hello,\n\nI've shared "{what}" with you ({level}). Your calendar program, or the server's own page, asks you to accept it first.\n\n{name}\n	שלום,\n\nשיתפתי איתך את "{what}" ({level}). תוכנת לוח השנה שלך, או הדף של השרת, יבקשו ממך קודם לאשר.\n\n{name}\n
+	The server did as asked: it's shared.	השרת עשה כמבוקש: השיתוף פעיל.
+	Delegate	נציג
+	Delegate, private appointments too	נציג, כולל פגישות פרטיות
+	Microsoft 365 lets another program share calendars only: share this one in Outlook	Microsoft 365 מאפשר לתוכנה אחרת לשתף לוחות שנה בלבד: יש לשתף את זה ב-Outlook
+	Find people to share with	חיפוש אנשים לשיתוף
+	the server lists more people than Quatrelle can tell apart: change this on the server's own page	השרת מציג יותר אנשים ממה ש-Quatrelle יכול להבחין ביניהם: יש לשנות זאת בדף של השרת
+	this server doesn't offer sharing in a way Quatrelle knows	השרת הזה לא מציע שיתוף ש-Quatrelle מכיר
+	the server doesn't let this one be shared	השרת לא מאפשר לשתף את זה
+	this one belongs to someone else: only they can share it	זה שייך למישהו אחר: רק הוא יכול לשתף
+	only one kept on an Exchange, Microsoft 365, CalDAV or CardDAV server can be shared	אפשר לשתף רק פריט שנשמר בשרת Exchange, ‏Microsoft 365, ‏CalDAV או CardDAV
+	Calendars shared with me	לוחות שנה ששותפו איתי
+	Calendars shared with me…	לוחות שנה ששותפו איתי…
+	Answer a calendar shared with me	מענה ללוח שנה ששותף איתי
+	Close the calendars shared with me	סגירת לוחות השנה ששותפו איתי
+	Accept or decline the calendars other people of your server share with you	אישור או סירוב ללוחות שנה שאנשים אחרים בשרת שלך משתפים איתך
+	this account's calendars aren't on a CalDAV server	לוחות השנה של חשבון זה אינם בשרת CalDAV
+	connect first: the server holds the invitations	יש להתחבר קודם: ההזמנות שמורות בשרת
+	{who} shares a calendar with you	שיתוף לוח שנה איתך מאת {who}
+	{who} shares the calendar “{calendar}” with you	שיתוף לוח השנה "{calendar}" איתך מאת {who}
+	The invitations aren't open any more.	ההזמנות כבר אינן פתוחות.
+	Reading the invitations on the server…	קורא את ההזמנות בשרת…
+	Giving the server your answer…	מוסר לשרת את תשובתך…
+	Accepted: the calendar comes with the sync that just started.	אושר: לוח השנה יגיע עם הסנכרון שהתחיל זה עתה.
+	Declined: the server has your answer.	סורב: תשובתך נמצאת בשרת.
+	This server doesn't wait for an answer: a calendar shared with you shows up at the next sync.	שרת זה אינו ממתין לתשובה: לוח שנה ששותף איתך יופיע בסנכרון הבא.
+	No calendar waits for your answer.	אין לוח שנה שממתין לתשובתך.
+	You could read it and change it.	תהיה לך אפשרות לקרוא ולשנות אותו.
+	You could read it, not change it.	תהיה לך אפשרות לקרוא אותו, לא לשנות.
+	The server holds more: answer these, then read again.	בשרת יש עוד: יש לענות על אלה ואז לקרוא שוב.
+	Invitations that can't be read here: {n}. Answer them on the server's own page.	הזמנות שאי אפשר לקרוא כאן: {n}. יש לענות עליהן בדף של השרת.
+	this invitation changed on the server meanwhile: look at it again	ההזמנה הזו השתנתה בינתיים בשרת: יש לעיין בה שוב
+	Accept the calendar “{calendar}” that {who} shares	לאשר את לוח השנה "{calendar}" ששותף מאת {who}
+	Decline the calendar “{calendar}” that {who} shares	לסרב ללוח השנה "{calendar}" ששותף מאת {who}
+share	Accept	לאשר
+share	Decline	לסרב

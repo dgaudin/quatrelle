@@ -3012,7 +3012,6 @@ presence	Offline	オフライン
 	this account has as many task lists as Quatrelle keeps	このアカウントには Quatrelle が保持できる上限までタスク リストがあります
 	no such account	そのアカウントはありません
 	only an Exchange server keeps permissions on folders	フォルダーのアクセス許可を保持するのは Exchange サーバーだけです
-	Microsoft 365's folder permissions aren't read by Quatrelle yet	Quatrelle はまだ Microsoft 365 のフォルダーのアクセス許可を読み取りません
 	only the folders of the account's own mailbox: not someone else's, a public folder or the online archive	アカウント自身のメールボックスのフォルダーだけです。他の人のもの、パブリック フォルダー、オンライン アーカイブは対象外です
 	this one is kept on this computer only: nobody else sees it	これはこのコンピューターにだけ保存されています。他の人には見えません
 	no such folder	そのフォルダーはありません
@@ -5254,3 +5253,49 @@ color	None	なし
 	(This message is too complex to be printed as it reads: here is its text alone.)	（このメッセージは複雑すぎるため、表示どおりに印刷できません。テキストのみを印刷します。）
 	A message here is too complex to be printed as it reads: only its text is	複雑すぎて表示どおりに印刷できないメッセージがあります。テキストのみになっています
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} は保存されませんでした。PDF ができる前に Quatrelle が終了しました
+# Sharing on CalDAV, CardDAV and Microsoft 365.
+	{name} (group)	{name} (グループ)
+	hasn't accepted yet	まだ承諾していません
+	declined	辞退しました
+	the server doesn't know them	サーバーが知らない相手です
+	There's a public link to this one: anyone who has it can read everything in it. It's made and removed on the server's own page.	これには公開リンクがあります。リンクを知っている人は誰でも内容をすべて読めます。リンクの作成と削除はサーバーのページで行います。
+	A name on the server	サーバー上の名前
+	The server finds nobody by that name.	その名前の人はサーバーで見つかりません。
+	The server found more people: type more of the name.	ほかにも見つかりました。名前をもう少し入力してください。
+	Hello,\n\nI've shared "{what}" with you ({level}). It shows up beside your own the next time your program synchronises.\n\n{name}\n	こんにちは。\n\n「{what}」を共有しました ({level})。次にお使いのプログラムが同期すると、ご自分のものと並んで表示されます。\n\n{name}\n
+	Hello,\n\nI've shared "{what}" with you ({level}). Your calendar program, or the server's own page, asks you to accept it first.\n\n{name}\n	こんにちは。\n\n「{what}」を共有しました ({level})。先に、お使いの予定表プログラムまたはサーバーのページで承諾を求められます。\n\n{name}\n
+	The server did as asked: it's shared.	サーバーで共有されました。
+	Delegate	代理人
+	Delegate, private appointments too	代理人 (非公開の予定も)
+	Microsoft 365 lets another program share calendars only: share this one in Outlook	Microsoft 365 では、ほかのプログラムから共有できるのは予定表だけです。これは Outlook で共有してください
+	Find people to share with	共有する相手を検索
+	the server lists more people than Quatrelle can tell apart: change this on the server's own page	サーバーの一覧には Quatrelle が区別できる数を超える人がいます。サーバーのページで変更してください
+	this server doesn't offer sharing in a way Quatrelle knows	このサーバーには Quatrelle が対応する共有方法がありません
+	the server doesn't let this one be shared	サーバーはこれの共有を許可していません
+	this one belongs to someone else: only they can share it	これはほかの人のものです。共有できるのはその人だけです
+	only one kept on an Exchange, Microsoft 365, CalDAV or CardDAV server can be shared	共有できるのは Exchange、Microsoft 365、CalDAV、CardDAV のサーバーにあるものだけです
+	Calendars shared with me	自分と共有された予定表
+	Calendars shared with me…	自分と共有された予定表…
+	Answer a calendar shared with me	自分と共有された予定表に返答
+	Close the calendars shared with me	自分と共有された予定表を閉じる
+	Accept or decline the calendars other people of your server share with you	サーバーのほかの人が共有した予定表を承諾または辞退します
+	this account's calendars aren't on a CalDAV server	このアカウントの予定表は CalDAV サーバーにありません
+	connect first: the server holds the invitations	先に接続してください。招待はサーバーにあります
+	{who} shares a calendar with you	{who} が予定表を共有しています
+	{who} shares the calendar “{calendar}” with you	{who} が予定表「{calendar}」を共有しています
+	The invitations aren't open any more.	招待はもう開かれていません。
+	Reading the invitations on the server…	サーバーの招待を読み取っています…
+	Giving the server your answer…	サーバーに返答を渡しています…
+	Accepted: the calendar comes with the sync that just started.	承諾しました。予定表は、始まったばかりの同期で届きます。
+	Declined: the server has your answer.	辞退しました。返答はサーバーに届いています。
+	This server doesn't wait for an answer: a calendar shared with you shows up at the next sync.	このサーバーは返答を待ちません。共有された予定表は次の同期で表示されます。
+	No calendar waits for your answer.	返答を待っている予定表はありません。
+	You could read it and change it.	読み取りと変更ができます。
+	You could read it, not change it.	読み取りはできますが、変更はできません。
+	The server holds more: answer these, then read again.	サーバーにはほかにもあります。これらに返答してから、もう一度読み取ってください。
+	Invitations that can't be read here: {n}. Answer them on the server's own page.	ここで読めない招待: {n}。サーバーのページで返答してください。
+	this invitation changed on the server meanwhile: look at it again	この招待はその間にサーバーで変更されました。もう一度確認してください
+	Accept the calendar “{calendar}” that {who} shares	{who} が共有する予定表「{calendar}」を承諾
+	Decline the calendar “{calendar}” that {who} shares	{who} が共有する予定表「{calendar}」を辞退
+share	Accept	承諾
+share	Decline	辞退

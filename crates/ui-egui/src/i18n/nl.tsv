@@ -3013,7 +3013,6 @@ presence	Offline	Offline
 	this account has as many task lists as Quatrelle keeps	dit account heeft zoveel takenlijsten als Quatrelle bewaart
 	no such account	dit account bestaat niet
 	only an Exchange server keeps permissions on folders	alleen een Exchange-server bewaart machtigingen voor mappen
-	Microsoft 365's folder permissions aren't read by Quatrelle yet	Quatrelle leest de mapmachtigingen van Microsoft 365 nog niet
 	only the folders of the account's own mailbox: not someone else's, a public folder or the online archive	alleen de mappen van het eigen postvak van het account: niet die van iemand anders, geen openbare map en niet het onlinearchief
 	this one is kept on this computer only: nobody else sees it	deze wordt alleen op deze computer bewaard: niemand anders ziet hem
 	no such folder	deze map bestaat niet
@@ -5255,3 +5254,49 @@ color	None	Geen
 	(This message is too complex to be printed as it reads: here is its text alone.)	(Dit bericht is te complex om af te drukken zoals het eruitziet: hier staat alleen de tekst.)
 	A message here is too complex to be printed as it reads: only its text is	Een bericht is te complex om af te drukken zoals het eruitziet: hier staat alleen de tekst
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} is niet opgeslagen: Quatrelle werd gesloten voordat de pdf klaar was
+# Sharing on CalDAV, CardDAV and Microsoft 365.
+	{name} (group)	{name} (groep)
+	hasn't accepted yet	heeft nog niet geaccepteerd
+	declined	heeft geweigerd
+	the server doesn't know them	de server kent deze persoon niet
+	There's a public link to this one: anyone who has it can read everything in it. It's made and removed on the server's own page.	Hier bestaat een openbare link naar: wie die heeft, kan alles erin lezen. De link wordt op de pagina van de server gemaakt en verwijderd.
+	A name on the server	Een naam op de server
+	The server finds nobody by that name.	De server vindt niemand met die naam.
+	The server found more people: type more of the name.	De server vond meer mensen: typ meer van de naam.
+	Hello,\n\nI've shared "{what}" with you ({level}). It shows up beside your own the next time your program synchronises.\n\n{name}\n	Hallo,\n\nIk heb "{what}" met je gedeeld ({level}). Het verschijnt naast je eigen onderdelen zodra je programma weer synchroniseert.\n\n{name}\n
+	Hello,\n\nI've shared "{what}" with you ({level}). Your calendar program, or the server's own page, asks you to accept it first.\n\n{name}\n	Hallo,\n\nIk heb "{what}" met je gedeeld ({level}). Je agendaprogramma of de pagina van de server vraagt je eerst om het te accepteren.\n\n{name}\n
+	The server did as asked: it's shared.	De server deed wat gevraagd werd: het is gedeeld.
+	Delegate	Gemachtigde
+	Delegate, private appointments too	Gemachtigde, ook privéafspraken
+	Microsoft 365 lets another program share calendars only: share this one in Outlook	Microsoft 365 laat een ander programma alleen agenda's delen: deel dit in Outlook
+	Find people to share with	Mensen zoeken om mee te delen
+	the server lists more people than Quatrelle can tell apart: change this on the server's own page	de server noemt meer mensen dan Quatrelle uit elkaar kan houden: wijzig dit op de pagina van de server
+	this server doesn't offer sharing in a way Quatrelle knows	deze server biedt geen manier van delen die Quatrelle kent
+	the server doesn't let this one be shared	de server laat dit niet delen
+	this one belongs to someone else: only they can share it	dit is van iemand anders: alleen die persoon kan het delen
+	only one kept on an Exchange, Microsoft 365, CalDAV or CardDAV server can be shared	alleen wat op een Exchange-, Microsoft 365-, CalDAV- of CardDAV-server staat, kan worden gedeeld
+	Calendars shared with me	Met mij gedeelde agenda's
+	Calendars shared with me…	Met mij gedeelde agenda's…
+	Answer a calendar shared with me	Een met mij gedeelde agenda beantwoorden
+	Close the calendars shared with me	De met mij gedeelde agenda's sluiten
+	Accept or decline the calendars other people of your server share with you	Agenda's accepteren of weigeren die anderen op je server met je delen
+	this account's calendars aren't on a CalDAV server	de agenda's van dit account staan niet op een CalDAV-server
+	connect first: the server holds the invitations	maak eerst verbinding: de server bewaart de uitnodigingen
+	{who} shares a calendar with you	{who} deelt een agenda met je
+	{who} shares the calendar “{calendar}” with you	{who} deelt de agenda "{calendar}" met je
+	The invitations aren't open any more.	De uitnodigingen zijn niet meer geopend.
+	Reading the invitations on the server…	De uitnodigingen op de server lezen…
+	Giving the server your answer…	Je antwoord aan de server geven…
+	Accepted: the calendar comes with the sync that just started.	Geaccepteerd: de agenda komt mee met de synchronisatie die net is begonnen.
+	Declined: the server has your answer.	Geweigerd: de server heeft je antwoord.
+	This server doesn't wait for an answer: a calendar shared with you shows up at the next sync.	Deze server wacht niet op een antwoord: een met jou gedeelde agenda verschijnt bij de volgende synchronisatie.
+	No calendar waits for your answer.	Er wacht geen agenda op je antwoord.
+	You could read it and change it.	Je zou hem kunnen lezen en wijzigen.
+	You could read it, not change it.	Je zou hem kunnen lezen, niet wijzigen.
+	The server holds more: answer these, then read again.	De server heeft er meer: beantwoord deze en lees dan opnieuw.
+	Invitations that can't be read here: {n}. Answer them on the server's own page.	Uitnodigingen die hier niet te lezen zijn: {n}. Beantwoord ze op de pagina van de server.
+	this invitation changed on the server meanwhile: look at it again	deze uitnodiging is intussen op de server gewijzigd: bekijk hem opnieuw
+	Accept the calendar “{calendar}” that {who} shares	De agenda "{calendar}" accepteren die {who} deelt
+	Decline the calendar “{calendar}” that {who} shares	De agenda "{calendar}" weigeren die {who} deelt
+share	Accept	Accepteren
+share	Decline	Weigeren

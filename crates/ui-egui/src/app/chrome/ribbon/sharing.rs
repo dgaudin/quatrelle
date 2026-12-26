@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! The ribbon's sharing buttons, as each module has them: a folder's permissions on its Exchange
+//! The ribbon's sharing buttons, as each module has them: a folder's permissions on its
 //! server, a calendar or contacts shared with someone. A button opens the window for the one
 //! folder it can, or a menu of those it can; greyed, with why, where none can be.
 
@@ -24,12 +24,13 @@ pub(super) fn offered(s: &Session, candidates: Vec<Offered>) -> (Vec<Offered>, O
     for c in candidates {
         match s.permissions_refused(&c.account, &c.folder) {
             None => ok.push(c),
-            Some(r) => {
-                why.get_or_insert(r);
-            }
+            // One on this computer, or on a server that doesn't share, says less than one that
+            // could be shared otherwise.
+            Some(r) if why.is_none_or(|w| matches!(w, PermissionsRefusal::NoServer | PermissionsRefusal::Local)) => why = Some(r),
+            Some(_) => {}
         }
     }
-    let why = ok.is_empty().then(|| tl!(why.unwrap_or(PermissionsRefusal::NotExchange).reason()));
+    let why = ok.is_empty().then(|| tl!(why.unwrap_or(PermissionsRefusal::NoServer).reason()));
     (ok, why)
 }
 

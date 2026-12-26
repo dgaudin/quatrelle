@@ -57,14 +57,14 @@ pub(crate) fn folder(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut wi
     groups.last(ui, &t, "Share");
 }
 
-/// The account's own task lists on an Exchange server (its Tasks, and the other lists there)
-/// whose permissions can be read now, and why none can when that's so.
+/// The account's own task lists on a server that shares them (Exchange: its Tasks, and the other
+/// lists there; a CalDAV server) whose permissions can be read now, and why none can when that's so.
 fn permission_lists(s: &Session) -> (Vec<sharing::Offered>, Option<&'static str>) {
     let candidates = s.task_lists().into_iter().filter_map(|l| {
         let account = l.account.clone()?;
         let id = match &l.list {
             None if l.id == account => String::new(),
-            Some(id) if id.starts_with("ews:tasks:") => id.clone(),
+            Some(id) if id.starts_with("ews:tasks:") || quatrelle_engine::model::pim::is_dav_task_list(id) => id.clone(),
             _ => return None,
         };
         let name = crate::tasks::list_label(s, &l);

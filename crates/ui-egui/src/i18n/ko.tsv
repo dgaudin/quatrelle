@@ -3014,7 +3014,6 @@ presence	Offline	오프라인
 	this account has as many task lists as Quatrelle keeps	이 계정에는 Quatrelle이 보관하는 최대 수의 작업 목록이 있습니다
 	no such account	해당 계정이 없습니다
 	only an Exchange server keeps permissions on folders	폴더 권한은 Exchange 서버에만 저장됩니다
-	Microsoft 365's folder permissions aren't read by Quatrelle yet	Quatrelle은 아직 Microsoft 365 폴더 권한을 읽지 않습니다
 	only the folders of the account's own mailbox: not someone else's, a public folder or the online archive	계정 자체 사서함의 폴더만 가능합니다. 다른 사람의 폴더, 공용 폴더, 온라인 보관함은 안 됩니다
 	this one is kept on this computer only: nobody else sees it	이 항목은 이 컴퓨터에만 저장됩니다. 다른 사람은 볼 수 없습니다
 	no such folder	해당 폴더가 없습니다
@@ -5256,3 +5255,49 @@ color	None	없음
 	(This message is too complex to be printed as it reads: here is its text alone.)	(이 메시지는 너무 복잡하여 보이는 대로 인쇄할 수 없습니다. 텍스트만 인쇄합니다.)
 	A message here is too complex to be printed as it reads: only its text is	너무 복잡하여 보이는 대로 인쇄할 수 없는 메시지가 있습니다. 텍스트만 들어 있습니다
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path}이(가) 저장되지 않았습니다. PDF가 완성되기 전에 Quatrelle이 닫혔습니다
+# Sharing on CalDAV, CardDAV and Microsoft 365.
+	{name} (group)	{name} (그룹)
+	hasn't accepted yet	아직 수락하지 않음
+	declined	거절함
+	the server doesn't know them	서버가 모르는 사람
+	There's a public link to this one: anyone who has it can read everything in it. It's made and removed on the server's own page.	공개 링크가 있습니다. 링크를 가진 사람은 누구나 모든 내용을 읽을 수 있습니다. 링크는 서버의 페이지에서 만들고 제거합니다.
+	A name on the server	서버에 있는 이름
+	The server finds nobody by that name.	서버에서 그 이름을 찾지 못했습니다.
+	The server found more people: type more of the name.	서버에서 더 많은 사람을 찾았습니다. 이름을 더 입력하세요.
+	Hello,\n\nI've shared "{what}" with you ({level}). It shows up beside your own the next time your program synchronises.\n\n{name}\n	안녕하세요.\n\n"{what}"을(를) 공유했습니다({level}). 다음에 프로그램이 동기화하면 자신의 항목 옆에 나타납니다.\n\n{name}\n
+	Hello,\n\nI've shared "{what}" with you ({level}). Your calendar program, or the server's own page, asks you to accept it first.\n\n{name}\n	안녕하세요.\n\n"{what}"을(를) 공유했습니다({level}). 먼저 일정 프로그램이나 서버의 페이지에서 수락할지 묻습니다.\n\n{name}\n
+	The server did as asked: it's shared.	서버가 요청대로 공유했습니다.
+	Delegate	대리인
+	Delegate, private appointments too	대리인, 비공개 약속 포함
+	Microsoft 365 lets another program share calendars only: share this one in Outlook	Microsoft 365에서는 다른 프로그램이 일정만 공유할 수 있습니다. 이 항목은 Outlook에서 공유하세요
+	Find people to share with	공유할 사람 찾기
+	the server lists more people than Quatrelle can tell apart: change this on the server's own page	서버 목록의 사람이 Quatrelle이 구별할 수 있는 수보다 많습니다. 서버의 페이지에서 변경하세요
+	this server doesn't offer sharing in a way Quatrelle knows	이 서버에는 Quatrelle이 아는 공유 방법이 없습니다
+	the server doesn't let this one be shared	서버가 이 항목의 공유를 허용하지 않습니다
+	this one belongs to someone else: only they can share it	다른 사람의 항목입니다. 그 사람만 공유할 수 있습니다
+	only one kept on an Exchange, Microsoft 365, CalDAV or CardDAV server can be shared	Exchange, Microsoft 365, CalDAV 또는 CardDAV 서버에 있는 항목만 공유할 수 있습니다
+	Calendars shared with me	나와 공유된 일정
+	Calendars shared with me…	나와 공유된 일정…
+	Answer a calendar shared with me	나와 공유된 일정에 응답
+	Close the calendars shared with me	나와 공유된 일정 닫기
+	Accept or decline the calendars other people of your server share with you	서버의 다른 사람이 공유한 일정을 수락하거나 거절합니다
+	this account's calendars aren't on a CalDAV server	이 계정의 일정은 CalDAV 서버에 있지 않습니다
+	connect first: the server holds the invitations	먼저 연결하세요. 초대는 서버에 있습니다
+	{who} shares a calendar with you	{who} 님이 일정을 공유합니다
+	{who} shares the calendar “{calendar}” with you	{who} 님이 "{calendar}" 일정을 공유합니다
+	The invitations aren't open any more.	초대가 더 이상 열려 있지 않습니다.
+	Reading the invitations on the server…	서버에서 초대를 읽는 중…
+	Giving the server your answer…	서버에 응답을 전달하는 중…
+	Accepted: the calendar comes with the sync that just started.	수락했습니다. 일정은 방금 시작한 동기화와 함께 옵니다.
+	Declined: the server has your answer.	거절했습니다. 서버가 응답을 받았습니다.
+	This server doesn't wait for an answer: a calendar shared with you shows up at the next sync.	이 서버는 응답을 기다리지 않습니다. 공유된 일정은 다음 동기화 때 나타납니다.
+	No calendar waits for your answer.	응답을 기다리는 일정이 없습니다.
+	You could read it and change it.	읽고 변경할 수 있습니다.
+	You could read it, not change it.	읽을 수 있지만 변경할 수는 없습니다.
+	The server holds more: answer these, then read again.	서버에 더 있습니다. 이것들에 응답한 다음 다시 읽으세요.
+	Invitations that can't be read here: {n}. Answer them on the server's own page.	여기서 읽을 수 없는 초대: {n}. 서버의 페이지에서 응답하세요.
+	this invitation changed on the server meanwhile: look at it again	그동안 서버에서 이 초대가 변경되었습니다. 다시 확인하세요
+	Accept the calendar “{calendar}” that {who} shares	{who} 님이 공유하는 "{calendar}" 일정 수락
+	Decline the calendar “{calendar}” that {who} shares	{who} 님이 공유하는 "{calendar}" 일정 거절
+share	Accept	수락
+share	Decline	거절

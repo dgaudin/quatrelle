@@ -54,6 +54,9 @@ impl MailApp {
                 if matches!(&self.ui.dialog, Some(Dialog::Permissions(_) | Dialog::Share(_))) {
                     self.run("folder.closePermissions", json!({}));
                 }
+                if matches!(&self.ui.dialog, Some(Dialog::Invitations)) {
+                    self.run("calendar.closeInvitations", json!({}));
+                }
                 // My templates: Escape is its Cancel, what it changed put back.
                 let mut back = Vec::new();
                 match &mut self.ui.dialog {

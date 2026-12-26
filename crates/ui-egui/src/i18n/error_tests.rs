@@ -221,6 +221,9 @@ fn a_last_word_the_server_did_not_hear_is_told_in_every_language() {
         for key in &said {
             assert!(lang.catalog().get(*key).is_some(), "{}: no line for {key}", lang.code);
         }
+        for word in ["Accept", "Decline"] {
+            assert!(lang.catalog().contains_key(&format!("share{}{word}", super::CTX)), "{}: {word} a calendar", lang.code);
+        }
     }
 }
 
@@ -281,6 +284,29 @@ fn permissions_changed_since_read_is_translated() {
     let said = error(key);
     set_current(Lang::EN);
     assert!(said.starts_with("les autorisations ont changé"), "{said}");
+}
+
+/// Why a calendar can't be shared, or an invitation answered: said in every language, whole.
+#[test]
+fn why_a_share_cant_be_is_translated() {
+    use quatrelle_engine::PermissionsRefusal as R;
+    use quatrelle_engine::model::job::INVITATION_CHANGED;
+    let reasons = [R::NotExchange, R::NoServer, R::Graph, R::NotOwn, R::Local, R::NoFolder, R::Offline].map(R::reason);
+    let server = [
+        INVITATION_CHANGED,
+        "this server doesn't offer sharing in a way Quatrelle knows",
+        "the server doesn't let this one be shared",
+        "this one belongs to someone else: only they can share it",
+    ];
+    for lang in LANGUAGES.iter().filter(|l| l.code != "en") {
+        for key in reasons.iter().chain(&server) {
+            assert!(lang.catalog().get(*key).is_some(), "{}: no line for {key}", lang.code);
+        }
+    }
+    set_current(Lang::from_code("fr").unwrap_or(Lang::EN));
+    let said = error(INVITATION_CHANGED);
+    set_current(Lang::EN);
+    assert!(said.starts_with("cette invitation a changé"), "{said}");
 }
 
 /// What an Exchange account says when a proxy splits its sign-ins (issue #372): the model's

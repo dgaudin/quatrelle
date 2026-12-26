@@ -119,12 +119,12 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
     groups.last(ui, &t, "Find");
 }
 
-/// The account's own address books on an Exchange server whose permissions can be read now, and
-/// why none can when that's so.
+/// The account's own address books on a server that shares them, whose permissions can be read
+/// now, and why none can when that's so.
 fn permission_books(s: &Session) -> (Vec<sharing::Offered>, Option<&'static str>) {
     let all = crate::people::all_books(s);
     let accounts = all.iter().map(|(a, _, _)| a).collect::<std::collections::BTreeSet<_>>().len();
-    let own = all.iter().filter(|(_, b, _)| b.id == "ews:contacts" || b.id.starts_with("ews:book:"));
+    let own = all.iter().filter(|(_, b, _)| quatrelle_engine::model::pim::shared_book_owner(&b.id).is_none());
     let candidates = own.map(|(a, b, email)| sharing::Offered {
         account: a.clone(),
         folder: quatrelle_engine::model::job::PermissionFolder::Contacts { id: b.id.clone() },

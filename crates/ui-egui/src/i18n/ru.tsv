@@ -3016,7 +3016,6 @@ presence	Offline	Не в сети
 	this account has as many task lists as Quatrelle keeps	у этой учётной записи столько списков задач, сколько хранит Quatrelle
 	no such account	такой учётной записи нет
 	only an Exchange server keeps permissions on folders	разрешения на папки хранит только сервер Exchange
-	Microsoft 365's folder permissions aren't read by Quatrelle yet	Quatrelle пока не читает разрешения папок Microsoft 365
 	only the folders of the account's own mailbox: not someone else's, a public folder or the online archive	только папки собственного ящика учётной записи: не чужие, не общедоступные и не из онлайн-архива
 	this one is kept on this computer only: nobody else sees it	это хранится только на этом компьютере: никто другой его не видит
 	no such folder	такой папки нет
@@ -5258,3 +5257,49 @@ color	None	Нет
 	(This message is too complex to be printed as it reads: here is its text alone.)	(Это сообщение слишком сложное, чтобы напечатать его как на экране: здесь только его текст.)
 	A message here is too complex to be printed as it reads: only its text is	Одно из сообщений слишком сложное, чтобы напечатать его как на экране: здесь только его текст
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} не сохранён: Quatrelle закрылся до того, как PDF был готов
+# Sharing on CalDAV, CardDAV and Microsoft 365.
+	{name} (group)	{name} (группа)
+	hasn't accepted yet	ещё не принял(а)
+	declined	отклонено
+	the server doesn't know them	сервер не знает этого человека
+	There's a public link to this one: anyone who has it can read everything in it. It's made and removed on the server's own page.	Сюда ведёт общедоступная ссылка: любой, у кого она есть, может прочитать всё содержимое. Она создаётся и удаляется на странице сервера.
+	A name on the server	Имя на сервере
+	The server finds nobody by that name.	Сервер никого не находит по этому имени.
+	The server found more people: type more of the name.	Сервер нашёл больше людей: введите имя полнее.
+	Hello,\n\nI've shared "{what}" with you ({level}). It shows up beside your own the next time your program synchronises.\n\n{name}\n	Здравствуйте!\n\nУ вас теперь есть доступ к «{what}» ({level}). Всё появится рядом с вашими данными при следующей синхронизации программы.\n\n{name}\n
+	Hello,\n\nI've shared "{what}" with you ({level}). Your calendar program, or the server's own page, asks you to accept it first.\n\n{name}\n	Здравствуйте!\n\nУ вас теперь есть доступ к «{what}» ({level}). Ваша программа календаря или страница сервера сначала попросит вас принять приглашение.\n\n{name}\n
+	The server did as asked: it's shared.	Сервер выполнил запрос: доступ открыт.
+	Delegate	Делегат
+	Delegate, private appointments too	Делегат, включая частные встречи
+	Microsoft 365 lets another program share calendars only: share this one in Outlook	Microsoft 365 позволяет другой программе открывать доступ только к календарям: откройте доступ к этому в Outlook
+	Find people to share with	Найти, кому открыть доступ
+	the server lists more people than Quatrelle can tell apart: change this on the server's own page	сервер перечисляет больше людей, чем Quatrelle может различить: измените доступ на странице сервера
+	this server doesn't offer sharing in a way Quatrelle knows	этот сервер не предлагает известного Quatrelle способа открыть доступ
+	the server doesn't let this one be shared	сервер не позволяет открыть к этому доступ
+	this one belongs to someone else: only they can share it	это принадлежит другому человеку: только он может открыть доступ
+	only one kept on an Exchange, Microsoft 365, CalDAV or CardDAV server can be shared	открыть доступ можно только к тому, что хранится на сервере Exchange, Microsoft 365, CalDAV или CardDAV
+	Calendars shared with me	Календари, открытые для меня
+	Calendars shared with me…	Календари, открытые для меня…
+	Answer a calendar shared with me	Ответить на приглашение к календарю
+	Close the calendars shared with me	Закрыть календари, открытые для меня
+	Accept or decline the calendars other people of your server share with you	Принять или отклонить календари, к которым вам открывают доступ другие люди вашего сервера
+	this account's calendars aren't on a CalDAV server	календари этой учётной записи не на сервере CalDAV
+	connect first: the server holds the invitations	сначала подключитесь: приглашения хранит сервер
+	{who} shares a calendar with you	{who} открывает вам доступ к календарю
+	{who} shares the calendar “{calendar}” with you	{who} открывает вам доступ к календарю «{calendar}»
+	The invitations aren't open any more.	Приглашения больше не открыты.
+	Reading the invitations on the server…	Чтение приглашений на сервере…
+	Giving the server your answer…	Передача вашего ответа серверу…
+	Accepted: the calendar comes with the sync that just started.	Принято: календарь появится с только что начавшейся синхронизацией.
+	Declined: the server has your answer.	Отклонено: сервер получил ваш ответ.
+	This server doesn't wait for an answer: a calendar shared with you shows up at the next sync.	Этот сервер не ждёт ответа: открытый вам календарь появится при следующей синхронизации.
+	No calendar waits for your answer.	Ни один календарь не ждёт вашего ответа.
+	You could read it and change it.	Вы сможете читать и изменять его.
+	You could read it, not change it.	Вы сможете читать его, но не изменять.
+	The server holds more: answer these, then read again.	На сервере есть ещё: ответьте на эти и прочитайте снова.
+	Invitations that can't be read here: {n}. Answer them on the server's own page.	Приглашения, которые нельзя прочитать здесь: {n}. Ответьте на них на странице сервера.
+	this invitation changed on the server meanwhile: look at it again	это приглашение тем временем изменилось на сервере: посмотрите его ещё раз
+	Accept the calendar “{calendar}” that {who} shares	Принять календарь «{calendar}», к которому открывает доступ {who}
+	Decline the calendar “{calendar}” that {who} shares	Отклонить календарь «{calendar}», к которому открывает доступ {who}
+share	Accept	Принять
+share	Decline	Отклонить

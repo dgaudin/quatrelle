@@ -3014,7 +3014,6 @@ presence	Offline	Offline
 	this account has as many task lists as Quatrelle keeps	questo account ha tanti elenchi attività quanti Quatrelle ne conserva
 	no such account	questo account non esiste
 	only an Exchange server keeps permissions on folders	solo un server Exchange conserva le autorizzazioni sulle cartelle
-	Microsoft 365's folder permissions aren't read by Quatrelle yet	Quatrelle non legge ancora le autorizzazioni delle cartelle di Microsoft 365
 	only the folders of the account's own mailbox: not someone else's, a public folder or the online archive	solo le cartelle della casella dell'account: non quelle di un'altra persona, né una cartella pubblica, né l'archivio online
 	this one is kept on this computer only: nobody else sees it	questo è conservato solo su questo computer: nessun altro lo vede
 	no such folder	questa cartella non esiste
@@ -5256,3 +5255,49 @@ color	None	Nessuno
 	(This message is too complex to be printed as it reads: here is its text alone.)	(Questo messaggio è troppo complesso per essere stampato come si legge: ecco solo il suo testo.)
 	A message here is too complex to be printed as it reads: only its text is	Un messaggio è troppo complesso per essere stampato come si legge: qui c’è solo il suo testo
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} non è stato salvato: Quatrelle si è chiuso prima che il PDF fosse pronto
+# Sharing on CalDAV, CardDAV and Microsoft 365.
+	{name} (group)	{name} (gruppo)
+	hasn't accepted yet	non ha ancora accettato
+	declined	ha rifiutato
+	the server doesn't know them	il server non la conosce
+	There's a public link to this one: anyone who has it can read everything in it. It's made and removed on the server's own page.	Esiste un link pubblico a questo elemento: chi lo ha può leggerne tutto il contenuto. Si crea e si rimuove dalla pagina del server.
+	A name on the server	Un nome sul server
+	The server finds nobody by that name.	Il server non trova nessuno con questo nome.
+	The server found more people: type more of the name.	Il server ha trovato altre persone: scrivi una parte più lunga del nome.
+	Hello,\n\nI've shared "{what}" with you ({level}). It shows up beside your own the next time your program synchronises.\n\n{name}\n	Ciao,\n\nho condiviso «{what}» con te ({level}). Comparirà accanto ai tuoi alla prossima sincronizzazione del tuo programma.\n\n{name}\n
+	Hello,\n\nI've shared "{what}" with you ({level}). Your calendar program, or the server's own page, asks you to accept it first.\n\n{name}\n	Ciao,\n\nho condiviso «{what}» con te ({level}). Il tuo programma di calendario, o la pagina del server, ti chiederà prima di accettare.\n\n{name}\n
+	The server did as asked: it's shared.	Il server ha fatto quanto richiesto: è condiviso.
+	Delegate	Delegato
+	Delegate, private appointments too	Delegato, anche gli appuntamenti privati
+	Microsoft 365 lets another program share calendars only: share this one in Outlook	Microsoft 365 consente a un altro programma di condividere solo i calendari: condividi questo in Outlook
+	Find people to share with	Cercare persone con cui condividere
+	the server lists more people than Quatrelle can tell apart: change this on the server's own page	il server elenca più persone di quante Quatrelle possa distinguere: modifica la condivisione dalla pagina del server
+	this server doesn't offer sharing in a way Quatrelle knows	questo server non offre una condivisione che Quatrelle conosca
+	the server doesn't let this one be shared	il server non permette di condividere questo elemento
+	this one belongs to someone else: only they can share it	questo appartiene a qualcun altro: solo quella persona può condividerlo
+	only one kept on an Exchange, Microsoft 365, CalDAV or CardDAV server can be shared	si può condividere solo ciò che sta su un server Exchange, Microsoft 365, CalDAV o CardDAV
+	Calendars shared with me	Calendari condivisi con me
+	Calendars shared with me…	Calendari condivisi con me…
+	Answer a calendar shared with me	Rispondi a un calendario condiviso con me
+	Close the calendars shared with me	Chiudi i calendari condivisi con me
+	Accept or decline the calendars other people of your server share with you	Accetta o rifiuta i calendari che altre persone del tuo server condividono con te
+	this account's calendars aren't on a CalDAV server	i calendari di questo account non sono su un server CalDAV
+	connect first: the server holds the invitations	connettiti prima: il server conserva gli inviti
+	{who} shares a calendar with you	{who} condivide un calendario con te
+	{who} shares the calendar “{calendar}” with you	{who} condivide il calendario «{calendar}» con te
+	The invitations aren't open any more.	Gli inviti non sono più aperti.
+	Reading the invitations on the server…	Lettura degli inviti sul server…
+	Giving the server your answer…	Invio della risposta al server…
+	Accepted: the calendar comes with the sync that just started.	Accettato: il calendario arriva con la sincronizzazione appena iniziata.
+	Declined: the server has your answer.	Rifiutato: il server ha la tua risposta.
+	This server doesn't wait for an answer: a calendar shared with you shows up at the next sync.	Questo server non aspetta una risposta: un calendario condiviso con te compare alla prossima sincronizzazione.
+	No calendar waits for your answer.	Nessun calendario attende la tua risposta.
+	You could read it and change it.	Potresti leggerlo e modificarlo.
+	You could read it, not change it.	Potresti leggerlo, non modificarlo.
+	The server holds more: answer these, then read again.	Il server ne conserva altri: rispondi a questi, poi leggi di nuovo.
+	Invitations that can't be read here: {n}. Answer them on the server's own page.	Inviti che non si possono leggere qui: {n}. Rispondi dalla pagina del server.
+	this invitation changed on the server meanwhile: look at it again	questo invito nel frattempo è cambiato sul server: guardalo di nuovo
+	Accept the calendar “{calendar}” that {who} shares	Accetta il calendario «{calendar}» condiviso da {who}
+	Decline the calendar “{calendar}” that {who} shares	Rifiuta il calendario «{calendar}» condiviso da {who}
+share	Accept	Accetta
+share	Decline	Rifiuta

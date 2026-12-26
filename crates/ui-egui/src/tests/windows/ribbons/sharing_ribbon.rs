@@ -43,6 +43,9 @@ fn view(read: Option<PermissionSet>, loading: bool, gaps: Option<Vec<PermissionG
         revision: 1,
         share: None,
         notice_opened: None,
+        shared: false,
+        found: None,
+        finding: false,
     }
 }
 

@@ -15,6 +15,7 @@ pub(in crate::tests) mod main_ribbon;
 mod message_ribbon;
 mod people_ribbon;
 mod ribbon_fit;
+mod sharing_by_person;
 mod sharing_ribbon;
 mod tasks_ribbon;
 mod views_ribbon;
