@@ -1256,6 +1256,12 @@ The same for Exchange (EWS), Microsoft 365 (Graph) and Sieve:
   cached mode does: on Exchange the rules it touched alone, each at its place; with Sieve the
   whole script. A refusal by the server is not sent again.
 - **A rule changed here and deleted elsewhere** meanwhile is made anew, as it now reads.
+- **Nothing is written wider than it reads:** a rule with a test that says nothing, or a part the server
+  can't do, is refused by the writers themselves (`exchange/inbox_rules.rs::said_whole`), and so is one
+  whose server copy has a part Quatrelle doesn't know. The whole change is refused, before any of it goes.
+- **An own Sieve script of 1.14 or before is written again** at the read that follows a connection, when it
+  runs and is word for word ours: `addflag` now comes before `fileinto` (RFC 5232 §5). The rule watch reads
+  the same rules before and after.
 
 ## Outlook data files (`crates/net/src/data_files/pst.rs`)
 

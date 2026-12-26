@@ -42,6 +42,14 @@ stands for every server that speaks EWS, grommunio included: Quatrelle treats th
   while Quatrelle is open. It sends nothing, and deletes nothing for good.
 - On Exchange and Microsoft 365 a rule can hold one list of words, one size, one category for each kind of
   test. A rule with two of the same runs here.
+- **"Me"** is every address known for the account: its own, the one it signs in with, those you've sent
+  mail from through it, and each of them with a detail (`you+shop@…`). The rule's window lists them. An
+  alias the server gives you but that was never used here isn't known here: a rule about "me" that the server
+  runs is therefore left to the server, and never done again on this computer.
+- **Attachments on IMAP:** the list only guesses, from a message's headers, whether files came with it. That
+  is enough to file or mark it; a rule that deletes or sends reads the message itself first.
+- **A condition left empty is refused**, wherever the rule comes from (the window, a command, a file), and
+  no rule goes to a server with a part missing: it would reach more mail than it says.
 - Sizes are in kilobytes. Dates and times are this computer's.
 
 ## 2. What a rule does
@@ -68,15 +76,25 @@ stands for every server that speaks EWS, grommunio included: Quatrelle treats th
   instead, and only once the sending is on its way.
 - **Reply with a template** takes one of your templates by its title.
 
-## 3. Before mail leaves by itself
+## 3. Before mail leaves, or is deleted for good, by itself
 
 A rule that forwards every message to a stranger is how a mailbox is read for months without a sign.
 
 - **It is asked first.** Saving, or turning on, a rule that forwards, redirects or replies shows each
   address in full, one a line, with characters nobody would see drawn as `�`. Nothing is kept before a yes. A
-  new address is asked about again.
-- **An AI agent can't say yes for you.** The question comes to the window, and the agent waits.
-- **A rule from a file comes in turned off** when it sends; turning it on asks.
+  new address is asked about again. So is a rule that deletes for good, and again when what it looks at
+  changes.
+- **Your yes is kept with the rule**, address by address. A rule whose file was changed to send elsewhere is
+  off when Quatrelle opens, and says so. A rule that replies is off once its template is changed, until you
+  turn it on again. These notes come from your yes alone: no command, file or agent can give them, nor what a
+  server notes of a rule (its id, its place, why it was refused).
+- **An AI agent can't say yes for you.** The question comes to the window, and the agent waits. Nor can it put
+  a rule on your server.
+- **A rule from a file comes in turned off** when it sends or deletes for good; turning it on asks. What another
+  computer's server knew it by is left out.
+- **A rule that sends, refused by the server, is turned off**, and its window says why: a server that won't
+  forward your mail isn't gone round. To run it on this computer, take it off the server and turn it on:
+  that asks too.
 - **The mailbox watch** (File › Info) tells of forwards kept on this computer as well as on the server.
 - **Run now** first says how many messages would leave at most, to whom, and how many would be deleted for
   good.
@@ -89,10 +107,18 @@ Two programs that answer each other never stop, so a rule run on this computer s
   sender (RFC 3834);
 - for your own mail, or mail one of your rules sent on already: what a rule sends carries a mark
   (`Auto-Submitted`, `X-Loop`);
+- the same message twice, within 30 days, even put back in the Inbox under another number; nor back to
+  whoever wrote it;
+- for a message whose header is too long to be read whole (500 lines, 256 KB): it may say that a program
+  wrote it;
 - to the same sender twice in a week by the same rule, nor to an address nobody reads (`noreply@…`); a reply
   goes only when your address is in To or Cc;
 - for mail that arrives more than two days late (a reply) or a week late (a forward);
 - beyond **60 messages an hour** for each account. Quatrelle says so when it is reached; the others stay.
+
+Some programs answer without saying so. When mail that answers what a rule sent less than ten minutes ago
+would make the rule send again, for the second time from the same sender, **the rule is turned off** and
+Quatrelle says so.
 
 What goes is written down before it goes. If Quatrelle stops right then, the message may not have left:
 it is never sent twice.
@@ -104,7 +130,9 @@ A rule the server runs follows the server's own limits.
 They're listed under **On the server, made elsewhere**. On Exchange and Microsoft 365, one with words in the
 text, an exception or a forward can be read and changed here. Only what you changed is written; the rest goes
 back as the server gave it. A rule with something Quatrelle doesn't know is listed, says so, and can't be
-changed or run here: it stays as it is on the server.
+changed or run here: it stays as it is on the server. That holds for your own rules too: one of them given
+such a part elsewhere (an exception added in Outlook, say) isn't written over, and Quatrelle says to change
+it there.
 
 Rules Outlook runs only on its own computer aren't given by the server, so they aren't listed. A Sieve
 script written by hand is never changed.
@@ -112,15 +140,22 @@ script written by hand is never changed.
 ## 6. Files of rules, and earlier versions
 
 Rules made by an earlier version read and run as before. A rule with an exception, or anything version 1.14
-didn't know, is written so that an earlier version leaves it aside rather than run it without its exception.
-**An earlier version that then saves its rules loses those it left aside**: export them first (**Export…**)
-if you go back. A rule from a later version is listed, does nothing, and is kept as it was written.
+didn't know, is written so that an earlier version leaves it aside rather than run it without its exception;
+so is a rule that comes after one of those that stops the others. They are also kept in a second file
+(`rules-whole.json`) that earlier versions never open: if you go back to one, it lists them turned off and
+empty, and once you return they are as they were. One renamed or deleted there stays so. A rule from a later version is listed, does nothing, and is kept as it was written.
+
+**Sieve scripts of versions 1.0 to 1.14** filed a message before marking it, so the filed message lacked its
+mark (read, flag, category). Quatrelle writes its own script again the first time it reads it, with the same
+rules, asking nothing. It leaves alone a script another program has changed, or that isn't the one running.
 
 ## 7. Limits
 
 - When a rule needs a message's text or headers and they aren't on this computer, the message waits for them: 500
   messages at most for each account and three days, then the rule does nothing. **Run now** reads 2,000 messages
   at most, and stops when Quatrelle does.
+- A message over 25 MB isn't read for the rules: what needs its text or headers isn't known.
+- Two computers with the same rule, both run here, each send: the note of what was sent stays on each.
 - Encrypted mail can't be searched for words; forwarded, it goes whole, still encrypted.
 - What Exchange, grommunio, Microsoft 365 and Sieve servers do with these rules was tried on this project's
   test servers and taken from their documentation, not tried on every real server.
