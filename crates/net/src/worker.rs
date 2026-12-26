@@ -785,6 +785,7 @@ fn jumps_queue(j: &Job) -> bool {
             | Job::FolderPermissions { .. }
             | Job::FindSharees { .. }
             | Job::ShareInvitations { .. }
+            | Job::Subscriptions { .. }
             | Job::FindCertificates { .. }
             | Job::SearchDirectory { .. }
             | Job::ExpandList { .. }

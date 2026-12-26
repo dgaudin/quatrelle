@@ -5374,3 +5374,19 @@ Junk level	High	Alto
 	Mail sent to the list this message was written to is never treated as junk	E-mails enviados à lista para a qual esta mensagem foi escrita nunca são tratados como lixo
 	Mail sent to {list} is never treated as junk	E-mails enviados a {list} nunca são tratados como lixo
 	Mail sent to {n} lists is never treated as junk	E-mails enviados a {n} listas nunca são tratados como lixo
+# IMAP folders: subscriptions
+	Unsubscribe	Cancelar assinatura
+	IMAP folders…	Pastas IMAP…
+	IMAP folders	Pastas IMAP
+	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	Uma pasta cuja assinatura você cancela deixa de ser mostrada aqui e guardada neste computador. Ela continua no servidor, com seus e-mails.
+	Show only the subscribed folders	Mostrar somente as pastas assinadas
+	Without this, a folder unsubscribed from elsewhere is still shown here	Sem isto, uma pasta cuja assinatura foi cancelada em outro lugar continua sendo mostrada aqui
+	Find a folder	Localizar uma pasta
+	This account's mail is filed there: it's always shown	Os e-mails desta conta são guardados ali: ela é sempre mostrada
+	only an IMAP server keeps subscriptions to folders	só um servidor IMAP guarda assinaturas de pastas
+	connect first: the server keeps these subscriptions	conecte-se primeiro: o servidor guarda essas assinaturas
+	The subscriptions weren't changed: {error}	As assinaturas não foram alteradas: {error}
+	{folder} is no longer shown here. It's still on the server: IMAP folders brings it back.	{folder} não é mais mostrada aqui. Ela continua no servidor: “Pastas IMAP” a traz de volta.
+	Unsubscribe from folder	Cancelar a assinatura da pasta
+	Change folder subscriptions	Alterar as assinaturas de pastas
+	Close IMAP folders	Fechar pastas IMAP

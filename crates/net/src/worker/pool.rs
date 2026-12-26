@@ -575,6 +575,10 @@ impl Pool {
                 let error = Some("the account is offline".to_string());
                 self.sink.emit(Event::RecoverableDone { account, ask, done: Vec::new(), purge, error });
             }
+            Job::Subscriptions { account, ask, .. } if !self.workers.contains_key(&account) => {
+                let error = Some("the account is offline".to_string());
+                self.sink.emit(Event::Subscriptions { account, ask, folders: None, done: Vec::new(), only: None, error });
+            }
             Job::FolderPermissions { account, ask, .. } if !self.workers.contains_key(&account) => {
                 let error = Some("the account is offline".to_string());
                 self.sink.emit(Event::FolderPermissions { account, ask, read: None, wrote: false, error });

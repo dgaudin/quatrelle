@@ -113,6 +113,41 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"folder": string, "on"?: bool (none: switch; off: the folder pane counts its unread mail), "account"?: string}"#)
         .when(has_account),
+        // The server keeps these: what other programs show of the mailbox goes by them too.
+        CommandSpec::new("folder.unsubscribe", "Unsubscribe from folder", "Folder menu", |s, v| {
+            let account = account_param(s, v)?;
+            let folder = p::req_str(v, "folder")?.to_string();
+            s.set_subscriptions(&account, vec![(folder, false)], None)
+        })
+        .params(r#"{"folder": string, "account"?: string} (IMAP: no longer shown here; nothing is deleted on the server)"#)
+        .when(has_account)
+        .asks(),
+        CommandSpec::new("folder.subscriptions", "IMAP folders", "Folder menu", |s, v| {
+            let account = account_param(s, v)?;
+            s.open_subscriptions(&account)
+        })
+        .params(r#"{"account"?: string} (asks the server for its folders and which are subscribed to)"#)
+        .when(has_account),
+        CommandSpec::new("folder.closeSubscriptions", "Close IMAP folders", "Folder menu", |s, _| s.close_subscriptions()),
+        CommandSpec::new("folder.setSubscriptions", "Change folder subscriptions", "Folder menu › IMAP folders", |s, v| {
+            let account = account_param(s, v)?;
+            let list = |name: &str, on: bool| -> Result<Vec<(String, bool)>, CmdError> {
+                match v.get(name) {
+                    None | Some(Value::Null) => Ok(Vec::new()),
+                    Some(Value::Array(l)) => l
+                        .iter()
+                        .map(|p| p.as_str().map(|p| (p.to_string(), on)).ok_or_else(|| CmdError::Params(format!("`{name}` holds folders' paths"))))
+                        .collect(),
+                    Some(_) => Err(CmdError::Params(format!("`{name}` is a list of folders' paths"))),
+                }
+            };
+            let mut set = list("subscribe", true)?;
+            set.extend(list("unsubscribe", false)?);
+            s.set_subscriptions(&account, set, p::bool(v, "only"))
+        })
+        .params(r#"{"subscribe"?: [string], "unsubscribe"?: [string], "only"?: bool (show the subscribed folders alone), "account"?: string}"#)
+        .when(has_account)
+        .asks(),
         CommandSpec::new("list.open", "Open message", "Message list", open_message).params(r#"{"key": "account:validity:uid:folder"}"#),
         CommandSpec::new("list.select", "Select", "Message list", select).params(r#"{"key": string, "add"?: bool}"#),
         CommandSpec::new("list.selectAll", "Select all", "Message list", select_all).key("Mod+A"),

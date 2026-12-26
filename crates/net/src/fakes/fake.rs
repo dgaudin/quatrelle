@@ -55,6 +55,10 @@ pub struct Mailbox {
 
 pub struct State {
     pub boxes: Vec<Mailbox>,
+    /// The names subscribed to.
+    pub subscribed: Vec<String>,
+    /// `LSUB` is refused.
+    pub refuse_lsub: bool,
     pub modseq: u64,
     pub caps: &'static str,
     /// Every command received (tags stripped).
@@ -166,6 +170,8 @@ impl State {
                 Mailbox { name: "Archive".into(), attr: "\\Archive", validity: 300, uid_next: 1, msgs: Vec::new(), expunged: Vec::new() },
                 Mailbox { name: "Projects/Caf&AOk-".into(), attr: "", validity: 400, uid_next: 1, msgs: Vec::new(), expunged: Vec::new() },
             ],
+            subscribed: ["INBOX", "Sent", "Archive", "Projects/Caf&AOk-"].map(String::from).into(),
+            refuse_lsub: false,
             modseq: 10,
             caps: "IMAP4rev1 UIDPLUS MOVE CONDSTORE ENABLE QUOTA",
             log: Vec::new(),

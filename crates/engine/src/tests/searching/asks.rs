@@ -232,6 +232,10 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("mail.retentionPolicy", json!({"tag": "t"})),
         ("mail.retentionPolicy", json!({"tag": null})),
         ("folder.retentionPolicy", json!({"folder": "INBOX", "tag": "t"})),
+        // The server keeps the subscriptions, and other programs go by them.
+        ("folder.unsubscribe", json!({"folder": "Projects"})),
+        ("folder.setSubscriptions", json!({"subscribe": ["Projects"]})),
+        ("folder.setSubscriptions", json!({"only": true})),
         // The room every Webex invitation carries afterwards.
         ("calendar.webexRoom", json!({"url": "https://example.webex.com/meet/zoe"})),
         // Gone for good: nothing brings back a contact, a task, a note or a template.

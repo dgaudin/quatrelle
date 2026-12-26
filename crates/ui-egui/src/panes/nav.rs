@@ -727,6 +727,26 @@ fn folder_row(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, f: &
                 ui.close();
             }
         }
+        // IMAP's subscriptions: not shown here any more, and what brings it back.
+        if s.account(&account).is_some_and(|a| a.config.is_imap()) {
+            let refused = s.subscriptions_refused(&account);
+            let item = |ui: &mut egui::Ui, label: &str| {
+                let r = ui.add_enabled(refused.is_none(), egui::Button::new(label));
+                let clicked = r.clicked();
+                if let Some(why) = refused {
+                    r.on_disabled_hover_text(tl!(why));
+                }
+                clicked
+            };
+            if user_folder && f.role == FolderRole::Other && item(ui, tl!("Unsubscribe")) {
+                acts.push(Action::Run("folder.unsubscribe", json!({"account": account, "folder": path})));
+                ui.close();
+            }
+            if item(ui, tl!("IMAP folders…")) {
+                crate::dialogs::open_subscriptions(&account, acts);
+                ui.close();
+            }
+        }
         ui.separator();
         let label = tl!(if is_favorite { "Remove from Favorites" } else { "Show in Favorites" });
         if ui.button(label).clicked() {

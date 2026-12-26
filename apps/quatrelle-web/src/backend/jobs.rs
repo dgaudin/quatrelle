@@ -51,6 +51,10 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         Job::ShareInvitations { account, ask, .. } => {
             emit(sh, Event::ShareInvitations { account, ask, read: None, done: false, error: Some(BROWSER_FOLDERS.to_string()) });
         }
+        Job::Subscriptions { account, ask, .. } => {
+            let error = Some(BROWSER_FOLDERS.to_string());
+            emit(sh, Event::Subscriptions { account, ask, folders: None, done: Vec::new(), only: None, error });
+        }
         Job::SyncAll { .. } => {
             if client(sh, id).is_some() {
                 sync_all(sh, id).await;

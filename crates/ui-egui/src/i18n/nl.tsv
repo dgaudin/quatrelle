@@ -5373,3 +5373,19 @@ Junk level	High	Hoog
 	Mail sent to the list this message was written to is never treated as junk	E-mail aan de lijst waaraan dit bericht is gericht, wordt nooit als ongewenst behandeld
 	Mail sent to {list} is never treated as junk	E-mail aan {list} wordt nooit als ongewenst behandeld
 	Mail sent to {n} lists is never treated as junk	E-mail aan {n} lijsten wordt nooit als ongewenst behandeld
+# IMAP folders: subscriptions
+	Unsubscribe	Abonnement opzeggen
+	IMAP folders…	IMAP-mappen…
+	IMAP folders	IMAP-mappen
+	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	Een map waarvan u het abonnement opzegt, wordt hier niet meer getoond en niet meer op deze computer bewaard. De map blijft met de e-mail op de server.
+	Show only the subscribed folders	Alleen geabonneerde mappen tonen
+	Without this, a folder unsubscribed from elsewhere is still shown here	Anders wordt een map waarvan het abonnement elders is opgezegd hier nog steeds getoond
+	Find a folder	Een map zoeken
+	This account's mail is filed there: it's always shown	De e-mail van dit account wordt daar bewaard: deze map wordt altijd getoond
+	only an IMAP server keeps subscriptions to folders	alleen een IMAP-server bewaart abonnementen op mappen
+	connect first: the server keeps these subscriptions	maak eerst verbinding: de server bewaart deze abonnementen
+	The subscriptions weren't changed: {error}	De abonnementen zijn niet gewijzigd: {error}
+	{folder} is no longer shown here. It's still on the server: IMAP folders brings it back.	{folder} wordt hier niet meer getoond. De map staat nog op de server: via ‘IMAP-mappen’ komt deze terug.
+	Unsubscribe from folder	Abonnement op map opzeggen
+	Change folder subscriptions	Mapabonnementen wijzigen
+	Close IMAP folders	IMAP-mappen sluiten

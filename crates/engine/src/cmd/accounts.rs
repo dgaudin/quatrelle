@@ -403,6 +403,8 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
         online_only: p::bool(v, "onlineOnly").unwrap_or(false),
         shared_online: p::bool(v, "sharedOnline").unwrap_or(false),
         public_favorites_kept: p::bool(v, "publicFavoritesKept").unwrap_or(false),
+        hidden_folders: Vec::new(),
+        subscribed_only: false,
         oauth_client_id,
         oauth_tenant,
         oidc_issuer,

@@ -5380,3 +5380,19 @@ Junk level	High	مرتفع
 	Mail sent to the list this message was written to is never treated as junk	لا يُعامَل البريد المرسل إلى القائمة التي وُجهت إليها هذه الرسالة كبريد عشوائي أبدًا
 	Mail sent to {list} is never treated as junk	لا يُعامَل البريد المرسل إلى {list} كبريد عشوائي أبدًا
 	Mail sent to {n} lists is never treated as junk	لا يُعامَل البريد المرسل إلى {n} من القوائم كبريد عشوائي أبدًا
+# IMAP folders: subscriptions
+	Unsubscribe	إلغاء الاشتراك
+	IMAP folders…	مجلدات IMAP…
+	IMAP folders	مجلدات IMAP
+	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	المجلد الذي تلغي الاشتراك فيه لا يعود ظاهرًا هنا ولا محفوظًا على هذا الكمبيوتر. ويبقى على الخادم مع بريده.
+	Show only the subscribed folders	عرض المجلدات المشترك فيها فقط
+	Without this, a folder unsubscribed from elsewhere is still shown here	من دون هذا، يظل المجلد الذي أُلغي الاشتراك فيه من مكان آخر ظاهرًا هنا
+	Find a folder	البحث عن مجلد
+	This account's mail is filed there: it's always shown	يُحفظ فيه بريد هذا الحساب: يظهر دائمًا
+	only an IMAP server keeps subscriptions to folders	خادم IMAP وحده يحفظ الاشتراكات في المجلدات
+	connect first: the server keeps these subscriptions	اتصل أولًا: الخادم هو من يحفظ هذه الاشتراكات
+	The subscriptions weren't changed: {error}	لم تتغير الاشتراكات: {error}
+	{folder} is no longer shown here. It's still on the server: IMAP folders brings it back.	لم يعد {folder} ظاهرًا هنا. ما زال على الخادم: يعيده «مجلدات IMAP».
+	Unsubscribe from folder	إلغاء الاشتراك في المجلد
+	Change folder subscriptions	تغيير الاشتراكات في المجلدات
+	Close IMAP folders	إغلاق مجلدات IMAP

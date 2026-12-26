@@ -18,6 +18,7 @@ mod nextcloud;
 mod oidc;
 mod read_receipts;
 mod secrets;
+mod subscriptions;
 mod trust;
 mod updates;
 

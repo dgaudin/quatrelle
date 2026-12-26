@@ -234,6 +234,8 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "folder.favorite",
             "folder.markReadWhenShown",
             "folder.countItems",
+            "folder.subscriptions",
+            "folder.closeSubscriptions",
             "search.remember",
             "searchFolder.create",
             "searchFolder.edit",

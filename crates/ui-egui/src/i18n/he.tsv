@@ -5372,3 +5372,19 @@ Junk level	High	גבוהה
 	Mail sent to the list this message was written to is never treated as junk	דואר שנשלח לרשימה שאליה נכתבה הודעה זו לעולם אינו נחשב לזבל
 	Mail sent to {list} is never treated as junk	דואר שנשלח אל {list} לעולם אינו נחשב לזבל
 	Mail sent to {n} lists is never treated as junk	דואר שנשלח אל {n} רשימות לעולם אינו נחשב לזבל
+# IMAP folders: subscriptions
+	Unsubscribe	ביטול המינוי
+	IMAP folders…	תיקיות IMAP…
+	IMAP folders	תיקיות IMAP
+	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	תיקייה שהמינוי אליה בוטל אינה מוצגת כאן עוד ואינה נשמרת במחשב זה. היא נשארת בשרת, עם הדואר שלה.
+	Show only the subscribed folders	הצג רק תיקיות עם מינוי
+	Without this, a folder unsubscribed from elsewhere is still shown here	ללא אפשרות זו, תיקייה שהמינוי אליה בוטל במקום אחר עדיין מוצגת כאן
+	Find a folder	חיפוש תיקייה
+	This account's mail is filed there: it's always shown	הדואר של חשבון זה נשמר בה: היא מוצגת תמיד
+	only an IMAP server keeps subscriptions to folders	רק שרת IMAP שומר מינויים לתיקיות
+	connect first: the server keeps these subscriptions	התחבר קודם: השרת שומר את המינויים האלה
+	The subscriptions weren't changed: {error}	המינויים לא השתנו: {error}
+	{folder} is no longer shown here. It's still on the server: IMAP folders brings it back.	{folder} אינה מוצגת כאן עוד. היא עדיין בשרת: «תיקיות IMAP» מחזירה אותה.
+	Unsubscribe from folder	ביטול המינוי לתיקייה
+	Change folder subscriptions	שינוי המינויים לתיקיות
+	Close IMAP folders	סגירת תיקיות IMAP

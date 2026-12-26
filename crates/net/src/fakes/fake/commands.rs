@@ -116,6 +116,18 @@ impl Fake {
                 self.say("* ENABLED CONDSTORE");
             }
             ok(self, "");
+        } else if upper.starts_with("LSUB") || upper.starts_with("LIST (SUBSCRIBED)") {
+            // A folder deleted while subscribed to is still listed, as real servers do (RFC 3501
+            // §6.3.9: "MUST NOT unilaterally remove an existing mailbox name").
+            if st.refuse_lsub {
+                self.say(&format!("{tag} NO subscriptions aren't kept here"));
+                return;
+            }
+            let word = if upper.starts_with("LSUB") { "LSUB" } else { "LIST" };
+            for name in &st.subscribed {
+                self.say(&format!("* {word} (\\Subscribed) \"/\" \"{name}\""));
+            }
+            ok(self, "");
         } else if upper.starts_with("LIST") {
             for b in &st.boxes {
                 self.say(&format!("* LIST (\\HasNoChildren{}{}) \"/\" \"{}\"", if b.attr.is_empty() { "" } else { " " }, b.attr, b.name));
@@ -216,10 +228,15 @@ impl Fake {
             } else {
                 ok(self, "");
             }
-        } else if upper.starts_with("SUBSCRIBE ") || upper.starts_with("UNSUBSCRIBE ") || upper == "UNSELECT" {
-            if upper == "UNSELECT" {
-                self.selected = None;
+        } else if upper.starts_with("SUBSCRIBE ") || upper.starts_with("UNSUBSCRIBE ") {
+            let name = quoted_arg(rest);
+            st.subscribed.retain(|s| *s != name);
+            if upper.starts_with("SUBSCRIBE ") {
+                st.subscribed.push(name);
             }
+            ok(self, "");
+        } else if upper == "UNSELECT" {
+            self.selected = None;
             ok(self, "");
         } else if upper.starts_with("APPEND ") && st.quota_after == Some(0) {
             st.appends += 1;

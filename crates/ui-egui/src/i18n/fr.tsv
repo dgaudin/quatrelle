@@ -5375,3 +5375,19 @@ Junk level	High	Élevé
 	Mail sent to the list this message was written to is never treated as junk	Les messages envoyés à la liste à laquelle ce message est adressé ne sont jamais traités comme indésirables
 	Mail sent to {list} is never treated as junk	Les messages envoyés à {list} ne sont jamais traités comme indésirables
 	Mail sent to {n} lists is never treated as junk	Les messages envoyés à {n} listes ne sont jamais traités comme indésirables
+# IMAP folders: subscriptions
+	Unsubscribe	Se désabonner
+	IMAP folders…	Dossiers IMAP…
+	IMAP folders	Dossiers IMAP
+	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	Un dossier dont vous vous désabonnez n'est plus affiché ici ni gardé sur cet ordinateur. Il reste sur le serveur, avec ses messages.
+	Show only the subscribed folders	N'afficher que les dossiers abonnés
+	Without this, a folder unsubscribed from elsewhere is still shown here	Sans cela, un dossier désabonné ailleurs est encore affiché ici
+	Find a folder	Rechercher un dossier
+	This account's mail is filed there: it's always shown	Le courrier de ce compte y est rangé : il est toujours affiché
+	only an IMAP server keeps subscriptions to folders	seul un serveur IMAP garde des abonnements aux dossiers
+	connect first: the server keeps these subscriptions	connectez-vous d'abord : c'est le serveur qui garde ces abonnements
+	The subscriptions weren't changed: {error}	Les abonnements n'ont pas été modifiés : {error}
+	{folder} is no longer shown here. It's still on the server: IMAP folders brings it back.	{folder} n'est plus affiché ici. Il est toujours sur le serveur : « Dossiers IMAP » le fait revenir.
+	Unsubscribe from folder	Se désabonner du dossier
+	Change folder subscriptions	Modifier les abonnements aux dossiers
+	Close IMAP folders	Fermer les dossiers IMAP

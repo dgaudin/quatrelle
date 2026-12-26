@@ -209,6 +209,7 @@ impl Session {
             permissions: None,
             unshared: Default::default(),
             invitations: None,
+            subscriptions: None,
             work: Default::default(),
             assistant: None,
             llm_models: None,

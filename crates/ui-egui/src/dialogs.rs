@@ -43,7 +43,7 @@ pub use calendars::{CalendarForm, CalendarsForm, CopyCalendarForm, OpenWhat, Sen
 pub use folder_sizes::SizeSort;
 #[cfg(test)]
 pub(crate) use folders::principal_text;
-pub(crate) use folders::{open_invitations, open_permissions};
+pub(crate) use folders::{open_invitations, open_permissions, open_subscriptions};
 pub use mailbox::*;
 pub use moving::MoveForm;
 pub(crate) use names::colleague;
@@ -274,6 +274,8 @@ pub enum Dialog {
     OpenSharedCalendar(Box<CalendarsForm>),
     /// A folder's permissions on its Exchange server (Folder › Permissions).
     Permissions(Box<folders::PermissionsForm>),
+    /// An IMAP server's folders and which are subscribed to (a folder's menu › IMAP folders).
+    Subscriptions(Box<folders::SubscriptionsForm>),
     /// A calendar or contacts shared with someone (Home › Share).
     Share(Box<folders::ShareForm>),
     /// The calendars shared with an account's owner that wait for their answer.
@@ -835,6 +837,7 @@ fn body(
         Dialog::ProposeTime(f) => pim_dialogs::propose(ui, f, s, t, acts),
         Dialog::AcceptProposal(f) => pim_dialogs::accept_proposal(ui, f, s, t, acts),
         Dialog::Permissions(f) => folders::draw_permissions(ui, f, s, t, acts),
+        Dialog::Subscriptions(f) => folders::draw_subscriptions(ui, f, s, t, acts),
         Dialog::Share(f) => folders::draw_share(ui, f, s, t, acts),
         Dialog::Invitations => folders::draw_invitations(ui, s, t, acts),
         Dialog::CalendarChange(f) => calendars::draw_change(ui, f, s, t, acts),

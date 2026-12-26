@@ -48,7 +48,7 @@ impl Worker {
     }
 
     /// What an error says, dropping the connection when it can't be used again.
-    pub(super) fn broken(&mut self, e: NetError) -> String {
+    pub(in crate::worker) fn broken(&mut self, e: NetError) -> String {
         let said = e.to_string();
         if e.is_fatal() || e.is_refused_sign_in() {
             self.conn = None;

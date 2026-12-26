@@ -11,6 +11,7 @@ mod offline;
 #[cfg(target_os = "linux")]
 mod secrets;
 mod sieve;
+mod subscriptions;
 
 /// A full sync reads folders on connections of their own, the main one staying free: three
 /// connections at once (the main one and two readers), and every folder read.

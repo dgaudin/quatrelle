@@ -127,6 +127,11 @@ JMAP accounts wait for the main connection as before (their copy would need the 
   first sync. The status turns Online when mail is done; CalDAV/EWS calendars and contacts run
   afterwards, and a Microsoft 365 account's tasks sync with its Microsoft To Do lists too
   (Graph's `/todo` endpoints, with the delegated `Tasks.ReadWrite` permission).
+- An IMAP account that hides folders (`model/src/addr/subscriptions.rs`: some unsubscribed from here, or only
+  the subscribed ones wanted) also asks which are subscribed to, `LIST (SUBSCRIBED)` (RFC 5258) or `LSUB`, and
+  takes those hidden for not on the server: their cache goes, and comes back with them. Inbox and the folders with
+  a role are always shown, a hidden parent stays as a place, and a server that won't say hides nothing more. The
+  window's changes (`SUBSCRIBE`, `UNSUBSCRIBE`) go online only; the account keeps what the server took.
 - Then **wait for mail**: `IDLE` on the Inbox (RFC 2177) in half-second slices, so new jobs interrupt
   it at once; re-issued every 10 minutes (servers drop IDLE after 30). Without IDLE, poll every 2
   minutes. A full sync runs every 15 minutes. When the server can say of other folders (NOTIFY),
@@ -645,7 +650,9 @@ servers that don't offer IMAP. Every call is SOAP over HTTPS.
   flag marks, deletions. Otherwise — the first read, a state refused, a server without stamps —
   the folder's state is taken, then its newest items are listed with their read, flag
   (`PidTagFlagStatus`) and draft (`PidTagMessageFlags`) state and those not cached yet get their
-  details. Sources downloaded ahead go ten (8 MB) to a `GetItem` with the MIME content. Item ids
+  details. The first lines (`item:Preview`) come with those details from a server that says it's Exchange
+  2013 or later, under that version's schema; one that refuses them is asked again without, once a
+  session (`ews/sync/previews.rs`). Sources downloaded ahead go ten (8 MB) to a `GetItem` with the MIME content. Item ids
   are numbered like JMAP's; Exchange gives a moved item a new id, so it shows up as a new message
   in its new folder. The Inbox is looked at every thirty seconds (one `GetFolder` when nothing
   came), counted from its last read whatever is done meanwhile: a look that's due goes ahead of

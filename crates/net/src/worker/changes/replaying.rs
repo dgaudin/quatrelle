@@ -238,7 +238,9 @@ impl Worker {
                     }
                     match &op {
                         Op::Move { to, .. } | Op::Copy { to, .. } => destinations.push(to.clone()),
-                        Op::RenameFolder { to, .. } => {
+                        Op::RenameFolder { from, to } => {
+                            let delimiter = self.folders.iter().find_map(|f| f.delimiter);
+                            self.acc.hidden_folders_follow(from, to, delimiter);
                             relist = true;
                             destinations.push(to.clone());
                         }

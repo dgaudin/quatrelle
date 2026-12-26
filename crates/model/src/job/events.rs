@@ -446,6 +446,17 @@ pub enum Event {
         #[serde(default)]
         mark: super::CopyMark,
     },
+    /// The server's folders with their subscriptions ([`Job::Subscriptions`]): `None` when they
+    /// couldn't be listed, and why; `done`, the changes the server took (some of those asked for,
+    /// when one failed); `only`, as set now.
+    Subscriptions {
+        account: String,
+        ask: u64,
+        folders: Option<Vec<crate::addr::subscriptions::ServerFolder>>,
+        done: Vec<(String, bool)>,
+        only: Option<bool>,
+        error: Option<String>,
+    },
     /// A folder's permissions ([`Job::FolderPermissions`]): what the server lists now (after the
     /// write, when one was asked), whether the write was done, and why reading or writing failed.
     FolderPermissions {

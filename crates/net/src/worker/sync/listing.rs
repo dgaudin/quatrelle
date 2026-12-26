@@ -38,7 +38,7 @@ impl Worker {
         }
         let whole = |folders| Listed { folders, ..Default::default() };
         let listed = match self.conn.as_mut() {
-            Some(Conn::Imap(c)) => c.list(&id).map(whole),
+            Some(Conn::Imap(c)) => subscriptions::list(c, &self.acc).map(whole),
             Some(Conn::Jmap(c)) => jmap::list_folders(c, &mut self.jstate, &id).map(whole),
             Some(Conn::Graph(c)) => crate::graph::list_folders(c, &mut self.jstate, &id, &self.acc.shared_mailboxes),
             Some(Conn::Ews(c)) => crate::ews::list_folders(c, &mut self.jstate, &id),
@@ -94,6 +94,11 @@ impl Worker {
                 let here = self.kept_while_waiting(&id);
                 let mut gone: Vec<String> = self.folders.iter().map(|f| f.path.clone()).chain(std::mem::take(&mut self.gone_meanwhile)).collect();
                 gone.retain(|p| !list.iter().any(|f| f.path == *p));
+                // One unsubscribed from that only holds others now: its own mail goes the same way.
+                if self.acc.hides_folders() {
+                    let held = |p: &str| list.iter().any(|f| !f.selectable && f.path == p);
+                    gone.extend(self.folders.iter().filter(|f| f.selectable && held(&f.path)).map(|f| f.path.clone()));
+                }
                 // A POP account's folders are on no server: not in its list, one wasn't deleted there, and its mail
                 // is nowhere else.
                 if self.acc.pop.is_some() {
@@ -166,7 +171,7 @@ impl Worker {
         let id = self.id();
         let whole = |folders| Listed { folders, ..Default::default() };
         let listed = match self.conn.as_mut() {
-            Some(Conn::Imap(c)) => c.list(&id).map(whole),
+            Some(Conn::Imap(c)) => subscriptions::list(c, &self.acc).map(whole),
             Some(Conn::Jmap(c)) => jmap::list_folders(c, &mut self.jstate, &id).map(whole),
             Some(Conn::Graph(c)) => crate::graph::list_folders(c, &mut self.jstate, &id, &self.acc.shared_mailboxes),
             Some(Conn::Ews(c)) => crate::ews::list_folders(c, &mut self.jstate, &id),

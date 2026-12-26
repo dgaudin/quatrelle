@@ -63,8 +63,8 @@ pub use mailboxes::ElsewhereWork;
 pub use mailboxes::{
     ARCHIVE_READ_ONLY, AlsoShared, CardState, CompactPhase, Compacted, CopyState, DirectoryAnswer, DirectoryView, Expansion, FIELD_NAMES, FieldId,
     FolderSizes, INDEX_MAX, InvitationsView, MAX_SHOWN_MEMBERS, MAX_SUGGESTIONS, MAX_TOTAL, MessagePolicy, PermissionsRefusal, PermissionsView,
-    ROW_ACTIONS_MAX, RecoverBlock, Recovered, Recovering, RowAction, ShareNotice, SharedFolder, Sizes, Source, Suggestion, VIEW_ROWS,
-    directory_people, fill_name, share_levels,
+    ROW_ACTIONS_MAX, RecoverBlock, Recovered, Recovering, RowAction, ShareNotice, SharedFolder, Sizes, Source, SubscriptionsView, Suggestion,
+    VIEW_ROWS, directory_people, fill_name, share_levels,
 };
 use mailboxes::{Contacts, Folded, Showing, bare_name, directory_key, heading_text};
 pub(crate) use mailboxes::{HEADING_CHARS, none_offered, written_message_id};
@@ -609,6 +609,8 @@ pub struct Session {
     pub(crate) unshared: std::collections::HashSet<(String, String, bool)>,
     /// The calendars shared with an account's owner that wait for their answer, while their window is open.
     pub invitations: Option<InvitationsView>,
+    /// An IMAP server's folders and which are subscribed to (`folder_edits/subscriptions.rs`).
+    pub subscriptions: Option<SubscriptionsView>,
     /// The work the engine drives itself, for Send / Receive › Show progress: folder copies on
     /// their way (`accounts/work.rs`).
     pub(crate) work: accounts::Work,

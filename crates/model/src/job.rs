@@ -182,6 +182,10 @@ pub enum Job {
     /// they were sending has gone or come back to its Outbox), what waits in its Outbox moves to
     /// `to`'s, each message once, and its files go. [`Event::OutboxHandedOver`] says so.
     HandOverOutbox { from: String, to: String },
+    /// IMAP: change the subscriptions to these folders (`true`: subscribe), then list the server's
+    /// folders with their subscriptions; `only` sets whether the subscribed ones alone are shown.
+    /// Answered by [`Event::Subscriptions`].
+    Subscriptions { account: String, ask: u64, set: Vec<(String, bool)>, only: Option<bool> },
     /// Refresh the folder list and every folder.
     SyncAll { account: String },
     /// Refresh one folder (new mail, flag changes, deletions).
@@ -700,6 +704,7 @@ impl Job {
             | Job::FolderPermissions { account, .. }
             | Job::FindSharees { account, .. }
             | Job::ShareInvitations { account, .. }
+            | Job::Subscriptions { account, .. }
             | Job::CopyFolder { account, .. }
             | Job::ExportPst { account, .. }
             | Job::GetRooms { account }

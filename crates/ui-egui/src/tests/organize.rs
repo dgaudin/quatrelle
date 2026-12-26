@@ -16,6 +16,7 @@ mod across;
 mod all_inboxes;
 mod focused_menu;
 mod folder_pane;
+mod imap_folders;
 mod junk_level;
 mod lists_back;
 mod new_folder;

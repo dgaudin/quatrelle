@@ -296,6 +296,7 @@ impl Session {
             Event::RecoverableDone { account, ask, done, purge, error } => self.recoverable_done(&account, ask, done, purge, error),
             Event::ShareInvitations { account, ask, read, done, error } => self.invitations_read(&account, ask, read, done, error),
             Event::Sharees { account, ask, found, error } => self.sharees_found(&account, ask, found, error),
+            Event::Subscriptions { account, ask, folders, done, only, error } => self.subscriptions_read(&account, ask, folders, done, only, error),
             Event::FolderPermissions { account, ask, read, wrote, error } => self.permissions_read(&account, ask, read, wrote, error),
             Event::FolderCopied { account, ask, copied, last, validity, made, more, error, lost, mark, .. } => {
                 self.folder_copied(&account, ask, copied, last, validity, made, more, error, lost, mark)

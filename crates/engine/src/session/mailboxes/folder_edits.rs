@@ -7,8 +7,10 @@ use super::*;
 
 mod copy;
 mod counted;
+mod subscriptions;
 mod trash_refused;
 pub(crate) use copy::FolderCopy;
+pub use subscriptions::SubscriptionsView;
 
 impl Session {
     /// The account's hierarchy delimiter (from any folder that has one).

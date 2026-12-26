@@ -4,6 +4,8 @@
 //! The IMAP client's folders: listing them with their roles, creating, renaming, deleting and
 //! emptying one, and copying messages into one (a folder copied).
 
+use quatrelle_model::addr::subscriptions::SERVER_FOLDERS_MAX;
+
 use super::*;
 
 /// What a `STATUS` answer says of `APPENDLIMIT`. Only one folder is asked at a time, so its name
@@ -78,6 +80,32 @@ impl<S: Read + Write> Client<S> {
         }
         one_per_role(&mut out, &flagged);
         Ok(out)
+    }
+
+    /// The names of the folders subscribed to: some may no longer exist, the server keeps those too
+    /// (RFC 3501 §6.3.9). Asked by `LIST`'s own selection where it has one (RFC 5258 §3.1; `LSUB`
+    /// isn't in IMAP4rev2, RFC 9051 appendix E).
+    pub fn subscribed(&mut self) -> Result<HashSet<String>> {
+        let cmd = if self.has("LIST-EXTENDED") || self.has("IMAP4REV2") { "LIST (SUBSCRIBED) \"\" \"*\"" } else { "LSUB \"\" \"*\"" };
+        let rs = self.cmd(&[Part::Text(cmd)])?;
+        let mut out = HashSet::new();
+        for r in rs {
+            let Response::MailboxData(MailboxDatum::List(l)) = r else { continue };
+            // `LSUB` may name the place of one subscribed to further down, which isn't itself.
+            if cmd.starts_with("LSUB") && l.name_attributes.iter().any(|a| matches!(a, NameAttribute::NoSelect)) {
+                continue;
+            }
+            if out.len() < SERVER_FOLDERS_MAX {
+                out.insert(l.name.to_string());
+            }
+        }
+        Ok(out)
+    }
+
+    /// Subscribe to a folder, or no longer: the folder itself isn't touched.
+    pub fn subscribe(&mut self, folder: &str, on: bool) -> Result<()> {
+        let verb = if on { "SUBSCRIBE" } else { "UNSUBSCRIBE" };
+        self.cmd(&[Part::Text(&format!("{verb} {}", mailbox_arg(folder)))]).map(|_| ())
     }
 
     /// Delete every message in a folder for good.

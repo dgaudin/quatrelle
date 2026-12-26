@@ -258,6 +258,8 @@ impl AccountConfig {
             send_from: Vec::new(),
             user_agent: None,
             online_only: false,
+            hidden_folders: Vec::new(),
+            subscribed_only: false,
             shared_online: false,
             public_favorites_kept: false,
             oauth_client_id: None,

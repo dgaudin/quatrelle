@@ -5372,3 +5372,19 @@ Junk level	High	高
 	Mail sent to the list this message was written to is never treated as junk	このメールの宛先のリストに送られたメールは迷惑メールとして扱われません
 	Mail sent to {list} is never treated as junk	{list} 宛てのメールは迷惑メールとして扱われません
 	Mail sent to {n} lists is never treated as junk	{n} 件のリスト宛てのメールは迷惑メールとして扱われません
+# IMAP folders: subscriptions
+	Unsubscribe	購読解除
+	IMAP folders…	IMAP フォルダー…
+	IMAP folders	IMAP フォルダー
+	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	購読を解除したフォルダーはここに表示されなくなり、このコンピューターにも保存されません。メールとともにサーバーに残ります。
+	Show only the subscribed folders	購読しているフォルダーのみ表示
+	Without this, a folder unsubscribed from elsewhere is still shown here	オフの場合、別の場所で購読を解除したフォルダーもここに表示されます
+	Find a folder	フォルダーを検索
+	This account's mail is filed there: it's always shown	このアカウントのメールの保存先のため、常に表示されます
+	only an IMAP server keeps subscriptions to folders	フォルダーの購読を保持するのは IMAP サーバーだけです
+	connect first: the server keeps these subscriptions	先に接続してください。これらの購読はサーバーが保持しています
+	The subscriptions weren't changed: {error}	購読は変更されませんでした: {error}
+	{folder} is no longer shown here. It's still on the server: IMAP folders brings it back.	{folder} はここに表示されなくなりました。サーバーには残っています。「IMAP フォルダー」で戻せます。
+	Unsubscribe from folder	フォルダーの購読を解除
+	Change folder subscriptions	フォルダーの購読を変更
+	Close IMAP folders	IMAP フォルダーを閉じる

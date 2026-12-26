@@ -5386,3 +5386,19 @@ Junk level	High	高
 	Mail sent to the list this message was written to is never treated as junk	寄到此郵件所寄清單的郵件絕不會被視為垃圾郵件
 	Mail sent to {list} is never treated as junk	寄到 {list} 的郵件絕不會被視為垃圾郵件
 	Mail sent to {n} lists is never treated as junk	寄到 {n} 個清單的郵件絕不會被視為垃圾郵件
+# IMAP folders: subscriptions
+	Unsubscribe	取消訂閱
+	IMAP folders…	IMAP 資料夾…
+	IMAP folders	IMAP 資料夾
+	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	取消訂閱的資料夾不再顯示於此，也不再保存在這部電腦上。它及其郵件仍保留在伺服器上。
+	Show only the subscribed folders	僅顯示已訂閱的資料夾
+	Without this, a folder unsubscribed from elsewhere is still shown here	若不勾選，在別處取消訂閱的資料夾仍會顯示於此
+	Find a folder	尋找資料夾
+	This account's mail is filed there: it's always shown	此帳戶的郵件存放於其中：一律顯示
+	only an IMAP server keeps subscriptions to folders	只有 IMAP 伺服器保存資料夾的訂閱
+	connect first: the server keeps these subscriptions	請先連線：這些訂閱保存在伺服器上
+	The subscriptions weren't changed: {error}	訂閱未變更：{error}
+	{folder} is no longer shown here. It's still on the server: IMAP folders brings it back.	{folder} 不再顯示於此。它仍在伺服器上：可透過「IMAP 資料夾」恢復顯示。
+	Unsubscribe from folder	取消訂閱資料夾
+	Change folder subscriptions	變更資料夾訂閱
+	Close IMAP folders	關閉 IMAP 資料夾

@@ -409,6 +409,12 @@ impl Session {
         match op {
             Op::CreateFolder { .. } => {}
             Op::RenameFolder { from, to } => {
+                // Those hidden inside it stay hidden under their new paths.
+                if self.account_mut(account).is_some_and(|a| a.config.hidden_folders_follow(from, to, delimiter))
+                    && let Err(e) = self.save_accounts()
+                {
+                    log::warn!("{account}: the folders hidden weren't kept under their new paths: {e}");
+                }
                 self.cache.retain(|(acc, f), _| acc != account || !quatrelle_model::is_within(f, from, delimiter));
                 if let View::Folder { account: va, folder } = &mut self.view
                     && va == account

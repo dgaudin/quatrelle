@@ -5383,3 +5383,19 @@ Junk level	High	高
 	Mail sent to the list this message was written to is never treated as junk	发送到此邮件所发列表的邮件绝不会被视为垃圾邮件
 	Mail sent to {list} is never treated as junk	发送到 {list} 的邮件绝不会被视为垃圾邮件
 	Mail sent to {n} lists is never treated as junk	发送到 {n} 个列表的邮件绝不会被视为垃圾邮件
+# IMAP folders: subscriptions
+	Unsubscribe	取消订阅
+	IMAP folders…	IMAP 文件夹…
+	IMAP folders	IMAP 文件夹
+	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	取消订阅的文件夹不再显示在此处，也不再保存在此计算机上。它及其邮件仍保留在服务器上。
+	Show only the subscribed folders	仅显示已订阅的文件夹
+	Without this, a folder unsubscribed from elsewhere is still shown here	若不勾选，在别处取消订阅的文件夹仍会显示在此处
+	Find a folder	查找文件夹
+	This account's mail is filed there: it's always shown	此帐户的邮件存放在其中：始终显示
+	only an IMAP server keeps subscriptions to folders	只有 IMAP 服务器保存文件夹的订阅
+	connect first: the server keeps these subscriptions	请先连接：这些订阅保存在服务器上
+	The subscriptions weren't changed: {error}	订阅未更改：{error}
+	{folder} is no longer shown here. It's still on the server: IMAP folders brings it back.	{folder} 不再显示在此处。它仍在服务器上：可通过“IMAP 文件夹”恢复显示。
+	Unsubscribe from folder	取消订阅文件夹
+	Change folder subscriptions	更改文件夹订阅
+	Close IMAP folders	关闭 IMAP 文件夹

@@ -5375,3 +5375,19 @@ Junk level	High	Alto
 	Mail sent to the list this message was written to is never treated as junk	El correo enviado a la lista a la que se escribió este mensaje nunca se trata como no deseado
 	Mail sent to {list} is never treated as junk	El correo enviado a {list} nunca se trata como no deseado
 	Mail sent to {n} lists is never treated as junk	El correo enviado a {n} listas nunca se trata como no deseado
+# IMAP folders: subscriptions
+	Unsubscribe	Cancelar suscripción
+	IMAP folders…	Carpetas IMAP…
+	IMAP folders	Carpetas IMAP
+	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	Una carpeta cuya suscripción cancele deja de mostrarse aquí y de guardarse en este equipo. Permanece en el servidor, con su correo.
+	Show only the subscribed folders	Mostrar solo las carpetas suscritas
+	Without this, a folder unsubscribed from elsewhere is still shown here	Sin esto, una carpeta cuya suscripción se canceló en otro lugar se sigue mostrando aquí
+	Find a folder	Buscar una carpeta
+	This account's mail is filed there: it's always shown	El correo de esta cuenta se archiva ahí: se muestra siempre
+	only an IMAP server keeps subscriptions to folders	solo un servidor IMAP guarda suscripciones a carpetas
+	connect first: the server keeps these subscriptions	conéctese primero: el servidor guarda estas suscripciones
+	The subscriptions weren't changed: {error}	Las suscripciones no se cambiaron: {error}
+	{folder} is no longer shown here. It's still on the server: IMAP folders brings it back.	{folder} ya no se muestra aquí. Sigue en el servidor: «Carpetas IMAP» la recupera.
+	Unsubscribe from folder	Cancelar la suscripción a la carpeta
+	Change folder subscriptions	Cambiar las suscripciones a carpetas
+	Close IMAP folders	Cerrar carpetas IMAP

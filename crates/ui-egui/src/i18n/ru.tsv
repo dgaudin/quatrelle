@@ -5376,3 +5376,19 @@ Junk level	High	Высокий
 	Mail sent to the list this message was written to is never treated as junk	Письма в список, которому адресовано это сообщение, никогда не считаются нежелательными
 	Mail sent to {list} is never treated as junk	Письма на {list} никогда не считаются нежелательными
 	Mail sent to {n} lists is never treated as junk	Письма в списки ({n}) никогда не считаются нежелательными
+# IMAP folders: subscriptions
+	Unsubscribe	Отменить подписку
+	IMAP folders…	Папки IMAP…
+	IMAP folders	Папки IMAP
+	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	Папка, от которой вы отписались, больше не показывается здесь и не хранится на этом компьютере. Она остаётся на сервере вместе с письмами.
+	Show only the subscribed folders	Показывать только папки с подпиской
+	Without this, a folder unsubscribed from elsewhere is still shown here	Иначе папка, подписка на которую отменена в другом месте, по-прежнему показывается здесь
+	Find a folder	Найти папку
+	This account's mail is filed there: it's always shown	Сюда складывается почта этой учётной записи: папка показывается всегда
+	only an IMAP server keeps subscriptions to folders	подписки на папки хранит только сервер IMAP
+	connect first: the server keeps these subscriptions	сначала подключитесь: эти подписки хранит сервер
+	The subscriptions weren't changed: {error}	Подписки не изменены: {error}
+	{folder} is no longer shown here. It's still on the server: IMAP folders brings it back.	{folder} больше не показывается здесь. Папка осталась на сервере: её вернёт «Папки IMAP».
+	Unsubscribe from folder	Отменить подписку на папку
+	Change folder subscriptions	Изменить подписки на папки
+	Close IMAP folders	Закрыть папки IMAP

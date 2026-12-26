@@ -20,6 +20,7 @@ pub use directory::{CardState, CopyState, DirectoryAnswer, DirectoryView, VIEW_R
 pub(crate) use directory::{Directory, bare_name, directory_key};
 mod folder_edits;
 pub(crate) use folder_edits::FolderCopy;
+pub use folder_edits::SubscriptionsView;
 mod follow_up;
 pub(crate) use follow_up::{FollowUpDays, MAX_FOLLOW_UP, written_message_id};
 mod mailbox_settings;

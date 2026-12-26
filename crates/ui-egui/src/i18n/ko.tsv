@@ -5374,3 +5374,19 @@ Junk level	High	높음
 	Mail sent to the list this message was written to is never treated as junk	이 메일이 보내진 목록으로 온 메일은 정크로 처리되지 않습니다
 	Mail sent to {list} is never treated as junk	{list}(으)로 보낸 메일은 정크로 처리되지 않습니다
 	Mail sent to {n} lists is never treated as junk	{n}개 목록으로 보낸 메일은 정크로 처리되지 않습니다
+# IMAP folders: subscriptions
+	Unsubscribe	구독 취소
+	IMAP folders…	IMAP 폴더…
+	IMAP folders	IMAP 폴더
+	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	구독을 취소한 폴더는 더 이상 여기에 표시되거나 이 컴퓨터에 보관되지 않습니다. 메일과 함께 서버에 남아 있습니다.
+	Show only the subscribed folders	구독한 폴더만 표시
+	Without this, a folder unsubscribed from elsewhere is still shown here	이 옵션이 없으면 다른 곳에서 구독을 취소한 폴더도 여기에 계속 표시됩니다
+	Find a folder	폴더 찾기
+	This account's mail is filed there: it's always shown	이 계정의 메일이 보관되는 폴더이므로 항상 표시됩니다
+	only an IMAP server keeps subscriptions to folders	폴더 구독은 IMAP 서버에만 저장됩니다
+	connect first: the server keeps these subscriptions	먼저 연결하세요. 이 구독은 서버에 저장됩니다
+	The subscriptions weren't changed: {error}	구독이 변경되지 않았습니다: {error}
+	{folder} is no longer shown here. It's still on the server: IMAP folders brings it back.	{folder}이(가) 더 이상 여기에 표시되지 않습니다. 서버에는 그대로 있으며 'IMAP 폴더'에서 다시 표시할 수 있습니다.
+	Unsubscribe from folder	폴더 구독 취소
+	Change folder subscriptions	폴더 구독 변경
+	Close IMAP folders	IMAP 폴더 닫기

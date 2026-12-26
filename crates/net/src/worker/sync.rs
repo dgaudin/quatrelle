@@ -12,6 +12,7 @@ mod listing;
 pub(super) use listing::BEFORE_FOLDERS_SAVED;
 pub(super) mod numbers;
 mod searching;
+mod subscriptions;
 pub(super) mod zones;
 
 impl Worker {

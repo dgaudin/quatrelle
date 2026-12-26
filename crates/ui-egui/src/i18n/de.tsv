@@ -5371,3 +5371,19 @@ Junk level	High	Hoch
 	Mail sent to the list this message was written to is never treated as junk	E-Mails an die Liste, an die diese Nachricht ging, werden nie als Junk behandelt
 	Mail sent to {list} is never treated as junk	E-Mails an {list} werden nie als Junk behandelt
 	Mail sent to {n} lists is never treated as junk	E-Mails an {n} Listen werden nie als Junk behandelt
+# IMAP folders: subscriptions
+	Unsubscribe	Abonnement kündigen
+	IMAP folders…	IMAP-Ordner…
+	IMAP folders	IMAP-Ordner
+	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	Ein Ordner, dessen Abonnement Sie kündigen, wird hier nicht mehr angezeigt und nicht auf diesem Computer behalten. Er bleibt mit seinen E-Mails auf dem Server.
+	Show only the subscribed folders	Nur abonnierte Ordner anzeigen
+	Without this, a folder unsubscribed from elsewhere is still shown here	Andernfalls wird ein Ordner, dessen Abonnement anderswo gekündigt wurde, hier weiterhin angezeigt
+	Find a folder	Ordner suchen
+	This account's mail is filed there: it's always shown	Hier werden E-Mails dieses Kontos abgelegt: Er wird immer angezeigt
+	only an IMAP server keeps subscriptions to folders	nur ein IMAP-Server speichert Ordnerabonnements
+	connect first: the server keeps these subscriptions	zuerst verbinden: der Server speichert diese Abonnements
+	The subscriptions weren't changed: {error}	Die Abonnements wurden nicht geändert: {error}
+	{folder} is no longer shown here. It's still on the server: IMAP folders brings it back.	{folder} wird hier nicht mehr angezeigt. Der Ordner ist noch auf dem Server: „IMAP-Ordner“ bringt ihn zurück.
+	Unsubscribe from folder	Ordnerabonnement kündigen
+	Change folder subscriptions	Ordnerabonnements ändern
+	Close IMAP folders	IMAP-Ordner schließen

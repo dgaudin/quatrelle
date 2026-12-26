@@ -140,6 +140,14 @@ pub struct AccountConfig {
     /// read on the server when it's opened.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub public_favorites_kept: bool,
+    /// IMAP: the folders unsubscribed from here, by their paths: not shown nor kept on this
+    /// computer while the server says they aren't subscribed to (`addr/subscriptions.rs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden_folders: Vec<String>,
+    /// IMAP: only the folders subscribed to on the server are shown, whoever unsubscribed from
+    /// the others.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub subscribed_only: bool,
     /// Microsoft sign-in through an organisation's own app registration: its Application
     /// (client) ID, in place of the one built into this copy of Quatrelle (a single-tenant
     /// registration, say, whose administrator approved it for the organisation).
