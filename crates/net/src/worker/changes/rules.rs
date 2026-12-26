@@ -218,7 +218,10 @@ impl Worker {
                 s.login(&user, &secret)?;
             }
             let listed = s.list();
-            let own_body = s.get(crate::sieve::SCRIPT).ok();
+            let mut own_body = s.get(crate::sieve::SCRIPT).ok();
+            if listed.as_ref().is_ok_and(|(_, active)| active.as_deref() == Some(crate::sieve::SCRIPT)) {
+                self.write_again_if_outdated(&mut s, &mut own_body, categories);
+            }
             let bodies = foreign_scripts(&mut s, &listed);
             s.logout();
             let (names, active) = listed?;

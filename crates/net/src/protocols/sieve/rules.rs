@@ -31,9 +31,19 @@ pub(super) fn extensions(rules: &[Rule]) -> Vec<(&'static str, &'static str)> {
     out
 }
 
+/// Which way rules are written.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Written {
+    /// The marks first: `fileinto` gives the copy it files the flags set before it (RFC 5232 §5),
+    /// not those set after.
+    Now,
+    /// In the rule's own order, as up to version 1.14: to know a script written so.
+    Before,
+}
+
 /// A rule as Sieve statements: `""` for one that can never match, and for one with any part this
 /// server can't do (without that part it would do something else, to other mail).
-pub(super) fn rule_script(r: &Rule, categories: &[(String, String)], me: &[String]) -> String {
+pub(super) fn rule_script(r: &Rule, categories: &[(String, String)], me: &[String], how: Written) -> String {
     if !r.is_complete() || !r.within_bounds() || !r.server_ready_for(ServerKind::Sieve) {
         return String::new();
     }
@@ -59,9 +69,9 @@ pub(super) fn rule_script(r: &Rule, categories: &[(String, String)], me: &[Strin
     for c in &r.exceptions {
         match condition_test(c, me) {
             Some(t) => unless.push(t),
-            // One's own address isn't known: whether the exception holds can't be told.
-            None if about_me(c) && !me.iter().any(|a| !a.trim().is_empty()) => return String::new(),
-            None => {}
+            // It says nothing, or one's own address isn't known: without it, the rule would reach
+            // more mail than it reads.
+            None => return String::new(),
         }
     }
     let test = match unless.len() {
@@ -69,14 +79,12 @@ pub(super) fn rule_script(r: &Rule, categories: &[(String, String)], me: &[Strin
         1 => format!("allof({combined}, not {})", unless.remove(0)),
         _ => format!("allof({combined}, not anyof({}))", unless.join(", ")),
     };
-    let mut actions = String::new();
-    for a in &r.actions {
-        for line in action_lines(a, categories) {
-            actions.push_str("    ");
-            actions.push_str(&line);
-            actions.push_str("\r\n");
-        }
+    let mut lines: Vec<String> = r.actions.iter().flat_map(|a| action_lines(a, categories)).collect();
+    if how == Written::Now {
+        // (A stable sort: the rest in the rule's order.)
+        lines.sort_by_key(|l| !l.starts_with("addflag "));
     }
+    let mut actions: String = lines.iter().map(|l| format!("    {l}\r\n")).collect();
     if actions.is_empty() {
         return String::new();
     }
@@ -86,14 +94,15 @@ pub(super) fn rule_script(r: &Rule, categories: &[(String, String)], me: &[Strin
     format!("if {test} {{\r\n{actions}}}\r\n")
 }
 
-fn about_me(c: &Condition) -> bool {
-    matches!(c, Condition::OnlyToMe | Condition::ToMe | Condition::CcMe | Condition::ToOrCcMe | Condition::NotToMe)
-}
-
 /// Strings as a Sieve list, the empty ones left out (`None`: nothing left).
 fn list(v: &[String]) -> Option<String> {
     let items: Vec<String> = v.iter().map(|t| t.trim()).filter(|t| !t.is_empty()).map(sieve_str).collect();
     (!items.is_empty()).then(|| format!("[{}]", items.join(", ")))
+}
+
+/// `text` in a `:matches` pattern, for itself (RFC 5228 §2.7.1).
+fn literal(text: &str) -> String {
+    text.chars().flat_map(|c| matches!(c, '*' | '?' | '\\').then_some('\\').into_iter().chain([c])).collect()
 }
 
 /// A condition as a Sieve test (`None`: it can't be one, or an empty text matches nothing).
@@ -102,7 +111,13 @@ fn condition_test(c: &Condition, me: &[String]) -> Option<String> {
         let t = t.trim();
         (!t.is_empty()).then(|| sieve_str(t))
     };
-    let sent_to_me = |fields: &str| list(me).map(|me| format!("address :is {fields} {me}"));
+    // Each of the person's addresses, and the same with a detail after a `+` (RFC 5233).
+    let sent_to_me = |fields: &str| {
+        let detailed: Vec<String> =
+            me.iter().filter_map(|a| a.trim().rsplit_once('@')).map(|(n, d)| format!("{}+*@{}", literal(n), literal(d))).collect();
+        let is = format!("address :is {fields} {}", list(me)?);
+        Some(list(&detailed).map_or(is.clone(), |d| format!("anyof({is}, address :matches {fields} {d})")))
+    };
     Some(match c {
         Condition::From(t) => format!("header :contains \"from\" {}", text(t)?),
         Condition::To(t) => format!("header :contains [\"to\", \"cc\"] {}", text(t)?),

@@ -4,9 +4,11 @@
 //! written over the server's own (issue #214): what wasn't changed goes back as the server wrote
 //! it, and the people it names keep the entries the server had.
 
+use quatrelle_model::organize::ServerKind;
+
 use super::*;
 use crate::exchange::inbox_rules::{
-    Tests, actions_there, attaches, copy_folder, forwards, importance_word, is_address, redirects, same_parts, sent_to,
+    Tests, actions_there, attaches, copy_folder, forwards, importance_word, is_address, not_known_whole, redirects, said_whole, same_parts, sent_to,
 };
 
 /// A rule test's values, as Exchange writes a list of them.
@@ -22,21 +24,22 @@ fn unique(v: &mut Vec<String>) {
 }
 
 /// A rule as Exchange's `InboxRules` hold it, for `CreateRuleOperation` / `SetRuleOperation`.
-/// Only the parts Exchange can express are written; the engine never sends the others.
+/// Refused when a part of it can't be written: it would be another rule.
 ///
 /// Written as the schema has it (`RulePredicatesType`, `RuleActionsType`): each test and action
 /// once, in the schema's order, and the yes-or-no ones saying `true`. Exchange refuses anything
 /// else with the whole update: `<t:Delete/>` (an empty boolean) or a sender test after a subject
 /// test was enough for every rule sent from here to be turned down. The same test twice (two
 /// "from" tests) becomes one list, which Exchange matches when any of it does.
-pub(crate) fn inbox_rule_xml(r: &Rule, folder: Option<&str>, priority: usize, id: Option<&str>) -> String {
-    format!(
+pub(crate) fn inbox_rule_xml(r: &Rule, folder: Option<&str>, priority: usize, id: Option<&str>) -> Result<String> {
+    said_whole(r, ServerKind::Exchange)?;
+    Ok(format!(
         "<t:Rule>{}<t:Conditions>{}</t:Conditions>{}<t:Actions>{}</t:Actions></t:Rule>",
         rule_head(r, priority, id),
         tests_xml(&r.conditions, None),
         exceptions_xml(r, None),
         actions_xml(r, folder, None)
-    )
+    ))
 }
 
 /// A rule's id, name, place and switch.
@@ -214,11 +217,12 @@ fn as_addresses(texts: &[String], was: Option<&El>) -> Option<String> {
 /// `r`, changed here, written over `was`, the server's own element for it (issue #214): of its
 /// conditions, its exceptions and its actions, what wasn't changed goes back as the server wrote
 /// it, and the people it names that are still named keep the entries the server
-/// had. A rule Quatrelle can't say whole (`server_rule` gives none) is written as it is here.
-pub(crate) fn inbox_rule_over(r: &Rule, folder: Option<&str>, priority: usize, id: &str, was: &El) -> String {
-    let Some(old) = server_rule(was).rule else {
-        return inbox_rule_xml(r, folder, priority, Some(id));
-    };
+/// had. One with a part Quatrelle can't say (`server_rule` gives no rule) is refused: written as
+/// it is here, it would lose that part.
+pub(crate) fn inbox_rule_over(r: &Rule, folder: Option<&str>, priority: usize, id: &str, was: &El) -> Result<String> {
+    said_whole(r, ServerKind::Exchange)?;
+    let there = server_rule(was);
+    let old = there.rule.ok_or_else(|| not_known_whole(&there.name))?;
     let actions = actions_there(r, folder);
     let conditions = match was.child("Conditions") {
         Some(c) if old.match_all == r.match_all && same_parts(&old.conditions, &r.conditions) => xml_of(c),
@@ -232,5 +236,5 @@ pub(crate) fn inbox_rule_over(r: &Rule, folder: Option<&str>, priority: usize, i
         Some(a) if old.stop == r.stop && same_parts(&old.actions, &actions) => xml_of(a),
         _ => format!("<t:Actions>{}</t:Actions>", actions_xml(r, folder, was.child("Actions"))),
     };
-    format!("<t:Rule>{}{conditions}{exceptions}{actions}</t:Rule>", rule_head(r, priority, Some(id)))
+    Ok(format!("<t:Rule>{}{conditions}{exceptions}{actions}</t:Rule>", rule_head(r, priority, Some(id))))
 }

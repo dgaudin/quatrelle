@@ -85,9 +85,9 @@ fn rules_become_sieve() {
     assert!(
         s.contains(
             r#"if allof(header :contains "from" "billing@x.example", header :contains "subject" "invoice") {
-    fileinto "INBOX/Invoices";
     addflag "\\Seen";
     addflag "$label2";
+    fileinto "INBOX/Invoices";
     stop;
 }"#
         ),
@@ -255,7 +255,9 @@ fn a_written_script_parses_back_to_the_same_rules() {
         let got = b.rule.as_ref().expect("runnable");
         assert_eq!(&got.conditions, &r.conditions, "{}", b.name);
         assert_eq!(got.match_all, r.match_all, "{}", b.name);
-        assert_eq!(&got.actions, &r.actions, "{}", b.name);
+        // The marks come first in the script, whatever the rule's order.
+        let (marks, rest): (Vec<_>, Vec<_>) = r.actions.iter().cloned().partition(|a| !matches!(a, RuleAction::MoveTo(_)));
+        assert_eq!(got.actions, [marks, rest].concat(), "{}", b.name);
         assert_eq!(got.stop, r.stop, "{}", b.name);
     }
 }

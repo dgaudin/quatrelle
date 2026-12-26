@@ -268,8 +268,8 @@ impl Client {
                 return Err(NetError::No(format!("“{who}” isn't an address the rule can send to")));
             }
             let rule = match known.and_then(|id| listed.iter().find(|e| rule_id(e) == id).map(|e| (id, e))) {
-                Some((id, was)) => writing::inbox_rule_over(r, folder.as_deref(), i + 1, id, was),
-                None => inbox_rule_xml(r, folder.as_deref(), i + 1, known),
+                Some((id, was)) => writing::inbox_rule_over(r, folder.as_deref(), i + 1, id, was)?,
+                None => inbox_rule_xml(r, folder.as_deref(), i + 1, known)?,
             };
             if known.is_some() {
                 ops.push_str(&format!("<t:SetRuleOperation>{rule}</t:SetRuleOperation>"));
@@ -391,7 +391,7 @@ pub fn rules_listed(doc: &El) -> Vec<quatrelle_model::organize::ForeignRule> {
 /// A rule as Exchange's XML holds it, written from Quatrelle's (the writer the server takes), to
 /// read back. For the fuzz target.
 #[doc(hidden)]
-pub fn rule_written(r: &Rule, folder: Option<&str>, priority: usize, id: Option<&str>) -> String {
+pub fn rule_written(r: &Rule, folder: Option<&str>, priority: usize, id: Option<&str>) -> Result<String> {
     inbox_rule_xml(r, folder, priority, id)
 }
 
@@ -417,6 +417,6 @@ pub fn rule_read(el: &El) -> quatrelle_model::organize::ForeignRule {
 /// A rule changed here, written over the server's element for it (`was`, its id kept), as the
 /// server is sent it (issue #214). For the fuzz target.
 #[doc(hidden)]
-pub fn rule_written_over(was: &El, r: &Rule, folder: Option<&str>) -> String {
+pub fn rule_written_over(was: &El, r: &Rule, folder: Option<&str>) -> Result<String> {
     writing::inbox_rule_over(r, folder, 1, &rule_id(was), was)
 }

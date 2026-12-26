@@ -481,6 +481,10 @@ impl Settings {
 /// The settings themselves (and the user's own script, which it includes) are kept in the first
 /// lines.
 pub fn script(s: &Settings, include: Option<&str>, addresses: &[String]) -> String {
+    script_as(s, include, addresses, rules::Written::Now)
+}
+
+fn script_as(s: &Settings, include: Option<&str>, addresses: &[String], how: rules::Written) -> String {
     let v = &s.vacation;
     fn one_line<T: serde::Serialize>(v: &T) -> String {
         serde_json::to_string(v).unwrap_or_default().replace(['\r', '\n'], " ")
@@ -517,7 +521,7 @@ pub fn script(s: &Settings, include: Option<&str>, addresses: &[String]) -> Stri
         out.push_str(&format!("require [{}];\r\n", req.iter().map(|r| sieve_str(r)).collect::<Vec<_>>().join(", ")));
     }
     for r in &s.rules {
-        out.push_str(&rules::rule_script(r, &s.categories, addresses));
+        out.push_str(&rules::rule_script(r, &s.categories, addresses, how));
     }
     if let Some(p) = include {
         out.push_str(&format!("include :personal {};\r\n", sieve_str(p)));
@@ -561,11 +565,25 @@ pub fn read_rules(s: &str) -> Vec<Rule> {
 
 /// The rules our script `text` runs, when it is, word for word, the one written from the settings
 /// it names (its first lines say them, but it's the statements the server runs: another program
-/// may have changed those). `None` otherwise.
+/// may have changed those). `None` otherwise. One written as up to version 1.14 is ours too.
 pub fn own_rules(text: &str, addresses: &[String], categories: &[(String, String)]) -> Option<Vec<Rule>> {
+    ours_as(text, addresses, categories, rules::Written::Now).or_else(|| ours_as(text, addresses, categories, rules::Written::Before))
+}
+
+/// The rules of our script `text` when it's word for word one of ours, and written as up to
+/// version 1.14 in a way that does something else: a rule that files a message and marks it filed
+/// it without the mark. To be written again.
+pub fn outdated_rules(text: &str, addresses: &[String], categories: &[(String, String)]) -> Option<Vec<Rule>> {
+    match ours_as(text, addresses, categories, rules::Written::Now) {
+        Some(_) => None,
+        None => ours_as(text, addresses, categories, rules::Written::Before),
+    }
+}
+
+fn ours_as(text: &str, addresses: &[String], categories: &[(String, String)], how: rules::Written) -> Option<Vec<Rule>> {
     let settings = Settings { vacation: read_script(text)?, rules: read_rules(text), categories: categories.to_vec() };
     let same = |a: &str, b: &str| a.lines().map(str::trim_end).eq(b.lines().map(str::trim_end));
-    same(&script(&settings, read_previous(text).as_deref(), addresses), text).then_some(settings.rules)
+    same(&script_as(&settings, read_previous(text).as_deref(), addresses, how), text).then_some(settings.rules)
 }
 
 fn read_previous(s: &str) -> Option<String> {

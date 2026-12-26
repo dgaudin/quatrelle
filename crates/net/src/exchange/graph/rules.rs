@@ -154,17 +154,25 @@ impl Client {
                 return Err(NetError::No(format!("“{who}” isn't an address the rule can send to")));
             }
         }
+        // All written before any is sent: one refused leaves the others as they were.
+        let mut going: Vec<(Option<&str>, Value)> = Vec::with_capacity(wanted.len());
         for (i, (r, folder)) in wanted.iter().enumerate() {
             let sequence = r.priority.and_then(|p| usize::try_from(p).ok()).unwrap_or(i + 1);
-            match known.get(i).and_then(Option::as_deref) {
+            let id = known.get(i).and_then(Option::as_deref);
+            let was = id.and_then(|id| listed.iter().find(|t| t.get("id").and_then(Value::as_str) == Some(id)));
+            going.push(match was {
+                Some(was) => (id, message_rule_changes(r, folder.as_deref(), sequence, was)?),
+                None => (None, message_rule_json(r, folder.as_deref(), sequence)?),
+            });
+        }
+        for (id, body) in going {
+            match id {
                 Some(id) => {
-                    let was = listed.iter().find(|t| t.get("id").and_then(Value::as_str) == Some(id)).unwrap_or(&Value::Null);
-                    let body = message_rule_changes(r, folder.as_deref(), sequence, was);
                     let path = format!("/me/mailFolders/inbox/messageRules/{}", seg(id));
                     self.send_raw("PATCH", &path, "application/json", serde_json::to_vec(&body).map_err(|e| NetError::Protocol(e.to_string()))?)?;
                 }
                 None => {
-                    self.post("/me/mailFolders/inbox/messageRules", &message_rule_json(r, folder.as_deref(), sequence))?;
+                    self.post("/me/mailFolders/inbox/messageRules", &body)?;
                 }
             }
         }
@@ -213,7 +221,7 @@ fn adopted_rules(wanted: &[(Rule, Option<String>)], listed: &[Value]) -> Vec<Opt
     let mut claimed: Vec<String> = wanted.iter().filter_map(|(r, _)| r.remote_id.clone()).filter(|id| !id.is_empty()).collect();
     let mut out = Vec::with_capacity(wanted.len());
     for (r, folder) in wanted {
-        let ours = (new(r)).then(|| tests_of(&message_rule_json(r, folder.as_deref(), 0)));
+        let ours = new(r).then(|| message_rule_json(r, folder.as_deref(), 0).ok()).flatten().map(|v| tests_of(&v));
         let found = ours.and_then(|ours| {
             listed.iter().find_map(|t| {
                 let id = t.get("id")?.as_str().filter(|id| !id.is_empty() && !claimed.iter().any(|c| c == id))?;
@@ -241,9 +249,12 @@ pub fn listed_rule_read(rule: &Value) -> Option<quatrelle_model::organize::Forei
     rule_read(rule)
 }
 
-/// What is sent to change a rule Graph listed. For the fuzz target.
+/// What is sent to change a rule Graph listed (`{}`: to make one). For the fuzz target.
 #[doc(hidden)]
-pub fn rule_changes(rule: &Rule, folder: Option<&str>, was: &Value) -> Value {
+pub fn rule_changes(rule: &Rule, folder: Option<&str>, was: &Value) -> Result<Value> {
+    if was.as_object().is_some_and(serde_json::Map::is_empty) {
+        return message_rule_json(rule, folder, 1);
+    }
     message_rule_changes(rule, folder, 1, was)
 }
 

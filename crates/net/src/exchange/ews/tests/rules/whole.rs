@@ -67,7 +67,7 @@ fn every_part_of_a_rule_is_written_and_read_back() {
             *f = "id:F2".into();
         }
     });
-    let xml = inbox_rule_xml(&written, None, 3, Some("R1"));
+    let xml = inbox_rule_xml(&written, None, 3, Some("R1")).unwrap();
     let back = read_back(&xml).into_iter().next().and_then(|f| f.rule).unwrap_or_else(|| panic!("{xml}"));
     alike(&back, &r);
     // In the schema's order ([MS-OXWSRULES] 2.2.4.4, 2.2.4.1): Exchange refuses any other.
@@ -112,15 +112,57 @@ fn outlooks_rule_changed_here_keeps_its_exception_and_its_forward() {
     ));
     let rule = server_rule(&was).rule.unwrap();
     assert_eq!(rule.exceptions, [Condition::From("Ben Chan".into())]);
-    let xml = rule_written_over(&was, &Rule { name: "Very urgent".into(), ..rule.clone() }, None);
+    let xml = rule_written_over(&was, &Rule { name: "Very urgent".into(), ..rule.clone() }, None).unwrap();
     assert!(xml.contains(&parts), "{xml}");
     // One more to send to: the others as the server wrote them; the exception too.
     let more =
         Rule { actions: vec![RuleAction::Forward(vec!["Ben Chan".into(), "ann@example.org".into(), "zoe@example.org".into()])], ..rule.clone() };
-    let xml = rule_written_over(&was, &more, None);
+    let xml = rule_written_over(&was, &more, None).unwrap();
     assert!(xml.contains(&format!("<t:ForwardToRecipients>{BEN}{ANN}<t:Address><t:EmailAddress>zoe@example.org")), "{xml}");
     assert!(xml.contains(&format!("<t:Exceptions><t:FromAddresses>{BEN}</t:FromAddresses></t:Exceptions>")), "{xml}");
     // The exception taken off: none left there.
-    let xml = rule_written_over(&was, &Rule { exceptions: vec![], ..rule }, None);
+    let xml = rule_written_over(&was, &Rule { exceptions: vec![], ..rule }, None).unwrap();
     assert!(!xml.contains("Exceptions"), "{xml}");
+}
+
+/// A part the server has and Quatrelle doesn't know is never written over, whatever changed here:
+/// the rule would do more than it did.
+#[test]
+fn a_rule_with_a_part_not_known_is_not_written_over() {
+    let was = |parts: &str| {
+        element(&format!(
+            "<t:RuleId Id=\"R7\"/><t:DisplayName>Urgent</t:DisplayName><t:Priority>2</t:Priority><t:IsEnabled>true</t:IsEnabled>\
+             <t:Conditions><t:ContainsSubjectStrings><t:String>x</t:String></t:ContainsSubjectStrings></t:Conditions>{parts}\
+             <t:Actions><t:Delete>true</t:Delete></t:Actions>"
+        ))
+    };
+    let r = Rule { name: "Renamed".into(), ..server_rule(&was("")).rule.unwrap() };
+    assert!(try_over(&was(""), &r).is_ok());
+    assert!(try_over(&was("<t:Exceptions><t:FlaggedForAction>FollowUp</t:FlaggedForAction></t:Exceptions>"), &r).is_err());
+}
+
+/// A test that would be left out of what is written isn't: the rule isn't sent.
+#[test]
+fn a_rule_is_never_written_wider_than_it_reads() {
+    let gone = |conditions: Vec<Condition>, exceptions: Vec<Condition>| Rule {
+        name: "Gone".into(),
+        conditions,
+        exceptions,
+        actions: vec![RuleAction::DeleteForGood],
+        ..Default::default()
+    };
+    assert!(writable(&gone(vec![Condition::ToMe], vec![])).is_ok());
+    for c in [Condition::From("".into()), Condition::Body(vec![" ".into()]), Condition::Size { min: None, max: None }, Condition::Bulk] {
+        assert!(writable(&gone(vec![Condition::ToMe, c.clone()], vec![])).is_err(), "{c:?}");
+        assert!(writable(&gone(vec![Condition::ToMe], vec![c.clone()])).is_err(), "{c:?}");
+    }
+    assert!(writable(&gone(vec![], vec![])).is_err(), "every message");
+}
+
+fn try_over(was: &El, r: &Rule) -> std::result::Result<String, String> {
+    rule_written_over(was, r, None).map_err(|e| e.to_string())
+}
+
+fn writable(r: &Rule) -> std::result::Result<String, String> {
+    inbox_rule_xml(r, None, 1, None).map_err(|e| e.to_string())
 }

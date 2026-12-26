@@ -5,7 +5,9 @@
 //! (2.2.4.1, `messageRuleActions`) are each kept once, under other names.
 
 use quatrelle_model::Sensitivity;
-use quatrelle_model::organize::{Condition, Rule, RuleAction};
+use quatrelle_model::organize::{Condition, Rule, RuleAction, ServerKind};
+
+use crate::{NetError, Result};
 
 /// The tests of a rule, each kept once: the words of two of the same become one list, which
 /// the server matches when any of it does (`Rule::server_blockers_for` keeps at home the rules
@@ -105,6 +107,24 @@ pub(super) fn is_address(t: &str) -> bool {
 /// something else: it isn't sent.
 pub(super) fn unreachable(r: &Rule, named: &[String]) -> Option<String> {
     r.recipients().into_iter().find(|t| !is_address(t) && !named.iter().any(|n| n == t.trim()))
+}
+
+/// Refuses `r` when any part of it would be lost in what `kind` is sent: without a test, the
+/// server would run it on more mail than it reads.
+pub(super) fn said_whole(r: &Rule, kind: ServerKind) -> Result<()> {
+    if !r.is_whole() || !r.within_bounds() {
+        return Err(NetError::No(format!("the rule “{}” has a test that says nothing: it isn't sent, as it would reach other mail", r.name)));
+    }
+    match r.server_blockers_for(kind).first() {
+        Some(why) => Err(NetError::No(format!("the rule “{}” isn't sent: the server can't do all of it ({why})", r.name))),
+        None => Ok(()),
+    }
+}
+
+/// What is said when the server's rule has a part Quatrelle doesn't know: it isn't written over,
+/// as that part would be lost.
+pub(super) fn not_known_whole(name: &str) -> NetError {
+    NetError::No(format!("the rule “{name}” was changed elsewhere, with a part Quatrelle doesn't know: change it there"))
 }
 
 /// The people the actions of a rule send to, one kind of sending at a time.

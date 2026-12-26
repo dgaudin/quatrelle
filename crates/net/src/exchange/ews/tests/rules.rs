@@ -84,12 +84,12 @@ fn a_rule_of_people_changed_here_keeps_what_wasnt_changed() {
     // The actions changed: the people as they came.
     let mut marked = rule.clone();
     marked.actions.push(RuleAction::Categorize("Team".into()));
-    let xml = rule_written_over(&was, &marked, Some("F-team"));
+    let xml = rule_written_over(&was, &marked, Some("F-team")).unwrap();
     assert!(xml.contains(&format!("<t:Conditions><t:FromAddresses>{BEN}{ANN}</t:FromAddresses></t:Conditions>")), "{xml}");
     assert!(xml.contains("<t:AssignCategories><t:String>Team</t:String></t:AssignCategories>"), "{xml}");
 
     // A person changed: Ben as he came, in his place; Carl by his address.
-    let xml = rule_written_over(&was, &with_senders(&rule, &["Ben Chan", "carl@example.org"]), Some("F-team"));
+    let xml = rule_written_over(&was, &with_senders(&rule, &["Ben Chan", "carl@example.org"]), Some("F-team")).unwrap();
     let carl = "<t:Address><t:EmailAddress>carl@example.org</t:EmailAddress><t:RoutingType>SMTP</t:RoutingType></t:Address>";
     assert!(xml.contains(&format!("<t:FromAddresses>{BEN}{carl}</t:FromAddresses>")), "{xml}");
     assert!(!xml.contains("ann@example.org") && !xml.contains("ContainsSenderStrings"), "{xml}");
@@ -100,11 +100,11 @@ fn a_rule_of_people_changed_here_keeps_what_wasnt_changed() {
     assert_eq!(back.conditions, vec![Condition::FromAny(vec!["Ben Chan".into(), "carl@example.org".into()])]);
 
     // Swapped: each keeps their own entry.
-    let xml = rule_written_over(&was, &with_senders(&rule, &["ann@example.org", "Ben Chan"]), Some("F-team"));
+    let xml = rule_written_over(&was, &with_senders(&rule, &["ann@example.org", "Ben Chan"]), Some("F-team")).unwrap();
     assert!(xml.contains(&format!("<t:FromAddresses>{ANN}{BEN}</t:FromAddresses>")), "{xml}");
 
     // A word among them: the sender's words, as "from contains" says.
-    let xml = rule_written_over(&was, &with_senders(&rule, &["Ben Chan", "newsletter"]), Some("F-team"));
+    let xml = rule_written_over(&was, &with_senders(&rule, &["Ben Chan", "newsletter"]), Some("F-team")).unwrap();
     assert!(xml.contains("<t:ContainsSenderStrings><t:String>Ben Chan</t:String><t:String>newsletter</t:String></t:ContainsSenderStrings>"), "{xml}");
     assert!(!xml.contains("FromAddresses"), "{xml}");
 
@@ -115,7 +115,7 @@ fn a_rule_of_people_changed_here_keeps_what_wasnt_changed() {
          <t:Actions><t:MarkAsRead>true</t:MarkAsRead></t:Actions>",
     );
     let rule = server_rule(&words).rule.unwrap_or_else(|| panic!("read"));
-    let xml = rule_written_over(&words, &with_senders(&rule, &["ann@example.org", "carl@example.org"]), None);
+    let xml = rule_written_over(&words, &with_senders(&rule, &["ann@example.org", "carl@example.org"]), None).unwrap();
     assert!(xml.contains("<t:ContainsSenderStrings>") && !xml.contains("FromAddresses"), "{xml}");
 }
 
@@ -172,7 +172,7 @@ proptest! {
         let mut said: Vec<String> = people.iter().map(|(t, _)| t.clone()).collect();
         said[at] = "someone-new@example.com".into();
         let edited = with_senders(&rule, &said.iter().map(String::as_str).collect::<Vec<_>>());
-        let xml = rule_written_over(&was, &edited, Some("F-team"));
+        let xml = rule_written_over(&was, &edited, Some("F-team")).unwrap();
         let new = "<t:Address><t:EmailAddress>someone-new@example.com</t:EmailAddress><t:RoutingType>SMTP</t:RoutingType></t:Address>";
         let expected: String = people.iter().enumerate().map(|(i, (_, e))| if i == at { new } else { e.as_str() }).collect();
         prop_assert!(xml.contains(&format!("<t:FromAddresses>{expected}</t:FromAddresses>")), "{}", xml);
@@ -213,7 +213,7 @@ fn a_rule_that_reads_otherwise_written_back_is_kept_as_it_is() {
                     Condition::To(_) => Condition::To("new@fuzz.example".into()),
                     _ => Condition::Subject("new".into()),
                 };
-                let written = rule_written_over(el, &changed, None);
+                let written = rule_written_over(el, &changed, None).unwrap();
                 let back = read_back(&written).into_iter().next().and_then(|r| r.rule);
                 assert_eq!(back.map(|b| b.conditions), Some(changed.conditions), "{written}");
             }

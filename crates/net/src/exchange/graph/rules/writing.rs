@@ -4,13 +4,14 @@
 //! Graph: Quatrelle's rules written as `messageRules` hold them, and what is sent to change one
 //! the server has.
 
-use quatrelle_model::organize::{Condition, Rule, RuleAction};
+use quatrelle_model::organize::{Condition, Rule, RuleAction, ServerKind};
 use serde_json::{Map, Value, json};
 
 use super::reading::{parts_of, person, rule_read};
 use crate::exchange::inbox_rules::{
-    Tests, actions_there, attaches, copy_folder, forwards, importance_word, is_address, redirects, same_parts, sent_to,
+    Tests, actions_there, attaches, copy_folder, forwards, importance_word, is_address, not_known_whole, redirects, said_whole, same_parts, sent_to,
 };
+use crate::{NetError, Result};
 
 /// The same texts once, whatever their case.
 fn unique(v: &[String]) -> Vec<&str> {
@@ -137,9 +138,10 @@ fn actions_json(r: &Rule, folder: Option<&str>, was: Option<&Value>) -> Map<Stri
     out
 }
 
-/// A rule as Graph's `messageRules` hold it, to make it. Only the parts Exchange can express are
-/// written; the engine never sends the others (`Rule::server_blockers_for`).
-pub(super) fn message_rule_json(r: &Rule, folder: Option<&str>, sequence: usize) -> Value {
+/// A rule as Graph's `messageRules` hold it, to make it. Refused when a part of it can't be
+/// written: it would be another rule.
+pub(super) fn message_rule_json(r: &Rule, folder: Option<&str>, sequence: usize) -> Result<Value> {
+    said_whole(r, ServerKind::Graph)?;
     let mut out = json!({
         "displayName": r.name,
         "sequence": sequence,
@@ -151,7 +153,7 @@ pub(super) fn message_rule_json(r: &Rule, folder: Option<&str>, sequence: usize)
     if !exceptions.is_empty() {
         out["exceptions"] = Value::Object(exceptions);
     }
-    out
+    Ok(out)
 }
 
 /// `now`, over what the server had: a `PATCH` may keep what isn't said ("existing properties that
@@ -165,22 +167,25 @@ fn over(mut now: Map<String, Value>, was: Option<&Value>) -> Value {
 }
 
 /// What is sent to change `was`, a rule as the server listed it, into `r`: of its conditions, its
-/// exceptions and its actions, those that changed.
-pub(super) fn message_rule_changes(r: &Rule, folder: Option<&str>, sequence: usize, was: &Value) -> Value {
-    let old = rule_read(was).and_then(|f| f.rule);
+/// exceptions and its actions, those that changed. One with a part Quatrelle can't say is refused:
+/// written over, it would lose that part.
+pub(super) fn message_rule_changes(r: &Rule, folder: Option<&str>, sequence: usize, was: &Value) -> Result<Value> {
+    said_whole(r, ServerKind::Graph)?;
+    let there = rule_read(was).ok_or_else(|| NetError::No(format!("the rule “{}” can't be read on the server", r.name)))?;
+    let old = there.rule.ok_or_else(|| not_known_whole(&there.name))?;
     let mut out = json!({ "displayName": r.name, "sequence": sequence, "isEnabled": r.enabled });
-    if !old.as_ref().is_some_and(|o| same_parts(&o.conditions, &r.conditions)) {
+    if !same_parts(&old.conditions, &r.conditions) {
         let was = was.get("conditions");
         out["conditions"] = over(tests_json(&r.conditions, was), was);
     }
     let none = parts_of(was, "exceptions").is_empty() && r.exceptions.is_empty();
-    if !none && !old.as_ref().is_some_and(|o| same_parts(&o.exceptions, &r.exceptions)) {
+    if !none && !same_parts(&old.exceptions, &r.exceptions) {
         let was = was.get("exceptions");
         out["exceptions"] = over(tests_json(&r.exceptions, was), was);
     }
-    if !old.as_ref().is_some_and(|o| o.stop == r.stop && same_parts(&o.actions, &actions_there(r, folder))) {
+    if old.stop != r.stop || !same_parts(&old.actions, &actions_there(r, folder)) {
         let was = was.get("actions");
         out["actions"] = over(actions_json(r, folder, was), was);
     }
-    out
+    Ok(out)
 }

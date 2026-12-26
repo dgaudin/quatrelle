@@ -37,6 +37,8 @@ fuzz_target!(|data: &[u8]| {
         }
         // Left alone, none of its parts is sent.
         let same = rule_changes(&rule, None, was);
+        assert!(same.is_ok() || !rule.is_whole() || !rule.server_ready_for(ServerKind::Graph), "{rule:?}");
+        let Ok(same) = same else { continue };
         for part in ["conditions", "exceptions", "actions"] {
             assert!(same.get(part).is_none(), "{part} of a rule left alone: {same}");
         }
@@ -44,7 +46,7 @@ fuzz_target!(|data: &[u8]| {
         if !rule.server_ready_for(ServerKind::Graph) || rule.recipients().iter().any(|a| !a.contains('@')) {
             continue;
         }
-        let mut sent = rule_changes(&rule, None, &json!({}));
+        let Ok(mut sent) = rule_changes(&rule, None, &json!({})) else { continue };
         sent["id"] = json!("R1");
         if let Some(back) = listed_rule_read(&sent).and_then(|f| f.rule) {
             assert_eq!(parts(&back)[1].is_empty(), parts(&rule)[1].is_empty(), "an exception lost: {sent}");

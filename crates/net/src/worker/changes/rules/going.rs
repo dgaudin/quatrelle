@@ -42,6 +42,27 @@ impl Worker {
         Ok((rule, moves))
     }
 
+    /// Write Quatrelle's own script again when it's one of version 1.14 or before whose marks came
+    /// too late for the mail it files: the same rules, nothing asked. When that fails, the script
+    /// there goes on as it did, and it's tried again at the next read.
+    pub(super) fn write_again_if_outdated<S: std::io::Read + std::io::Write>(
+        &self,
+        s: &mut crate::sieve::Client<S>,
+        body: &mut Option<String>,
+        categories: &[(String, String)],
+    ) {
+        let own = self.own_addresses();
+        let Some(rules) = body.as_deref().and_then(|b| crate::sieve::outdated_rules(b, &own, categories)) else { return };
+        s.addresses = own;
+        match s.set_rules(rules, categories.to_vec()).and_then(|()| s.get(crate::sieve::SCRIPT)) {
+            Ok(now) => {
+                log::info!("{}: the rules on the server were written again, the marks first", self.acc.id);
+                *body = Some(now);
+            }
+            Err(e) => log::warn!("{}: the rules on the server couldn't be written again: {e}", self.acc.id),
+        }
+    }
+
     /// Quatrelle's own script as the watch reads it. While it's word for word what Quatrelle
     /// writes, its rules are those it names; once another program changed it, they're read from
     /// its statements, as anyone's.

@@ -58,8 +58,11 @@ fn conditions_and_actions_as_sieve() {
     let me = ["me@example.org".to_string(), "alias@example.org".to_string()];
     let says = |c: Condition| said(&rule(vec![c], vec![], vec![RuleAction::MarkRead]), &me);
     for (c, test) in [
-        (Condition::ToMe, r#"if address :is "to" ["me@example.org", "alias@example.org"] {"#),
-        (Condition::NotToMe, r#"if not address :is "to" ["me@example.org", "alias@example.org"] {"#),
+        (
+            Condition::ToMe,
+            r#"if anyof(address :is "to" ["me@example.org", "alias@example.org"], address :matches "to" ["me+*@example.org", "alias+*@example.org"]) {"#,
+        ),
+        (Condition::NotToMe, r#"if not anyof(address :is "to" ["me@example.org", "#),
         (Condition::Sensitivity(Sensitivity::Confidential), r#"if header :is "sensitivity" "Company-Confidential" {"#),
         (Condition::Sensitivity(Sensitivity::Normal), r#"if not header :is "sensitivity" ["Personal", "Private", "Company-Confidential"] {"#),
         (Condition::Size { min: Some(2), max: Some(3) }, "if allof(not size :under 2048, not size :over 3072) {"),
@@ -68,6 +71,8 @@ fn conditions_and_actions_as_sieve() {
         let s = says(c);
         assert!(s.contains(test), "{test}\n{s}");
     }
+    let odd = said(&rule(vec![Condition::ToMe], vec![], vec![RuleAction::MarkRead]), &["a*b?@example.org".into()]);
+    assert!(odd.contains(r#"address :matches "to" ["a\\*b\\?+*@example.org"]"#), "{odd}");
     let s = says(Condition::Received { after: Some(0), before: Some(86_399) });
     assert!(s.contains(r#"require ["imap4flags", "date", "relational"];"#), "{s}");
     assert!(s.contains(r#""gt" "date" "1970-01-01""#) && s.contains(r#""lt" "date" "1970-01-02""#), "up to the last second of the day: {s}");

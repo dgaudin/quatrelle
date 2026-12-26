@@ -103,7 +103,8 @@ fuzz_target!(|data: &[u8]| {
     let rules = ews::rules_listed(&root);
     assert!(rules.len() <= 500, "{} rules", rules.len());
     for r in rules.iter().filter_map(|r| r.rule.as_ref()) {
-        let xml = ews::rule_written(r, Some("inbox-id"), 1, r.remote_id.as_deref());
+        // One whose tests would be lost isn't written.
+        let Ok(xml) = ews::rule_written(r, Some("inbox-id"), 1, r.remote_id.as_deref()) else { continue };
         let again = read_back(&xml);
         assert_eq!(again.len(), 1, "a rule written and read back");
         if let Some(a) = again.first() {
@@ -120,10 +121,10 @@ fuzz_target!(|data: &[u8]| {
     // and, said whole, with the change in it.
     for el in ews::rule_elements_listed(&root) {
         let Some(mut r) = ews::rule_read(&el).rule else { continue };
-        let xml = ews::rule_written_over(&el, &r, Some("inbox-id"));
+        let Ok(xml) = ews::rule_written_over(&el, &r, Some("inbox-id")) else { continue };
         assert_eq!(read_back(&xml).len(), 1, "a rule written over unchanged and read back");
         r.conditions.push(Condition::Subject("quatrelle-fuzz-edit".into()));
-        let xml = ews::rule_written_over(&el, &r, Some("inbox-id"));
+        let Ok(xml) = ews::rule_written_over(&el, &r, Some("inbox-id")) else { continue };
         let again = read_back(&xml);
         assert_eq!(again.len(), 1, "a rule written over and read back");
         if let Some(back) = again.first().and_then(|a| a.rule.as_ref()) {

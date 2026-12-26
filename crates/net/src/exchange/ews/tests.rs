@@ -391,7 +391,7 @@ fn a_rule_is_written_as_exchange_reads_it() {
         refused: None,
         ..Default::default()
     };
-    let x = inbox_rule_xml(&r, Some("F1"), 3, None);
+    let x = inbox_rule_xml(&r, Some("F1"), 3, None).unwrap();
     for empty in ["<t:Delete/>", "<t:MarkAsRead/>", "<t:StopProcessingRules/>"] {
         assert!(!x.contains(empty), "{x}");
     }
@@ -473,7 +473,7 @@ fn a_rule_from_several_people_can_be_changed_here() {
     let rule = r.rule.unwrap();
     assert_eq!(rule.conditions, vec![Condition::FromAny(vec!["nagios@asp.example".into(), "zabbix@asp.example".into()])]);
     assert_eq!(rule.actions, vec![RuleAction::Delete]);
-    let xml = inbox_rule_xml(&rule, None, 1, Some("R5"));
+    let xml = inbox_rule_xml(&rule, None, 1, Some("R5")).unwrap();
     assert!(
         xml.contains(
             "<t:ContainsSenderStrings><t:String>nagios@asp.example</t:String><t:String>zabbix@asp.example</t:String></t:ContainsSenderStrings>"
@@ -508,14 +508,14 @@ fn a_rule_that_moves_mail_can_be_changed_here() {
     assert_eq!(rule.actions, vec![RuleAction::MoveTo("id:AAMkAD-folder".into()), RuleAction::MarkRead]);
     assert_eq!(rule.priority, Some(7), "its place among the server's rules");
     // Changed here, it goes back with that place, so the rules around it keep theirs.
-    let xml = inbox_rule_xml(&rule, Some("AAMkAD-folder"), 1, Some("R3"));
+    let xml = inbox_rule_xml(&rule, Some("AAMkAD-folder"), 1, Some("R3")).unwrap();
     assert!(xml.contains("<t:Priority>7</t:Priority>"), "{xml}");
     assert!(xml.contains("<t:RuleId Id=\"R3\">R3</t:RuleId>"), "{xml}");
     assert!(xml.contains("<t:MoveToFolder><t:FolderId Id=\"AAMkAD-folder\"/></t:MoveToFolder>"), "{xml}");
     // A new one goes where the caller puts it.
     let mut fresh = rule.clone();
     fresh.priority = None;
-    assert!(inbox_rule_xml(&fresh, None, 4, None).contains("<t:Priority>4</t:Priority>"));
+    assert!(inbox_rule_xml(&fresh, None, 4, None).unwrap().contains("<t:Priority>4</t:Priority>"));
 }
 
 /// A server's own rule is turned off and removed where it lives, everything else in it
