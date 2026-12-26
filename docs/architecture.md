@@ -380,6 +380,11 @@ across all accounts such as *All Inboxes*), the filter and search, the message l
 focus, the open message (`Reading`, parsed on demand from the cached source), the message being
 written (`Compose`), preferences and status-bar notices.
 
+- How the list looks ([message-list.md](message-list.md)): its columns and sort are `Session::list_look`
+  (`session/prefs/columns/look.rs`: every folder's, or the one shown's own), its rules
+  `prefs.formatting` (`session/prefs/formatting.rs`). `Session::row_style` tries them on a message; the
+  window keeps what it says per row (`ui-egui/src/panes/list/looks.rs`) until `Session::revision`, the rules,
+  the categories or the minute change.
 - The open message's body can be got ready away from the window's thread
   (`session/opening/prepare.rs`): once the app turns it on (`defer_bodies`, after the start-up
   `--cmd`s, where there is a reading lane), showing a message queues a `BodyWork` (read from the

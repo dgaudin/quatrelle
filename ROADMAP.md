@@ -757,3 +757,7 @@ local-first, media-aware v1); the fuller request is
   are stopped here; a rule an earlier version would misread is written so that it leaves it aside. Rules made in
   Outlook with the text, an exception or a forward are changed over the server's own copy. Tried against the
   fake servers only: `gaps.md` #1.
+- **2026-12-26** — **The message list, your way** (`docs/message-list.md`): the table's columns chosen, sized and
+  ordered for every folder or one alone; and rules that change how a message looks, in cards and in the table,
+  each looked at once for a row and never at each frame, their colours always brought to ones that read.
+  What is left: `gaps.md` #17.
