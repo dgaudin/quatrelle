@@ -75,7 +75,12 @@ pub fn html_to_text(html: &str) -> String {
 /// Markdown decoration (`**` around bold words), no links as footnotes, bounded. Never panics;
 /// returns an empty string when conversion fails.
 pub fn html_to_plain(html: &str) -> String {
-    let html = match html.char_indices().nth(TIP_HTML_MAX) {
+    html_to_plain_max(html, TIP_HTML_MAX)
+}
+
+/// [`html_to_plain`], reading `max` characters at most.
+pub(crate) fn html_to_plain_max(html: &str, max: usize) -> String {
+    let html = match html.char_indices().nth(max) {
         Some((i, _)) => html.get(..i).unwrap_or(html),
         None => html,
     };

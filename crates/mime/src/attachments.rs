@@ -16,6 +16,7 @@ pub use tnef::{
 mod delivery;
 mod flowed;
 mod index_text;
+pub(crate) mod inside;
 mod kept;
 mod kind;
 mod out;
@@ -29,6 +30,7 @@ pub use delivery::{DeliveryReport, MAX_IDS, MAX_REPORTED, Reported, delivery_rep
 pub use index_text::{INDEX_RULE, IndexDoc, MAX_INDEX_CHARS, index_doc};
 #[doc(hidden)]
 pub use index_text::{IndexStats, index_doc_stats};
+pub use inside::{FILES_RULE, FileText, FilesText, MAX_FILES_SOURCE, files_text};
 pub use kept::{FileSizes, Files, file_sizes, files_by};
 pub use kind::{MAX_KIND_PART, MeetingMail, Report, meeting_mail, message_kind, report_of_status};
 pub(crate) use kind::{from_header, is_report};

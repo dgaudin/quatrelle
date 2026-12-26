@@ -10,6 +10,9 @@
 
 use std::io::Read;
 
+mod text;
+pub(crate) use text::text;
+
 /// Largest archive read, and largest part unpacked from it.
 const MAX_FILE: usize = 64 << 20;
 const MAX_PART: u64 = 32 << 20;
@@ -130,7 +133,11 @@ impl<'a> Zip<'a> {
 
     /// A part by its name (case-insensitive, as Office itself reads them).
     fn read(&self, name: &str) -> Option<Vec<u8>> {
-        let e = self.entries.iter().find(|e| e.name.eq_ignore_ascii_case(name))?;
+        self.unpack(self.entries.iter().find(|e| e.name.eq_ignore_ascii_case(name))?, MAX_PART)
+    }
+
+    /// An entry unpacked, `max` bytes at most, whatever size it says it has.
+    fn unpack(&self, e: &Entry, max: u64) -> Option<Vec<u8>> {
         if e.size > MAX_PART {
             return None;
         }
@@ -143,10 +150,10 @@ impl<'a> Zip<'a> {
         let start = e.local.checked_add(30)?.checked_add(name_len)?.checked_add(extra)?;
         let raw = d.get(start..start.checked_add(e.compressed)?)?;
         match e.method {
-            0 => Some(raw.to_vec()),
+            0 => Some(raw.get(..usize::try_from(max).unwrap_or(usize::MAX).min(raw.len()))?.to_vec()),
             8 => {
                 let mut out = Vec::new();
-                flate2::read::DeflateDecoder::new(raw).take(MAX_PART).read_to_end(&mut out).ok()?;
+                flate2::read::DeflateDecoder::new(raw).take(max).read_to_end(&mut out).ok()?;
                 Some(out)
             }
             _ => None,
@@ -169,40 +176,52 @@ enum Tok<'a> {
     Text(String),
 }
 
-/// The XML split into tags and text; comments, declarations and processing instructions left
-/// out.
-fn tokens(xml: &str) -> Vec<Tok<'_>> {
-    let mut out = Vec::new();
-    let mut rest = xml;
-    while !rest.is_empty() && out.len() < 2_000_000 {
-        match rest.find('<') {
-            Some(0) => {
-                let Some(close) = crate::html::tag_end(rest.as_bytes(), 1) else { break };
-                let tag = rest.get(1..close).unwrap_or_default();
-                rest = rest.get(close + 1..).unwrap_or_default();
-                if tag.starts_with('?') || tag.starts_with('!') {
-                    continue;
+/// The XML split into tags and text, a piece at a time; comments, declarations and processing
+/// instructions left out. A document type's own entities are never followed: `&name;` stays as
+/// written, so none grows into gigabytes.
+struct Tokens<'a> {
+    rest: &'a str,
+}
+
+impl<'a> Iterator for Tokens<'a> {
+    type Item = Tok<'a>;
+
+    fn next(&mut self) -> Option<Tok<'a>> {
+        while !self.rest.is_empty() {
+            match self.rest.find('<') {
+                Some(0) => {
+                    let Some(close) = crate::html::tag_end(self.rest.as_bytes(), 1) else {
+                        self.rest = "";
+                        return None;
+                    };
+                    let tag = self.rest.get(1..close).unwrap_or_default();
+                    self.rest = self.rest.get(close + 1..).unwrap_or_default();
+                    if tag.starts_with('?') || tag.starts_with('!') {
+                        continue;
+                    }
+                    if let Some(name) = tag.strip_prefix('/') {
+                        return Some(Tok::End(name.trim()));
+                    }
+                    let empty = tag.ends_with('/');
+                    let tag = tag.trim_end_matches('/');
+                    let (name, attrs) = tag.split_once(|c: char| c.is_whitespace()).unwrap_or((tag, ""));
+                    return Some(Tok::Start { name, attrs, empty });
                 }
-                if let Some(name) = tag.strip_prefix('/') {
-                    out.push(Tok::End(name.trim()));
-                    continue;
+                Some(i) => {
+                    let text = unescape(self.rest.get(..i).unwrap_or_default());
+                    self.rest = self.rest.get(i..).unwrap_or_default();
+                    return Some(Tok::Text(text));
                 }
-                let empty = tag.ends_with('/');
-                let tag = tag.trim_end_matches('/');
-                let (name, attrs) = tag.split_once(|c: char| c.is_whitespace()).unwrap_or((tag, ""));
-                out.push(Tok::Start { name, attrs, empty });
-            }
-            Some(i) => {
-                out.push(Tok::Text(unescape(rest.get(..i).unwrap_or_default())));
-                rest = rest.get(i..).unwrap_or_default();
-            }
-            None => {
-                out.push(Tok::Text(unescape(rest)));
-                break;
+                None => return Some(Tok::Text(unescape(std::mem::take(&mut self.rest)))),
             }
         }
+        None
     }
-    out
+}
+
+/// The pieces of an XML part ([`Tokens`]), the first two million.
+fn tokens(xml: &str) -> Vec<Tok<'_>> {
+    Tokens { rest: xml }.take(2_000_000).collect()
 }
 
 fn unescape(s: &str) -> String {

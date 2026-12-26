@@ -1,0 +1,4 @@
+=word/document.xml
+<w:document><w:p><w:r><w:t>Lease &amp; terms</w:t><w:tab/><w:delText>gone</w:delText></w:r></w:p></w:document>
+=word/footnotes.xml
+<w:p><w:t>note</w:t></w:p>

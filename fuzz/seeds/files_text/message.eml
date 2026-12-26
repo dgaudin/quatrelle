@@ -1,0 +1,17 @@
+From: a@studio.example
+Content-Type: multipart/mixed; boundary=b
+
+--b
+Content-Type: text/plain
+
+Hi
+--b
+Content-Type: message/rfc822
+Content-Disposition: attachment; filename="m.eml"
+
+Subject: in
+Content-Type: text/plain; name="n.txt"
+Content-Disposition: attachment
+
+words
+--b--
