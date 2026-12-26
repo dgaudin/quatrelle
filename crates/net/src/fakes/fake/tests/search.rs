@@ -18,6 +18,9 @@ fn a_query_becomes_imap_search_keys() {
     );
     assert_eq!(imap_criteria("is:flagged -is:unread"), Some(vec![a("FLAGGED"), a("SEEN")]));
     assert_eq!(imap_criteria("has:attachment"), None, "nothing IMAP can ask");
+    assert_eq!(imap_criteria("infile:lease"), None, "what the files say is looked for here");
+    assert_eq!(imap_criteria("ana infile:lease"), Some(vec![a("TEXT"), st("ana")]));
+    assert!(crate::sync::word_query("infile:lease").is_none_or(|q| !format!("{q:?}").contains("infile:")));
     assert_eq!(imap_criteria(""), None);
     assert_eq!(imap_criteria("Grüße"), Some(vec![a("TEXT"), st("grüße")]));
     // Sizes; a list as nested ORs (left to the list when one name is several words).

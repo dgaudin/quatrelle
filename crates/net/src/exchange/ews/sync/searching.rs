@@ -23,6 +23,8 @@ pub(crate) fn aqs_of(query: &str) -> String {
     let mut out: Vec<String> = Vec::new();
     for c in q.clauses.iter().filter(|c| !c.negated) {
         let part = match &c.term {
+            // Looked for in the files read on this computer.
+            Term::Words(Field::Files, _) | Term::Phrase(Field::Files, _) => continue,
             Term::Words(field, ws) => {
                 let prefix = match field {
                     Field::From => "from:",
@@ -30,7 +32,7 @@ pub(crate) fn aqs_of(query: &str) -> String {
                     Field::Subject => "subject:",
                     Field::Body => "body:",
                     Field::Attachment => "attachment:",
-                    Field::Any => "",
+                    Field::Any | Field::Files => "",
                 };
                 ws.iter().map(|w| format!("{prefix}{w}")).collect::<Vec<_>>().join(" ")
             }
@@ -42,7 +44,7 @@ pub(crate) fn aqs_of(query: &str) -> String {
                     Field::Subject => "subject:",
                     Field::Body => "body:",
                     Field::Attachment => "attachment:",
-                    Field::Any => "",
+                    Field::Any | Field::Files => "",
                 };
                 format!("{prefix}\"{s}\"")
             }

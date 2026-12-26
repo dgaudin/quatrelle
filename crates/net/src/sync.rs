@@ -270,14 +270,14 @@ pub fn imap_criteria(query: &str) -> Option<Vec<SearchArg>> {
                 out.push(atom("NOT"));
             }
         };
-        // IMAP has no key for a file's name: that's left out, never asked as words of the text.
+        // IMAP has no key for a file's name or text: that's left out, never asked as words of the text.
         let key = |f: &Field| match f {
             Field::Any => Some("TEXT"),
             Field::From => Some("FROM"),
             Field::To => Some("TO"),
             Field::Subject => Some("SUBJECT"),
             Field::Body => Some("BODY"),
-            Field::Attachment => None,
+            Field::Attachment | Field::Files => None,
         };
         match &c.term {
             Term::Words(f, words) => {
@@ -375,6 +375,8 @@ pub fn word_query(query: &str) -> Option<WordQuery> {
         Field::Subject => "subject:",
         Field::Body => "body:",
         Field::Attachment => "attachment:",
+        // Never asked (below).
+        Field::Files => "",
     };
     // A word as written when it's plain (a prefix match, as the list's own search), quoted
     // otherwise; quotes and backslashes can't be asked for and are dropped.
@@ -391,6 +393,9 @@ pub fn word_query(query: &str) -> Option<WordQuery> {
             _ => &mut parts,
         };
         match &c.term {
+            // Exchange's `attachment:` finds names and texts alike: what the files say is looked
+            // for in those read on this computer.
+            Term::Words(Field::Files, _) | Term::Phrase(Field::Files, _) => {}
             Term::Words(f, words) => {
                 for w in words.iter().filter(|w| !w.is_empty()).take(8) {
                     parts.push(format!("{not}{}{}", prefix(f), word(w)));

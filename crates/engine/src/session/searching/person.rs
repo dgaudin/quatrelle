@@ -145,12 +145,15 @@ impl PersonActivity {
         }
         let mail = |m: &Arc<Summary>| {
             let names = names.get(&m.key).map(String::as_str);
-            let doc = Doc { summary: m, body: None, names, indexed: false, awaiting: false };
+            let doc = Doc { summary: m, body: None, names, files: None, indexed: false, awaiting: false };
             if q.matches(&doc) {
                 return true;
             }
             q.needs_body()
-                && self.texts.get(&m.key).is_some_and(|text| q.matches(&Doc { summary: m, body: Some(text), names, indexed: false, awaiting: false }))
+                && self
+                    .texts
+                    .get(&m.key)
+                    .is_some_and(|text| q.matches(&Doc { summary: m, body: Some(text), names, files: None, indexed: false, awaiting: false }))
         };
         let mut out = PersonActivity { threads: Vec::new(), ..self.clone() };
         for t in &self.threads {

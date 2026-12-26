@@ -27,6 +27,8 @@ const LANE_WAIT: i64 = 20;
 pub(crate) struct Prepared {
     version: u64,
     kept: Kept,
+    /// The words of its files.
+    inside: Option<super::super::inside::Inside>,
 }
 
 /// What the session and the lane's work share.
@@ -74,9 +76,10 @@ impl IndexWork {
             let Some((account, folder)) = next else { return };
             let version = self.store.folder_version(&account, &folder);
             let kept = prepare(&self.store, &account, &folder);
+            let inside = super::super::inside::load(&self.store, &account, &folder);
             let mut a = lock(&self.shared);
             a.working = None;
-            a.ready.insert((account, folder), Prepared { version, kept });
+            a.ready.insert((account, folder), Prepared { version, kept, inside });
         }
     }
 }
@@ -157,6 +160,9 @@ impl Session {
             }
         };
         let p = got?;
+        if let Some(i) = p.inside.filter(|_| self.prefs.search_in_files) {
+            ix.inside.entry(k).or_insert(i);
+        }
         // Its list changed since the lane took it back: taken back here, against the list now.
         if self.store.as_ref().map_or(0, |s| s.folder_version(account, folder)) != p.version {
             return Some(self.kept_folder(account, folder));

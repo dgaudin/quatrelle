@@ -7,6 +7,7 @@ use crate::*;
 
 mod arrivals;
 mod handing;
+mod inside;
 #[cfg(test)]
 mod tests;
 
@@ -14,6 +15,7 @@ pub use arrivals::ARRIVALS_MAX;
 pub(crate) use arrivals::Arrivals;
 use handing::HANDED;
 pub use handing::Handed;
+pub use inside::KeptFiles;
 
 /// The end of the mark a message taken out of the Outbox has beside its files while any of them
 /// is left ([`Store::outbox_remove`]).
@@ -79,6 +81,8 @@ impl Store {
     /// Keep a message's source, noted as come ([`Store::take_arrivals`]).
     pub fn write_body(&self, key: &MessageKey, raw: &[u8]) -> Result<()> {
         self.files.write(&self.body_path(key), raw)?;
+        // (Written again, its files may not be those read.)
+        self.remove_files_text(key);
         self.note_arrival(key);
         Ok(())
     }
@@ -117,6 +121,7 @@ impl Store {
     pub fn keep_bodies(&self, bodies: &[(MessageKey, Vec<u8>)]) -> Result<()> {
         self.write_bodies(bodies)?;
         for (key, _) in bodies {
+            self.remove_files_text(key);
             self.note_arrival(key);
         }
         Ok(())
@@ -124,6 +129,7 @@ impl Store {
 
     pub fn remove_body(&self, key: &MessageKey) {
         let _ = self.files.remove_file(&self.body_path(key));
+        self.remove_files_text(key);
     }
 
     /// Where a folder's kept search index lives, beside what it caches of its messages.

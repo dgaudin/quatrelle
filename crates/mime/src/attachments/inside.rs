@@ -12,6 +12,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use mail_parser::MessageParser;
 
+pub use quatrelle_model::search::FileText;
+
 use super::{Attached, AttachmentKind, attached, is_smime, text_preview_kind};
 use crate::html::html_to_plain_max;
 use crate::{HTML_MAX, TnefBody, index_doc, rtf_body};
@@ -39,15 +41,6 @@ const MAX_CHARS: usize = 1_000_000;
 const MAX_DEPTH: usize = 3;
 /// Longest name kept, in characters.
 const MAX_NAME: usize = 200;
-
-/// One attached file's text.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct FileText {
-    /// Its name, as the reading pane lists it; a file of an attached message after that message's
-    /// (`Minutes.eml › plan.pdf`).
-    pub name: String,
-    pub text: String,
-}
 
 /// What a message's files say.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -139,6 +132,10 @@ impl Reading<'_> {
             // (A text part comes here in UTF-8, whatever charset it named.)
             let text = as_text(&a.data);
             let text = head_of(&text, MAX_TEXT_FILE);
+            // A PGP message, signature or key says nothing in clear.
+            if text.trim_start().starts_with("-----BEGIN PGP ") {
+                return;
+            }
             let html = mime == "text/html" || file_name.to_ascii_lowercase().ends_with(".html") || file_name.to_ascii_lowercase().ends_with(".htm");
             self.keep(&name, &mut |out| {
                 out.push_lines(&if html { html_to_plain_max(text, HTML_MAX) } else { text.to_string() });

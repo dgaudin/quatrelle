@@ -10,11 +10,14 @@ mod person;
 
 mod answer;
 mod indexing;
+mod inside;
 mod pace;
 mod servers;
 use answer::Answer;
 pub(crate) use indexing::{BodyWords, SearchIndex};
 pub use indexing::{IndexWork, RereadWork};
+pub(crate) use inside::FilesReading;
+pub use inside::{FILES_AFTER_IDLE, InsideWork};
 pub(crate) use pace::Pace;
 pub use pace::SearchClock;
 pub use person::{PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread};

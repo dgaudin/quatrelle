@@ -266,6 +266,7 @@ impl Session {
             read_on_leave: None,
             body_words: HashMap::new(),
             body_words_bytes: 0,
+            files: Default::default(),
             registry: Arc::new(crate::cmd::registry()),
             // Compose ids also name Outbox entries, which outlive a session: start from the clock.
             next_id: u64::try_from(clock.now.max(0)).unwrap_or(0).saturating_mul(1000),

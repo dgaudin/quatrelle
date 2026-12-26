@@ -352,7 +352,8 @@ impl Store {
                     Some(d) => decoded.split(d).map(str::to_string).collect(),
                     None => vec![decoded],
                 };
-                let size = self.files.size(&self.folder_dir(account, &f.path));
+                // (What search keeps of the files attached isn't mail.)
+                let size = self.files.size(&self.folder_dir(account, &f.path)).saturating_sub(self.files_index_size(account, &f.path));
                 quatrelle_model::FolderSize { path, size, items: 0, folder: Some(f.path.clone()) }
             })
             .collect())

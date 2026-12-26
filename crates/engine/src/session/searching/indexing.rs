@@ -65,6 +65,8 @@ pub(crate) struct SearchIndex {
     /// The folders whose kept index has texts read as an earlier version read them, read again
     /// behind the search (`reread.rs`).
     pub(super) reread: Reread,
+    /// The words of the files attached, by folder (`inside.rs`).
+    pub(super) inside: HashMap<(String, String), super::inside::Inside>,
 }
 
 impl SearchIndex {
@@ -97,12 +99,13 @@ impl SearchIndex {
         let every = Query::default();
         let query = if self.words { query } else { &every };
         let offset = u32::try_from(self.keys.len()).unwrap_or(u32::MAX);
-        let mut out: Vec<u32> = self.index.candidates_in(query, docs.start..docs.end.min(offset)).into_iter().collect();
+        let mut out: Vec<u32> =
+            self.index.candidates_in(query, docs.start..docs.end.min(offset), &|w, r, out| self.beside(w, &r, out)).into_iter().collect();
         if let Some(b) = &self.building
             && docs.end > offset
         {
             let inside = docs.start.saturating_sub(offset)..docs.end - offset;
-            out.extend(b.index.candidates_in(query, inside).into_iter().map(|d| d.saturating_add(offset)));
+            out.extend(b.index.candidates_in(query, inside, &|_, _, _| {}).into_iter().map(|d| d.saturating_add(offset)));
         }
         out
     }
@@ -297,6 +300,7 @@ impl Session {
             answer: None,
             ahead: None,
             reread: Reread::default(),
+            inside: HashMap::new(),
         });
     }
 
@@ -322,7 +326,8 @@ impl Session {
                 ix.joining = false;
                 if let (Some(b), Some(k)) = (ix.building.take(), ix.scan.get(ix.folder).cloned()) {
                     ix.have.clear();
-                    join_folder(&mut ix, k, b);
+                    join_folder(&mut ix, k.clone(), b);
+                    ix.place_inside(&k);
                 }
                 ix.folder += 1;
                 ix.pos = 0;
@@ -344,6 +349,7 @@ impl Session {
                 let kept = if ix.words { self.kept_or_wait(&mut ix, &a, &f) } else { Some(Kept::No) };
                 // Being taken back on the lane: the search waits for it (the next call).
                 let Some(kept) = kept else { break };
+                self.load_inside(&mut ix, &a, &f);
                 match kept {
                     Kept::Whole(b) => {
                         ix.reread.note(&b, &a, &f);
@@ -351,7 +357,9 @@ impl Session {
                         // slice, so a first search after a restart doesn't load them all at once.
                         // Joined at once (read back, it's half the cost of one written).
                         self.search_pace.spend(b.keys.len().max(1));
-                        join_folder(&mut ix, (a, f), b);
+                        let k = (a, f);
+                        join_folder(&mut ix, k.clone(), b);
+                        ix.place_inside(&k);
                         ix.folder += 1;
                         continue;
                     }
@@ -464,6 +472,7 @@ impl Session {
         let all = n == came.len();
         if n > 0 {
             join_folder(ix, k.clone(), b);
+            ix.place_inside(k);
         }
         if all {
             ix.stale.retain(|s| s != k);

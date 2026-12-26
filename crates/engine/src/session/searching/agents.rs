@@ -50,7 +50,8 @@ impl Session {
         let mut unsure: Vec<(Arc<Summary>, bool)> = Vec::new();
         for (a, f) in folders {
             for m in self.folder_state(a, f).messages.iter().filter(|m| !m.flags.deleted) {
-                let doc = Doc { summary: m, body: if wants_body { Some("") } else { None }, names: None, indexed: false, awaiting: false };
+                let doc =
+                    Doc { summary: m, body: if wants_body { Some("") } else { None }, names: None, files: None, indexed: false, awaiting: false };
                 if q.matches(&doc) && leaves_out && m.has_attachments {
                     // Unless it has a file of a name left out: its source says.
                     unsure.push((m.clone(), true));
@@ -74,7 +75,15 @@ impl Session {
             };
             texts_read += 1;
             let names = names.then(|| quatrelle_mime::index_doc(&raw).names.join("\n"));
-            let doc = Doc { summary: &m, body: Some(&text), names: names.as_deref(), indexed: false, awaiting: false };
+            let files = if m.has_attachments { self.files_said(&m.key) } else { None };
+            let doc = Doc {
+                summary: &m,
+                body: Some(&text),
+                names: names.as_deref(),
+                files: files.as_deref().map(Vec::as_slice),
+                indexed: false,
+                awaiting: false,
+            };
             if q.matches(&doc) {
                 hits.push(m);
             }
@@ -86,13 +95,13 @@ impl Session {
     }
 }
 
-/// Whether the query has words or a phrase looked for in the whole message (any field, or the
-/// body): with no index, those are settled by reading the body.
+/// Whether the query has words or a phrase looked for in the whole message (any field, the body
+/// or what the files say): with no index, those are settled by reading the body.
 fn wants_body(q: &Query) -> bool {
     use quatrelle_model::search::{Field, Term};
     fn any(t: &Term) -> bool {
         match t {
-            Term::Phrase(Field::Any | Field::Body, _) | Term::Words(Field::Any | Field::Body, _) => true,
+            Term::Phrase(Field::Any | Field::Body | Field::Files, _) | Term::Words(Field::Any | Field::Body | Field::Files, _) => true,
             Term::AnyOf(ts) => ts.iter().any(any),
             Term::All(cs) => cs.iter().any(|c| any(&c.term)),
             _ => false,

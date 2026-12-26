@@ -12,14 +12,14 @@ pub fn search_filter(query: &str) -> Option<Value> {
     use quatrelle_model::search::{Field, Query, Term};
     let q = Query::parse(query);
     let mut conds = Vec::new();
-    // JMAP has no condition for a file's name: that's left out, never asked as words of the text.
+    // JMAP has no condition for a file's name or text: that's left out, never asked as words of the text.
     let field = |f: &Field| match f {
         Field::Any => Some("text"),
         Field::From => Some("from"),
         Field::To => Some("to"),
         Field::Subject => Some("subject"),
         Field::Body => Some("body"),
-        Field::Attachment => None,
+        Field::Attachment | Field::Files => None,
     };
     let holds = |f: &Field, text: &str| field(f).map(|f| json!({ f: text.chars().take(200).collect::<String>() }));
     let keyword = |k: &str, has: bool| if has { json!({"hasKeyword": k}) } else { json!({"notKeyword": k}) };

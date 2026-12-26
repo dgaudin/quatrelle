@@ -419,10 +419,13 @@ impl Session {
     /// only when the index can't settle it.
     fn answers(&mut self, looking: &Looking<'_>, m: &Summary, has_body: bool) -> bool {
         let body = if has_body && looking.query.needs_body() { self.words_of(&m.key) } else { None };
+        // (Only a message with files has a text of them.)
+        let files = if m.has_attachments && looking.query.needs_files() { self.files_said(&m.key) } else { None };
         looking.query.matches(&Doc {
             summary: m,
             body: body.as_deref(),
             names: body.as_ref().map(BodyWords::names),
+            files: files.as_deref().map(Vec::as_slice),
             indexed: true,
             awaiting: looking.awaiting.contains(&m.key),
         })

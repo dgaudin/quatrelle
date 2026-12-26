@@ -109,7 +109,7 @@ impl Session {
     /// Whether what came with a find answers `query`, its files having these names (`None`: not
     /// known).
     fn holds_as_told(&self, query: &Query, check: &ServerCheck, m: &Summary, names: Option<&str>) -> bool {
-        query.matches(&Doc { summary: m, body: None, names, indexed: false, awaiting: check.awaiting.contains(&m.key) })
+        query.matches(&Doc { summary: m, body: None, names, files: None, indexed: false, awaiting: check.awaiting.contains(&m.key) })
     }
 
     /// The messages found here, less those whose source isn't here and whose files, a server
@@ -152,10 +152,10 @@ impl Session {
 /// here: a word or phrase anywhere or in the senders, recipients or subject, alone or as a list of
 /// them (IMAP's OR, JMAP's) when `lists` says the server is asked a list — not Exchange, which
 /// never is; a group is never asked. Never a file's name: Exchange's search alone has a word for
-/// it, and finds what's in the files too.
+/// it, and finds what's in the files too; nor what the files say, asked of none.
 fn asks_field_words(t: &quatrelle_model::search::Term, lists: bool) -> bool {
     use quatrelle_model::search::{Field, Term};
-    let field = |f: &Field| *f != Field::Attachment;
+    let field = |f: &Field| !matches!(f, Field::Attachment | Field::Files);
     match t {
         Term::Words(f, _) | Term::Phrase(f, _) => field(f),
         // As `net::sync::imap_criteria` asks one: each a word or a phrase, sixteen at most.

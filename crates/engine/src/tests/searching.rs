@@ -15,6 +15,7 @@ mod dates;
 mod file_names;
 mod first_search;
 mod folding;
+mod inside;
 mod paced;
 mod pages;
 mod reread;

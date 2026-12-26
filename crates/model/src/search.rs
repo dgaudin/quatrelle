@@ -5,7 +5,8 @@
 //!
 //! The syntax follows the familiar mail-client form: bare words match anywhere (as word
 //! prefixes, so `proj` finds "project"), `"quoted phrases"` match as written, and keywords narrow
-//! the field: `from:`, `to:` (also `cc:`), `subject:`, `body:`, `attachment:` (the name of a file attached), `has:attachment` /
+//! the field: `from:`, `to:` (also `cc:`), `subject:`, `body:`, `attachment:` (the name of a file attached), `infile:` (what's
+//! written in the files attached), `has:attachment` /
 //! `hasattachments:yes`, `is:unread` / `is:read`, `is:flagged`, `is:complete` (a follow-up
 //! marked complete), `is:awaiting` (sent and not
 //! answered yet), `larger:` / `smaller:` (a size: `100KB`, `2MB`, bytes alone), and dates:
@@ -32,6 +33,7 @@ use crate::{EmailAddress, Summary};
 
 mod advanced;
 pub mod dates;
+mod excerpt;
 mod fold;
 mod fold_table;
 mod grouping;
@@ -41,11 +43,12 @@ mod parse;
 
 pub use advanced::Advanced;
 pub use dates::{DateBound, DatePoint, DateSpec, Edge, Relative};
+pub use excerpt::{Excerpt, file_excerpt, holds};
 pub(crate) use fold::words_and_parts;
 pub use fold::{MAX_TOKEN_CHARS, fold_mapped, fold_word, index_tokens, parts, tokens};
 #[cfg(test)]
 use index::put_varint;
-pub use index::{FolderIndex, Index};
+pub use index::{Beside, FolderIndex, Index};
 pub use parse::from_people;
 use parse::split_tokens;
 pub(crate) use parse::split_tokens_with;
@@ -65,6 +68,17 @@ pub enum Field {
     Body,
     /// The names of the files attached, each on its own ([`Doc::names`]).
     Attachment,
+    /// What the files attached say ([`Doc::files`]), their names aside.
+    Files,
+}
+
+/// What one attached file says, as it was read for search.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FileText {
+    /// Its name, as the reading pane lists it; a file of an attached message after that message's
+    /// (`Minutes.eml › plan.pdf`).
+    pub name: String,
+    pub text: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -129,6 +143,9 @@ pub struct Doc<'a> {
     /// The names of its files, a line each, when they're known: with its source on this computer.
     /// Unknown, `attachment:` doesn't hold.
     pub names: Option<&'a str>,
+    /// What its files say, when they were read for search: words looked for anywhere are found
+    /// there too, and `infile:` looks nowhere else. Unknown, `infile:` doesn't hold.
+    pub files: Option<&'a [FileText]>,
     /// It came from an [`Index`] search for the query's words: words looked for anywhere are known
     /// to be there, without its body (reading a big mailbox's bodies again for every search was
     /// most of its time). Only those every candidate has: a side of an `OR` is read in the text.

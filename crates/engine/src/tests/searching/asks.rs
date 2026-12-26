@@ -259,6 +259,9 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("view.formatting", json!({"expired": true})),
         ("view.column", json!({"name": "from", "on": false})),
         ("view.column", json!({"name": "from"})),
+        // Whether the files attached are read and kept as text here: the user's to say.
+        ("search.files", json!({"on": true})),
+        ("search.files", json!({"on": false})),
     ]
 }
 
@@ -289,6 +292,7 @@ fn must_not_ask() -> Vec<(&'static str, Value)> {
         ("compose.close", json!({})),
         ("compose.discard", json!({})),
         ("options.updateAutomatically", json!({"on": true})),
+        ("search.files", json!({})),
     ]
 }
 

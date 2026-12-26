@@ -11,6 +11,11 @@ use super::matching::text_words;
 use super::*;
 use crate::MessageKey;
 
+/// Words kept beside an [`Index`], of the same documents: those that have a word starting with the
+/// given one, among the numbers given, are added to the set. What the files attached say is kept
+/// so: found by a word looked for anywhere, or by `infile:` alone.
+pub type Beside<'a> = &'a dyn Fn(&str, std::ops::Range<u64>, &mut BTreeSet<u32>);
+
 /// Words → documents. Document ids are the caller's (positions in its message table).
 #[derive(Clone, Debug, Default)]
 pub struct Index {
@@ -52,27 +57,51 @@ impl Index {
         new
     }
 
+    /// [`Index::add`], at most `most` words that the document doesn't have: how many more it may
+    /// be given. What a stranger wrote is indexed so: a file of words found nowhere else would
+    /// fill the memory.
+    pub fn add_at_most(&mut self, doc: u32, text: &str, most: usize) -> usize {
+        let mut left = most;
+        self.docs.insert(doc);
+        for w in index_tokens(text) {
+            if left == 0 {
+                break;
+            }
+            self.add_word(doc, w, &mut |_| left -= 1);
+        }
+        left
+    }
+
+    /// How many different words it has.
+    pub fn words(&self) -> usize {
+        self.postings.len()
+    }
+
     fn add_noting(&mut self, doc: u32, text: &str, new: &mut dyn FnMut(&str)) {
         self.docs.insert(doc);
         // Folded, with their parts ("site.word" is `site` and `word` too), and long "words"
         // (base64 debris) left out: they only bloat it.
         for w in index_tokens(text) {
-            let Some(list) = self.postings.get_mut(w.as_ref()) else {
-                new(&w);
-                self.postings.insert(w.into_owned(), vec![doc]);
-                continue;
-            };
-            // Documents mostly come in order: appended; one added later goes in its place.
-            match list.last() {
-                Some(&last) if last == doc => continue,
-                Some(&last) if last > doc => match list.binary_search(&doc) {
-                    Ok(_) => continue,
-                    Err(at) => list.insert(at, doc),
-                },
-                _ => list.push(doc),
-            }
-            new(&w);
+            self.add_word(doc, w, new);
         }
+    }
+
+    fn add_word(&mut self, doc: u32, w: Cow<'_, str>, new: &mut dyn FnMut(&str)) {
+        let Some(list) = self.postings.get_mut(w.as_ref()) else {
+            new(&w);
+            self.postings.insert(w.into_owned(), vec![doc]);
+            return;
+        };
+        // Documents mostly come in order: appended; one added later goes in its place.
+        match list.last() {
+            Some(&last) if last == doc => return,
+            Some(&last) if last > doc => match list.binary_search(&doc) {
+                Ok(_) => return,
+                Err(at) => list.insert(at, doc),
+            },
+            _ => list.push(doc),
+        }
+        new(&w);
     }
 
     /// How big it is: its words, their documents (each counted once per word holding it) and the
@@ -81,6 +110,14 @@ impl Index {
         let postings = self.postings.values().map(Vec::len).sum();
         let bytes = self.postings.keys().map(String::len).sum();
         (self.postings.len(), postings, bytes)
+    }
+
+    /// The documents of each word starting with `prefix`, a sorted list a word.
+    pub fn lists<'a>(&'a self, prefix: &'a str) -> impl Iterator<Item = &'a [u32]> + 'a {
+        self.postings
+            .range::<str, _>((Bound::Included(prefix), Bound::Unbounded))
+            .take_while(move |(k, _)| k.starts_with(prefix))
+            .map(|(_, list)| list.as_slice())
     }
 
     /// Documents containing a word starting with `prefix` (folded, as the index holds it).
@@ -93,7 +130,7 @@ impl Index {
     fn prefix_in(&self, prefix: &str, docs: impl RangeBounds<u32>) -> BTreeSet<u32> {
         let (start, end) = span(&docs);
         let mut out = BTreeSet::new();
-        for (_, list) in self.postings.range(prefix.to_string()..).take_while(|(k, _)| k.starts_with(prefix)) {
+        for list in self.lists(prefix) {
             let lo = list.partition_point(|&d| u64::from(d) < start);
             let hi = list.partition_point(|&d| u64::from(d) < end);
             out.extend(list.get(lo..hi.max(lo)).unwrap_or_default().iter().copied());
@@ -256,23 +293,23 @@ impl Index {
     /// list), or all documents when nothing narrows (flag-only queries, words that must be
     /// missing).
     pub fn candidates(&self, q: &Query) -> BTreeSet<u32> {
-        self.candidates_in(q, ..)
+        self.candidates_in(q, .., &|_, _, _| {})
     }
 
     /// Candidates numbered `from` on: a search carried on while the index grows looks at the
     /// documents added since it last looked, not at all of them again.
     pub fn candidates_from(&self, q: &Query, from: u32) -> BTreeSet<u32> {
-        self.candidates_in(q, from..)
+        self.candidates_in(q, from.., &|_, _, _| {})
     }
 
     /// Candidates numbered within `docs`: a search looks again at the messages of a folder that
-    /// changed (one marked unread may answer it now), not at the whole index.
-    pub fn candidates_in(&self, q: &Query, docs: impl RangeBounds<u32> + Clone) -> BTreeSet<u32> {
+    /// changed (one marked unread may answer it now), not at the whole index. `beside`: the words of their files.
+    pub fn candidates_in(&self, q: &Query, docs: impl RangeBounds<u32> + Clone, beside: Beside<'_>) -> BTreeSet<u32> {
         let (start, end) = span(&docs);
         if start >= end {
             return BTreeSet::new();
         }
-        if let Some(found) = self.holding_all(&q.clauses, &docs) {
+        if let Some(found) = self.holding_all(&q.clauses, &docs, beside) {
             return found;
         }
         let from = u32::try_from(start).unwrap_or(u32::MAX);
@@ -284,10 +321,10 @@ impl Index {
 
     /// The documents within `docs` that may hold every positive one of these clauses, or `None`
     /// when none of them narrows.
-    fn holding_all(&self, clauses: &[Clause], docs: &(impl RangeBounds<u32> + Clone)) -> Option<BTreeSet<u32>> {
+    fn holding_all(&self, clauses: &[Clause], docs: &(impl RangeBounds<u32> + Clone), beside: Beside<'_>) -> Option<BTreeSet<u32>> {
         let mut acc: Option<BTreeSet<u32>> = None;
         for c in clauses.iter().filter(|c| !c.negated) {
-            let Some(hits) = self.holding(&c.term, docs) else { continue };
+            let Some(hits) = self.holding(&c.term, docs, beside) else { continue };
             let both = match acc {
                 None => hits,
                 Some(a) => a.intersection(&hits).copied().collect(),
@@ -304,20 +341,28 @@ impl Index {
     /// The documents within `docs` that may hold a term, or `None` when its words don't narrow:
     /// a text term's words all, an `OR`'s sides' together (none, when a side has no words: a
     /// flag, a word that must be missing), a group's clauses all.
-    fn holding(&self, t: &Term, docs: &(impl RangeBounds<u32> + Clone)) -> Option<BTreeSet<u32>> {
+    fn holding(&self, t: &Term, docs: &(impl RangeBounds<u32> + Clone), beside: Beside<'_>) -> Option<BTreeSet<u32>> {
         match t {
             Term::AnyOf(ts) => {
                 let mut any = BTreeSet::new();
                 for t in ts {
-                    any.extend(self.holding(t, docs)?);
+                    any.extend(self.holding(t, docs, beside)?);
                 }
                 Some(any)
             }
-            Term::All(cs) => self.holding_all(cs, docs),
+            Term::All(cs) => self.holding_all(cs, docs, beside),
             t => {
                 let mut acc: Option<BTreeSet<u32>> = None;
                 for w in text_words(t) {
-                    let hits = self.prefix_in(&w, docs.clone());
+                    let field = match t {
+                        Term::Words(f, _) | Term::Phrase(f, _) => f,
+                        _ => &Field::Any,
+                    };
+                    let mut hits = if *field == Field::Files { BTreeSet::new() } else { self.prefix_in(&w, docs.clone()) };
+                    if matches!(field, Field::Any | Field::Files) {
+                        let (start, end) = span(docs);
+                        beside(&w, start..end, &mut hits);
+                    }
                     acc = Some(match acc {
                         None => hits,
                         Some(a) => a.intersection(&hits).copied().collect(),

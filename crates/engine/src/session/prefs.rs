@@ -518,6 +518,10 @@ pub struct Prefs {
     /// vanishing on their own are watched on this computer. On by default.
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
     pub watch_fraud: bool,
+    /// Search inside attachments (File › Options › Search): their text is read while nobody
+    /// is at the window, and kept beside the mail. On by default, as Outlook's search.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub search_in_files: bool,
     /// File › Options › Teams. Read from the settings as saved; at first (none saved), off with
     /// the ids of a local build. Always saved: ids the user erased stay erased.
     pub teams: quatrelle_model::pim::teams::TeamsSettings,
@@ -679,6 +683,7 @@ impl Default for Prefs {
             scam_daily_cap: crate::session::DEFAULT_CAP,
             watch_server_rules: true,
             watch_fraud: true,
+            search_in_files: true,
             teams: super::pim::default_teams_settings(),
             unread_items: BTreeMap::new(),
             quick_steps: Vec::new(),

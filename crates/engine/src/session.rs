@@ -92,7 +92,8 @@ pub use prefs::{
 };
 use searching::SearchIndex;
 pub use searching::{
-    IndexWork, PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread, RereadWork, SearchClock, SearchScope, ServerSearch,
+    FILES_AFTER_IDLE, IndexWork, InsideWork, PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread, RereadWork,
+    SearchClock, SearchScope, ServerSearch,
 };
 pub(crate) use security::Readable;
 pub use security::{
@@ -733,6 +734,8 @@ pub struct Session {
     body_words: HashMap<MessageKey, searching::BodyWords>,
     /// Their size, kept under [`BODY_WORDS_BYTES`].
     body_words_bytes: usize,
+    /// What the files attached say, read for search (`searching/inside.rs`).
+    files: searching::FilesReading,
     registry: Arc<Registry>,
     next_id: u64,
     seed: u64,

@@ -8,6 +8,21 @@ use super::fold::fold_spaced;
 use super::*;
 
 impl Query {
+    /// Whether checking a message found through the index needs what its files say, as
+    /// [`needs_body`](Query::needs_body) reads it for its body.
+    pub fn needs_files(&self) -> bool {
+        fn needs(t: &Term, negated: bool, either: bool) -> bool {
+            match t {
+                Term::Phrase(Field::Any | Field::Files, _) => true,
+                Term::Words(Field::Any | Field::Files, ws) => negated || either || ws.iter().any(|w| w.contains(['@', '.'])),
+                Term::AnyOf(ts) => ts.iter().any(|t| needs(t, negated, true)),
+                Term::All(cs) => cs.iter().any(|c| needs(&c.term, negated != c.negated, either)),
+                _ => false,
+            }
+        }
+        self.clauses.iter().any(|c| needs(&c.term, c.negated, false))
+    }
+
     /// The words every message answering the query has, [folded](fold_word) as the index holds
     /// them: those of its positive text clauses, in positive groups too, never an `OR`'s (either
     /// side may be the one there). The index narrows by an `OR` as well, by either side
@@ -106,12 +121,22 @@ pub(super) fn text_words(t: &Term) -> Vec<String> {
 }
 
 /// The texts a term's words are looked for in, each on its own: a field's one text, or the name
-/// of each file (two files' names put together aren't one).
+/// or the text of each file (two files put together aren't one).
 fn field_texts(field: &Field, doc: &Doc<'_>) -> Vec<String> {
     match field {
         Field::Attachment => doc.names.unwrap_or_default().lines().map(str::to_string).collect(),
+        Field::Files => files_said(doc),
+        Field::Any if doc.files.is_some_and(|f| !f.is_empty()) => {
+            let mut all = files_said(doc);
+            all.insert(0, field_text(field, doc));
+            all
+        }
         f => vec![field_text(f, doc)],
     }
+}
+
+fn files_said(doc: &Doc<'_>) -> Vec<String> {
+    doc.files.unwrap_or_default().iter().map(|f| f.text.clone()).collect()
 }
 
 /// Whether a term (left out, when `negated`) may hold for files of these names, whatever isn't
@@ -129,12 +154,12 @@ fn files_may_hold(t: &Term, negated: bool, names: &[&str]) -> bool {
 }
 
 /// Whether a text has a phrase, folded a letter at a time on both sides, white space as one space.
-fn has_phrase(text: &str, p: &str) -> bool {
+pub(super) fn has_phrase(text: &str, p: &str) -> bool {
     fold_spaced(text).contains(fold_spaced(p).as_str())
 }
 
 /// Whether a text has every one of these words, as the beginning of one of its own.
-fn has_words(text: &str, ws: &[String]) -> bool {
+pub(super) fn has_words(text: &str, ws: &[String]) -> bool {
     // A word, as one of the parts of one too (`word` in "site.word"), as the index has it.
     let have: Vec<Cow<'_, str>> = words_and_parts(text).collect();
     // An address is also found inside a word (`ana@studio.example` in `<ana@…>`).
@@ -156,6 +181,7 @@ fn field_text(field: &Field, doc: &Doc<'_>) -> String {
         }
         Field::Subject => m.subject.clone(),
         Field::Attachment => doc.names.unwrap_or_default().to_string(),
+        Field::Files => files_said(doc).join("\n"),
         Field::Body => doc.body.unwrap_or(&m.preview).to_string(),
         Field::Any => {
             let mut s = String::with_capacity(256);
@@ -195,6 +221,7 @@ fn clause_matches(term: &Term, doc: &Doc<'_>, vouched: bool) -> bool {
         Term::Phrase(f, p) => field_texts(f, doc).iter().any(|text| has_phrase(text, p)),
         // Found through the index for these words: they're there (summary or body).
         Term::Words(Field::Any, ws) if vouched && doc.body.is_none() && ws.iter().all(|w| !w.contains(['@', '.'])) => true,
+        Term::Words(Field::Files, ws) if vouched && doc.files.is_none() && ws.iter().all(|w| !w.contains(['@', '.'])) => true,
         Term::Words(f, ws) => field_texts(f, doc).iter().any(|text| has_words(text, ws)),
     }
 }
