@@ -36,6 +36,8 @@ impl MailApp {
     /// announced nothing (and synced nothing new into view) until it was shown again.
     pub fn logic(&mut self, ctx: &egui::Context) {
         self.ui.logic_ran = true;
+        // What's told on the desktop before the first frame is in the user's language too.
+        crate::i18n::set_current(crate::i18n::Lang::from_pref(&self.ui.language));
         // A notification clicked (issue #273): Quatrelle comes forward, at the message it named,
         // minimized or in the notification area too.
         if let Some(opens) = self.services.notification_clicked() {

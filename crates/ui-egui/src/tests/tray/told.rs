@@ -106,14 +106,16 @@ fn only_a_message_shown_has_buttons_and_the_sender_chooses_none() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// The words of the buttons are the interface's.
+/// The words of the buttons are the interface's, in what's told before its first frame too.
 #[test]
 fn the_buttons_speak_the_users_language() {
     let (mut a, dir, ctx, desk) = desk("note-words");
-    a.ui.language = "fr".into();
-    frame(&ctx, &mut a, vec![]);
     let mail = inbox(&mut a);
-    assert_eq!(labels(&told(&ctx, &mut a, &desk, vec![mail[0].clone()])), ["Marquer comme lu", "Supprimer", "Suivre"]);
+    a.ui.language = "fr".into();
+    a.session.new_mail = vec![mail[0].clone()];
+    a.logic(&ctx);
+    let note = desk.borrow_mut().shown.pop().expect("told");
+    assert_eq!(labels(&note), ["Marquer comme lu", "Supprimer", "Suivre"]);
     let _ = std::fs::remove_dir_all(dir);
 }
 
