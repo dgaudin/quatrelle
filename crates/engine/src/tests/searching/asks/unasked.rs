@@ -233,6 +233,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "contact.defaultBook",
             "folder.favorite",
             "folder.markReadWhenShown",
+            "folder.countItems",
             "search.remember",
             "searchFolder.create",
             "searchFolder.edit",

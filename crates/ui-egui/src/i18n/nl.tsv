@@ -5353,3 +5353,5 @@ notification	Flag	Markeren
 	Some replies don't say whether they are votes: the count may be incomplete.	Sommige antwoorden vermelden niet of het stemmen zijn: de telling kan onvolledig zijn.
 	There was too much mail to look through: some answers or receipts may be missing.	Er was te veel post om te doorzoeken: er kunnen antwoorden of bevestigingen ontbreken.
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Deze leesbevestiging hoort bij geen bericht dat bij uw verzonden berichten is gevonden. Misschien gaat het niet over een van uw berichten.
+# A folder's total number of items
+	Show the total number of items	Totaal aantal items weergeven

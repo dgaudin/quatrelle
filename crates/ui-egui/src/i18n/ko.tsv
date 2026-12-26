@@ -5354,3 +5354,5 @@ notification	Flag	플래그
 	Some replies don't say whether they are votes: the count may be incomplete.	일부 회신은 투표인지 알려 주지 않아 집계가 완전하지 않을 수 있습니다.
 	There was too much mail to look through: some answers or receipts may be missing.	살펴볼 메일이 너무 많아 일부 응답이나 확인 메일이 빠졌을 수 있습니다.
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	이 읽음 확인과 일치하는 보낸 메시지를 찾지 못했습니다. 내가 보낸 메시지에 관한 것이 아닐 수 있습니다.
+# A folder's total number of items
+	Show the total number of items	전체 항목 수 표시

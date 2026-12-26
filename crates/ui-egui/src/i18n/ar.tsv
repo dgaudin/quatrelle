@@ -5360,3 +5360,5 @@ notification	Flag	علامة
 	Some replies don't say whether they are votes: the count may be incomplete.	بعض الردود لا تذكر هل هي أصوات: قد يكون العدد ناقصًا.
 	There was too much mail to look through: some answers or receipts may be missing.	كان هناك بريد أكثر مما يمكن فحصه: قد تنقص بعض الردود أو الإيصالات.
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	لا يطابق إيصال القراءة هذا أي رسالة موجودة في بريدك المرسل. قد لا يخص رسالة منك.
+# A folder's total number of items
+	Show the total number of items	إظهار العدد الإجمالي للعناصر

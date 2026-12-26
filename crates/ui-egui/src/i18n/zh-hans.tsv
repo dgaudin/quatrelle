@@ -5363,3 +5363,5 @@ notification	Flag	标记
 	Some replies don't say whether they are votes: the count may be incomplete.	部分答复未说明是否为投票：统计可能不完整。
 	There was too much mail to look through: some answers or receipts may be missing.	需要查找的邮件太多：可能缺少部分答复或回执。
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	在您已发送的邮件中找不到与此已读回执相符的邮件。它可能与您的邮件无关。
+# A folder's total number of items
+	Show the total number of items	显示项目总数

@@ -350,13 +350,13 @@ fn mail_read_and_deleted_keeps_its_count_as_the_folders_are_listed_again() {
     for _ in &made {
         inbox_changed(&mut s, &id);
     }
-    // The total isn't counted here (the server's, at the next sync); the unread is.
-    assert_eq!(count(&s), Some((0, 3)), "counted here");
+    // Read and one gone: both counted here, ahead of the server's at the next sync.
+    assert_eq!(count(&s), Some((0, 2)), "counted here");
     assert_eq!(s.echoes.waiting(&id), 0);
     // A draft saved: Drafts synced, and the folders listed again with the Inbox as last synced.
     s.apply(Event::FolderChanged { account: id.clone(), folder: "Drafts".into() });
     s.apply(Event::Folders { account: id.clone(), folders: listed(3, 3) });
-    assert_eq!(count(&s), Some((0, 3)), "the count here stands");
+    assert_eq!(count(&s), Some((0, 2)), "the count here stands");
     // The Inbox synced: the server's count.
     inbox_changed(&mut s, &id);
     s.apply(Event::Folders { account: id.clone(), folders: listed(0, 2) });
@@ -417,4 +417,24 @@ fn a_follow_up_field_is_not_superseded_by_a_change_naming_another() {
     let m = s.summary(&key).unwrap();
     assert_eq!(m.flags.follow_up.start, at, "the start-naming change was applied, not superseded by the due one: {m:?}");
     done(s);
+}
+
+/// A folder's total goes down as mail leaves it, not at its next sync.
+#[test]
+fn a_folders_total_follows_the_mail_that_leaves_it() {
+    let (mut s, id) = server_inbox(5);
+    let folders = |total: u32| {
+        let f = |path: &str, role, total| Folder { account: id.clone(), path: path.into(), role, selectable: true, total, ..Default::default() };
+        vec![f("INBOX", FolderRole::Inbox, total), f("Deleted Items", FolderRole::Trash, 0)]
+    };
+    s.apply(Event::Folders { account: id.clone(), folders: folders(5) });
+    let total = |s: &Session| s.folder(&id, "INBOX").map(|f| f.total);
+    assert_eq!(total(&s), Some(5));
+    s.selection = s.list.iter().take(2).map(|m| m.key.clone()).collect();
+    s.run("mail.delete", &json!({})).unwrap();
+    assert_eq!(total(&s), Some(3), "two gone from the count at once");
+    // Read, one stays: the total isn't the unread count.
+    s.selection = s.list.iter().take(1).map(|m| m.key.clone()).collect();
+    s.run("mail.markRead", &json!({})).unwrap();
+    assert_eq!(total(&s), Some(3));
 }

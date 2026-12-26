@@ -177,6 +177,7 @@ impl Session {
             return;
         }
         let mut unread_delta: HashMap<String, i64> = HashMap::new();
+        let mut gone: HashMap<String, usize> = HashMap::new();
         for ((a, f), st) in self.cache.iter_mut() {
             if a != account {
                 continue;
@@ -230,7 +231,9 @@ impl Session {
                 Op::Move { .. } | Op::Expunge { .. } | Op::MoveToDeletedItems { .. } => {
                     let unread = st.messages.iter().filter(|m| mine.contains(&m.key.uid) && !m.flags.seen).count();
                     *unread_delta.entry(f.clone()).or_default() -= i64::try_from(unread).unwrap_or(0);
+                    let before = st.messages.len();
                     st.messages.retain(|m| !mine.contains(&m.key.uid));
+                    *gone.entry(f.clone()).or_default() += before.saturating_sub(st.messages.len());
                 }
                 Op::CreateFolder { .. }
                 | Op::RenameFolder { .. }
@@ -251,6 +254,11 @@ impl Session {
             for (f, d) in unread_delta {
                 if let Some(folder) = a.folders.iter_mut().find(|x| x.path == f) {
                     folder.unread = u32::try_from((i64::from(folder.unread) + d).max(0)).unwrap_or(0);
+                }
+            }
+            for (f, n) in gone {
+                if let Some(folder) = a.folders.iter_mut().find(|x| x.path == f) {
+                    folder.total = folder.total.saturating_sub(u32::try_from(n).unwrap_or(u32::MAX));
                 }
             }
         }
@@ -416,7 +424,8 @@ impl Session {
                     }
                 }
                 // A folder's own kept-unread-in-the-reading-pane setting goes with it too (issue #203).
-                for f in self.prefs.unread_folders.iter_mut().filter(|f| f.account == account) {
+                // As does the one to count all its items.
+                for f in self.prefs.unread_folders.iter_mut().chain(&mut self.prefs.total_folders).filter(|f| f.account == account) {
                     if let Some(new) = quatrelle_model::rebase_path(&f.folder, from, to, delimiter) {
                         f.folder = new;
                     }
@@ -430,7 +439,9 @@ impl Session {
                 if let Some(favs) = self.prefs.favorites.as_mut() {
                     favs.retain(|f| f.account != account || !quatrelle_model::is_within(&f.folder, path, delimiter));
                 }
-                self.prefs.unread_folders.retain(|f| f.account != account || !quatrelle_model::is_within(&f.folder, path, delimiter));
+                for list in [&mut self.prefs.unread_folders, &mut self.prefs.total_folders] {
+                    list.retain(|f| f.account != account || !quatrelle_model::is_within(&f.folder, path, delimiter));
+                }
                 if matches!(&self.view, View::Folder { account: va, folder } if va == account && quatrelle_model::is_within(folder, path, delimiter))
                 {
                     self.set_view(self.default_view());

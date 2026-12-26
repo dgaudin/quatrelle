@@ -5354,3 +5354,5 @@ notification	Flag	Contrassegna
 	Some replies don't say whether they are votes: the count may be incomplete.	Alcune risposte non dicono se sono voti: il conteggio può essere incompleto.
 	There was too much mail to look through: some answers or receipts may be missing.	C’era troppa posta da esaminare: potrebbero mancare risposte o conferme.
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Questa conferma di lettura non corrisponde a nessun messaggio trovato tra quelli inviati. Forse non riguarda uno dei tuoi.
+# A folder's total number of items
+	Show the total number of items	Mostra il numero totale di elementi

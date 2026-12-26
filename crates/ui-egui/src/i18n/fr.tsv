@@ -5355,3 +5355,5 @@ notification	Flag	Suivre
 	Some replies don't say whether they are votes: the count may be incomplete.	Certaines réponses ne disent pas si elles sont des votes : le décompte peut être partiel.
 	There was too much mail to look through: some answers or receipts may be missing.	Il y avait trop de courrier à parcourir : des réponses ou des accusés peuvent manquer.
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Cet accusé de lecture ne correspond à aucun message trouvé dans vos envois. Il ne concerne peut-être pas l’un des vôtres.
+# A folder's total number of items
+	Show the total number of items	Afficher le nombre total d’éléments

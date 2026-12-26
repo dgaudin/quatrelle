@@ -82,3 +82,30 @@ fn a_folder_can_keep_its_mail_unread_in_the_reading_pane() {
     assert!(old.unread_folders.is_empty());
     assert!(s.run("folder.markReadWhenShown", &json!({"account": "sample", "folder": "No such folder", "on": false})).is_err());
 }
+
+/// A folder's row counts all its items when the user asks for it, that folder's alone; it follows
+/// the folder renamed and goes with it deleted.
+#[test]
+fn a_folder_can_count_all_its_items() {
+    let mut s = sample_session("counts-items");
+    let of = |folder: &str| json!({"account": "sample", "folder": folder});
+    assert_eq!(s.run("folder.countItems", &of("Projects")).unwrap()["on"], json!(true));
+    assert!(s.counts_items("sample", "Projects"));
+    assert!(!s.counts_items("sample", "Projects/Short film"), "that folder's alone");
+    assert_eq!(s.run("folder.countItems", &json!({"account": "sample", "folder": "Projects", "on": true})).unwrap()["on"], json!(true));
+    assert_eq!(s.prefs.total_folders.len(), 1, "once");
+
+    s.run("folder.rename", &json!({"account": "sample", "folder": "Projects", "name": "Work"})).unwrap();
+    assert!(s.counts_items("sample", "Work") && !s.counts_items("sample", "Projects"));
+    let back: crate::Prefs = serde_json::from_value(serde_json::to_value(&s.prefs).unwrap()).unwrap();
+    assert_eq!(back.total_folders, s.prefs.total_folders);
+    s.run("folder.delete", &json!({"account": "sample", "folder": "Work", "permanent": true})).unwrap();
+    assert!(s.prefs.total_folders.is_empty(), "gone with the folder");
+
+    s.run("folder.countItems", &of("INBOX")).unwrap();
+    assert_eq!(s.run("folder.countItems", &of("INBOX")).unwrap()["on"], json!(false));
+    assert!(s.prefs.total_folders.is_empty());
+    let drafts = s.account("sample").and_then(|a| a.folder(quatrelle_model::FolderRole::Drafts)).unwrap().path.clone();
+    assert!(s.run("folder.countItems", &of(&drafts)).is_err(), "Drafts always counts its items");
+    assert!(s.run("folder.countItems", &of("No such folder")).is_err());
+}

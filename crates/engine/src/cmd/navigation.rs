@@ -107,6 +107,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"folder": string, "on"?: bool (none: switch; off: its mail and its subfolders' stays unread when shown in the reading pane), "account"?: string}"#)
         .when(has_account),
+        CommandSpec::new("folder.countItems", "Show the total number of items", "Folder menu", |s, v| {
+            let account = account_param(s, v)?;
+            s.set_counts_items(&account, p::req_str(v, "folder")?, p::bool(v, "on"))
+        })
+        .params(r#"{"folder": string, "on"?: bool (none: switch; off: the folder pane counts its unread mail), "account"?: string}"#)
+        .when(has_account),
         CommandSpec::new("list.open", "Open message", "Message list", open_message).params(r#"{"key": "account:validity:uid:folder"}"#),
         CommandSpec::new("list.select", "Select", "Message list", select).params(r#"{"key": string, "add"?: bool}"#),
         CommandSpec::new("list.selectAll", "Select all", "Message list", select_all).key("Mod+A"),

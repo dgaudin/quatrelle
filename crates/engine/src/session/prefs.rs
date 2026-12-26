@@ -249,6 +249,9 @@ pub struct Prefs {
     /// #203: a shared mailbox, where unread mail is what nobody has dealt with yet).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unread_folders: Vec<FolderRef>,
+    /// Folders whose row in the folder pane counts all their items rather than those unread.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub total_folders: Vec<FolderRef>,
     /// New messages open in a window of their own (replies start in the reading pane).
     pub new_mail_window: bool,
     /// Replies and forwards open in a window of their own too, not in the reading pane (issue
@@ -584,6 +587,7 @@ impl Default for Prefs {
             confirm_permanent_delete: true,
             favorites: None,
             unread_folders: Vec::new(),
+            total_folders: Vec::new(),
             notify: true,
             notify_sound: true,
             notifying: Notifying::default(),

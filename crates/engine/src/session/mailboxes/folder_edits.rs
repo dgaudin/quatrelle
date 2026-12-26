@@ -6,6 +6,7 @@
 use super::*;
 
 mod copy;
+mod counted;
 mod trash_refused;
 pub(crate) use copy::FolderCopy;
 

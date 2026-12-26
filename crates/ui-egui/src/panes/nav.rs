@@ -19,56 +19,12 @@ use crate::list::DragKeys;
 use crate::theme::{self, Tokens};
 use crate::{Action, Dialog};
 
+mod count;
 pub(crate) mod dropping;
 mod order;
+use count::{Count, folder_count};
 use dropping::dropped;
 use order::{ancestors, folder_key};
-
-/// What a folder's row counts: the unread of the mail you receive, the items of Drafts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Count {
-    Unread(u32),
-    Items(u32),
-}
-
-impl From<u32> for Count {
-    fn from(n: u32) -> Count {
-        Count::Unread(n)
-    }
-}
-
-impl Count {
-    fn unread(self) -> u32 {
-        match self {
-            Count::Unread(n) => n,
-            Count::Items(_) => 0,
-        }
-    }
-
-    fn shown(self) -> u32 {
-        match self {
-            Count::Unread(n) | Count::Items(n) => n,
-        }
-    }
-
-    /// Items go between brackets, as Outlook's Drafts.
-    fn text(self) -> String {
-        match self {
-            Count::Unread(n) => n.to_string(),
-            Count::Items(n) => format!("[{n}]"),
-        }
-    }
-}
-
-/// Unread counts matter for mail you receive, not for Sent, Trash or the archive; Drafts and the
-/// server's Outbox show how many items they hold.
-fn folder_count(f: &Folder) -> Count {
-    match f.look() {
-        FolderRole::Drafts | FolderRole::Outbox => Count::Items(f.total),
-        FolderRole::Sent | FolderRole::Trash | FolderRole::Archive => Count::Unread(0),
-        _ => Count::Unread(f.unread),
-    }
-}
 
 fn role_icon(role: FolderRole) -> Icon {
     match role {
@@ -159,11 +115,7 @@ fn row(
     let unread = count.unread();
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), h), if draggable { Sense::click_and_drag() } else { Sense::click() });
     // To a screen reader, a folder is one choice among the folders: its name, and its unread count.
-    let spoken = match count {
-        Count::Items(n) if n > 0 => format!("{label}, {}", tf!("Items: {n}", n = n)),
-        _ if unread > 0 => format!("{label}, {}", tf!("Unread: {n}", n = unread)),
-        _ => label.to_string(),
-    };
+    let spoken = count.spoken(label);
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::TreeItem, ui.is_enabled(), selected, &spoken));
     let hovering_drop = drop_ok && (resp.dnd_hover_payload::<DragKeys>().is_some() || resp.dnd_hover_payload::<DragFolder>().is_some());
     let ctx = ui.ctx().clone();
@@ -637,7 +589,7 @@ fn folder_row(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, f: &
         }
         _ => crate::i18n::folder(f),
     };
-    let count = folder_count(f);
+    let count = folder_count(f, s.counts_items(&f.account, &f.path));
     // Another mailbox opened here (Graph: its folders aren't marked with `mailbox`): its folders
     // stay in it (Exchange moves folders within a mailbox), and its top folder closes it.
     let owner = s.account(&f.account).and_then(|a| a.config.folder_owner(&f.path)).map(str::to_string);
@@ -715,6 +667,14 @@ fn folder_row(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, f: &
             acts.push(Action::Run("folder.markReadWhenShown", json!({"account": account, "folder": path, "on": on})));
             ui.close();
         }
+        // All it holds rather than its unread mail, on its row. Drafts and the Outbox always do.
+        if f.selectable && !matches!(f.look(), FolderRole::Drafts | FolderRole::Outbox) {
+            let mut on = s.counts_items(&account, &path);
+            if ui.checkbox(&mut on, tl!("Show the total number of items")).changed() {
+                acts.push(Action::Run("folder.countItems", json!({"account": account, "folder": path, "on": on})));
+                ui.close();
+            }
+        }
         // Delete All, as Outlook's: Deleted Items and Junk are emptied for good, any other
         // folder's mail goes to Deleted Items.
         if f.selectable && !f.archive && ui.button(tl!("Delete all…")).clicked() {
@@ -779,23 +739,4 @@ fn folder_row(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, f: &
             ui.close();
         }
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Upstream issue #52: Drafts shows how many items it holds, between brackets, even read
-    /// ones; the other folders keep their unread.
-    #[test]
-    fn drafts_counts_its_items_and_the_others_their_unread() {
-        let drafts = Folder { role: FolderRole::Drafts, unread: 0, total: 3, ..Folder::default() };
-        assert_eq!(folder_count(&drafts), Count::Items(3));
-        assert_eq!(folder_count(&drafts).text(), "[3]");
-        let inbox = Folder { role: FolderRole::Inbox, unread: 2, total: 40, ..Folder::default() };
-        assert_eq!(folder_count(&inbox), Count::Unread(2));
-        assert_eq!(folder_count(&inbox).text(), "2");
-        let sent = Folder { role: FolderRole::Sent, unread: 1, total: 9, ..Folder::default() };
-        assert_eq!(folder_count(&sent).shown(), 0);
-    }
 }
