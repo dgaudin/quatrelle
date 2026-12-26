@@ -277,6 +277,12 @@ impl Worker {
         self.dav_done(done);
     }
 
+    /// A session with the account's calendar and contacts server, signed in as a sync is.
+    pub(super) fn dav_signed_in(&self, pim: &Pim) -> Result<crate::dav::Dav> {
+        let user = if self.acc.username.is_empty() { &self.acc.email } else { &self.acc.username };
+        dav_session(&self.auth, user, &self.acc, pim)
+    }
+
     /// The rooms and equipment the account's CalDAV server lists, from the calendars' home
     /// found before (none where none was), signed in as a sync is.
     pub(super) fn dav_rooms(&self) -> Result<Vec<quatrelle_model::scheduling::Room>> {

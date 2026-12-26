@@ -11,7 +11,7 @@ mod moved_across;
 mod opened;
 mod permissions;
 pub use opened::SharedFolder;
-pub use permissions::{PermissionsRefusal, PermissionsView, ShareNotice};
+pub use permissions::{PermissionsRefusal, PermissionsView, ShareNotice, share_levels};
 
 /// Mailboxes one account opens at most.
 const MAX_SHARED: usize = 20;

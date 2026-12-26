@@ -9,6 +9,7 @@ use quatrelle_model::pim::{CalendarInfo, DavSync, LOCAL, shared_calendar_id};
 
 use super::*;
 
+mod by_person;
 mod others;
 mod permissions;
 

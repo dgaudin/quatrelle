@@ -39,20 +39,22 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let folder = Session::permission_folder(p::req_str(v, "kind")?, p::str(v, "id").unwrap_or(""))?;
             s.folder_permissions(p::req_str(v, "account")?, folder)
         })
-        .params(r#"{"account": string, "kind": "mail"|"calendar"|"contacts"|"tasks", "id": string (a mail folder's path; a calendar's, address book's or task list's id; empty for the account's own Tasks)} (one of the account's own folders, on an Exchange server: the server's answer comes in after)"#)
-        .when(|s| if s.accounts.iter().any(|a| a.config.ews.is_some()) { None } else { Some("add an Exchange account first") }).asks(),
+        .params(r#"{"account": string, "kind": "mail"|"calendar"|"contacts"|"tasks", "id": string (a mail folder's path; a calendar's, address book's or task list's id; empty for the account's own Tasks)} (one of the account's own folders, on an Exchange server, a calendar on Microsoft 365, or a calendar, task list or address book on a CalDAV or CardDAV server: the server's answer comes in after)"#)
+        .asks(),
+        CommandSpec::new("folder.findPeople", "Find people to share with", "Folder › Properties", |s, v| s.find_sharees(p::req_str(v, "text")?))
+            .params(r#"{"text": string (part of a name or address)} (the people and groups of the calendar server, for the folder whose permissions are open, on a server that shares with its own people alone, as Nextcloud: its answer comes in after)"#).asks(),
         CommandSpec::new("folder.setPermissions", "Change folder permissions", "Folder › Properties", |s, v| {
             let entries = s.permission_entries(v)?;
             s.set_folder_permissions(entries, p::bool(v, "confirm").unwrap_or(false))
         })
-        .params(r#"{"entries": [{"who": {"kind": "default"|"anonymous"|"user"|"external", "address"?: string, "name"?: string, "sid"?: string, "identity"?: string}, "level"?: "owner"|"publishingEditor"|"editor"|"publishingAuthor"|"author"|"noneditingAuthor"|"reviewer"|"contributor"|"freeBusyTimeAndSubjectAndLocation"|"freeBusyTimeOnly"|"none", "rights"?: {"createItems", "createSubfolders", "folderOwner", "folderContact", "folderVisible": bool, "edit", "delete": "none"|"owned"|"all", "read": "none"|"timeOnly"|"timeAndSubjectAndLocation"|"fullDetails"}}], "confirm"?: bool} (the folder's whole set, in the window open; without confirm only the summary of what changes, nothing written; with it, written then read again)"#).asks(),
+        .params(r#"{"entries": [{"who": {"kind": "default"|"anonymous"|"user"|"external"|"principal", "address"?: string, "name"?: string, "sid"?: string, "identity"?: string, "href"?: string}, "level"?: "owner"|"publishingEditor"|"editor"|"publishingAuthor"|"author"|"noneditingAuthor"|"reviewer"|"contributor"|"freeBusyTimeAndSubjectAndLocation"|"freeBusyTimeOnly"|"none", "rights"?: {"createItems", "createSubfolders", "folderOwner", "folderContact", "folderVisible": bool, "edit", "delete": "none"|"owned"|"all", "read": "none"|"timeOnly"|"timeAndSubjectAndLocation"|"fullDetails"}}], "confirm"?: bool} (the folder's whole set, in the window open; without confirm only the summary of what changes, nothing written; with it, written then read again)"#).asks(),
         CommandSpec::new("folder.rereadPermissions", "Read the permissions again", "Folder › Properties", |s, _| s.reread_permissions()),
         CommandSpec::new("folder.closePermissions", "Close folder permissions", "Folder › Properties", |s, _| s.close_permissions()),
         CommandSpec::new("calendar.share", "Share calendar", "Calendar › Home › Share", |s, v| {
             let notice = (p::str(v, "subject").unwrap_or(""), p::str(v, "body").unwrap_or(""));
             s.share_folder("calendar", p::req_str(v, "calendar")?, p::req_str(v, "email")?, p::req_str(v, "level")?, notice, p::bool(v, "confirm").unwrap_or(false))
         })
-        .params(r#"{"calendar": string, "email": string, "level": "freeBusyTimeOnly"|"freeBusyTimeAndSubjectAndLocation"|"reviewer"|"editor", "subject"?: string, "body"?: string, "confirm"?: bool} (its permissions open first; without confirm only the summary; with it, written, read again, then a notice to them opened as a draft: nothing is sent)"#).asks(),
+        .params(r#"{"calendar": string, "email": string (their address; on a server that shares with its own people alone, whom folder.findPeople found: their address or href), "level": "freeBusyTimeOnly"|"freeBusyTimeAndSubjectAndLocation"|"reviewer"|"editor", "subject"?: string, "body"?: string, "confirm"?: bool} (its permissions open first; without confirm only the summary; with it, written, read again, then a notice to them opened as a draft: nothing is sent)"#).asks(),
         CommandSpec::new("contacts.share", "Share contacts", "People › Home › Share", |s, v| {
             let notice = (p::str(v, "subject").unwrap_or(""), p::str(v, "body").unwrap_or(""));
             s.share_folder("contacts", p::req_str(v, "book")?, p::req_str(v, "email")?, p::req_str(v, "level")?, notice, p::bool(v, "confirm").unwrap_or(false))

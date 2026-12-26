@@ -201,6 +201,7 @@ fn work_of(j: &Job) -> Work {
         | Job::DeleteServerRule { .. } => Account("the server's rules"),
         Job::AuditSignals { .. } => Account("the mailbox watch's other signals"),
         Job::FolderPermissions { .. } => Account("a folder's permissions"),
+        Job::FindSharees { .. } => Account("the people to share with"),
         Job::GetAvailability { .. } => Account("availability"),
         Job::GetRooms { .. } => Account("the rooms"),
         Job::GetMailTips { .. } => Account("mail tips"),
@@ -320,6 +321,7 @@ fn answer(j: &Job, e: &Event) -> Option<Result<(), String>> {
         (Job::FolderPermissions { account, ask, .. }, Event::FolderPermissions { account: a, ask: k, error, .. }) if a == account && k == ask => {
             Some(said(error))
         }
+        (Job::FindSharees { account, ask, .. }, Event::Sharees { account: a, ask: k, error, .. }) if a == account && k == ask => Some(said(error)),
         (Job::GetAvailability { account, from, to, .. }, Event::Availability { account: a, from: f, to: t, error, .. })
             if a == account && f == from && t == to =>
         {

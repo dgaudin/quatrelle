@@ -57,6 +57,7 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         // Folders and their contents.
         ("folder.delete", json!({"folder": "Archive"})),
         ("folder.setPermissions", json!({"entries": []})),
+        ("folder.findPeople", json!({"text": "ana"})),
         ("messages.saveAs", json!({"path": "/tmp/m.eml"})),
         ("message.saveAs", json!({"path": "/tmp/m.eml"})),
         ("message.exportPdf", json!({"path": "/tmp/m.pdf"})),

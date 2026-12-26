@@ -38,9 +38,9 @@ pub use session::{
     Assistant, BodyWork, CalendarLook, Cancel, CardSearch, CardState, ChatNotify, CompactPhase, Compacted, Compose, CopyState, CtrlEnter, DayHours,
     DirectoryAnswer, DirectoryView, DraftWork, ElsewhereWork, Expansion, FIELD_NAMES, FIND_MAX, FOLDER_LISTS_MAX, FORMATTING_MAX, FieldId, Filed,
     Filing, FindIn, Finding, FolderRef, FolderSizes, FormatLook, FormatRule, Found, FraudWork, HELD_SOURCE_MAX, HeldSource, INDEX_MAX, ImportState,
-    IndexWork, ItemChoice, ItemKind, KnownCert, LIST_COLUMNS, Learn, Learnt, ListFilter, ListLayout, ListLook, Lock, Look, Loose, MAX_LOOSE,
-    MAX_SHOWN_MEMBERS, MAX_SUGGESTIONS, MAX_TOTAL, MEETINGS_PROFILE, MailState, MailTipsState, MarkWork, MessagePolicy, MoveTarget, NAMES_NOT_FOUND,
-    NO_KEY_TO_ENCRYPT, NORMAL_TEXT, NOT_DOWNLOADED, NameChoice, NotesOrder, Notifying, Outcome, OwnKey, OwnView, PANICS_CAUGHT,
+    IndexWork, ItemChoice, ItemKind, KnownCert, LIST_COLUMNS, Learn, Learnt, ListFilter, ListLayout, ListLook, Lock, Look, Loose,
+    MAX_LOOSE, MAX_SHOWN_MEMBERS, MAX_SUGGESTIONS, MAX_TOTAL, MEETINGS_PROFILE, MailState, MailTipsState, MarkWork, MessagePolicy, MoveTarget,
+    NAMES_NOT_FOUND, NO_KEY_TO_ENCRYPT, NORMAL_TEXT, NOT_DOWNLOADED, NameChoice, NotesOrder, Notifying, Outcome, OwnKey, OwnView, PANICS_CAUGHT,
     PEOPLE_COLUMNS_AT_FIRST, PEOPLE_DOC, PEOPLE_MAX, PGP_DOC, PaneSection, PeopleColumn, PeopleKeys, PeopleList, PeopleView, PermissionsRefusal,
     PermissionsView, PersonActivity, PersonFile, PersonKey, PersonLink, PersonMeeting, PersonPeer, PersonThread, PgpCard, Picture, PictureLoading,
     Prefs, PreparedBody, PreviewWork, PreviewsRead, QuatrelleView, Quiet, Quote, QuotePoint, READING_ZOOM, RECENT_EMOJI, REPLACE_ALL_MAX,
@@ -85,7 +85,7 @@ pub use session::{
         Fetched, Lane, NEXT_FREE_DAYS, NextFree, RoomFinder, RowSource, SCHEDULE_DAYS_MAX, SCHEDULE_ROWS_MAX, SCHEDULE_WAIT, ScheduleRow, busy_kind,
     },
     search_folders::SearchFolder,
-    text_size_step, time_of_day_text, view_name, work_hours_valid,
+    share_levels, text_size_step, time_of_day_text, view_name, work_hours_valid,
 };
 // Files of the user's Nextcloud attached to a message.
 pub use cmd::ATTACH_MAX;

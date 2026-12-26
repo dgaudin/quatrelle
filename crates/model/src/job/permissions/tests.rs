@@ -66,6 +66,7 @@ fn the_summary_says_what_a_write_changes() {
         ],
         unknown: vec!["S-1-5-21-9".into()],
         cut: false,
+        terms: None,
     };
     // Nothing changed: nothing to say (not even the unknown entries).
     assert!(permission_changes(&read, &read.entries).is_empty());
@@ -148,4 +149,60 @@ fn whom_an_entry_is_for_is_told_apart_and_shown() {
         serde_json::from_str::<PermissionFolder>(r#"{"kind":"mail","path":"Inbox"}"#).unwrap(),
         PermissionFolder::Mail { path: "Inbox".into() }
     );
+}
+
+fn found(href: &str, group: bool) -> Who {
+    Who::Principal { href: href.into(), name: "Zoé".into(), address: "zoe@x.example".into(), group }
+}
+
+/// A server that takes people one by one hears of those who change, and of nobody else.
+#[test]
+fn people_are_written_one_by_one() {
+    let (zoe, team) = (found("principal:users/zoe", false), found("principal:groups/team", true));
+    assert_ne!(zoe.key(), team.key());
+    let kept = entry(user("kept@x.example"), Level::Reviewer);
+    let read = PermissionSet {
+        calendar: true,
+        entries: vec![kept.clone(), entry(zoe.clone(), Level::Reviewer), entry(team.clone(), Level::Editor)],
+        ..Default::default()
+    };
+    assert_eq!(permission_steps(&read, &read.entries), (vec![], vec![]));
+    let new = entry(user("new@x.example"), Level::Reviewer);
+    let wanted = [kept, entry(zoe, Level::Editor), new.clone()];
+    let (given, off) = permission_steps(&read, &wanted);
+    assert_eq!(given, [wanted[1].clone(), new]);
+    assert_eq!(off, [team]);
+}
+
+#[test]
+fn each_server_gives_its_own_levels() {
+    let (zoe, me) = (user("zoe@x.example"), user("me@x.example"));
+    let exchange = PermissionSet { calendar: true, ..Default::default() };
+    assert_eq!(exchange.levels_for(&zoe), Level::CALENDAR);
+    assert!(exchange.removable(&zoe) && !exchange.removable(&Who::Default) && !exchange.is_public());
+    let terms = Terms {
+        levels: vec![Level::Editor, Level::Reviewer],
+        public: true,
+        own_levels: [(me.key(), vec![Level::Reviewer])].into(),
+        fixed: [me.key()].into(),
+        ..Default::default()
+    };
+    let dav = PermissionSet { calendar: true, terms: Some(terms), ..Default::default() };
+    assert_eq!(dav.levels_for(&zoe), [Level::Editor, Level::Reviewer]);
+    assert_eq!(dav.levels_for(&me), [Level::Reviewer]);
+    assert!(dav.removable(&zoe) && !dav.removable(&me) && dav.is_public());
+    let text = serde_json::to_string(&dav).unwrap();
+    assert_eq!(serde_json::from_str::<PermissionSet>(&text).unwrap(), dav);
+}
+
+/// A delegate's rights are told apart from an editor's, and what was kept before roles still reads.
+#[test]
+fn a_delegate_is_not_an_editor() {
+    let delegate = Level::Delegate.rights().unwrap();
+    assert_eq!(Level::of(&delegate, true), Level::Delegate);
+    assert_eq!(Level::of(&Level::DelegateWithPrivate.rights().unwrap(), true), Level::DelegateWithPrivate);
+    assert_eq!(Level::of(&Rights { role: Role::Unknown, ..Level::Editor.rights().unwrap() }, true), Level::Custom);
+    let mut old = serde_json::to_value(Level::Editor.rights().unwrap()).unwrap();
+    old.as_object_mut().unwrap().remove("role");
+    assert_eq!(serde_json::from_value::<Rights>(old).unwrap(), Level::Editor.rights().unwrap());
 }

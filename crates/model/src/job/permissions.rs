@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! A folder's permissions on its Exchange server, as EWS reads and writes them (`PermissionSet`,
+//! A folder's permissions on its server (Exchange's; [`terms`] has what the others do otherwise), as EWS reads and writes them (`PermissionSet`,
 //! a calendar's `CalendarPermissionSet`): who may do what in it, person by person, and Exchange's
 //! named levels. Read on the server each time, never kept: what's shown is what the server said
 //! last. What's written is the set read, with only the changes the user made, after a summary of
@@ -8,6 +8,9 @@
 //! was asked ([`permission_gaps`]).
 
 use serde::{Deserialize, Serialize};
+
+mod terms;
+pub use terms::{MAX_SHAREES, Role, SHAREE_TEXT_CHARS, ShareReply, Sharees, Terms, permission_steps};
 
 /// The most entries a set is read with (more: the set is `cut`, and can't be written back), and
 /// the most entries the server can't name that are kept.
@@ -104,6 +107,9 @@ pub struct Rights {
     pub delete: ItemAccess,
     #[serde(default)]
     pub read: ReadAccess,
+    /// What Microsoft 365 grants beyond these (a delegate): always plain on Exchange.
+    #[serde(default, skip_serializing_if = "Role::is_plain")]
+    pub role: Role,
 }
 
 impl Rights {
@@ -140,6 +146,10 @@ pub enum Level {
     FreeBusyTimeOnly,
     #[default]
     None,
+    /// Microsoft 365's: an editor who also has the owner's meeting requests, and one who sees
+    /// their private appointments too. Read, never given from here.
+    Delegate,
+    DelegateWithPrivate,
     Custom,
 }
 
@@ -191,7 +201,8 @@ impl Level {
             Level::FreeBusyTimeAndSubjectAndLocation => "FreeBusyTimeAndSubjectAndLocation",
             Level::FreeBusyTimeOnly => "FreeBusyTimeOnly",
             Level::None => "None",
-            Level::Custom => "Custom",
+            // Not Exchange's words: nothing sends them there.
+            Level::Delegate | Level::DelegateWithPrivate | Level::Custom => "Custom",
         }
     }
 
@@ -218,6 +229,8 @@ impl Level {
             Level::FreeBusyTimeAndSubjectAndLocation => "Availability, subject and location",
             Level::FreeBusyTimeOnly => "Availability only",
             Level::None => "None",
+            Level::Delegate => "Delegate",
+            Level::DelegateWithPrivate => "Delegate, private appointments too",
             Level::Custom => "Custom",
         }
     }
@@ -233,6 +246,7 @@ impl Level {
             edit,
             delete,
             read,
+            role: Role::Plain,
         };
         use ItemAccess::{All, None as Nothing, Owned};
         use ReadAccess::{FullDetails, TimeAndSubjectAndLocation, TimeOnly};
@@ -248,13 +262,16 @@ impl Level {
             Level::FreeBusyTimeAndSubjectAndLocation => r(false, false, Nothing, Nothing, TimeAndSubjectAndLocation),
             Level::FreeBusyTimeOnly => r(false, false, Nothing, Nothing, TimeOnly),
             Level::None => Rights::default(),
+            Level::Delegate => Rights { role: Role::Delegate, ..r(true, false, All, All, FullDetails) },
+            Level::DelegateWithPrivate => Rights { role: Role::DelegateWithPrivate, ..r(true, false, All, All, FullDetails) },
             Level::Custom => return None,
         })
     }
 
     /// The named level these rights are exactly, among a folder of this kind's; else Custom.
     pub fn of(rights: &Rights, calendar: bool) -> Level {
-        Level::named(calendar).iter().copied().find(|l| l.rights().as_ref() == Some(rights)).unwrap_or(Level::Custom)
+        let delegates = [Level::Delegate, Level::DelegateWithPrivate];
+        Level::named(calendar).iter().copied().chain(delegates).find(|l| l.rights().as_ref() == Some(rights)).unwrap_or(Level::Custom)
     }
 }
 
@@ -278,6 +295,17 @@ pub enum Who {
     },
     /// Someone outside the organisation (`ExternalUserIdentity`).
     External { identity: String },
+    /// A person or a group of a CalDAV or CardDAV server, by what that server names them with
+    /// (`principal:principals/users/ana`), the address it gives them when it does.
+    Principal {
+        href: String,
+        #[serde(default)]
+        name: String,
+        #[serde(default)]
+        address: String,
+        #[serde(default)]
+        group: bool,
+    },
 }
 
 impl Who {
@@ -291,6 +319,7 @@ impl Who {
             Who::User { address, sid, .. } if address.is_empty() => format!("sid:{sid}"),
             Who::User { address, .. } => format!("address:{}", address.to_ascii_lowercase()),
             Who::External { identity } => format!("external:{}", identity.to_ascii_lowercase()),
+            Who::Principal { href, .. } => format!("principal:{}", href.trim_end_matches('/')),
         }
     }
 
@@ -306,6 +335,7 @@ impl Who {
             Who::Default | Who::Anonymous => true,
             Who::User { address, sid, .. } => !address.is_empty() || !sid.is_empty(),
             Who::External { identity } => !identity.is_empty(),
+            Who::Principal { href, .. } => !href.is_empty(),
         }
     }
 
@@ -319,13 +349,24 @@ impl Who {
             Who::User { address, .. } if !address.is_empty() => address,
             Who::User { sid, .. } => sid,
             Who::External { identity } => identity,
+            Who::Principal { name, .. } if !name.is_empty() => name,
+            Who::Principal { .. } => self.server_id().unwrap_or_default(),
+        }
+    }
+
+    /// The last part of what a CalDAV server names them with (`ana` for
+    /// `principal:principals/users/ana`): what tells two people of one name apart.
+    pub fn server_id(&self) -> Option<&str> {
+        match self {
+            Who::Principal { href, .. } => href.trim_end_matches('/').rsplit(['/', ':']).next(),
+            _ => None,
         }
     }
 
     /// The address, when there is one.
     pub fn address(&self) -> Option<&str> {
         match self {
-            Who::User { address, .. } if !address.is_empty() => Some(address),
+            Who::User { address, .. } | Who::Principal { address, .. } if !address.is_empty() => Some(address),
             _ => None,
         }
     }
@@ -371,12 +412,21 @@ pub struct PermissionSet {
     /// The server listed more than [`MAX_PERMISSIONS`]: what's here isn't all of it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cut: bool,
+    /// How the server shares, when it isn't Exchange: people are written one by one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terms: Option<Terms>,
 }
 
 impl PermissionSet {
     /// Why the set can't be written back whole (each entry as it is), or `None`: one written
     /// without an entry it couldn't carry would take that person's rights away unasked.
     pub fn unwritable(&self) -> Option<&'static str> {
+        if self.terms.is_some() {
+            // Only what changes is sent: someone who couldn't be is left alone, not taken off.
+            let mut seen = std::collections::HashSet::new();
+            let twice = self.entries.iter().any(|p| !seen.insert(p.who.key()));
+            return (self.cut || twice).then_some("the server lists more people than Quatrelle can tell apart: change this on the server's own page");
+        }
         if self.cut {
             return Some("the server lists more people than Quatrelle reads: change these permissions in Outlook");
         }
@@ -486,7 +536,8 @@ pub fn permission_changes(read: &PermissionSet, wanted: &[Permission]) -> Vec<Pe
     for r in read.entries.iter().filter(|r| !kept.contains(&r.who.key())) {
         out.push(PermissionChange::Removed { who: r.who.clone(), level: r.level(calendar) });
     }
-    if !out.is_empty() && !read.unknown.is_empty() {
+    // A server that takes people one by one keeps those it can't name.
+    if !out.is_empty() && !read.unknown.is_empty() && read.terms.is_none() {
         out.push(PermissionChange::Unknown { count: read.unknown.len() });
     }
     out

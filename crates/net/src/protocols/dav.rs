@@ -29,6 +29,7 @@ mod crossing;
 mod discovery;
 mod rooms;
 mod scheduling;
+mod sharing;
 mod storing;
 mod syncing;
 mod tasks;
@@ -49,6 +50,10 @@ pub use availability::KEEPS_NONE;
 pub use availability::proppatch_status;
 pub use rooms::{precondition_in, refusal_in, rooms_in};
 pub use scheduling::Me;
+pub use sharing::{
+    Dialect, NO_SHARING, NOT_SHAREABLE, NOT_THE_OWNER, Sharing, share_xml,
+    sharees_in, sharing_in,
+};
 pub use syncing::{sync, sync_as};
 
 /// Largest answer read.

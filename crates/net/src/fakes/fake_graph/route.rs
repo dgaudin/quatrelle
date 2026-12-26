@@ -76,6 +76,9 @@ impl Data {
         if let Some(answer) = self.sorting_route(method, parts.as_slice(), &input) {
             return answer;
         }
+        if let Some(answer) = self.sharing_route(method, parts.as_slice(), &input) {
+            return answer;
+        }
         if let Some(answer) = self.rules_route(method, parts.as_slice(), &input) {
             return answer;
         }

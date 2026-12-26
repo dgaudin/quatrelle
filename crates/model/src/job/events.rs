@@ -455,6 +455,13 @@ pub enum Event {
         wrote: bool,
         error: Option<String>,
     },
+    /// Whom the server found to share a folder with ([`Job::FindSharees`]).
+    Sharees {
+        account: String,
+        ask: u64,
+        found: super::Sharees,
+        error: Option<String>,
+    },
     /// What [`Job::RestoreRecoverable`] did: the ids it dealt with (`purge`: deleted for good,
     /// else back in Deleted Items), or why it stopped (some may be done all the same).
     RecoverableDone {

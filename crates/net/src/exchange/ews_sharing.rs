@@ -14,7 +14,7 @@
 
 use quatrelle_model::job::{
     ItemAccess, Level, MAX_PERMISSIONS, MAX_UNKNOWN_ENTRIES, PERMISSION_ADDRESS_BYTES, PERMISSION_EXTERNAL_BYTES, PERMISSION_NAME_CHARS,
-    PERMISSION_SID_BYTES, Permission, PermissionFolder, PermissionSet, ReadAccess, Rights, Who,
+    PERMISSION_SID_BYTES, Permission, PermissionFolder, PermissionSet, ReadAccess, Rights, Role, Who,
 };
 
 use crate::ews::{Client, El, esc};
@@ -120,7 +120,7 @@ fn permission_of(e: &El, calendar: bool) -> Permission {
             }
         },
     };
-    let rights = Rights { create_items, create_subfolders, folder_owner, folder_contact, folder_visible, edit, delete, read };
+    let rights = Rights { create_items, create_subfolders, folder_owner, folder_contact, folder_visible, edit, delete, read, role: Role::Plain };
     let label = e.text_of(if calendar { "CalendarPermissionLevel" } else { "PermissionLevel" }).and_then(Level::from_ews);
     let said = label.filter(|l| *l != Level::Custom && *l != Level::of(&rights, calendar));
     Permission { who: who_of(e.child("UserId")), rights, said, unreadable }
@@ -146,7 +146,7 @@ pub fn permissions_of(m: &El) -> std::result::Result<PermissionSet, String> {
         .child("UnknownEntries")
         .map(|u| u.children("UnknownEntry").take(MAX_UNKNOWN_ENTRIES).map(|x| name(Some(&x.text))).filter(|x| !x.is_empty()).collect())
         .unwrap_or_default();
-    Ok(PermissionSet { calendar, entries, unknown, cut })
+    Ok(PermissionSet { calendar, entries, unknown, cut, terms: None })
 }
 
 /// The first response message of a whole `GetFolder` answer read as [`permissions_of`] (what the
@@ -167,7 +167,7 @@ pub fn permission_xml(p: &Permission, calendar: bool) -> Option<String> {
         Who::User { address, .. } if !address.is_empty() => format!("<t:PrimarySmtpAddress>{}</t:PrimarySmtpAddress>", esc(address)),
         Who::User { sid, .. } if !sid.is_empty() => format!("<t:SID>{}</t:SID>", esc(sid)),
         Who::External { identity } if !identity.is_empty() => format!("<t:ExternalUserIdentity>{}</t:ExternalUserIdentity>", esc(identity)),
-        Who::User { .. } | Who::External { .. } => return None,
+        Who::User { .. } | Who::External { .. } | Who::Principal { .. } => return None,
     };
     let (each, level_field) = if calendar { ("CalendarPermission", "CalendarPermissionLevel") } else { ("Permission", "PermissionLevel") };
     // A right read oddly goes back as the rights read, never as a level they may not be.

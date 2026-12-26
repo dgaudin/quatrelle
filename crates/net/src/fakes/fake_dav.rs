@@ -9,6 +9,7 @@
 //! (`calendar-availability`), as Nextcloud's and Stalwart's do (`fake_dav/availability.rs`).
 
 mod availability;
+mod sharing;
 mod tasks;
 
 use std::collections::BTreeMap;
@@ -19,6 +20,7 @@ use std::sync::{Arc, Mutex};
 
 use super::Stop;
 pub use availability::INBOX;
+pub use sharing::{Given, Shares};
 pub use tasks::{LIST, Odd, TaskCollection};
 
 pub const USER: &str = "me@studio.example";
@@ -100,6 +102,8 @@ pub struct Data {
     pub work_comps: Vec<&'static str>,
     /// What it answers wrongly about its tasks.
     pub odd: Odd,
+    /// How it shares its collections, and with whom (`sharing`).
+    pub shares: Shares,
 }
 
 /// What a broken collection doesn't answer ([`Data::broken`]).
@@ -245,6 +249,13 @@ pub fn serve() -> Server {
             }
             if let Some((status, headers, reply)) = d.inbox_answer(&method, &path, &body) {
                 respond(&mut s, &status, &headers, &reply);
+                continue;
+            }
+            if let Some((status, headers, reply)) = d.sharing_answer(&method, &path, &body) {
+                // No status: done, its answer lost.
+                if !status.is_empty() {
+                    respond(&mut s, &status, &headers, &reply);
+                }
                 continue;
             }
             if let Some((status, headers, reply)) = d.tasks_answer(&method, &path, &body) {

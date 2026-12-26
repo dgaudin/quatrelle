@@ -27,6 +27,7 @@ fn who_named(who: &Who) -> String {
         Who::Anonymous => "Anonymous".into(),
         Who::User { address, name, sid } => [address, name, sid].into_iter().find(|x| !x.trim().is_empty()).cloned().unwrap_or_default(),
         Who::External { identity } => identity.clone(),
+        Who::Principal { .. } => who.shown().to_string(),
     }
 }
 

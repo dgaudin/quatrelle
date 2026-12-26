@@ -421,8 +421,9 @@ pub enum Job {
     /// Bring items of Recoverable Items back into the Deleted Items folder, or with `purge` delete
     /// them for good (they can't be had again). Answered by [`Event::RecoverableDone`].
     RestoreRecoverable { account: String, ask: u64, ids: Vec<String>, purge: bool },
-    /// A folder's permissions read on its Exchange server; with `set`, that set written in place
-    /// of the folder's whole, then read again. `seen`: the set as read when the person was shown
+    /// A folder's permissions read on its server (Exchange, Microsoft 365, CalDAV or CardDAV);
+    /// with `set`, that set written in place of the folder's whole (person by person where the
+    /// server has [`Terms`]), then read again. `seen`: the set as read when the person was shown
     /// what changes; read again just before writing, nothing is written unless the server still
     /// has it ([`PERMISSIONS_CHANGED`]). Answered by [`Event::FolderPermissions`].
     FolderPermissions {
@@ -433,6 +434,9 @@ pub enum Job {
         #[serde(default)]
         seen: Option<PermissionSet>,
     },
+    /// The people and groups of a CalDAV or CardDAV server that `text` finds, to share `folder`
+    /// with. Answered by [`Event::Sharees`].
+    FindSharees { account: String, ask: u64, folder: PermissionFolder, text: String },
     /// A step of copying a folder within the account (Folder › Copy folder): the engine drives
     /// the copy a step at a time, each answered by [`Event::FolderCopied`] with `ask` back.
     /// IMAP: `to` is made at the first step, and nothing else (`made` false; one that is there
@@ -690,6 +694,7 @@ impl Job {
             | Job::ListRecoverable { account, .. }
             | Job::RestoreRecoverable { account, .. }
             | Job::FolderPermissions { account, .. }
+            | Job::FindSharees { account, .. }
             | Job::CopyFolder { account, .. }
             | Job::ExportPst { account, .. }
             | Job::GetRooms { account }
@@ -849,9 +854,10 @@ pub use copying::transfer;
 pub use copying::{COPY_BATCH, COPY_MAX_DEPTH, COPY_MAX_FOLDERS, COPY_MAX_MESSAGES, CopyMark};
 mod permissions;
 pub use permissions::{
-    ItemAccess, Level, MAX_PERMISSIONS, MAX_UNKNOWN_ENTRIES, PERMISSION_ADDRESS_BYTES, PERMISSION_EXTERNAL_BYTES, PERMISSION_NAME_CHARS,
-    PERMISSION_SID_BYTES, PERMISSIONS_CHANGED, Permission, PermissionChange, PermissionFolder, PermissionGap, PermissionSet, ReadAccess, Rights, Who,
-    everyone_widened, permission_changes, permission_gaps,
+    ItemAccess, Level, MAX_PERMISSIONS, MAX_SHAREES, MAX_UNKNOWN_ENTRIES, PERMISSION_ADDRESS_BYTES,
+    PERMISSION_EXTERNAL_BYTES, PERMISSION_NAME_CHARS, PERMISSION_SID_BYTES, PERMISSIONS_CHANGED, Permission, PermissionChange, PermissionFolder,
+    PermissionGap, PermissionSet, ReadAccess, Rights, Role, SHAREE_TEXT_CHARS, ShareReply, Sharees,
+    Terms, Who, everyone_widened, permission_changes, permission_gaps, permission_steps,
 };
 mod pgp;
 mod policy;

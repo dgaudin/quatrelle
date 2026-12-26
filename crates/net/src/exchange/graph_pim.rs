@@ -298,6 +298,7 @@ mod recurrence;
 pub use recurrence::{recurrence_of, rrule_of};
 mod reminders;
 pub mod scheduling;
+pub mod sharing;
 mod tasks;
 #[doc(hidden)]
 pub(crate) use tasks::recurrence_keeps;

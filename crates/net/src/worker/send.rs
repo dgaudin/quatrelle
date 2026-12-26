@@ -77,6 +77,7 @@ impl Worker {
                     | Job::ListRecoverable { .. }
                     | Job::RestoreRecoverable { .. }
                     | Job::FolderPermissions { .. }
+                    | Job::FindSharees { .. }
                     | Job::FindCertificates { .. }
                     | Job::SearchDirectory { .. }
                     | Job::ExpandList { .. }

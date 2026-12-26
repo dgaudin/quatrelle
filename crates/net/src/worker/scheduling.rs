@@ -290,7 +290,11 @@ pub(super) fn quick_job(j: &Job, acc: &AccountConfig) -> bool {
         Job::WorkTime { .. } => acc.ews.is_some() || acc.graph.is_some() || dav::looks_for_calendars(acc),
         Job::ListRecoverable { .. } | Job::RestoreRecoverable { .. } => acc.ews.is_some() || acc.graph.is_some(),
         // A mail folder's needs the folders' ids, which only the main connection keeps.
-        Job::FolderPermissions { folder, .. } => acc.ews.is_some() && !matches!(folder, quatrelle_model::job::PermissionFolder::Mail { .. }),
+        Job::FolderPermissions { folder, .. } => {
+            (acc.ews.is_some() || acc.graph.is_some() || dav::looks_for_calendars(acc))
+                && !matches!(folder, quatrelle_model::job::PermissionFolder::Mail { .. })
+        }
+        Job::FindSharees { .. } => dav::looks_for_calendars(acc),
         Job::ServerFolderSizes { .. } | Job::FindCertificates { .. } | Job::SearchDirectory { .. } | Job::ExpandList { .. } => acc.ews.is_some(),
         Job::Directory { .. } => acc.ews.is_some() || acc.graph.is_some(),
         Job::SyncCalendars { calendars, .. } => acc.ews.is_some() && !calendars.is_empty(),

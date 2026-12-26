@@ -294,6 +294,7 @@ impl Session {
             Event::FolderSizes { account, server, folders, quota, error } => self.sizes_answered(&account, server, folders, quota, error),
             Event::Recoverable { account, ask, offset, items, more, error } => self.recoverable_listed(&account, ask, offset, items, more, error),
             Event::RecoverableDone { account, ask, done, purge, error } => self.recoverable_done(&account, ask, done, purge, error),
+            Event::Sharees { account, ask, found, error } => self.sharees_found(&account, ask, found, error),
             Event::FolderPermissions { account, ask, read, wrote, error } => self.permissions_read(&account, ask, read, wrote, error),
             Event::FolderCopied { account, ask, copied, last, validity, made, more, error, lost, mark, .. } => {
                 self.folder_copied(&account, ask, copied, last, validity, made, more, error, lost, mark)

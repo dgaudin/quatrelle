@@ -76,6 +76,7 @@ fn written(e: &El, calendar: bool) -> Result<Permission, &'static str> {
                 edit: a("EditItems"),
                 delete: a("DeleteItems"),
                 read: e.text_of("ReadItems").and_then(ReadAccess::from_ews).unwrap_or_default(),
+                role: Default::default(),
             }
         }
         // A level and rights of its own: Exchange won't say which wins.
@@ -100,6 +101,8 @@ fn entry_xml(p: &Permission, calendar: bool) -> String {
             format!("{sid}{address}{name}")
         }
         Who::External { identity } => format!("<t:ExternalUserIdentity>{}</t:ExternalUserIdentity>", esc(identity)),
+        // Not Exchange's: never kept here.
+        Who::Principal { .. } => String::new(),
     };
     let r = &p.rights;
     let (each, field) = if calendar { ("CalendarPermission", "CalendarPermissionLevel") } else { ("Permission", "PermissionLevel") };

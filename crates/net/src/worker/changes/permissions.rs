@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! An account's worker: a folder's permissions on its Exchange server, read, or written whole and
-//! read again, answered with [`Event::FolderPermissions`]. Read on the server each time; nothing
+//! An account's worker: a folder's permissions on its server, read, or written and read again
+//! (whole on Exchange; person by person elsewhere, `by_person`), answered with [`Event::FolderPermissions`]. Read on the server each time; nothing
 //! of it is kept, and the log says how many entries, never whose.
 
 use quatrelle_model::job::{PERMISSIONS_CHANGED, Permission, PermissionFolder, PermissionSet};
 
 use super::*;
 use crate::ews_sharing;
+
+mod by_person;
 
 impl Worker {
     /// `folder`'s permissions, after writing `set` in place of them when given. A write that fails
@@ -18,6 +20,14 @@ impl Worker {
     pub(super) fn folder_permissions(&mut self, ask: u64, folder: PermissionFolder, set: Option<Vec<Permission>>, seen: Option<PermissionSet>) {
         let account = self.id();
         let kind = folder.kind();
+        // A calendar server's needs no mail connection, and says nothing of it.
+        if let Some(url) = by_person::dav_address(&folder) {
+            let (read, wrote, error) = self.dav_permissions(url, folder.is_calendar(), set, seen);
+            let entries = read.as_ref().map_or(0, |r| r.entries.len());
+            log::info!("{account}: {kind} shared with {entries}{}", if wrote { ", after a write" } else { "" });
+            let error = error.map(|e| e.to_string());
+            return self.sink.emit(Event::FolderPermissions { account, ask, read, wrote, error });
+        }
         let connected = if self.conn.is_none() { self.connect().err() } else { None };
         let (read, wrote, error) = match (connected, self.conn.as_ref()) {
             (Some(e), _) => (None, false, Some(e)),
@@ -53,9 +63,7 @@ impl Worker {
                     }
                 }
             }
-            (None, Some(Conn::Graph(_))) => {
-                (None, false, Some(NetError::No("Microsoft 365's folder permissions aren't read by Quatrelle yet".into())))
-            }
+            (None, Some(Conn::Graph(c))) => by_person::graph_permissions(c, &folder, set, seen),
             (None, _) => (None, false, Some(NetError::No("only an Exchange server keeps permissions on folders".into()))),
         };
         let entries = read.as_ref().map_or(0, |r| r.entries.len());

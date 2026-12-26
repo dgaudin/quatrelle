@@ -190,6 +190,8 @@ pub struct Data {
     /// The Inbox's rules (`messageRules`), as Graph keeps them, each with its `id`; and how many
     /// were made, which names the next one.
     pub message_rules: Vec<Value>,
+    /// Whom its calendars are shared with (`sharing`).
+    pub sharing: sharing::Sharing,
     pub message_rules_made: usize,
     /// The rule of this name is refused, made or changed, as one with a value Graph won't take.
     pub message_rule_refused: Option<String>,
@@ -773,7 +775,7 @@ pub fn serve(data: Data) -> Server {
                     if answered {
                         d.answers_cut -= 1;
                     }
-                    let cut = sent || filed || moved || attached || task_made || answered;
+                    let cut = sent || filed || moved || attached || task_made || answered || std::mem::take(&mut d.sharing.cut);
                     (status, out, kind, cut, slow)
                 }
             };
@@ -811,6 +813,7 @@ mod options;
 mod route;
 mod rules;
 mod series;
+pub mod sharing;
 mod sorting;
 mod teams;
 mod work_hours;
