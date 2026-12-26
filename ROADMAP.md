@@ -746,6 +746,9 @@ local-first, media-aware v1); the fuller request is
   stays beside it, and alone in a Flatpak. Attachments print as pictures drawn here, so nothing a sender wrote
   reaches the printing system. Tried without paper: a printer whose port is a file on Windows, CUPS' own
   filters on Linux; `gaps.md` #2 says what is left.
+- **2026-12-26** — **A message prints as it reads** (`docs/printing.md`): the reading pane's blocks laid out on
+  paper by `print` (`message/`), tables, pictures and all, then cut into pages where no row, line or title is cut
+  off; the page's background left out. Save as PDF makes the same pages, off the window's thread.
 - **2026-12-26** — **Tasks: calendar servers, repeats and steps** (`docs/sync.md`): the task lists of a
   CalDAV or Nextcloud account, written field by field; tasks that repeat on every account, from the day
   due or the day done, one marked complete on two devices going on once; steps under their task. Tried

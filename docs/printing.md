@@ -21,6 +21,8 @@ a message longer than one document holds, the page opens instead and says why.
 | Pages | All of them, or those typed: `1-3, 5, 8-`. Only those are in the document sent; each keeps its number. |
 | Sides | One, or both, turned on the long edge or the short one. Not offered for a printer that says it prints on one side only. |
 | Page setup | Upright or on its side, paper, margins; under **More choices…**, each margin and what is said over and under each page (its number, how many there are, the day it is printed, your name, the title, a text of your own). Kept for each style. |
+| Text only | For mail: the message's text alone, without its layout, its pictures and its colours, as it printed before. Kept with the page setup. |
+| The addresses of links | For mail: beside each link whose words don't say it, its address between parentheses. Off at first; kept with the page setup. |
 | Attachments | The message's attachments printed after it: pictures, text files, PDFs and attached messages. The others are named as not printed. |
 
 The other ways are at the foot of the choices: the system's own print window where there is one, the
@@ -30,7 +32,7 @@ pages saved as a PDF, or opened in the PDF viewer.
 
 | Of | Style | |
 |---|---|---|
-| A message, an appointment, a contact, a task | Memo | Its title, its details, its text. Several messages selected print one after the other, each on a new page. |
+| A message, an appointment, a contact, a task | Memo | Its title, its details, its text; a message as it reads (below). Several messages selected print one after the other, each on a new page. |
 | The list of messages | Table | The list as it is shown, with its headings, its columns and their order; or the messages selected alone. |
 | The contacts, the tasks | Table | The list as it is shown. |
 | The calendar | Day, Week, Month | A page to each, the hours down the side as the view has them, a second time zone's beside them. |
@@ -39,6 +41,24 @@ pages saved as a PDF, or opened in the PDF viewer.
 
 A list or a calendar has your name, the page's number and the day it is printed under each page; a
 message, its page's number.
+
+### A message as it reads
+
+A message in HTML prints as the reading pane shows it: its titles, bold, italic, underlined and struck
+words, colours, sizes and typefaces (those this computer has), lists, quotes with a line down their
+side, links, rules, tables and pictures. **Save as PDF** makes the same pages. Mail in plain text prints
+as its text.
+
+- **Tables** keep their widths, lines, colours and merged cells. The headings of one that goes on to
+  another page are said again there. One too wide for the paper is made smaller; past 40% of its size, its
+  words are cut instead. No row is cut between two pages unless it's taller than half of one: then it's
+  cut between two lines of its text.
+- **Pictures** are the message's own, and those from the web that the message is already showing. None is
+  asked for to print: one that isn't there prints as its description, a spacer or a tracking picture as
+  nothing.
+- **The page's own background** isn't printed; the colours of boxes and cells are. Pale words written for
+  a dark page are made dark enough to be read on white.
+- **A title** is never left alone at the foot of a page.
 
 ## 3. How it reaches the printer
 
@@ -60,6 +80,11 @@ waits a few seconds for a document on its way to the printer.
 - **An attachment** never reaches the printing system: a PDF's pages and a picture are drawn by
   Quatrelle, within the bounds it shows them with, and only their dots are printed. Nothing on the
   web is loaded to print, and no program is started for an attachment.
+- **A message's body** is a stranger's: it's laid out from what the reading pane made of it, never from
+  its HTML, away from the window's thread, and given up as soon as a choice makes it useless. Tables in
+  tables are followed 40 deep, 200,000 lines laid out, 400 pictures read (96 MB of them, each within the
+  limits it's shown with, a decoder that breaks down caught); what makes no sense as a length is held to
+  the page.
 - **A printer's name** is chosen by whoever set it up, on the network too: one that could be taken
   for an option, a path or a command isn't offered. One that only announced itself on the network is
   neither chosen nor asked anything before it is picked.
@@ -74,6 +99,9 @@ waits a few seconds for a document on its way to the printer.
 
 ## 5. What it doesn't do
 
-A message prints as its text: its colours, typefaces, tables and pictures don't. The printer's own
+A paragraph set in the middle or at the right outside of any table prints from the left, as the reading
+pane shows it. A PDF has no Chinese, Japanese or Korean letters unless the fonts built into Quatrelle have
+them (release builds have Japanese ones): the system's can't be put in it. `quatrelle-cli`, which draws no
+picture, prints their descriptions, in the standard fonts. The printer's own
 settings (trays, quality, staples) are in the system's print window. Pages per sheet, and a booklet,
 aren't offered.
