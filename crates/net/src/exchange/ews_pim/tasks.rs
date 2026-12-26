@@ -301,8 +301,10 @@ pub(super) fn read_tasks(c: &Client, pim: &Pim, refused: &[Tombstone], out: &mut
                 out.gone_tasks.push(s.href.clone());
             }
             Ok((id, etag, list)) => {
-                // One that repeats, as the server has it now: it may have gone on.
-                if s.task.rrule.is_some() || s.cut.recurrence || s.was.as_deref().is_some_and(|w| w.rrule.is_some()) {
+                // One that repeats, as the server has it now: it may have gone on. And one changed only in what the
+                // server doesn't keep: nothing was sent, so its changes won't name it, and it's taken off as sent.
+                let nothing_sent = !s.href.is_empty() && s.dirty && repeating::fields_of(s).is_ok_and(|(set, off)| set.is_empty() && off.is_empty());
+                if nothing_sent || s.task.rrule.is_some() || s.cut.recurrence || s.was.as_deref().is_some_and(|w| w.rrule.is_some()) {
                     again.push(Tombstone { href: format!("task:{id}"), calendar: list.clone(), ..Default::default() });
                 }
                 out.pushed_tasks.push(StoredTask { href: format!("task:{id}"), etag, task: s.task.clone(), dirty: false, list, ..Default::default() })

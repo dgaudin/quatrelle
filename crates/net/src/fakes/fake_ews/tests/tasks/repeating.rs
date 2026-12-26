@@ -5,7 +5,7 @@
 
 use super::*;
 use quatrelle_model::dates::days_from_civil;
-use quatrelle_model::pim::tasks::{CH_REPEAT, CH_STATUS, CH_SUBJECT, TASKS_READ_AS};
+use quatrelle_model::pim::tasks::{CH_PARENT, CH_REPEAT, CH_STATUS, CH_SUBJECT, TASKS_READ_AS};
 use quatrelle_model::pim::{DavSync, Pim, StoredTask, Task, TaskStatus};
 
 const RENT: &str = "<t:Task><t:ItemClass>IPM.Task</t:ItemClass><t:Subject>Rent</t:Subject><t:ReminderIsSet>false</t:ReminderIsSet>\
@@ -214,4 +214,20 @@ fn a_field_changed_elsewhere_isnt_written_over() {
         let now = rent(&c).task;
         assert_eq!((now.subject.as_str(), now.notes.as_str(), now.importance), ("Rent, mine", "Theirs", 1));
     }
+}
+
+/// A step taken from under its task: Exchange keeps no such link, so nothing is sent. The task is read again
+/// all the same: told as sent and named by no change, it left the list here until it next changed there.
+#[test]
+fn a_task_changed_only_in_what_the_server_doesnt_keep_stays() {
+    let (server, c, _) = server(false);
+    let plain = RENT.split("<t:Recurrence>").next().unwrap().to_string() + "<t:Status>NotStarted</t:Status></t:Task>";
+    server.data.lock().unwrap().pim[0].2 = parse(&plain).kids[0].clone();
+    let first = read(&c, &Pim::default());
+    let t = first.tasks.unwrap().remove(0);
+    let mut pim = holds(&StoredTask { was: Some(Box::new(t.task.clone())), dirty: true, changed: CH_PARENT, ..t });
+    pim.tasks_state = first.tasks_state;
+    let out = read(&c, &pim);
+    assert_eq!(out.pushed_tasks.len(), 1);
+    assert!(out.tasks.unwrap().iter().any(|s| s.href == "task:T1"));
 }

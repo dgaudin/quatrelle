@@ -254,7 +254,8 @@ fn patched(data: &str, t: &Task, changed: u32, now: i64, local: Option<Zone>) ->
         let item = raw.iter().filter_map(|r| parse_line(r)).filter(|l| l.name == "RRULE").any(|l| t.rrule.as_deref() == Some(l.value.trim()));
         !item && t.rrule.is_some() && super::read_task(data, local.unwrap_or(Zone::Fixed(0))).is_some_and(|r| r.task.rrule == t.rrule)
     };
-    let changed = if changed & (CH_START | CH_DUE) != 0 && changed & CH_REPEAT == 0 && ahead() { changed | CH_REPEAT } else { changed };
+    let moved = changed & (CH_START | CH_DUE) != 0 && changed & CH_REPEAT == 0 && ahead();
+    let changed = if moved { changed | CH_REPEAT } else { changed };
     let all: Vec<Option<Line>> = raw
         .iter()
         .map(|r| {
@@ -297,6 +298,23 @@ fn patched(data: &str, t: &Task, changed: u32, now: i64, local: Option<Zone>) ->
     let mut gone: std::collections::HashSet<usize> = own.iter().copied().filter(|i| line(*i).is_some_and(|l| replaced(l, changed))).collect();
     let mut new = vec![format!("DTSTAMP:{}", stamp(now)), format!("LAST-MODIFIED:{}", stamp(now))];
     new.extend(field_lines(t, changed, now, zones.local));
+    // The days taken out up to the one it's now on are behind it: left, the day chosen would be passed over as it's
+    // read again.
+    if let Some(first) = t.first_day().filter(|_| moved) {
+        for i in own.iter().copied() {
+            let Some(l) = line(i).filter(|l| l.name == "EXDATE") else { continue };
+            let after = |v: &&str| {
+                let one = Line { value: (*v).to_string(), ..l.clone() };
+                let day = |at: i64| if v.contains('T') { local.unwrap_or(Zone::Fixed(0)).local(at) } else { at }.div_euclid(86_400);
+                zones.times(&one, "", 1).first().is_none_or(|at| day(*at) > first)
+            };
+            let kept: Vec<&str> = l.value.split(',').filter(after).collect();
+            if kept.len() < l.value.split(',').count() {
+                gone.insert(i);
+                new.extend(l.raw.strip_suffix(l.value.as_str()).filter(|_| !kept.is_empty()).map(|head| format!("{head}{}", kept.join(","))));
+            }
+        }
+    }
     // A message's link, in a file of its own: another program shows it as the task's link.
     if changed == CH_ALL
         && get("URL").is_none()

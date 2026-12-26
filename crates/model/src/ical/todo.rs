@@ -358,6 +358,21 @@ BEGIN:VTODO\nUID:s\nSUMMARY:Bins\nDTSTART;VALUE=DATE:20261221\nDUE;VALUE=DATE:20
         assert!(out.contains("COUNT=4"), "{out}");
     }
 
+    /// A series brought back to a day that had been taken out of it stays there, with the times it has left; a day
+    /// taken out further on still is.
+    #[test]
+    fn a_series_moved_to_a_day_taken_out_stays_there() {
+        let data = "BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:s\r\nDUE;VALUE=DATE:20261221\r\nRRULE:FREQ=WEEKLY;COUNT=6\r\nEXDATE;VALUE=DATE:20261221,20261228,20270118\r\nEXDATE;VALUE=DATE:20261228\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+        let mut t = read_task(data, paris()).unwrap().task;
+        let back = crate::dates::days_from_civil(2026, 12, 28);
+        assert_eq!((t.due, t.rrule.as_deref()), (Some(back + 7), Some("FREQ=WEEKLY;COUNT=4")));
+        t.due = Some(back);
+        let out = patch_task(data, &t, crate::pim::tasks::CH_DUE, 0, paris()).unwrap();
+        let again = read_task(&out, paris()).unwrap().task;
+        assert_eq!((again.due, again.rrule.as_deref()), (Some(back), Some("FREQ=WEEKLY;COUNT=4")), "{out}");
+        assert!(out.matches("EXDATE").count() == 1 && out.contains("EXDATE;VALUE=DATE:20270118\r\n"), "{out}");
+    }
+
     /// The day its rule names is the user's, not the one it's in UTC.
     #[test]
     fn a_new_series_due_just_after_midnight_keeps_its_day() {
