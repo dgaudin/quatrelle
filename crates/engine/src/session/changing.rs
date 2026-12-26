@@ -431,14 +431,14 @@ impl Session {
                     favs.retain(|f| f.account != account || !quatrelle_model::is_within(&f.folder, path, delimiter));
                 }
                 self.prefs.unread_folders.retain(|f| f.account != account || !quatrelle_model::is_within(&f.folder, path, delimiter));
-                self.lists_forget(account, Some(path), delimiter);
                 if matches!(&self.view, View::Folder { account: va, folder } if va == account && quatrelle_model::is_within(folder, path, delimiter))
                 {
-                    self.view = self.default_view();
+                    self.set_view(self.default_view());
                     self.reading = None;
                     self.selection.clear();
                     self.focus = None;
                 }
+                self.lists_forget(account, Some(path), delimiter);
             }
             Op::SetFlag { .. }
             | Op::SetKeyword { .. }

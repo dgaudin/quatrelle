@@ -143,8 +143,19 @@ impl Prefs {
 }
 
 impl Session {
+    /// `view` shown: where its list keeps columns of its own is worked out here, once, and the
+    /// headings collapsed are another arrangement's no more when it has another.
+    pub fn set_view(&mut self, view: View) {
+        let was = self.arrange();
+        self.view = view;
+        self.list_place = self.place_of_view();
+        if self.arrange() != was {
+            self.folded = Default::default();
+        }
+    }
+
     /// Where the list shown keeps columns of its own, when it does.
-    fn list_place(&self) -> Option<String> {
+    fn place_of_view(&self) -> Option<String> {
         match &self.view {
             View::Folder { account, folder } => Some(folder_place(account, folder)),
             View::Unified { role } => serde_json::to_value(role).ok()?.as_str().map(|r| format!("all:{r}")),
@@ -157,7 +168,7 @@ impl Session {
         if self.prefs.folder_lists.is_empty() {
             return None;
         }
-        self.prefs.folder_lists.get(&self.list_place()?)
+        self.prefs.folder_lists.get(self.list_place.as_deref()?)
     }
 
     /// The columns and the sort of the list shown: the folder's own, else those every folder shares.
@@ -183,7 +194,7 @@ impl Session {
     /// Change the columns or the sort of the list shown: the folder's own when it has some, else
     /// those every folder shares.
     pub(crate) fn change_list_look<R>(&mut self, f: impl FnOnce(&mut ListLook) -> R) -> R {
-        if let Some(own) = self.list_place().and_then(|p| self.prefs.folder_lists.get_mut(&p)) {
+        if let Some(own) = self.list_place.as_ref().and_then(|p| self.prefs.folder_lists.get_mut(p)) {
             return f(own);
         }
         let mut shared = self.prefs.shared_look();
@@ -194,7 +205,7 @@ impl Session {
 
     /// `look` for the list shown and for every folder that shares: a saved view's.
     pub(in crate::session) fn set_look_of_view(&mut self, look: ListLook) {
-        if let Some(own) = self.list_place().and_then(|p| self.prefs.folder_lists.get_mut(&p)) {
+        if let Some(own) = self.list_place.as_ref().and_then(|p| self.prefs.folder_lists.get_mut(p)) {
             own.clone_from(&look);
         }
         self.prefs.set_shared_look(look);
@@ -203,7 +214,7 @@ impl Session {
     /// Give the folder shown columns and a sort of its own (`on`), those it shows now to begin
     /// with, or have it share the others' again; whether it has its own then.
     pub(crate) fn set_own_list(&mut self, on: bool) -> Result<bool, CmdError> {
-        let place = self.list_place().ok_or_else(|| CmdError::Disabled("open a folder first".into()))?;
+        let place = self.list_place.clone().ok_or_else(|| CmdError::Disabled("open a folder first".into()))?;
         if on == self.prefs.folder_lists.contains_key(&place) {
             return Ok(on);
         }
@@ -266,6 +277,23 @@ impl Session {
             if let Some(l) = self.prefs.folder_lists.remove(&was) {
                 self.prefs.folder_lists.insert(now, l);
             }
+        }
+    }
+
+    /// `account`'s folders as its server lists them: the columns kept for one no longer there (renamed
+    /// or deleted elsewhere) go, so another of its name doesn't take them. Those read from the
+    /// server when they're opened needn't be listed.
+    pub(crate) fn lists_keep_listed(&mut self, account: &str) {
+        let top = folder_place(account, "");
+        let Some(a) = self.account(account).filter(|a| !a.folders.is_empty()) else { return };
+        if !self.prefs.folder_lists.keys().any(|k| k.starts_with(&top)) {
+            return;
+        }
+        let listed: std::collections::HashSet<&str> = a.folders.iter().map(|f| f.path.as_str()).collect();
+        let gone = |k: &&String| k.strip_prefix(&top).is_some_and(|f| !listed.contains(f) && !self.read_on_server(account, f));
+        let gone: Vec<String> = self.prefs.folder_lists.keys().filter(gone).cloned().collect();
+        for place in gone {
+            self.prefs.folder_lists.remove(&place);
         }
     }
 

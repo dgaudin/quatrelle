@@ -50,12 +50,28 @@ pub(crate) fn table_row(
     let line1 = if two_lines { r.min.y + 11.0 } else { r.center().y };
     let look = RowLook::of(s, t, m, style, unread, fill);
     let mut clicked_action = false;
+    let marked = marks_without_who(cols);
     for &(c, x0, x1) in cols {
         let cell = Rect::from_x_y_ranges(r.min.x + x0..=r.min.x + x1, r.y_range());
+        // Without its own column, what the sender check says leads this cell, before its words.
+        let mut lead = 0.0;
+        if marked == Some(c) {
+            let left = cell.min.x + 6.0;
+            if marks.warning || marks.scam.is_some() {
+                lead += warning_mark(ui, &p, t, &resp, &marks, left, line1 - 7.5);
+            }
+            if marks.external {
+                let w = external_galley(&p, t).size().x + 10.0;
+                lead += external_mark(ui, &p, t, &resp, left + lead + w, line1 - 8.5) + 6.0;
+            }
+        }
+        // Where the cell's words go.
+        let mut words = cell.shrink2(vec2(6.0, 0.0));
+        words.min.x = (words.min.x + lead).min(words.max.x);
         let text_cell = |p: &egui::Painter, text: String, color: Color32, size: f32| {
             let (text, rtl) = crate::bidi::shown(&text);
             let g = look.line(p, &text, size, color, None);
-            let inner = cell.shrink2(vec2(6.0, 0.0));
+            let inner = words;
             let x = if rtl { (inner.max.x - g.size().x).max(inner.min.x) } else { inner.min.x };
             let (at, size) = (egui::pos2(x, line1 - g.size().y / 2.0), g.size());
             p.with_clip_rect(inner).galley(at, g, color);
@@ -142,7 +158,7 @@ pub(crate) fn table_row(
                 let color = look.subject;
                 if s.has_draft_reply(m) {
                     // A reply waiting in Drafts: `[Draft]` before the subject.
-                    let inner = cell.shrink2(vec2(6.0, 0.0));
+                    let inner = words;
                     let g = draft_galley(&p, t, 12.5);
                     let rest = Rect::from_x_y_ranges(inner.min.x + g.size().x + 5.0..=inner.max.x, inner.y_range());
                     p.with_clip_rect(inner).galley(egui::pos2(inner.min.x, line1 - g.size().y / 2.0), g, t.danger);
@@ -226,6 +242,16 @@ pub(crate) fn table_row(
         p.with_clip_rect(inner).galley(egui::pos2(inner.min.x, r.min.y + 20.0), g, t.dim);
     }
     row_input(s, t, ui, &resp, id, m, selected, clicked_action, acts);
+}
+
+/// Where a row says what the sender check found when the sender has no column: before the
+/// subject, else before the first column of words, so no choice of columns hides it.
+fn marks_without_who(cols: &[(Col, f32, f32)]) -> Option<Col> {
+    let has = |c: Col| cols.iter().any(|x| x.0 == c);
+    if has(Col::Who) {
+        return None;
+    }
+    if has(Col::Subject) { Some(Col::Subject) } else { cols.iter().map(|c| c.0).find(|c| !c.is_mark()) }
 }
 
 /// A row's preview as drawn: an Outbox message's says what became of it in the interface's

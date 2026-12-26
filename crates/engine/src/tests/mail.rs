@@ -744,7 +744,7 @@ fn more_on_the_server_and_searching_it() {
     st.validity = 1;
     st.messages = (41..=50).map(|n| Summary { key: key(n), subject: format!("Message {n}"), ..Default::default() }).collect();
     store.save_folder(&a, "INBOX", &st).unwrap();
-    s.view = crate::View::Folder { account: a.clone(), folder: "INBOX".into() };
+    s.set_view(crate::View::Folder { account: a.clone(), folder: "INBOX".into() });
     s.apply(Event::FolderChanged { account: a.clone(), folder: "INBOX".into() });
     assert_eq!(s.more_on_server(), Some((a.clone(), "INBOX".to_string(), 40)));
     s.run("folder.more", &json!({})).unwrap();

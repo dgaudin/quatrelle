@@ -134,7 +134,7 @@ fn a_bar_says_while_replies_are_being_sent() {
     let id =
         a.session.run("account.add", &json!({"email": "zoe@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
     a.session.take_jobs();
-    a.session.view = quatrelle_engine::View::Folder { account: id.clone(), folder: "INBOX".into() };
+    a.session.set_view(quatrelle_engine::View::Folder { account: id.clone(), folder: "INBOX".into() });
     let ctx = egui::Context::default();
     let set = |a: &mut MailApp, v: &Vacation| {
         a.session.apply(quatrelle_engine::model::Event::Vacation { account: id.clone(), vacation: Some(v.clone()), error: None });
@@ -157,9 +157,9 @@ fn a_bar_says_while_replies_are_being_sent() {
     assert!(words.iter().any(|w| w == bar) && words.iter().any(|w| w == "zoe@studio.example: until 2026-10-19 07:30"), "{words:?}");
     // As in Outlook, only for the account on screen: not over another account's folder.
     let zoe = a.session.view.clone();
-    a.session.view = quatrelle_engine::View::Folder { account: "sample".into(), folder: "INBOX".into() };
+    a.session.set_view(quatrelle_engine::View::Folder { account: "sample".into(), folder: "INBOX".into() });
     assert!(!drawn(&ctx, &mut a).iter().any(|w| w == bar), "another account on screen");
-    a.session.view = zoe;
+    a.session.set_view(zoe);
     for (why, v) in [
         ("not started", Vacation { starts: Some("2026-10-14T12:30:00Z".into()), ..on.clone() }),
         ("ended", Vacation { ends: Some("2026-10-14T11:59:59Z".into()), ..on.clone() }),
@@ -211,7 +211,7 @@ fn another_programs_replies_are_said_not_turned_off_here() {
     let id =
         a.session.run("account.add", &json!({"email": "zoe@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
     a.session.take_jobs();
-    a.session.view = quatrelle_engine::View::Folder { account: id.clone(), folder: "INBOX".into() };
+    a.session.set_view(quatrelle_engine::View::Folder { account: id.clone(), folder: "INBOX".into() });
     let ctx = egui::Context::default();
     let sogo = Vacation { enabled: true, subject: "Away".into(), text: "Back on Monday.".into(), sent_by: Some("sogo".into()), ..Default::default() };
     a.session.apply(quatrelle_engine::model::Event::Vacation { account: id.clone(), vacation: Some(sogo), error: None });

@@ -51,7 +51,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.save_view(m, &list, name, replace)?;
             Ok(views_json(s, m, &list))
         })
-        .params(concat!("{", target!(), r#", "name": string (1 to 64 characters), "replace"?: bool (a view of yours of that name takes what's shown now; default: refused)} → as view.views, the new view shown"#)),
+        .params(concat!("{", target!(), r#", "name": string (1 to 64 characters), "replace"?: bool (a view of yours of that name takes what's shown now; default: refused)} → as view.views, the new view shown (saved in a folder with columns of its own: not shown until it's chosen)"#)),
         CommandSpec::new("view.renameView", "Rename a view", "View › Current view › Manage views", |s, v| {
             let (m, list) = target(s, v)?;
             s.rename_view(m, p::req_str(v, "name")?, p::req_str(v, "to")?)?;

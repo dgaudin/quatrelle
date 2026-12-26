@@ -430,7 +430,9 @@ impl Session {
     pub fn view_changed(&self, m: ViewModule, list: &str) -> bool {
         let ViewRef::Quatrelle(code) = self.current_view(m, list) else { return false };
         let Some(made) = looks::quatrelle_look(m, &code) else { return false };
-        let kept = self.prefs.views.changed.get(&m.scope(list)).is_some_and(|c| c.contains_key(&code));
+        // What's kept as changed is the other folders', where the one shown has its own.
+        let apart = m == ViewModule::Mail && self.has_own_list();
+        let kept = !apart && self.prefs.views.changed.get(&m.scope(list)).is_some_and(|c| c.contains_key(&code));
         let now = self.look_now(m, list);
         kept || made.iter().any(|(k, v)| normal(m, k, v).is_some_and(|n| now.get(k).is_some_and(|x| *x != n)))
     }
@@ -452,15 +454,13 @@ impl Session {
     }
 
     /// What module `m` shows now (Tasks: list `list`) saved as the person's view `name`, which it
-    /// then shows; a view of theirs of that name takes it only when `replace` says so.
+    /// then shows; a view of theirs of that name takes it only when `replace` says so. From a
+    /// folder with columns of its own nothing but that view is written: the other folders show it
+    /// once it's chosen.
     pub(crate) fn save_view(&mut self, m: ViewModule, list: &str, name: &str, replace: bool) -> Result<String, CmdError> {
         let name = view_name(name)
             .ok_or_else(|| CmdError::Params(format!("a view's name is 1 to {VIEW_NAME_MAX} characters, without a control character")))?;
-        // In a folder with columns of its own, those shown are the view's, and so every folder's.
-        if m == ViewModule::Mail {
-            let shown = self.list_look();
-            self.set_look_of_view(shown);
-        }
+        let apart = m == ViewModule::Mail && self.has_own_list();
         let look = self.look_now(m, list);
         let own = self.prefs.views.own.entry(m.code().to_string()).or_default();
         let full = own.len() >= VIEWS_MAX;
@@ -480,7 +480,9 @@ impl Session {
                 name
             }
         };
-        self.prefs.views.set_current(m, m.scope(list), ViewRef::Own(kept.clone()));
+        if !apart {
+            self.prefs.views.set_current(m, m.scope(list), ViewRef::Own(kept.clone()));
+        }
         Ok(kept)
     }
 

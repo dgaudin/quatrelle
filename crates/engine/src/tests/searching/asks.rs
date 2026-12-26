@@ -238,6 +238,15 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         // The work time an Exchange mailbox keeps, which colleagues see.
         ("calendar.workHours", json!({"start": "09:00"})),
         ("calendar.workTimeHere", json!({})),
+        // Settings gone with nothing to bring them back; a look that vouches for a sender; who
+        // sent it, no longer in the list.
+        ("view.giveColumns", json!({"to": "all"})),
+        ("view.giveColumns", json!({"to": "within"})),
+        ("view.formatting", json!({"rules": []})),
+        ("view.formatting", json!({"unread": false})),
+        ("view.formatting", json!({"expired": true})),
+        ("view.column", json!({"name": "from", "on": false})),
+        ("view.column", json!({"name": "from"})),
     ]
 }
 
@@ -252,6 +261,9 @@ fn must_not_ask() -> Vec<(&'static str, Value)> {
         ("teams.signOut", json!({})),
         ("teams.signOut", json!({"deleteCopy": false})),
         ("view.externalTag", json!({"on": true})),
+        ("view.formatting", json!({})),
+        ("view.column", json!({"name": "from", "on": true})),
+        ("view.column", json!({"name": "size"})),
         ("view.cleanLinks", json!({"on": true})),
         ("view.photoLocation", json!({"on": false})),
         ("view.confirmDelete", json!({"on": true})),

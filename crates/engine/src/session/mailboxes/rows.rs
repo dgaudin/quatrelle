@@ -178,9 +178,18 @@ impl Session {
         let arrange = self.arrange();
         let mut last: Option<Row> = None;
         let mut hidden = false;
+        let mut before: Option<&Summary> = None;
         // Whether the message was given a row: none under a heading collapsed.
         let mut push = |out: &mut Vec<Row>, index: usize, count: usize, unread: usize, date: i64| -> bool {
-            let heading = self.heading_for(arrange, self.list.get(index).map(|m| &**m), date);
+            let m = self.list.get(index).map(|m| &**m);
+            // Under its folder's name, as the one before it when in the same: not looked for again.
+            let same = |a: &Summary, b: &Summary| a.key.folder == b.key.folder && a.key.account == b.key.account;
+            let as_before = arrange == Arrange::Folder && before.zip(m).is_some_and(|(a, b)| same(a, b));
+            before = m;
+            let heading = match &last {
+                Some(h) if as_before => h.clone(),
+                _ => self.heading_for(arrange, m, date),
+            };
             if last.as_ref() != Some(&heading) {
                 hidden = heading_text(&heading).is_some_and(|h| self.folded.has(h));
                 out.push(heading.clone());

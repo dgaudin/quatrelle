@@ -102,7 +102,7 @@ impl Session {
             self.jobs.push(Job::Start { account: config, password });
         }
         if self.accounts.len() == 1 || self.view == View::Empty {
-            self.view = View::Folder { account: id.clone(), folder: "INBOX".into() };
+            self.set_view(View::Folder { account: id.clone(), folder: "INBOX".into() });
             self.refresh_list();
         }
         Ok(id)

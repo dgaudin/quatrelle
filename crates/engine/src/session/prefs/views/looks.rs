@@ -164,6 +164,11 @@ fn applies(m: ViewModule, look: &Look, key: &str) -> bool {
     }
 }
 
+/// Of what module `m` sets, `whole`, what a view keeps.
+fn kept_of(m: ViewModule, whole: &Look) -> Look {
+    whole.iter().filter(|(k, _)| applies(m, whole, k)).map(|(k, v)| (k.clone(), v.clone())).collect()
+}
+
 /// A task list's view, arrangement and order, as a view keeps them (whole: [`applies`] says
 /// what of it a view keeps).
 pub(super) fn task_look(view: TaskView, arrange: TaskArrange, reversed: bool) -> Look {
@@ -175,8 +180,14 @@ pub(super) fn task_look(view: TaskView, arrange: TaskArrange, reversed: bool) ->
 
 impl Session {
     /// Everything module `m`'s View tab sets now (Tasks: for list `list`), whether it applies or
-    /// not: a command's change is told by it ([`Session::keep_views`]).
+    /// not: a command's change is told by it ([`Session::keep_views`]). Mail's columns and sort are
+    /// those every folder shares: what a folder with its own changes isn't its view's.
     pub(super) fn whole_look(&self, m: ViewModule, list: &str) -> Look {
+        self.whole_look_with(m, list, &self.prefs.shared_look())
+    }
+
+    /// [`Session::whole_look`], Mail's columns and sort being `l`'s.
+    fn whole_look_with(&self, m: ViewModule, list: &str, l: &ListLook) -> Look {
         let mut look = Look::new();
         let mut put = |k: &str, v: Value| {
             look.insert(k.to_string(), v);
@@ -184,12 +195,12 @@ impl Session {
         let p = &self.prefs;
         match m {
             ViewModule::Mail => {
-                put("arrange", p.arrange.code().into());
-                put("reverse", p.reverse_sort.into());
-                put("hiddenColumns", hidden_columns(p.hidden_columns.iter().map(String::as_str)));
-                put("addedColumns", added_columns(p.added_columns.iter().map(String::as_str)));
-                put("columnOrder", column_order(p.column_order.iter().map(String::as_str)));
-                put("columnWidths", widths_said(&p.column_widths));
+                put("arrange", l.arrange.code().into());
+                put("reverse", l.reverse.into());
+                put("hiddenColumns", hidden_columns(l.hidden.iter().map(String::as_str)));
+                put("addedColumns", added_columns(l.added.iter().map(String::as_str)));
+                put("columnOrder", column_order(l.order.iter().map(String::as_str)));
+                put("columnWidths", widths_said(&l.widths));
                 put("conversations", p.conversations.into());
                 put("preview", p.show_preview.into());
                 put("layout", p.list_layout.code().into());
@@ -216,10 +227,14 @@ impl Session {
 
     /// What module `m`'s View tab sets now (Tasks: for list `list`), as a view keeps it: only
     /// what applies (the time scale but in Month, the List view's columns and sort in the List
-    /// view, the arrangement but in Prioritized).
+    /// view, the arrangement but in Prioritized); in Mail, the list shown's.
     pub fn look_now(&self, m: ViewModule, list: &str) -> Look {
-        let whole = self.whole_look(m, list);
-        whole.iter().filter(|(k, _)| applies(m, &whole, k)).map(|(k, v)| (k.clone(), v.clone())).collect()
+        kept_of(m, &self.whole_look_with(m, list, &self.list_look()))
+    }
+
+    /// [`Session::look_now`], in Mail what the folders share.
+    pub(super) fn shared_now(&self, m: ViewModule, list: &str) -> Look {
+        kept_of(m, &self.whole_look(m, list))
     }
 
     /// What `look` says set in module `m` (Tasks: for list `list`): each setting the module's

@@ -267,6 +267,12 @@ impl ArrangeKeys for Plain {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many times a folder's name was looked for among its account's.
+    pub(crate) static FOLDER_NAMES_LOOKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 impl ArrangeKeys for Session {
     fn category_names(&self, m: &Summary) -> String {
         // Most messages carry no keyword at all: nothing to look for.
@@ -285,6 +291,8 @@ impl ArrangeKeys for Session {
     }
 
     fn folder_name(&self, m: &Summary) -> String {
+        #[cfg(test)]
+        FOLDER_NAMES_LOOKED.set(FOLDER_NAMES_LOOKED.get() + 1);
         let name = self.folder(&m.key.account, &m.key.folder).map(|f| f.server_name().map_or_else(|| f.display_name().to_string(), str::to_string));
         name.unwrap_or_else(|| m.key.folder.clone())
     }
@@ -416,7 +424,19 @@ fn name_key<'a>(arrange: Arrange, keys: &'a dyn ArrangeKeys) -> Option<Box<dyn F
         Arrange::Subject => Some(Box::new(|m: &Summary| m.base_subject().to_lowercase())),
         Arrange::Categories => Some(Box::new(move |m: &Summary| keys.category_names(m).to_lowercase())),
         Arrange::Account => Some(Box::new(move |m: &Summary| keys.account_name(m).to_lowercase())),
-        Arrange::Folder => Some(Box::new(move |m: &Summary| keys.folder_name(m).to_lowercase())),
+        // Each folder's name looked for once: its account may have hundreds.
+        Arrange::Folder => {
+            let names = std::cell::RefCell::new(HashMap::<String, HashMap<String, String>>::new());
+            Some(Box::new(move |m: &Summary| {
+                let mut names = names.borrow_mut();
+                if let Some(name) = names.get(&m.key.account).and_then(|a| a.get(&m.key.folder)) {
+                    return name.clone();
+                }
+                let name = keys.folder_name(m).to_lowercase();
+                names.entry(m.key.account.clone()).or_default().insert(m.key.folder.clone(), name.clone());
+                name
+            }))
+        }
         Arrange::Cc => Some(Box::new(|m: &Summary| person(m.cc.first()).to_lowercase())),
         // Looked up once each; those without a day last.
         Arrange::Due => Some(Box::new(move |m: &Summary| format!("{:020}", keys.due_day(m).map_or(i64::MAX, |d| d.max(0))))),

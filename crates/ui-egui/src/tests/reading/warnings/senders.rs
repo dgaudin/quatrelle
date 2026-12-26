@@ -314,3 +314,74 @@ fn the_safety_rows() {
     crate::i18n::set_current(crate::i18n::Lang::EN);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The table without its From column still warns: the sign and the External tag lead the subject,
+/// whatever other columns are left out or added, in a wide list and a narrow one, and the row is
+/// still heard so. The picture says it: red dots before the subject's words.
+#[test]
+fn a_warned_row_keeps_its_signs_without_the_from_column() {
+    use crate::tests::pictures::raster::Screen;
+    let (mut a, dir) = app("warned-no-from");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.run("view.listLayout", json!({"value": "table"}));
+    a.run("view.readingPane", json!({"value": "off"}));
+    a.run("view.externalTag", json!({"on": true}));
+    deliver(&mut a, 9806, ("Zoe Park", "zoe.park.director@gmail.com"), "Quick favour", "Are you at your desk?");
+    let scam = deliver(&mut a, 9807, ("Bo Stranger", "bo@shop.example"), "Your parcel", "Pay the fee.");
+    super::scam::keep(&a, &[(&scam, super::scam::verdict(85, &["Asks for money"]))], &[]);
+    a.run("folder.open", json!({"account": "sample", "folder": "INBOX"}));
+    settle(&ctx, &mut a);
+    let signs = |a: &mut MailApp, size: egui::Vec2, subject: &str| -> (usize, bool) {
+        frame_sized(&ctx, a, vec![], size);
+        let shapes = frame_shapes(&ctx, a, vec![], size);
+        let texts = |words: &str| -> Vec<egui::Rect> {
+            shapes
+                .iter()
+                .filter_map(|s| match s {
+                    egui::Shape::Text(t) if t.galley.text() == words => Some(t.galley.rect.translate(t.pos.to_vec2())),
+                    _ => None,
+                })
+                .collect()
+        };
+        let words = *texts(subject).first().unwrap_or_else(|| panic!("{subject} drawn"));
+        let tag = texts("External").iter().any(|r| (r.center().y - words.center().y).abs() < 4.0 && r.max.x < words.min.x);
+        // A context of its own: the picture has the icons it draws from its first frame.
+        let ctx = egui::Context::default();
+        let mut screen = Screen::new(size, 1.0);
+        for _ in 0..4 {
+            screen.frame(&ctx, |ui| a.ui(ui));
+        }
+        let out = screen.frame(&ctx, |ui| a.ui(ui));
+        let before =
+            egui::Rect::from_min_max(egui::pos2(words.min.x - 95.0, words.center().y - 8.0), egui::pos2(words.min.x, words.center().y + 8.0));
+        let near = |p: &image::Rgba<u8>| p.0[0] > p.0[1].saturating_add(40) && p.0[0] > p.0[2].saturating_add(40);
+        (screen.pixels(&ctx, out, before).pixels().filter(|p| near(p)).count(), tag)
+    };
+    let wide = egui::vec2(1600.0, 900.0);
+    a.run("view.column", json!({"name": "from", "on": false}));
+    let others: Vec<&str> = quatrelle_engine::LIST_COLUMNS.into_iter().filter(|c| *c != "from").collect();
+    for step in ["alone", "every column added", "none but the subject"] {
+        match step {
+            "every column added" => quatrelle_engine::ADDED_COLUMNS.iter().for_each(|c| a.run("view.column", json!({"name": c, "on": true}))),
+            "none but the subject" => {
+                let all = others.iter().chain(&quatrelle_engine::ADDED_COLUMNS);
+                all.for_each(|c| a.run("view.column", json!({"name": c, "on": false})));
+            }
+            _ => {}
+        }
+        for size in [wide, egui::vec2(700.0, 700.0)] {
+            for subject in ["Quick favour", "Your parcel"] {
+                let (red, tag) = signs(&mut a, size, subject);
+                assert!(red > 20 && tag, "{step}, {size:?}, {subject}: {red} red dots, External {tag}");
+            }
+        }
+        let (red, tag) = signs(&mut a, wide, "Storyboard review on Thursday");
+        assert!(red == 0 && !tag, "{step}: nothing on a colleague's, {red}");
+    }
+    let shown = spoken(&ctx, &mut a, wide);
+    let row = |subject: &str| shown.iter().find(|l| l.contains(subject)).cloned().unwrap_or_default();
+    assert!(row(", Quick favour").contains("Check who sent it") && row(", Quick favour").contains("External"), "{shown:?}");
+    assert!(row(", Your parcel").contains("This message looks like a scam."), "{shown:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}

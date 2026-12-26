@@ -210,6 +210,7 @@ impl Session {
                 } else if first {
                     self.refresh_list();
                 }
+                self.lists_keep_listed(&account);
                 self.mark_junk(&account);
                 // The folder list comes again every few seconds, mostly the same: the search
                 // index follows what changed in it (the list shows the search again then), rather

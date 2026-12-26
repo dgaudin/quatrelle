@@ -51,6 +51,8 @@ pub use accounts::{
 use changing::UNDO_DEPTH;
 pub use changing::{DeletedItems, MarkWork, Undo};
 #[cfg(test)]
+pub(crate) use listing::FOLDER_NAMES_LOOKED;
+#[cfg(test)]
 pub(crate) use listing::arrange_list;
 pub(crate) use listing::sensitivity_group;
 pub use listing::{ARRANGE_HEADINGS, Arrange, FolderRef, ListFilter, OUTBOX, PreviewWork, PreviewsRead, Row, View};
@@ -190,7 +192,10 @@ pub struct Filed {
 pub struct Session {
     pub store: Option<Store>,
     pub accounts: Vec<AccountState>,
+    /// What the list shows; changed by [`Session::set_view`].
     pub view: View,
+    /// Where its list keeps columns of its own ([`Prefs::folder_lists`]).
+    list_place: Option<String>,
     pub filter: ListFilter,
     /// The message last opened: it stays in a filtered list (Unread) until another is opened or
     /// the filter or folder changes, as in Outlook — marked read as it opened, it used to vanish

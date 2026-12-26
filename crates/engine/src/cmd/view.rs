@@ -250,7 +250,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.change_list_look(|l| l.show(name, on));
             Ok(json!({"name": name, "on": on}))
         })
-        .params(r#"{"name": "checkboxes"|"importance"|"icon"|"attachments"|"from"|"received"|"size"|"categories"|"flag"|"to"|"cc"|"sent"|"folder"|"account"|"sensitivity"|"due"|"expires", "on"?: bool (shown; default: the other way)}"#),
+        .params(r#"{"name": "checkboxes"|"importance"|"icon"|"attachments"|"from"|"received"|"size"|"categories"|"flag"|"to"|"cc"|"sent"|"folder"|"account"|"sensitivity"|"due"|"expires", "on"?: bool (shown; default: the other way)}"#)
+        // Who sent the mail, taken out of the list.
+        .asks_when(|s, v| p::str(v, "name") == Some("from") && !p::bool(v, "on").unwrap_or(!s.list_look().shows("from"))),
         CommandSpec::new("view.reverseSort", "Reverse sort", "View › Arrangement", |s, v| {
             let on = p::bool(v, "on").unwrap_or(!s.reverse_sort());
             s.change_list_look(|l| l.reverse = on);

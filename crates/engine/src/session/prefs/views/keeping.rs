@@ -17,6 +17,9 @@
 use super::*;
 use quatrelle_model::pim::tasks::{TaskArrange, TaskView};
 
+/// What of Mail's views a folder can have of its own.
+const LIST_SETTINGS: [&str; 6] = ["arrange", "reverse", "hiddenColumns", "addedColumns", "columnOrder", "columnWidths"];
+
 /// What each module's views set, as it was before a command ran ([`Session::view_marks`]).
 pub(crate) struct ViewMarks {
     /// Mail's, the Calendar's and People's, whole ([`Session::whole_look`]).
@@ -101,15 +104,20 @@ impl Session {
                 self.set_look(m, list, &look);
             }
         }
-        self.keep_look(m, list, &now, true);
+        self.keep_look(m, list, &now, Some(before));
     }
 
     /// What module `m` shows now (Tasks: list `list`) kept as view `r`'s: Quatrelle's, as what
     /// differs from how it was made; the person's, over what it set (a setting this version
-    /// doesn't know stays in it), and, when `spread`, shown so in the other task lists that
-    /// show it.
-    fn keep_look(&mut self, m: ViewModule, list: &str, r: &ViewRef, spread: bool) {
-        let now = self.look_now(m, list);
+    /// doesn't know stays in it), and, after a command (`before` it), shown so in the other task
+    /// lists that show it. Of the columns and the sort, one of the person's in Mail takes only
+    /// what the command changed, and none at start: saved from a folder with its own, it isn't
+    /// what the others show.
+    fn keep_look(&mut self, m: ViewModule, list: &str, r: &ViewRef, before: Option<&Look>) {
+        let mut now = self.shared_now(m, list);
+        if m == ViewModule::Mail && matches!(r, ViewRef::Own(_)) {
+            now.retain(|k, v| !LIST_SETTINGS.contains(&k.as_str()) || before.is_some_and(|b| b.get(k) != Some(v)));
+        }
         match r {
             ViewRef::Quatrelle(code) => {
                 let Some(made) = looks::quatrelle_look(m, code) else { return };
@@ -121,7 +129,7 @@ impl Session {
                 self.prefs.views.set_changed(&scope, code, (!differs.is_empty()).then_some(differs));
             }
             ViewRef::Own(name) => {
-                let others = if spread && m == ViewModule::Tasks { self.lists_showing(name, Some(list)) } else { Vec::new() };
+                let others = if before.is_some() && m == ViewModule::Tasks { self.lists_showing(name, Some(list)) } else { Vec::new() };
                 let Some(v) = self.prefs.views.own_view_mut(m, name) else { return };
                 if now.iter().all(|(k, x)| v.settings.get(k) == Some(x)) {
                     return;
@@ -168,13 +176,13 @@ impl Session {
         }
         for m in [ViewModule::Mail, ViewModule::Calendar, ViewModule::People] {
             let r = self.current_view(m, "");
-            self.keep_look(m, "", &r, false);
+            self.keep_look(m, "", &r, None);
         }
         let p = &self.prefs;
         let lists: BTreeSet<String> = p.task_views.keys().chain(p.task_arranges.keys()).chain(p.task_reversed.iter()).cloned().collect();
         for list in lists {
             let r = self.current_view(ViewModule::Tasks, &list);
-            self.keep_look(ViewModule::Tasks, &list, &r, false);
+            self.keep_look(ViewModule::Tasks, &list, &r, None);
         }
     }
 }

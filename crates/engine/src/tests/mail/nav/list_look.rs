@@ -6,6 +6,7 @@
 
 use super::*;
 
+mod folders;
 mod formatting;
 
 /// Every other message shaded: off at first, switched by its command, kept with the

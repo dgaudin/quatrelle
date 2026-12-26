@@ -37,7 +37,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"on"?: bool (the folder shown keeps its own; false: it shares the others' again; default: the other way)}"#),
         CommandSpec::new("view.formatting", "Conditional formatting", "View › Current view › View settings", formatting).params(
             r#"{"rules"?: [{"name": string, "enabled"?: bool, "states"?: ["unread"|"flagged"|"overdue"|"expired"], "conditions"?: [a mail rule's (`rules.set`), but its text's, its headers' and a meeting request's], "look": {"color"?: 0-25, "fill"?: 0-25, "bold"?: bool, "italic"?: bool, "strike"?: bool}}] (all of them, in their order), "unread"?: bool, "expired"?: bool (Quatrelle's own looks)} → the rules as they are"#,
-        ),
+        )
+        // Reading them asks nothing; changing them drops those there were, and one can vouch for a sender.
+        .asks_when(|_, v| ["rules", "unread", "expired"].iter().any(|k| v.get(*k).is_some())),
         CommandSpec::new("view.giveColumns", "Give this folder's columns and sort to other folders", "Message list › Column headings", |s, v| {
             let within = match p::str(v, "to") {
                 Some("all") => false,
@@ -46,7 +48,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             };
             Ok(json!({"changed": s.give_list_look(within)?}))
         })
-        .params(r#"{"to": "all" (every folder)|"within" (the folders within the one shown)} → how many folders had others of their own"#),
+        .params(r#"{"to": "all" (every folder)|"within" (the folders within the one shown)} → how many folders had others of their own"#)
+        .asks(),
     ]
 }
 

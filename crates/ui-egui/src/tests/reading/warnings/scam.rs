@@ -63,13 +63,13 @@ fn app_with_backend(name: &str, backend: Box<dyn crate::Backend>) -> (MailApp, s
     (MailApp::new(s, backend, Box::new(NullServices(NOW))), dir)
 }
 
-fn verdict(score: u8, reasons: &[&str]) -> Verdict {
+pub(super) fn verdict(score: u8, reasons: &[&str]) -> Verdict {
     Verdict { score, reasons: reasons.iter().map(|r| r.to_string()).collect(), model: "glm".into(), at: NOW, judged: Vec::new() }
 }
 
 /// Keep the verdicts for the messages `kept` in the sample account's `scam.json`, before the app has
 /// read it.
-fn keep(a: &MailApp, kept: &[(&MessageKey, Verdict)], trusted: &[&str]) {
+pub(super) fn keep(a: &MailApp, kept: &[(&MessageKey, Verdict)], trusted: &[&str]) {
     let mut doc = ScamDoc::default();
     for (key, v) in kept {
         let id = a.session.summary(key).map(|m| m.message_id.clone()).expect("the message is listed");

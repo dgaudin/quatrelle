@@ -37,6 +37,7 @@ impl Session {
             kdcs_proposals: Default::default(),
             kdcs_asked: 0,
             view: View::Empty,
+            list_place: None,
             filter: ListFilter::All,
             filter_keep: None,
             refused_deletes: Vec::new(),
@@ -311,7 +312,7 @@ impl Session {
         s.load_pim();
         s.take_in_imports();
         s.load_smime();
-        s.view = s.default_view();
+        s.set_view(s.default_view());
         s.refresh_list();
     }
 
