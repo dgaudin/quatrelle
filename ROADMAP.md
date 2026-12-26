@@ -764,3 +764,7 @@ local-first, media-aware v1); the fuller request is
   ordered for every folder or one alone; and rules that change how a message looks, in cards and in the table,
   each looked at once for a row and never at each frame, their colours always brought to ones that read.
   What is left: `gaps.md` #17.
+- **2026-12-26** — **Sharing on Nextcloud, CalDAV and Microsoft 365** (`docs/sharing.md`): a calendar, contacts or
+  a task list shared person by person from the window Exchange had, only what changes sent, each write checked by
+  reading again; and the calendars others share accepted or declined where the server waits. What is left:
+  `gaps.md` #10.
