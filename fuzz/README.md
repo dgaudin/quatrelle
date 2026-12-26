@@ -14,7 +14,7 @@ libFuzzer. `.github/workflows/fuzz.yml` runs every target weekly on Linux.
 | `vcard` | a vCard file, read whole and one card at a time alike; each card written back and read again |
 | `contacts_csv` | a contacts CSV in any supported encoding or delimiter; its cards written back and read again the same, none lost, and no piece of the file that a spreadsheet could cut a cell at begins a formula |
 | `http` | an HTTP answer read whole and streamed to a file (lengths, chunks, to the end), a download's `Content-Range`; GitHub's release list, `SHA256SUMS.txt`, its quota header and tags |
-| `imap` | everything an IMAP server sends through a session (greeting to MOVE, with a folder sync and a message's text first) |
+| `imap` | everything an IMAP server sends through a session (greeting to MOVE, with the folders subscribed to and what's shown of them, a folder sync and a message's text first) |
 | `kdc` | a KDC's AS-REP, TGS-REP and KRB-ERROR as hostile bytes (4-byte length prefix, then the message): read within the caps, behind `catch_unwind`, and the error code taken from the answer; re-serialized within the cap |
 | `negotiate` | a server's `Negotiate` token in `WWW-Authenticate`, read whole: the SPNEGO wrapper and the AP-REQ inside within the caps, behind `catch_unwind`, re-serialized within the cap |
 | `ticket_cache` | the service ticket read out of a KDC's raw answers (pre-authentication `KRB-ERROR`, AS-REP, TGS-REP, as one blob and as three pieces) for the ticket cache: the password's key, the decryption and the DER readers behind a `catch_unwind` and capped; only ever kept or not kept |
