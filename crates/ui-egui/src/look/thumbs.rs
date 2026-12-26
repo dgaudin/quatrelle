@@ -185,6 +185,33 @@ mod tests {
         }
     }
 
+    /// Protected against copying or printing, but asking for no password: drawn as the same one that
+    /// isn't, its words, its picture and its colours. One that asks for a password isn't, nor is a
+    /// bomb behind the protection.
+    #[test]
+    fn a_pdf_protected_without_a_password_is_drawn() {
+        macro_rules! seed {
+            ($name:literal) => {
+                include_bytes!(concat!("../../../../fuzz/seeds/files_text/", $name, ".pdf")).as_slice()
+            };
+        }
+        let font = egui::FontDefinitions::default().font_data.get("Hack").map(|f| Arc::new((*f.font).as_ref().to_vec()));
+        let draw = |pdf: &[u8]| pdf_first_page(pdf, 300, (font.clone(), font.clone()));
+        let open = draw(seed!("open_all")).unwrap();
+        let colours: std::collections::HashSet<_> = open.pixels.iter().collect();
+        assert!(colours.len() > 8, "a picture, words and a bar: {}", colours.len());
+        for (how, pdf, bomb) in [
+            ("RC4, 40 bits", seed!("locked_rc4_40"), seed!("locked_bomb_rc4_40")),
+            ("RC4, 128 bits", seed!("locked_rc4_128"), seed!("locked_bomb_rc4_128")),
+            ("AES, 128 bits", seed!("locked_aes128"), seed!("locked_bomb_aes128")),
+            ("AES, 256 bits", seed!("locked_aes256"), seed!("locked_bomb_aes256")),
+        ] {
+            assert_eq!(draw(pdf).as_ref(), Some(&open), "{how}");
+            assert!(draw(bomb).is_none(), "{how}: a bomb");
+        }
+        assert!(draw(seed!("locked_password")).is_none());
+    }
+
     /// Text in each standard font, drawn with two different fonts as the regular and bold ones:
     /// the bold faces (and only they) take the bold one.
     #[test]

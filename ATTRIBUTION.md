@@ -59,6 +59,16 @@ unchanged into `vendor/outlook-pst-rw/` (`vendor/README.md` says from which comm
 | `assets/app-icon/hicolor/64x64/apps/ai.storyteller.quatrelle.png` | Quatrelle contributors | Rendered by `cargo xtask icons` (`xtask/src/icons.rs`) | MIT OR Apache-2.0 |
 | `assets/app-icon/hicolor/scalable/apps/ai.storyteller.quatrelle.svg` | Quatrelle contributors | Rendered by `cargo xtask icons` (`xtask/src/icons.rs`) | MIT OR Apache-2.0 |
 | `assets/app-icon/quatrelle-1024.png` | Quatrelle contributors | Rendered by `cargo xtask icons` (`xtask/src/icons.rs`) | MIT OR Apache-2.0 |
+| `fuzz/seeds/files_text/locked_aes128.pdf` | Quatrelle contributors | Written as a fuzzing seed (a page of made-up words and a picture, protected without a password: AES, 128 bits) | MIT OR Apache-2.0 |
+| `fuzz/seeds/files_text/locked_aes256.pdf` | Quatrelle contributors | Written as a fuzzing seed (a page of made-up words and a picture, protected without a password: AES, 256 bits) | MIT OR Apache-2.0 |
+| `fuzz/seeds/files_text/locked_rc4_128.pdf` | Quatrelle contributors | Written as a fuzzing seed (a page of made-up words and a picture, protected without a password: RC4, 128 bits) | MIT OR Apache-2.0 |
+| `fuzz/seeds/files_text/locked_rc4_40.pdf` | Quatrelle contributors | Written as a fuzzing seed (a page of made-up words and a picture, protected without a password: RC4, 40 bits) | MIT OR Apache-2.0 |
+| `fuzz/seeds/files_text/locked_bomb_aes128.pdf` | Quatrelle contributors | Written as a fuzzing seed (the same with a stream that would unpack to 2 GB: AES, 128 bits) | MIT OR Apache-2.0 |
+| `fuzz/seeds/files_text/locked_bomb_aes256.pdf` | Quatrelle contributors | Written as a fuzzing seed (the same with a stream that would unpack to 2 GB: AES, 256 bits) | MIT OR Apache-2.0 |
+| `fuzz/seeds/files_text/locked_bomb_rc4_128.pdf` | Quatrelle contributors | Written as a fuzzing seed (the same with a stream that would unpack to 2 GB: RC4, 128 bits) | MIT OR Apache-2.0 |
+| `fuzz/seeds/files_text/locked_bomb_rc4_40.pdf` | Quatrelle contributors | Written as a fuzzing seed (the same with a stream that would unpack to 2 GB: RC4, 40 bits) | MIT OR Apache-2.0 |
+| `fuzz/seeds/files_text/locked_password.pdf` | Quatrelle contributors | Written as a fuzzing seed (the same, asking for a password) | MIT OR Apache-2.0 |
+| `fuzz/seeds/files_text/open_all.pdf` | Quatrelle contributors | Written as a fuzzing seed (the same, not protected) | MIT OR Apache-2.0 |
 | `fuzz/seeds/files_text/message.eml` | Quatrelle contributors | Written as a fuzzing seed (a made-up message with a text attached) | MIT OR Apache-2.0 |
 | `fuzz/seeds/files_text/bomb_by_reference.pdf` | Quatrelle contributors | Written as a fuzzing seed (a page that would unpack to 2 GB, its packings named by reference; `crates/mime/src/attachments/pdf/tests.rs` writes it) | MIT OR Apache-2.0 |
 | `fuzz/seeds/files_text/bomb_in_letters.pdf` | Quatrelle contributors | Written as a fuzzing seed (a page that would unpack to 2 GB, written in letters between two packings; `crates/mime/src/attachments/pdf/tests.rs` writes it) | MIT OR Apache-2.0 |

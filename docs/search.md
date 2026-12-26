@@ -96,8 +96,10 @@ Nobody opened these files, and anyone can send one. So:
   however big it is (`mime::pdf`, the one door for the search, the thumbnail, the preview and the
   printing). Each stream is unpacked into nothing, **every packing's whole output going into the next**:
   256 MB at most for one packing, 512 MB for a file, less for what hayro keeps several of. What can't be
-  counted is refused (packings named by reference, an enciphered file, a packing hayro doesn't know), and
-  so is a picture of over 128 million points. In doubt, the file isn't read.
+  counted is refused (packings named by reference, a packing hayro doesn't know), and so is a
+  picture of over 128 million points. In doubt, the file isn't read. A protected PDF isn't read for the
+  search; when it asks for no password, it's drawn from a copy in clear, made in memory with nothing
+  unpacked, and it is that copy that is counted and that hayro has.
 - A document's own entities are left as they're written.
 - A message has 20 seconds; each file is read behind a guard, so one that breaks its reader costs
   its own text alone.

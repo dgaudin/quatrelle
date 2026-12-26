@@ -129,6 +129,84 @@ fn a_bomb_isnt_opened() {
     assert!(opens(&pdf(&["words"]), PdfUse::Text) && opens(&pdf(&["words"]), PdfUse::Drawing));
 }
 
+/// Cut in the middle of what one byte takes, letters that say bytes give another last one than here:
+/// hayro has fewer of them. After two packings that's megabytes at most; more aren't opened.
+#[test]
+fn many_packings_after_letters_arent_opened() {
+    let packed = |after: usize| {
+        let mut content = b"q Q".to_vec();
+        (0..after).for_each(|_| content = deflated(&content));
+        let content: String = content.iter().map(|b| format!("{b:02x}")).collect();
+        page_with(&format!("/Filter [/ASCIIHexDecode {}]", "/FlateDecode ".repeat(after)), content.as_bytes(), &[])
+    };
+    assert!(opens(&packed(1), PdfUse::Drawing) && opens(&packed(2), PdfUse::Drawing));
+    assert!(!opens(&packed(3), PdfUse::Drawing) && !opens(&packed(3), PdfUse::Text));
+}
+
+/// How the seeds that are protected are, by their names' ends.
+const LOCKED: [&str; 4] = ["rc4_40", "rc4_128", "aes128", "aes256"];
+
+fn seed(name: &str) -> Vec<u8> {
+    std::fs::read(format!("../../fuzz/seeds/files_text/{name}.pdf")).unwrap()
+}
+
+/// Protected with no password asked for, a PDF is read in clear to be drawn, its colours too (a
+/// string of them); it isn't read for search, and one that asks for a password isn't opened.
+#[test]
+fn a_protected_pdf_is_opened_in_clear_to_be_drawn() {
+    let said = |data: &[u8]| {
+        let pdf = open_pdf(&Arc::new(data.to_vec()), PdfUse::Drawing, &mut || true).unwrap();
+        let (page, xref) = pdf.page(0).unwrap();
+        let content = page.page_stream().unwrap().to_vec();
+        let colours = xref.get::<Array<'_>>(hayro_syntax::object::ObjectIdentifier::new(7, 0)).unwrap();
+        let mut colours = colours.flex_iter();
+        colours.next::<hayro_syntax::object::Name<'_>>().unwrap();
+        colours.next::<hayro_syntax::object::Name<'_>>().unwrap();
+        colours.next::<u32>().unwrap();
+        (content, colours.next::<hayro_syntax::object::String<'_>>().unwrap().to_vec())
+    };
+    let open = said(&seed("open_all"));
+    assert!(open.0.windows(14).any(|w| w == b"Tenant deposit") && open.1.len() == 768);
+    for how in LOCKED {
+        let data = seed(&format!("locked_{how}"));
+        assert_eq!(said(&data), open, "{how}");
+        assert!(!opens(&data, PdfUse::Text), "{how}");
+        // The same without its table: hayro finds the objects itself.
+        let at = memchr::memmem::rfind(&data, b"startxref").unwrap();
+        assert_eq!(said(&data[..at]).0, open.0, "{how}, no table");
+    }
+    assert!(!opens(&seed("locked_password"), PdfUse::Drawing));
+}
+
+/// A bomb behind the protection is counted as any other.
+#[test]
+fn a_protected_bomb_isnt_opened() {
+    for how in LOCKED {
+        let data = seed(&format!("locked_bomb_{how}"));
+        assert!(!opens(&data, PdfUse::Drawing), "{how}");
+        let count = |data: &[u8]| {
+            let clear = clear::clear(data, &mut || true).unwrap().unwrap();
+            streams::sizes(&clear, PdfUse::Drawing, &mut || true).is_ok()
+        };
+        assert!(!count(&data) && count(&seed(&format!("locked_{how}"))), "{how}: in clear, and too big");
+    }
+}
+
+/// A protected PDF cut anywhere, or with a byte changed, isn't a trouble.
+#[test]
+fn a_damaged_protected_pdf_isnt_a_trouble() {
+    for how in LOCKED {
+        let data = seed(&format!("locked_{how}"));
+        for at in (0..data.len()).step_by(7) {
+            let mut other = data.clone();
+            other[at] ^= 0x15;
+            for damaged in [data[..at].to_vec(), other] {
+                let _ = opens(&damaged, PdfUse::Drawing);
+            }
+        }
+    }
+}
+
 /// A PDF opened again for its next page isn't counted again; other bytes at the same place in
 /// memory are.
 #[test]
@@ -308,10 +386,12 @@ proptest! {
         let mut m = chain::Meter { left: usize::MAX, on: &mut on };
         chain::unpack(&bytes, &hows, usize::MAX, &mut m, &mut |b| ours.extend_from_slice(b)).unwrap();
         if let Ok(theirs) = one.decoded() {
-            prop_assert!(ours.len() >= theirs.len(), "{} here, {} there", ours.len(), theirs.len());
-            // (Damaged, a packing may be read here a letter further than there: the last byte there is then half of ours.)
-            let same = theirs.len().saturating_sub(usize::from(hurt.is_some()));
-            prop_assert_eq!(&ours[..same], &theirs[..same]);
+            // (The last byte of letters cut short is another one, and what it says when unpacked.)
+            let letters = hows.iter().rposition(|h| matches!(h, Hex | Base85));
+            let less = letters.map_or(0, |at| if at + 1 == hows.len() { 4 } else { 4 << 20 });
+            prop_assert!(ours.len() + less >= theirs.len(), "{} here, {} there", ours.len(), theirs.len());
+            let sure = theirs.len().saturating_sub(less);
+            prop_assert!(ours[..sure] == theirs[..sure]);
         }
     }
 

@@ -15,7 +15,7 @@ use super::{MAX_ALL, MAX_FORM, MAX_STREAM, MAX_TABLE, PdfUse, drawing};
 
 /// How many times over its own size a PDF may be gone through for its dictionaries and for where
 /// its streams end: a file of beginnings with a single end far off would take hours.
-const LOOKS: usize = 24;
+pub(super) const LOOKS: usize = 24;
 
 /// Bytes each stream unpacks to, by where its own begin.
 pub(super) fn sizes(data: &[u8], to: PdfUse, on: &mut dyn FnMut() -> bool) -> Result<HashMap<usize, usize>, Refused> {
@@ -35,7 +35,7 @@ pub(super) fn sizes(data: &[u8], to: PdfUse, on: &mut dyn FnMut() -> bool) -> Re
         let dict = r.read_with_context::<Dict<'_>>(&ReaderContext::dummy());
         looks = looks.checked_sub(r.offset().saturating_sub(at).max(16)).ok_or(Refused)?;
         let Some(dict) = dict else { continue };
-        // Enciphered, its streams can't be counted.
+        // Enciphered, its streams can't be counted (to be drawn, it comes here in clear: clear.rs).
         if dict.contains_key(ENCRYPT) {
             return Err(Refused);
         }
@@ -86,7 +86,7 @@ pub(super) fn sizes(data: &[u8], to: PdfUse, on: &mut dyn FnMut() -> bool) -> Re
 }
 
 /// Where a stream's bytes begin, after its dictionary; `None` when it isn't a stream's.
-fn begins(r: &mut Reader<'_>) -> Option<usize> {
+pub(super) fn begins(r: &mut Reader<'_>) -> Option<usize> {
     r.skip_white_spaces_and_comments();
     r.forward_tag(b"stream")?;
     while matches!(r.peek_byte(), Some(b' ' | b'\t')) {
@@ -107,7 +107,7 @@ pub(super) struct Packed {
 impl Packed {
     /// As hayro reads its dictionary. Refused: what is named by reference (the object it names may
     /// be in a stream itself), a picture unpacked again, a packing whose rows are rearranged
-    /// before the next one reads them.
+    /// before the next one reads them, more than two packings after letters.
     pub(super) fn of(dict: &Dict<'_>) -> Result<Packed, Refused> {
         let plain = |key: &[u8]| -> Result<(), Refused> {
             let by_ref =
@@ -141,6 +141,13 @@ impl Packed {
             lzw |= *f == Filter::LzwDecode;
             arranged |= i != last && matches!(f, Filter::FlateDecode | Filter::LzwDecode);
         }
+        // Letters cut in the middle of a byte give hayro another last one than here (it has the
+        // stream to its length, not to the file's end): what one byte says is small, and still is
+        // when unpacked again, not a third time.
+        let after = one.iter().skip_while(|p| !matches!(p, Packing::Hex | Packing::Base85));
+        if after.filter(|p| matches!(p, Packing::Flate | Packing::Lzw(_))).count() > 2 {
+            return Err(Refused);
+        }
         if lzw || arranged {
             plain(DP)?;
             plain(DECODE_PARMS)?;
@@ -160,7 +167,7 @@ impl Packed {
 }
 
 /// A dictionary's packings, as hayro has them for a stream with it.
-fn filters(dict: &Dict<'_>) -> Vec<Filter> {
+pub(super) fn filters(dict: &Dict<'_>) -> Vec<Filter> {
     // (A picture's in a page's content has no brackets of its own.)
     let mut text = dict.data().to_vec();
     if !text.starts_with(b"<<") {
@@ -182,7 +189,7 @@ pub(super) fn params<'a>(dict: &Dict<'a>) -> Vec<Dict<'a>> {
 }
 
 /// The whole numbers objects are, the biggest each: what a length by reference may be.
-type Lengths = HashMap<u32, usize>;
+pub(super) type Lengths = HashMap<u32, usize>;
 
 /// How long a stream that isn't packed is; `near`: up to the first end after it.
 fn plain_length(data: &[u8], dict: &Dict<'_>, near: usize, lengths: &mut Option<Lengths>) -> Result<usize, Refused> {
@@ -193,7 +200,7 @@ fn plain_length(data: &[u8], dict: &Dict<'_>, near: usize, lengths: &mut Option<
     Ok(said.unwrap_or(0).max(near))
 }
 
-fn numbers(data: &[u8]) -> Lengths {
+pub(super) fn numbers(data: &[u8]) -> Lengths {
     let mut out = HashMap::new();
     for at in memchr::memmem::find_iter(data, b"obj") {
         let mut r = Reader::new_with(data, at + 3);

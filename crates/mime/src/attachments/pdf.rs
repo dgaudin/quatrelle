@@ -8,7 +8,9 @@
 //! first, into nothing, and counted. What a stream is packed with is what hayro's own reader says
 //! of its dictionary, not a guess from its bytes: wherever an object may begin, that reader is
 //! asked. Every packing's whole output goes into the next one. What can't be known beforehand
-//! (packings named by reference, an enciphered file) is refused: in doubt, the file isn't read.
+//! (packings named by reference) is refused: in doubt, the file isn't read. A file that is enciphered
+//! and asks for no password is written again in clear to be drawn, and that copy goes through all of
+//! this, hayro never having the other (`clear.rs`); it isn't read for search.
 //!
 //! What hayro keeps or repeats is counted with it: the object table, a page's content named a
 //! thousand times, forms one in the other, pictures that say they're gigantic.
@@ -24,6 +26,7 @@ use hayro_syntax::page::Page;
 use hayro_syntax::xref::XRef;
 
 mod chain;
+mod clear;
 mod drawing;
 mod streams;
 #[cfg(test)]
@@ -53,14 +56,25 @@ pub enum PdfUse {
 /// Bytes each stream unpacks to, by where its own begin.
 type Sizes = HashMap<usize, usize>;
 
+/// A PDF found safe to draw.
+struct Counted {
+    given: Weak<Vec<u8>>,
+    /// What hayro has of it: itself, or its copy in clear.
+    clear: Option<Arc<Vec<u8>>>,
+    sizes: Arc<Sizes>,
+}
+
 /// The last PDFs found safe to draw: one is opened again for each of its pages, and counting a big
 /// one takes a second. By the very bytes in memory, which nobody changes while they're shared.
-static COUNTED: Mutex<VecDeque<(Weak<Vec<u8>>, Arc<Sizes>)>> = Mutex::new(VecDeque::new());
+static COUNTED: Mutex<VecDeque<Counted>> = Mutex::new(VecDeque::new());
 const COUNTED_KEPT: usize = 4;
 
-fn counted(data: &Arc<Vec<u8>>) -> Option<Arc<Sizes>> {
-    let known = COUNTED.lock().unwrap_or_else(PoisonError::into_inner);
-    known.iter().find(|(d, _)| d.upgrade().is_some_and(|d| Arc::ptr_eq(&d, data))).map(|(_, sizes)| Arc::clone(sizes))
+/// What is known of a PDF: its copy in clear, if it needs one, and its sizes. Those nobody has any
+/// more are let go of.
+fn counted(data: &Arc<Vec<u8>>) -> Option<(Option<Arc<Vec<u8>>>, Arc<Sizes>)> {
+    let mut known = COUNTED.lock().unwrap_or_else(PoisonError::into_inner);
+    known.retain(|c| c.given.strong_count() > 0);
+    known.iter().find(|c| std::ptr::eq(c.given.as_ptr(), Arc::as_ptr(data))).map(|c| (c.clear.clone(), Arc::clone(&c.sizes)))
 }
 
 /// A PDF hayro may have.
@@ -82,21 +96,27 @@ pub fn open_pdf(data: &Arc<Vec<u8>>, to: PdfUse, on: &mut dyn FnMut() -> bool) -
     }
     let known = counted(data);
     let again = known.is_some();
-    let sizes = match known {
-        Some(sizes) => sizes,
-        None => Arc::new(streams::sizes(data, to, on).ok()?),
+    let (clear, sizes) = match known {
+        Some(known) => known,
+        None => {
+            let clear = if to == PdfUse::Drawing { clear::clear(data, on).ok()?.map(Arc::new) } else { None };
+            let sizes = streams::sizes(clear.as_ref().unwrap_or(data), to, on).ok()?;
+            (clear, Arc::new(sizes))
+        }
     };
-    let base = data.as_ptr() as usize;
-    let pdf = Pdf::new(Arc::clone(data)).ok()?;
-    let safe = SafePdf { pdf, base, sizes, content: Cell::new(0) };
+    if to == PdfUse::Text && clear.is_some() {
+        return None;
+    }
+    let read = clear.as_ref().unwrap_or(data);
+    let pdf = Pdf::new(Arc::clone(read)).ok()?;
+    let safe = SafePdf { pdf, base: read.as_ptr() as usize, sizes, content: Cell::new(0) };
     if to == PdfUse::Drawing && !again {
         if !drawing::fits(&safe, on) {
             return None;
         }
         let mut known = COUNTED.lock().unwrap_or_else(PoisonError::into_inner);
-        known.retain(|(d, _)| d.strong_count() > 0);
         known.truncate(COUNTED_KEPT - 1);
-        known.push_front((Arc::downgrade(data), Arc::clone(&safe.sizes)));
+        known.push_front(Counted { given: Arc::downgrade(data), clear, sizes: Arc::clone(&safe.sizes) });
     }
     Some(safe)
 }
