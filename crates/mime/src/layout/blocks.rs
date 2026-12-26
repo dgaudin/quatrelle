@@ -48,6 +48,27 @@ pub(super) fn inheriting<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) ->
     r
 }
 
+/// `f` with what a table's cell inherits: its section's and its row's (a heading's row white on
+/// blue), then its own; a `<th>` is bold unless it says its weight, as in a browser.
+fn in_its_row<R>(ctx: &mut Ctx, (section, tr, c): (Option<&Node>, &Node, &Node), f: impl FnOnce(&mut Ctx) -> R) -> R {
+    let own = |ctx: &mut Ctx| {
+        let around = ctx.font.clone();
+        if c.tag == "th"
+            && let Some(weight) = ctx.font.get_mut(2)
+        {
+            *weight = Some("bold".into());
+        }
+        let r = inheriting(ctx, c, f);
+        ctx.font = around;
+        r
+    };
+    let row = |ctx: &mut Ctx| inheriting(ctx, tr, own);
+    match section {
+        Some(s) => inheriting(ctx, s, row),
+        None => row(ctx),
+    }
+}
+
 /// `f` with the text colour and the font `n` sets.
 fn in_its_font<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) -> R) -> R {
     // Only what a colour or a font is written with: it goes back into markup.
@@ -416,10 +437,10 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     n.rows()
                         .into_iter()
                         .enumerate()
-                        .map(|(at, (tr, row))| {
+                        .map(|(at, (section, tr, row))| {
                             let heading = at < head || row.iter().all(|c| c.tag == "th");
                             // A row's colour (`<tr bgcolor>`, a striped row's class) is its cells'.
-                            let row_bg = tr.background();
+                            let row_bg = tr.background().or_else(|| section.and_then(Node::background));
                             row.into_iter()
                                 .map(|c| {
                                     ctx.cells += 1;
@@ -428,7 +449,7 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         blocks: if ctx.cells > MAX_CELLS {
                                             Vec::new()
                                         } else {
-                                            inheriting(ctx, c, |ctx| blocks(&c.kids, ctx, depth + 1))
+                                            in_its_row(ctx, (section, tr, c), |ctx| blocks(&c.kids, ctx, depth + 1))
                                         },
                                         width,
                                         background: c.background().or(row_bg),

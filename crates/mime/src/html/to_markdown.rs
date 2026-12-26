@@ -99,7 +99,8 @@ pub fn rich_markdown(lines: &RichText, clean_links: bool) -> String {
             Kind::Rule => out.push_str("---\n"),
             Kind::Border => {}
             Kind::Row => {
-                let cells = row_cells(line, clean_links);
+                // (Its first row is its headings, bold by itself.)
+                let cells = row_cells(line, clean_links, !in_table);
                 out.push_str("| ");
                 out.push_str(&cells.join(" | "));
                 out.push_str(" |\n");
@@ -200,9 +201,10 @@ fn says_more(line: &[Span]) -> bool {
 }
 
 /// The cells of a table's row, each its spans as Markdown (`|` in them escaped).
-fn row_cells(line: &[Span], clean_links: bool) -> Vec<String> {
+fn row_cells(line: &[Span], clean_links: bool, headings: bool) -> Vec<String> {
     let mut cells: Vec<Vec<Span>> = vec![Vec::new()];
     for sp in line {
+        let sp = &Span { bold: sp.bold && !headings, ..sp.clone() };
         let mut parts = sp.text.split('│');
         if let Some(first) = parts.next()
             && let Some(cell) = cells.last_mut()

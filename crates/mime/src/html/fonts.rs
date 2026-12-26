@@ -115,6 +115,10 @@ fn font_of(tag: &str, name: &str) -> Option<Font> {
             f.family = family(&face).or(f.family);
         }
     }
+    // A heading cell is bold unless it says otherwise, as in a browser.
+    if name == "th" && !f.bold_set {
+        (f.bold, f.bold_set) = (true, true);
+    }
     if name == "u" || name == "ins" {
         f.underline = true;
     }

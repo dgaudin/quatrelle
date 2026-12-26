@@ -447,13 +447,14 @@ impl Node {
             && !self.style("flex-direction").unwrap_or_default().starts_with("column")
     }
 
-    /// Rows (through table sections), each its row element and cells.
-    fn rows(&self) -> Vec<(&Node, Vec<&Node>)> {
+    /// Rows (through table sections), each its section, its row element and its cells.
+    fn rows(&self) -> Vec<(Option<&Node>, &Node, Vec<&Node>)> {
         let mut out = Vec::new();
         for k in &self.kids {
             let Kid::El(n) = k else { continue };
             match n.tag.as_str() {
                 "tr" if !n.hidden() => out.push((
+                    None,
                     n,
                     n.kids
                         .iter()
@@ -461,7 +462,7 @@ impl Node {
                         .filter(|c| matches!(c.tag.as_str(), "td" | "th") && !c.hidden())
                         .collect(),
                 )),
-                "tbody" | "thead" | "tfoot" => out.extend(n.rows()),
+                "tbody" | "thead" | "tfoot" => out.extend(n.rows().into_iter().map(|(inner, tr, cells)| (inner.or(Some(n)), tr, cells))),
                 _ => {}
             }
         }
