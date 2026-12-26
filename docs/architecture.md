@@ -172,6 +172,15 @@ what is done on it comes back through `Services::take_chat_answers`. The app ask
 whether it hides notifications as the page opens, on a thread of its own, for at most two seconds
 (`apps/quatrelle/src/desktop/tray/hiding.rs`), reads only, and says nothing when it can't tell.
 
+New mail's notification (`MailNote`) carries its message's key and its buttons' words, made by the window
+(`ui-egui/src/app/actions/new_mail.rs`); a button pressed comes back as that key through
+`Services::take_mail_answers` and runs `mail.fromNotification` (`session/opening/told.rs`), which finds the
+message in its own folder and looks at nothing the window shows. In the app, `desktop/tray/mail_notes.rs` shows
+them on Linux and the BSDs, over one connection of its own with one thread that waits for all the answers,
+its tests against a notification server of theirs on a socket pair; `desktop/tray/toasts.rs` on Windows, over
+WinRT, kept by a tag each while they're in the notification center; `desktop/tray/locked.rs` says whether the
+computer is locked. macOS' and the chats' on Linux are `notified.rs`'s, by notify-rust.
+
 ## Talk
 
 Nextcloud Talk's conversations follow Teams' shape. `net/src/protocols/nextcloud/chat/` holds one

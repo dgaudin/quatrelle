@@ -768,3 +768,8 @@ local-first, media-aware v1); the fuller request is
   a task list shared person by person from the window Exchange had, only what changes sent, each write checked by
   reading again; and the calendars others share accepted or declined where the server waits. What is left:
   `gaps.md` #10.
+- **2026-12-26** — **Notifications that answer** (`docs/notifications.md`): Mark as read, Delete and Flag on a new
+  message's, on Linux, the BSDs and Windows, and which mail is told, for one account apart too. Each acts on its own
+  notification's message, never on what the window shows; nothing is deleted for good from there. On Linux one
+  connection shows them and only its server is believed; on Windows they go straight over WinRT, in safe functions.
+  What is left: `gaps.md` #15.

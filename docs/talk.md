@@ -645,7 +645,7 @@ conversation on screen and the thread closed, only a reply that mentions the use
 followed for all its replies, is announced: the band shows the rest.
 
 A click on the notification opens the conversation at the message, in its thread when it has one. On
-Linux and BSD, where the desktop shows buttons, **Reply** opens it with the keyboard in the box to
+Windows, and on Linux and BSD where the desktop shows buttons, **Reply** opens it with the keyboard in the box to
 write in, and **Mark as read** marks the conversation, the window left as it is. Nothing is typed in
 the notification.
 
