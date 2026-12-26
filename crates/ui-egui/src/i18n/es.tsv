@@ -5306,3 +5306,22 @@ color	None	Ninguno
 	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	Una vez aceptado, el nombre de un calendario dice de quién viene, y los avisos de sus citas suenan aquí como los de los suyos.
 share	Accept	Aceptar
 share	Decline	Rechazar
+# New mail's notifications: which mail, and their buttons
+	For which mail	Para qué correo
+	All new mail	Todo el correo nuevo
+	What stays in the Inbox	Lo que se queda en la bandeja de entrada
+	Focused only	Solo Prioritarios
+	My contacts and favorites	Mis contactos y favoritos
+	As above	Como arriba
+	A message a rule files in another folder is told with all new mail only	Un mensaje que una regla lleva a otra carpeta solo se anuncia con todo el correo nuevo
+	Buttons on the notification	Botones en la notificación
+	They act on the message it shows, where the desktop shows buttons	Actúan sobre el mensaje que muestra, donde el escritorio enseña botones
+	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	Actúan sobre el mensaje que muestra, donde el escritorio enseña botones. Con el asunto oculto, no hay ninguno mientras el equipo está bloqueado.
+notification	Flag	Marcar
+	Nothing was done	No se ha hecho nada
+	That message isn't where its notification showed it any more, so nothing was done.	Ese mensaje ya no está donde lo mostraba su notificación, así que no se ha hecho nada.
+	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	Este buzón no tiene Elementos eliminados, así que el mensaje no se ha eliminado. Ábralo para eliminarlo definitivamente.
+	The message was deleted from its notification	El mensaje se ha eliminado desde su notificación
+	Deleted from its notification: {subject}	Eliminado desde su notificación: {subject}
+	Act on the message of a notification	Actuar sobre el mensaje de una notificación
+	Which new mail is told	Qué correo nuevo se anuncia

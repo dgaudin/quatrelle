@@ -346,6 +346,7 @@ impl Session {
         self.forget_browsed(id);
         self.forget_expansions(id);
         self.forget_name_checks(id);
+        self.prefs.notifying.set_mail_of(id, None);
         let mut kept = None;
         if let Some(store) = &self.store
             && leaves != Leaves::Outbox

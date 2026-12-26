@@ -5303,3 +5303,22 @@ color	None	ללא
 	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	לאחר האישור, שם לוח השנה מציין ממי הוא, והתזכורות של הפגישות שלו מצלצלות כאן כמו אלה שלכם.
 share	Accept	לאשר
 share	Decline	לסרב
+# New mail's notifications: which mail, and their buttons
+	For which mail	עבור איזה דואר
+	All new mail	כל הדואר החדש
+	What stays in the Inbox	מה שנשאר בדואר הנכנס
+	Focused only	ממוקד בלבד
+	My contacts and favorites	אנשי הקשר והמועדפים שלי
+	As above	כמו למעלה
+	A message a rule files in another folder is told with all new mail only	הודעה שכלל מעביר לתיקייה אחרת מוכרזת רק עם כל הדואר החדש
+	Buttons on the notification	לחצנים בהתראה
+	They act on the message it shows, where the desktop shows buttons	הם פועלים על ההודעה המוצגת, במקום שבו שולחן העבודה מציג לחצנים
+	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	הם פועלים על ההודעה המוצגת, במקום שבו שולחן העבודה מציג לחצנים. כשהנושא מוסתר, אין לחצנים כל עוד המחשב נעול.
+notification	Flag	סימון
+	Nothing was done	לא נעשה דבר
+	That message isn't where its notification showed it any more, so nothing was done.	ההודעה כבר אינה במקום שבו ההתראה הציגה אותה, ולכן לא נעשה דבר.
+	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	בתיבת דואר זו אין פריטים שנמחקו, ולכן ההודעה לא נמחקה. יש לפתוח אותה כדי למחוק לצמיתות.
+	The message was deleted from its notification	ההודעה נמחקה מתוך ההתראה שלה
+	Deleted from its notification: {subject}	נמחקה מתוך ההתראה: {subject}
+	Act on the message of a notification	פעולה על ההודעה שבהתראה
+	Which new mail is told	על איזה דואר חדש להודיע

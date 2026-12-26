@@ -5317,3 +5317,22 @@ color	None	無
 	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	接受後，行事曆的名稱會註明來自誰，其約會的提醒會像您自己的一樣在此響起。
 share	Accept	接受
 share	Decline	拒絕
+# New mail's notifications: which mail, and their buttons
+	For which mail	針對哪些郵件
+	All new mail	所有新郵件
+	What stays in the Inbox	留在收件匣的郵件
+	Focused only	僅焦點
+	My contacts and favorites	我的連絡人和最愛的人
+	As above	同上
+	A message a rule files in another folder is told with all new mail only	規則移到其他資料夾的郵件，只有選擇所有新郵件時才會通知
+	Buttons on the notification	通知上的按鈕
+	They act on the message it shows, where the desktop shows buttons	在桌面顯示按鈕的情況下，它們作用於通知所顯示的郵件
+	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	在桌面顯示按鈕的情況下，它們作用於通知所顯示的郵件。隱藏主旨時，電腦鎖定期間不顯示按鈕。
+notification	Flag	標幟
+	Nothing was done	未執行任何動作
+	That message isn't where its notification showed it any more, so nothing was done.	該郵件已不在通知所顯示的位置，因此未執行任何動作。
+	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	此信箱沒有「刪除的郵件」，因此未刪除該郵件。請開啟它以永久刪除。
+	The message was deleted from its notification	已從通知中刪除該郵件
+	Deleted from its notification: {subject}	已從通知中刪除：{subject}
+	Act on the message of a notification	對通知中的郵件執行動作
+	Which new mail is told	通知哪些新郵件

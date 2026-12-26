@@ -5305,3 +5305,22 @@ color	None	Nessuno
 	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	Una volta accettato, il nome di un calendario dice da chi viene, e i promemoria dei suoi appuntamenti suonano qui come quelli dei tuoi.
 share	Accept	Accetta
 share	Decline	Rifiuta
+# New mail's notifications: which mail, and their buttons
+	For which mail	Per quale posta
+	All new mail	Tutta la nuova posta
+	What stays in the Inbox	Ciò che resta nella Posta in arrivo
+	Focused only	Solo Evidenziata
+	My contacts and favorites	I miei contatti e preferiti
+	As above	Come sopra
+	A message a rule files in another folder is told with all new mail only	Un messaggio che una regola sposta in un'altra cartella viene annunciato solo con tutta la nuova posta
+	Buttons on the notification	Pulsanti sulla notifica
+	They act on the message it shows, where the desktop shows buttons	Agiscono sul messaggio mostrato, dove il desktop mostra i pulsanti
+	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	Agiscono sul messaggio mostrato, dove il desktop mostra i pulsanti. Con l'oggetto nascosto, non ce ne sono finché il computer è bloccato.
+notification	Flag	Contrassegna
+	Nothing was done	Non è stato fatto nulla
+	That message isn't where its notification showed it any more, so nothing was done.	Il messaggio non è più dove lo mostrava la notifica, quindi non è stato fatto nulla.
+	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	Questa cassetta postale non ha Posta eliminata, quindi il messaggio non è stato eliminato. Aprilo per eliminarlo definitivamente.
+	The message was deleted from its notification	Il messaggio è stato eliminato dalla sua notifica
+	Deleted from its notification: {subject}	Eliminato dalla notifica: {subject}
+	Act on the message of a notification	Agire sul messaggio di una notifica
+	Which new mail is told	Quale nuova posta viene annunciata

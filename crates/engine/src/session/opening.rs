@@ -19,6 +19,7 @@ mod selecting;
 mod source;
 mod start;
 mod stepping;
+mod told;
 mod windows;
 pub(crate) use acted::GrownRow;
 pub use held::{HELD_SOURCE_MAX, HeldSource, NOT_DOWNLOADED, STILL_DOWNLOADING};
@@ -31,6 +32,7 @@ pub use selecting::Toward;
 #[cfg(test)]
 pub(crate) use source::source_lines;
 pub use source::{SOURCE_SHOWN, SourceView};
+pub use told::{TOLD_HAS_NO_TRASH, TOLD_IS_GONE};
 pub(crate) use windows::OwnWindows;
 pub use windows::WindowScope;
 

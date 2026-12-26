@@ -5304,3 +5304,22 @@ color	None	Geen
 	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	Na het accepteren staat in de naam van een agenda van wie die komt, en de herinneringen van de afspraken gaan hier af zoals die van je eigen agenda's.
 share	Accept	Accepteren
 share	Decline	Weigeren
+# New mail's notifications: which mail, and their buttons
+	For which mail	Voor welke e-mail
+	All new mail	Alle nieuwe e-mail
+	What stays in the Inbox	Wat in het Postvak IN blijft
+	Focused only	Alleen Prioriteit
+	My contacts and favorites	Mijn contactpersonen en favorieten
+	As above	Zoals hierboven
+	A message a rule files in another folder is told with all new mail only	Een bericht dat een regel in een andere map plaatst, wordt alleen bij alle nieuwe e-mail gemeld
+	Buttons on the notification	Knoppen op de melding
+	They act on the message it shows, where the desktop shows buttons	Ze gelden voor het getoonde bericht, waar het bureaublad knoppen toont
+	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	Ze gelden voor het getoonde bericht, waar het bureaublad knoppen toont. Met het onderwerp verborgen zijn er geen zolang de computer vergrendeld is.
+notification	Flag	Markeren
+	Nothing was done	Er is niets gedaan
+	That message isn't where its notification showed it any more, so nothing was done.	Dat bericht staat niet meer waar de melding het toonde, dus er is niets gedaan.
+	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	Dit postvak heeft geen Verwijderde items, dus het bericht is niet verwijderd. Open het om het definitief te verwijderen.
+	The message was deleted from its notification	Het bericht is vanuit de melding verwijderd
+	Deleted from its notification: {subject}	Vanuit de melding verwijderd: {subject}
+	Act on the message of a notification	Iets doen met het bericht van een melding
+	Which new mail is told	Welke nieuwe e-mail wordt gemeld

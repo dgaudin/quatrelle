@@ -5303,3 +5303,22 @@ color	None	なし
 	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	承諾した予定表の名前には共有した人が示され、その予定のアラームは自分の予定と同じようにここで鳴ります。
 share	Accept	承諾
 share	Decline	辞退
+# New mail's notifications: which mail, and their buttons
+	For which mail	対象のメール
+	All new mail	すべての新着メール
+	What stays in the Inbox	受信トレイに残るもの
+	Focused only	優先のみ
+	My contacts and favorites	連絡先とお気に入りの人
+	As above	上と同じ
+	A message a rule files in another folder is told with all new mail only	仕分けルールで別のフォルダーに移るメッセージは、すべての新着メールを選んだときだけ通知されます
+	Buttons on the notification	通知のボタン
+	They act on the message it shows, where the desktop shows buttons	通知に表示されたメッセージに対して働きます（デスクトップがボタンを表示する場合）
+	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	通知に表示されたメッセージに対して働きます（デスクトップがボタンを表示する場合）。件名を隠しているときは、コンピューターのロック中は表示されません。
+notification	Flag	フラグ
+	Nothing was done	何も行われませんでした
+	That message isn't where its notification showed it any more, so nothing was done.	このメッセージは通知に表示された場所にもうないため、何も行われませんでした。
+	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	このメールボックスには削除済みアイテムがないため、メッセージは削除されませんでした。完全に削除するには開いてください。
+	The message was deleted from its notification	通知からメッセージを削除しました
+	Deleted from its notification: {subject}	通知から削除しました: {subject}
+	Act on the message of a notification	通知のメッセージを操作する
+	Which new mail is told	通知する新着メール

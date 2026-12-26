@@ -6,6 +6,8 @@
 
 use super::*;
 
+mod told;
+
 /// The system's new mail sound is on unless turned off, as a setting kept with the others
 /// (`notifySound`); settings saved before it was one have it on.
 #[test]

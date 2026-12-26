@@ -7,6 +7,9 @@
 /// The message editor's ribbon and dialogs, and the Scheduling Assistant's rows: labels chosen
 /// at run time.
 pub(super) const RUNTIME: &[&str] = &[
+    // Why a new mail notification's button did nothing (the engine's).
+    quatrelle_engine::TOLD_HAS_NO_TRASH,
+    quatrelle_engine::TOLD_IS_GONE,
     "Ignore the conversation",
     "Minimize the folder pane",
     "Save As",

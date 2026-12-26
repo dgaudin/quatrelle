@@ -5302,3 +5302,22 @@ color	None	Keine
 	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	Nach dem Annehmen steht im Namen eines Kalenders, von wem er kommt, und die Erinnerungen seiner Termine melden sich hier wie die Ihrer eigenen.
 share	Accept	Annehmen
 share	Decline	Ablehnen
+# New mail's notifications: which mail, and their buttons
+	For which mail	Für welche E-Mails
+	All new mail	Alle neuen E-Mails
+	What stays in the Inbox	Was im Posteingang bleibt
+	Focused only	Nur „Relevant“
+	My contacts and favorites	Meine Kontakte und Favoriten
+	As above	Wie oben
+	A message a rule files in another folder is told with all new mail only	Eine Nachricht, die eine Regel in einen anderen Ordner verschiebt, wird nur bei „Alle neuen E-Mails“ gemeldet
+	Buttons on the notification	Schaltflächen auf der Benachrichtigung
+	They act on the message it shows, where the desktop shows buttons	Sie betreffen die gezeigte Nachricht, sofern der Desktop Schaltflächen anzeigt
+	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	Sie betreffen die gezeigte Nachricht, sofern der Desktop Schaltflächen anzeigt. Bei verborgenem Betreff gibt es keine, solange der Computer gesperrt ist.
+notification	Flag	Kennzeichnen
+	Nothing was done	Nichts wurde geändert
+	That message isn't where its notification showed it any more, so nothing was done.	Diese Nachricht ist nicht mehr dort, wo ihre Benachrichtigung sie gezeigt hat. Es wurde nichts geändert.
+	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	Dieses Postfach hat keine Gelöschten Elemente, daher wurde die Nachricht nicht gelöscht. Öffnen Sie sie, um sie endgültig zu löschen.
+	The message was deleted from its notification	Die Nachricht wurde über ihre Benachrichtigung gelöscht
+	Deleted from its notification: {subject}	Über die Benachrichtigung gelöscht: {subject}
+	Act on the message of a notification	Auf die Nachricht einer Benachrichtigung reagieren
+	Which new mail is told	Welche neuen E-Mails gemeldet werden

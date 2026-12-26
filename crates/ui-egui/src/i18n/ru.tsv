@@ -5307,3 +5307,22 @@ color	None	Нет
 	Once accepted, a calendar's name says who it's from, and the reminders of its appointments ring here like those of your own.	После принятия в названии календаря указано, от кого он, а напоминания о его встречах срабатывают здесь так же, как ваши.
 share	Accept	Принять
 share	Decline	Отклонить
+# New mail's notifications: which mail, and their buttons
+	For which mail	Для какой почты
+	All new mail	Вся новая почта
+	What stays in the Inbox	То, что остаётся во «Входящих»
+	Focused only	Только важные
+	My contacts and favorites	Мои контакты и избранные
+	As above	Как выше
+	A message a rule files in another folder is told with all new mail only	О сообщении, которое правило убирает в другую папку, сообщается только при выборе всей новой почты
+	Buttons on the notification	Кнопки в уведомлении
+	They act on the message it shows, where the desktop shows buttons	Они действуют на показанное сообщение, если рабочий стол показывает кнопки
+	They act on the message it shows, where the desktop shows buttons. The subject hidden, there are none while the computer is locked.	Они действуют на показанное сообщение, если рабочий стол показывает кнопки. Когда тема скрыта, на заблокированном компьютере их нет.
+notification	Flag	Пометить
+	Nothing was done	Ничего не сделано
+	That message isn't where its notification showed it any more, so nothing was done.	Этого сообщения уже нет там, где его показало уведомление, поэтому ничего не сделано.
+	This mailbox has no Deleted Items, so the message wasn't deleted. Open it to delete it for good.	В этом почтовом ящике нет папки «Удалённые», поэтому сообщение не удалено. Откройте его, чтобы удалить навсегда.
+	The message was deleted from its notification	Сообщение удалено из уведомления
+	Deleted from its notification: {subject}	Удалено из уведомления: {subject}
+	Act on the message of a notification	Действие с сообщением из уведомления
+	Which new mail is told	О какой новой почте сообщать

@@ -78,6 +78,8 @@ impl Session {
         // dropped, it asked the keychain to forget their secret parts, and a key with no copy
         // elsewhere was lost): taken before it's dropped.
         let keys = self.take_pgp(id);
+        // Which of its new mail is told, as it was.
+        let told_of = self.prefs.notifying.mail_accounts.get(id).copied();
         let added = self.drop_account(id, Leaves::Outbox).and_then(|_| {
             let config = AccountConfig {
                 name: c.name,
@@ -134,6 +136,7 @@ impl Session {
         }
         *self.pim_mut(&new) = here;
         self.after_pim_change(&new, false);
+        self.prefs.notifying.set_mail_of(&new, told_of);
         self.give_smime(id, &new);
         self.give_pgp(&new, keys, true);
         self.save_outbox_moves();

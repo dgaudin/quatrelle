@@ -3,12 +3,12 @@
 //! Commands: File › Options › Notifications: what each source shows on the desktop, and Do not
 //! disturb (a silence asked for, the quiet hours, what goes through them). The mail's and Teams'
 //! older commands (`view.notifications`, `view.notifySound`, `teams.settings`) change the same
-//! settings.
+//! settings. And `mail.fromNotification`, a new mail notification's buttons.
 
 use quatrelle_model::pim::teams::NotifyOf;
 
 use super::*;
-use crate::{ChatNotify, ChatService, SilenceFor, parse_time_of_day, time_of_day_text};
+use crate::{ChatNotify, ChatService, MailButton, MailOf, SilenceFor, parse_time_of_day, time_of_day_text};
 
 const PAGE: &str = "File › Options › Notifications";
 
@@ -17,6 +17,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("notify.source", "Notifications", PAGE, source).params(
             r#"{"source": "mail"|"reminders"|"talk"|"teams"|"webex", "show"?: bool (a desktop notification), "of"?: "all"|"direct"|"none" (Talk, Teams and Webex: every message; conversations of two and mentions; none but in the conversations given a level of their own), "sound"?: bool, "text"?: bool (what was written or what it's about; false: only who, or that there is one), "ring"?: bool (Talk: calls ring with a sound)} → the source's settings"#,
         ),
+        CommandSpec::new("notify.mail", "Which new mail is told", PAGE, mail).params(
+            r#"{"of"?: "all"|"inbox" (what a rule files elsewhere isn't told)|"focused"|"people" (your contacts and favorites)|"none", "account"?: string (`of` is for that account alone; "default": as the others), "buttons"?: ["read"|"delete"|"flag"] (what its notification can be answered with)} → {"of", "accounts": {id: of}, "buttons"}"#,
+        ),
+        // What was pressed on a notification: that message, whatever the window shows since.
+        CommandSpec::new("mail.fromNotification", "Act on the message of a notification", "A notification", from_notification)
+            .params(r#"{"key": "account:validity:uid:folder", "action": "read"|"delete" (to Deleted Items, never for good)|"flag" (set, not switched)} → {"changed": bool}. Nothing is done when the message isn't there any more"#),
         CommandSpec::new("notify.silence", "Silence everything", PAGE, silence).params(
             r#"{"for": "30m"|"1h"|"tomorrow" (8:00)|"untilEnded"|"end" (end the silence that holds, the quiet hours running with it)} → {"silent": bool, "until": Unix seconds | null (until ended)}"#,
         ),
@@ -91,6 +97,62 @@ fn source(s: &mut Session, v: &Value) -> CmdResult {
     };
     (*a, *b, *c) = (show.unwrap_or(*a), sound.unwrap_or(*b), text.unwrap_or(*c));
     Ok(json!({"source": name, "show": *a, "sound": *b, "text": *c}))
+}
+
+fn mail(s: &mut Session, v: &Value) -> CmdResult {
+    // Everything read before anything changes, as `source`.
+    let account = match v.get("account") {
+        None | Some(Value::Null) => None,
+        Some(a) => Some(
+            a.as_str()
+                .filter(|a| s.account(a).is_some())
+                .map(str::to_string)
+                .ok_or_else(|| CmdError::Params("`account` is not an account here".into()))?,
+        ),
+    };
+    let bad_of = || CmdError::Params("`of` is \"all\", \"inbox\", \"focused\", \"people\" or \"none\" (for an account, or \"default\")".into());
+    let of = match v.get("of") {
+        None | Some(Value::Null) => None,
+        Some(o) => match o.as_str().ok_or_else(bad_of)? {
+            "default" if account.is_some() => Some(None),
+            code => Some(Some(MailOf::from_code(code).ok_or_else(bad_of)?)),
+        },
+    };
+    if account.is_some() && of.is_none() {
+        return Err(bad_of());
+    }
+    let buttons = match v.get("buttons") {
+        None | Some(Value::Null) => None,
+        Some(b) => {
+            let bad = || CmdError::Params("`buttons` lists \"read\", \"delete\" and \"flag\"".into());
+            let list = b.as_array().filter(|l| l.len() <= MailButton::ALL.len()).ok_or_else(bad)?;
+            let known = list.iter().map(|x| x.as_str().and_then(MailButton::from_code).ok_or_else(bad));
+            Some(known.collect::<Result<std::collections::BTreeSet<MailButton>, CmdError>>()?)
+        }
+    };
+    let n = &mut s.prefs.notifying;
+    match (account, of) {
+        (Some(id), Some(of)) => {
+            if !n.set_mail_of(&id, of) {
+                return Err(CmdError::Failed("too many accounts have a choice of their own".into()));
+            }
+        }
+        (None, Some(Some(of))) => n.mail_of = of,
+        _ => {}
+    }
+    if let Some(buttons) = buttons {
+        n.mail_buttons = buttons;
+    }
+    let accounts: serde_json::Map<String, Value> = n.mail_accounts.iter().map(|(id, of)| (id.clone(), json!(of.code()))).collect();
+    let buttons: Vec<&str> = n.mail_buttons.iter().map(|b| b.code()).collect();
+    Ok(json!({"of": n.mail_of.code(), "accounts": accounts, "buttons": buttons}))
+}
+
+fn from_notification(s: &mut Session, v: &Value) -> CmdResult {
+    let key = parse_key(v).ok_or_else(|| CmdError::Params("`key` is required (account:validity:uid:folder)".into()))?;
+    let what = p::req_str(v, "action")?;
+    let what = MailButton::from_code(what).ok_or_else(|| CmdError::Params("`action` is \"read\", \"delete\" or \"flag\"".into()))?;
+    s.act_on_told(&key, what)
 }
 
 fn silence(s: &mut Session, v: &Value) -> CmdResult {

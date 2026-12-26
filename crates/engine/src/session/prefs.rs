@@ -28,7 +28,7 @@ pub use choices::*;
 pub use columns::{ADDED_COLUMNS, FOLDER_LISTS_MAX, LIST_COLUMNS, ListLook, TABLE_COLUMNS, column_bounds, column_width};
 pub use defaults::{ALL_DAY_REMINDER, Defaults, Original, REMINDER};
 pub use formatting::{FORMATTING_MAX, FormatLook, FormatRule, MailState, RowStyle, list_answers};
-pub use notifying::{ChatNotify, Notifying};
+pub use notifying::{ChatNotify, MailButton, MailOf, Notifying};
 pub use people_look::*;
 pub use printing::{MARGIN_MAX, PAGE_TEXT_MAX, PRINT_STYLES, PageMark, PageMarks, PageSetup, PageSetups};
 pub use quiet::{Quiet, Silence, SilenceFor};
