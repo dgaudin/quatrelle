@@ -121,7 +121,11 @@ impl Session {
             if let Err(e) = self.save_accounts() {
                 self.notice(e.to_string(), true);
             }
-            self.jobs.push(Job::SyncAll { account: account.to_string() });
+            // By itself (`ask` 0), as it listed them, the worker lets go of hidden folders gone from the
+            // server: nothing to list again.
+            if ask != 0 {
+                self.jobs.push(Job::SyncAll { account: account.to_string() });
+            }
         }
         match self.subscriptions.as_mut().filter(|v| v.account == account) {
             Some(v) if v.ask == ask => {

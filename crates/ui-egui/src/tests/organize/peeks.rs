@@ -129,6 +129,86 @@ fn a_peek_opens_by_the_keyboard() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+fn key_down(key: Key) -> Vec<Event> {
+    vec![Event::Key { key, pressed: true, repeat: false, modifiers: Modifiers::NONE, physical_key: None }]
+}
+
+/// Esc closes the peek and does nothing else: the search in progress stays.
+#[test]
+fn esc_closes_the_peek_and_leaves_the_search() {
+    let (mut a, dir) = app("peeks-esc");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.session.run("search.run", &json!({"query": "poster"})).unwrap();
+    for n in 0..5 {
+        frame_at(&ctx, &mut a, f64::from(n) * 0.1, vec![], WINDOW);
+    }
+    let tasks = button(&ctx, &mut a, 0.6, "Tasks");
+    frame_at(&ctx, &mut a, 1.0, moved(tasks), WINDOW);
+    frame_at(&ctx, &mut a, 1.7, vec![], WINDOW);
+    assert_eq!(a.ui.peek.shown(), Some(Module::Tasks));
+    frame_at(&ctx, &mut a, 1.8, key_down(Key::Escape), WINDOW);
+    frame_at(&ctx, &mut a, 1.9, vec![], WINDOW);
+    assert_eq!(a.ui.peek.shown(), None);
+    assert!(a.session.search.is_some(), "the search is as it was");
+    frame_at(&ctx, &mut a, 2.0, key_down(Key::Escape), WINDOW);
+    frame_at(&ctx, &mut a, 2.1, vec![], WINDOW);
+    assert!(a.session.search.is_none(), "with no peek, Esc ends it");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Opened by the keyboard with nothing in it that takes it, the peek stops asking for frames; Tab
+/// out of it closes it, and the keyboard is where Tab put it.
+#[test]
+fn a_peek_the_keyboard_leaves_closes_and_one_with_nothing_to_enter_rests() {
+    let (mut a, dir) = app("peeks-tab");
+    a.session.prefs.favorite_people.clear();
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let time = std::cell::Cell::new(1.0);
+    let step = |a: &mut MailApp, events: Vec<Event>| {
+        time.set(time.get() + 0.1);
+        let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, WINDOW));
+        let mut out = ctx.run_ui(RawInput { screen_rect, time: Some(time.get()), events, ..Default::default() }, |ui| a.ui(ui));
+        out.textures_delta.clear();
+        out.viewport_output.get(&egui::ViewportId::ROOT).map(|v| v.repaint_delay).expect("the window")
+    };
+    let open = |a: &mut MailApp, name: &str| {
+        let at = button(&ctx, a, time.get(), name);
+        let layer = egui::LayerId::background();
+        let id = ctx.viewport(|v| {
+            v.prev_pass.widgets.get_layer(layer).filter(|w| w.rect.contains(at) && w.sense.is_focusable()).map(|w| w.id).last().expect("the button")
+        });
+        ctx.memory_mut(|m| m.request_focus(id));
+        step(a, vec![]);
+        step(a, vec![]);
+        step(a, vec![Event::Key { key: Key::ArrowDown, pressed: true, repeat: false, modifiers: Modifiers::ALT, physical_key: None }]);
+    };
+    for _ in 0..5 {
+        step(&mut a, vec![]);
+    }
+    open(&mut a, "People");
+    assert_eq!(a.ui.peek.shown(), Some(Module::People));
+    let last = (0..40).map(|_| step(&mut a, vec![])).last();
+    assert!(last.is_some_and(|d| !d.is_zero()), "no frame asked for at once any more");
+    assert_eq!(a.ui.peek.shown(), Some(Module::People), "still there to be read");
+    step(&mut a, key_down(Key::Tab));
+    (0..3).for_each(|_| _ = step(&mut a, vec![]));
+    assert_eq!(a.ui.peek.shown(), None, "the keyboard went on");
+
+    open(&mut a, "Tasks");
+    (0..12).for_each(|_| _ = step(&mut a, vec![]));
+    assert_eq!(a.ui.peek.shown(), Some(Module::Tasks));
+    let mut tabs = 0;
+    while a.ui.peek.shown().is_some() && tabs < 200 {
+        step(&mut a, key_down(Key::Tab));
+        step(&mut a, vec![]);
+        tabs += 1;
+    }
+    assert!(tabs > 1 && tabs < 200, "it goes with the keyboard, after {tabs}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A folder's menu sets its row to count all it holds, between brackets, and back.
 #[test]
 fn a_folders_menu_counts_all_its_items() {

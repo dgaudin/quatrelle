@@ -20,6 +20,9 @@ const STILL: f32 = 0.25;
 /// How long the pointer may be out of the button and the peek before it goes: time to cross from
 /// one to the other.
 const GRACE: f64 = 0.35;
+/// How many frames something in the peek is looked for to give the keyboard to: it may have nothing
+/// that takes it (no favorite, no task).
+const FOCUS_FRAMES: u8 = 8;
 const WIDTH: f32 = 270.0;
 const HEIGHT: f32 = 460.0;
 
@@ -34,6 +37,8 @@ pub struct Peek {
     /// The button with the keyboard, drawn last, and whether Alt+Down was pressed on it.
     keyed: Option<Module>,
     asked: bool,
+    /// Esc was pressed with the peek open: it closes it.
+    escaped: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -43,9 +48,12 @@ struct Open {
     id: egui::Id,
     /// The pointer was last on the button or on it then.
     near: f64,
-    /// Opened by the keyboard: it stays until Esc, and its first element takes the focus.
+    /// Opened by the keyboard: it stays until Esc or until the keyboard leaves it, and its first
+    /// element takes the focus, looked for in as many frames as are left.
     keys: bool,
-    focus: bool,
+    focus: u8,
+    /// The keyboard was in it.
+    entered: bool,
 }
 
 /// The part of the To-Do bar a module's peek is.
@@ -65,9 +73,12 @@ impl Peek {
         self.open.as_ref().map(|o| o.of)
     }
 
-    /// Alt+Down, taken before the window's shortcuts (Teams has it) while a button with a peek has
-    /// the keyboard.
-    pub(crate) fn keys(&mut self, ctx: &egui::Context) {
+    /// The peek's keys, taken before the window's shortcuts: Esc while one is open (`free`: with no
+    /// dialog nor File page over it; an open menu has it first), which does nothing else then; and
+    /// Alt+Down (Teams has it) while a button with a peek has the keyboard.
+    pub(crate) fn keys(&mut self, ctx: &egui::Context, free: bool) {
+        self.escaped =
+            free && self.open.is_some() && !egui::Popup::is_any_open(ctx) && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
         self.asked = self.keyed.take().is_some() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::ALT, Key::ArrowDown));
     }
 
@@ -82,7 +93,7 @@ impl Peek {
             self.keyed = Some(m);
         }
         if resp.has_focus() && std::mem::take(&mut self.asked) {
-            self.open = Some(Open { of: m, button: resp.rect, id: resp.id, near: now, keys: true, focus: true });
+            self.open = Some(Open { of: m, button: resp.rect, id: resp.id, near: now, keys: true, focus: FOCUS_FRAMES, entered: false });
             return true;
         }
         if !resp.hovered() || resp.clicked() {
@@ -111,7 +122,7 @@ impl Peek {
         }
         let left = (PAUSE - (now - since)).max(f64::from(STILL - still));
         if left <= 0.0 {
-            self.open = Some(Open { of: m, button: resp.rect, id: resp.id, near: now, keys: false, focus: false });
+            self.open = Some(Open { of: m, button: resp.rect, id: resp.id, near: now, keys: false, focus: 0, entered: false });
         } else {
             ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(left));
         }
@@ -126,6 +137,7 @@ fn stays(a: &Action) -> bool {
 
 /// The peek, over the window beside its button, while it's open.
 pub(crate) fn show(ctx: &egui::Context, s: &Session, st: &mut UiState, acts: &mut Vec<Action>) {
+    let escaped = std::mem::take(&mut st.peek.escaped);
     let Some(mut open) = st.peek.open.take() else { return };
     // Another module, a dialog, the File page, no account left: gone.
     let Some(part) = part(open.of).filter(|_| s.module != open.of && st.dialog.is_none() && st.backstage.is_none() && !s.accounts.is_empty()) else {
@@ -152,14 +164,17 @@ pub(crate) fn show(ctx: &egui::Context, s: &Session, st: &mut UiState, acts: &mu
     let layer = area.response.layer_id;
     let now = ctx.input(|i| i.time);
     let focused = ctx.memory(|m| m.focused()).filter(|f| ctx.read_response(*f).is_some_and(|r| r.layer_id == layer));
-    if open.focus {
+    let looking = open.focus > 0;
+    if looking {
         // Its first element that takes the keyboard, once a pass has drawn it.
         let first = ctx.viewport(|v| {
             v.this_pass.widgets.get_layer(layer).find(|w| w.enabled && w.sense.is_focusable() && w.interact_rect.is_positive()).map(|w| w.id)
         });
         if let Some(f) = first {
             ctx.memory_mut(|m| m.request_focus(f));
-            open.focus = false;
+            open.focus = 0;
+        } else {
+            open.focus = open.focus.saturating_sub(1);
         }
         ctx.request_repaint();
     }
@@ -173,7 +188,10 @@ pub(crate) fn show(ctx: &egui::Context, s: &Session, st: &mut UiState, acts: &mu
     if near || menu || focused.is_some() {
         open.near = now;
     }
-    let escaped = !menu && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
+    // Tab took the keyboard out of it (or away from its button, with nothing in it to take it).
+    let elsewhere = ctx.memory(|m| m.focused()).filter(|_| focused.is_none()).is_some_and(|f| open.entered || f != open.id);
+    let tabbed_out = open.keys && !looking && !menu && elsewhere;
+    open.entered |= focused.is_some();
     let left = asked.iter().any(|a| !stays(a)) || (pressed && !near && !menu);
     acts.append(&mut asked);
     if escaped {
@@ -184,7 +202,7 @@ pub(crate) fn show(ctx: &egui::Context, s: &Session, st: &mut UiState, acts: &mu
         return;
     }
     let rest = GRACE - (now - open.near);
-    if left || (!open.keys && rest <= 0.0) {
+    if left || tabbed_out || (!open.keys && rest <= 0.0) {
         return;
     }
     if !open.keys && !near {

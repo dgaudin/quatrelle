@@ -32,7 +32,7 @@ and Page Up and Down scroll the message.
 
 **A look at the calendar, the people or the tasks:** with the keyboard on Calendar, People or Tasks at the
 window's edge (Tab goes there), Alt+Down shows beside it what the pointer resting on it shows, and goes in
-it; Esc goes back to the button.
+it; Esc goes back to the button and does nothing else, and Tab out of it closes it.
 
 ## The ribbon by its letters
 

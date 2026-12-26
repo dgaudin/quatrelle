@@ -1186,5 +1186,6 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   one filed, taken out and left unread elsewhere before this computer ever saw it can't be told from new mail.
   And an IMAP folder can be **unsubscribed from** (its menu), or the server's folders ticked one by one (IMAP
   folders…): one unsubscribed from leaves the list and this computer, never the server. Every other folder is
-  shown as before, subscribed to or not, unless only the subscribed ones are asked for. The folders with a
+  shown as before, subscribed to or not, unless only the subscribed ones are asked for (a server that says none
+  is subscribed to hides none then). The folders with a
   role (Inbox, Sent, Archive…, so Gmail's All Mail) can't be hidden: mail is filed there.

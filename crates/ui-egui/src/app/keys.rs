@@ -22,7 +22,7 @@ impl MailApp {
     pub(crate) fn shortcuts(&mut self, ctx: &egui::Context) {
         let f10 = self.ui.keymap.key("F10").is_some() || self.ui.keymap.in_pair("F10");
         key_tips::prepare(ctx, f10, self.ui.tokens);
-        self.ui.peek.keys(ctx);
+        self.ui.peek.keys(ctx, self.ui.dialog.is_none() && self.ui.backstage.is_none());
         // A message's text had the keyboard last frame (it says so again while it keeps it).
         let text_keys = std::mem::take(&mut self.ui.text_selection.keys);
         if self.ui.backstage.is_none() {

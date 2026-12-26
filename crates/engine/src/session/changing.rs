@@ -251,7 +251,17 @@ impl Session {
                 | Op::MoveCalendarToGroup { .. } => {}
             }
         }
+        // What left its folder is in the one it went to: counted there too, before its next sync.
+        let came = match op {
+            Op::Move { to, .. } => Some((to.clone(), gone.values().sum::<usize>())),
+            _ => None,
+        };
         if let Some(a) = self.account_mut(account) {
+            if let Some((to, n)) = came
+                && let Some(folder) = a.folders.iter_mut().find(|x| x.path == to)
+            {
+                folder.total = folder.total.saturating_add(u32::try_from(n).unwrap_or(u32::MAX));
+            }
             for (f, d) in unread_delta {
                 if let Some(folder) = a.folders.iter_mut().find(|x| x.path == f) {
                     folder.unread = u32::try_from((i64::from(folder.unread) + d).max(0)).unwrap_or(0);

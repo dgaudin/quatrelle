@@ -10,12 +10,14 @@ use super::*;
 use crate::imap::Client;
 
 /// The folders shown here: all the server lists, unless the account hides some (its subscriptions
-/// are asked for then, and only then). A server that refuses to say them is no reason to fail.
-pub(super) fn list<S: std::io::Read + std::io::Write>(c: &mut Client<S>, acc: &AccountConfig) -> Result<Vec<Folder>> {
+/// are asked for then, and only then), and those hidden here that the server no longer has. A
+/// server that refuses to say its subscriptions is no reason to fail.
+pub(super) fn list<S: std::io::Read + std::io::Write>(c: &mut Client<S>, acc: &AccountConfig) -> Result<(Vec<Folder>, Vec<String>)> {
     let folders = c.list(&acc.id)?;
     if !acc.hides_folders() {
-        return Ok(folders);
+        return Ok((folders, Vec::new()));
     }
+    let gone = acc.hidden_gone(&folders);
     let subscribed = match c.subscribed() {
         Ok(s) => Some(s),
         Err(e @ (NetError::No(_) | NetError::Bad(_))) => {
@@ -24,7 +26,7 @@ pub(super) fn list<S: std::io::Read + std::io::Write>(c: &mut Client<S>, acc: &A
         }
         Err(e) => return Err(e),
     };
-    Ok(acc.shown_folders(folders, subscribed.as_ref()))
+    Ok((acc.shown_folders(folders, subscribed.as_ref()), gone))
 }
 
 /// Every folder of the server, and whether it's subscribed to.
@@ -39,6 +41,20 @@ fn server_folders<S: std::io::Read + std::io::Write>(c: &mut Client<S>, account:
 }
 
 impl Worker {
+    /// Folders hidden here and deleted on the server since: forgotten here and by the session, so
+    /// the subscriptions aren't asked for at every listing for their sake. Not while a change to the
+    /// folders waits to be sent: one renamed here has its old name on the server until then.
+    pub(super) fn forget_hidden(&mut self, gone: Vec<String>) {
+        let account = self.id();
+        if gone.is_empty() || !self.store.load_ops(&account).is_ok_and(|ops| !ops.iter().any(Op::is_folder_op)) {
+            return;
+        }
+        log::info!("{account}: {} folders hidden here are gone from the server", gone.len());
+        let done: Vec<(String, bool)> = gone.into_iter().map(|p| (p, true)).collect();
+        self.acc.folders_subscribed(&done);
+        self.sink.emit(Event::Subscriptions { account, ask: 0, folders: None, done, only: None, error: None });
+    }
+
     /// Changes the subscriptions asked for, one after the other (one refused stops none; the
     /// connection lost stops all), and lists them again: what's shown is what the server has.
     pub(in crate::worker) fn subscriptions(&mut self, ask: u64, set: Vec<(String, bool)>, only: Option<bool>) {

@@ -17,6 +17,8 @@ pub use move_across::NewFolder;
 pub(crate) use permissions::principal_text;
 pub use permissions::{PermissionsForm, ShareForm};
 pub(crate) use permissions::{draw_invitations, draw_permissions, draw_share, open_invitations, open_permissions};
+#[cfg(test)]
+pub(crate) use subscriptions::LISTED;
 pub use subscriptions::SubscriptionsForm;
 pub(crate) use subscriptions::{draw_subscriptions, open_subscriptions};
 

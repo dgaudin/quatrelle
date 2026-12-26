@@ -53,6 +53,11 @@ fn unsubscribing_is_kept_once_the_server_took_it() {
     assert_eq!(kept(&s), ["Films"]);
     assert!(s.notices.pop().is_some_and(|n| !n.error && n.text.contains("still on the server")));
     assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SyncAll { .. })));
+    // Gone from the server since, as the worker found listing: forgotten, with nothing to list again.
+    let gone = vec![("Films".to_string(), true)];
+    s.apply(Event::Subscriptions { account: "a1".into(), ask: 0, folders: None, done: gone, only: None, error: None });
+    assert!(kept(&s).is_empty() && s.notices.is_empty());
+    assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::SyncAll { .. })));
     // The folder renamed: what's hidden inside it follows.
     s.accounts[0].config.hidden_folders = vec!["Films/Old".into()];
     s.run("folder.rename", &json!({"folder": "Films", "name": "Movies"})).unwrap();

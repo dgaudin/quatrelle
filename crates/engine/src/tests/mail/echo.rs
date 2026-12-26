@@ -419,7 +419,8 @@ fn a_follow_up_field_is_not_superseded_by_a_change_naming_another() {
     done(s);
 }
 
-/// A folder's total goes down as mail leaves it, not at its next sync.
+/// A folder's total goes down as mail leaves it, and that of the folder it went to up, not at their
+/// next sync; undone or refused by the server, both are as before.
 #[test]
 fn a_folders_total_follows_the_mail_that_leaves_it() {
     let (mut s, id) = server_inbox(5);
@@ -429,12 +430,34 @@ fn a_folders_total_follows_the_mail_that_leaves_it() {
     };
     s.apply(Event::Folders { account: id.clone(), folders: folders(5) });
     let total = |s: &Session| s.folder(&id, "INBOX").map(|f| f.total);
+    let deleted = |s: &Session| s.folder(&id, "Deleted Items").map(|f| f.total);
     assert_eq!(total(&s), Some(5));
     s.selection = s.list.iter().take(2).map(|m| m.key.clone()).collect();
     s.run("mail.delete", &json!({})).unwrap();
-    assert_eq!(total(&s), Some(3), "two gone from the count at once");
+    assert_eq!((total(&s), deleted(&s)), (Some(3), Some(2)), "two gone from the count at once, and come to the other");
     // Read, one stays: the total isn't the unread count.
     s.selection = s.list.iter().take(1).map(|m| m.key.clone()).collect();
     s.run("mail.markRead", &json!({})).unwrap();
     assert_eq!(total(&s), Some(3));
+    // Synced there, then undone.
+    let store = s.store.clone().unwrap();
+    let there = [1, 2].map(|uid| Summary {
+        key: MessageKey { account: id.clone(), folder: "Deleted Items".into(), validity: 1, uid },
+        message_id: format!("<m{uid}@x>"),
+        ..Default::default()
+    });
+    store.save_folder(&id, "Deleted Items", &FolderState { validity: 1, uid_next: 3, messages: there.into(), ..Default::default() }).unwrap();
+    s.apply(Event::FolderChanged { account: id.clone(), folder: "Deleted Items".into() });
+    s.run("edit.undo", &json!({})).unwrap();
+    assert_eq!(total(&s), Some(3), "the read mark first");
+    s.run("edit.undo", &json!({})).unwrap();
+    assert_eq!((total(&s), deleted(&s)), (Some(5), Some(0)), "undone");
+    // Refused by the server: as it said last.
+    s.selection = s.list.iter().take(1).map(|m| m.key.clone()).collect();
+    s.take_jobs();
+    s.run("mail.delete", &json!({})).unwrap();
+    assert_eq!((total(&s), deleted(&s)), (Some(4), Some(1)));
+    let refused = s.take_jobs().into_iter().find_map(|j| if let Job::Apply { op: op @ Op::Move { .. }, .. } = j { Some(op) } else { None }).unwrap();
+    s.apply(Event::OpFailed { account: id.clone(), op: refused, error: "NO read-only".into() });
+    assert_eq!((total(&s), deleted(&s)), (Some(5), Some(0)));
 }

@@ -5389,6 +5389,8 @@ Junk level	High	مرتفع
 	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	المجلد الذي تلغي الاشتراك فيه لا يعود ظاهرًا هنا ولا محفوظًا على هذا الكمبيوتر. ويبقى على الخادم مع بريده.
 	Show only the subscribed folders	عرض المجلدات المشترك فيها فقط
 	Without this, a folder unsubscribed from elsewhere is still shown here	من دون هذا، يظل المجلد الذي أُلغي الاشتراك فيه من مكان آخر ظاهرًا هنا
+	Folders this hides, and lets go of on this computer: {n}	المجلدات التي يخفيها هذا الخيار ويزيلها من هذا الكمبيوتر: {n}
+	The server says no folder is subscribed to: this hides none.	يفيد الخادم بأنه لا يوجد أي مجلد مشترك فيه: لا يخفي هذا الخيار أي مجلد.
 	Find a folder	البحث عن مجلد
 	This account's mail is filed there: it's always shown	يُحفظ فيه بريد هذا الحساب: يظهر دائمًا
 	only an IMAP server keeps subscriptions to folders	خادم IMAP وحده يحفظ الاشتراكات في المجلدات

@@ -5383,6 +5383,8 @@ Junk level	High	Alto
 	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	Una cartella di cui annulli la sottoscrizione non viene più mostrata qui né conservata su questo computer. Resta sul server, con la sua posta.
 	Show only the subscribed folders	Mostra solo le cartelle sottoscritte
 	Without this, a folder unsubscribed from elsewhere is still shown here	Altrimenti una cartella la cui sottoscrizione è stata annullata altrove viene ancora mostrata qui
+	Folders this hides, and lets go of on this computer: {n}	Cartelle che questa opzione nasconde e rimuove da questo computer: {n}
+	The server says no folder is subscribed to: this hides none.	Il server indica che nessuna cartella è sottoscritta: questa opzione non ne nasconde nessuna.
 	Find a folder	Trova una cartella
 	This account's mail is filed there: it's always shown	La posta di questo account viene archiviata lì: è sempre mostrata
 	only an IMAP server keeps subscriptions to folders	solo un server IMAP conserva le sottoscrizioni alle cartelle

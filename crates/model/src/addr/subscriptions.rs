@@ -5,7 +5,8 @@
 //! A folder is on the server whether it's subscribed to or not (RFC 3501 §6.3.6): unsubscribing
 //! deletes nothing. Every folder is shown as long as the user hasn't unsubscribed from one here,
 //! or asked for the subscribed ones alone: many servers subscribe to nothing by themselves, and
-//! an account set up before would lose its folders otherwise.
+//! an account set up before would lose its folders otherwise. For the same reason, a server that
+//! says none of its folders is subscribed to is taken to say nothing of them.
 
 use std::collections::HashSet;
 
@@ -36,6 +37,13 @@ pub fn is_subscribed(subscribed: &HashSet<String>, path: &str) -> bool {
     subscribed.contains(path) || (path.eq_ignore_ascii_case("INBOX") && subscribed.iter().any(|s| same(s, path)))
 }
 
+/// Which of the server's `folders` are shown here by themselves, those `hidden` here left out and,
+/// with `only`, those not subscribed to; not one that would only stay as the place of others.
+pub fn boxes(folders: &[ServerFolder], hidden: &HashSet<&str>, only: bool) -> Vec<bool> {
+    let says = folders.iter().any(|f| f.subscribed);
+    folders.iter().map(|f| f.role != FolderRole::Other || f.subscribed || !(hidden.contains(f.path.as_str()) || (only && says))).collect()
+}
+
 impl AccountConfig {
     /// Whether some folder may not be shown: the server's subscriptions are asked for then.
     pub fn hides_folders(&self) -> bool {
@@ -50,6 +58,16 @@ impl AccountConfig {
                 self.hidden_folders.push(path.clone());
             }
         }
+    }
+
+    /// Those hidden here that aren't on the server any more, given all it lists (nothing listed is
+    /// no answer): they needn't be remembered.
+    pub fn hidden_gone(&self, folders: &[Folder]) -> Vec<String> {
+        if self.hidden_folders.is_empty() || folders.is_empty() {
+            return Vec::new();
+        }
+        let there: HashSet<&str> = folders.iter().map(|f| f.path.as_str()).collect();
+        self.hidden_folders.iter().filter(|h| !there.contains(h.as_str())).cloned().collect()
     }
 
     /// A folder was renamed or moved: those hidden inside it have their new paths. Whether any did.
@@ -70,6 +88,7 @@ impl AccountConfig {
     /// holds some that are stays as their place in the tree, with no mail of its own.
     pub fn shown_folders(&self, folders: Vec<Folder>, subscribed: Option<&HashSet<String>>) -> Vec<Folder> {
         let hidden: HashSet<&str> = self.hidden_folders.iter().map(String::as_str).collect();
+        let subscribed = subscribed.filter(|s| folders.iter().any(|f| is_subscribed(s, &f.path)));
         let shown = |f: &Folder| {
             f.role != FolderRole::Other
                 || match subscribed {
@@ -149,6 +168,8 @@ mod tests {
         a.subscribed_only = true;
         assert_eq!(shown(&a, ALL, Some(&["Films"])), ["INBOX", "Sent", "Films"]);
         assert_eq!(shown(&a, ALL, None), ALL, "the server doesn't say: none is hidden");
+        assert_eq!(shown(&a, ALL, Some(&[])), ALL, "none is subscribed to: many servers say so of every folder");
+        assert_eq!(shown(&a, ALL, Some(&["Long gone"])), ALL, "only one that's no longer there");
     }
 
     #[test]
@@ -161,6 +182,14 @@ mod tests {
         assert!(a.hidden_folders_follow("Clients", "People", Some('/')));
         assert_eq!(a.hidden_folders, ["People", "People/Old", "Clientsele"]);
         assert!(!a.hidden_folders_follow("Clients", "People", Some('/')));
+    }
+
+    #[test]
+    fn a_folder_hidden_here_and_gone_from_the_server_is_found() {
+        let mut a = account();
+        a.folders_subscribed(&[("Films".into(), false), ("Deleted since".into(), false)]);
+        assert_eq!(a.hidden_gone(&folders(ALL)), ["Deleted since"]);
+        assert!(a.hidden_gone(&[]).is_empty(), "nothing listed says nothing");
     }
 
     #[test]

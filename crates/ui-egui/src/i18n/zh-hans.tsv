@@ -5392,6 +5392,8 @@ Junk level	High	高
 	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	取消订阅的文件夹不再显示在此处，也不再保存在此计算机上。它及其邮件仍保留在服务器上。
 	Show only the subscribed folders	仅显示已订阅的文件夹
 	Without this, a folder unsubscribed from elsewhere is still shown here	若不勾选，在别处取消订阅的文件夹仍会显示在此处
+	Folders this hides, and lets go of on this computer: {n}	此选项将隐藏并从此计算机移除的文件夹：{n}
+	The server says no folder is subscribed to: this hides none.	服务器显示没有已订阅的文件夹：此选项不会隐藏任何文件夹。
 	Find a folder	查找文件夹
 	This account's mail is filed there: it's always shown	此帐户的邮件存放在其中：始终显示
 	only an IMAP server keeps subscriptions to folders	只有 IMAP 服务器保存文件夹的订阅

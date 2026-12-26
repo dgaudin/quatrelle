@@ -138,3 +138,39 @@ fn list_extended_is_asked_instead_of_lsub() {
     assert_eq!(c.subscribed().unwrap().len(), 4);
     assert_eq!((said(&st, "LSUB"), said(&st, "LIST (SUBSCRIBED)")), (0, 1));
 }
+
+/// A server that subscribes to nothing by itself: the subscribed ones alone asked for, no folder goes.
+#[test]
+fn a_server_that_subscribes_to_nothing_loses_no_folder() {
+    let st = State::new();
+    {
+        let mut s = st.lock().unwrap();
+        s.boxes.push(box_of("Films"));
+        s.subscribed.clear();
+    }
+    let (mut pool, store) = synced(&st, "subscribed-to-nothing", &[], false);
+    let all = here(&store);
+    assert_eq!(ask(&mut pool, 1, &[], Some(true)).2, None);
+    sync(&mut pool);
+    assert_eq!(here(&store), all);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// A folder hidden here, then deleted elsewhere: the session is told once, and the server isn't
+/// asked for its subscriptions any more.
+#[test]
+fn a_hidden_folder_deleted_elsewhere_is_forgotten() {
+    let st = State::new();
+    st.lock().unwrap().boxes.push(box_of("Films"));
+    let (mut pool, store) = synced(&st, "hidden-gone", &["Films"], false);
+    st.lock().unwrap().boxes.retain(|b| b.name != "Films");
+    pool.submit(Job::SyncAll { account: "a1".into() });
+    let seen = until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    let told: Vec<_> =
+        seen.iter().filter_map(|e| if let Event::Subscriptions { ask: 0, done, .. } = e { Some(done.clone()) } else { None }).collect();
+    assert_eq!(told, [vec![("Films".to_string(), true)]]);
+    let asked = said(&st, "LSUB");
+    sync(&mut pool);
+    assert_eq!(said(&st, "LSUB"), asked, "nothing is hidden any more");
+    let _ = std::fs::remove_dir_all(store.root());
+}

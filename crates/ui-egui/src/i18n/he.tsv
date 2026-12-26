@@ -5381,6 +5381,8 @@ Junk level	High	גבוהה
 	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	תיקייה שהמינוי אליה בוטל אינה מוצגת כאן עוד ואינה נשמרת במחשב זה. היא נשארת בשרת, עם הדואר שלה.
 	Show only the subscribed folders	הצג רק תיקיות עם מינוי
 	Without this, a folder unsubscribed from elsewhere is still shown here	ללא אפשרות זו, תיקייה שהמינוי אליה בוטל במקום אחר עדיין מוצגת כאן
+	Folders this hides, and lets go of on this computer: {n}	תיקיות שאפשרות זו מסתירה ומסירה ממחשב זה: {n}
+	The server says no folder is subscribed to: this hides none.	לפי השרת אין מינוי לאף תיקייה: אפשרות זו אינה מסתירה אף תיקייה.
 	Find a folder	חיפוש תיקייה
 	This account's mail is filed there: it's always shown	הדואר של חשבון זה נשמר בה: היא מוצגת תמיד
 	only an IMAP server keeps subscriptions to folders	רק שרת IMAP שומר מינויים לתיקיות

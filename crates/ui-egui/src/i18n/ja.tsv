@@ -5381,6 +5381,8 @@ Junk level	High	高
 	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	購読を解除したフォルダーはここに表示されなくなり、このコンピューターにも保存されません。メールとともにサーバーに残ります。
 	Show only the subscribed folders	購読しているフォルダーのみ表示
 	Without this, a folder unsubscribed from elsewhere is still shown here	オフの場合、別の場所で購読を解除したフォルダーもここに表示されます
+	Folders this hides, and lets go of on this computer: {n}	この設定で非表示になり、このコンピューターから削除されるフォルダー: {n}
+	The server says no folder is subscribed to: this hides none.	サーバーによると購読中のフォルダーはありません。この設定で非表示になるフォルダーはありません。
 	Find a folder	フォルダーを検索
 	This account's mail is filed there: it's always shown	このアカウントのメールの保存先のため、常に表示されます
 	only an IMAP server keeps subscriptions to folders	フォルダーの購読を保持するのは IMAP サーバーだけです

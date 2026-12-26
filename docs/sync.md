@@ -130,7 +130,8 @@ JMAP accounts wait for the main connection as before (their copy would need the 
 - An IMAP account that hides folders (`model/src/addr/subscriptions.rs`: some unsubscribed from here, or only
   the subscribed ones wanted) also asks which are subscribed to, `LIST (SUBSCRIBED)` (RFC 5258) or `LSUB`, and
   takes those hidden for not on the server: their cache goes, and comes back with them. Inbox and the folders with
-  a role are always shown, a hidden parent stays as a place, and a server that won't say hides nothing more. The
+  a role are always shown, a hidden parent stays as a place, and a server that won't say, or says none of its folders is subscribed to, hides nothing
+  more. One hidden and no longer listed is forgotten. The
   window's changes (`SUBSCRIBE`, `UNSUBSCRIBE`) go online only; the account keeps what the server took.
 - Then **wait for mail**: `IDLE` on the Inbox (RFC 2177) in half-second slices, so new jobs interrupt
   it at once; re-issued every 10 minutes (servers drop IDLE after 30). Without IDLE, poll every 2

@@ -42,6 +42,8 @@ pub(crate) use calendars::{CalendarAsk, GroupAsk};
 pub use calendars::{CalendarForm, CalendarsForm, CopyCalendarForm, OpenWhat, SendCalendarForm};
 pub use folder_sizes::SizeSort;
 #[cfg(test)]
+pub(crate) use folders::LISTED;
+#[cfg(test)]
 pub(crate) use folders::principal_text;
 pub(crate) use folders::{open_invitations, open_permissions, open_subscriptions};
 pub use mailbox::*;
@@ -152,13 +154,13 @@ pub enum Dialog {
         uid: String,
         name: String,
     },
-    /// Confirmation before `rules.server.delete`, which can't be undone: the rule named. `back`:
-    /// asked from the Rules dialog, which comes back after. `replace_copy`: Outlook keeps its own
     /// Before `junk.neverBlockList`: the addresses found in the selected mail, named, as one may be a
     /// person's.
     TrustLists {
         lists: Vec<String>,
     },
+    /// Confirmation before `rules.server.delete`, which can't be undone: the rule named. `back`:
+    /// asked from the Rules dialog, which comes back after. `replace_copy`: Outlook keeps its own
     /// copy of the account's rules, replaced first, which is said too (one question, issue #214).
     ConfirmDeleteServerRule {
         account: String,
@@ -817,9 +819,9 @@ fn body(
         | Dialog::BigFile(..)
         | Dialog::Again(..) => writing::draw(ui, d, s, people, t, acts),
         Dialog::ConfirmDeleteContact { .. }
+        | Dialog::TrustLists { .. }
         | Dialog::ConfirmDeleteServerRule { .. }
         | Dialog::DeleteOccurrence { .. }
-        | Dialog::TrustLists { .. }
         | Dialog::OpenShare { .. }
         | Dialog::RiskyAttachment { .. }
         | Dialog::RiskyComposeAttachment { .. }

@@ -5380,6 +5380,8 @@ Junk level	High	Hoch
 	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	Ein Ordner, dessen Abonnement Sie kündigen, wird hier nicht mehr angezeigt und nicht auf diesem Computer behalten. Er bleibt mit seinen E-Mails auf dem Server.
 	Show only the subscribed folders	Nur abonnierte Ordner anzeigen
 	Without this, a folder unsubscribed from elsewhere is still shown here	Andernfalls wird ein Ordner, dessen Abonnement anderswo gekündigt wurde, hier weiterhin angezeigt
+	Folders this hides, and lets go of on this computer: {n}	Ordner, die dadurch ausgeblendet und von diesem Computer entfernt werden: {n}
+	The server says no folder is subscribed to: this hides none.	Laut Server ist kein Ordner abonniert: Dadurch wird keiner ausgeblendet.
 	Find a folder	Ordner suchen
 	This account's mail is filed there: it's always shown	Hier werden E-Mails dieses Kontos abgelegt: Er wird immer angezeigt
 	only an IMAP server keeps subscriptions to folders	nur ein IMAP-Server speichert Ordnerabonnements

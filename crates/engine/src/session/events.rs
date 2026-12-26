@@ -571,7 +571,10 @@ impl Session {
                 // What it counted here (a message read) didn't happen: the folders it names count
                 // as the server last said, which the sync that follows may not say again (its
                 // count unchanged, it reports none).
-                let folders: BTreeSet<String> = op.keys().iter().filter(|k| k.account == account).map(|k| k.folder.clone()).collect();
+                let mut folders: BTreeSet<String> = op.keys().iter().filter(|k| k.account == account).map(|k| k.folder.clone()).collect();
+                if let Op::Move { to, .. } = &op {
+                    folders.insert(to.clone());
+                }
                 for f in folders {
                     let reported = self.reported_counts.get(&(account.clone(), f.clone())).copied();
                     if let (Some((unread, total)), Some(a)) = (reported, self.account_mut(&account))

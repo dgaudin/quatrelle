@@ -5383,6 +5383,8 @@ Junk level	High	Alto
 	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	Uma pasta cuja assinatura você cancela deixa de ser mostrada aqui e guardada neste computador. Ela continua no servidor, com seus e-mails.
 	Show only the subscribed folders	Mostrar somente as pastas assinadas
 	Without this, a folder unsubscribed from elsewhere is still shown here	Sem isto, uma pasta cuja assinatura foi cancelada em outro lugar continua sendo mostrada aqui
+	Folders this hides, and lets go of on this computer: {n}	Pastas que isto oculta e remove deste computador: {n}
+	The server says no folder is subscribed to: this hides none.	O servidor informa que nenhuma pasta está assinada: isto não oculta nenhuma.
 	Find a folder	Localizar uma pasta
 	This account's mail is filed there: it's always shown	Os e-mails desta conta são guardados ali: ela é sempre mostrada
 	only an IMAP server keeps subscriptions to folders	só um servidor IMAP guarda assinaturas de pastas

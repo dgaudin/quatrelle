@@ -5383,6 +5383,8 @@ Junk level	High	높음
 	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	구독을 취소한 폴더는 더 이상 여기에 표시되거나 이 컴퓨터에 보관되지 않습니다. 메일과 함께 서버에 남아 있습니다.
 	Show only the subscribed folders	구독한 폴더만 표시
 	Without this, a folder unsubscribed from elsewhere is still shown here	이 옵션이 없으면 다른 곳에서 구독을 취소한 폴더도 여기에 계속 표시됩니다
+	Folders this hides, and lets go of on this computer: {n}	이 옵션으로 숨겨지고 이 컴퓨터에서 제거되는 폴더: {n}
+	The server says no folder is subscribed to: this hides none.	서버에 구독한 폴더가 없다고 되어 있어 이 옵션으로 숨겨지는 폴더가 없습니다.
 	Find a folder	폴더 찾기
 	This account's mail is filed there: it's always shown	이 계정의 메일이 보관되는 폴더이므로 항상 표시됩니다
 	only an IMAP server keeps subscriptions to folders	폴더 구독은 IMAP 서버에만 저장됩니다

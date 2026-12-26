@@ -5385,6 +5385,8 @@ Junk level	High	Высокий
 	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	Папка, от которой вы отписались, больше не показывается здесь и не хранится на этом компьютере. Она остаётся на сервере вместе с письмами.
 	Show only the subscribed folders	Показывать только папки с подпиской
 	Without this, a folder unsubscribed from elsewhere is still shown here	Иначе папка, подписка на которую отменена в другом месте, по-прежнему показывается здесь
+	Folders this hides, and lets go of on this computer: {n}	Папок, которые этот параметр скроет и уберёт с этого компьютера: {n}
+	The server says no folder is subscribed to: this hides none.	По данным сервера, подписки нет ни на одну папку: этот параметр ничего не скроет.
 	Find a folder	Найти папку
 	This account's mail is filed there: it's always shown	Сюда складывается почта этой учётной записи: папка показывается всегда
 	only an IMAP server keeps subscriptions to folders	подписки на папки хранит только сервер IMAP

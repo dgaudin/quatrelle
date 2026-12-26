@@ -5382,6 +5382,8 @@ Junk level	High	Hoog
 	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	Een map waarvan u het abonnement opzegt, wordt hier niet meer getoond en niet meer op deze computer bewaard. De map blijft met de e-mail op de server.
 	Show only the subscribed folders	Alleen geabonneerde mappen tonen
 	Without this, a folder unsubscribed from elsewhere is still shown here	Anders wordt een map waarvan het abonnement elders is opgezegd hier nog steeds getoond
+	Folders this hides, and lets go of on this computer: {n}	Mappen die hierdoor worden verborgen en van deze computer verdwijnen: {n}
+	The server says no folder is subscribed to: this hides none.	Volgens de server is geen enkele map geabonneerd: hierdoor wordt er geen verborgen.
 	Find a folder	Een map zoeken
 	This account's mail is filed there: it's always shown	De e-mail van dit account wordt daar bewaard: deze map wordt altijd getoond
 	only an IMAP server keeps subscriptions to folders	alleen een IMAP-server bewaart abonnementen op mappen

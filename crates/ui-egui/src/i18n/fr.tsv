@@ -5384,6 +5384,8 @@ Junk level	High	Élevé
 	A folder you unsubscribe from is no longer shown here nor kept on this computer. It stays on the server, with its mail.	Un dossier dont vous vous désabonnez n'est plus affiché ici ni gardé sur cet ordinateur. Il reste sur le serveur, avec ses messages.
 	Show only the subscribed folders	N'afficher que les dossiers abonnés
 	Without this, a folder unsubscribed from elsewhere is still shown here	Sans cela, un dossier désabonné ailleurs est encore affiché ici
+	Folders this hides, and lets go of on this computer: {n}	Dossiers que cette option masque et retire de cet ordinateur : {n}
+	The server says no folder is subscribed to: this hides none.	Le serveur dit qu'aucun dossier n'est abonné : cette option n'en masque aucun.
 	Find a folder	Rechercher un dossier
 	This account's mail is filed there: it's always shown	Le courrier de ce compte y est rangé : il est toujours affiché
 	only an IMAP server keeps subscriptions to folders	seul un serveur IMAP garde des abonnements aux dossiers

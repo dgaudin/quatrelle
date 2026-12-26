@@ -36,9 +36,13 @@ impl Worker {
                     .collect(),
             );
         }
+        let mut hidden_gone = Vec::new();
         let whole = |folders| Listed { folders, ..Default::default() };
         let listed = match self.conn.as_mut() {
-            Some(Conn::Imap(c)) => subscriptions::list(c, &self.acc).map(whole),
+            Some(Conn::Imap(c)) => subscriptions::list(c, &self.acc).map(|(folders, gone)| {
+                hidden_gone = gone;
+                whole(folders)
+            }),
             Some(Conn::Jmap(c)) => jmap::list_folders(c, &mut self.jstate, &id).map(whole),
             Some(Conn::Graph(c)) => crate::graph::list_folders(c, &mut self.jstate, &id, &self.acc.shared_mailboxes),
             Some(Conn::Ews(c)) => crate::ews::list_folders(c, &mut self.jstate, &id),
@@ -72,6 +76,7 @@ impl Worker {
         }
         match listed {
             Ok((mut list, missed, kept, unread, refused)) => {
+                self.forget_hidden(hidden_gone);
                 // JMAP lists the counts; IMAP's come from each folder's sync.
                 for f in list.iter_mut().filter(|_| !jmap) {
                     if let Some(old) = self.folders.iter().find(|o| o.path == f.path) {
@@ -171,7 +176,7 @@ impl Worker {
         let id = self.id();
         let whole = |folders| Listed { folders, ..Default::default() };
         let listed = match self.conn.as_mut() {
-            Some(Conn::Imap(c)) => subscriptions::list(c, &self.acc).map(whole),
+            Some(Conn::Imap(c)) => subscriptions::list(c, &self.acc).map(|(folders, _)| whole(folders)),
             Some(Conn::Jmap(c)) => jmap::list_folders(c, &mut self.jstate, &id).map(whole),
             Some(Conn::Graph(c)) => crate::graph::list_folders(c, &mut self.jstate, &id, &self.acc.shared_mailboxes),
             Some(Conn::Ews(c)) => crate::ews::list_folders(c, &mut self.jstate, &id),
