@@ -650,6 +650,19 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             respond(&mut s, chunked, status, &[], body.as_bytes());
             continue;
         }
+        let version = doc.find("RequestServerVersion").and_then(|v| v.attr("Version")).unwrap_or_default().to_string();
+        if d.refuses_previews(&op, &version) {
+            if op.name == "GetItem" {
+                d.item_shapes.push("preview refused".into());
+            }
+            drop(d);
+            let fault = "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault>\
+                <faultcode>a:ErrorInvalidPropertyRequest</faultcode><faultstring>The property can't be used in this request.</faultstring>\
+                <detail><e:ResponseCode xmlns:e=\"http://schemas.microsoft.com/exchange/services/2006/errors\">ErrorInvalidPropertyRequest</e:ResponseCode>\
+                </detail></s:Fault></s:Body></s:Envelope>";
+            respond(&mut s, chunked, 500, &[], fault.as_bytes());
+            continue;
+        }
         // How the items were asked for; a field the schema doesn't know refuses the whole request.
         if op.name == "GetItem" {
             let base = op.find("BaseShape").map(|b| b.text.trim().to_string()).unwrap_or_default();

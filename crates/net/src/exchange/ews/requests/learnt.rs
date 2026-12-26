@@ -19,6 +19,8 @@ pub(crate) struct Learnt {
     groups_read_whole: Cell<bool>,
     /// The server says a contact group's members neither way.
     group_members_unknown: Cell<bool>,
+    /// The server doesn't give the first lines of the messages it lists.
+    no_previews: Cell<bool>,
     /// Operations the server doesn't offer (it doesn't know the request), by name.
     not_offered: RefCell<Vec<String>>,
     /// The server sends its notifications only when an answer of them ends.
@@ -43,6 +45,14 @@ impl Learnt {
 
     pub(crate) fn note_groups_read_whole(&self) {
         self.groups_read_whole.set(true);
+    }
+
+    pub(crate) fn no_previews(&self) -> bool {
+        self.no_previews.get()
+    }
+
+    pub(crate) fn note_no_previews(&self) {
+        self.no_previews.set(true);
     }
 
     pub(crate) fn group_members_unknown(&self) -> bool {

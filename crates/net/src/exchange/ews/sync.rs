@@ -7,10 +7,13 @@ use super::*;
 
 mod catch_up;
 mod listing;
+mod previews;
 mod searching;
 pub use crate::exchange::missed::{Missed, PublicMissed};
 use catch_up::{catch_up_once, kinds_after_read, take_found};
 pub use listing::list_folders;
+use previews::preview_of;
+pub(super) use previews::version_for;
 #[cfg(test)]
 pub(super) use searching::aqs_of;
 pub(crate) use searching::bring_still_in;
@@ -39,14 +42,15 @@ pub fn older(
             )
         })
         .unwrap_or_default();
-    let m = c.call_one(&format!(
-        "<m:FindItem Traversal=\"Shallow\"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>{HEADER_FIELDS}{FLAG_FIELDS}<t:FieldURI FieldURI=\"item:HasAttachments\"/><t:FieldURI FieldURI=\"item:Size\"/></t:AdditionalProperties></m:ItemShape>\
+    let doc = c.with_previews(|preview| c.call(&format!(
+        "<m:FindItem Traversal=\"Shallow\"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>{HEADER_FIELDS}{FLAG_FIELDS}{preview}<t:FieldURI FieldURI=\"item:HasAttachments\"/><t:FieldURI FieldURI=\"item:Size\"/></t:AdditionalProperties></m:ItemShape>\
          <m:IndexedPageItemView MaxEntriesReturned=\"{}\" Offset=\"{offset}\" BasePoint=\"Beginning\"/>{restriction}\
          <m:SortOrder><t:FieldOrder Order=\"Descending\"><t:FieldURI FieldURI=\"item:DateTimeReceived\"/></t:FieldOrder></m:SortOrder>\
          <m:ParentFolderIds><t:FolderId Id=\"{}\"/></m:ParentFolderIds></m:FindItem>",
         page.clamp(1, 1000),
         esc(&id)
-    ))?;
+    )))?;
+    let m = super::requests::single(&doc)?;
     let more = m.find("RootFolder").and_then(|r| r.attr("IncludesLastItemInRange")) == Some("false");
     let mut out = Vec::new();
     for it in m.find("Items").map(|i| i.kids.as_slice()).unwrap_or_default() {
@@ -397,6 +401,7 @@ pub(super) fn item_summary(it: &El, key: MessageKey) -> Summary {
     let (kind, smime) = kind_of(it);
     s.kind = kind;
     s.smime = if s.smime.is_none() { smime } else { s.smime };
+    s.preview = preview_of(it);
     s.has_attachments = it.text_of("HasAttachments").is_some_and(|v| v == "true");
     s.voting = voting_choices(it);
     s.vote = extended_lid(it, "Common", u32::from(voting::VERB_RESPONSE)).map(voting::answer).unwrap_or_default();

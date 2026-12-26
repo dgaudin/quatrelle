@@ -264,6 +264,8 @@ pub struct Data {
     /// Refuse each item of a `GetItem` naming `item:Body`, the way `refuse_fields_each` does, with
     /// a `MessageText` saying so in words, as Exchange writes one.
     pub refuse_text_each: bool,
+    /// What the server makes of `item:Preview`.
+    pub previews: Previews,
     /// Refuse a sticky note made with its window's size (PidLidNoteWidth, PidLidNoteHeight), as a
     /// server whose schema won't take them might.
     pub refuse_note_size: bool,
@@ -574,6 +576,7 @@ impl Default for Data {
             refuse_fields_each: false,
             refuse_text: false,
             refuse_text_each: false,
+            previews: Previews::default(),
             refuse_note_size: false,
             pf_mailbox: None,
             pf_hierarchy: None,
@@ -883,6 +886,7 @@ mod syncing;
 mod tasks;
 
 pub use archive::ArchiveBox;
+pub use fields::Previews;
 pub use fields::{FollowUp, Verb};
 use fields::{MICROSOFT_FIELDS, fields_named, flag_xml, take_flag_update};
 pub use policy::{

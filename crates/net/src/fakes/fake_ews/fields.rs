@@ -78,6 +78,42 @@ pub(super) const MICROSOFT_FIELDS: [&str; 63] = [
     "message:VotingInformation",
 ];
 
+/// What the fake makes of a request for the messages' first lines (`item:Preview`), under Exchange
+/// 2013's version: under an older one it's refused, being that version's field.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Previews {
+    /// Given, as Exchange 2013 and later.
+    #[default]
+    Given,
+    /// Not said, the rest answered.
+    LeftOut,
+    /// The whole request refused (a SOAP fault), or each message of it.
+    Refused,
+    RefusedEach,
+}
+
+/// `item:Preview` as the fake cuts it (Microsoft's pages give no length; 255 characters is what
+/// Microsoft Graph's `bodyPreview` has).
+const PREVIEW_LENGTH: usize = 255;
+
+impl Data {
+    /// Whether a request naming `item:Preview` is refused whole: by this server, or for the
+    /// version it goes under.
+    pub(super) fn refuses_previews(&self, op: &El, version: &str) -> bool {
+        fields_named(op).contains(&"item:Preview")
+            && (self.previews == Previews::Refused || self.reminders.before_2013 || !version.starts_with("Exchange2013"))
+    }
+
+    /// An item's answer with its first lines, when they're asked for and given.
+    pub(super) fn with_preview(&self, x: String, it: &It, op: &El) -> String {
+        if self.previews != Previews::Given || !fields_named(op).contains(&"item:Preview") {
+            return x;
+        }
+        let text: String = quatrelle_mime::parse(&it.raw).map(|p| p.text).unwrap_or_default().chars().take(PREVIEW_LENGTH).collect();
+        x.replacen("</t:Message>", &format!("<t:Preview>{}</t:Preview></t:Message>", esc(&text)), 1)
+    }
+}
+
 /// The fields a request names one by one.
 pub(super) fn fields_named(op: &El) -> Vec<&str> {
     op.find("AdditionalProperties").map(|a| a.kids.iter().filter_map(|f| f.attr("FieldURI")).collect()).unwrap_or_default()

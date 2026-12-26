@@ -263,6 +263,9 @@ impl Data {
                     match self.items.iter().find(|i| i.id == id) {
                         Some(i) if self.unrouted(&i.folder) || self.unanchored(&i.folder) => out.push(err("ErrorItemNotFound")),
                         Some(i) if mime && self.unreadable.contains(&i.id) => out.push(err("ErrorInternalServerError")),
+                        Some(_) if self.previews == Previews::RefusedEach && super::fields_named(op).contains(&"item:Preview") => {
+                            out.push(err("ErrorInvalidPropertyRequest"));
+                        }
                         Some(_) if text && self.refuse_text_each => out.push(
                             "<m:R ResponseClass=\"Error\"><m:MessageText>The property can't be used with this type of item.</m:MessageText>\
                              <m:ResponseCode>ErrorInvalidPropertyRequest</m:ResponseCode></m:R>"
@@ -270,7 +273,7 @@ impl Data {
                         ),
                         Some(i) => {
                             let x = options::with_options(super::fields::with_kind(self.item_xml(i, mime, text), i, op, text), i, op);
-                            let mut x = self.deferred_fields(op, &i.id, x);
+                            let mut x = self.with_preview(self.deferred_fields(op, &i.id, x), i, op);
                             // Its files alone, asked by their list.
                             if !text && super::fields_named(op).contains(&"item:Attachments") {
                                 let p = quatrelle_mime::parse(&i.raw).unwrap_or_default();

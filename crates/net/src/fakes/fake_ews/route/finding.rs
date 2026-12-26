@@ -151,6 +151,7 @@ impl Data {
             .map(|i| {
                 if with_fields {
                     let mut x = options::with_options(fields::with_kind(self.item_xml(i, false, false), i, op, false), i, op);
+                    x = self.with_preview(x, i, op);
                     if with_parent {
                         x = x.replace("</t:Message>", &format!("<t:ParentFolderId Id=\"{}\"/></t:Message>", i.folder));
                     }

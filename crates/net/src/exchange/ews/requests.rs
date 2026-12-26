@@ -501,7 +501,7 @@ impl Client {
     }
 
     pub(super) fn call_once(&self, body: &str) -> std::result::Result<El, Busy> {
-        self.call_once_in(envelope(body))
+        self.call_once_in(envelope_as(super::sync::version_for(body), body))
     }
 
     /// One request, its envelope made: the answer's elements, and the server's version noted.
@@ -580,10 +580,7 @@ impl Client {
     }
 
     pub(crate) fn call_one(&self, body: &str) -> Result<El> {
-        let doc = self.call(body)?;
-        let m = messages(&doc).first().map(|m| (*m).clone()).ok_or_else(|| NetError::Protocol("an empty answer".into()))?;
-        check_message(&m)?;
-        Ok(m)
+        single(&self.call(body)?)
     }
 
     /// Run an operation on many things: every response message checked.
@@ -633,6 +630,13 @@ impl Client {
         }
         if refused { Err(NetError::Refused(quatrelle_model::job::TRASH_REFUSED.into())) } else { Ok(()) }
     }
+}
+
+/// An answer's single response message, checked.
+pub(super) fn single(doc: &El) -> Result<El> {
+    let m = messages(doc).first().map(|m| (*m).clone()).ok_or_else(|| NetError::Protocol("an empty answer".into()))?;
+    check_message(&m)?;
+    Ok(m)
 }
 
 /// The name of a request's first element, its namespace prefix aside (`<m:MoveItem>`: "MoveItem").

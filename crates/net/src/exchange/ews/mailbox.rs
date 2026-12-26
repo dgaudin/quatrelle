@@ -466,7 +466,7 @@ impl Client {
     pub(super) fn headers(&self, ids: &[String]) -> Result<Vec<El>> {
         let mut out = Vec::new();
         for chunk in ids.chunks(BATCH) {
-            for m in messages(&self.ask_headers(chunk)?) {
+            for m in messages(&self.with_previews(|preview| self.ask_headers(chunk, preview))?) {
                 if m.attr("ResponseClass") == Some("Error") {
                     continue;
                 }
@@ -478,11 +478,11 @@ impl Client {
         Ok(out)
     }
 
-    /// One `GetItem` of messages' details.
-    fn ask_headers(&self, ids: &[String]) -> Result<El> {
+    /// One `GetItem` of messages' details, with one more field (`preview`) or none.
+    fn ask_headers(&self, ids: &[String], preview: &str) -> Result<El> {
         let list: String = ids.iter().map(|id| format!("<t:ItemId Id=\"{}\"/>", esc(id))).collect();
         self.call(&format!(
-            "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>{HEADER_FIELDS}{FLAG_FIELDS}</t:AdditionalProperties></m:ItemShape>\
+            "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>{HEADER_FIELDS}{FLAG_FIELDS}{preview}</t:AdditionalProperties></m:ItemShape>\
              <m:ItemIds>{list}</m:ItemIds></m:GetItem>"
         ))
     }
@@ -494,7 +494,7 @@ impl Client {
         let unsaid = || NetError::Later(crate::jmap::UNSAID.into());
         let mut out = Vec::with_capacity(ids.len());
         for chunk in ids.chunks(BATCH) {
-            let doc = self.ask_headers(chunk)?;
+            let doc = self.ask_headers(chunk, "")?;
             let answers = messages(&doc);
             let item = |m: &El| m.child("Items").and_then(|i| i.kids.first()).cloned();
             if answers.len() != chunk.len() {
