@@ -755,7 +755,7 @@ local-first, media-aware v1); the fuller request is
   against the fake servers only: `gaps.md` #11 and #12.
 - **2026-12-26** — **Search inside attachments** (`docs/search.md`): the text of the PDF, Office, OpenDocument and
   text files attached, and of attached messages, read on a lane of its own while the window is quiet and kept
-  beside the mail; the list says which file answers. What a file unpacks to is counted before it's read, and one
+  beside the mail, once turned on; the list says which file answers. What a file unpacks to is counted before it's read, and one
   that stops the app twice isn't read again. `gaps.md` #16 says what is left.
 - **2026-12-26** — **Mail rules, whole:** exceptions; the text, headers, importance, sensitivity, category,
   size, dates and how a message is addressed; forward, redirect, reply with a template, copy, notify, delete

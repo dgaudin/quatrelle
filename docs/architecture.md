@@ -605,8 +605,8 @@ is, as mail not downloaded is by the index: its files aren't known).
 
 **What the files attached say** ([search.md](search.md)) is a second index a folder, apart from the
 first, whose format an older version still reads. `mime::files_text` gives a message's files' text
-(`attachments/inside.rs`; hayro for PDF, behind a count of what its streams unpack to,
-`inside/pdf/safe.rs`), `InsideWork` (`engine/src/session/searching/inside/work.rs`) reads the
+(`attachments/inside.rs`; hayro for PDF, behind `mime::pdf`, which counts what a file unpacks to and is
+the one door for the thumbnail, the preview and the printing of a PDF attached too), `InsideWork` (`engine/src/session/searching/inside/work.rs`) reads the
 messages kept here on a lane of its own while the window is quiet, and the store keeps a text a
 message and the folder's words (`store/src/bodies/inside.rs`). A search looks its words up in both:
 `Index::candidates_in` takes the second as `Beside`, each folder's words staying as they were kept

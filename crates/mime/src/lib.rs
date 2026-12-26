@@ -54,7 +54,6 @@ pub use attachments::{
     rtf_wraps_html, text_first, text_preview_kind, unsupported_code_page, utf16_code_page,
 };
 pub use attachments::{DeliveryReport, MAX_IDS, MAX_REPORTED, Reported, delivery_report};
-pub use attachments::{DeliveryReport, MAX_REPORTED, Reported, delivery_report};
 pub use attachments::{FILES_RULE, FileText, FilesText, MAX_FILES_SOURCE, files_text};
 pub use attachments::{FileSizes, Files, file_sizes, files_by};
 #[doc(hidden)]
