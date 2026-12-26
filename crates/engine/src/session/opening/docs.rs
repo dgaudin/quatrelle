@@ -20,8 +20,9 @@ impl Session {
         let mut marks_unread = false;
         // The accounts whose folder list is damaged: who, what was said, and whether a server lists.
         let mut damaged: Vec<(String, String, bool)> = Vec::new();
-        self.load_rules_and_snoozes();
+        // What a rule answers with is looked at as the rules are read.
         self.load_templates();
+        self.load_rules_and_snoozes();
         self.load_signatures();
         self.load_follow_ups();
         self.load_drafts_done();

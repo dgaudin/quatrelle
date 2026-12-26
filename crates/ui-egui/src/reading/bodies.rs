@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use quatrelle_engine::model::Summary;
-use quatrelle_engine::{BodyWork, PreparedBody, PreviewsRead};
+use quatrelle_engine::{BodyWork, PreparedBody, PreviewsRead, RuleRead};
 
 use super::*;
 use crate::{Lane, MailApp, Work};
@@ -33,6 +33,8 @@ pub(crate) struct Bodies {
     handed: AtomicU64,
     /// What the previews lane read, for the window to take in.
     previews: Arc<Mutex<Option<PreviewsRead>>>,
+    /// What it read for the rules, one batch at a time.
+    rules: Arc<Mutex<Option<RuleRead>>>,
 }
 
 #[cfg(test)]
@@ -87,6 +89,26 @@ impl MailApp {
         let read = lock(&self.ui.bodies.previews).take();
         if let Some(read) = read {
             self.session.finish_previews(read);
+        }
+    }
+
+    /// The messages whose rules wait for their source are read on the previews' lane, and the
+    /// rules run once they are: in a minimized window too.
+    pub(crate) fn read_for_rules(&mut self, ctx: &egui::Context) {
+        let read = lock(&self.ui.bodies.rules).take();
+        if let Some(read) = read {
+            self.session.finish_rules_read(read);
+            ctx.request_repaint();
+        }
+        let Some(work) = self.session.take_rules_work() else { return };
+        let (done, ctx2) = (self.ui.bodies.rules.clone(), ctx.clone());
+        let run = Box::new(move || {
+            let read = work.run();
+            *lock(&done) = Some(read);
+            ctx2.request_repaint();
+        });
+        if let Err(work) = self.services.background(Lane::Previews, Work { run, cancelled: Arc::new(AtomicBool::new(false)), first: false }) {
+            (work.run)();
         }
     }
 

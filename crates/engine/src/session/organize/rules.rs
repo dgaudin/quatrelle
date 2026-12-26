@@ -8,11 +8,15 @@ use quatrelle_model::organize::KeptRules;
 
 use super::*;
 
+mod agreed;
 mod asked;
+mod given;
+mod reading;
 mod running;
 mod sending;
 mod unsent;
 pub use asked::{RuleSends, RunAsk};
+pub use reading::{RuleRead, RuleWork};
 pub use running::RuleAlert;
 pub(crate) use running::RulesWork;
 pub(crate) use unsent::{Unsent, refused_for_good};
@@ -43,7 +47,23 @@ impl Session {
         }
     }
 
+    /// Keep these rules. One that would send, or delete for good, in a way the person never agreed
+    /// to is kept turned off ([`Session::set_rules_asking`] asks).
     pub fn set_rules(&mut self, rules: Vec<Rule>) -> CmdResult {
+        self.set_rules_agreed(rules, false)
+    }
+
+    /// Why rule `r` would reach more mail than it reads, or none, if it would: a test that says
+    /// nothing is left out by a server, which then runs the rule on the mail it was to leave. One
+    /// kept here already is let be: it does nothing, and stops no other from being changed.
+    fn empty_refusal(&self, r: &Rule) -> Result<(), CmdError> {
+        if r.is_whole() || self.rules.iter().any(|k| k.conditions == r.conditions && k.exceptions == r.exceptions && k.actions == r.actions) {
+            return Ok(());
+        }
+        Err(CmdError::Params(format!("rule {}: one of its tests says nothing, or it looks at nothing", r.name)))
+    }
+
+    pub(super) fn set_rules_agreed(&mut self, rules: Vec<Rule>, agreed: bool) -> CmdResult {
         if rules.len() > 500 {
             return Err(CmdError::Params("at most 500 rules".into()));
         }
@@ -62,6 +82,7 @@ impl Session {
             if !r.within_bounds() {
                 return Err(CmdError::Params(format!("rule {}: it says too much, or names an account or a folder too long", r.name)));
             }
+            self.empty_refusal(r)?;
             self.sending_refusal(r)?;
             self.sent_rule_refusal(r)?;
             for a in &r.actions {
@@ -81,6 +102,15 @@ impl Session {
             if r.server && !ready {
                 r.server = false;
                 kept_home.push(r.name.clone());
+            }
+        }
+        // What the person agreed to is kept with the rule, as it says now.
+        for r in rules.iter_mut().filter(|r| r.aside.is_none()) {
+            r.agreed = if r.enabled && (agreed || self.agreed_before(r, &self.rules)) { self.acts_alone(r) } else { BTreeSet::new() };
+            // One its server has goes on as the server has it, not with more.
+            let as_there = |k: &Rule| k.enabled && k.remote_id == r.remote_id && self.acts_alone(k) == self.acts_alone(r);
+            if r.enabled && r.remote_id.is_some() && !self.agreed_to(r) && !self.rules.iter().any(as_there) {
+                r.enabled = false;
             }
         }
         for r in rules.iter().filter(|r| !r.server && r.aside.is_none()) {
@@ -114,9 +144,9 @@ impl Session {
         }
         let before = server_shape(&self.rules, &|a| self.server_kind(a));
         let was = std::mem::replace(&mut self.rules, rules);
-        if let Some(store) = &self.store
-            && let Err(e) = store.save_doc(RULES_DOC, &KeptRules(self.rules.clone()))
-        {
+        self.let_go(&was);
+        self.turn_off_unagreed();
+        if let Err(e) = self.store_rules() {
             return Err(CmdError::Failed(format!("the rules couldn't be saved: {e}")));
         }
         self.mark_sent();
@@ -179,10 +209,8 @@ impl Session {
         if self.docs_unread.contains(RULES_DOC) {
             return;
         }
-        if let Some(store) = &self.store
-            && let Err(e) = store.save_doc(RULES_DOC, &KeptRules(self.rules.clone()))
-        {
-            self.notice_with("the rules couldn't be saved: {error}", &[("error", &e.to_string())], true);
+        if let Err(e) = self.store_rules() {
+            self.notice_with("the rules couldn't be saved: {error}", &[("error", &e)], true);
         }
     }
 
@@ -209,6 +237,12 @@ impl Session {
             for r in self.rules.iter_mut().filter(|r| r.server && r.account.as_deref() == Some(account) && r.remote_id.is_none()) {
                 if r.refused.as_deref() != Some(why.as_str()) {
                     r.refused = Some(why.clone());
+                    // What the server won't send on isn't sent from here in its place: running it
+                    // here is the person's to ask for.
+                    if r.sends() {
+                        r.enabled = false;
+                        r.agreed.clear();
+                    }
                     changed = true;
                 }
             }
@@ -286,8 +320,9 @@ impl Session {
             return Err(e);
         }
         let to = self.server_rule_writes_to(account, id);
-        if enabled && !was_on && !confirmed && !to.is_empty() {
-            return Ok(serde_json::json!({ "ask": [RuleSends { rule, to, reply: None, deletes: false }] }));
+        let gone = self.server_rule_deletes_for_good(account, id);
+        if enabled && !was_on && !confirmed && (gone || !to.is_empty()) {
+            return Ok(serde_json::json!({ "ask": [RuleSends { rule, to, reply: None, deletes: gone, for_good: gone }] }));
         }
         let ours = self.our_server_ids(account);
         let (change, categories) = (self.next_rule_change(), self.rule_keywords());
@@ -330,8 +365,8 @@ impl Session {
         if rule.name.trim().is_empty() {
             return Err(CmdError::Params("a rule needs a name".into()));
         }
-        if !rule.is_complete() || !rule.within_bounds() {
-            return Err(CmdError::Params("a rule needs a condition and an action".into()));
+        if !rule.is_whole() || !rule.within_bounds() {
+            return Err(CmdError::Params("one of its tests says nothing, or it looks at nothing".into()));
         }
         if let Some(why) = self.server_kind(account).and_then(|k| rule.server_blockers_for(k).first().copied()) {
             return Err(CmdError::Disabled(format!("the server can't run \"{known}\" so changed: {why}")));
@@ -344,13 +379,14 @@ impl Session {
         self.rule_folders_as_kept(&mut rule);
         // Whom it sends to, unless it did already: those a server knows by a name alone stay as
         // they are (the network layer sends them back untouched).
-        let was: Vec<Rule> = was.into_iter().map(|w| Rule { account: Some(account.to_string()), ..w }).collect();
+        let does = was.as_ref().map(|w| self.acts_alone(w)).unwrap_or_default();
+        let was: Vec<Rule> = was.into_iter().map(|w| Rule { account: Some(account.to_string()), agreed: does.clone(), ..w }).collect();
         for to in rule.recipients().iter().filter(|a| asked::address(a).is_none()) {
             if !was.iter().any(|w| w.recipients().contains(to)) {
                 return Err(CmdError::Params(format!("not an email address: {to}")));
             }
         }
-        let asks = asked::new_sendings(&was, std::slice::from_ref(&rule));
+        let asks = self.new_acts(&was, std::slice::from_ref(&rule));
         if !confirmed && !asks.is_empty() {
             return Ok(serde_json::json!({ "ask": asks }));
         }
@@ -380,11 +416,15 @@ impl Session {
     /// The rules as a file to keep or take to another computer (Outlook's Export Rules): each
     /// rule's account named by its address, which another computer knows it by.
     pub fn rules_file(&self) -> Result<Vec<u8>, CmdError> {
+        let stored = match quatrelle_model::organize::stored_rules(&self.rules) {
+            serde_json::Value::Array(list) => list,
+            _ => Vec::new(),
+        };
         let rules: Vec<serde_json::Value> = self
             .rules
             .iter()
-            .map(|r| {
-                let mut v = r.stored();
+            .zip(stored)
+            .map(|(r, mut v)| {
                 // In the rule as an earlier version reads it, and in the whole of it.
                 if let Some(id) = &r.account {
                     let email = self.account(id).map(|a| a.config.email.clone()).unwrap_or_default();
@@ -444,10 +484,10 @@ impl Session {
             let whole = v.as_object_mut().and_then(|o| o.remove("whole")).unwrap_or(v);
             let mut rule: Rule =
                 serde_json::from_value(whole).map_err(|e| CmdError::Failed(format!("not a Quatrelle rules file: rule {}: {e}", i + 1)))?;
-            // What another computer's server knew it by is nothing here, and what it would send
-            // by itself goes nowhere before the person turned it on (which asks).
-            rule.aside = None;
-            if rule.sends() {
+            // What another computer's server knew it by is nothing here, and what it would send, or
+            // delete for good, waits until the person turned it on (which asks).
+            (rule.aside, rule.remote_id, rule.priority, rule.refused) = (None, None, None, None);
+            if !self.acts_alone(&rule).is_empty() {
                 sending.push(rule.name.clone());
                 if std::mem::replace(&mut rule.enabled, false) {
                     off += 1;
@@ -476,14 +516,24 @@ impl Session {
                     self.add_category(c, None)?;
                 }
             }
-            if !rules.contains(&rule) {
+            // The same as one here, but for what that one's server gave it and whether it's on.
+            let here = |k: &Rule| {
+                let (enabled, server) = (if self.acts_alone(k).is_empty() { k.enabled } else { rule.enabled }, k.server && rule.server);
+                let k = Rule { enabled, server, remote_id: None, priority: None, refused: None, agreed: BTreeSet::new(), ..k.clone() };
+                k == Rule { server, ..rule.clone() }
+            };
+            if !rules.iter().any(here) {
                 rules.push(rule);
                 added += 1;
             }
         }
         self.set_rules(rules)?;
         if !sending.is_empty() {
-            self.notice_with("These rules send mail by themselves, so they came in turned off: {rules}", &[("rules", &sending.join(", "))], true);
+            self.notice_with(
+                "These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}",
+                &[("rules", &sending.join(", "))],
+                true,
+            );
         }
         Ok(serde_json::json!({ "added": added, "turnedOff": off, "rules": self.rules.len(), "sending": sending }))
     }

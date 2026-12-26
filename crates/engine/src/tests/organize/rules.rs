@@ -9,6 +9,7 @@ use quatrelle_model::{Folder, ListChange};
 use super::*;
 
 mod asked;
+mod guarded;
 mod sending;
 
 const ME: &str = "riley@studio.example";
@@ -43,8 +44,14 @@ fn source(from: &str, subject: &str, head: &str, body: &str) -> Vec<u8> {
 
 /// A sync brings a message into `folder`: its key.
 fn arrives(s: &mut Session, id: &str, folder: &str, uid: u32, from: &str, subject: &str, to: &str) -> MessageKey {
+    arrives_as(s, id, folder, uid, from, subject, to, |_| {})
+}
+
+/// The same, the summary changed first.
+#[allow(clippy::too_many_arguments)]
+fn arrives_as(s: &mut Session, id: &str, folder: &str, uid: u32, from: &str, subject: &str, to: &str, so: impl Fn(&mut Summary)) -> MessageKey {
     let key = MessageKey { account: id.into(), folder: folder.into(), validity: 7, uid };
-    let m = Summary {
+    let mut m = Summary {
         key: key.clone(),
         message_id: format!("m{uid}@example.org"),
         from: EmailAddress::new("", from),
@@ -54,6 +61,7 @@ fn arrives(s: &mut Session, id: &str, folder: &str, uid: u32, from: &str, subjec
         size: 900,
         ..Default::default()
     };
+    so(&mut m);
     let store = s.store.clone().unwrap();
     let mut st = store.load_folder(id, folder).unwrap_or_default();
     st.validity = 7;

@@ -106,7 +106,7 @@ impl RuleForm {
             refused: None,
             exceptions,
             sent: self.sent && self.remote.is_none(),
-            aside: None,
+            ..Default::default()
         })
     }
 

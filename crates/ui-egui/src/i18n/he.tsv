@@ -5112,7 +5112,16 @@ margins	Normal	רגילים
 	The rule “{name}”: {error}	הכלל „{name}”: {error}
 	The server can't run this rule so changed: {why}.	השרת לא יכול להריץ את הכלל עם השינוי הזה: {why}.
 	Their senders would be answered.	השולחים שלהן יקבלו תשובה.
-	These rules send mail by themselves, so they came in turned off: {rules}	הכללים האלה שולחים דואר מעצמם, ולכן יובאו כבויים: {rules}
+	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	הכללים האלה שולחים דואר או מוחקים אותו לצמיתות מעצמם, ולכן יובאו כבויים: {rules}
+	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	הכללים האלה כבויים: מה שהם היו עושים מעצמם אינו מה שאישרת. יש להפעיל אותם שוב כדי לראות זאת: {rules}
+	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	הכלל "{rule}" כבוי: {sender} משיב אוטומטית למה שהוא שולח, וזה היה נמשך לנצח
+	deletes each message it matches for good	מוחק לצמיתות כל הודעה תואמת
+	Let mail be deleted for good by itself?	לאפשר מחיקת דואר לצמיתות מעצמה?
+	Let it delete	לאפשר מחיקה
+	You won't be asked again, for as long as the rule is on. What it deletes can't be brought back.	השאלה לא תישאל שוב כל עוד הכלל פעיל. את מה שהוא מוחק אי אפשר לשחזר.
+	Addresses that count as yours: {addresses}	כתובות שנחשבות שלך: {addresses}
+	The server refused this rule ({why}), so it's off. To run it on this computer instead, take it off the server, then turn it on: you'll be asked first.	השרת דחה כלל זה ({why}), ולכן הוא כבוי. כדי להפעיל אותו במחשב הזה במקום זאת, יש להסיר אותו מהשרת ואז להפעיל אותו: תוצג שאלה לפני כן.
+	one of its tests says nothing, or it looks at nothing	אחד התנאים שלו ריק, או שאין לו תנאים
 	They'd go to	הן יישלחו אל
 	This rule runs on this computer: Quatrelle has to be open.	הכלל הזה פועל במחשב הזה: Quatrelle צריך להיות פתוח.
 	Too much mail for the rules to read at once: {n} messages were left as they are	יותר מדי דואר לקריאה בבת אחת עבור הכללים: {n} הודעות נשארו כפי שהיו

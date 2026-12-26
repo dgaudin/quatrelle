@@ -310,4 +310,7 @@ pub(super) const RULES: &[&str] = &[
     "it sends to someone the server alone knows the address of",
     "a rule for the mail you send can't send mail, nor delete it for good",
     "a rule for the mail you send runs as it's sent",
+    "one of its tests says nothing, or it looks at nothing",
+    "Let mail be deleted for good by itself?",
+    "Let it delete",
 ];

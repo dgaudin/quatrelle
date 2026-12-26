@@ -3,8 +3,9 @@
 //! What is asked before a rule may send mail by itself. Whoever reads a mailbox through a
 //! forwarding rule reads it for months: one is only ever kept after the person was shown each
 //! address in full. The command answers `{"ask": …}` instead of doing it, and does it once it's
-//! run again `confirmed`; an agent can't say that for them. A rule from a file comes in turned
-//! off, and turning it on asks.
+//! run again `confirmed`; an agent can't say that for them. What was agreed to is kept with the
+//! rule (`agreed.rs`). A rule from a file comes in turned off, and turning it on asks. Deleting for
+//! good is asked about the same way.
 
 use super::*;
 
@@ -20,6 +21,9 @@ pub struct RuleSends {
     /// It then deletes the message here.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub deletes: bool,
+    /// It deletes for good.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub for_good: bool,
 }
 
 /// What running rules now on mail already there would send, or delete for good.
@@ -46,36 +50,17 @@ pub(super) fn address(text: &str) -> Option<String> {
     (!name.is_empty() && !domain.is_empty() && !a.contains(|c: char| c.is_whitespace() || c.is_control())).then(|| a.to_string())
 }
 
-/// What a rule sends, and for whom: a change to it is one to ask about. Its conditions aren't in
-/// it, nor its name: whom it sends to was seen already.
-fn sending(r: &Rule) -> Option<(BTreeSet<String>, Option<&str>, Option<&str>)> {
-    if !r.enabled || !r.sends() {
-        return None;
-    }
-    let to = r.recipients().iter().map(|a| a.to_lowercase()).collect();
-    let reply = r.actions.iter().find_map(|a| if let RuleAction::Reply(t) = a { Some(t.as_str()) } else { None });
-    Some((to, reply, r.account.as_deref()))
-}
-
 impl RuleSends {
     pub(crate) fn of(r: &Rule) -> RuleSends {
+        let templates: Vec<&str> = r.actions.iter().filter_map(|a| if let RuleAction::Reply(t) = a { Some(t.as_str()) } else { None }).collect();
         RuleSends {
             rule: r.name.clone(),
             to: r.recipients().iter().map(|a| address(a).unwrap_or_else(|| a.clone())).collect(),
-            reply: r.actions.iter().find_map(|a| if let RuleAction::Reply(t) = a { Some(t.clone()) } else { None }),
+            reply: Some(templates.join(", ")).filter(|t| !t.is_empty()),
             deletes: r.actions.iter().any(|a| matches!(a, RuleAction::Delete | RuleAction::DeleteForGood)),
+            for_good: r.actions.contains(&RuleAction::DeleteForGood),
         }
     }
-}
-
-/// Those of `rules` that send in a way none of `before` did.
-pub(super) fn new_sendings(before: &[Rule], rules: &[Rule]) -> Vec<RuleSends> {
-    let known: Vec<_> = before.iter().filter_map(sending).collect();
-    // An address already sent to, by a rule for the same mail, isn't new because another went.
-    let seen = |s: &(BTreeSet<String>, Option<&str>, Option<&str>)| {
-        known.iter().any(|k| s.0.is_subset(&k.0) && (s.1.is_none() || s.1 == k.1) && (k.2.is_none() || k.2 == s.2))
-    };
-    rules.iter().filter(|r| sending(r).is_some_and(|s| !seen(&s))).map(RuleSends::of).collect()
 }
 
 impl Session {
@@ -85,7 +70,7 @@ impl Session {
         for a in r.recipients() {
             let Some(bare) = address(&a) else { return Err(CmdError::Params(format!("rule {}: not an email address: {a}", r.name))) };
             let own = r.account.as_deref().map(|id| self.addresses_of(id)).unwrap_or_else(|| self.my_addresses());
-            if own.iter().any(|o| o.eq_ignore_ascii_case(&bare)) {
+            if own.iter().any(|o| quatrelle_model::organize::same_person(o, &bare)) {
                 return Err(CmdError::Params(format!("rule {}: it would send mail back to its own account: {bare}", r.name)));
             }
         }
@@ -121,28 +106,43 @@ impl Session {
         Ok(())
     }
 
+    /// Those of `rules` that send, or delete for good, in a way none of `before` was agreed to.
+    pub(super) fn new_acts(&self, before: &[Rule], rules: &[Rule]) -> Vec<RuleSends> {
+        let new = |r: &&Rule| r.enabled && !self.acts_alone(r).is_empty() && !self.agreed_before(r, before);
+        rules.iter().filter(new).map(RuleSends::of).collect()
+    }
+
     /// Keep these rules as [`Session::set_rules`], once the person has seen whom any new one
     /// sends to.
     pub fn set_rules_asking(&mut self, rules: Vec<Rule>, confirmed: bool) -> CmdResult {
         for r in &rules {
             self.sending_refusal(r)?;
         }
-        let asks = new_sendings(&self.rules, &rules);
+        let asks = self.new_acts(&self.rules, &rules);
         if !confirmed && !asks.is_empty() {
             return Ok(serde_json::json!({ "ask": asks }));
         }
-        self.set_rules(rules)
+        self.set_rules_agreed(rules, confirmed)
     }
 
     /// Whom the rules an agent asks to keep send to, those kept as they are aside: every address,
     /// and "each sender" for an answer.
     pub(crate) fn rules_write_to(&self, rules: &[Rule]) -> Vec<String> {
-        whom(rules.iter().filter(|r| !self.rules.contains(r)))
+        whom(rules.iter().filter(|r| !self.rules.iter().any(|k| Rule { agreed: BTreeSet::new(), ..k.clone() } == **r)))
     }
 
     /// Whom running rules now (or one) may send to.
     pub(crate) fn rules_run_writes_to(&self, only: Option<usize>) -> Vec<String> {
         whom(self.rules.iter().enumerate().filter(|(i, r)| only.map_or(r.enabled, |o| o == *i) && !r.sent).map(|(_, r)| r))
+    }
+
+    /// Whether a rule the account's server keeps deletes for good, as far as the server says.
+    pub(super) fn server_rule_deletes_for_good(&self, account: &str, id: &str) -> bool {
+        let gone = |p: &quatrelle_model::organize::RulePart| *p == quatrelle_model::organize::RulePart::Does(RuleAction::DeleteForGood);
+        self.foreign_rules
+            .iter()
+            .filter(|r| r.account == account && r.id == id)
+            .any(|f| f.summary.then.iter().any(gone) || f.rule.as_ref().is_some_and(|r| r.actions.contains(&RuleAction::DeleteForGood)))
     }
 
     /// Whom a rule the account's server keeps sends to, as far as the server says.

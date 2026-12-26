@@ -5113,7 +5113,16 @@ margins	Normal	Normaal
 	The rule “{name}”: {error}	De regel “{name}”: {error}
 	The server can't run this rule so changed: {why}.	De server kan de regel met deze wijziging niet uitvoeren: {why}.
 	Their senders would be answered.	De afzenders zouden antwoord krijgen.
-	These rules send mail by themselves, so they came in turned off: {rules}	Deze regels verzenden vanzelf mail en zijn daarom uitgeschakeld geïmporteerd: {rules}
+	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	Deze regels verzenden vanzelf mail of verwijderen die definitief en zijn daarom uitgeschakeld geïmporteerd: {rules}
+	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	Deze regels staan uit: wat ze vanzelf zouden doen, is niet wat u hebt goedgekeurd. Zet ze weer aan om het te zien: {rules}
+	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	De regel "{rule}" staat uit: {sender} antwoordt automatisch op wat hij verzendt, en dat zou eindeloos doorgaan
+	deletes each message it matches for good	verwijdert elk overeenkomend bericht definitief
+	Let mail be deleted for good by itself?	Mail vanzelf definitief laten verwijderen?
+	Let it delete	Laten verwijderen
+	You won't be asked again, for as long as the rule is on. What it deletes can't be brought back.	Het wordt u niet meer gevraagd zolang de regel aanstaat. Wat hij verwijdert, is niet terug te halen.
+	Addresses that count as yours: {addresses}	Adressen die als de uwe tellen: {addresses}
+	The server refused this rule ({why}), so it's off. To run it on this computer instead, take it off the server, then turn it on: you'll be asked first.	De server heeft deze regel geweigerd ({why}), dus staat hij uit. Wilt u hem op deze computer uitvoeren, haal hem dan van de server en zet hem daarna aan: het wordt u eerst gevraagd.
+	one of its tests says nothing, or it looks at nothing	een van de voorwaarden is leeg, of er is er geen
 	They'd go to	Ze zouden gaan naar
 	This rule runs on this computer: Quatrelle has to be open.	Deze regel werkt op deze computer: Quatrelle moet open zijn.
 	Too much mail for the rules to read at once: {n} messages were left as they are	Te veel mail om in één keer voor de regels te lezen: {n} berichten zijn gelaten zoals ze waren

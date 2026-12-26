@@ -20,10 +20,10 @@ const HELD_MAX: usize = 500;
 const ASKED_MAX: usize = 2_000;
 /// The most sources asked of the network at once, and read in one go of the clock.
 const FETCHES_MAX: usize = 8;
-const READS_MAX: usize = 20;
-const READ_BYTES_MAX: usize = 4 << 20;
+pub(super) const READS_MAX: usize = 20;
+pub(super) const READ_BYTES_MAX: usize = 4 << 20;
 /// A source longer than this isn't read for the rules: what needs it isn't known.
-const SOURCE_MAX: usize = 100 << 20;
+pub(super) const SOURCE_MAX: usize = 25 << 20;
 /// How long a source is tried for, and how many times for a run asked for.
 const GIVE_UP: i64 = 3 * 86_400;
 const ASKED_TRIES: u32 = 2;
@@ -32,19 +32,34 @@ const ASKED_TRIES: u32 = 2;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Held {
-    key: MessageKey,
+    pub(super) key: MessageKey,
     since: i64,
     #[serde(default)]
     tries: u32,
     #[serde(default)]
-    next: i64,
+    pub(super) next: i64,
     /// On its way from the network.
     #[serde(skip)]
-    fetching: bool,
+    pub(super) fetching: bool,
+    /// Being read on another thread.
+    #[serde(skip)]
+    pub(super) reading: bool,
+    /// Its source as it arrived, until it's read.
+    #[serde(skip)]
+    pub(super) raw: Option<Arc<[u8]>>,
+    /// One this account sent, in Sent: its source is read when it's here, never asked for.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    sent: bool,
     /// The rules of a run asked for (`None`: those there are, on a message that arrived). A run
     /// asked for ends with the session.
     #[serde(skip)]
     asked: Option<Arc<Vec<Rule>>>,
+}
+
+impl Held {
+    fn new(key: MessageKey, since: i64, sent: bool, asked: Option<Arc<Vec<Rule>>>) -> Held {
+        Held { key, since, tries: 0, next: 0, fetching: false, reading: false, raw: None, sent, asked }
+    }
 }
 
 /// What a rule asks to be told of in a notification of its own.
@@ -60,7 +75,9 @@ pub struct RuleAlert {
 /// What the rules run here have under way.
 #[derive(Default)]
 pub(crate) struct RulesWork {
-    held: Vec<Held>,
+    pub(super) held: Vec<Held>,
+    /// Taken off the list this session, as they were (Undo gives them back).
+    pub(super) let_go: Vec<Rule>,
     pub(super) sendings: HashMap<String, sending::Sendings>,
     /// The messages rules sent that aren't answered for yet: each one's rule.
     pub(super) out: HashMap<u64, String>,
@@ -93,21 +110,43 @@ enum Dest {
 }
 
 impl Session {
-    /// The addresses that are the account's own: what "sent to me" looks for.
-    pub(super) fn addresses_of(&self, account: &str) -> Vec<String> {
+    /// The addresses that are the account's own: what "sent to me" looks for. Its address, the
+    /// name it signs in with when that's one, and those mail was sent from through it; each with
+    /// any `+detail` too.
+    pub fn addresses_of(&self, account: &str) -> Vec<String> {
         let Some(a) = self.account(account) else { return Vec::new() };
-        [&a.config.email, &a.config.username].into_iter().filter(|e| e.contains('@')).cloned().collect()
+        let known = [&a.config.email, &a.config.username].into_iter().map(|e| e.trim().to_string());
+        let sent_from = a.config.send_from.iter().filter_map(|f| quatrelle_model::addr::parse_list(f).ok()).flatten().map(|a| a.email);
+        let mut out: Vec<String> = Vec::new();
+        for e in known.chain(sent_from).filter(|e| e.contains('@')) {
+            if !out.iter().any(|o| o.eq_ignore_ascii_case(&e)) {
+                out.push(e);
+            }
+        }
+        out
     }
 
     /// Whether the account's server runs this rule by itself.
-    fn runs_there(&self, r: &Rule) -> bool {
+    pub(super) fn runs_there(&self, r: &Rule) -> bool {
         r.server && r.refused.is_none()
+    }
+
+    /// Whether the account's mail is known by its headers alone until it's read (IMAP): whether
+    /// files come with a message is a guess then.
+    fn guesses_files(&self, account: &str) -> bool {
+        self.server_kind(account) == Some(ServerKind::Sieve) && !self.account(account).is_some_and(AccountState::is_local)
     }
 
     /// The rules that hold for `m`, as far as is known of it; `None` when its source has to say.
     fn holding(&self, m: &Summary, rules: &[Rule], turn: Turn, read: Option<&Ruled>, settled: bool) -> Option<Vec<Rule>> {
         let me = self.addresses_of(&m.key.account);
-        let seen = Seen { summary: m, source: read.map(|r| &r.source), me: &me, categories: &self.prefs.categories };
+        let seen = Seen {
+            summary: m,
+            source: read.map(|r| &r.source),
+            me: &me,
+            categories: &self.prefs.categories,
+            guessed: self.guesses_files(&m.key.account),
+        };
         // One the server has run already, which can't be told from the summary, is worth no
         // download: what it does again here changes nothing. One that stops the others is.
         let there = |r: &Rule| turn == Turn::Arrived && self.runs_there(r) && !r.stop && r.judge(&seen).is_none();
@@ -128,7 +167,7 @@ impl Session {
 
     /// Run `asked`, or the rules there are, on messages: the keys not worth announcing.
     fn run_on<'m>(&mut self, msgs: impl Iterator<Item = &'m Summary>, turn: Turn, asked: Option<Arc<Vec<Rule>>>) -> Vec<MessageKey> {
-        let rules = asked.clone().unwrap_or_else(|| Arc::new(self.rules.clone()));
+        let rules = asked.clone().unwrap_or_else(|| Arc::new(self.rules_in_force()));
         let (mut done, mut waits) = (Done::default(), Vec::new());
         for m in msgs {
             match self.holding(m, &rules, turn, None, false) {
@@ -136,7 +175,7 @@ impl Session {
                     self.rules_work.matched = self.rules_work.matched.saturating_add(usize::from(!holds.is_empty()));
                     self.act(m, &holds, turn, None, &mut done);
                 }
-                None => waits.push(Held { key: m.key.clone(), since: self.clock.now, tries: 0, next: 0, fetching: false, asked: asked.clone() }),
+                None => waits.push(Held::new(m.key.clone(), self.clock.now, turn == Turn::Sent, asked.clone())),
             }
         }
         self.hold(waits);
@@ -200,6 +239,18 @@ impl Session {
 
     /// A message's source came: its rules, if they waited for it.
     pub(in crate::session) fn rules_body(&mut self, key: &MessageKey, raw: &[u8]) {
+        if !self.rules_work.held.iter().any(|h| h.key == *key) {
+            return;
+        }
+        if self.body.defer {
+            // Read on another thread, with what else waits to be.
+            // One too long isn't read, and nothing of it is kept.
+            let raw: Option<Arc<[u8]>> = Some(Arc::from(if raw.len() <= SOURCE_MAX { raw } else { &[] }));
+            for h in self.rules_work.held.iter_mut().filter(|h| h.key == *key && !h.reading) {
+                (h.fetching, h.raw) = (false, raw.clone());
+            }
+            return;
+        }
         while let Some(i) = self.rules_work.held.iter().position(|h| h.key == *key) {
             self.rules_settle(i, Some(raw));
         }
@@ -232,7 +283,7 @@ impl Session {
         let mut fetching = self.rules_work.held.iter().filter(|h| h.fetching).count();
         let (mut i, mut reads, mut bytes) = (0usize, 0usize, 0usize);
         while let Some(h) = self.rules_work.held.get(i) {
-            if h.fetching || h.next > now {
+            if h.fetching || h.reading || h.next > now || (self.body.defer && h.raw.is_some()) {
                 i = i.saturating_add(1);
                 continue;
             }
@@ -242,7 +293,12 @@ impl Session {
             let late = if h.asked.is_some() { h.tries >= ASKED_TRIES } else { now.saturating_sub(h.since) > GIVE_UP };
             let key = h.key.clone();
             // Kept on this computer alone, its source is here or nowhere.
-            let late = late || self.account(&key.account).is_none_or(AccountState::is_local);
+            let late = late || h.sent || self.account(&key.account).is_none_or(AccountState::is_local);
+            if self.body.defer && self.source_here(&key) {
+                // For [`Session::take_rules_work`].
+                i = i.saturating_add(1);
+                continue;
+            }
             reads = reads.saturating_add(1);
             if let Some(raw) = self.kept_or_held(&key) {
                 bytes = bytes.saturating_add(raw.len());
@@ -268,9 +324,15 @@ impl Session {
         self.folder_state(&key.account, &key.folder).messages.iter().find(|m| m.key == *key && !m.flags.deleted).map(|m| Summary::clone(m))
     }
 
-    /// Run what waited at `i` with its source, or without when it won't come. It's off the list,
-    /// and off the disk, before anything is done.
+    /// Run what waited at `i` with its source, or without when it won't come.
     fn rules_settle(&mut self, i: usize, raw: Option<&[u8]>) {
+        let read = raw.and_then(|r| Some((r, reading::read(r)?)));
+        self.rules_settle_read(i, read.as_ref().map(|(raw, r)| (*raw, r)));
+    }
+
+    /// The same, its source read already. It's off the list, and off the disk, before anything is
+    /// done.
+    pub(super) fn rules_settle_read(&mut self, i: usize, read: Option<(&[u8], &Ruled)>) {
         if i >= self.rules_work.held.len() {
             return;
         }
@@ -280,17 +342,16 @@ impl Session {
         }
         // Moved, deleted, read by nobody any more: nothing to do.
         let Some(m) = self.held_message(&h.key) else { return };
-        let turn = if h.asked.is_some() { Turn::Asked } else { Turn::Arrived };
-        let rules = h.asked.unwrap_or_else(|| Arc::new(self.rules.clone()));
-        // Someone else's parser on a stranger's message: a panic in it is a source not read.
-        let read = raw.filter(|r| r.len() <= SOURCE_MAX).and_then(|r| {
-            let ruled = std::panic::catch_unwind(|| mime::ruled(r)).ok().flatten()?;
-            Some((r, ruled))
-        });
-        let holds = self.holding(&m, &rules, turn, read.as_ref().map(|(_, r)| r), true).unwrap_or_default();
+        let turn = match (&h.asked, h.sent) {
+            (Some(_), _) => Turn::Asked,
+            (None, true) => Turn::Sent,
+            (None, false) => Turn::Arrived,
+        };
+        let rules = h.asked.unwrap_or_else(|| Arc::new(self.rules_in_force()));
+        let holds = self.holding(&m, &rules, turn, read.map(|(_, r)| r), true).unwrap_or_default();
         self.rules_work.matched = self.rules_work.matched.saturating_add(usize::from(!holds.is_empty()));
         let mut done = Done::default();
-        self.act(&m, &holds, turn, read.as_ref().map(|(raw, r)| (*raw, r)), &mut done);
+        self.act(&m, &holds, turn, read, &mut done);
         self.finish_acts(&mut done);
         // Announced as it came: what a rule put out of sight since isn't new mail any more.
         self.new_mail.retain(|n| !done.quiet.contains(&n.key));
@@ -305,6 +366,11 @@ impl Session {
         let mut dest: Option<Dest> = None;
         for r in holds {
             let there = turn == Turn::Arrived && self.runs_there(r);
+            // The server knows all the addresses that are the person's, and has judged by them:
+            // judged by the ones known here, it could be done to the wrong mail.
+            if there && r.about_me() {
+                continue;
+            }
             // Its sendings first: a message that couldn't go isn't deleted by the same rule.
             let mut went = true;
             if turn != Turn::Sent && !there {
@@ -437,20 +503,9 @@ impl Session {
         // what was moved there.
         let me = self.addresses_of(account);
         let day = self.clock.now.saturating_sub(86_400);
-        let mine = |m: &&Summary| m.date >= day && me.iter().any(|a| a.eq_ignore_ascii_case(m.from.email.trim()));
+        let mine = |m: &&Summary| m.date >= day && me.iter().any(|a| quatrelle_model::organize::same_person(a, &m.from.email));
         let msgs: Vec<Summary> = fresh.iter().filter(mine).cloned().collect();
-        let rules = Arc::new(self.rules.clone());
-        let mut done = Done::default();
-        for m in &msgs {
-            // One that looks at the text reads it here when it's kept, else does nothing.
-            let holds = self.holding(m, &rules, Turn::Sent, None, false).or_else(|| {
-                let raw = self.kept_or_held(&m.key).filter(|r| r.len() <= SOURCE_MAX);
-                let read = raw.and_then(|r| std::panic::catch_unwind(|| mime::ruled(&r)).ok().flatten());
-                self.holding(m, &rules, Turn::Sent, read.as_ref(), true)
-            });
-            self.act(m, &holds.unwrap_or_default(), Turn::Sent, None, &mut done);
-        }
-        self.finish_acts(&mut done);
+        self.run_on(msgs.iter(), Turn::Sent, None);
     }
 
     /// Run the rules (or one) now, on the list on screen, on the mail already in the Inbox of
@@ -572,7 +627,8 @@ impl Session {
         let mut ask = asked::RunAsk::default();
         for m in msgs {
             let me = self.addresses_of(&m.key.account);
-            let seen = Seen { summary: m, source: None, me: &me, categories: &self.prefs.categories };
+            let guessed = self.guesses_files(&m.key.account);
+            let seen = Seen { summary: m, source: None, me: &me, categories: &self.prefs.categories, guessed };
             let (mut sends, mut gone, mut sure) = (0usize, false, true);
             for r in rules.iter().filter(|r| !r.sent) {
                 let holds = r.judge(&seen);

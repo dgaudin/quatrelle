@@ -8,7 +8,7 @@
 
 use super::{Condition, MAX_RULE_PARTS, MAX_RULE_TEXT, MAX_RULE_VALUES, Rule, RuleAction};
 use crate::organize::Category;
-use crate::{EmailAddress, MessageKind, Summary, keyword_for};
+use crate::{EmailAddress, FolderRole, MessageKind, Summary, keyword_for};
 
 /// What a message's source says that its summary doesn't.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -18,6 +18,10 @@ pub struct Source {
     /// Its headers, name and value, decoded, in lower case.
     headers: Vec<(String, String)>,
     kind: MessageKind,
+    /// There are more headers than were read: one not found may be among those.
+    cut: bool,
+    /// Whether it carries files, when that was looked at.
+    files: Option<bool>,
 }
 
 impl Source {
@@ -26,8 +30,27 @@ impl Source {
             body: body.map(str::to_lowercase),
             headers: headers.iter().map(|(n, v)| (n.trim().to_lowercase(), v.trim().to_lowercase())).collect(),
             kind,
+            cut: false,
+            files: None,
         }
     }
+
+    /// The same, of which not all the headers were read (`cut`), and whether it carries `files`.
+    pub fn with(self, cut: bool, files: Option<bool>) -> Source {
+        Source { cut, files, ..self }
+    }
+}
+
+/// Whether `address` is `own`, or `own` with a detail after a `+` (RFC 5233).
+pub fn same_person(own: &str, address: &str) -> bool {
+    let (own, address) = (own.trim(), address.trim());
+    let plain = || {
+        let (name, domain) = address.rsplit_once('@')?;
+        let (name, _) = name.split_once('+').filter(|(n, _)| !n.is_empty())?;
+        let (own_name, own_domain) = own.rsplit_once('@')?;
+        Some(own_name.eq_ignore_ascii_case(name) && own_domain.eq_ignore_ascii_case(domain))
+    };
+    !own.is_empty() && (own.eq_ignore_ascii_case(address) || plain().unwrap_or(false))
 }
 
 /// A message as a rule looks at it.
@@ -39,16 +62,19 @@ pub struct Seen<'a> {
     /// The account's own addresses.
     pub me: &'a [String],
     pub categories: &'a [Category],
+    /// The summary was made from the headers alone: whether files came with the message is a guess
+    /// there, which is no ground to delete it or send it on.
+    pub guessed: bool,
 }
 
 impl<'a> Seen<'a> {
     /// A message of which only the summary is known.
     pub fn of(summary: &'a Summary) -> Seen<'a> {
-        Seen { summary, source: None, me: &[], categories: &[] }
+        Seen { summary, source: None, me: &[], categories: &[], guessed: false }
     }
 
     fn is_me(&self, a: &EmailAddress) -> bool {
-        self.me.iter().any(|m| m.trim().eq_ignore_ascii_case(a.email.trim()))
+        self.me.iter().any(|m| same_person(m, &a.email))
     }
 
     /// `f`, when the account's own addresses are known.
@@ -100,7 +126,11 @@ impl Condition {
             Condition::To(t) => to_or_cc(t),
             Condition::Subject(t) => has(&m.subject, t),
             Condition::AnyText(t) => has(&m.subject, t) || has(&addr(&m.from), t) || to_or_cc(t),
-            Condition::HasAttachment => m.has_attachments,
+            Condition::HasAttachment => match seen.source.and_then(|s| s.files) {
+                Some(files) if seen.guessed => files,
+                None if seen.guessed => return None,
+                _ => m.has_attachments,
+            },
             Condition::Bulk => m.bulk,
             Condition::ListId(t) => has(&m.list_id, t),
             Condition::FromAny(any) => any.iter().any(|t| has(&addr(&m.from), t)),
@@ -113,12 +143,17 @@ impl Condition {
             }
             Condition::Header { name, any } => {
                 let name = name.trim().trim_end_matches(':').to_lowercase();
-                let headers = &seen.source?.headers;
-                if name.is_empty() {
+                let source = seen.source?;
+                let headers = &source.headers;
+                let found = if name.is_empty() {
                     headers.iter().any(|(n, v)| has_lower(&format!("{n}: {v}"), any))
                 } else {
                     headers.iter().any(|(n, v)| *n == name && has_lower(v, any))
+                };
+                if source.cut && !found {
+                    return None;
                 }
+                found
             }
             Condition::Importance(i) => m.importance.signum() == i.signum(),
             Condition::Sensitivity(s) => m.sensitivity == *s,
@@ -168,6 +203,39 @@ impl Condition {
         }
     }
 
+    /// Whether it names nothing to look for: a server would leave it out, and run the rule on all
+    /// the mail it was to tell apart.
+    pub fn says_nothing(&self) -> bool {
+        match self {
+            Condition::From(t) | Condition::To(t) | Condition::Subject(t) | Condition::AnyText(t) | Condition::ListId(t) | Condition::Category(t) => {
+                t.trim().is_empty()
+            }
+            Condition::FromAny(_)
+            | Condition::ToAny(_)
+            | Condition::SubjectAny(_)
+            | Condition::Body(_)
+            | Condition::SubjectOrBody(_)
+            | Condition::Header { .. } => self.values().iter().all(|t| t.trim().is_empty()),
+            Condition::Size { min, max } => min.is_none() && max.is_none(),
+            Condition::Received { after, before } => after.is_none() && before.is_none(),
+            Condition::HasAttachment
+            | Condition::Bulk
+            | Condition::Importance(_)
+            | Condition::Sensitivity(_)
+            | Condition::OnlyToMe
+            | Condition::ToMe
+            | Condition::CcMe
+            | Condition::ToOrCcMe
+            | Condition::NotToMe
+            | Condition::MeetingRequest => false,
+        }
+    }
+
+    /// Whether it looks for the account's own address.
+    pub fn about_me(&self) -> bool {
+        matches!(self, Condition::OnlyToMe | Condition::ToMe | Condition::CcMe | Condition::ToOrCcMe | Condition::NotToMe)
+    }
+
     fn within_bounds(&self) -> bool {
         let v = self.values();
         v.len() <= MAX_RULE_VALUES && v.iter().all(|t| t.len() <= MAX_RULE_TEXT)
@@ -188,12 +256,30 @@ impl Rule {
         (!self.conditions.is_empty() || !self.exceptions.is_empty()) && !self.actions.is_empty() && self.aside.is_none()
     }
 
+    /// Whether it's complete and each of its tests says something: what may go to a server, or be
+    /// kept, without reaching more mail than it reads.
+    pub fn is_whole(&self) -> bool {
+        self.is_complete() && !self.conditions.iter().chain(&self.exceptions).any(Condition::says_nothing)
+    }
+
+    /// Whether one of its tests looks for the account's own address.
+    pub fn about_me(&self) -> bool {
+        self.conditions.iter().chain(&self.exceptions).any(Condition::about_me)
+    }
+
+    /// Whether what it does can't be taken back, or has to be looked for: it sends, or deletes.
+    pub fn is_grave(&self) -> bool {
+        let deletes = |a: &RuleAction| matches!(a, RuleAction::Delete | RuleAction::DeleteForGood | RuleAction::MoveToRole(FolderRole::Trash));
+        self.sends() || self.actions.iter().any(deletes)
+    }
+
     /// Whether it holds for a message (turned on, for its account, its conditions met and none of
     /// its exceptions); `None` when what is known of the message can't tell.
     pub fn judge(&self, seen: &Seen) -> Option<bool> {
         if !self.enabled || !self.is_complete() || !self.within_bounds() || self.account.as_ref().is_some_and(|a| *a != seen.summary.key.account) {
             return Some(false);
         }
+        let seen = &Seen { guessed: seen.guessed && self.is_grave(), ..*seen };
         let conditions = if self.match_all || self.conditions.is_empty() {
             all(self.conditions.iter().map(|c| c.judge(seen)))
         } else {

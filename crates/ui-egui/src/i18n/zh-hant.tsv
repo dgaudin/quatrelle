@@ -5126,7 +5126,16 @@ margins	Normal	標準
 	The rule “{name}”: {error}	規則「{name}」：{error}
 	The server can't run this rule so changed: {why}.	伺服器無法執行這樣變更後的規則：{why}。
 	Their senders would be answered.	寄件者將收到回覆。
-	These rules send mail by themselves, so they came in turned off: {rules}	這些規則會自動寄出郵件，因此匯入後為關閉狀態：{rules}
+	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	這些規則會自動寄出或永久刪除郵件，因此匯入後為關閉狀態：{rules}
+	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	這些規則已關閉：它們會自動執行的動作與您同意的不同。重新開啟即可查看：{rules}
+	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	規則「{rule}」已關閉：{sender} 會自動回覆它寄出的郵件，這樣會無止盡地循環
+	deletes each message it matches for good	永久刪除每封符合的郵件
+	Let mail be deleted for good by itself?	允許自動永久刪除郵件？
+	Let it delete	允許刪除
+	You won't be asked again, for as long as the rule is on. What it deletes can't be brought back.	只要規則開啟，就不會再次詢問。它刪除的郵件無法復原。
+	Addresses that count as yours: {addresses}	視為您本人的地址：{addresses}
+	The server refused this rule ({why}), so it's off. To run it on this computer instead, take it off the server, then turn it on: you'll be asked first.	伺服器拒絕了此規則（{why}），因此它已關閉。若要改在這台電腦上執行，請將它從伺服器移除，然後開啟：屆時會先詢問您。
+	one of its tests says nothing, or it looks at nothing	其中一個條件是空的，或沒有任何條件
 	They'd go to	它們將寄往
 	This rule runs on this computer: Quatrelle has to be open.	此規則在這台電腦上執行：Quatrelle 必須保持開啟。
 	Too much mail for the rules to read at once: {n} messages were left as they are	郵件太多，規則無法一次讀完：{n} 封郵件保持原樣

@@ -128,7 +128,8 @@ pub(super) fn draw(ui: &mut Ui, f: &mut RuleAsk, t: &Tokens, acts: &mut Vec<Acti
     ui.set_width(460.0_f32.min(ui.ctx().content_rect().width() - 80.0));
     let (ok, cancel) = match &f.asked {
         Asked::Keep(rules) => {
-            title(ui, t, "Let mail leave by itself?");
+            let sends = rules.iter().any(|r| !r.to.is_empty() || r.reply.is_some());
+            title(ui, t, if sends { "Let mail leave by itself?" } else { "Let mail be deleted for good by itself?" });
             egui::ScrollArea::vertical().max_height(320.0).auto_shrink([false, true]).show(ui, |ui| {
                 for r in rules {
                     line(ui, RichText::new(tf!("The rule “{name}”:", name = r.rule)).color(t.text));
@@ -139,16 +140,22 @@ pub(super) fn draw(ui: &mut Ui, f: &mut RuleAsk, t: &Tokens, acts: &mut Vec<Acti
                     if let Some(x) = &r.reply {
                         line(ui, RichText::new(tf!("answers each sender with the template “{name}”", name = x)).color(t.text));
                     }
-                    if r.deletes {
+                    // One that sends too leaves it in Deleted Items here; the server may not.
+                    if r.for_good {
+                        line(ui, RichText::new(tl!("deletes each message it matches for good")).color(t.warn));
+                    } else if r.deletes {
                         line(ui, RichText::new(tl!("then deletes the message here")).color(t.warn));
                     }
                     ui.add_space(6.0);
                 }
             });
-            let text =
-                tl!("It will go without asking you again, for as long as the rule is on. If you didn't choose these addresses yourself, cancel.");
+            let text = if sends {
+                tl!("It will go without asking you again, for as long as the rule is on. If you didn't choose these addresses yourself, cancel.")
+            } else {
+                tl!("You won't be asked again, for as long as the rule is on. What it deletes can't be brought back.")
+            };
             line(ui, RichText::new(text).color(t.dim).small());
-            danger_buttons(ui, t, "Let it send", true)
+            danger_buttons(ui, t, if sends { "Let it send" } else { "Let it delete" }, true)
         }
         Asked::Run(r) => {
             title(ui, t, "Run the rules on this mail?");

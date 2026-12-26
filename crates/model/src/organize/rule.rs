@@ -4,6 +4,8 @@
 //! A rule: what it looks at (`judge` tells whether it holds for a message), what it does, where
 //! it can run (`server`) and how it's kept (`stored`).
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{FolderRole, Sensitivity};
@@ -234,6 +236,11 @@ pub struct Rule {
     /// it: it does nothing here and goes back to the file as it was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aside: Option<String>,
+    /// What the person agreed it may do by itself (send to an address, delete for good), as the
+    /// engine writes it. Kept in the file of the rules ([`KeptRules`]) and nowhere else: neither a
+    /// command, nor a file brought in, nor a server's script says it for them.
+    #[serde(skip)]
+    pub agreed: BTreeSet<String>,
 }
 
 impl Default for Rule {
@@ -253,6 +260,7 @@ impl Default for Rule {
             exceptions: Vec::new(),
             sent: false,
             aside: None,
+            agreed: BTreeSet::new(),
         }
     }
 }

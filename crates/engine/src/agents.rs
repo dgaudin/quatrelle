@@ -288,6 +288,9 @@ impl Session {
                 "only the user says whether a rule may send mail, or delete it for good: run it without `confirmed`, and the window asks them".into(),
             );
         }
+        if let Some(why) = self.agent_rules_refusal(id, params) {
+            return Err(why);
+        }
         let hidden = match self.prefs.agents_hidden.is_empty() {
             true => None,
             false => self.agent_hidden_in(params, 0).or_else(|| self.agent_talk_hidden(id, params)),

@@ -254,7 +254,8 @@ fn rules_another_programs_filters_stopped_are_said_and_run_again() {
         refused: None,
         ..Default::default()
     };
-    a.session.run("rules.set", &json!({ "rules": [rule] })).unwrap();
+    // As it's kept once the server has it: no command gives it that id.
+    a.session.rules = vec![rule];
     a.session.foreign_rules.push(quatrelle_engine::model::organize::ForeignRule {
         account: id.clone(),
         id: "sieve:sogo#0".into(),

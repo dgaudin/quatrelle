@@ -71,7 +71,7 @@ pub use opening::{
     BodyWork, HELD_SOURCE_MAX, HeldSource, Loose, MAX_LOOSE, NOT_DOWNLOADED, PreparedBody, SOURCE_SHOWN, STILL_DOWNLOADING, SourceView, Toward,
     attached_key,
 };
-pub use organize::{RuleAlert, RuleSends, RulesScope, RunAsk, junk, quick_steps, search_folders};
+pub use organize::{RuleAlert, RuleRead, RuleSends, RuleWork, RulesScope, RunAsk, junk, quick_steps, search_folders};
 pub use prefs::{
     AGENTS_ALWAYS_MAX, ALL_DAY_REMINDER, AgreedWork, CalendarLook, ChatNotify, CtrlEnter, DayHours, Defaults, LIST_COLUMNS, ListLayout, Look,
     MARGIN_MAX, MEETINGS_PROFILE, NORMAL_TEXT, NotesOrder, Notifying, Original, OwnView, PAGE_TEXT_MAX, PEOPLE_COLUMNS_AT_FIRST, PRINT_STYLES,

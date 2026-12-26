@@ -25,8 +25,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("rules.list", "Rules", "Home › Rules", |s, _| Ok(json!(s.rules))),
         CommandSpec::new("rules.set", "Replace rules", "Home › Rules", |s, v| {
-            let rules = v.get("rules").cloned().ok_or_else(|| CmdError::Params("`rules` is required".into()))?;
-            let rules = serde_json::from_value(rules).map_err(|e| CmdError::Params(format!("rules: {e}")))?;
+            let rules = s.rules_given(v.get("rules").ok_or_else(|| CmdError::Params("`rules` is required".into()))?)?;
             s.set_rules_asking(rules, confirmed(v))
         })
         .params(concat!(r#"{"rules": [Rule] (see rules.add)"#, confirmed!(), "}")).asks(),
@@ -35,15 +34,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"account": string} (an Exchange account; the rules Outlook runs only on its computer are lost)"#).asks(),
         CommandSpec::new("rules.add", "New rule", "Home › Rules", |s, v| {
-            let rule = v.get("rule").cloned().ok_or_else(|| CmdError::Params("`rule` is required".into()))?;
-            let rule = serde_json::from_value(rule).map_err(|e| CmdError::Params(format!("rule: {e}")))?;
+            let rule = s.rule_given(v.get("rule").ok_or_else(|| CmdError::Params("`rule` is required".into()))?)?;
             let mut rules = s.rules.clone();
             rules.push(rule);
             s.set_rules_asking(rules, confirmed(v))
         })
         .params(
             concat!(
-                r#"{"rule": {"name": string, "conditions": [Test], "exceptions"?: [Test] (it does nothing for mail any one of them holds for), "matchAll"?: bool, "actions": [{"do": "moveTo"|"copyTo", "value": folder (its path, or its full name as it reads)} | {"do": "moveToAccount", "value": {"account": string, "folder": string}} (another account's folder) | {"do": "moveToRole", "value": "archive"|…} | {"do": "categorize", "value": name} | {"do": "markRead"|"flag"|"pin"|"delete"|"deleteForGood"} | {"do": "forward"|"forwardAsAttachment"|"redirect", "value": [address]} | {"do": "reply", "value": template's title} | {"do": "notify", "value": words} | {"do": "setImportance", "value": 1|0|-1} (on the server only)], "account"?: string (whose mail it's for), "sent"?: bool (for the mail you send, once it's in Sent), "server"?: bool (kept on the account's server when it can run it), "stop"?: bool, "enabled"?: bool}"#,
+                r#"{"rule": {"name": string, "conditions": [Test], "exceptions"?: [Test] (it does nothing for mail any one of them holds for), "matchAll"?: bool, "actions": [{"do": "moveTo"|"copyTo", "value": folder (its path, or its full name as it reads)} | {"do": "moveToAccount", "value": {"account": string, "folder": string}} (another account's folder) | {"do": "moveToRole", "value": "archive"|…} | {"do": "categorize", "value": name} | {"do": "markRead"|"flag"|"pin"|"delete"|"deleteForGood"} | {"do": "forward"|"forwardAsAttachment"|"redirect", "value": [address]} | {"do": "reply", "value": template's title} | {"do": "notify", "value": words} | {"do": "setImportance", "value": 1|0|-1} (on the server only)], "account"?: string (whose mail it's for), "sent"?: bool (for the mail you send, once it's in Sent), "server"?: bool (kept on the account's server when it can run it; the user's to choose, never an agent's), "stop"?: bool, "enabled"?: bool}"#,
                 confirmed!(),
                 r#"}; Test: {"if": "from"|"to"|"subject"|"anyText", "value": string} | {"if": "fromAny"|"toAny"|"subjectAny"|"body"|"subjectOrBody", "value": [string]} | {"if": "header", "value": {"name": string ("": any), "any": [string]}} | {"if": "importance", "value": 1|0|-1} | {"if": "sensitivity", "value": "normal"|"personal"|"private"|"confidential"} | {"if": "category", "value": name} | {"if": "size", "value": {"min"?: kilobytes, "max"?: kilobytes}} | {"if": "received", "value": {"after"?: unix seconds, "before"?: unix seconds}} | {"if": "hasAttachment"|"bulk"|"onlyToMe"|"toMe"|"ccMe"|"toOrCcMe"|"notToMe"|"meetingRequest"}"#
             ),
@@ -73,9 +71,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"account": string, "id": string, "confirmed": bool (asked first: it can't be undone)}"#).asks(),
         CommandSpec::new("rules.server.save", "Change a server rule", "Rules", |s, v| {
-            let rule = v.get("rule").cloned().ok_or_else(|| CmdError::Params("`rule` is required".into()))?;
-            let rule = serde_json::from_value(rule).map_err(|e| CmdError::Params(format!("rule: {e}")))?;
-            s.save_server_rule(p::req_str(v, "account")?, p::req_str(v, "id")?, rule, confirmed(v))
+            let (account, id) = (p::req_str(v, "account")?, p::req_str(v, "id")?);
+            let rule = s.server_rule_given(account, id, v.get("rule").ok_or_else(|| CmdError::Params("`rule` is required".into()))?)?;
+            s.save_server_rule(account, id, rule, confirmed(v))
         })
         .params(concat!(r#"{"account": string, "id": string, "rule": Rule"#, confirmed!(), "}")).asks(),
         CommandSpec::new("rules.server.run", "Run a server rule now", "Rules", |s, v| {
@@ -96,7 +94,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let bytes = read_capped(path, 4 << 20)?;
             s.import_rules(&bytes, p::bool(v, "replace").unwrap_or(false))
         })
-        .params(r#"{"path": string, "replace"?: bool (in place of the rules here; else added after them)} (a rule that sends mail by itself comes in turned off)"#).asks(),
+        .params(r#"{"path": string, "replace"?: bool (in place of the rules here; else added after them)} (a rule that sends mail by itself, or deletes it for good, comes in turned off)"#).asks(),
         CommandSpec::new("rules.run", "Run rules now", "Home › Rules", |s, v| {
             let only = p::u64(v, "index").and_then(|i| usize::try_from(i).ok());
             let scope = match p::str(v, "folder").map(str::trim).filter(|f| !f.is_empty()) {

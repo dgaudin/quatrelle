@@ -6,7 +6,11 @@
 //! without them: it would move, or delete, the very mail to leave alone. A rule with anything
 //! such a version doesn't know is therefore written as one that does nothing (turned off, no
 //! condition, no action), its name and account kept, with the rule itself beside, under a name
-//! only later versions read. A rule with none of it is written as it always was.
+//! only later versions read. So is one that comes after a rule of those that stops the others:
+//! without it, it would run on the mail that one kept from it. A rule with none of it is written
+//! as it always was.
+
+use std::collections::BTreeSet;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Value, json};
@@ -15,6 +19,8 @@ use super::{Condition, Rule, RuleAction};
 
 /// What the rule itself is kept under, beside the one an earlier version reads.
 const WHOLE: &str = "whole";
+/// What the person agreed to, beside it.
+const AGREED: &str = "agreed";
 
 impl Rule {
     /// Whether an earlier version would misread it.
@@ -50,11 +56,11 @@ impl Rule {
         self.sent || !self.exceptions.is_empty() || self.conditions.iter().any(new_condition) || self.actions.iter().any(new_action)
     }
 
-    /// The rule as it's kept in a file.
-    pub fn stored(&self) -> Value {
+    /// The rule as it's kept in a file; `beside`: as one an earlier version doesn't run.
+    fn stored(&self, beside: bool) -> Value {
         let whole = match &self.aside {
             Some(as_written) => serde_json::from_str(as_written).unwrap_or(Value::Null),
-            None if self.is_new() => serde_json::to_value(self).unwrap_or(Value::Null),
+            None if beside => serde_json::to_value(self).unwrap_or(Value::Null),
             None => return serde_json::to_value(self).unwrap_or(Value::Null),
         };
         json!({ "name": self.name, "enabled": false, "account": self.account, "conditions": [], "actions": [], WHOLE: whole })
@@ -72,13 +78,34 @@ impl Rule {
             other => other,
         };
         let as_written = whole.to_string();
-        serde_json::from_value(whole).unwrap_or_else(|_| Rule { name, account, enabled: false, aside: Some(as_written), ..Default::default() })
+        match serde_json::from_value::<Rule>(whole) {
+            // What is set aside is told here, never by the file.
+            Ok(r) => Rule { aside: None, ..r },
+            Err(_) => Rule { name, account, enabled: false, aside: Some(as_written), ..Default::default() },
+        }
     }
+}
+
+/// Which of `rules` an earlier version can't run as they are.
+pub fn kept_whole(rules: &[Rule]) -> Vec<bool> {
+    let mut stops: Vec<&Rule> = Vec::new();
+    rules
+        .iter()
+        .map(|r| {
+            let new = r.aside.is_some() || r.is_new();
+            let same_mail = |s: &&Rule| s.sent == r.sent && (s.account.is_none() || r.account.is_none() || s.account == r.account);
+            let after = stops.iter().any(same_mail);
+            if new && r.enabled && r.stop {
+                stops.push(r);
+            }
+            new || after
+        })
+        .collect()
 }
 
 /// Rules as a file keeps them.
 pub fn stored_rules(rules: &[Rule]) -> Value {
-    Value::Array(rules.iter().map(Rule::stored).collect())
+    Value::Array(rules.iter().zip(kept_whole(rules)).map(|(r, beside)| r.stored(beside)).collect())
 }
 
 /// The rules a file keeps; `None` when it isn't a list of them.
@@ -89,8 +116,8 @@ pub fn rules_from_stored(kept: Value) -> Option<Vec<Rule>> {
     }
 }
 
-/// Rules in a document, kept as [`stored_rules`] writes them: the document itself, or a field of
-/// one (`#[serde(with = "kept_rules")]`).
+/// Rules in a document of Quatrelle's own, kept as [`stored_rules`] writes them with what the
+/// person agreed to of each: the document itself, or a field of one (`#[serde(with = "kept_rules")]`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KeptRules(pub Vec<Rule>);
 
@@ -110,10 +137,24 @@ pub mod kept_rules {
     use super::*;
 
     pub fn serialize<S: Serializer>(rules: &[Rule], s: S) -> Result<S::Ok, S::Error> {
-        stored_rules(rules).serialize(s)
+        let mut kept = stored_rules(rules);
+        for (v, r) in kept.as_array_mut().into_iter().flatten().zip(rules).filter(|(_, r)| !r.agreed.is_empty()) {
+            if let (Value::Object(fields), Ok(agreed)) = (v, serde_json::to_value(&r.agreed)) {
+                fields.insert(AGREED.into(), agreed);
+            }
+        }
+        kept.serialize(s)
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Rule>, D::Error> {
-        rules_from_stored(Value::deserialize(d)?).ok_or_else(|| serde::de::Error::custom("not a list of rules"))
+        let mut kept = Value::deserialize(d)?;
+        let mut taken =
+            |v: &mut Value| v.as_object_mut().and_then(|o| o.remove(AGREED)).and_then(|a| serde_json::from_value(a).ok()).unwrap_or_default();
+        let agreed: Vec<BTreeSet<String>> = kept.as_array_mut().into_iter().flatten().map(&mut taken).collect();
+        let mut rules = rules_from_stored(kept).ok_or_else(|| serde::de::Error::custom("not a list of rules"))?;
+        for (r, agreed) in rules.iter_mut().zip(agreed) {
+            r.agreed = agreed;
+        }
+        Ok(rules)
     }
 }

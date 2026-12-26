@@ -5112,7 +5112,16 @@ margins	Normal	標準
 	The rule “{name}”: {error}	ルール「{name}」: {error}
 	The server can't run this rule so changed: {why}.	この変更をしたルールはサーバーで実行できません: {why}。
 	Their senders would be answered.	差出人に返信が送られます。
-	These rules send mail by themselves, so they came in turned off: {rules}	これらのルールは自動でメールを送信するため、オフの状態で取り込まれました: {rules}
+	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	これらのルールは自動でメールを送信または完全に削除するため、オフの状態で取り込まれました: {rules}
+	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	これらのルールはオフです。自動で行う内容が、同意された内容と異なります。もう一度オンにすると確認できます: {rules}
+	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	ルール「{rule}」をオフにしました。{sender} が送信内容に自動で返信するため、際限なく続くおそれがあります
+	deletes each message it matches for good	一致したメッセージをすべて完全に削除します
+	Let mail be deleted for good by itself?	メールが自動で完全に削除されるようにしますか?
+	Let it delete	削除を許可
+	You won't be asked again, for as long as the rule is on. What it deletes can't be brought back.	ルールがオンの間は、再度確認されません。削除されたものは元に戻せません。
+	Addresses that count as yours: {addresses}	自分のアドレスとして扱われるもの: {addresses}
+	The server refused this rule ({why}), so it's off. To run it on this computer instead, take it off the server, then turn it on: you'll be asked first.	サーバーがこのルールを拒否したため（{why}）、オフになっています。代わりにこのコンピューターで実行するには、サーバーから外してからオンにしてください。その前に確認が表示されます。
+	one of its tests says nothing, or it looks at nothing	条件の一つが空か、条件がありません
 	They'd go to	送信先
 	This rule runs on this computer: Quatrelle has to be open.	このルールはこのコンピューターで実行されます。Quatrelle を開いておく必要があります。
 	Too much mail for the rules to read at once: {n} messages were left as they are	ルールで一度に読み込むにはメールが多すぎます: {n} 件はそのままにしました

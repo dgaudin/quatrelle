@@ -5123,7 +5123,16 @@ margins	Normal	普通
 	The rule “{name}”: {error}	规则“{name}”：{error}
 	The server can't run this rule so changed: {why}.	服务器无法运行这样更改后的规则：{why}。
 	Their senders would be answered.	发件人将收到答复。
-	These rules send mail by themselves, so they came in turned off: {rules}	这些规则会自动发送邮件，因此导入后处于关闭状态：{rules}
+	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	这些规则会自动发送或永久删除邮件，因此导入后处于关闭状态：{rules}
+	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	这些规则已关闭：它们会自动执行的操作与您同意的不同。重新启用即可查看：{rules}
+	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	规则“{rule}”已关闭：{sender} 会自动回复它发出的邮件，这样会无休止地循环
+	deletes each message it matches for good	永久删除每封匹配的邮件
+	Let mail be deleted for good by itself?	允许自动永久删除邮件？
+	Let it delete	允许删除
+	You won't be asked again, for as long as the rule is on. What it deletes can't be brought back.	只要规则处于启用状态，就不会再次询问。它删除的邮件无法恢复。
+	Addresses that count as yours: {addresses}	视为您本人的地址：{addresses}
+	The server refused this rule ({why}), so it's off. To run it on this computer instead, take it off the server, then turn it on: you'll be asked first.	服务器拒绝了此规则（{why}），因此它已关闭。若要改为在此计算机上运行，请将其从服务器上移除，然后启用：届时会先询问您。
+	one of its tests says nothing, or it looks at nothing	其中一个条件为空，或没有任何条件
 	They'd go to	它们将发往
 	This rule runs on this computer: Quatrelle has to be open.	此规则在此计算机上运行：Quatrelle 必须保持打开。
 	Too much mail for the rules to read at once: {n} messages were left as they are	邮件太多，规则无法一次读完：{n} 封邮件保持原样

@@ -5114,7 +5114,16 @@ margins	Normal	Normali
 	The rule “{name}”: {error}	La regola «{name}»: {error}
 	The server can't run this rule so changed: {why}.	Il server non può eseguire la regola così modificata: {why}.
 	Their senders would be answered.	I loro mittenti riceverebbero una risposta.
-	These rules send mail by themselves, so they came in turned off: {rules}	Queste regole inviano posta da sole, quindi sono state importate disattivate: {rules}
+	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	Queste regole inviano posta o la eliminano definitivamente da sole, quindi sono state importate disattivate: {rules}
+	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	Queste regole sono disattivate: ciò che farebbero da sole non è ciò che ha accettato. Le riattivi per vederlo: {rules}
+	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	La regola "{rule}" è disattivata: {sender} risponde automaticamente a ciò che invia, e non finirebbe mai
+	deletes each message it matches for good	elimina definitivamente ogni messaggio corrispondente
+	Let mail be deleted for good by itself?	Lasciare che la posta venga eliminata definitivamente da sola?
+	Let it delete	Lascia eliminare
+	You won't be asked again, for as long as the rule is on. What it deletes can't be brought back.	Non verrà chiesto di nuovo, finché la regola è attiva. Ciò che elimina non può essere recuperato.
+	Addresses that count as yours: {addresses}	Indirizzi considerati suoi: {addresses}
+	The server refused this rule ({why}), so it's off. To run it on this computer instead, take it off the server, then turn it on: you'll be asked first.	Il server ha rifiutato questa regola ({why}), quindi è disattivata. Per eseguirla invece su questo computer, la tolga dal server e poi la attivi: prima verrà chiesta conferma.
+	one of its tests says nothing, or it looks at nothing	una delle sue condizioni è vuota, o non ne ha nessuna
 	They'd go to	Andrebbero a
 	This rule runs on this computer: Quatrelle has to be open.	Questa regola viene eseguita su questo computer: Quatrelle deve essere aperto.
 	Too much mail for the rules to read at once: {n} messages were left as they are	Troppa posta da leggere in una volta per le regole: {n} messaggi sono rimasti com'erano

@@ -31,8 +31,8 @@ fn rules_another_program_stopped_run_again_only_when_asked() {
         refused: None,
         ..Default::default()
     };
-    s.run("rules.set", &json!({ "rules": [rule] })).unwrap();
-    s.take_jobs();
+    // As it's kept once the server has it: no command gives it that id.
+    s.rules = vec![rule];
     // The server said they don't run: kept, and nothing sent on its own.
     s.apply(not_running(true));
     assert!(s.rules_not_running.contains(&account));

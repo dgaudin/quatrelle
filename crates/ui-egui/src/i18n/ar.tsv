@@ -5120,7 +5120,16 @@ margins	Normal	عادية
 	The rule “{name}”: {error}	القاعدة «{name}»: {error}
 	The server can't run this rule so changed: {why}.	لا يستطيع الخادم تشغيل القاعدة بعد هذا التغيير: {why}.
 	Their senders would be answered.	سيتلقى مرسلوها ردًا.
-	These rules send mail by themselves, so they came in turned off: {rules}	هذه القواعد ترسل البريد تلقائيًا، لذلك استُوردت متوقفة: {rules}
+	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	هذه القواعد ترسل البريد أو تحذفه نهائيًا تلقائيًا، لذلك استُوردت متوقفة: {rules}
+	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	هذه القواعد متوقفة: ما ستفعله تلقائيًا ليس ما وافقت عليه. فعّلها من جديد لتراه: {rules}
+	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	القاعدة "{rule}" متوقفة: يرد {sender} تلقائيًا على ما ترسله، ولن ينتهي ذلك أبدًا
+	deletes each message it matches for good	تحذف نهائيًا كل رسالة مطابقة
+	Let mail be deleted for good by itself?	هل تسمح بحذف البريد نهائيًا تلقائيًا؟
+	Let it delete	السماح بالحذف
+	You won't be asked again, for as long as the rule is on. What it deletes can't be brought back.	لن تُسأل مجددًا ما دامت القاعدة مفعّلة. ما تحذفه لا يمكن استعادته.
+	Addresses that count as yours: {addresses}	العناوين التي تُعد عناوينك: {addresses}
+	The server refused this rule ({why}), so it's off. To run it on this computer instead, take it off the server, then turn it on: you'll be asked first.	رفض الخادم هذه القاعدة ({why})، لذلك هي متوقفة. لتشغيلها على هذا الكمبيوتر بدلًا من ذلك، أزلها من الخادم ثم فعّلها: ستُسأل أولًا.
+	one of its tests says nothing, or it looks at nothing	أحد شروطها فارغ، أو ليس لها أي شرط
 	They'd go to	ستذهب إلى
 	This rule runs on this computer: Quatrelle has to be open.	تعمل هذه القاعدة على هذا الكمبيوتر: يجب أن يكون Quatrelle مفتوحًا.
 	Too much mail for the rules to read at once: {n} messages were left as they are	البريد أكثر من أن تقرأه القواعد دفعة واحدة: تُركت {n} رسائل كما هي

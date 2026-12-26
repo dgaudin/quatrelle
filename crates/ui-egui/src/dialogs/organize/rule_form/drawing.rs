@@ -457,12 +457,22 @@ pub(in crate::dialogs::organize) fn edit_rule(
         ui.add(egui::Label::new(RichText::new(text).color(t.dim).small()).wrap());
     }
     if let Some(why) = f.refused.as_deref().filter(|_| f.server) {
-        ui.add(
-            egui::Label::new(
-                RichText::new(tf!("The server refused this rule ({why}). It's sent there again once saved.", why = why)).color(t.warn).small(),
+        let text = if !f.enabled && rule.as_ref().is_some_and(quatrelle_engine::model::organize::Rule::sends) {
+            tf!(
+                "The server refused this rule ({why}), so it's off. To run it on this computer instead, take it off the server, then turn it on: you'll be asked first.",
+                why = why
             )
-            .wrap(),
-        );
+        } else {
+            tf!("The server refused this rule ({why}). It's sent there again once saved.", why = why)
+        };
+        ui.add(egui::Label::new(RichText::new(text).color(t.warn).small()).wrap());
+    }
+    // Whom "me" is: an address missing there would make the rule act on mail that is theirs.
+    if rule.as_ref().is_some_and(quatrelle_engine::model::organize::Rule::about_me) {
+        let of = |id: &str| s.addresses_of(id);
+        let mine: Vec<String> = f.account.as_deref().map(of).unwrap_or_else(|| s.accounts.iter().flat_map(|a| of(&a.config.id)).collect());
+        let text = tf!("Addresses that count as yours: {addresses}", addresses = mine.join(", "));
+        ui.add(egui::Label::new(RichText::new(text).color(t.dim).small()).wrap());
     }
     if on_server.is_none() && !f.sent {
         // Made from a message in another folder, the rule runs on that folder's mail now (the

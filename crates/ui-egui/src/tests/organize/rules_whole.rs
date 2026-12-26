@@ -391,3 +391,27 @@ fn a_rules_notification_says_no_more_than_new_mails() {
     assert_eq!(first, ("New message".to_string(), "Open Quatrelle to read it.".to_string()));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Deleting for good is asked about in its own words; the form says which addresses are "me", and
+/// that a rule the server won't send for is off.
+#[test]
+fn what_deletes_for_good_and_who_me_is_are_said() {
+    let (mut a, dir) = app("rule-ask-gone");
+    let ctx = egui::Context::default();
+    let gone = Rule { name: "Gone".into(), conditions: vec![Condition::NotToMe], actions: vec![RuleAction::DeleteForGood], ..Default::default() };
+    a.run("rules.set", json!({"rules": [gone]}));
+    asked(&a);
+    for said in ["Let mail be deleted for good by itself?", "deletes each message it matches for good", "Let it delete"] {
+        assert!(settled_text_at(&ctx, &mut a, said, SIZE).is_some(), "{said}");
+    }
+    a.ui.dialog = Some(Dialog::EditRule(Box::new(RuleForm::from_rule(0, &gone))));
+    let ids: Vec<String> = a.session.accounts.iter().map(|x| x.config.id.clone()).collect();
+    let mine = ids.iter().flat_map(|id| a.session.addresses_of(id)).collect::<Vec<_>>().join(", ");
+    let said = format!("Addresses that count as yours: {mine}");
+    assert!(mine.contains('@') && settled_text_at(&ctx, &mut a, &said, SIZE).is_some(), "{said}");
+    let refused = Rule { enabled: false, server: true, refused: Some("no".into()), actions: vec![RuleAction::Redirect(vec![BOSS.into()])], ..gone };
+    a.ui.dialog = Some(Dialog::EditRule(Box::new(RuleForm::from_rule(0, &refused))));
+    let said = "The server refused this rule (no), so it's off. To run it on this computer instead, take it off the server, then turn it on: you'll be asked first.";
+    assert!(settled_text_at(&ctx, &mut a, said, SIZE).is_some());
+    let _ = std::fs::remove_dir_all(dir);
+}

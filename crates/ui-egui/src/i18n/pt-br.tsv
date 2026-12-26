@@ -5114,7 +5114,16 @@ margins	Normal	Normais
 	The rule “{name}”: {error}	A regra “{name}”: {error}
 	The server can't run this rule so changed: {why}.	O servidor não consegue executar a regra com essa mudança: {why}.
 	Their senders would be answered.	Os remetentes receberiam uma resposta.
-	These rules send mail by themselves, so they came in turned off: {rules}	Estas regras enviam e-mails sozinhas, por isso foram importadas desativadas: {rules}
+	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	Estas regras enviam e-mails ou os excluem definitivamente sozinhas, por isso foram importadas desativadas: {rules}
+	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	Estas regras estão desativadas: o que elas fariam sozinhas não é o que você aceitou. Ative-as de novo para ver: {rules}
+	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	A regra "{rule}" está desativada: {sender} responde automaticamente ao que ela envia, e isso não acabaria nunca
+	deletes each message it matches for good	exclui definitivamente cada mensagem correspondente
+	Let mail be deleted for good by itself?	Deixar e-mails serem excluídos definitivamente sozinhos?
+	Let it delete	Deixar excluir
+	You won't be asked again, for as long as the rule is on. What it deletes can't be brought back.	Você não será perguntado de novo enquanto a regra estiver ativada. O que ela exclui não pode ser recuperado.
+	Addresses that count as yours: {addresses}	Endereços que contam como seus: {addresses}
+	The server refused this rule ({why}), so it's off. To run it on this computer instead, take it off the server, then turn it on: you'll be asked first.	O servidor recusou esta regra ({why}), por isso ela está desativada. Para executá-la neste computador, tire-a do servidor e depois ative-a: você será perguntado antes.
+	one of its tests says nothing, or it looks at nothing	uma das condições está vazia, ou não há nenhuma
 	They'd go to	Elas iriam para
 	This rule runs on this computer: Quatrelle has to be open.	Esta regra é executada neste computador: o Quatrelle precisa estar aberto.
 	Too much mail for the rules to read at once: {n} messages were left as they are	E-mails demais para as regras lerem de uma vez: {n} mensagens ficaram como estavam

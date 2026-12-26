@@ -220,7 +220,7 @@ impl Session {
     }
 
     /// Whether a message's source is here: kept, or held with it open.
-    fn source_here(&self, key: &MessageKey) -> bool {
+    pub(in crate::session) fn source_here(&self, key: &MessageKey) -> bool {
         self.store.as_ref().is_some_and(|s| s.has_body(key)) || self.held_source(key).is_some()
     }
 

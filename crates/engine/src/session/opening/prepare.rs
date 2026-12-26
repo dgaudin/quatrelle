@@ -128,6 +128,7 @@ impl Session {
     pub fn defer_bodies(&mut self, on: bool) {
         self.body.defer = on;
         if !on {
+            self.rules_read_here();
             self.finish_pending_body();
         }
     }

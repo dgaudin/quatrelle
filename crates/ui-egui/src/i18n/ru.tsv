@@ -5116,7 +5116,16 @@ margins	Normal	Обычные
 	The rule “{name}”: {error}	Правило «{name}»: {error}
 	The server can't run this rule so changed: {why}.	Сервер не может выполнить правило с таким изменением: {why}.
 	Their senders would be answered.	Их отправители получат ответ.
-	These rules send mail by themselves, so they came in turned off: {rules}	Эти правила сами отправляют почту, поэтому импортированы выключенными: {rules}
+	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	Эти правила сами отправляют почту или удаляют её навсегда, поэтому импортированы выключенными: {rules}
+	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	Эти правила выключены: то, что они делали бы сами, отличается от того, на что вы согласились. Включите их снова, чтобы увидеть это: {rules}
+	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	Правило «{rule}» выключено: {sender} автоматически отвечает на то, что оно отправляет, и это не закончилось бы никогда
+	deletes each message it matches for good	удаляет навсегда каждое подходящее письмо
+	Let mail be deleted for good by itself?	Разрешить удалять почту навсегда без вопросов?
+	Let it delete	Разрешить удаление
+	You won't be asked again, for as long as the rule is on. What it deletes can't be brought back.	Вопрос больше не появится, пока правило включено. Удалённое им нельзя вернуть.
+	Addresses that count as yours: {addresses}	Адреса, которые считаются вашими: {addresses}
+	The server refused this rule ({why}), so it's off. To run it on this computer instead, take it off the server, then turn it on: you'll be asked first.	Сервер отклонил это правило ({why}), поэтому оно выключено. Чтобы выполнять его на этом компьютере, уберите его с сервера и затем включите: сначала появится вопрос.
+	one of its tests says nothing, or it looks at nothing	одно из его условий пустое, или условий нет
 	They'd go to	Они уйдут на адреса
 	This rule runs on this computer: Quatrelle has to be open.	Это правило выполняется на этом компьютере: Quatrelle должен быть открыт.
 	Too much mail for the rules to read at once: {n} messages were left as they are	Слишком много почты, чтобы прочитать её для правил сразу: оставлено без изменений писем — {n}

@@ -5115,7 +5115,16 @@ margins	Normal	Normales
 	The rule “{name}”: {error}	La règle « {name} » : {error}
 	The server can't run this rule so changed: {why}.	Le serveur ne sait pas exécuter la règle ainsi modifiée : {why}.
 	Their senders would be answered.	Leurs expéditeurs recevraient une réponse.
-	These rules send mail by themselves, so they came in turned off: {rules}	Ces règles envoient du courrier toutes seules, elles sont donc arrivées désactivées : {rules}
+	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	Ces règles envoient du courrier ou le suppriment définitivement toutes seules, elles sont donc arrivées désactivées : {rules}
+	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	Ces règles sont désactivées : ce qu’elles feraient toutes seules n’est pas ce que vous avez accepté. Réactivez-les pour le voir : {rules}
+	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	La règle « {rule} » est désactivée : {sender} répond automatiquement à ce qu’elle envoie, et cela ne s’arrêterait jamais
+	deletes each message it matches for good	supprime définitivement chaque message concerné
+	Let mail be deleted for good by itself?	Laisser du courrier être supprimé définitivement tout seul ?
+	Let it delete	La laisser supprimer
+	You won't be asked again, for as long as the rule is on. What it deletes can't be brought back.	La question ne vous sera plus posée, tant que la règle est activée. Ce qu’elle supprime ne peut pas être récupéré.
+	Addresses that count as yours: {addresses}	Adresses qui comptent comme les vôtres : {addresses}
+	The server refused this rule ({why}), so it's off. To run it on this computer instead, take it off the server, then turn it on: you'll be asked first.	Le serveur a refusé cette règle ({why}), elle est donc désactivée. Pour l’exécuter plutôt sur cet ordinateur, retirez-la du serveur, puis activez-la : la question vous sera posée avant.
+	one of its tests says nothing, or it looks at nothing	un de ses critères est vide, ou elle n’en a aucun
 	They'd go to	Ils iraient à
 	This rule runs on this computer: Quatrelle has to be open.	Cette règle s’exécute sur cet ordinateur : Quatrelle doit être ouvert.
 	Too much mail for the rules to read at once: {n} messages were left as they are	Trop de courrier à lire d’un coup pour les règles : {n} messages ont été laissés tels quels

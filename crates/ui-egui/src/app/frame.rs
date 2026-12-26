@@ -64,6 +64,7 @@ impl MailApp {
         // The open message's body, back from the reading lane.
         self.take_body();
         self.take_previews();
+        self.read_for_rules(ctx);
         // A send held for names being resolved goes once they are, or says why it can't.
         self.send_when_resolved(ctx);
         // A file dialog answered: what asked (Attach, Save As…) completes.

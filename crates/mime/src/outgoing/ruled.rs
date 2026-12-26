@@ -35,11 +35,16 @@ pub struct Ruled {
     pub no_answer: bool,
     /// Its text can't be read as it came (encrypted, or signed in one piece).
     pub sealed: bool,
+    /// The message as it was read, so that a rule that quotes it needn't read it again.
+    pub parsed: Option<Parsed>,
 }
 
-/// The fields of a header, unfolded: name and value as they came.
-fn fields(raw: &[u8]) -> Vec<(String, Vec<u8>)> {
-    let end = crate::header_end(raw).map_or(raw.len(), |b| b.start).min(HEAD_MAX);
+/// The fields of a header, unfolded: name and value as they came; whether there are more than
+/// were read.
+fn fields(raw: &[u8]) -> (Vec<(String, Vec<u8>)>, bool) {
+    let whole = crate::header_end(raw).map_or(raw.len(), |b| b.start);
+    let end = whole.min(HEAD_MAX);
+    let mut cut = whole > end;
     let mut out: Vec<(String, Vec<u8>)> = Vec::new();
     for line in raw.get(..end).unwrap_or_default().split(|b| *b == b'\n') {
         let line = line.strip_suffix(b"\r").unwrap_or(line);
@@ -50,7 +55,10 @@ fn fields(raw: &[u8]) -> Vec<(String, Vec<u8>)> {
                     value.extend_from_slice(line);
                 }
             }
-            Some(_) if out.len() >= FIELDS_MAX => break,
+            Some(_) if out.len() >= FIELDS_MAX => {
+                cut = true;
+                break;
+            }
             Some(_) => {
                 if let Some(colon) = line.iter().position(|b| *b == b':') {
                     let (name, value) = line.split_at(colon);
@@ -59,7 +67,7 @@ fn fields(raw: &[u8]) -> Vec<(String, Vec<u8>)> {
             }
         }
     }
-    out
+    (out, cut)
 }
 
 /// A field's value as it reads: its encoded words (RFC 2047) decoded.
@@ -76,7 +84,8 @@ fn decoded(value: &[u8]) -> String {
 /// What the rules read of a message, from its source; `None` when it isn't one.
 pub fn ruled(raw: &[u8]) -> Option<Ruled> {
     let m = MessageParser::default().parse(raw)?;
-    let headers: Vec<(String, String)> = fields(raw).into_iter().map(|(n, v)| (n, decoded(&v))).collect();
+    let (fields, cut) = fields(raw);
+    let headers: Vec<(String, String)> = fields.into_iter().map(|(n, v)| (n, decoded(&v))).collect();
     let all = |name: &str| headers.iter().filter(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.trim().to_string()).collect::<Vec<_>>();
     let any = |name: &str, f: &dyn Fn(&str) -> bool| all(name).iter().any(|v| f(&v.to_ascii_lowercase()));
     let kind = crate::message_kind(raw);
@@ -87,9 +96,12 @@ pub fn ruled(raw: &[u8]) -> Option<Ruled> {
     });
     let sealed = smime == Smime::Encrypted || (smime == Smime::Signed && !content.is_some_and(|c| c.ctype().eq_ignore_ascii_case("multipart")));
     // Encrypted in its text (inline PGP): what is there to read isn't what it says.
-    let parsed = crate::parse(raw).filter(|_| !sealed);
-    let armored = parsed.as_ref().is_some_and(|p| p.text.contains("-----BEGIN PGP MESSAGE-----"));
-    let body = parsed.filter(|_| !armored).map(|p| p.text);
+    let parsed = crate::parse(raw);
+    let readable = parsed.as_ref().filter(|_| !sealed);
+    let armored = readable.is_some_and(|p| p.text.contains("-----BEGIN PGP MESSAGE-----"));
+    let source = Source::new(readable.filter(|_| !armored).map(|p| p.text.as_str()), &headers, kind);
+    // What is sealed says nothing of the files in it.
+    let files = (smime != Smime::Encrypted && !armored).then(|| crate::attachments::has_real_attachments(&m));
     let paths = all("Return-Path");
     let path = paths.first().map(|p| p.trim_matches(|c: char| c == '<' || c == '>' || c.is_whitespace()).to_string());
     let machine = !matches!(kind, MessageKind::Unknown | MessageKind::Plain | MessageKind::MeetingRequest)
@@ -99,12 +111,14 @@ pub fn ruled(raw: &[u8]) -> Option<Ruled> {
         || headers.iter().any(|(n, v)| n.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("list-")) && !v.trim().is_empty())
         || path.as_deref() == Some("");
     Some(Ruled {
-        source: Source::new(body.as_deref(), &headers, kind),
-        automatic: machine || crate::attachments::is_report(&m),
+        source: source.with(cut, files),
+        // More of a header than is read may say that a program wrote it: it's taken to.
+        automatic: machine || cut || crate::attachments::is_report(&m),
         passed_by: all("X-Loop"),
         return_path: path.filter(|p| p.contains('@') && !p.contains(char::is_whitespace)),
         no_answer: any("X-Auto-Response-Suppress", &|v| v.split(',').any(|w| matches!(w.trim(), "all" | "autoreply" | "oof"))),
         sealed: sealed || armored,
+        parsed,
     })
 }
 
@@ -180,6 +194,24 @@ mod tests {
         assert!(told("X-Auto-Response-Suppress: DR, OOF, AutoReply\r\n").no_answer);
         assert_eq!(told("X-Loop: Me@example.com\r\n").passed_by, ["Me@example.com"]);
         assert_eq!(told("Return-Path: <bounce@example.org>\r\n").return_path.as_deref(), Some("bounce@example.org"));
+    }
+
+    /// What a header says past what is read of it isn't known: it isn't taken for not said, and
+    /// nothing is sent for such a message.
+    #[test]
+    fn a_header_too_long_to_read_is_not_taken_for_a_short_one() {
+        use quatrelle_model::organize::{Condition, Seen};
+        let m = Summary::default();
+        let look = |r: &Ruled, value: &str| {
+            Condition::Header { name: "X-Team".into(), any: vec![value.into()] }.judge(&Seen { source: Some(&r.source), ..Seen::of(&m) })
+        };
+        for long in ["X-Fill: 1\r\n".repeat(FIELDS_MAX), format!("X-Fill: {}\r\n", "a".repeat(HEAD_MAX))] {
+            let r = told(&format!("X-Team: art\r\n{long}Auto-Submitted: auto-replied\r\n"));
+            assert!(r.automatic);
+            assert_eq!((look(&r, "art"), look(&r, "sound")), (Some(true), None));
+        }
+        let short = told("X-Team: art\r\n");
+        assert_eq!((look(&short, "sound"), short.automatic), (Some(false), false));
     }
 
     /// Encrypted, its text isn't known: neither there nor not there.

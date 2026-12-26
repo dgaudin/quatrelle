@@ -22,6 +22,12 @@ const SENT_DOC: &str = "rules-sent.json";
 pub(crate) const HOUR_MAX: usize = 60;
 /// How long a sender isn't answered again by the same rule.
 const AGAIN: i64 = 7 * 86_400;
+/// How long a message a rule sent is remembered, not to be sent again; and the most of them.
+const PASSED_AGE: i64 = 30 * 86_400;
+const PASSED_MAX: usize = 2_000;
+/// How soon mail that answers what a rule sent has to come to look like a program's, not
+/// someone's.
+const LOOP_AGE: i64 = 600;
 /// The most senders remembered as answered; the oldest go first.
 const ANSWERED_MAX: usize = 2_000;
 /// Mail older than this, arriving after weeks away, isn't answered, nor sent on.
@@ -36,6 +42,15 @@ pub(crate) struct Sendings {
     answered: BTreeMap<String, i64>,
     /// When each message of the last hour went.
     times: Vec<i64>,
+    /// What each rule sent on already, by what it does and the message's own id: when. The same
+    /// message under another number (put back in the Inbox) is still the same.
+    passed: BTreeMap<String, i64>,
+    /// The ids of what rules sent in the last minutes, to know an answer to one.
+    #[serde(skip)]
+    ids: BTreeMap<String, i64>,
+    /// Who answered one so soon that a rule was about to send again, by rule: when.
+    #[serde(skip)]
+    back: BTreeMap<String, i64>,
     /// Said already that the hour's number is reached, or that the account can't send.
     #[serde(skip)]
     told: bool,
@@ -49,6 +64,23 @@ impl Sendings {
         self.told &= !room;
         room
     }
+
+    /// Whether `m` answers what a rule sent minutes ago.
+    fn answers_a_rule(&mut self, m: &Summary, now: i64) -> bool {
+        self.ids.retain(|_, at| *at > now.saturating_sub(LOOP_AGE) && *at <= now);
+        self.back.retain(|_, at| *at > now.saturating_sub(LOOP_AGE) && *at <= now);
+        std::iter::once(&m.in_reply_to).chain(&m.references).any(|id| self.ids.contains_key(id))
+    }
+}
+
+/// `map` with one more, the oldest gone when there are too many.
+fn remember(map: &mut BTreeMap<String, i64>, key: String, now: i64, age: i64, most: usize) {
+    map.retain(|_, at| *at > now.saturating_sub(age) && *at <= now);
+    while map.len() >= most {
+        let Some(oldest) = map.iter().min_by_key(|(_, at)| **at).map(|(k, _)| k.clone()) else { break };
+        map.remove(&oldest);
+    }
+    map.insert(key, now);
 }
 
 /// An address nobody reads the answers of, by its name (RFC 3834 §2, RFC 2142).
@@ -87,17 +119,18 @@ impl Session {
     }
 
     /// Written down before it goes. False when it can't be: it doesn't go then.
-    fn note_sending(&mut self, account: &str, answered: Option<String>) -> bool {
+    fn note_sending(&mut self, account: &str, answered: Option<String>, passed: Option<String>, id: String) -> bool {
         let now = self.clock.now;
         let sent = self.sendings(account);
         sent.times.push(now);
         if let Some(who) = answered {
-            sent.answered.retain(|_, at| *at > now.saturating_sub(AGAIN) && *at <= now);
-            while sent.answered.len() >= ANSWERED_MAX {
-                let Some(oldest) = sent.answered.iter().min_by_key(|(_, at)| **at).map(|(k, _)| k.clone()) else { break };
-                sent.answered.remove(&oldest);
-            }
-            sent.answered.insert(who, now);
+            remember(&mut sent.answered, who, now, AGAIN, ANSWERED_MAX);
+        }
+        if let Some(what) = passed {
+            remember(&mut sent.passed, what, now, PASSED_AGE, PASSED_MAX);
+        }
+        if !id.is_empty() {
+            remember(&mut sent.ids, id, now, LOOP_AGE, PASSED_MAX);
         }
         let Some(store) = self.store.clone() else { return true };
         let Some(sent) = self.rules_work.sendings.get(account) else { return true };
@@ -148,6 +181,13 @@ impl Session {
         if !act.within_bounds() {
             return Err("it names too many addresses".into());
         }
+        let passed = (turn == Turn::Arrived && !m.message_id.is_empty()).then(|| {
+            let does = serde_json::to_string(act).unwrap_or_default();
+            agreed::print(&[&does, &m.message_id, &m.from.email.trim().to_lowercase()])
+        });
+        if passed.as_ref().is_some_and(|p| self.sendings(&account).passed.contains_key(p)) {
+            return Err("it sent this message already".into());
+        }
         // From here on it's the rule that should have sent: what stops it is said.
         if self.send_block(&account).is_some() {
             if !std::mem::replace(&mut self.sendings(&account).told, true) {
@@ -158,7 +198,12 @@ impl Session {
         let mut to: Vec<String> = Vec::new();
         for a in act.recipients() {
             let a = asked::address(a).ok_or("an address of it isn't one")?;
-            if !me(&a) && !ruled.passed_by.iter().any(|p| p.trim().eq_ignore_ascii_case(&a)) && !to.contains(&a) {
+            // Not back to whoever wrote it either: a program there may send it here again.
+            if !me(&a)
+                && !a.eq_ignore_ascii_case(m.from.email.trim())
+                && !ruled.passed_by.iter().any(|p| p.trim().eq_ignore_ascii_case(&a))
+                && !to.contains(&a)
+            {
                 to.push(a);
             }
         }
@@ -182,6 +227,9 @@ impl Session {
         if to.is_empty() {
             return Err("it would go to nobody else".into());
         }
+        if turn == Turn::Arrived && self.goes_round(m, r) {
+            return Err("it answers what a rule of yours sent: they'd go on for ever".into());
+        }
         if !self.rules_may_send(&account) {
             return Err("the hour's number is reached".into());
         }
@@ -201,17 +249,43 @@ impl Session {
                 mime::sent_by_rule(&built, &email, answer)
             }
         };
-        if !self.note_sending(&account, answered) {
+        if !self.note_sending(&account, answered, passed, mime::written_message_id(&raw)) {
             return Err("it couldn't be written down".into());
         }
         self.rule_mail_goes(m, r, act, raw, email, to)
+    }
+
+    /// Whether `m`, that rule `r` is about to send something for, answers what a rule sent minutes
+    /// ago for the second time from the same sender: something there answers by itself without
+    /// saying so. The rule is off then, and that's said.
+    fn goes_round(&mut self, m: &Summary, r: &Rule) -> bool {
+        let now = self.clock.now;
+        let who = format!("{}\n{}", r.name, m.from.email.trim().to_lowercase());
+        let sent = self.sendings(&m.key.account);
+        if !sent.answers_a_rule(m, now) || sent.back.insert(who, now).is_none() {
+            return false;
+        }
+        let mut off = false;
+        for k in self.rules.iter_mut().filter(|k| k.enabled && *k == r) {
+            (k.enabled, off) = (false, true);
+            k.agreed.clear();
+        }
+        if off {
+            self.save_rules();
+            self.notice_with(
+                "The rule \"{rule}\" is off: {sender} answers by itself what it sends, and they'd go on for ever",
+                &[("rule", &r.name), ("sender", m.from.email.trim())],
+                true,
+            );
+        }
+        true
     }
 
     /// The message a rule writes: a forward as one made by hand, without a signature; an answer
     /// as its template has it.
     fn rule_compose(&mut self, m: &Summary, act: &RuleAction, raw: &[u8], ruled: &Ruled, to: &[String]) -> Result<Compose, String> {
         let account = m.key.account.clone();
-        let mut parsed = std::panic::catch_unwind(|| mime::parse(raw)).ok().flatten().ok_or("its source couldn't be read")?;
+        let mut parsed = ruled.parsed.clone().ok_or("its source couldn't be read")?;
         let me = self.me(&account);
         let id = self.fresh_id();
         let mode = if matches!(act, RuleAction::Reply(_)) { ReplyMode::Reply } else { ReplyMode::Forward };

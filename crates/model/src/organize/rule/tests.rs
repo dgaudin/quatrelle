@@ -189,14 +189,14 @@ fn an_earlier_version_never_runs_a_rule_without_its_exception() {
         rule(vec![Condition::From("a".into())], vec![], vec![RuleAction::Forward(words("b@example.org"))]),
         Rule { sent: true, ..rule(vec![Condition::From("a".into())], vec![], vec![RuleAction::MarkRead]) },
     ] {
-        let kept = r.stored();
+        let kept = stored_rules(std::slice::from_ref(&r))[0].clone();
         let before: Before = serde_json::from_value(kept.clone()).unwrap();
         assert_eq!(before.name, "R", "listed there by its name");
         assert!(!before.enabled && before.conditions.is_empty() && before.actions.is_empty(), "and does nothing: {kept}");
         assert_eq!(Rule::from_stored(kept), r, "read back whole here");
     }
     let old = rule(vec![Condition::From("a".into())], vec![], vec![RuleAction::Delete]);
-    assert_eq!(old.stored(), serde_json::to_value(&old).unwrap(), "a rule of before is written as it was");
+    assert_eq!(stored_rules(std::slice::from_ref(&old))[0], serde_json::to_value(&old).unwrap(), "a rule of before is written as it was");
 }
 
 /// A rule a later version wrote does nothing here, and goes back as it was.
@@ -219,7 +219,7 @@ fn a_rule_of_a_later_version_is_set_aside() {
 #[test]
 fn what_is_not_known_is_neither_true_nor_false() {
     let mail = m("a@example.org", "Report", false);
-    let told = |r: &Rule, source: Option<&Source>| r.judge(&Seen { summary: &mail, source, me: &[], categories: &[] });
+    let told = |r: &Rule, source: Option<&Source>| r.judge(&Seen { summary: &mail, source, ..Seen::of(&mail) });
     let unless = rule(vec![Condition::From("a@".into())], vec![Condition::Body(words("Keep"))], vec![RuleAction::DeleteForGood]);
     assert_eq!(told(&unless, None), None);
     let says = |t| Source::new(Some(t), &[], MessageKind::Plain);
@@ -260,7 +260,8 @@ fn every_condition_says_yes_and_no() {
     mail.flags.keywords.push("clients".into());
     let source = Source::new(Some("The Text"), &[("X-Origin".into(), "Robot".into())], MessageKind::Plain);
     let header = |name: &str, v: &str| Condition::Header { name: name.into(), any: words(v) };
-    let holds = |c: &Condition, mail: &Summary| c.judge(&Seen { summary: mail, source: Some(&source), me: &me, categories: &categories });
+    let holds =
+        |c: &Condition, mail: &Summary| c.judge(&Seen { summary: mail, source: Some(&source), me: &me, categories: &categories, guessed: false });
     let mut other = m("a@example.org", "Report", false);
     other.to = vec![EmailAddress::new("", "team@example.org")];
     other.cc = vec![EmailAddress::new("", "me@x.example")];
@@ -352,4 +353,44 @@ fn a_test_twice_does_not_become_either_of_them_on_exchange() {
     assert!(rule(froms(), vec![], vec![RuleAction::MarkRead]).server_ready(), "as it always was");
     assert!(!rule(froms(), vec![], vec![RuleAction::Forward(words("c@example.org"))]).server_ready());
     assert!(!rule(froms(), vec![], vec![RuleAction::DeleteForGood]).server_ready());
+}
+
+/// A rule after one that stops the others, which an earlier version reads as doing nothing, is
+/// kept from that version too: it would run there on the mail kept from it. What was agreed to
+/// is in the rules' own file, and nowhere else.
+#[test]
+fn what_an_earlier_version_reads_is_never_wider() {
+    let mark = |name: &str| Rule { name: name.into(), ..rule(vec![Condition::From("ann@".into())], vec![], vec![RuleAction::MarkRead]) };
+    let stops = Rule { stop: true, exceptions: vec![Condition::Bulk], account: Some("a".into()), ..mark("Leave") };
+    let other = Rule { account: Some("b".into()), ..mark("Other") };
+    let rules = [mark("Before"), stops, mark("After"), other];
+    assert_eq!(kept_whole(&rules), [false, true, true, false]);
+    let kept = stored_rules(&rules);
+    assert!(kept[2]["enabled"] == false && kept[3]["enabled"] == true);
+    assert_eq!(rules_from_stored(kept).unwrap(), rules);
+    let agreed = Rule { agreed: ["to:zoe@example.org".to_string()].into(), ..rule(vec![Condition::ToMe], vec![], vec![RuleAction::DeleteForGood]) };
+    let doc = serde_json::to_value(KeptRules(vec![agreed.clone()])).unwrap();
+    assert_eq!(serde_json::from_value::<KeptRules>(doc.clone()).unwrap().0, std::slice::from_ref(&agreed));
+    assert!(rules_from_stored(doc).unwrap()[0].agreed.is_empty() && !stored_rules(&[agreed]).to_string().contains("zoe"));
+}
+
+/// A file can't say that a rule is set aside: only what this version can't read is.
+#[test]
+fn a_file_sets_nothing_aside() {
+    let kept = serde_json::json!([{ "name": "x", "conditions": [], "actions": [], "aside": "{}" }]);
+    assert_eq!(rules_from_stored(kept).unwrap()[0].aside, None);
+}
+
+#[test]
+fn an_address_with_a_detail_is_the_same_persons() {
+    for (own, a, same) in [
+        ("me@example.com", "Me+shop@Example.com", true),
+        ("me@example.com", " me@example.com ", true),
+        ("me+a@example.com", "me@example.com", false),
+        ("me@example.com", "me@example.org", false),
+        ("me@example.com", "+me@example.com", false),
+        ("", "", false),
+    ] {
+        assert_eq!(same_person(own, a), same, "{own} {a}");
+    }
 }

@@ -17,7 +17,7 @@ mod microsoft365;
 mod outlook_rules;
 pub mod quick_steps;
 mod rules;
-pub use rules::{RuleAlert, RuleSends, RunAsk};
+pub use rules::{RuleAlert, RuleRead, RuleSends, RuleWork, RunAsk};
 pub(crate) use rules::{RulesWork, Unsent, refused_for_good};
 pub mod search_folders;
 
@@ -156,8 +156,10 @@ impl Session {
         let Some(store) = self.store.clone() else { return };
         match store.load_doc::<KeptRules>(RULES_DOC) {
             Ok(KeptRules(rules)) => {
+                let rules = self.rules_made_whole(rules);
                 let aside = rules.iter().filter(|r| r.aside.is_some()).count();
                 self.rules = rules;
+                self.turn_off_unagreed();
                 if aside > 0 {
                     self.notice("Some of your rules were made by a later version of Quatrelle: they're kept, and don't run here", true);
                 }
@@ -373,9 +375,7 @@ impl Session {
         }
         if changed {
             self.rules = rules;
-            if let Some(store) = &self.store
-                && let Err(e) = store.save_doc(RULES_DOC, &KeptRules(self.rules.clone()))
-            {
+            if let Err(e) = self.store_rules() {
                 log::warn!("the rules couldn't be saved: {e}");
             }
         }

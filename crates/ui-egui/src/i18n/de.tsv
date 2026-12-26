@@ -5111,7 +5111,16 @@ margins	Normal	Normal
 	The rule “{name}”: {error}	Die Regel „{name}“: {error}
 	The server can't run this rule so changed: {why}.	Der Server kann die so geänderte Regel nicht ausführen: {why}.
 	Their senders would be answered.	Ihre Absender bekämen eine Antwort.
-	These rules send mail by themselves, so they came in turned off: {rules}	Diese Regeln senden von selbst E-Mails und wurden deshalb ausgeschaltet importiert: {rules}
+	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	Diese Regeln senden von selbst E-Mails oder löschen sie endgültig und wurden deshalb ausgeschaltet importiert: {rules}
+	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	Diese Regeln sind ausgeschaltet: Was sie von selbst tun würden, entspricht nicht Ihrer Zustimmung. Schalten Sie sie wieder ein, um es zu sehen: {rules}
+	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	Die Regel „{rule}“ ist ausgeschaltet: {sender} antwortet automatisch auf das, was sie sendet, und das würde endlos weitergehen
+	deletes each message it matches for good	löscht jede zutreffende Nachricht endgültig
+	Let mail be deleted for good by itself?	E-Mails von selbst endgültig löschen lassen?
+	Let it delete	Löschen lassen
+	You won't be asked again, for as long as the rule is on. What it deletes can't be brought back.	Sie werden nicht mehr gefragt, solange die Regel eingeschaltet ist. Was sie löscht, lässt sich nicht wiederherstellen.
+	Addresses that count as yours: {addresses}	Adressen, die als Ihre gelten: {addresses}
+	The server refused this rule ({why}), so it's off. To run it on this computer instead, take it off the server, then turn it on: you'll be asked first.	Der Server hat diese Regel abgelehnt ({why}), sie ist daher ausgeschaltet. Um sie stattdessen auf diesem Computer auszuführen, nehmen Sie sie vom Server und schalten Sie sie dann ein: Sie werden vorher gefragt.
+	one of its tests says nothing, or it looks at nothing	eine ihrer Bedingungen ist leer, oder sie hat keine
 	They'd go to	Sie gingen an
 	This rule runs on this computer: Quatrelle has to be open.	Diese Regel läuft auf diesem Computer: Quatrelle muss geöffnet sein.
 	Too much mail for the rules to read at once: {n} messages were left as they are	Zu viele E-Mails, um sie für die Regeln auf einmal zu lesen: {n} Nachrichten blieben, wie sie sind
