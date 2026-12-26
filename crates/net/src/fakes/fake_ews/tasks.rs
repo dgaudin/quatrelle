@@ -62,6 +62,30 @@ pub(super) fn after_create(task: &mut El) {
     }
 }
 
+/// The task of its own a change to a repeating one (`was`, now `task`) makes, as Microsoft's page on
+/// `UpdateItem` says: one marked complete, or its days changed when it doesn't count from the day
+/// it was done. The series goes on to its next.
+pub(super) fn one_off(was: &El, task: &mut El) -> Option<El> {
+    if let Some(done) = regenerate(task) {
+        return Some(done);
+    }
+    let repeats = was.child("Recurrence").filter(|r| !r.kids.iter().any(|k| k.name.ends_with("Regeneration")))?;
+    let same = |name: &str| was.text_of(name) == task.text_of(name);
+    if was.name != "Task"
+        || (same("StartDate") && same("DueDate"))
+        || task.child("Recurrence").map(|r| format!("{r:?}")) != Some(format!("{repeats:?}"))
+    {
+        return None;
+    }
+    let mut copy = task.clone();
+    copy.kids.retain(|k| k.name != "Recurrence");
+    let mut series = was.clone();
+    set_kid(&mut series, "Status", "Completed");
+    regenerate(&mut series)?;
+    *task = series;
+    Some(copy)
+}
+
 /// A repeating task just marked complete: the task itself goes on to its next day, and the copy
 /// Exchange leaves of the one done, which doesn't repeat.
 pub(super) fn regenerate(task: &mut El) -> Option<El> {

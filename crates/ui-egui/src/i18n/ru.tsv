@@ -5056,3 +5056,4 @@ margins	Normal	Обычные
 	these tasks are kept in one of the account's calendars: it's changed as a calendar	эти задачи хранятся в одном из календарей учётной записи: он меняется как календарь
 	a task on a calendar server moves only to another of its account's lists there	задачу на сервере календарей можно переместить только в другой список той же учётной записи на нём
 	this is its last time: mark it complete, or delete it	это последний раз: отметьте задачу как выполненную или удалите её
+	this account's server goes on to a task's next time itself: skip this one in Outlook	сервер этой учётной записи сам переходит к следующему разу задачи: пропустите этот раз в Outlook

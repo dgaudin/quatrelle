@@ -5052,3 +5052,4 @@ margins	Normal	רגילים
 	these tasks are kept in one of the account's calendars: it's changed as a calendar	משימות אלה נמצאות באחד מלוחות השנה של החשבון: משנים אותו כלוח שנה
 	a task on a calendar server moves only to another of its account's lists there	משימה בשרת לוחות שנה עוברת רק לרשימה אחרת של אותו חשבון באותו שרת
 	this is its last time: mark it complete, or delete it	זו הפעם האחרונה: סמן אותה כהושלמה, או מחק אותה
+	this account's server goes on to a task's next time itself: skip this one in Outlook	השרת של חשבון זה עובר בעצמו לפעם הבאה של המשימה: דלג על הפעם הזו ב-Outlook

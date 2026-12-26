@@ -4,13 +4,18 @@
 //! the day the last one was done, `…Regeneration`), and one marked complete.
 //!
 //! Exchange leaves a completed copy and moves the series on by itself as a task's status is set to
-//! Completed (Microsoft's documentation of `UpdateItem` on a task). A server may not: the task is
-//! read again after, and if it's still there, complete and repeating on the same day, Quatrelle
-//! does it, the same way whatever the server. The task is read before too: one another device
-//! moved on meanwhile was done there, and marking it complete would do the next one as well.
+//! Completed, and as the days of one with a pattern of its own change: its answer then names the
+//! task it made, and the id asked for stays the series', under another version (Microsoft's
+//! documentation of `UpdateItem` on a task, [`send`]). A server may not: the task is read again
+//! after, and if it's still there, complete and repeating on the same day, Quatrelle does it, the
+//! same way whatever the server, when the series has no end. One with an end may be over (the
+//! answer names it then too): it's left as it is, and said. The task is read before as well: one
+//! another device moved on meanwhile was done there, and marking it complete would do the next one.
 
 use quatrelle_model::dates::Clock;
-use quatrelle_model::pim::tasks::{CH_DUE, CH_REMINDER, CH_REPEAT, CH_START, CH_STATUS};
+use quatrelle_model::pim::tasks::{
+    CH_CATEGORIES, CH_DUE, CH_IMPORTANCE, CH_NOTES, CH_PRIVATE, CH_REMINDER, CH_REPEAT, CH_START, CH_STATUS, CH_SUBJECT,
+};
 
 use super::*;
 
@@ -72,6 +77,11 @@ pub(super) fn xml(t: &Task) -> Result<Option<String>> {
 /// The bits of a task's fields an update names.
 fn bit_of(uri: &str) -> u32 {
     match uri {
+        "item:Subject" => CH_SUBJECT,
+        "item:Body" => CH_NOTES,
+        "item:Sensitivity" => CH_PRIVATE,
+        "item:Categories" => CH_CATEGORIES,
+        "item:Importance" => CH_IMPORTANCE,
         "task:DueDate" => CH_DUE,
         "task:StartDate" => CH_START,
         "task:Status" | "task:PercentComplete" | TASK_COMPLETE | DATE_COMPLETED => CH_STATUS,
@@ -82,9 +92,8 @@ fn bit_of(uri: &str) -> u32 {
 }
 
 /// The fields of `s` to write to its item, in the schema's order, and those to take off it
-/// ([`task_fields`]): its repeat when it was changed here. Of a task that repeats, the days, the
-/// status and the reminder only when they were: the server moves them on itself, and the ones here
-/// may be the occurrence before.
+/// ([`task_fields`]): of one on the server, those changed here alone. The others may have changed
+/// there, and the server moves a repeating task's days on itself.
 pub(super) fn fields_of(s: &StoredTask) -> Result<(Vec<(&'static str, String)>, Vec<&'static str>)> {
     let (mut fields, mut absent) = task_fields(&s.task);
     if s.changed & CH_REPEAT != 0 && !s.cut.recurrence {
@@ -97,8 +106,7 @@ pub(super) fn fields_of(s: &StoredTask) -> Result<(Vec<(&'static str, String)>, 
             None => {}
         }
     }
-    let was = s.was.as_deref().is_some_and(|w| w.rrule.is_some());
-    if !s.href.is_empty() && s.changed != 0 && (s.task.rrule.is_some() || was || s.cut.recurrence) {
+    if !s.href.is_empty() && s.changed != 0 {
         let goes = |uri: &str| s.changed & bit_of(uri) != 0;
         fields.retain(|(uri, _)| goes(uri));
         absent.retain(|uri| goes(uri));
@@ -120,45 +128,107 @@ pub(super) fn completes(s: &StoredTask) -> bool {
     s.changed & CH_STATUS != 0 && s.task.is_complete() && s.task.repeats() && !s.href.is_empty()
 }
 
-/// A repeating task marked complete here (item `id`), done on the server once: its item and
-/// version.
-pub(super) fn complete(c: &Client, s: &StoredTask, id: &str, folder: &str, errors: &mut Vec<String>) -> Result<(String, String)> {
+/// A change sent: the item it's in, its version, and the task the server made of its own for the
+/// occurrence changed, when it did.
+pub(super) struct Sent {
+    pub id: String,
+    pub etag: String,
+    pub made: Option<String>,
+}
+
+/// Task `s`, item `id`, changed on the server ([`update_task`]). An answer naming another item
+/// names the one the server made of an occurrence: the task stays the one asked for, its version
+/// read again.
+pub(super) fn send(c: &Client, id: &str, s: &StoredTask) -> Result<Sent> {
+    let (named, etag) = update_task(c, id, s)?;
+    if named == id {
+        return Ok(Sent { id: named, etag, made: None });
+    }
+    match now_there(c, id) {
+        Ok(series) => Ok(Sent { id: id.to_string(), etag: series.etag, made: Some(named) }),
+        Err(NetError::Gone(_)) => Ok(Sent { id: named, etag, made: None }),
+        // The change is made: not sent again, which would change the next one too.
+        Err(e) => {
+            log::info!("{}: changed, and not read again yet ({e})", s.task.subject);
+            Ok(Sent { id: id.to_string(), etag: String::new(), made: Some(named) })
+        }
+    }
+}
+
+/// A repeat set here (`s`) and not on the task as the server has it now: said, rather than left to
+/// go without a word at the next read.
+fn say_dropped(s: &StoredTask, now: &StoredTask, errors: &mut Vec<String>) {
+    if s.task.rrule.is_some() && !s.cut.recurrence && now.task.rrule.is_none() && !now.cut.recurrence {
+        errors.push(format!("{}: the server didn't keep how it repeats: it's there once, without its repeat", s.task.subject));
+    }
+}
+
+/// [`say_dropped`] of item `id`, whose repeat was just written there.
+pub(super) fn check_kept(c: &Client, s: &StoredTask, id: &str, errors: &mut Vec<String>) {
+    if s.task.rrule.is_none() || id.is_empty() {
+        return;
+    }
+    match now_there(c, id) {
+        Ok(now) => say_dropped(s, &now, errors),
+        Err(e) => log::info!("{}: its repeat wasn't read again ({e})", s.task.subject),
+    }
+}
+
+/// A repeating task marked complete here (item `id`), done on the server once.
+pub(super) fn complete(c: &Client, s: &StoredTask, id: &str, folder: &str, errors: &mut Vec<String>) -> Result<Sent> {
     let before = now_there(c, id)?;
     let day = s.was.as_deref().map_or(s.task.first_day(), Task::first_day);
-    let mut sent = s.clone();
-    let (mut id, mut etag) = (id.to_string(), before.etag.clone());
+    let mut change = s.clone();
+    let mut sent = Sent { id: id.to_string(), etag: before.etag.clone(), made: None };
     if before.task.first_day() != day {
         // On another day already: this one was done elsewhere. What else changed here goes.
-        sent.changed &= !(CH_STATUS | CH_REMINDER | CH_START | CH_DUE);
-        return if sent.changed == 0 { Ok((id, etag)) } else { update_task(c, &id, &sent) };
+        change.changed &= !(CH_STATUS | CH_REMINDER | CH_START | CH_DUE);
+        return if change.changed == 0 { Ok(sent) } else { send(c, id, &change) };
     }
     if !before.task.is_complete() {
-        (id, etag) = update_task(c, &id, &sent)?;
+        sent = send(c, id, &change)?;
+        // The server made the copy done: the series is on its next.
+        if sent.made.is_some() {
+            return Ok(sent);
+        }
     }
-    // Moved on by the server, or the item left as the copy done, which doesn't repeat: done.
-    let after = match now_there(c, &id) {
+    let after = match now_there(c, &sent.id) {
         Ok(t) => t,
-        Err(NetError::Gone(_)) => return Ok((id, etag)),
+        Err(NetError::Gone(_)) => return Ok(sent),
         Err(e) => return Err(e),
     };
+    sent.etag.clone_from(&after.etag);
+    if s.changed & CH_REPEAT != 0 {
+        say_dropped(s, &after, errors);
+    }
     if !after.task.is_complete() || !after.task.repeats() || after.task.first_day() != day {
-        return Ok((id, after.etag));
+        return Ok(sent);
     }
     let done_on = s.task.completed.or(day).unwrap_or(0);
     let clock = Clock::new(0, 0).in_zone(Some(crate::system_zone()));
     let mut series = after.task.clone();
     // Completing took its reminder off: the next one has the same.
     series.reminder = s.was.as_deref().and_then(|w| w.reminder);
-    let Some(next) = series.next_occurrence(done_on, &clock) else { return Ok((id, after.etag)) };
+    let Some(next) = series.next_occurrence(done_on, &clock) else { return Ok(sent) };
+    // How many times are left is the server's to count: this may have been the last.
+    let ends =
+        |r: &str| r.split(';').any(|p| p.split_once('=').is_some_and(|(k, _)| matches!(k.trim().to_ascii_uppercase().as_str(), "COUNT" | "UNTIL")));
+    if series.rrule.as_deref().is_some_and(ends) {
+        errors.push(format!(
+            "{}: marked complete; its server made no next occurrence: if it wasn't the last one, make a new task for it",
+            s.task.subject
+        ));
+        return Ok(sent);
+    }
     // The series first: were the answer lost, the copy would be missing, never the next one made
     // twice.
     let moved = StoredTask { task: next, changed: CH_STATUS | CH_REMINDER | CH_START | CH_DUE | CH_REPEAT, was: None, ..after };
-    let (id, etag) = update_task(c, &id, &moved)?;
+    let sent = send(c, &sent.id, &moved)?;
     let copy = StoredTask { task: series.done_copy(done_on), ..Default::default() };
     if let Err(e) = create_task(c, &copy, folder) {
         errors.push(format!("{}: its next occurrence is made; the one done couldn't be kept ({e})", s.task.subject));
     }
-    Ok((id, etag))
+    Ok(sent)
 }
 
 #[cfg(test)]

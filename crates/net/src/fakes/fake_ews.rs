@@ -82,6 +82,8 @@ pub struct Data {
     /// A repeating task marked complete stays as it is, no next made (a server that isn't
     /// Exchange); otherwise the server makes it, as Exchange does.
     pub leaves_series_done: bool,
+    /// How a task repeats is taken without a word and not kept.
+    pub drops_repeats: bool,
     /// MIME sources sent.
     pub sent: Vec<Vec<u8>>,
     /// The same as their recipients receive them (a server may take header fields off).
@@ -506,6 +508,7 @@ impl Default for Data {
     fn default() -> Data {
         let mut d = Data {
             leaves_series_done: false,
+            drops_repeats: false,
             unread_copies: Vec::new(),
             folders: Vec::new(),
             items: Vec::new(),

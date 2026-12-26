@@ -1111,9 +1111,12 @@ moves along with it.
 |---|---|---|
 | This computer | an `RRULE` (RFC 5545), or every so many days, weeks, months or years after it was done | Quatrelle |
 | CalDAV | `RRULE`; `X-QUATRELLE-TASK-REPEAT:AFTER-DONE` beside it when it counts from the day it was done | Quatrelle. The copy's `UID` comes from the series' and the day, so two devices make the same copy; the series is written with `If-Match`, and one gone on already isn't again |
-| Exchange, grommunio | `t:Recurrence`, its `…Regeneration` patterns when it counts from the day it was done | The server, as the task's status is set to Completed ([UpdateItem (Task)](https://learn.microsoft.com/en-us/exchange/client-developer/web-service-reference/updateitem-operation-task)). The task is read before (gone on already: nothing is sent) and after: still complete and repeating on the same day, Quatrelle moves the series on, then makes the copy |
+| Exchange, grommunio | `t:Recurrence`, its `…Regeneration` patterns when it counts from the day it was done | The server, as the task's status is set to Completed ([UpdateItem (Task)](https://learn.microsoft.com/en-us/exchange/client-developer/web-service-reference/updateitem-operation-task)). Its answer names the copy done: the series keeps its own item, and both are read again. The task is read before (gone on already: nothing is sent) and after: still complete and repeating on the same day, Quatrelle moves a series without end on, then makes the copy; one with an end may be over, and is left as it is, said |
 | Microsoft To Do | `recurrence` ([patternedRecurrence](https://learn.microsoft.com/en-us/graph/api/resources/patternedrecurrence)) | Supposed to be the server (its documentation doesn't say). Read before: gone on already, the status isn't sent |
 | Outlook data files | `PidLidTaskRecurrence`, its `SlidingFlag` when it counts from the day it was done | — |
+
+On Exchange a change sends the fields changed here alone, and a day changed on a repeating task makes
+a task of its own there: both are read again, none made here. Skipping one time isn't offered there.
 
 A repeat that can't be read is never written over; one a server has no pattern for is refused, never
 turned into another.

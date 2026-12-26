@@ -154,7 +154,10 @@ fn repeat_menu(s: &Session, ui: &mut Ui, task: &Task, acts: &mut Vec<Action>) {
     if task.rrule.is_none() {
         return;
     }
-    if ui.add_enabled(s.task_can_skip(&task.uid), egui::Button::new((widgets::menu_icon(Some(Icon::Sync)), tl!("Skip occurrence")))).clicked() {
+    let skip = egui::Button::new((widgets::menu_icon(Some(Icon::Sync)), tl!("Skip occurrence")));
+    let resp = ui.add_enabled(s.task_can_skip(&task.uid), skip);
+    let resp = if s.task_keeps(&task.uid).skip { resp } else { resp.on_disabled_hover_text(i18n::t(quatrelle_engine::EXCHANGE_SKIPS)) };
+    if resp.clicked() {
         acts.push(Action::Run("task.skip", json!({"uid": task.uid})));
         ui.close();
     }

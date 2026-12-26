@@ -5053,3 +5053,4 @@ margins	Normal	Normaal
 	these tasks are kept in one of the account's calendars: it's changed as a calendar	deze taken staan in een van de agenda’s van het account: die wordt als agenda gewijzigd
 	a task on a calendar server moves only to another of its account's lists there	een taak op een agendaserver gaat alleen naar een andere lijst van het account op die server
 	this is its last time: mark it complete, or delete it	dit is de laatste keer: markeer de taak als voltooid of verwijder die
+	this account's server goes on to a task's next time itself: skip this one in Outlook	de server van dit account gaat zelf door naar de volgende keer van een taak: sla deze keer over in Outlook

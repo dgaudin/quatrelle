@@ -5052,3 +5052,4 @@ margins	Normal	標準
 	these tasks are kept in one of the account's calendars: it's changed as a calendar	これらのタスクはアカウントの予定表の 1 つに保存されています。予定表として変更してください
 	a task on a calendar server moves only to another of its account's lists there	予定表サーバーのタスクは、同じアカウントのそのサーバー上の別のリストにのみ移動できます
 	this is its last time: mark it complete, or delete it	これが最後の回です。完了にするか、削除してください
+	this account's server goes on to a task's next time itself: skip this one in Outlook	このアカウントのサーバーは、タスクの次の回へ自動的に進みます。今回をスキップするには Outlook を使ってください

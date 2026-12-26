@@ -5054,3 +5054,4 @@ margins	Normal	Normali
 	these tasks are kept in one of the account's calendars: it's changed as a calendar	queste attività sono in uno dei calendari dell’account: si modifica come un calendario
 	a task on a calendar server moves only to another of its account's lists there	un’attività su un server di calendari si sposta solo in un altro elenco del suo account su quel server
 	this is its last time: mark it complete, or delete it	è l’ultima volta: segnala come completata o eliminala
+	this account's server goes on to a task's next time itself: skip this one in Outlook	il server di questo account passa da solo alla volta successiva di un’attività: salta questa in Outlook

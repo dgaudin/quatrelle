@@ -91,6 +91,8 @@ pub(super) fn read_all(c: &Client, pim: &Pim, refused: &[Tombstone], tasks: &mut
             Err(e) => {
                 log::info!("one of the account's other task lists wasn't read: {e}");
                 kept_as_were(&id, tasks);
+                // One a version that read less of a task left: still to read whole.
+                let state = if pim.tasks_read_as == quatrelle_model::pim::tasks::TASKS_READ_AS { state } else { String::new() };
                 lists.push(TaskListInfo { id, name, state, ..Default::default() });
             }
         }

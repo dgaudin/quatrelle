@@ -369,6 +369,9 @@ impl Data {
                     if m.name == "CalendarItem" || matches!(m.name.as_str(), "Contact" | "DistributionList" | "Task") || sticky {
                         if m.name == "Task" {
                             super::tasks::after_create(&mut m);
+                            if self.drops_repeats {
+                                m.kids.retain(|k| k.name != "Recurrence");
+                            }
                             if self.grommunio.ignores_reminder_due_by_on_create {
                                 m.kids.retain(|k| k.name != "ReminderDueBy");
                             }

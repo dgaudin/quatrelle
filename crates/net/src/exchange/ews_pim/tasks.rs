@@ -197,7 +197,7 @@ fn create_task(c: &Client, s: &StoredTask, folder: &str) -> Result<(String, Stri
 }
 
 /// A task changed field by field, over whatever the server has (as an appointment is when no
-/// one is to be told). One not done loses Outlook's flag marks of a done one ([`FLAG_MARKS`]); a
+/// one is to be told): the item the answer names, and its version. One not done loses Outlook's flag marks of a done one ([`FLAG_MARKS`]); a
 /// server that won't have them taken off takes the rest of the change without them.
 fn update_task(c: &Client, id: &str, s: &StoredTask) -> Result<(String, String)> {
     let t = &s.task;
@@ -206,6 +206,10 @@ fn update_task(c: &Client, id: &str, s: &StoredTask) -> Result<(String, String)>
     let delete = |uri: &str| format!("<t:DeleteItemField>{}</t:DeleteItemField>", path(uri));
     let mut updates: String = fields.iter().map(|(uri, x)| format!("<t:SetItemField>{}<t:Task>{x}</t:Task></t:SetItemField>", path(uri))).collect();
     updates.extend(absent.into_iter().map(delete));
+    // Nothing of what changed is kept there.
+    if updates.is_empty() {
+        return Ok((id.to_string(), s.etag.clone()));
+    }
     let marks: String = if t.status == TaskStatus::Completed || !status { String::new() } else { FLAG_MARKS.into_iter().map(delete).collect() };
     // Deleted on the server: said as such (`NetError::Gone`).
     let send = |marks: &str| {
@@ -234,14 +238,31 @@ fn update_task(c: &Client, id: &str, s: &StoredTask) -> Result<(String, String)>
 /// Task `s`, item `id` on the server: changed field by field when it changed here, then moved to
 /// its list's folder when it was moved here ([`Pim::task_moves`]) — the item itself, with all of
 /// it (how it repeats, its files, the day it was done). Its item and the list it's in there: a
-/// move refused once it's changed is said in `errors` and waits for the next sync.
-fn send_task(c: &Client, pim: &Pim, s: &StoredTask, id: &str, errors: &mut Vec<String>) -> Result<(String, String, String)> {
+/// move refused once it's changed is said in `errors` and waits for the next sync. What the server
+/// made of its own of one that repeats is to be read (`again`).
+fn send_task(
+    c: &Client,
+    pim: &Pim,
+    s: &StoredTask,
+    id: &str,
+    errors: &mut Vec<String>,
+    again: &mut Vec<Tombstone>,
+) -> Result<(String, String, String)> {
     let (mut id, mut etag) = (id.to_string(), s.etag.clone());
-    if s.dirty && repeating::completes(s) {
+    if s.dirty {
         let there = pim.task_moves.get(&s.href).unwrap_or(&s.list);
-        (id, etag) = repeating::complete(c, s, &id, &super::task_folders::folder_of(there), errors)?;
-    } else if s.dirty {
-        (id, etag) = update_task(c, &id, s)?;
+        let sent = if repeating::completes(s) {
+            repeating::complete(c, s, &id, &super::task_folders::folder_of(there), errors)?
+        } else {
+            let sent = repeating::send(c, &id, s)?;
+            if s.changed & quatrelle_model::pim::tasks::CH_REPEAT != 0 {
+                repeating::check_kept(c, s, &sent.id, errors);
+            }
+            sent
+        };
+        (id, etag) = (sent.id, sent.etag);
+        // In the list it was in: the copy isn't moved.
+        again.extend(sent.made.map(|made| Tombstone { href: format!("task:{made}"), calendar: there.clone(), ..Default::default() }));
     }
     let Some(there) = pim.task_moves.get(&s.href).filter(|there| **there != s.list) else { return Ok((id, etag, s.list.clone())) };
     match super::move_item(c, &id, &super::task_folders::folder_of(&s.list)) {
@@ -266,8 +287,11 @@ pub(super) fn read_tasks(c: &Client, pim: &Pim, refused: &[Tombstone], out: &mut
     let mut again: Vec<Tombstone> = refused.to_vec();
     for s in pim.tasks.iter().filter(|s| s.dirty || pim.task_moves.contains_key(&s.href)) {
         let r = match s.href.strip_prefix("task:") {
-            Some(id) => send_task(c, pim, s, id, &mut out.errors),
-            None => create_task(c, s, &super::task_folders::folder_of(&s.list)).map(|(id, etag)| (id, etag, s.list.clone())),
+            Some(id) => send_task(c, pim, s, id, &mut out.errors, &mut again),
+            None => create_task(c, s, &super::task_folders::folder_of(&s.list)).map(|(id, etag)| {
+                repeating::check_kept(c, s, &id, &mut out.errors);
+                (id, etag, s.list.clone())
+            }),
         };
         match r {
             // Deleted in Outlook meanwhile: the server wins, as for appointments (the owner's
@@ -277,7 +301,8 @@ pub(super) fn read_tasks(c: &Client, pim: &Pim, refused: &[Tombstone], out: &mut
                 out.gone_tasks.push(s.href.clone());
             }
             Ok((id, etag, list)) => {
-                if repeating::completes(s) {
+                // One that repeats, as the server has it now: it may have gone on.
+                if s.task.rrule.is_some() || s.cut.recurrence || s.was.as_deref().is_some_and(|w| w.rrule.is_some()) {
                     again.push(Tombstone { href: format!("task:{id}"), calendar: list.clone(), ..Default::default() });
                 }
                 out.pushed_tasks.push(StoredTask { href: format!("task:{id}"), etag, task: s.task.clone(), dirty: false, list, ..Default::default() })

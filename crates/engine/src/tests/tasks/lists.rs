@@ -280,3 +280,21 @@ fn a_task_moved_and_read_in_one_sync_is_shown_once() {
     assert!(s.pim[&id].task_moves.is_empty());
     done(s);
 }
+
+/// Exchange moves a repeating task on by itself, at a change of its days too: skipping one isn't
+/// offered there, and says why.
+#[test]
+fn an_exchange_tasks_occurrence_isnt_skipped_from_here() {
+    let (mut s, id) = exchange("task-skip-exchange");
+    let today = quatrelle_model::dates::today(&s.clock);
+    for t in &mut s.pim_mut(&id).tasks {
+        (t.task.rrule, t.task.due) = (Some("FREQ=WEEKLY".into()), Some(today));
+    }
+    for uid in ["task:T1", "task:T2"] {
+        let said = s.run("task.skip", &json!({"uid": uid})).unwrap_err();
+        assert!(said.to_string().contains("Outlook"), "{said}");
+        assert!(!s.task_can_skip(uid) && !s.task_keeps(uid).skip);
+        assert!(s.pim_mut(&id).tasks.iter().all(|t| !t.dirty && t.task.due == Some(today)));
+    }
+    done(s);
+}

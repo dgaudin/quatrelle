@@ -5063,3 +5063,4 @@ margins	Normal	普通
 	these tasks are kept in one of the account's calendars: it's changed as a calendar	这些任务保存在此帐户的某个日历中：请将其作为日历更改
 	a task on a calendar server moves only to another of its account's lists there	日历服务器上的任务只能移动到同一帐户在该服务器上的其他列表
 	this is its last time: mark it complete, or delete it	这是最后一次：请将其标记为完成，或将其删除
+	this account's server goes on to a task's next time itself: skip this one in Outlook	此帐户的服务器会自行进入任务的下一次：请在 Outlook 中跳过这一次

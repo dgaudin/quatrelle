@@ -158,17 +158,24 @@ impl Data {
                     out.push(refused);
                     continue;
                 }
-                // Exchange's own part in a repeating task done: the series on its next, a copy left.
-                let copy = if self.leaves_series_done { None } else { super::super::tasks::regenerate(&mut item) };
+                if self.drops_repeats {
+                    item.kids.retain(|k| k.name != "Recurrence");
+                }
+                // Exchange's own part in a repeating task done, or its days changed: the series on
+                // its next, and a task of its own for this one, which the answer names (Microsoft's
+                // page on `UpdateItem` for a task).
+                let was = self.pim.get(pos).map(|(_, _, el)| el.clone()).unwrap_or_default();
+                let copy = if self.leaves_series_done { None } else { super::super::tasks::one_off(&was, &mut item) };
+                let mut named = id.clone();
                 if let Some(slot) = self.pim.get_mut(pos) {
                     slot.2 = item;
                 }
                 if let Some(copy) = copy {
                     let folder = self.pim.get(pos).map(|(_, f, _)| f.clone()).unwrap_or_default();
-                    let id = self.id("P");
-                    self.pim.push((id, folder, copy));
+                    named = self.id("P");
+                    self.pim.push((named.clone(), folder, copy));
                 }
-                out.push(ok(format!("<m:Items><t:CalendarItem><t:ItemId Id=\"{id}\" ChangeKey=\"ck2\"/></t:CalendarItem></m:Items>")));
+                out.push(ok(format!("<m:Items><t:CalendarItem><t:ItemId Id=\"{named}\" ChangeKey=\"ck2\"/></t:CalendarItem></m:Items>")));
                 continue;
             }
             let stuck = self.between.stuck_read.contains(&id);

@@ -92,6 +92,10 @@ pub const TODO_DOESNT_KEEP: &str = "Microsoft To Do keeps neither Private nor a 
 pub const DAYS_ALONE: &str = "this account's server keeps the day a task is due, not a time";
 pub const TODO_COUNTS_FROM_DUE: &str = "Microsoft To Do repeats a task from the day it was due, not from the day it was done";
 
+/// Said of an occurrence skipped on Exchange, which goes on to the next by itself as a repeating
+/// task's days change: whether it would then go on twice isn't known.
+pub const EXCHANGE_SKIPS: &str = "this account's server goes on to a task's next time itself: skip this one in Outlook";
+
 /// What a task can be given where it's kept ([`Session::task_keeps`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TaskKeeps {
@@ -101,6 +105,8 @@ pub struct TaskKeeps {
     pub steps: bool,
     /// A repeat counted from the day it was done.
     pub after_done: bool,
+    /// One time of a repeating task passed over.
+    pub skip: bool,
     /// It repeats in a way that couldn't be read: left as it is.
     pub repeat_unread: bool,
 }
@@ -212,7 +218,7 @@ impl Session {
     fn list_keeps(&self, account: &str, list: &str) -> TaskKeeps {
         let whole = !self.server_repeats(account) || quatrelle_model::pim::is_local_task_list(list);
         let to_do = matches!(self.task_list_server(account), Some(TaskListServer::Graph));
-        TaskKeeps { time: whole, steps: whole, after_done: whole || !to_do, repeat_unread: false }
+        TaskKeeps { time: whole, steps: whole, after_done: whole || !to_do, skip: whole || to_do, repeat_unread: false }
     }
 
     /// What task `uid` can be given where it's kept: the window offers nothing else.

@@ -43,7 +43,7 @@ impl Session {
     /// Whether task `uid` repeats by a rule Quatrelle follows, and has a next occurrence to go to.
     pub fn task_can_skip(&self, uid: &str) -> bool {
         let today = quatrelle_model::dates::today(&self.clock);
-        self.task_ref(uid).is_some_and(|t| !t.task.is_complete() && t.task.next_occurrence(today, &self.clock).is_some())
+        self.task_keeps(uid).skip && self.task_ref(uid).is_some_and(|t| !t.task.is_complete() && t.task.next_occurrence(today, &self.clock).is_some())
     }
 
     /// Go on to a repeating task's next occurrence, this one neither done nor left behind
@@ -53,6 +53,9 @@ impl Session {
         self.may_change(uid)?;
         if !t.task.repeats() || t.task.is_complete() {
             return Err(CmdError::Disabled("this task doesn't repeat".into()));
+        }
+        if !self.task_keeps(uid).skip {
+            return Err(CmdError::Disabled(EXCHANGE_SKIPS.into()));
         }
         let (now, today) = (self.clock.now, quatrelle_model::dates::today(&self.clock));
         let Some(mut next) = t.task.next_occurrence(today, &self.clock) else {

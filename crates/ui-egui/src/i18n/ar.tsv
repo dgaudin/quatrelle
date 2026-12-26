@@ -5060,3 +5060,4 @@ margins	Normal	عادية
 	these tasks are kept in one of the account's calendars: it's changed as a calendar	هذه المهام محفوظة في أحد تقاويم الحساب: يُغيَّر كتقويم
 	a task on a calendar server moves only to another of its account's lists there	لا تنتقل مهمة على خادم تقويم إلا إلى قائمة أخرى من قوائم حسابها على ذلك الخادم
 	this is its last time: mark it complete, or delete it	هذه هي المرة الأخيرة: ضع عليها علامة مكتملة، أو احذفها
+	this account's server goes on to a task's next time itself: skip this one in Outlook	خادم هذا الحساب ينتقل بنفسه إلى المرة التالية للمهمة: تخطَّ هذه المرة في Outlook

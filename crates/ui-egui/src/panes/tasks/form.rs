@@ -442,7 +442,9 @@ fn repeat_row(s: &Session, f: &mut Form, t: &Tokens, ui: &mut Ui, task: &Task, (
     if change.on_disabled_hover_text(tl!("Its repeat couldn't be read here: change it on its server")).clicked() {
         f.open_repeat(task, keeps, today, ui.ctx());
     }
-    if task.rrule.is_some() && s.task_can_skip(&task.uid) && ui.button(tl!("Skip occurrence")).clicked() {
+    if task.rrule.is_some() && !task.is_complete() && !keeps.skip {
+        ui.add_enabled(false, egui::Button::new(tl!("Skip occurrence"))).on_disabled_hover_text(i18n::t(quatrelle_engine::EXCHANGE_SKIPS));
+    } else if task.rrule.is_some() && s.task_can_skip(&task.uid) && ui.button(tl!("Skip occurrence")).clicked() {
         acts.push(Action::Run("task.skip", json!({"uid": task.uid})));
     }
     let Some(st) = f.repeat.as_mut() else { return };

@@ -5066,3 +5066,4 @@ margins	Normal	標準
 	these tasks are kept in one of the account's calendars: it's changed as a calendar	這些工作保存在此帳戶的某個行事曆中：請將其當作行事曆變更
 	a task on a calendar server moves only to another of its account's lists there	行事曆伺服器上的工作只能移至同一帳戶在該伺服器上的其他清單
 	this is its last time: mark it complete, or delete it	這是最後一次：請將其標示為完成，或將其刪除
+	this account's server goes on to a task's next time itself: skip this one in Outlook	此帳戶的伺服器會自行進入工作的下一次：請在 Outlook 中略過這一次
