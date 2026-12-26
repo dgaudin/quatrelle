@@ -154,6 +154,11 @@ pub enum Dialog {
     },
     /// Confirmation before `rules.server.delete`, which can't be undone: the rule named. `back`:
     /// asked from the Rules dialog, which comes back after. `replace_copy`: Outlook keeps its own
+    /// Before `junk.neverBlockList`: the addresses found in the selected mail, named, as one may be a
+    /// person's.
+    TrustLists {
+        lists: Vec<String>,
+    },
     /// copy of the account's rules, replaced first, which is said too (one question, issue #214).
     ConfirmDeleteServerRule {
         account: String,
@@ -814,6 +819,7 @@ fn body(
         Dialog::ConfirmDeleteContact { .. }
         | Dialog::ConfirmDeleteServerRule { .. }
         | Dialog::DeleteOccurrence { .. }
+        | Dialog::TrustLists { .. }
         | Dialog::OpenShare { .. }
         | Dialog::RiskyAttachment { .. }
         | Dialog::RiskyComposeAttachment { .. }

@@ -342,6 +342,7 @@ impl Session {
         self.forget_rooms(id);
         self.forget_work(id);
         self.forget_transfers(id);
+        self.forget_junked(id);
         self.clear_directory_index();
         self.forget_browsed(id);
         self.forget_expansions(id);

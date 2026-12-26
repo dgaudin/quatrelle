@@ -231,7 +231,9 @@ pub(crate) fn junk_menu(ui: &mut egui::Ui, s: &Session, acts: &mut Vec<Action>) 
         // Blocking a sender sends the mail to Junk, which the online archive's mail can't go to.
         let on = has && !(id == "junk.blockSender" && s.selection_read_only());
         if ui.add_enabled(on, egui::Button::new(tl!(label))).on_hover_text(tl!(tip)).clicked() {
-            acts.push(Action::Run(id, json!({})));
+            // The mailing list is named before it's made safe; with none to name, the command says so.
+            let lists = if id == "junk.neverBlockList" { s.lists_of_selection() } else { Vec::new() };
+            acts.push(if lists.is_empty() { Action::Run(id, json!({})) } else { Action::Dialog(Dialog::TrustLists { lists }) });
             ui.close();
         }
     }

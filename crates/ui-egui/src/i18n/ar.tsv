@@ -5377,6 +5377,8 @@ Junk level	High	مرتفع
 	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	لا يُعامَل البريد المرسل إلى هذه العناوين كبريد عشوائي أبدًا: القوائم البريدية التي تكتب إليها أو تشترك فيها.
 	No recipients yet.	لا يوجد مستلمون بعد.
 	Never block this mailing list	عدم حظر هذه القائمة البريدية أبدًا
+	Never treat mail sent here as junk?	عدم اعتبار البريد المرسل إلى هنا بريدًا عشوائيًا أبدًا؟
+	Mail written or copied there stays out of Junk Email, whoever sends it. Make sure it's a mailing list, not a person.	لا ينتقل البريد المرسل إلى هذا العنوان أو المنسوخ إليه إلى البريد العشوائي، أيًا كان المرسل. تأكد من أنه قائمة بريدية وليس شخصًا.
 	Mail sent to the list this message was written to is never treated as junk	لا يُعامَل البريد المرسل إلى القائمة التي وُجهت إليها هذه الرسالة كبريد عشوائي أبدًا
 	Mail sent to {list} is never treated as junk	لا يُعامَل البريد المرسل إلى {list} كبريد عشوائي أبدًا
 	Mail sent to {n} lists is never treated as junk	لا يُعامَل البريد المرسل إلى {n} من القوائم كبريد عشوائي أبدًا

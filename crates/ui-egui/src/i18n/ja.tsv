@@ -5369,6 +5369,8 @@ Junk level	High	高
 	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	これらのアドレス宛てのメールは迷惑メールとして扱われません。投稿または購読しているメーリング リストを追加します。
 	No recipients yet.	宛先はまだありません。
 	Never block this mailing list	このメーリング リストを受信拒否しない
+	Never treat mail sent here as junk?	ここに送られたメールを迷惑メールとして扱わないようにしますか?
+	Mail written or copied there stays out of Junk Email, whoever sends it. Make sure it's a mailing list, not a person.	このアドレス宛て、または CC に含むメールは、差出人が誰であっても迷惑メールに入りません。個人ではなくメーリング リストであることを確認してください。
 	Mail sent to the list this message was written to is never treated as junk	このメールの宛先のリストに送られたメールは迷惑メールとして扱われません
 	Mail sent to {list} is never treated as junk	{list} 宛てのメールは迷惑メールとして扱われません
 	Mail sent to {n} lists is never treated as junk	{n} 件のリスト宛てのメールは迷惑メールとして扱われません

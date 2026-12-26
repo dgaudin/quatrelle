@@ -9,8 +9,10 @@
 use super::*;
 
 mod level;
+mod once;
 pub use level::JunkLevel;
 pub(in crate::session) use level::lenient_level;
+pub(crate) use once::Arriving as JunkArriving;
 
 /// The most entries a list keeps.
 pub const JUNK_LIST_MAX: usize = 10_000;
@@ -40,6 +42,23 @@ pub fn junk_entry(raw: &str) -> Option<String> {
         }
         None => is_domain(&v).then(|| format!("@{v}")),
     }
+}
+
+/// The identifier in a `List-Id` (`Films <films.lists.example.org>`, RFC 2919 §3).
+fn bare_list_id(list_id: &str) -> &str {
+    let inside = list_id.rsplit_once('<').and_then(|(_, r)| r.split_once('>')).map(|(id, _)| id);
+    inside.unwrap_or(list_id).trim()
+}
+
+/// Whether an address is that of the list: its identifier is the address with a dot for the `@`.
+fn is_address_of_list(email: &str, list_id: &str) -> bool {
+    email.split_once('@').is_some_and(|(local, domain)| format!("{local}.{domain}").eq_ignore_ascii_case(bare_list_id(list_id)))
+}
+
+/// Whether an address has the list's name: its identifier is of another domain (`lists.` added).
+fn is_named_as_list(email: &str, list_id: &str) -> bool {
+    let name = bare_list_id(list_id).split_once('.').map(|(name, _)| name).filter(|n| !n.is_empty());
+    name.is_some_and(|n| email.split_once('@').is_some_and(|(local, _)| local.eq_ignore_ascii_case(n)))
 }
 
 /// `example.com`, `mail.example.co.uk`: dotted labels of letters, digits and hyphens.
@@ -107,20 +126,28 @@ impl Session {
             && m.to.iter().chain(&m.cc).take(RECIPIENTS_READ).any(|a| junk_listed(&self.prefs.safe_recipients, &a.email))
     }
 
-    /// The addresses the selection was written to that aren't the user's (a mailing list's), the
-    /// first of each message.
+    /// The mailing lists the selection came through, by the addresses it was written to: for each
+    /// message, the one its `List-Id` is of, else the first that isn't the user's (a colleague's, as
+    /// well: the window names them before they're made safe).
+    pub fn lists_of_selection(&self) -> Vec<String> {
+        self.lists_written_to(&self.selected().iter().map(|m| Summary::clone(m)).collect::<Vec<_>>())
+    }
+
     fn lists_written_to(&self, sel: &[Summary]) -> Vec<String> {
         let mine = self.my_addresses();
         let mut found: Vec<String> = Vec::new();
         for m in sel {
             let own = self.own_addresses_of(&m.key.account);
-            let first =
+            let to: Vec<String> =
                 m.to.iter()
                     .chain(&m.cc)
                     .take(RECIPIENTS_READ)
                     .map(|a| a.email.trim().to_ascii_lowercase())
-                    .find(|e| !e.is_empty() && !mine.contains(e) && !own.contains(e));
-            if let Some(e) = first.and_then(|e| junk_entry(&e)).filter(|e| !found.contains(e)) {
+                    .filter(|e| !e.is_empty() && !mine.contains(e) && !own.contains(e))
+                    .collect();
+            let of = |f: fn(&str, &str) -> bool| to.iter().find(|e| f(e, &m.list_id));
+            let one = of(is_address_of_list).or_else(|| of(is_named_as_list)).or(to.first());
+            if let Some(e) = one.and_then(|e| junk_entry(e)).filter(|e| !found.contains(e)) {
                 found.push(e);
             }
         }
@@ -129,12 +156,14 @@ impl Session {
 
     /// The selection's mailing lists made safe recipients, as Outlook's Junk menu: their mail is
     /// never junk, and comes out of Junk Email.
-    pub fn trust_lists_of_selection(&mut self) -> CmdResult {
+    /// `only`: of those, the ones the user was asked about.
+    pub fn trust_lists_of_selection(&mut self, only: Option<&[String]>) -> CmdResult {
         let sel: Vec<Summary> = self.selected().iter().map(|m| Summary::clone(m)).collect();
         if sel.is_empty() {
             return Err(CmdError::Disabled("no message selected".into()));
         }
-        let lists = self.lists_written_to(&sel);
+        let mut lists = self.lists_written_to(&sel);
+        lists.retain(|l| only.is_none_or(|o| o.contains(l)));
         let Some(one) = lists.first().cloned() else {
             return Err(CmdError::Failed("the selected mail was written to you alone: there's no mailing list to add".into()));
         };
@@ -213,6 +242,9 @@ impl Session {
             if (self.sender_blocked(&m.from.email) || level && self.junk_by_level(m)) && self.file_in_junk(m) {
                 gone.push(m.key.clone());
             }
+        }
+        if let Some(account) = gone.first().map(|k| k.account.clone()) {
+            self.note_junk(&account, msgs.iter().filter(|m| gone.contains(&m.key)));
         }
         gone
     }

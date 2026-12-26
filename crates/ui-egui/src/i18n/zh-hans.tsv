@@ -5380,6 +5380,8 @@ Junk level	High	高
 	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	发送到这些地址的邮件绝不会被视为垃圾邮件：您发送邮件或订阅的邮件列表。
 	No recipients yet.	尚无收件人。
 	Never block this mailing list	从不阻止此邮件列表
+	Never treat mail sent here as junk?	从不将发送到此处的邮件视为垃圾邮件？
+	Mail written or copied there stays out of Junk Email, whoever sends it. Make sure it's a mailing list, not a person.	无论发件人是谁，发送或抄送到该地址的邮件都不会进入垃圾邮件。请确认它是邮件列表，而不是某个人。
 	Mail sent to the list this message was written to is never treated as junk	发送到此邮件所发列表的邮件绝不会被视为垃圾邮件
 	Mail sent to {list} is never treated as junk	发送到 {list} 的邮件绝不会被视为垃圾邮件
 	Mail sent to {n} lists is never treated as junk	发送到 {n} 个列表的邮件绝不会被视为垃圾邮件

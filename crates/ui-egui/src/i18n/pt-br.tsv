@@ -5371,6 +5371,8 @@ Junk level	High	Alto
 	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	E-mails enviados a estes endereços nunca são tratados como lixo: as listas de e-mail para as quais você escreve ou que assina.
 	No recipients yet.	Nenhum destinatário ainda.
 	Never block this mailing list	Nunca bloquear esta lista de e-mail
+	Never treat mail sent here as junk?	Nunca tratar como lixo eletrônico os emails enviados para cá?
+	Mail written or copied there stays out of Junk Email, whoever sends it. Make sure it's a mailing list, not a person.	Os emails escritos ou copiados para esse endereço não vão para o Lixo Eletrônico, seja quem for o remetente. Verifique se é uma lista de e-mail, e não uma pessoa.
 	Mail sent to the list this message was written to is never treated as junk	E-mails enviados à lista para a qual esta mensagem foi escrita nunca são tratados como lixo
 	Mail sent to {list} is never treated as junk	E-mails enviados a {list} nunca são tratados como lixo
 	Mail sent to {n} lists is never treated as junk	E-mails enviados a {n} listas nunca são tratados como lixo

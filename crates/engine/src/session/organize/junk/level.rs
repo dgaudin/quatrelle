@@ -10,6 +10,8 @@
 //!   mail sent (one lost would let the user think it arrived).
 //! * **When who is known can't be told yet** (the address book is still being read as the app
 //!   starts), nothing is filed: the mail waits in the Inbox and is looked at once it can.
+//! * **Nor mail someone looked at already** (read on another device before it came here), **nor mail
+//!   that was in Junk once** and was taken out of it ([`super::once`]).
 //! * **Only mail of the day:** a mailbox read again after a long time isn't sorted anew.
 
 use quatrelle_model::MessageKind;
@@ -75,17 +77,18 @@ impl Session {
         if self.senders.is_some() {
             return true;
         }
-        let room = WAITING_MAX.saturating_sub(self.junk_waiting.len());
-        self.junk_waiting.extend(arrived.iter().take(room).map(|m| m.key.clone()));
+        let room = WAITING_MAX.saturating_sub(self.junk_arriving.waiting.len());
+        self.junk_arriving.waiting.extend(arrived.iter().take(room).map(|m| m.key.clone()));
         false
     }
 
     /// Who the user knows can be told: what arrived before is looked at, where it still is.
     pub(in crate::session) fn file_junk_waiting(&mut self) {
-        for key in std::mem::take(&mut self.junk_waiting) {
+        for key in std::mem::take(&mut self.junk_arriving.waiting) {
             let folder = self.folder_state(&key.account, &key.folder);
             let Some(m) = folder.messages.iter().find(|m| m.key == key).cloned() else { continue };
-            if !m.flags.seen && self.junk_by_level(&m) && self.file_in_junk(&m) {
+            if self.junk_by_level(&m) && self.file_in_junk(&m) {
+                self.note_junk(&key.account, [&*m]);
                 self.new_mail.retain(|n| n.key != key);
             }
         }
@@ -102,7 +105,11 @@ impl Session {
     }
 
     /// Whether the level takes a message just arrived for junk.
-    pub(super) fn junk_by_level(&self, m: &Summary) -> bool {
+    pub(super) fn junk_by_level(&mut self, m: &Summary) -> bool {
+        self.looks_junk(m) && !self.was_junk(m)
+    }
+
+    fn looks_junk(&self, m: &Summary) -> bool {
         use MessageKind as K;
         let level = self.prefs.junk_level;
         let Some(senders) = self.senders.as_ref() else { return false };
@@ -110,7 +117,15 @@ impl Session {
         let day = self.clock.now.saturating_sub(86_400);
         let known = senders.check.knows(email) || (!senders.org.is_empty() && !is_external(email, &senders.org));
         let report = matches!(m.kind, K::NotDelivered | K::Delayed | K::Delivered | K::ReadReceipt | K::NotRead | K::RecallDone | K::RecallFailed);
-        if level == JunkLevel::None || known || report || m.received_at() < day || self.sender_safe(email) || self.sent_to_safe(m) {
+        if level == JunkLevel::None
+            || m.flags.seen
+            || !self.knows_whom_it_writes_to(&m.key.account)
+            || known
+            || report
+            || m.received_at() < day
+            || self.sender_safe(email)
+            || self.sent_to_safe(m)
+        {
             return false;
         }
         let plain = || m.marked_junk || matches!(senders.check.check(&m.from), Some(SenderWarning::Lookalike { .. }));

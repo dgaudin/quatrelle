@@ -104,7 +104,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .on_selection(has_selection)
         .asks(),
-        CommandSpec::new("junk.neverBlockList", "Never block this mailing list", "Home › Delete › Junk", |s, _| s.trust_lists_of_selection())
+        CommandSpec::new("junk.neverBlockList", "Never block this mailing list", "Home › Delete › Junk", |s, v| {
+            let only = match v.get("lists") {
+                None | Some(serde_json::Value::Null) => None,
+                Some(l) => Some(serde_json::from_value::<Vec<String>>(l.clone()).map_err(|_| CmdError::Params("`lists` is a list of addresses".into()))?),
+            };
+            s.trust_lists_of_selection(only.as_deref())
+        })
+        .params(r#"{"lists"?: [address] (only these, of the selection's lists)}"#)
             .on_selection(has_selection)
             .asks(),
         CommandSpec::new("junk.lists", "Junk Email options", "Home › Delete › Junk", |s, _| Ok(junk_lists(s))),
@@ -113,6 +120,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let code = p::req_str(v, "level")?;
             let level = JunkLevel::from_code(code).ok_or_else(|| CmdError::Params(format!("no level `{code}` (none, low, high or lists)")))?;
             s.prefs.junk_level = level;
+            s.junk_level_chosen();
             Ok(json!({"level": level.code()}))
         })
         .params(r#"{"level": "none" (blocked senders' mail only) | "low" (what the server marked as junk, and look-alike domains) | "high" (also strangers' mail sent in bulk or not addressed to you) | "lists" (all but the people you know and the safe lists)}"#)

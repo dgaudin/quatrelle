@@ -300,6 +300,10 @@ impl Session {
                 .collect(),
             None => Vec::new(),
         };
+        // What a level put in Junk, or the server did: taken out of it, it stays out.
+        if role == Some(FolderRole::Junk) {
+            self.note_junk_folder(account, folder, self.seen_uid.get(&k).copied());
+        }
         self.seen_uid.insert(k, max);
         // Moved here from another mailbox (its copy, under a new key): not new mail.
         let arrived = self.not_moved_across(account, arrived);

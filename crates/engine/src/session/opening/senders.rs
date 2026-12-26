@@ -95,7 +95,7 @@ impl Session {
     fn keep_senders_if_changed(&mut self) {
         let stamp = self.senders_stamp();
         let (same_people, same_pim) = match &self.senders {
-            Some(s) if s.stamp == stamp => return,
+            Some(s) if s.stamp == stamp => return self.note_sent_read(),
             Some(s) => ((&s.stamp.accounts, s.stamp.book) == (&stamp.accounts, stamp.book), s.stamp.pim == stamp.pim),
             None => (false, false),
         };
@@ -116,6 +116,7 @@ impl Session {
                 self.senders = Some(Senders { stamp, check, org, gathered, cards });
             }
         }
+        self.note_sent_read();
         self.file_junk_waiting();
         self.warn_open();
     }

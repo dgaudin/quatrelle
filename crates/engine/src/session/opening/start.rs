@@ -167,7 +167,7 @@ impl Session {
             contacts: Contacts::default(),
             people: mailboxes::People::default(),
             senders: None,
-            junk_waiting: Vec::new(),
+            junk_arriving: Default::default(),
             smime: HashMap::new(),
             trust_roots: Vec::new(),
             opened: security::Opened::default(),

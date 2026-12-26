@@ -741,6 +741,7 @@ impl MailApp {
             self.session.restore_views();
             self.session.prefs.carry_over_webex_rooms();
             self.session.follow_public_favorites();
+            self.session.junk_level_chosen();
             spellcheck::set_personal(self.session.prefs.spelling.clone());
             self.session.note_new_calendars();
             self.session.refresh_list();

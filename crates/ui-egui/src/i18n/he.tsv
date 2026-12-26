@@ -5369,6 +5369,8 @@ Junk level	High	גבוהה
 	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	דואר שנשלח לכתובות אלה לעולם אינו נחשב לזבל: רשימות התפוצה שאליהן נשלח דואר ממך או שיש לך מינוי אליהן.
 	No recipients yet.	אין נמענים עדיין.
 	Never block this mailing list	לעולם אל תחסום רשימת תפוצה זו
+	Never treat mail sent here as junk?	לעולם לא להתייחס לדואר שנשלח לכאן כאל דואר זבל?
+	Mail written or copied there stays out of Junk Email, whoever sends it. Make sure it's a mailing list, not a person.	דואר שנכתב או נשלח כהעתק לכתובת זו לא יגיע לדואר הזבל, יהיה השולח אשר יהיה. ודאו שזו רשימת תפוצה ולא אדם.
 	Mail sent to the list this message was written to is never treated as junk	דואר שנשלח לרשימה שאליה נכתבה הודעה זו לעולם אינו נחשב לזבל
 	Mail sent to {list} is never treated as junk	דואר שנשלח אל {list} לעולם אינו נחשב לזבל
 	Mail sent to {n} lists is never treated as junk	דואר שנשלח אל {n} רשימות לעולם אינו נחשב לזבל

@@ -120,6 +120,7 @@ fn restore(s: &mut Session, mut p: Prefs) {
     s.prefs = p;
     s.cal_mode = s.prefs.calendar_look.mode();
     s.prefs.carry_over_webex_rooms();
+    s.junk_level_chosen();
     s.refresh_list();
 }
 

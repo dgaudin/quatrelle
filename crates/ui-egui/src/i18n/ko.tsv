@@ -5371,6 +5371,8 @@ Junk level	High	높음
 	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	이 주소로 보낸 메일은 정크로 처리되지 않습니다. 메일을 보내거나 구독하는 메일링 리스트를 추가하세요.
 	No recipients yet.	아직 받는 사람이 없습니다.
 	Never block this mailing list	이 메일링 리스트 차단 안 함
+	Never treat mail sent here as junk?	여기로 보낸 메일을 정크로 처리하지 않을까요?
+	Mail written or copied there stays out of Junk Email, whoever sends it. Make sure it's a mailing list, not a person.	이 주소로 보내거나 참조한 메일은 보낸 사람이 누구든 정크 메일로 이동하지 않습니다. 개인이 아니라 메일링 리스트인지 확인하세요.
 	Mail sent to the list this message was written to is never treated as junk	이 메일이 보내진 목록으로 온 메일은 정크로 처리되지 않습니다
 	Mail sent to {list} is never treated as junk	{list}(으)로 보낸 메일은 정크로 처리되지 않습니다
 	Mail sent to {n} lists is never treated as junk	{n}개 목록으로 보낸 메일은 정크로 처리되지 않습니다

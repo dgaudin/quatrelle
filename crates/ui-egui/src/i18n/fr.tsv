@@ -5372,6 +5372,8 @@ Junk level	High	Élevé
 	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	Les messages envoyés à ces adresses ne sont jamais traités comme indésirables : les listes de diffusion auxquelles vous écrivez ou êtes abonné.
 	No recipients yet.	Aucun destinataire pour l'instant.
 	Never block this mailing list	Ne jamais bloquer cette liste de diffusion
+	Never treat mail sent here as junk?	Ne jamais traiter le courrier envoyé ici comme indésirable ?
+	Mail written or copied there stays out of Junk Email, whoever sends it. Make sure it's a mailing list, not a person.	Le courrier écrit ou mis en copie à cette adresse n'ira pas dans le courrier indésirable, quel que soit l'expéditeur. Vérifiez qu'il s'agit d'une liste de diffusion, pas d'une personne.
 	Mail sent to the list this message was written to is never treated as junk	Les messages envoyés à la liste à laquelle ce message est adressé ne sont jamais traités comme indésirables
 	Mail sent to {list} is never treated as junk	Les messages envoyés à {list} ne sont jamais traités comme indésirables
 	Mail sent to {n} lists is never treated as junk	Les messages envoyés à {n} listes ne sont jamais traités comme indésirables

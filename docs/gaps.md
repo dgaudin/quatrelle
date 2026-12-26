@@ -1179,8 +1179,11 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   there and look-alike domains; high, also strangers' mail sent in bulk or not addressed to the user; safe
   lists only, all but the people known. Never the contacts', the organisation's, whoever was written to, nor a
   delivery report; and **safe recipients** are the mailing lists whose mail is never junk. It goes by the
-  message's fields, never by its words: nothing learns, and a message listed without all its headers (Exchange,
-  Microsoft 365) can't be known as marked by the server.
+  message's fields, never by its words: nothing learns. The server's mark is read from the header IMAP and JMAP list a message with, and
+  Microsoft 365 where only a few come at once; not from Exchange's list (EWS), nor from Microsoft 365's longer
+  ones, so low files less there. Mail taken out of Junk, here or on another device, isn't put back by a level (a
+  month of it remembered on this computer, 5000 messages an account), nor is mail already read when it comes;
+  one filed, taken out and left unread elsewhere before this computer ever saw it can't be told from new mail.
   And an IMAP folder can be **unsubscribed from** (its menu), or the server's folders ticked one by one (IMAP
   folders…): one unsubscribed from leaves the list and this computer, never the server. Every other folder is
   shown as before, subscribed to or not, unless only the subscribed ones are asked for. The folders with a

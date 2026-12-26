@@ -117,6 +117,7 @@ impl Session {
             return Ok(());
         }
         self.note_moved_across(account, &op);
+        self.note_moved_in(account, &op);
         let local = self.account(account).is_none_or(AccountState::is_local);
         // Marking mail read or filing it in a category leaves the words where they were; moving
         // or deleting messages changes what the folders hold. Either way the search index stays:

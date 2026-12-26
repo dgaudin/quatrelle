@@ -19,6 +19,7 @@ impl Dialog {
                 self,
                 Dialog::ConfirmDelete { .. }
                     | Dialog::ConfirmDeleteContact { .. }
+                    | Dialog::TrustLists { .. }
                     | Dialog::ConfirmDeleteServerRule { .. }
                     | Dialog::ConfirmDeleteTask { .. }
                     | Dialog::TalkEndPoll(_)
@@ -81,6 +82,7 @@ impl Dialog {
             self,
             Dialog::MoveTo { .. }
                 | Dialog::ConfirmDelete { .. }
+                | Dialog::TrustLists { .. }
                 | Dialog::NewCategory { .. }
                 | Dialog::QuickStep(_)
                 | Dialog::Preview { .. }

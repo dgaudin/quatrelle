@@ -5370,6 +5370,8 @@ Junk level	High	Hoog
 	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	E-mail die naar deze adressen is verzonden, wordt nooit als ongewenst behandeld: de mailinglijsten waaraan u schrijft of waarop u geabonneerd bent.
 	No recipients yet.	Nog geen geadresseerden.
 	Never block this mailing list	Deze mailinglijst nooit blokkeren
+	Never treat mail sent here as junk?	E-mail die hierheen wordt gestuurd nooit als ongewenst behandelen?
+	Mail written or copied there stays out of Junk Email, whoever sends it. Make sure it's a mailing list, not a person.	E-mail die (ook in kopie) daarheen gaat, komt niet bij Ongewenste e-mail terecht, wie de afzender ook is. Controleer of het een mailinglijst is en geen persoon.
 	Mail sent to the list this message was written to is never treated as junk	E-mail aan de lijst waaraan dit bericht is gericht, wordt nooit als ongewenst behandeld
 	Mail sent to {list} is never treated as junk	E-mail aan {list} wordt nooit als ongewenst behandeld
 	Mail sent to {n} lists is never treated as junk	E-mail aan {n} lijsten wordt nooit als ongewenst behandeld

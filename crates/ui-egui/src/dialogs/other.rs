@@ -170,6 +170,27 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             }
             !cancel
         }
+        Dialog::TrustLists { lists } => {
+            ui.set_width(400.0_f32.min(ui.ctx().content_rect().width() - 48.0));
+            title(ui, t, "Never treat mail sent here as junk?");
+            egui::ScrollArea::vertical().max_height(120.0).show(ui, |ui| {
+                for l in lists.iter() {
+                    ui.add(egui::Label::new(RichText::new(l.as_str()).strong()).wrap());
+                }
+            });
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new(tl!(
+                    "Mail written or copied there stays out of Junk Email, whoever sends it. Make sure it's a mailing list, not a person."
+                ))
+                .color(t.dim),
+            );
+            let (ok, cancel) = buttons(ui, t, "Add", true);
+            if ok {
+                acts.push(Action::Run("junk.neverBlockList", json!({"lists": lists})));
+            }
+            !(ok || cancel)
+        }
         // A rule the server runs, deleted there for every program that reads the mailbox: the
         // engine takes it only confirmed, so it's asked here first, naming it.
         Dialog::ConfirmDeleteServerRule { account, id, name, back, replace_copy } => {

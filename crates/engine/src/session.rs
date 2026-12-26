@@ -517,7 +517,7 @@ pub struct Session {
     pub(crate) senders: Option<opening::Senders>,
     /// Mail that arrived before who the user knows could be told, for Junk Email's level
     /// (`organize/junk/level.rs`).
-    junk_waiting: Vec<MessageKey>,
+    junk_arriving: organize::junk::JunkArriving,
     /// S/MIME: each account's settings, the roots trusted for email, decrypted messages (in
     /// memory only: the MIME entity inside, and whether it was authenticated), the ones being
     /// decrypted and why others couldn't be, and messages waiting to be signed or encrypted.

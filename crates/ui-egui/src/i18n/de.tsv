@@ -5368,6 +5368,8 @@ Junk level	High	Hoch
 	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	E-Mails an diese Adressen werden nie als Junk behandelt: die Mailinglisten, an die Sie schreiben oder die Sie abonniert haben.
 	No recipients yet.	Noch keine Empfänger.
 	Never block this mailing list	Diese Mailingliste nie blockieren
+	Never treat mail sent here as junk?	An diese Adresse gesendete E-Mails nie als Junk behandeln?
+	Mail written or copied there stays out of Junk Email, whoever sends it. Make sure it's a mailing list, not a person.	E-Mails, die dorthin oder in Kopie dorthin gehen, landen nie in Junk-E-Mail, egal von wem sie kommen. Vergewissern Sie sich, dass es eine Mailingliste ist und keine Person.
 	Mail sent to the list this message was written to is never treated as junk	E-Mails an die Liste, an die diese Nachricht ging, werden nie als Junk behandelt
 	Mail sent to {list} is never treated as junk	E-Mails an {list} werden nie als Junk behandelt
 	Mail sent to {n} lists is never treated as junk	E-Mails an {n} Listen werden nie als Junk behandelt

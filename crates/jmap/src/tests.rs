@@ -682,3 +682,15 @@ fn a_sessions_addresses_on_a_neighbour_get_no_password() {
     assert_eq!(c.api, "https://ssl0.hoster.example/api/");
     assert!(c.events_url().is_some());
 }
+
+/// A message is listed with its header: what its server's junk filter wrote there is known before
+/// its source is read.
+#[test]
+fn a_message_listed_says_whether_its_server_marked_it_as_junk() {
+    let listed = |value: &str| {
+        let e = serde_json::json!({"id": "A", "headers": [{"name": "Subject", "value": " Offer"}, {"name": "X-Spam-Flag", "value": value}]});
+        crate::state::email_summary(&e, quatrelle_model::MessageKey::default())
+    };
+    assert!(listed(" YES").marked_junk && !listed(" NO").marked_junk);
+    assert_eq!(listed(" YES").subject, "Offer");
+}

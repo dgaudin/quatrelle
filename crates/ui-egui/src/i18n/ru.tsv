@@ -5373,6 +5373,8 @@ Junk level	High	Высокий
 	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	Письма, отправленные на эти адреса, никогда не считаются нежелательными: списки рассылки, в которые вы пишете или на которые подписаны.
 	No recipients yet.	Получателей пока нет.
 	Never block this mailing list	Никогда не блокировать этот список рассылки
+	Never treat mail sent here as junk?	Никогда не считать нежелательными письма, отправленные сюда?
+	Mail written or copied there stays out of Junk Email, whoever sends it. Make sure it's a mailing list, not a person.	Письма, отправленные на этот адрес или в копии на него, не попадут в нежелательную почту, кто бы их ни отправил. Убедитесь, что это список рассылки, а не человек.
 	Mail sent to the list this message was written to is never treated as junk	Письма в список, которому адресовано это сообщение, никогда не считаются нежелательными
 	Mail sent to {list} is never treated as junk	Письма на {list} никогда не считаются нежелательными
 	Mail sent to {n} lists is never treated as junk	Письма в списки ({n}) никогда не считаются нежелательными

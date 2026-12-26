@@ -263,6 +263,14 @@ impl Session {
         self.contacts.at.is_some() || !self.contacts.todo.is_empty() || self.contacts.saved_changed
     }
 
+    /// How far a folder was read into the address book (its numbering, and the last number read);
+    /// `None` when it never was, or has more to read.
+    pub(crate) fn contacts_mark(&self, account: &str, folder: &str) -> Option<(u32, u32)> {
+        let k = (account.to_string(), folder.to_string());
+        let more = self.contacts.todo.contains(&k) || self.contacts.at.as_ref().is_some_and(|r| r.folder == k);
+        self.contacts.marks.get(&k).copied().filter(|_| !more)
+    }
+
     /// Bumped whenever what the address book answers changes.
     pub fn contacts_revision(&self) -> u64 {
         self.contacts.revision

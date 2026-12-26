@@ -5383,6 +5383,8 @@ Junk level	High	高
 	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	寄到這些位址的郵件絕不會被視為垃圾郵件：您寄信或訂閱的郵寄清單。
 	No recipients yet.	尚無收件者。
 	Never block this mailing list	永不封鎖此郵寄清單
+	Never treat mail sent here as junk?	永不將傳送到此處的郵件視為垃圾郵件？
+	Mail written or copied there stays out of Junk Email, whoever sends it. Make sure it's a mailing list, not a person.	無論寄件者是誰，傳送或副本至該地址的郵件都不會進入垃圾郵件。請確認它是郵寄清單，而不是某個人。
 	Mail sent to the list this message was written to is never treated as junk	寄到此郵件所寄清單的郵件絕不會被視為垃圾郵件
 	Mail sent to {list} is never treated as junk	寄到 {list} 的郵件絕不會被視為垃圾郵件
 	Mail sent to {n} lists is never treated as junk	寄到 {n} 個清單的郵件絕不會被視為垃圾郵件

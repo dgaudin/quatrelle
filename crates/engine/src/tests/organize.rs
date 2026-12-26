@@ -7,6 +7,7 @@
 use super::*;
 
 mod junk_level;
+mod junk_once;
 mod microsoft365;
 mod named;
 mod quick_steps;
