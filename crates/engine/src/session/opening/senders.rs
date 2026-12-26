@@ -131,6 +131,7 @@ impl Session {
                 let mut h = std::hash::DefaultHasher::new();
                 account.hash(&mut h);
                 c.card.display().hash(&mut h);
+                c.card.short_name().hash(&mut h);
                 for e in &c.card.emails {
                     e.value.hash(&mut h);
                 }
@@ -167,9 +168,11 @@ impl Session {
         }
         for p in self.pim.values() {
             for c in &p.cards {
-                let name = c.card.display();
-                for e in &c.card.emails {
-                    people.add_named(&name, &e.value);
+                // Shown with their middle name, they're known without it too.
+                for name in std::iter::once(c.card.display()).chain(c.card.short_name()) {
+                    for e in &c.card.emails {
+                        people.add_named(&name, &e.value);
+                    }
                 }
             }
         }

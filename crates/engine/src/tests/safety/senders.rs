@@ -137,6 +137,25 @@ fn known_people_come_from_accounts_cards_written_and_directory() {
     done(s);
 }
 
+/// A contact shown with their middle name is known without it too, as most people sign: that name
+/// on another address is said. The same with the name an Exchange server made of the parts.
+#[test]
+fn a_middle_name_shown_hides_no_impostor() {
+    let mut s = zoe_session("senders-middle");
+    s.run("contact.create", &json!({"given": "Zoé", "middle": "Anne", "family": "Martin", "emails": ["zoe.martin@corp.example"]})).unwrap();
+    let ana = json!({"name": "Ana Rosa Lima", "given": "Ana", "middle": "Rosa", "family": "Lima", "emails": ["ana.lima@corp.example"]});
+    s.run("contact.create", &ana).unwrap();
+    assert!(s.people("Martin").iter().any(|p| p.card.display() == "Zoé Anne Martin"));
+    let cases = [("Zoé Martin", "zoe.martin"), ("Martin, Zoe", "zoe.martin"), ("Zoé Anne Martin", "zoe.martin"), ("Ana Lima", "ana.lima")];
+    for (n, (name, local)) in (0..).zip(cases) {
+        deliver(&mut s, n, (name, &format!("{local}@gmail.com")), "Invoice");
+        let known = format!("{local}@corp.example");
+        assert!(matches!(warning(&s), Some(SenderWarning::NameOfKnownPerson { known: k, .. }) if k == known), "{name}: {:?}", warning(&s));
+    }
+    deliver(&mut s, 10, ("Zoé Martin", "zoe.martin@corp.example"), "Lunch");
+    assert_eq!(warning(&s), None, "her own address");
+}
+
 #[test]
 fn saving_the_sender_as_a_contact_takes_the_warning_away() {
     let mut s = zoe_session("senders-saved");

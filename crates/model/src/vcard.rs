@@ -362,17 +362,32 @@ impl Card {
     /// address: the name is written with it in the messages sent to them, and is one the warnings
     /// know them by, which neither a nickname of the user's own nor a company is.
     pub fn display(&self) -> String {
+        if !self.name.trim().is_empty() {
+            return self.name.trim().to_string();
+        }
         let [additional, _, _] = self.name_extras();
         let (given, middle, family) = (self.given.trim(), additional.trim(), self.family.trim());
         let names = if given.is_empty() && family.is_empty() { String::new() } else { [given, middle, family].join(" ") };
         let names = names.split_whitespace().collect::<Vec<_>>().join(" ");
         let value = |list: &[Typed]| list.iter().map(|x| x.value.trim()).find(|v| !v.is_empty()).unwrap_or_default().to_string();
-        [self.name.clone(), names, value(&self.emails), additional, self.nickname.clone(), self.org.clone(), value(&self.phones)]
+        [names, value(&self.emails), additional, self.nickname.clone(), self.org.clone(), value(&self.phones)]
             .iter()
             .map(|name| name.trim())
             .find(|name| !name.is_empty())
             .unwrap_or_default()
             .to_string()
+    }
+
+    /// The first and family names alone, when the name shown has the middle one too: how most people
+    /// sign, so whoever wears it is looked at as whoever wears the whole.
+    pub fn short_name(&self) -> Option<String> {
+        let [additional, _, _] = self.name_extras();
+        let (given, middle, family) = (self.given.trim(), additional.trim(), self.family.trim());
+        if given.is_empty() || middle.is_empty() || family.is_empty() {
+            return None;
+        }
+        let whole = crate::lookalike::name_key(&format!("{given} {middle} {family}"));
+        (crate::lookalike::name_key(&self.display()) == whole).then(|| format!("{given} {family}"))
     }
 
     /// The parts of the name beyond the first and family names, as plain text: the additional
