@@ -6,15 +6,39 @@
 //! - **Linux and the BSDs:** what the desktop tells systemd's logind (`LockedHint` of the session
 //!   Quatrelle is in, [org.freedesktop.login1]), and its screen saver (`GetActive`). A screen
 //!   locker that tells neither isn't seen.
+//! - **Windows:** the desktop that takes the keyboard isn't one of the user's (the sign-in screen's
+//!   can't be opened), or the program in front is the lock screen.
 //!
 //! [org.freedesktop.login1]: https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html
 
+#[cfg(not(windows))]
 use std::time::Duration;
 
 /// How long each is waited for.
+#[cfg(not(windows))]
 const LIMIT: Duration = Duration::from_secs(2);
 
 /// Whether the screen is locked; `None` when nothing says so.
+#[cfg(windows)]
+pub(crate) fn locked() -> Option<bool> {
+    use winsafe::{HDESK, HPROCESS, HWND, co};
+    if HDESK::OpenInputDesktop(None, false, co::DESKTOP_RIGHTS::READOBJECTS).is_err() {
+        return Some(true);
+    }
+    let (_, front) = HWND::GetForegroundWindow()?.GetWindowThreadProcessId();
+    let program = HPROCESS::OpenProcess(co::PROCESS::QUERY_LIMITED_INFORMATION, false, front).ok()?;
+    let path = program.QueryFullProcessImageName(co::PROCESS_NAME::WIN32).ok()?;
+    Some(locks(&path))
+}
+
+/// Whether the program at `path` is one that locks Windows' screen.
+#[cfg(any(windows, test))]
+fn locks(path: &str) -> bool {
+    path.rsplit(['\\', '/']).next().is_some_and(|name| ["LockApp.exe", "LogonUI.exe"].iter().any(|l| l.eq_ignore_ascii_case(name)))
+}
+
+/// Whether the screen is locked; `None` when nothing says so.
+#[cfg(not(windows))]
 pub(crate) fn locked() -> Option<bool> {
     zbus::block_on(async {
         let mut said = Vec::new();
@@ -34,16 +58,19 @@ pub(crate) fn locked() -> Option<bool> {
 }
 
 /// Locked as soon as one says so; unlocked when one does and none says otherwise.
+#[cfg(any(not(windows), test))]
 fn agreed(said: &[Option<bool>]) -> Option<bool> {
     if said.contains(&Some(true)) { Some(true) } else { said.contains(&Some(false)).then_some(false) }
 }
 
+#[cfg(not(windows))]
 async fn property(bus: &zbus::Connection, name: &str, path: &str, interface: &str, property: &str) -> Option<bool> {
     let object = zbus::Proxy::new(bus, name, path, interface).await.ok()?;
     object.get_property::<bool>(property).await.ok()
 }
 
 /// A screen saver running already (one that isn't is not started for the question).
+#[cfg(not(windows))]
 async fn active(bus: &zbus::Connection, name: &str, path: &str) -> Option<bool> {
     let owned =
         bus.call_method(Some("org.freedesktop.DBus"), "/org/freedesktop/DBus", Some("org.freedesktop.DBus"), "NameHasOwner", &name).await.ok()?;
@@ -64,6 +91,12 @@ mod tests {
         assert_eq!(agreed(&[None, Some(false)]), Some(false));
         assert_eq!(agreed(&[None, None]), None);
         assert_eq!(agreed(&[]), None);
+    }
+
+    #[test]
+    fn the_programs_that_lock_windows_are_known() {
+        assert!(locks(r"C:\Windows\SystemApps\Microsoft.LockApp_cw5n1h2txyewy\LockApp.exe") && locks(r"C:\WINDOWS\system32\logonui.exe"));
+        assert!(!locks(r"C:\Windows\explorer.exe") && !locks(r"C:\LockApp.exe\other.exe") && !locks(""));
     }
 
     /// Run by hand: `cargo test -p quatrelle what_this_computer_says -- --ignored --nocapture`.

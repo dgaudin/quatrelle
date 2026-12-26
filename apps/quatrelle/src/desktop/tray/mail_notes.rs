@@ -22,12 +22,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use futures_lite::StreamExt as _;
-use quatrelle_engine::MailButton;
-use quatrelle_engine::model::MessageKey;
 use quatrelle_ui_egui::MailNote;
 use zbus::Variant;
 
-use super::notified::{Chime, Clicks};
+use super::notified::{Chime, Clicks, Locked, Target};
 use crate::desktop::{off_thread, shown_as_text};
 
 const SERVER: &str = "org.freedesktop.Notifications";
@@ -39,9 +37,6 @@ const UP_MAX: usize = 50;
 const EARLY_MAX: usize = 16;
 /// How long a call to the notification server is waited for: it answers at once, or it's stuck.
 const CALL_LIMIT: Duration = Duration::from_secs(10);
-
-/// Whether the computer is locked, as far as it can be told ([`super::locked`]).
-type Locked = fn() -> Option<bool>;
 
 /// New mail's notifications up; dropped with the window, they go with it.
 #[derive(Default)]
@@ -79,9 +74,7 @@ type Sender = Option<String>;
 struct Up {
     id: u32,
     server: Sender,
-    opens: Option<MessageKey>,
-    buttons: Vec<MailButton>,
-    discreet: bool,
+    about: Target,
 }
 
 fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -107,7 +100,7 @@ impl MailNotes {
 
     /// Take them all back: the mail they announced is read.
     pub(crate) fn withdraw(&self) {
-        let up = std::mem::take(&mut held(&self.0.up).list);
+        let up = self.0.numbers();
         if !up.is_empty() {
             let me = self.0.clone();
             off_thread(std::thread::Builder::new().name("notify-close".into()), "notification", move || me.close(&up));
@@ -118,7 +111,7 @@ impl MailNotes {
 impl Drop for MailNotes {
     /// A second at most: Quatrelle is closing.
     fn drop(&mut self) {
-        let up = std::mem::take(&mut held(&self.0.up).list);
+        let up = self.0.numbers();
         if up.is_empty() {
             return;
         }
@@ -135,6 +128,11 @@ impl Drop for MailNotes {
 }
 
 impl Shared {
+    /// The numbers of those up, followed no more.
+    fn numbers(&self) -> Vec<u32> {
+        std::mem::take(&mut held(&self.up).list).into_iter().map(|up| up.id).collect()
+    }
+
     /// The connection, made with `open` when there's none: what the server can do asked, and what
     /// is pressed listened for before anything is shown.
     fn link(&self, open: impl FnOnce() -> zbus::Result<zbus::Connection>, clicks: &Clicks, locked: Locked) -> Result<Link, String> {
@@ -177,18 +175,21 @@ impl Shared {
     }
 
     fn show(&self, link: &Link, note: &MailNote, clicks: &Clicks, locked: Locked) -> Result<(), String> {
-        // (`locked` asks the desktop: only when it matters.)
-        let none = !link.buttons || note.buttons.is_empty() || note.discreet && locked() != Some(false);
-        let buttons: &[(MailButton, String)] = if none { &[] } else { &note.buttons };
+        let mail = |buttons| Target::Mail { opens: note.opens.clone(), buttons, discreet: note.discreet };
+        let mut about = mail(if link.buttons { note.buttons.clone() } else { Vec::new() });
+        let buttons = about.buttons(locked);
+        if buttons.is_empty() {
+            about = mail(Vec::new());
+        }
         let mut actions: Vec<&str> = Vec::new();
         if self.opens && note.opens.is_some() {
             actions.extend(["default", tl!("Open")]);
         }
-        for (b, words) in buttons {
-            actions.extend([b.code(), words.as_str()]);
+        for (code, words) in &buttons {
+            actions.extend([code, words.as_str()]);
         }
         let mut hints: HashMap<&str, Variant<'_>> = HashMap::new();
-        if let Some(sound) = Chime::new_mail(note.sound).name_on(false, false) {
+        if let Some(sound) = Chime::new_mail(note.sound).name_on(false) {
             hints.insert("sound-name", Variant::from(sound));
         }
         // For how long is the server's choice (-1).
@@ -208,7 +209,7 @@ impl Shared {
             if notes.asked == 0 {
                 notes.early.clear();
             }
-            let up = Up { id, server, opens: note.opens.clone(), buttons: buttons.iter().map(|(b, _)| *b).collect(), discreet: note.discreet };
+            let up = Up { id, server, about };
             let late = match late {
                 Some(action) => Some((up, action)),
                 None => {
@@ -217,20 +218,20 @@ impl Shared {
                 }
             };
             let excess = notes.list.len().saturating_sub(UP_MAX);
-            (late, notes.list.drain(..excess).collect::<Vec<Up>>())
+            (late, notes.list.drain(..excess).map(|up| up.id).collect::<Vec<u32>>())
         };
         if let Some((up, action)) = late {
-            pressed(&up, &action, clicks, locked);
+            clicks.pressed(up.about, &action, locked);
         }
         self.close(&dropped);
         Ok(())
     }
 
     /// Take these back.
-    fn close(&self, up: &[Up]) {
+    fn close(&self, up: &[u32]) {
         let Some(link) = held(&self.link).clone() else { return };
-        for n in up {
-            if let Err(e) = zbus::block_on(link.bus.call_method(Some(SERVER), PATH, Some(SERVER), "CloseNotification", &n.id)) {
+        for id in up {
+            if let Err(e) = zbus::block_on(link.bus.call_method(Some(SERVER), PATH, Some(SERVER), "CloseNotification", id)) {
                 log::warn!("notification: {e}");
                 return;
             }
@@ -261,33 +262,16 @@ impl Shared {
                 }
             }
         };
-        pressed(&up, &action, clicks, locked);
+        clicks.pressed(up.about, &action, locked);
         // Answered, it has nothing more to answer: a server that leaves it up is asked to take it.
         if !action.is_empty() {
-            self.close(std::slice::from_ref(&up));
+            self.close(&[up.id]);
         }
     }
 }
 
 fn sender(m: &zbus::Message) -> Sender {
     m.header().sender().map(|s| s.to_string())
-}
-
-/// `action` pressed on `up`: left for the window, which it wakes.
-fn pressed(up: &Up, action: &str, clicks: &Clicks, locked: Locked) {
-    if action == "default" {
-        log::info!("notification clicked");
-        clicks.clicked(up.opens.clone());
-        return;
-    }
-    let Some(what) = MailButton::from_code(action).filter(|b| up.buttons.contains(b)) else { return };
-    if up.discreet && locked() != Some(false) {
-        log::info!("notification: {action} pressed while the computer is locked, or may be: nothing done");
-        return;
-    }
-    if let Some(key) = up.opens.clone() {
-        clicks.mail_pressed(key, what);
-    }
 }
 
 #[cfg(test)]

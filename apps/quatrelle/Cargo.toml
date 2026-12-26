@@ -49,8 +49,6 @@ rfd = "0.17"
 open = "5"
 # Pictures pasted into a message.
 arboard = { version = "3", default-features = false, features = ["image-data"] }
-# Desktop notifications for new mail (toasts, Notification Center, freedesktop notifications).
-notify-rust = { version = "4", default-features = false, features = ["z"] }
 # Decodes the window icon (assets/app-icon).
 image = { version = "0.25", default-features = false, features = ["png"] }
 # Passwords live in the system keychain, never in Quatrelle's files.
@@ -70,7 +68,15 @@ tikv-jemalloc-ctl = { version = "0.6", features = ["stats"] }
 # Icon + VERSIONINFO for quatrelle.exe; build.rs only uses it when the target is Windows.
 winresource = "0.1"
 
+[target.'cfg(not(target_os = "windows"))'.dependencies]
+# Desktop notifications (Notification Center, freedesktop notifications; Windows' are below).
+notify-rust = { version = "4", default-features = false, features = ["z"] }
+
 [target.'cfg(target_os = "windows")'.dependencies]
+# Notifications with their buttons (`desktop/tray/toasts.rs`): WinRT, which this crate offers in
+# safe functions (its Win32 half is `unsafe`, and isn't called). The version winprint uses, so
+# it's built once.
+windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications"] }
 # The clipboard's HTML as the program that copied wrote it (`desktop::clipboard_html`): arboard
 # reads its fragment alone. The version arboard uses, so it's built once.
 clipboard-win = "5.4"

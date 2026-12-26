@@ -8,9 +8,8 @@
 //!   is the freedesktop theme's `phone-incoming-call` when a sounds folder of the XDG data
 //!   directories has it, else the new mail sound.
 //! - **Windows and macOS:** one notification with the call sound (Windows' `Call`, the Mac's
-//!   default sound), not said again (they would pile up); their notifications have no buttons
-//!   without unsafe code, so Join and Ignore are in the window's bar. A click brings the window
-//!   forward at the conversation.
+//!   default sound), not said again (they would pile up), without buttons: Join and Ignore are in
+//!   the window's bar. A click brings the window forward at the conversation.
 //!
 //! A ring without the sound (`sound` false: notifications off or do not disturb) is as quiet.
 

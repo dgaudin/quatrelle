@@ -5,15 +5,15 @@
 //! one clicked (issue #273): what it was about, kept for the window's next frame, and the window
 //! woken for it (minimized or in the notification area, it draws none by itself).
 //!
-//! Windows: the toast's click while it shows. Linux and the BSDs: the notification's default
-//! action, a click on it, while the notification server keeps it (its list of them too). macOS:
-//! a click, in Notification Center too, until it's cleared.
+//! Windows (`toasts.rs`): the toast's click, in the notification center too. Linux and the BSDs: the
+//! notification's default action, a click on it, while the notification server keeps it (its list
+//! of them too). macOS: a click, in Notification Center too, until it's cleared.
 //!
 //! A notification can be about a conversation, Talk's or Teams' ([`Target::Chat`]): clicked, the
-//! window comes forward at its message ([`Clicks::take_chat`]). On Linux and the BSDs it has the
-//! buttons Reply and Mark as read where the notification server says it draws buttons
-//! ([`has_buttons`]); Windows' and macOS' have none without unsafe code. New mail's own, there, are
-//! `mail_notes.rs`'s.
+//! window comes forward at its message ([`Clicks::take_chat`]). It has the buttons Reply and Mark as
+//! read on Windows, and on Linux and the BSDs where the notification server says it draws buttons
+//! ([`has_buttons`]); macOS' have none without unsafe code. New mail's have theirs the same way
+//! (`mail_notes.rs` on Linux and the BSDs).
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -22,9 +22,12 @@ use quatrelle_engine::model::MessageKey;
 
 use quatrelle_ui_egui::{ChatButtons, ChatNoteAction, ChatSpot};
 
+#[cfg(not(windows))]
 use super::super::{Desktop, off_thread, shown_as_text};
 #[cfg(windows)]
-use crate::toast;
+pub(crate) use super::toasts::show_for;
+#[cfg(windows)]
+use crate::desktop::Desktop;
 
 /// The sound a notification makes: none, the system's new mail sound (issue #308), its reminder
 /// sound, or the incoming call's.
@@ -44,29 +47,36 @@ impl Chime {
     }
 
     /// The sound put on a notification, by its name on this system.
+    #[cfg(not(windows))]
     pub(crate) fn put_on(self, n: &mut notify_rust::Notification) {
-        if let Some(name) = self.name_on(cfg!(windows), cfg!(target_os = "macos")) {
+        if let Some(name) = self.name_on(cfg!(target_os = "macos")) {
             n.sound_name(name);
         }
     }
 
-    /// The sound's name as notify-rust takes it: on Windows a toast's sound event (`Mail` is
-    /// written `ms-winsoundevent:Notification.Mail`, the sound Windows' settings call New Mail
-    /// Notification; none is a toast marked silent); on a Mac its default notification sound for
-    /// either; elsewhere the freedesktop sound theme's names, which the notification server plays.
-    pub(super) fn name_on(self, windows: bool, mac: bool) -> Option<&'static str> {
+    /// The sound's name as notify-rust takes it: on a Mac its default notification sound for
+    /// any; elsewhere the freedesktop sound theme's names, which the notification server plays.
+    #[cfg_attr(windows, allow(dead_code))]
+    pub(super) fn name_on(self, mac: bool) -> Option<&'static str> {
         match self {
             Chime::Silent => None,
-            _ if windows => Some(match self {
-                Chime::NewMail => "Mail",
-                Chime::Call => "Call",
-                _ => "Reminder",
-            }),
             _ if mac => Some("NSUserNotificationDefaultSoundName"),
             Chime::NewMail => Some("message-new-email"),
             Chime::Reminder => Some("alarm-clock-elapsed"),
             Chime::Call => Some("phone-incoming-call"),
         }
+    }
+
+    /// Windows' sound event for it (the sound its settings call New Mail Notification, for new
+    /// mail); none is a toast marked silent.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(super) fn toast_sound(self) -> Option<&'static str> {
+        Some(match self {
+            Chime::Silent => return None,
+            Chime::NewMail => "ms-winsoundevent:Notification.Mail",
+            Chime::Reminder => "ms-winsoundevent:Notification.Reminder",
+            Chime::Call => "ms-winsoundevent:Notification.Looping.Call",
+        })
     }
 }
 
@@ -82,25 +92,47 @@ pub(crate) fn show(d: &Desktop, title: &str, body: &str, opens: Option<MessageKe
     show_for(d, title, body, Target::Message(opens), chime);
 }
 
+/// Whether the computer is locked, as far as it can be told (`locked.rs`).
+pub(super) type Locked = fn() -> Option<bool>;
+
 /// What a notification is about, brought forward when it's clicked.
 pub(crate) enum Target {
     /// A message (or nothing in particular).
     Message(Option<MessageKey>),
-    /// A conversation, and the words of its buttons (Linux and the BSDs alone have some).
-    Chat(ChatSpot, #[cfg_attr(any(windows, target_os = "macos"), allow(dead_code))] Option<ChatButtons>),
+    /// A conversation, and the words of its buttons (macOS' has none).
+    Chat(ChatSpot, #[cfg_attr(target_os = "macos", allow(dead_code))] Option<ChatButtons>),
+    /// New mail, with the buttons of the one message it shows ([`quatrelle_ui_egui::MailNote`]).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    Mail { opens: Option<MessageKey>, buttons: Vec<(MailButton, String)>, discreet: bool },
+}
+
+impl Target {
+    /// The buttons it has, each by what it answers and its words. (`locked` asks the desktop: only
+    /// when it matters.)
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(super) fn buttons(&self, locked: Locked) -> Vec<(&'static str, String)> {
+        match self {
+            Target::Message(_) | Target::Chat(_, None) => Vec::new(),
+            Target::Chat(_, Some(words)) => {
+                let read = words.read.iter().map(|w| ("read", w.clone()));
+                std::iter::once(("reply", words.reply.clone())).chain(read).collect()
+            }
+            Target::Mail { buttons, discreet, .. } if buttons.is_empty() || *discreet && locked() != Some(false) => Vec::new(),
+            Target::Mail { buttons, .. } => buttons.iter().map(|(b, words)| (b.code(), words.clone())).collect(),
+        }
+    }
 }
 
 impl Clicks {
     fn click(&self, target: Target) {
         match target {
-            Target::Message(opens) => self.clicked(opens),
+            Target::Message(opens) | Target::Mail { opens, .. } => self.clicked(opens),
             Target::Chat(chat, _) => self.chat_answered(chat, ChatNoteAction::Open),
         }
     }
 
     /// What was pressed on a notification about `target`, by the name its action was given.
-    #[cfg(not(windows))]
-    fn pressed(&self, target: Target, action: &str) {
+    pub(super) fn pressed(&self, target: Target, action: &str, locked: Locked) {
         match (target, action) {
             (target, "default") => {
                 log::info!("notification clicked");
@@ -108,6 +140,14 @@ impl Clicks {
             }
             (Target::Chat(chat, _), "reply") => self.chat_answered(chat, ChatNoteAction::Reply),
             (Target::Chat(chat, _), "read") => self.chat_answered(chat, ChatNoteAction::Read),
+            (Target::Mail { opens: Some(key), buttons, discreet }, code) => {
+                let Some(what) = buttons.iter().map(|(b, _)| *b).find(|b| b.code() == code) else { return };
+                if discreet && locked() != Some(false) {
+                    log::info!("notification: {code} pressed while the computer is locked, or may be: nothing done");
+                    return;
+                }
+                self.mail_pressed(key, what);
+            }
             // Closed, or an action it wasn't given.
             _ => {}
         }
@@ -134,11 +174,10 @@ fn has_buttons() -> bool {
 }
 
 /// [`show`] for any [`Target`].
+#[cfg(not(windows))]
 pub(crate) fn show_for(d: &Desktop, title: &str, body: &str, opens: Target, chime: Chime) {
     let (title, body) = (title.to_string(), shown_as_text(body));
     let clicks = d.clicks.clone();
-    #[cfg(windows)]
-    let portable = d.portable;
     off_thread(std::thread::Builder::new().name("notify".into()), "notification", move || {
         let mut n = notify_rust::Notification::new();
         n.summary(&title).body(&body).appname("Quatrelle");
@@ -157,28 +196,8 @@ pub(crate) fn show_for(d: &Desktop, title: &str, body: &str, opens: Target, chim
                 }
             }
         }
-        // Windows names a toast after its app id (PowerShell's when none is given). A portable
-        // copy writes nothing to the registry: it uses an installed Quatrelle's.
-        #[cfg(windows)]
-        if (!portable && toast::registered()) || (portable && toast::installed()) {
-            n.app_id(toast::APP_ID);
-        }
         match n.show() {
-            // Clicked on Windows, Quatrelle comes forward at the message (issue #273): the toast
-            // tells this thread, which waits for that or the toast going away.
-            #[cfg(windows)]
-            Ok(shown) => {
-                let _ = shown.wait_for_response(|r: &notify_rust::NotificationResponse| {
-                    if matches!(r, notify_rust::NotificationResponse::Default | notify_rust::NotificationResponse::Action(_)) {
-                        log::info!("notification clicked");
-                        clicks.click(opens);
-                    } else {
-                        log::info!("notification gone unclicked: {r:?}");
-                    }
-                });
-            }
-            // Elsewhere the click is waited for too, up to [`WAITING_MAX`] notifications at once.
-            #[cfg(not(windows))]
+            // The click is waited for, up to [`WAITING_MAX`] notifications at once.
             Ok(shown) => {
                 use std::sync::atomic::{AtomicUsize, Ordering};
                 static WAITING: AtomicUsize = AtomicUsize::new(0);
@@ -188,7 +207,7 @@ pub(crate) fn show_for(d: &Desktop, title: &str, body: &str, opens: Target, chim
                     // Dropped: on a Mac it goes out then, by itself.
                     return;
                 }
-                shown.wait_for_action(|action| clicks.pressed(opens, action));
+                shown.wait_for_action(|action| clicks.pressed(opens, action, || None));
                 WAITING.fetch_sub(1, Ordering::SeqCst);
             }
             Err(e) => log::warn!("notification: {e}"),
@@ -253,6 +272,7 @@ impl Clicks {
     /// The button `what` of a notification about the message `key` pressed: kept, the window woken.
     #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub(super) fn mail_pressed(&self, key: MessageKey, what: MailButton) {
+        log::info!("notification: {} pressed", what.code());
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         if inner.mail.len() >= ANSWERS_MAX {
             inner.mail.remove(0);
@@ -287,11 +307,20 @@ mod tests {
     /// sound, the freedesktop theme's new mail and alarm; none for a silent one, anywhere.
     #[test]
     fn each_chime_is_named_as_its_system_names_it() {
-        let names = |windows, mac| [Chime::Silent, Chime::NewMail, Chime::Reminder, Chime::Call].map(|c| c.name_on(windows, mac));
+        let all = [Chime::Silent, Chime::NewMail, Chime::Reminder, Chime::Call];
         let mac = Some("NSUserNotificationDefaultSoundName");
-        assert_eq!(names(true, false), [None, Some("Mail"), Some("Reminder"), Some("Call")]);
-        assert_eq!(names(false, true), [None, mac, mac, mac]);
-        assert_eq!(names(false, false), [None, Some("message-new-email"), Some("alarm-clock-elapsed"), Some("phone-incoming-call")]);
+        let event = |e: &'static str| Some(e);
+        assert_eq!(
+            all.map(Chime::toast_sound),
+            [
+                None,
+                event("ms-winsoundevent:Notification.Mail"),
+                event("ms-winsoundevent:Notification.Reminder"),
+                event("ms-winsoundevent:Notification.Looping.Call")
+            ]
+        );
+        assert_eq!(all.map(|c| c.name_on(true)), [None, mac, mac, mac]);
+        assert_eq!(all.map(|c| c.name_on(false)), [None, Some("message-new-email"), Some("alarm-clock-elapsed"), Some("phone-incoming-call")]);
         assert_eq!((Chime::new_mail(true), Chime::new_mail(false)), (Chime::NewMail, Chime::Silent));
     }
 
@@ -337,19 +366,49 @@ mod tests {
 
     /// Each button by the name its action was given; a notification closed, or a button on one that
     /// isn't about a conversation, does nothing.
-    #[cfg(not(windows))]
     #[test]
     fn each_button_does_its_own() {
         let c = Clicks::default();
+        let unasked: Locked = || panic!("a conversation's buttons don't depend on it");
         for action in ["default", "reply", "read", "__closed", "other"] {
-            c.pressed(Target::Chat(spot("a:r1"), None), action);
+            c.pressed(Target::Chat(spot("a:r1"), None), action, unasked);
         }
         let done: Vec<ChatNoteAction> = c.take_chat().into_iter().map(|(_, what)| what).collect();
         assert_eq!(done, [ChatNoteAction::Open, ChatNoteAction::Reply, ChatNoteAction::Read]);
-        c.pressed(Target::Message(None), "reply");
+        c.pressed(Target::Message(None), "reply", unasked);
         assert!(c.take_chat().is_empty() && c.take().is_none());
-        c.pressed(Target::Message(None), "default");
+        c.pressed(Target::Message(None), "default", unasked);
         assert_eq!(c.take(), Some(None));
+    }
+
+    /// New mail's buttons are about its own message, and only those it was given; with only who
+    /// wrote shown, none while the computer is locked or when it can't be told.
+    #[test]
+    fn new_mails_buttons_are_about_its_own_message() {
+        let c = Clicks::default();
+        let key = |uid| MessageKey { account: "a".into(), folder: "INBOX".into(), validity: 1, uid };
+        let mail = |uid, discreet| Target::Mail {
+            opens: Some(key(uid)),
+            buttons: vec![(MailButton::Read, "Mark as read".into()), (MailButton::Delete, "Delete".into())],
+            discreet,
+        };
+        let (free, held, unknown): (Locked, Locked, Locked) = (|| Some(false), || Some(true), || None);
+        let codes = |t: &Target, locked| t.buttons(locked).into_iter().map(|(code, _)| code).collect::<Vec<_>>();
+        assert_eq!(codes(&mail(1, false), || panic!("not asked: it doesn't matter")), ["read", "delete"]);
+        assert_eq!((codes(&mail(1, true), free).len(), codes(&mail(1, true), held).len(), codes(&mail(1, true), unknown).len()), (2, 0, 0));
+        for (uid, discreet, action, locked) in [
+            (1, false, "delete", held),
+            (2, true, "read", free),
+            (3, true, "delete", held),
+            (4, true, "delete", unknown),
+            (5, false, "flag", free),
+            (6, false, "", free),
+        ] {
+            c.pressed(mail(uid, discreet), action, locked);
+        }
+        assert_eq!(c.take_mail(), [(key(1), MailButton::Delete), (key(2), MailButton::Read)]);
+        c.pressed(mail(7, true), "default", held);
+        assert_eq!(c.take(), Some(Some(key(7))), "a click only opens the message");
     }
 
     /// A click is kept until it's taken, once; the latest of two before then.

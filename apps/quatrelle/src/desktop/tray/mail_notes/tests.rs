@@ -6,6 +6,9 @@
 use std::os::unix::net::UnixStream;
 use std::time::Instant;
 
+use quatrelle_engine::MailButton;
+use quatrelle_engine::model::MessageKey;
+
 use super::*;
 
 /// What the server was asked to show.

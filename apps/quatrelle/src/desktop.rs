@@ -83,6 +83,9 @@ pub(crate) struct Desktop {
     /// dock's count of them (Ubuntu's) goes down with it.
     #[cfg(all(unix, not(target_os = "macos")))]
     pub(crate) mail_notes: tray::mail_notes::MailNotes,
+    /// Every notification up, with its buttons, on Windows (`tray/toasts.rs`).
+    #[cfg(windows)]
+    pub(crate) toasts: tray::toasts::Toasts,
     /// The folder of the last file picked or saved: the next file dialog opens there (attaching
     /// several files from one folder, saving attachments beside each other), as figcraft's do.
     pub(crate) last_dir: Option<PathBuf>,
@@ -571,11 +574,16 @@ impl Services for Desktop {
         #[cfg(all(unix, not(target_os = "macos")))]
         self.mail_notes.show(note, &self.clicks);
         #[cfg(not(all(unix, not(target_os = "macos"))))]
-        notified::show(self, &note.title, &note.body, note.opens.clone(), notified::Chime::new_mail(note.sound));
+        {
+            let about = notified::Target::Mail { opens: note.opens.clone(), buttons: note.buttons.clone(), discreet: note.discreet };
+            notified::show_for(self, &note.title, &note.body, about, notified::Chime::new_mail(note.sound));
+        }
     }
     fn withdraw_mail(&mut self) {
         #[cfg(all(unix, not(target_os = "macos")))]
         self.mail_notes.withdraw();
+        #[cfg(windows)]
+        self.toasts.withdraw_mail();
     }
     fn take_mail_answers(&mut self) -> Vec<(quatrelle_engine::model::MessageKey, quatrelle_engine::MailButton)> {
         self.clicks.take_mail()
@@ -593,8 +601,7 @@ impl Services for Desktop {
     /// A reminder on the desktop. On Linux (and the BSDs) it's one that stays until answered,
     /// sounding the alarm, with Snooze and Dismiss buttons and a click that brings the window
     /// forward: a thread waits on what's pressed and leaves it for the window. Elsewhere, a
-    /// plain notification sounding the system's reminder sound (Windows' toasts have no buttons
-    /// without unsafe code; macOS's none).
+    /// plain notification sounding the system's reminder sound.
     fn notify_reminder(&mut self, key: &str, title: &str, body: &str, snooze: &str, dismiss: &str, sound: bool) {
         let chime = if sound { notified::Chime::Reminder } else { notified::Chime::Silent };
         #[cfg(all(unix, not(target_os = "macos")))]
@@ -713,6 +720,7 @@ fn for_the_url_handler(url: &str) -> bool {
 /// in a message, a subject or a place is escaped there (mail, reminders and Teams alike), an
 /// apostrophe as `&apos;`: GNOME reads only the named entities and would show `&#39;` as it is.
 /// The other systems show the text as it is.
+#[cfg(any(not(windows), test))]
 fn shown_as_text(body: &str) -> String {
     if cfg!(all(unix, not(target_os = "macos"))) { quatrelle_engine::mime::html_escape(body).replace("&#39;", "&apos;") } else { body.to_string() }
 }
