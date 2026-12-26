@@ -250,6 +250,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
                             // changed (then it's sent again).
                             if let Some(why) = &r.refused {
                                 ui.label(RichText::new(tl!("Refused by the server")).color(t.warn).small()).on_hover_text(why);
+                            } else if s.rule_waits(r) {
+                                ui.label(RichText::new(tl!("Not sent to the server yet")).color(t.warn).small());
                             }
                             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                                 let mut job = egui::text::LayoutJob::default();

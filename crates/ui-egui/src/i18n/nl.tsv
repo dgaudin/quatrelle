@@ -5118,6 +5118,7 @@ margins	Normal	Normaal
 	deleting for good by whether it's sent to you	definitief verwijderen op grond van of het bericht aan u is gericht
 	These rules are off, as Quatrelle may not know all your addresses: deleting for good what isn't sent to you, or only to you, could lose mail. Have them Delete instead (Deleted Items): {rules}	Deze regels staan uit, omdat Quatrelle misschien niet al uw adressen kent: definitief verwijderen wat niet of alleen aan u is gericht, kan berichten verloren laten gaan. Kies in plaats daarvan Verwijderen (Verwijderde items): {rules}
 	Some mail took too long to read ({n}): rules that look at its text or headers did nothing with it	Sommige berichten lezen duurde te lang ({n}): regels die naar hun tekst of kopteksten kijken, hebben er niets mee gedaan
+	Not sent to the server yet	Nog niet naar de server verzonden
 	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	Deze regels staan uit: wat ze vanzelf zouden doen, is niet wat u hebt goedgekeurd. Zet ze weer aan om het te zien: {rules}
 	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	De regel "{rule}" staat uit: {sender} antwoordt automatisch op wat hij verzendt, en dat zou eindeloos doorgaan
 	deletes each message it matches for good	verwijdert elk overeenkomend bericht definitief

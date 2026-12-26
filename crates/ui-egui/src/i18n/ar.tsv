@@ -5125,6 +5125,7 @@ margins	Normal	عادية
 	deleting for good by whether it's sent to you	الحذف النهائي بحسب ما إذا كانت الرسالة مرسلة إليك
 	These rules are off, as Quatrelle may not know all your addresses: deleting for good what isn't sent to you, or only to you, could lose mail. Have them Delete instead (Deleted Items): {rules}	أُوقفت هذه القواعد لأن Quatrelle قد لا يعرف كل عناوينك: الحذف النهائي لما لم يُرسَل إليك أو لما أُرسِل إليك وحدك قد يُفقدك رسائل. اختر «حذف» بدلًا من ذلك (العناصر المحذوفة): {rules}
 	Some mail took too long to read ({n}): rules that look at its text or headers did nothing with it	استغرقت قراءة بعض الرسائل وقتًا أطول من اللازم ({n}): لم تفعل بها القواعد التي تنظر في نصها أو ترويساتها شيئًا
+	Not sent to the server yet	لم تُرسل إلى الخادم بعد
 	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	هذه القواعد متوقفة: ما ستفعله تلقائيًا ليس ما وافقت عليه. فعّلها من جديد لتراه: {rules}
 	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	القاعدة "{rule}" متوقفة: يرد {sender} تلقائيًا على ما ترسله، ولن ينتهي ذلك أبدًا
 	deletes each message it matches for good	تحذف نهائيًا كل رسالة مطابقة

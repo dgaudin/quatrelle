@@ -279,6 +279,8 @@ pub enum Event {
     /// done.
     ServerRules {
         account: String,
+        /// Answering a change, one for each rule it wrote, in its order: with no id (`""`), the
+        /// rule waits (its folder isn't on the server) and is still to be sent.
         ids: Vec<(String, String)>,
         #[serde(default)]
         others: Vec<crate::organize::ForeignRule>,

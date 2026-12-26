@@ -7,7 +7,7 @@
 
 use std::collections::VecDeque;
 
-use quatrelle_model::organize::{Condition, ForeignRule};
+use quatrelle_model::organize::{Condition, ForeignRule, RuleOrder};
 
 use super::*;
 
@@ -41,9 +41,12 @@ pub(crate) struct Unsent {
 }
 
 /// A change sent to the server: its number, and the rules it asked for.
+#[derive(Default)]
 struct Out {
     change: u64,
     asked: Vec<Rule>,
+    /// Those of them it wrote.
+    sent: Vec<Rule>,
 }
 
 /// The id a rule has on its account's server.
@@ -63,29 +66,32 @@ fn moved(was: &[&Rule], now: &[Rule]) -> BTreeSet<String> {
     kept(&here, &then).into_iter().zip(kept(&then, &here)).filter(|(a, b)| a != b).map(|(a, _)| a).collect()
 }
 
-/// Give the `rules` of an account the ids its server has for them, by name. An id that is one's
-/// already is that one's, whatever another of its name says; one without any comes before one
-/// whose own is no longer there. Whether any changed.
-pub(crate) fn take_ids<'r>(rules: impl Iterator<Item = &'r mut Rule>, ids: &[(String, String)]) -> bool {
+/// Give the `rules` of an account that have no id those its server has for them (`ids`, by name).
+/// Answering a change, `ids` has one for each rule `sent`: a rule that says the same as one of them
+/// is that one, whatever another of its name says. An id is never taken from a rule that has it,
+/// nor given to one that has another. Whether any changed.
+pub(crate) fn take_ids<'r>(rules: impl Iterator<Item = &'r mut Rule>, ids: &[(String, String)], sent: &[Rule]) -> bool {
     let mut rules: Vec<&mut Rule> = rules.collect();
-    let mut given: BTreeSet<&str> = ids.iter().map(|(_, id)| id.as_str()).filter(|id| rules.iter().any(|r| id_of(r) == Some(id))).collect();
+    let sent = if sent.len() == ids.len() { sent } else { &[] };
     let mut changed = false;
-    for (name, id) in ids {
-        if given.contains(id.as_str()) {
+    for (n, (name, id)) in ids.iter().enumerate() {
+        if id.is_empty() || rules.iter().any(|r| id_of(r) == Some(id)) {
             continue;
         }
-        let free = |r: &&mut &mut Rule| r.name == *name && r.server && id_of(r).is_none_or(|own| !given.contains(own));
-        let at = rules.iter().position(|r| r.name == *name && r.server && id_of(r).is_none());
-        let Some(r) = (match at {
-            Some(i) => rules.get_mut(i),
-            None => rules.iter_mut().find(free),
-        }) else {
-            continue;
-        };
-        (r.remote_id, r.refused, changed) = (Some(id.clone()), None, true);
-        given.insert(id);
+        let free = |r: &Rule| r.name == *name && r.server && id_of(r).is_none();
+        let is = |r: &Rule| sent.get(n).is_some_and(|s| said_there(s) == said_there(r));
+        let is_another = |r: &Rule| sent.iter().any(|s| s.name == r.name && said_there(s) == said_there(r));
+        let at = rules.iter().position(|r| free(r) && is(r)).or_else(|| rules.iter().position(|r| free(r) && !is_another(r)));
+        if let Some(r) = at.and_then(|i| rules.get_mut(i)) {
+            (r.remote_id, r.refused, changed) = (Some(id.clone()), None, true);
+        }
     }
     changed
+}
+
+/// Whether a refusal (`why`) is about the rule called `name`.
+pub(super) fn names_rule(why: &str, name: &str) -> bool {
+    why.contains(&format!("the rule “{name}”")) || why.contains(&format!("\"{name}\""))
 }
 
 /// Whether the server may have done what it's asked again later: a refusal says no for good.
@@ -115,7 +121,7 @@ impl Session {
         }
     }
 
-    fn save_unsent_rules(&self, account: &str) {
+    pub(super) fn save_unsent_rules(&self, account: &str) {
         let Some(store) = self.store.as_ref().filter(|_| self.account(account).is_some()) else { return };
         let saved = match self.rules_unsent.get(account) {
             Some(unsent) => store.save_account_doc(account, UNSENT_DOC, unsent),
@@ -142,13 +148,6 @@ impl Session {
         if self.server_kind(account).is_some_and(ServerKind::is_exchange) {
             let (changed, moved, removals) =
                 self.rules_unsent.get(account).map(|u| (u.changed.clone(), u.moved.clone(), !u.removed.is_empty())).unwrap_or_default();
-            // A new one goes with its place among the account's rules, not among those sent; one
-            // only changed stays where the server has it.
-            for (i, r) in rules.iter_mut().enumerate() {
-                if id_of(r).is_none_or(|id| moved.contains(id)) {
-                    r.priority = r.priority.or_else(|| u32::try_from(i.saturating_add(1)).ok());
-                }
-            }
             // One refused already waits to be changed.
             let as_it_was = |r: &Rule| {
                 r.refused.is_some() && was.iter().any(|w| w.refused == r.refused && w.account == r.account && said_there(w) == said_there(r))
@@ -173,14 +172,24 @@ impl Session {
         let change = self.next_rule_change();
         let asked = self.server_rules_of(account);
         let Some(unsent) = self.rules_unsent.get_mut(account) else { return };
+        // (Those written are some of the account's, in its order.)
+        let mut next = 0usize;
+        let order = asked
+            .iter()
+            .map(|r| {
+                let sent = (rules.get(next) == Some(r)).then_some(next);
+                next = next.saturating_add(usize::from(sent.is_some()));
+                RuleOrder { id: id_of(r).map(str::to_string), sent, moved: id_of(r).is_some_and(|id| unsent.moved.contains(id)) }
+            })
+            .collect();
         // Those removed before go too: their removal may never have got there.
         let delete = unsent.removed.iter().cloned().collect();
         if unsent.out.len() >= RULES_OUT_MAX {
             unsent.out.pop_front();
         }
-        unsent.out.push_back(Out { change, asked });
+        unsent.out.push_back(Out { change, asked, sent: rules.clone() });
         self.save_unsent_rules(account);
-        self.jobs.push(Job::SetServerRules { account: account.to_string(), rules, delete, categories: self.rule_keywords(), change });
+        self.jobs.push(Job::SetServerRules { account: account.to_string(), rules, delete, categories: self.rule_keywords(), order, change });
     }
 
     /// Note what a change made here is for the account's server, until it's answered.
@@ -254,13 +263,20 @@ impl Session {
         }
     }
 
+    /// Whether `r`, meant for its account's server, isn't there as it reads here, nothing being on
+    /// its way: it goes at the next connection, or with the next change.
+    pub fn rule_waits(&self, r: &Rule) -> bool {
+        let Some(account) = r.account.as_deref().filter(|a| r.server && r.refused.is_none() && !self.own_rules_out(a)) else { return false };
+        id_of(r).is_none_or(|id| self.rules_unsent.get(account).is_some_and(|u| u.changed.contains(id) || u.moved.contains(id)))
+    }
+
     /// The change `change` was answered: taken out of those on their way, with any before it
-    /// (answered in turn, theirs was lost). What it asked for, if it was one to Quatrelle's rules.
-    fn answered(&mut self, account: &str, change: u64) -> Option<Vec<Rule>> {
+    /// (answered in turn, theirs was lost). What it was, if it was one to Quatrelle's rules.
+    fn answered(&mut self, account: &str, change: u64) -> Option<Out> {
         let unsent = self.rules_unsent.get_mut(account)?;
-        let asked = unsent.out.iter_mut().find(|o| o.change == change).map(|o| std::mem::take(&mut o.asked));
+        let out = unsent.out.iter_mut().find(|o| o.change == change).map(std::mem::take);
         unsent.out.retain(|o| o.change > change);
-        asked
+        out
     }
 
     /// `change` didn't get to the server, or no one can say: it stays to be sent again.
@@ -268,52 +284,117 @@ impl Session {
         self.answered(account, change);
     }
 
-    /// The server did `change`: nothing is left to send, unless another went after it; what the
-    /// server has is then what this one asked for, with the ids it gave (`ids`, by name).
-    pub(crate) fn rule_change_done(&mut self, account: &str, change: u64, ids: &[(String, String)]) {
-        let Some(asked) = self.answered(account, change) else { return };
-        if self.own_rules_out(account) {
-            if let Some(unsent) = self.rules_unsent.get_mut(account) {
-                let mut asked = asked;
-                take_ids(asked.iter_mut(), ids);
-                asked.retain(|r| r.remote_id.is_some());
-                unsent.before = asked;
+    /// The server did `change`: nothing is left to send but the rules it left waiting, unless
+    /// another went after it; what the server has is then what this one asked for, with the ids it
+    /// gave (`ids`). The rules it wrote.
+    pub(crate) fn rule_change_done(&mut self, account: &str, change: u64, ids: &[(String, String)]) -> Vec<Rule> {
+        let Some(Out { mut asked, sent, .. }) = self.answered(account, change) else { return Vec::new() };
+        let later = self.own_rules_out(account);
+        let Some(unsent) = self.rules_unsent.get_mut(account) else { return sent };
+        let mut waits: BTreeSet<String> = BTreeSet::new();
+        if sent.len() == ids.len() {
+            for (r, (_, id)) in sent.iter().zip(ids) {
+                let Some(own) = id_of(r) else { continue };
+                if id.is_empty() {
+                    waits.insert(own.to_string());
+                } else if id != own {
+                    // Made anew: its own was deleted there.
+                    asked.iter_mut().filter(|a| id_of(a) == Some(own)).for_each(|a| a.remote_id = Some(id.clone()));
+                }
             }
-        } else {
-            self.rules_unsent.remove(account);
+        }
+        take_ids(asked.iter_mut(), ids, &sent);
+        let was = std::mem::take(&mut unsent.before);
+        unsent.before = asked
+            .into_iter()
+            .filter_map(|a| match id_of(&a) {
+                Some(id) if waits.contains(id) => was.iter().find(|w| id_of(w) == Some(id)).cloned(),
+                Some(_) => Some(a),
+                None => None,
+            })
+            .collect();
+        if !later {
+            unsent.moved.retain(|id| waits.contains(id));
+            unsent.removed.clear();
+            unsent.changed = waits;
+            if unsent.changed.is_empty() {
+                self.rules_unsent.remove(account);
+            }
         }
         self.save_unsent_rules(account);
+        sent
     }
 
-    /// The server refused `change`: the account's rules are shown as it has them, not as it was
-    /// asked to (shown so, they said the server ran what it didn't). `now` is its rules read
-    /// again after the refusal: Graph writes rule by rule, and has done those before the one it
-    /// refused. Without them, what it had before the change. With another change on its way,
+    /// The server refused `change` (`why`): the account's rules are shown as it has them, not as it
+    /// was asked to (shown so, they said the server ran what it didn't). `now` is its rules read
+    /// again after the refusal, for some of the change may be done. Without them, what it had before
+    /// the change. When the refusal names the rules it's about, those alone: the others that the
+    /// server isn't known to have as asked stay so, and go again. With another change on its way,
     /// nothing is shown yet: that one's answer says. The names of the rules it asked for.
-    pub(crate) fn rule_change_refused(&mut self, account: &str, change: u64, now: Option<Vec<ForeignRule>>) -> Vec<String> {
-        let asked = self.answered(account, change);
+    pub(crate) fn rule_change_refused(&mut self, account: &str, change: u64, why: &str, now: Option<Vec<ForeignRule>>) -> Vec<String> {
+        let asked = self.answered(account, change).map(|o| o.asked);
         let later = self.own_rules_out(account);
-        let sent: Vec<String> = asked.iter().flatten().map(|r| r.name.clone()).collect();
+        let names: Vec<String> = asked.iter().flatten().map(|r| r.name.clone()).collect();
         if asked.is_none() && (later || !self.rules_unsent.contains_key(account)) {
-            return sent;
+            return names;
         }
         // An answer that came after its connection was said stopped: the rules are still as asked.
         let asked = asked.unwrap_or_else(|| self.server_rules_of(account));
         let before = self.rules_unsent.get_mut(account).map(|u| std::mem::take(&mut u.before)).unwrap_or_default();
+        let read = now.is_some();
         let has = match now {
             Some(now) => self.rules_there(account, &before, &asked, &now),
-            None => before,
+            None => before.clone(),
         };
         if later {
             if let Some(unsent) = self.rules_unsent.get_mut(account) {
                 unsent.before = has;
             }
         } else {
-            self.show_server_rules(account, has);
-            self.rules_unsent.remove(account);
+            let left = self.left_by_refusal(account, why, &before, &asked, &has, read);
+            let mut shown: Vec<Rule> = has.iter().filter(|h| !id_of(h).is_some_and(|id| left.removed.contains(id))).cloned().collect();
+            for a in asked.iter().filter(|a| id_of(a).is_some_and(|id| left.changed.contains(id))) {
+                match shown.iter_mut().find(|h| id_of(h) == id_of(a)) {
+                    Some(h) => *h = a.clone(),
+                    None => shown.push(a.clone()),
+                }
+            }
+            self.show_server_rules(account, shown);
+            if left.changed.is_empty() && left.moved.is_empty() && left.removed.is_empty() {
+                self.rules_unsent.remove(account);
+            } else {
+                self.rules_unsent.insert(account.to_string(), Unsent { before: has, ..left });
+            }
         }
         self.save_unsent_rules(account);
-        sent
+        names
+    }
+
+    /// What is still to be sent of a change refused for the rules `why` names: the rest of it, less
+    /// what the server is known to have done (`has`, when its rules were `read` again). Nothing when
+    /// it names none.
+    fn left_by_refusal(&self, account: &str, why: &str, before: &[Rule], asked: &[Rule], has: &[Rule], read: bool) -> Unsent {
+        let Some(unsent) = self.rules_unsent.get(account) else { return Unsent::default() };
+        if !before.iter().chain(asked).any(|r| names_rule(why, &r.name)) {
+            return Unsent::default();
+        }
+        let named = |id: &str| before.iter().chain(asked).any(|r| id_of(r) == Some(id) && names_rule(why, &r.name));
+        let there = |id: &str| has.iter().find(|h| id_of(h) == Some(id)).filter(|_| read);
+        let undone = |id: &&String| {
+            let a = asked.iter().find(|a| id_of(a) == Some(id.as_str()));
+            !named(id) && a.is_some_and(|a| there(id).is_none_or(|h| self.does(account, h) != self.does(account, a)))
+        };
+        let changed: BTreeSet<String> = unsent.changed.iter().filter(undone).cloned().collect();
+        let removed: BTreeSet<String> = unsent.removed.iter().filter(|id| !named(id) && (!read || there(id).is_some())).cloned().collect();
+        // Where the server has them isn't read: it did nothing when anything else is still to do.
+        let new_undone = asked.iter().any(|a| {
+            id_of(a).is_none()
+                && !names_rule(why, &a.name)
+                && !has.iter().any(|h| id_of(h).is_some() && self.does(account, h) == self.does(account, a))
+        });
+        let whole = !read || new_undone || !changed.is_empty() || !removed.is_empty();
+        let moved = unsent.moved.iter().filter(|id| whole && !named(id)).cloned().collect();
+        Unsent { changed, moved, removed, ..Default::default() }
     }
 
     /// Quatrelle's rules as the server has them `now`: those it had `before`, with what they say

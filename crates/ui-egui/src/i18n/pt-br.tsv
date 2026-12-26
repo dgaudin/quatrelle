@@ -5119,6 +5119,7 @@ margins	Normal	Normais
 	deleting for good by whether it's sent to you	excluir definitivamente conforme a mensagem seja enviada a você
 	These rules are off, as Quatrelle may not know all your addresses: deleting for good what isn't sent to you, or only to you, could lose mail. Have them Delete instead (Deleted Items): {rules}	Estas regras estão desativadas, pois o Quatrelle pode não conhecer todos os seus endereços: excluir definitivamente o que não é enviado a você, ou só a você, poderia fazer perder mensagens. Escolha Excluir em vez disso (Itens excluídos): {rules}
 	Some mail took too long to read ({n}): rules that look at its text or headers did nothing with it	Algumas mensagens demoraram demais para ser lidas ({n}): as regras que olham seu texto ou seus cabeçalhos não fizeram nada com elas
+	Not sent to the server yet	Ainda não enviada ao servidor
 	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	Estas regras estão desativadas: o que elas fariam sozinhas não é o que você aceitou. Ative-as de novo para ver: {rules}
 	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	A regra "{rule}" está desativada: {sender} responde automaticamente ao que ela envia, e isso não acabaria nunca
 	deletes each message it matches for good	exclui definitivamente cada mensagem correspondente

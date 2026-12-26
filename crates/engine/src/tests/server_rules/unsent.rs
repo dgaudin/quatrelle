@@ -12,12 +12,12 @@ use super::*;
 const REFUSED: &str = "the server refused: HTTP 400 One of the parameters is invalid.";
 
 /// A rule of the account's called `name`, testing the subject for `word`.
-fn named(account: &str, name: &str, word: &str, id: Option<&str>) -> Rule {
+pub(super) fn named(account: &str, name: &str, word: &str, id: Option<&str>) -> Rule {
     Rule { name: name.into(), ..invoices(account, word, id) }
 }
 
 /// `rule` as the server lists it, read whole.
-fn there(rule: Rule) -> ForeignRule {
+pub(super) fn there(rule: Rule) -> ForeignRule {
     let id = rule.remote_id.clone().unwrap_or_default();
     ForeignRule {
         account: String::new(),
@@ -40,7 +40,7 @@ fn refused(account: &str, change: Option<u64>, has: Vec<ForeignRule>) -> Event {
 }
 
 /// The rules named with the word each looks for and its id, as they're shown.
-fn shown(s: &Session) -> Vec<(String, String, Option<String>)> {
+pub(super) fn shown(s: &Session) -> Vec<(String, String, Option<String>)> {
     let word = |r: &Rule| match r.conditions.first() {
         Some(Condition::Subject(w)) => w.clone(),
         _ => String::new(),
@@ -48,12 +48,12 @@ fn shown(s: &Session) -> Vec<(String, String, Option<String>)> {
     s.rules.iter().map(|r| (r.name.clone(), word(r), r.remote_id.clone())).collect()
 }
 
-fn row(name: &str, word: &str, id: Option<&str>) -> (String, String, Option<String>) {
+pub(super) fn row(name: &str, word: &str, id: Option<&str>) -> (String, String, Option<String>) {
     (name.into(), word.into(), id.map(str::to_string))
 }
 
 /// An Exchange account's session whose server has the rules `have` (name, word), as R1, R2….
-fn with_rules(name: &str, have: &[(&str, &str)]) -> (Session, String) {
+pub(super) fn with_rules(name: &str, have: &[(&str, &str)]) -> (Session, String) {
     let (mut s, account) = exchange(name);
     let rules: Vec<Rule> = have.iter().map(|(n, w)| named(&account, n, w, None)).collect();
     s.run("rules.set", &json!({ "rules": rules })).unwrap();
@@ -65,16 +65,16 @@ fn with_rules(name: &str, have: &[(&str, &str)]) -> (Session, String) {
     (s, account)
 }
 
-fn online(s: &mut Session, account: &str) {
+pub(super) fn online(s: &mut Session, account: &str) {
     s.apply(Event::Status { account: account.to_string(), status: SyncStatus::Online { at: NOW } });
 }
 
-fn offline(s: &mut Session, account: &str) {
+pub(super) fn offline(s: &mut Session, account: &str) {
     s.apply(Event::Status { account: account.to_string(), status: SyncStatus::Offline });
 }
 
 /// The changes to Quatrelle's rules queued: what each writes (name, word) and removes.
-fn sent(s: &mut Session) -> Vec<(Vec<(String, String)>, Vec<String>)> {
+pub(super) fn sent(s: &mut Session) -> Vec<(Vec<(String, String)>, Vec<String>)> {
     written(s.take_jobs())
 }
 
@@ -309,7 +309,7 @@ fn only_what_changed_goes_to_exchange() {
     rules.push(named(&account, "Orders", "receipt", None));
     s.run("rules.set", &json!({ "rules": rules })).unwrap();
     let went = sets(&mut s);
-    assert_eq!(went.iter().flatten().map(|r| (r.name.as_str(), r.remote_id.as_deref(), r.priority)).collect::<Vec<_>>(), [("Orders", None, Some(4))]);
+    assert_eq!(went.iter().flatten().map(|r| (r.name.as_str(), r.remote_id.as_deref())).collect::<Vec<_>>(), [("Orders", None)]);
     let mut e = rules_event(&account, &[("Orders", "R4")], &[], None, last(&s));
     if let Event::ServerRules { others, .. } = &mut e {
         *others = vec![there(s.rules[0].clone()), there(s.rules[1].clone()), there(named(&account, "Theirs", "x", Some("R9")))];
@@ -321,16 +321,13 @@ fn only_what_changed_goes_to_exchange() {
     // One changed goes alone, and stays where the server has it.
     s.run("rules.set", &json!({ "rules": [&s.rules[0], &named(&account, "Orders", "order due", Some("R2")), &s.rules[2], &s.rules[3]] })).unwrap();
     let went = sets(&mut s);
-    assert_eq!(went.iter().flatten().map(|r| (r.remote_id.as_deref(), r.priority)).collect::<Vec<_>>(), [(Some("R2"), None)]);
+    assert_eq!(went.iter().flatten().map(|r| r.remote_id.as_deref()).collect::<Vec<_>>(), [Some("R2")]);
     s.apply(rules_event(&account, &[("Orders", "R2")], &[], None, last(&s)));
     assert_eq!(ids(&s), ["R1", "R2", "R3", "R4"]);
-    // Two that change places go, each with its new one.
+    // Two that change places go.
     s.run("rules.set", &json!({ "rules": [&s.rules[1], &s.rules[0], &s.rules[2], &s.rules[3]] })).unwrap();
     let went = sets(&mut s);
-    assert_eq!(
-        went.iter().flatten().map(|r| (r.remote_id.as_deref(), r.priority)).collect::<Vec<_>>(),
-        [(Some("R2"), Some(1)), (Some("R1"), Some(2))]
-    );
+    assert_eq!(went.iter().flatten().map(|r| r.remote_id.as_deref()).collect::<Vec<_>>(), [Some("R2"), Some("R1")]);
     // One removed: its removal alone.
     s.apply(rules_event(&account, &[("Orders", "R2"), ("Invoices", "R1")], &[], None, last(&s)));
     s.run("rules.delete", &json!({ "index": 2 })).unwrap();

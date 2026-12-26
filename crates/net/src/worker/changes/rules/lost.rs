@@ -6,7 +6,7 @@
 use super::*;
 
 fn set(account: &str, change: u64) -> Job {
-    Job::SetServerRules { account: account.into(), rules: Vec::new(), delete: Vec::new(), categories: Vec::new(), change }
+    Job::SetServerRules { account: account.into(), rules: Vec::new(), delete: Vec::new(), categories: Vec::new(), order: Vec::new(), change }
 }
 
 /// The answers to changes come in: the number, whether it's said as a refusal is, and why.

@@ -109,13 +109,15 @@ impl Session {
             "rules.set" => params.get("rules")?.as_array()?.as_slice(),
             _ => return None,
         };
-        let new = given.iter().filter_map(|v| self.rule_given(v).ok()).find(|r| {
-            r.server
-                && !self
-                    .rules
-                    .iter()
-                    .any(|k| k.server && k.account == r.account && (k.name == r.name || k.remote_id.is_some() && k.remote_id == r.remote_id))
-        })?;
+        let given: Vec<Rule> = given.iter().filter_map(|v| self.rule_given(v).ok()).filter(|r| r.server).collect();
+        // Each of those there already is one of those given back, by its id, else by its name; one
+        // more is new, whatever its name. `rules.add` gives none back.
+        let mut there: Vec<&Rule> = self.rules.iter().filter(|k| k.server && id == "rules.set").collect();
+        let mut back = |r: &Rule, same: fn(&Rule, &Rule) -> bool| {
+            there.iter().position(|k| k.account == r.account && same(k, r)).map(|i| there.remove(i)).is_some()
+        };
+        let by_name: Vec<&Rule> = given.iter().filter(|r| !back(r, |k, r| k.remote_id.is_some() && k.remote_id == r.remote_id)).collect();
+        let new = by_name.into_iter().find(|r| !back(r, |k, r| k.name == r.name))?;
         Some(format!("rule {}: only the user puts a rule on their server, from Quatrelle's window: leave `server` out", new.name))
     }
 

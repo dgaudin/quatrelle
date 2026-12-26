@@ -765,7 +765,7 @@ mod tests {
     }
 
     fn set_rules(change: u64) -> Job {
-        Job::SetServerRules { account: "a1".into(), rules: Vec::new(), delete: Vec::new(), categories: Vec::new(), change }
+        Job::SetServerRules { account: "a1".into(), rules: Vec::new(), delete: Vec::new(), categories: Vec::new(), order: Vec::new(), change }
     }
 
     /// A change to the server's rules is answered by the answer that gives its number back, not

@@ -126,6 +126,8 @@ impl Session {
         }
         for a in accounts {
             self.note_rule_changes(&a, Vec::new(), &was);
+            // Closed before it connects, it still goes the next time.
+            self.save_unsent_rules(&a);
         }
         self.save_rules();
         self.notice_with(

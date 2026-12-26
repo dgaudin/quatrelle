@@ -129,6 +129,17 @@ impl Client {
     /// Create, change and remove the Inbox rules Graph runs, from Quatrelle's rules, as
     /// [`ews::Client::set_inbox_rules`](crate::ews::Client::set_inbox_rules) does.
     pub fn set_message_rules(&self, wanted: &[(Rule, Option<String>)], delete: &[String]) -> Result<Vec<(String, String)>> {
+        self.set_message_rules_among(wanted, delete, &[])
+    }
+
+    /// The same, the rules put in their places among the account's own (`order`), none of which is
+    /// taken for one still to be made. A rule sent but not listed after comes back without an id.
+    pub fn set_message_rules_among(
+        &self,
+        wanted: &[(Rule, Option<String>)],
+        delete: &[String],
+        order: &[quatrelle_model::organize::RuleOrder],
+    ) -> Result<Vec<(String, String)>> {
         if wanted.is_empty() && delete.is_empty() {
             return Ok(Vec::new());
         }
@@ -137,8 +148,9 @@ impl Client {
         let listed = self.listed_rules()?;
         let before: Vec<String> = listed.iter().filter_map(|r| r.get("id")?.as_str().map(str::to_string)).collect();
         // One whose id the server no longer has (deleted elsewhere) is made anew, as Exchange's.
-        let wanted = &crate::ews::still_there(wanted, &before);
-        let adopted = adopted_rules(wanted, &listed);
+        let mut wanted = crate::ews::still_there(wanted, &before);
+        let ours: Vec<&str> = order.iter().filter_map(|o| o.id.as_deref()).collect();
+        let adopted = adopted_rules(&wanted, &listed, &ours);
         // The id each rule is written over, once: a rule that claims one an earlier one is
         // written over is a copy of it, made.
         let mut known: Vec<Option<String>> = Vec::with_capacity(wanted.len());
@@ -146,6 +158,9 @@ impl Client {
             let id = r.remote_id.clone().filter(|id| !id.is_empty()).or_else(|| adopted.get(i).cloned().flatten());
             known.push(id.filter(|id| !known.iter().flatten().any(|k| k == id)));
         }
+        let place = |r: &Value| r.get("sequence").and_then(Value::as_u64).and_then(|p| u32::try_from(p).ok());
+        let places: Vec<(String, u32)> = listed.iter().filter_map(|r| Some((r.get("id")?.as_str()?.to_string(), place(r)?))).collect();
+        crate::exchange::inbox_rules::put_in_place(&mut wanted, &known, order, &places);
         // One that can't be said whole isn't sent (without one of the people it sends to, it would
         // do something else), and one the server refuses isn't kept: refused by its name, and the
         // others go.
@@ -214,7 +229,10 @@ impl Client {
             };
             match id {
                 Some(id) => out.push((r.name.clone(), id)),
-                None => log::warn!("the rule {} was sent to Graph but isn't listed there", r.name),
+                None => {
+                    log::warn!("the rule {} was sent to Graph but isn't listed there", r.name);
+                    out.push((r.name.clone(), String::new()));
+                }
             }
         }
         Ok(out)
@@ -222,16 +240,17 @@ impl Client {
 }
 
 /// For each rule wanted that has no id on the server yet, the server's rule of the same name and
-/// the same conditions, if it has one that no other wanted rule claims: the rule sent before and
+/// the same conditions, if it has one that no other rule of the account's (`ours`) claims: the rule sent before and
 /// whose answer was lost (Quatrelle closed, the connection cut, before its id was kept). It's
 /// written over, not made a second time, as Exchange's are (`ews::watch::rules`). One of the
 /// same name that tests something else is someone else's, made in Outlook: left alone.
-fn adopted_rules(wanted: &[(Rule, Option<String>)], listed: &[Value]) -> Vec<Option<String>> {
+fn adopted_rules(wanted: &[(Rule, Option<String>)], listed: &[Value], ours: &[&str]) -> Vec<Option<String>> {
     let new = |r: &Rule| r.remote_id.as_deref().is_none_or(str::is_empty);
     if !wanted.iter().any(|(r, _)| new(r)) {
         return Vec::new();
     }
-    let mut claimed: Vec<String> = wanted.iter().filter_map(|(r, _)| r.remote_id.clone()).filter(|id| !id.is_empty()).collect();
+    let sent = wanted.iter().filter_map(|(r, _)| r.remote_id.clone()).filter(|id| !id.is_empty());
+    let mut claimed: Vec<String> = sent.chain(ours.iter().map(|id| id.to_string())).collect();
     let mut out = Vec::with_capacity(wanted.len());
     for (r, folder) in wanted {
         let ours = new(r).then(|| message_rule_json(r, folder.as_deref(), 0).ok()).flatten().map(|v| tests_of(&v));

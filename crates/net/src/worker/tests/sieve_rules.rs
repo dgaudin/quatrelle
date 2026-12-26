@@ -44,7 +44,7 @@ fn a_rule_by_a_folders_role_is_written_before_the_folders_are_listed() {
         refused: None,
         ..Default::default()
     };
-    w.set_server_rules(vec![rule], Vec::new(), Vec::new(), 1);
+    w.set_server_rules(vec![rule], Vec::new(), Vec::new(), Vec::new(), 1);
     let seen = pool.poll();
     let ids = seen.iter().find_map(|e| match e {
         Event::ServerRules { ids, error: None, .. } => Some(ids.clone()),

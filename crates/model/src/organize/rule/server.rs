@@ -18,6 +18,19 @@ pub enum ServerKind {
     Sieve,
 }
 
+/// One of the account's own rules on its server, among the others in the order they have here:
+/// what tells where a new one goes there, and which rules there are Quatrelle's.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct RuleOrder {
+    /// Its id there; none for one still to be made.
+    pub id: Option<String>,
+    /// Its place among the rules the change writes, when it's one of them.
+    pub sent: Option<usize>,
+    /// Whether it goes to another place among the others.
+    pub moved: bool,
+}
+
 impl ServerKind {
     /// Whether the rules there are Exchange's inbox rules.
     pub fn is_exchange(self) -> bool {

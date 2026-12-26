@@ -239,6 +239,17 @@ impl Client {
     /// rest at home. A rule the server has never seen is created; one carrying a `remote_id` is
     /// changed; `delete` names the ids to remove, and only ever ones Quatrelle created.
     pub fn set_inbox_rules(&self, wanted: &[(Rule, Option<String>)], delete: &[String]) -> Result<Vec<(String, String)>> {
+        self.set_inbox_rules_among(wanted, delete, &[])
+    }
+
+    /// The same, the rules put in their places among the account's own (`order`), none of which is
+    /// taken for one still to be made. A rule sent but not listed after comes back without an id.
+    pub fn set_inbox_rules_among(
+        &self,
+        wanted: &[(Rule, Option<String>)],
+        delete: &[String],
+        order: &[quatrelle_model::organize::RuleOrder],
+    ) -> Result<Vec<(String, String)>> {
         if wanted.is_empty() && delete.is_empty() {
             return Ok(Vec::new());
         }
@@ -246,8 +257,9 @@ impl Client {
         // changed is written over what it was (issue #214).
         let listed = self.inbox_rule_elements()?;
         let before: Vec<String> = listed.iter().map(rule_id).collect();
-        let wanted = &still_there(wanted, &before);
-        let adopted = adopted_rules(wanted, &listed);
+        let mut wanted = still_there(wanted, &before);
+        let ours: Vec<&str> = order.iter().filter_map(|o| o.id.as_deref()).collect();
+        let adopted = adopted_rules(&wanted, &listed, &ours);
         // A server takes one operation per rule in a request ([MS-OXWSRULES]: a second is a
         // validation error, and nothing is done): the id each rule is written over, once.
         let mut known: Vec<Option<String>> = Vec::with_capacity(wanted.len());
@@ -256,6 +268,9 @@ impl Client {
             // A rule that claims the id an earlier one is written over is a copy of it: made.
             known.push(id.filter(|id| !known.iter().flatten().any(|k| k == id)).map(str::to_string));
         }
+        let place = |e: &El| e.text_of("Priority").and_then(|p| p.trim().parse().ok());
+        let places: Vec<(String, u32)> = listed.iter().filter_map(|e| Some((rule_id(e), place(e)?))).collect();
+        crate::exchange::inbox_rules::put_in_place(&mut wanted, &known, order, &places);
         let mut ops = String::new();
         // The rule each operation is about, in order, for what a refusal says of it.
         let mut names: Vec<String> = Vec::new();
@@ -332,7 +347,10 @@ impl Client {
             };
             match id {
                 Some(id) => out.push((r.name.clone(), id)),
-                None => log::warn!("the rule {} was sent to Exchange but isn't listed there", r.name),
+                None => {
+                    log::warn!("the rule {} was sent to Exchange but isn't listed there", r.name);
+                    out.push((r.name.clone(), String::new()));
+                }
             }
         }
         Ok(out)
@@ -358,17 +376,18 @@ pub(crate) fn still_there(wanted: &[(Rule, Option<String>)], listed: &[String]) 
 }
 
 /// For each rule to send with no id on the server, the server's own rule it is, if any: one of the
-/// same name with the same conditions, that no other rule sent claims. It is the rule made there
+/// same name with the same conditions, that no other rule of the account's (`ours`, sent or not) claims. It is the rule made there
 /// by an earlier send whose id never came back here (Quatrelle, or the CLI, closed before the list
 /// was read back): written over, not made again — made again, the server kept one more copy at
 /// each connection.
-fn adopted_rules(wanted: &[(Rule, Option<String>)], listed: &[El]) -> Vec<Option<String>> {
+fn adopted_rules(wanted: &[(Rule, Option<String>)], listed: &[El], ours: &[&str]) -> Vec<Option<String>> {
     let new = |r: &Rule| r.remote_id.as_deref().is_none_or(str::is_empty);
     if !wanted.iter().any(|(r, _)| new(r)) {
         return Vec::new();
     }
     let theirs: Vec<quatrelle_model::organize::ForeignRule> = listed.iter().map(server_rule).filter(|t| !t.id.is_empty()).collect();
-    let mut claimed: Vec<&str> = wanted.iter().filter_map(|(r, _)| r.remote_id.as_deref()).filter(|id| !id.is_empty()).collect();
+    let sent = wanted.iter().filter_map(|(r, _)| r.remote_id.as_deref()).filter(|id| !id.is_empty());
+    let mut claimed: Vec<&str> = sent.chain(ours.iter().copied()).collect();
     let mut out: Vec<Option<String>> = Vec::with_capacity(wanted.len());
     for (r, _) in wanted {
         let found = theirs.iter().filter(|_| new(r)).find(|t| {

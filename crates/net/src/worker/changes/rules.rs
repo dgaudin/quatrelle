@@ -78,8 +78,10 @@ impl Worker {
         rules: Vec<quatrelle_model::organize::Rule>,
         delete: Vec<String>,
         categories: Vec<(String, String)>,
+        order: Vec<quatrelle_model::organize::RuleOrder>,
         change: u64,
     ) {
+        let mut gone: Vec<String> = Vec::new();
         let r =
             (|| -> Result<(Vec<(String, String)>, Vec<quatrelle_model::organize::ForeignRule>, Vec<quatrelle_model::organize::rulewatch::Rule>)> {
                 if rules.is_empty() && delete.is_empty() {
@@ -133,20 +135,38 @@ impl Worker {
                 // The folder each rule files mail into, by the id the server knows it by.
                 let mut wanted: Vec<(quatrelle_model::organize::Rule, Option<String>)> = Vec::new();
                 let kind = self.rules_kind();
-                for rule in rules.iter().filter(|r| r.server && r.server_ready_for(kind)) {
+                // The place in what goes of each rule given (none: it stays behind, and is said to).
+                let mut goes: Vec<Option<usize>> = Vec::with_capacity(rules.len());
+                for rule in &rules {
+                    goes.push(None);
+                    if !(rule.server && rule.server_ready_for(kind)) {
+                        continue;
+                    }
                     match self.with_folder_ids(rule) {
-                        Ok(there) => wanted.push(there),
+                        Ok(there) => {
+                            goes.pop();
+                            goes.push(Some(wanted.len()));
+                            wanted.push(there);
+                        }
                         // Its folder isn't on the server (any more), or the mailbox has none of that
                         // kind (no Archive): keeping the rule here is better than filing mail nowhere —
                         // sent without its move, it reached the server doing nothing.
                         Err(_) => self.notice(format!("the rule \"{}\" waits: its folder isn't on the server", rule.name)),
                     }
                 }
-                let ids = match self.conn.as_mut() {
-                    Some(Conn::Ews(c)) => c.set_inbox_rules(&wanted, &delete),
-                    Some(Conn::Graph(c)) => c.set_message_rules(&wanted, &delete),
+                let mut order = order;
+                for o in &mut order {
+                    o.sent = o.sent.and_then(|i| goes.get(i).copied().flatten());
+                }
+                let made = match self.conn.as_mut() {
+                    Some(Conn::Ews(c)) => c.set_inbox_rules_among(&wanted, &delete, &order),
+                    Some(Conn::Graph(c)) => c.set_message_rules_among(&wanted, &delete, &order),
                     _ => Err(NetError::No("this server's rules can't be changed from Quatrelle".into())),
                 }?;
+                let id = |i: &Option<usize>| i.and_then(|i| made.get(i)).map(|(_, id)| id.clone()).unwrap_or_default();
+                let ids: Vec<(String, String)> = rules.iter().zip(&goes).map(|(r, i)| (r.name.clone(), id(i))).collect();
+                // One made anew: its own rule was deleted there.
+                gone.extend(wanted.iter().filter_map(|(r, _)| r.remote_id.clone()).filter(|id| !id.is_empty() && !ids.iter().any(|(_, i)| i == id)));
                 // What else the server runs: made in Outlook, or on its own web page. The watch gets
                 // every rule the server listed, Quatrelle's own included.
                 let (all, mut watch) = match self.conn.as_ref() {
@@ -155,7 +175,7 @@ impl Worker {
                     _ => (Vec::new(), Vec::new()),
                 };
                 self.tell_outlook_rules_copy();
-                let mine: Vec<String> = ids.iter().map(|(_, id)| id.clone()).collect();
+                let mine: Vec<String> = ids.iter().map(|(_, id)| id.clone()).filter(|id| !id.is_empty()).collect();
                 let (_, mut others) = split_rules(all, &mine);
                 for r in &mut others {
                     r.account.clone_from(&self.acc.id);
@@ -167,7 +187,7 @@ impl Worker {
             Ok((ids, others, watch)) => {
                 // Removed there: not one written over in the same change (taken as the server's
                 // own), which the server keeps.
-                let cleared = delete.into_iter().filter(|d| !ids.iter().any(|(_, id)| id == d)).collect();
+                let cleared = delete.into_iter().chain(gone).filter(|d| !ids.iter().any(|(_, id)| id == d)).collect();
                 self.sink.emit(Event::ServerRules {
                     account: self.acc.id.clone(),
                     ids,
@@ -505,6 +525,7 @@ impl Worker {
             // filing mail nowhere.
             if missing {
                 self.notice(format!("the rule \"{}\" waits: its folder isn't on the server", rule.name));
+                ids.push((rule.name.clone(), String::new()));
                 continue;
             }
             kept.actions = actions;

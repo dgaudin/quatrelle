@@ -98,9 +98,9 @@ fn a_rule_deleted_elsewhere_is_deleted_here_too() {
     assert_eq!(s.rules[0].conditions, vec![Condition::Subject("invoice due".into())]);
 }
 
-/// The server refused a change (it does nothing of a refused request): the rules go back to
-/// what they were before it, which is what the server runs, with their ids; one the change made
-/// stays, marked refused; one it deleted is back. A refusal that may pass (the network) leaves
+/// The server refused a change for a rule it names: that one stays, marked refused; the other
+/// stays as asked, still to be sent, as what the server did of it isn't known. A refusal that names
+/// none puts the rules back as they were, with their ids: one deleted is back. A refusal that may pass (the network) leaves
 /// the change as asked, to go again.
 #[test]
 fn a_refused_change_leaves_the_rules_as_the_server_has_them() {
@@ -118,12 +118,13 @@ fn a_refused_change_leaves_the_rules_as_the_server_has_them() {
     s.apply(rules_event(&account, &[], &[], Some(why), n));
     let names: Vec<&str> = s.rules.iter().map(|r| r.name.as_str()).collect();
     assert_eq!(names, ["Invoices", "Receipts"]);
-    assert_eq!(s.rules[0], invoices(&account, "invoice", Some("R1")), "as the server runs it");
+    assert_eq!(s.rules[0], invoices(&account, "invoice due", Some("R1")), "it wasn't refused");
+    assert!(s.rule_waits(&s.rules[0]) && !s.rule_waits(&s.rules[1]));
     assert!(s.rules[1].remote_id.is_none() && s.rules[1].refused.as_deref() == Some(why), "{:?}", s.rules[1]);
     assert!(s.notices.iter().any(|n| n.error && n.text.contains("Conditions InvalidValue")), "{:?}", s.notices);
-    // Kept so: a restart finds the server's.
+    // Kept so: a restart finds it still to be sent.
     let again = Session::open(Some(Store::open(s.store.clone().unwrap().root()).unwrap()), quatrelle_model::dates::Clock::new(NOW, 0));
-    assert_eq!(again.rules[0].conditions, vec![Condition::Subject("invoice".into())]);
+    assert!(again.rule_waits(&again.rules[0]));
 
     // Deleted here, refused: back.
     s.run("rules.set", &json!({ "rules": [] })).unwrap();
@@ -131,6 +132,7 @@ fn a_refused_change_leaves_the_rules_as_the_server_has_them() {
     let n = last(&s);
     s.apply(rules_event(&account, &[], &[], Some("the server refused: access denied"), n));
     assert_eq!(s.rules.first().map(|r| r.remote_id.as_deref()), Some(Some("R1")), "{:?}", s.rules);
+    assert_eq!(s.rules[0].conditions, vec![Condition::Subject("invoice".into())], "as the server runs it");
 
     // The network: the change stays as asked.
     s.run("rules.set", &json!({ "rules": [invoices(&account, "invoice due", Some("R1"))] })).unwrap();

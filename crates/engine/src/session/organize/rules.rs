@@ -238,7 +238,7 @@ impl Session {
     pub(crate) fn server_rules_refused(&mut self, account: &str, why: String, later: bool, asked: &[String]) {
         if refused_for_good(&why) && !later {
             let mut changed = false;
-            let named = |name: &str| why.contains(&format!("the rule “{name}”")) || why.contains(&format!("\"{name}\""));
+            let named = |name: &str| unsent::names_rule(&why, name);
             let ours = |r: &Rule| r.server && r.account.as_deref() == Some(account);
             let some = asked.iter().any(|n| named(n)) || self.rules.iter().any(|r| ours(r) && named(&r.name));
             for r in self.rules.iter_mut().filter(|r| ours(r) && r.remote_id.is_none() && (!some || named(&r.name))) {

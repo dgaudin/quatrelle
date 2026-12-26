@@ -145,6 +145,13 @@ Exchange and Microsoft 365 keep each rule by itself, so Quatrelle sends only the
 or in another place. One that can't be written, or that Microsoft 365 refuses, keeps no other from going: the
 refusal names it, and it alone is marked refused.
 
+A rule that is new, or in another place, goes after the one before it in your list, wherever that one is among
+the rules made elsewhere; first in your list, it takes the place of the first of yours there. Two rules of the same name are two rules.
+
+A rule your server doesn't have yet as it reads here says **Not sent to the server yet**: the server can't be
+reached, the folder it files into isn't there, or the server refused another rule sent with it and couldn't be
+read since. It goes with the next change of your rules, or at the next connection.
+
 Rules Outlook runs only on its own computer aren't given by the server, so they aren't listed. A Sieve
 script written by hand is never changed.
 

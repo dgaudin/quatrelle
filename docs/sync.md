@@ -1250,7 +1250,12 @@ The same for Exchange (EWS), Microsoft 365 (Graph) and Sieve:
 - **After a refusal Exchange's list is read again on the server** (`now`), and that is what is
   shown; a Sieve script is taken whole or not at all, so a refused one changes nothing there.
   A rule refused keeps no other from going, so the others are made; the rules as they were
-  before the change would be wrong. They come back only when the server can't be read either.
+  before the change would be wrong. When the server can't be read either, the rules the refusal
+  names come back as they were, alone; the others stay as asked and are sent again.
+- **What the work leaves is still to be sent:** the answer's `ids` has one entry per rule written, in
+  order, empty for one that waits (its folder isn't on the server). It stays in `rules-unsent.json`,
+  and the Rules dialog says so (`Session::rule_waits`). Ids are given by that order, never by name:
+  two rules can have the same one.
 - **A change that didn't reach the server** (no network, working offline, the worker stopped) is
   kept in the account's `rules-unsent.json` and sent at the next coming online, as Outlook's
   cached mode does: on Exchange the rules it touched alone, each at its place; with Sieve the
@@ -1260,7 +1265,9 @@ The same for Exchange (EWS), Microsoft 365 (Graph) and Sieve:
   can't do, is refused by the writers themselves (`exchange/inbox_rules.rs::said_whole`), and so is one
   whose server copy has a part Quatrelle doesn't know. It alone is refused, by its name; the others go.
 - **Only what changed goes to Exchange and Graph** (`send_changed_rules`): a rule that is new, changed, or in
-  another place among the account's. One only changed keeps the place the server has it at.
+  another place among the account's. One only changed keeps the place the server has it at. The job says
+  the order of all of the account's own rules (`RuleOrder`), so that a rule new or moved is put after its
+  neighbour here, among those made elsewhere too (`exchange/inbox_rules.rs::put_in_place`).
 - **An own Sieve script of 1.14 or before is written again** at the read that follows a connection, when it
   runs and is ours, statement for statement (the line that names the rules is compared by the rules it
   names: its fields were in another order then): `addflag` now comes before `fileinto` (RFC 5232 §5). The rule watch reads

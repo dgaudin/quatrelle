@@ -277,6 +277,9 @@ pub enum Job {
         delete: Vec<String>,
         #[allow(clippy::type_complexity)]
         categories: Vec<(String, String)>,
+        /// All the account's own rules meant for its server, in the order they have here.
+        #[serde(default)]
+        order: Vec<crate::organize::RuleOrder>,
         /// This change's number, given back by its answer ([`Event::ServerRules`]).
         #[serde(default)]
         change: u64,

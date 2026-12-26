@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The Inbox rules Graph runs, over the fake Graph server.
 
-use quatrelle_model::organize::{Condition, Rule, RuleAction};
+use quatrelle_model::organize::{Condition, Rule, RuleAction, RuleOrder};
 use serde_json::json;
 
 use crate::fakes::fake_graph::{self, Data, TOKEN};
@@ -182,7 +182,7 @@ fn a_change_refused_in_the_middle_is_answered_with_what_the_server_has() {
         filed("Receipts", "shop@example.org", None),
         filed("Letters", "post@example.org", Some("R2")),
     ];
-    pool.submit(Job::SetServerRules { account: "a1".into(), rules, delete: Vec::new(), categories: Vec::new(), change: 7 });
+    pool.submit(Job::SetServerRules { account: "a1".into(), rules, delete: Vec::new(), categories: Vec::new(), order: Vec::new(), change: 7 });
     let Event::ServerRules { error: Some(why), read: false, change: Some(7), now: Some(now), .. } =
         until(&pool, |e| matches!(e, Event::ServerRules { .. }))
     else {
@@ -219,4 +219,56 @@ fn a_rule_refused_keeps_no_other_from_going() {
     assert!(why.contains("“News”") && why.contains("“Nothing”") && !why.contains("Bills"), "{why}");
     let d = server.data.lock().unwrap();
     assert_eq!(d.message_rules.iter().map(|r| r["displayName"].as_str().unwrap_or_default()).collect::<Vec<_>>(), ["Bills"]);
+}
+
+/// The server's own rules, `(id, name, from)`, in their places from 1.
+fn has(rules: &[(&str, &str, &str)]) -> Data {
+    let mut data = mailbox();
+    data.message_rules = (1..)
+        .zip(rules)
+        .map(|(n, (id, name, from))| {
+            json!({
+                "id": id, "displayName": name, "sequence": n, "isEnabled": true,
+                "conditions": { "senderContains": [from] }, "actions": { "markAsRead": true },
+            })
+        })
+        .collect();
+    data
+}
+
+fn order(of: &[(Option<&str>, Option<usize>, bool)]) -> Vec<RuleOrder> {
+    of.iter().map(|(id, sent, moved)| RuleOrder { id: id.map(str::to_string), sent: *sent, moved: *moved }).collect()
+}
+
+/// With a rule of Outlook's first there, a new one goes after the one it follows here, not before
+/// it; those that change places take each other's.
+#[test]
+fn a_rule_goes_after_the_one_it_follows_here() {
+    let server = fake_graph::serve(has(&[("T", "Theirs", "t@"), ("A", "One", "a@"), ("B", "Two", "b@"), ("Z", "Last", "z@")]));
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let places = || {
+        let d = server.data.lock().unwrap();
+        d.message_rules.iter().map(|r| (r["displayName"].as_str().unwrap().to_string(), r["sequence"].as_u64().unwrap())).collect::<Vec<_>>()
+    };
+    let told = |v: &[(&str, u64)]| v.iter().map(|(n, p)| (n.to_string(), *p)).collect::<Vec<_>>();
+    let own = order(&[(Some("A"), None, false), (Some("B"), None, false), (Some("Z"), None, false), (None, Some(0), false), (None, Some(1), false)]);
+    c.set_message_rules_among(&[(news("New", "n@"), None), (news("Newer", "m@"), None)], &[], &own).unwrap();
+    assert_eq!(places(), told(&[("Theirs", 1), ("One", 2), ("Two", 3), ("Last", 4), ("New", 5), ("Newer", 6)]));
+    let with = |name: &str, from: &str, id: &str| (Rule { remote_id: Some(id.into()), ..news(name, from) }, None);
+    let own = order(&[(Some("B"), Some(0), true), (Some("A"), Some(1), true), (Some("Z"), Some(2), false)]);
+    c.set_message_rules_among(&[with("Two", "b@", "B"), with("One", "a@", "A"), with("Last", "y@", "Z")], &[], &own).unwrap();
+    assert_eq!(places()[..4], told(&[("Theirs", 1), ("One", 3), ("Two", 2), ("Last", 4)]), "one only changed stays");
+}
+
+/// A new rule of the same name and the same conditions as one of the account's not sent with it is
+/// another: made, not written over it.
+#[test]
+fn a_rule_like_one_of_ours_is_made_beside_it() {
+    let server = fake_graph::serve(has(&[("A", "News", "news@example.org")]));
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let new = Rule { actions: vec![RuleAction::Delete], ..news("News", "news@example.org") };
+    let ids = c.set_message_rules_among(&[(new, None)], &[], &order(&[(Some("A"), None, false), (None, Some(0), false)])).unwrap();
+    assert_eq!(ids, [("News".to_string(), "rule-1".to_string())]);
+    let d = server.data.lock().unwrap();
+    assert_eq!((d.message_rules.len(), &d.message_rules[0]["actions"]), (2, &json!({ "markAsRead": true })));
 }

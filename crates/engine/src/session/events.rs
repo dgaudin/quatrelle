@@ -413,7 +413,7 @@ impl Session {
                     // Another change after it on its way: that one's answer says what's shown.
                     let later = change.is_some_and(|n| self.own_rules_out_after(&account, n));
                     let asked = match change {
-                        Some(n) if !read && organize::refused_for_good(&e) => self.rule_change_refused(&account, n, now),
+                        Some(n) if !read && organize::refused_for_good(&e) => self.rule_change_refused(&account, n, &e, now),
                         Some(n) => {
                             self.rule_change_unsent(&account, n);
                             Vec::new()
@@ -430,16 +430,14 @@ impl Session {
                         self.server_rules_refused(&account, e, later, &asked);
                     }
                 } else {
-                    if let Some(n) = change {
-                        self.rule_change_done(&account, n, &ids);
-                    }
+                    let sent = change.map(|n| self.rule_change_done(&account, n, &ids)).unwrap_or_default();
                     // Those removed there first: an id that comes back for a rule is the one it
                     // has, though it was the one to remove (the rule given again without it,
                     // written over the server's own).
                     let mut changed = self.rules_cleared(&account, &cleared, &ids, read);
                     // Keep the id the server gave each rule: it's what changes or removes it
                     // there next time (nothing else may touch it).
-                    changed |= organize::take_ids(self.rules.iter_mut().filter(|r| r.account.as_deref() == Some(&account)), &ids);
+                    changed |= organize::take_ids(self.rules.iter_mut().filter(|r| r.account.as_deref() == Some(&account)), &ids, &sent);
                     // Only what changed goes to Exchange: ours that didn't aren't made elsewhere.
                     let ours = self.our_server_ids(&account);
                     self.foreign_rules.retain(|f| f.account != account || !ours.contains(&f.id));

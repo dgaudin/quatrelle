@@ -321,3 +321,31 @@ fn rules_another_programs_filters_stopped_are_said_and_run_again() {
     assert!(matches!(a.ui.dialog, Some(Dialog::Vacation(_))), "still open");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A rule its server doesn't have yet as it reads here says so on its row; one that is there doesn't.
+#[test]
+fn a_rule_not_on_its_server_yet_says_so() {
+    let (mut a, dir) = app("rule-waits");
+    let ctx = egui::Context::default();
+    let rule = |id: Option<&str>| Rule {
+        name: "Invoices".into(),
+        enabled: true,
+        account: Some("sample".into()),
+        conditions: vec![Condition::Subject("invoice".into())],
+        match_all: true,
+        actions: vec![RuleAction::MarkRead],
+        server: true,
+        remote_id: id.map(str::to_string),
+        ..Default::default()
+    };
+    let mut said = |rule: Rule| {
+        a.session.rules = vec![rule];
+        open(&ctx, &mut a, Dialog::Rules);
+        let shapes = frame_shapes(&ctx, &mut a, vec![], SIZE);
+        shapes.iter().any(|s| matches!(s, egui::Shape::Text(t) if t.galley.text() == "Not sent to the server yet"))
+    };
+    assert!(said(rule(None)));
+    assert!(!said(rule(Some("R1"))));
+    assert!(!said(Rule { server: false, ..rule(None) }), "one this computer runs");
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -267,7 +267,7 @@ impl Worker {
                     }
                 }
             }
-            Job::SetServerRules { rules, delete, categories, change, .. } => self.set_server_rules(rules, delete, categories, change),
+            Job::SetServerRules { rules, delete, categories, order, change, .. } => self.set_server_rules(rules, delete, categories, order, change),
             Job::GetServerRules { ours, categories, .. } => match self.read_server_rules(ours, &categories) {
                 Ok((ids, others, cleared, watch)) => {
                     log::info!("{}: the server keeps {} rules ({} of ours, {} others)", self.id(), ids.len() + others.len(), ids.len(), others.len());

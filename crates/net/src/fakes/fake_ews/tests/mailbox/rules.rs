@@ -175,7 +175,14 @@ fn a_rule_gone_from_the_server_is_made_anew_with_what_it_says_now() {
         refused: None,
         ..Default::default()
     };
-    let job = Job::SetServerRules { account: "a1".into(), rules: vec![rule], delete: vec!["R-old-gone".into()], categories: Vec::new(), change: 1 };
+    let job = Job::SetServerRules {
+        account: "a1".into(),
+        rules: vec![rule],
+        delete: vec!["R-old-gone".into()],
+        categories: Vec::new(),
+        order: Vec::new(),
+        change: 1,
+    };
     pool.submit(job);
     let seen = until(&pool, "answered", |e| matches!(e, Event::ServerRules { read: false, .. }));
     let Some(Event::ServerRules { ids, error, .. }) = seen.last() else { panic!("{seen:?}") };
@@ -215,13 +222,54 @@ fn a_rule_that_cant_be_written_keeps_no_other_from_going() {
         ..Default::default()
     };
     let rules = vec![rule("Theirs now", "x", Some("R1")), rule("Nothing", "", None), rule("Invoices", "invoice", None)];
-    pool.submit(Job::SetServerRules { account: "a1".into(), rules, delete: Vec::new(), categories: Vec::new(), change: 1 });
+    pool.submit(Job::SetServerRules { account: "a1".into(), rules, delete: Vec::new(), categories: Vec::new(), order: Vec::new(), change: 1 });
     let seen = until(&pool, "answered", |e| matches!(e, Event::ServerRules { read: false, .. }));
     let Some(Event::ServerRules { error: Some(why), now: Some(now), .. }) = seen.last() else { panic!("{seen:?}") };
     assert!(why.contains("“Theirs now”") && why.contains("“Nothing”") && !why.contains("Invoices"), "{why}");
     let names: Vec<&str> = now.iter().map(|r| r.name.as_str()).collect();
     assert_eq!(names, ["Theirs now", "Invoices"]);
     assert!(server.data.lock().unwrap().rule_conditions[0].1.contains("IsVoicemail"), "as it was there");
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// Exchange: a new rule goes after the one it follows here and is made beside one like it; one
+/// whose folder isn't there waits, said so without an id, and one deleted there is made anew.
+#[test]
+fn a_change_done_in_part_says_what_waits() {
+    use quatrelle_model::organize::{Condition, Rule, RuleAction, RuleOrder};
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let word = |w: &str| format!("<t:Conditions><t:ContainsSubjectStrings><t:String>{w}</t:String></t:ContainsSubjectStrings></t:Conditions>");
+    d.rules = [("T", "Theirs"), ("A", "Invoices"), ("B", "News")].map(|(i, n)| (i.into(), n.into())).to_vec();
+    d.rule_conditions = [("T", "x"), ("A", "invoice"), ("B", "news")].map(|(i, w)| (i.into(), word(w))).to_vec();
+    let server = serve(d);
+    let store = crate::fake::tests_store("ews-rules-in-part");
+    let mut pool = start_at(&server.url, &store);
+    let rule = |name: &str, word: &str, id: Option<&str>| Rule {
+        name: name.into(),
+        account: Some("a1".into()),
+        conditions: vec![Condition::Subject(word.into())],
+        actions: vec![RuleAction::MarkRead],
+        server: true,
+        remote_id: id.map(str::to_string),
+        ..Default::default()
+    };
+    let nowhere = Rule { actions: vec![RuleAction::MoveTo("Gone".into())], ..rule("Invoices", "invoice due", Some("A")) };
+    let rules = vec![nowhere, rule("News", "news", None), rule("Old", "old", Some("Z"))];
+    let at = |id: Option<&str>, sent| RuleOrder { id: id.map(str::to_string), sent, moved: false };
+    let order = vec![at(Some("A"), Some(0)), at(Some("B"), None), at(None, Some(1)), at(Some("Z"), Some(2))];
+    pool.submit(Job::SetServerRules { account: "a1".into(), rules, delete: Vec::new(), categories: Vec::new(), order, change: 1 });
+    let seen = until(&pool, "answered", |e| matches!(e, Event::ServerRules { read: false, .. }));
+    let Some(Event::ServerRules { ids, cleared, error: None, .. }) = seen.last() else { panic!("{seen:?}") };
+    let d = server.data.lock().unwrap();
+    assert_eq!(d.rules.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>(), ["Theirs", "Invoices", "News", "News", "Old"]);
+    let made = |i: usize| d.rules[i].0.clone();
+    assert_eq!(*ids, [("Invoices".to_string(), String::new()), ("News".to_string(), made(3)), ("Old".to_string(), made(4))]);
+    assert_eq!(cleared, &["Z"]);
+    let sent = d.rule_updates.last().cloned().unwrap_or_default();
+    assert!(sent.contains("<t:Priority>4</t:Priority>") && sent.contains("<t:Priority>5</t:Priority>"), "after the one before each: {sent}");
+    drop(d);
     drop(pool);
     let _ = std::fs::remove_dir_all(store.root());
 }

@@ -5,7 +5,7 @@
 //! (2.2.4.1, `messageRuleActions`) are each kept once, under other names.
 
 use quatrelle_model::Sensitivity;
-use quatrelle_model::organize::{Condition, Rule, RuleAction, ServerKind};
+use quatrelle_model::organize::{Condition, Rule, RuleAction, RuleOrder, ServerKind};
 
 use crate::{NetError, Result};
 
@@ -107,6 +107,25 @@ pub(super) fn is_address(t: &str) -> bool {
 /// something else: it isn't sent.
 pub(super) fn unreachable(r: &Rule, named: &[String]) -> Option<String> {
     r.recipients().into_iter().find(|t| !is_address(t) && !named.iter().any(|n| n == t.trim()))
+}
+
+/// Give the rules a change writes (`wanted`) their places on the server, which has rules of its own
+/// among them (`listed`: each rule's id there and its place; `known`: the ids `wanted` are written
+/// over). A new rule, or one moved here, comes after the one it follows in `order`; the first, where
+/// the first of them is. One only changed stays where it is.
+pub(super) fn put_in_place(wanted: &mut [(Rule, Option<String>)], known: &[Option<String>], order: &[RuleOrder], listed: &[(String, u32)]) {
+    let there = |id: &str| listed.iter().find(|(i, _)| i == id).map(|(_, place)| *place);
+    let first = order.iter().filter_map(|o| there(o.id.as_deref()?)).min().unwrap_or(1);
+    let mut last: Option<u32> = None;
+    for o in order {
+        let id = o.sent.and_then(|i| known.get(i)?.as_deref()).or(o.id.as_deref().filter(|_| o.sent.is_none()));
+        let stays = id.and_then(there).filter(|_| !o.moved && o.id.is_some());
+        let Some(place) = stays.or_else(|| o.sent.map(|_| last.map_or(first, |l| l.saturating_add(1)))) else { continue };
+        if let Some((r, _)) = o.sent.and_then(|i| wanted.get_mut(i)) {
+            r.priority = Some(place);
+        }
+        last = Some(place);
+    }
 }
 
 /// What is said of a rule with someone it sends to that is no address ([`unreachable`]).

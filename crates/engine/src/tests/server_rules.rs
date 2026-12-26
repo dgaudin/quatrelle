@@ -8,6 +8,7 @@ use super::*;
 mod elsewhere;
 mod fraud;
 mod not_running;
+mod partial;
 mod unsent;
 mod watch;
 

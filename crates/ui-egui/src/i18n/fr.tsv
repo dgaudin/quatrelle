@@ -5120,6 +5120,7 @@ margins	Normal	Normales
 	deleting for good by whether it's sent to you	supprimer définitivement selon que le message vous est adressé
 	These rules are off, as Quatrelle may not know all your addresses: deleting for good what isn't sent to you, or only to you, could lose mail. Have them Delete instead (Deleted Items): {rules}	Ces règles sont désactivées, car Quatrelle peut ne pas connaître toutes vos adresses : supprimer définitivement ce qui ne vous est pas adressé, ou n’est adressé qu’à vous, pourrait vous faire perdre des messages. Faites-leur plutôt Supprimer (Éléments supprimés) : {rules}
 	Some mail took too long to read ({n}): rules that look at its text or headers did nothing with it	Des messages ont été trop longs à lire ({n}) : les règles qui regardent leur texte ou leurs en-têtes n’en ont rien fait
+	Not sent to the server yet	Pas encore envoyée au serveur
 	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	Ces règles sont désactivées : ce qu’elles feraient toutes seules n’est pas ce que vous avez accepté. Réactivez-les pour le voir : {rules}
 	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	La règle « {rule} » est désactivée : {sender} répond automatiquement à ce qu’elle envoie, et cela ne s’arrêterait jamais
 	deletes each message it matches for good	supprime définitivement chaque message concerné
