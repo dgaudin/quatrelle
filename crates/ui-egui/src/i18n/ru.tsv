@@ -5396,3 +5396,12 @@ Junk level	High	Высокий
 	Unsubscribe from folder	Отменить подписку на папку
 	Change folder subscriptions	Изменить подписки на папки
 	Close IMAP folders	Закрыть папки IMAP
+# Search inside attachments
+	In {file}: {text}	В файле {file}: {text}
+	In attachments	Во вложениях
+	In the browser, the files attached to messages aren't searched.	В браузере поиск внутри вложенных файлов не выполняется.
+	PDF, Word, Excel, PowerPoint, OpenDocument, text and web files, and attached messages. Only those already on this computer are read: nothing is downloaded for it, and a protected file is left out.	Файлы PDF, Word, Excel, PowerPoint, OpenDocument, текстовые и веб-файлы, а также вложенные сообщения. Читаются только те, что уже есть на этом компьютере: для этого ничего не загружается, а защищённые файлы пропускаются.
+	Search inside attachments	Искать внутри вложений
+	They're read while you're away from the window. Type infile: before a word to look only in them.	Они читаются, пока вы не работаете с окном. Введите infile: перед словом, чтобы искать только в них.
+	Being read now	Идёт чтение
+	Room it takes on this computer	Занимаемое место на этом компьютере

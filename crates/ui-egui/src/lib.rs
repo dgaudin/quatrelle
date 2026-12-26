@@ -342,6 +342,7 @@ impl MailApp {
                 list_rows: None,
                 row_styles: Default::default(),
                 want_previews: Vec::new(),
+                want_excerpts: Vec::new(),
                 column_dragged: None,
                 notes_query: String::new(),
                 cal_search: calendar::CalSearch::default(),
@@ -365,6 +366,7 @@ impl MailApp {
                 peek: Default::default(),
                 teams_queue: Default::default(),
                 talk_active_at: 0.0,
+                quiet: 0,
                 talk_status_all: false,
                 talk_status_account: None,
                 talk_search: Default::default(),
@@ -687,6 +689,7 @@ impl MailApp {
     fn flush_jobs(&mut self) {
         self.send_mark_work();
         self.send_index_work();
+        self.send_files_work();
         self.send_fraud_work();
         self.send_link_work();
         self.send_elsewhere_work();

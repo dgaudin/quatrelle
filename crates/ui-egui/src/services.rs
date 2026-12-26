@@ -177,6 +177,8 @@ pub enum Lane {
     /// Looking for what became of a message sent: seconds, the first time in a big mailbox, that
     /// nothing else waits for.
     Tracking,
+    /// Reading the files attached for search, while nobody is at the window.
+    Inside,
 }
 
 /// Work handed to a lane.

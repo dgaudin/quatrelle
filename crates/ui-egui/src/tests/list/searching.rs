@@ -11,6 +11,8 @@ use crate::Action;
 
 use super::*;
 
+mod in_files;
+
 /// A mailbox of `per` messages, every other one downloaded with a 16 KB body (what costs the
 /// most to index), every hundredth with "needle" in its subject.
 fn heavy_app(name: &str, per: u32) -> (MailApp, std::path::PathBuf) {

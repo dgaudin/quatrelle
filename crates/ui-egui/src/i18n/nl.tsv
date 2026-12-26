@@ -5393,3 +5393,12 @@ Junk level	High	Hoog
 	Unsubscribe from folder	Abonnement op map opzeggen
 	Change folder subscriptions	Mapabonnementen wijzigen
 	Close IMAP folders	IMAP-mappen sluiten
+# Search inside attachments
+	In {file}: {text}	In {file}: {text}
+	In attachments	In bijlagen
+	In the browser, the files attached to messages aren't searched.	In de browser wordt niet in bijlagen gezocht.
+	PDF, Word, Excel, PowerPoint, OpenDocument, text and web files, and attached messages. Only those already on this computer are read: nothing is downloaded for it, and a protected file is left out.	PDF-, Word-, Excel-, PowerPoint-, OpenDocument-, tekst- en webbestanden en bijgevoegde berichten. Alleen wat al op deze computer staat, wordt gelezen: er wordt niets voor gedownload en een beveiligd bestand wordt overgeslagen.
+	Search inside attachments	In bijlagen zoeken
+	They're read while you're away from the window. Type infile: before a word to look only in them.	Ze worden gelezen terwijl u niet met het venster bezig bent. Typ infile: voor een woord om alleen daarin te zoeken.
+	Being read now	Wordt nu gelezen
+	Room it takes on this computer	Ruimte op deze computer

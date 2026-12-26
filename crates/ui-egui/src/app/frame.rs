@@ -767,6 +767,7 @@ impl MailApp {
         if !previews.is_empty() && self.session.compacting_in_place().is_none() {
             self.send_preview_work(&ctx, &previews);
         }
+        self.find_excerpts(&ctx);
         self.send_body_work(&ctx);
         self.flush_jobs();
         self.sample_answered(&ctx);

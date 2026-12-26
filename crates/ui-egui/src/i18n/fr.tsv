@@ -5395,3 +5395,12 @@ Junk level	High	Élevé
 	Unsubscribe from folder	Se désabonner du dossier
 	Change folder subscriptions	Modifier les abonnements aux dossiers
 	Close IMAP folders	Fermer les dossiers IMAP
+# Search inside attachments
+	In {file}: {text}	Dans {file} : {text}
+	In attachments	Dans les pièces jointes
+	In the browser, the files attached to messages aren't searched.	Dans le navigateur, la recherche ne regarde pas dans les pièces jointes.
+	PDF, Word, Excel, PowerPoint, OpenDocument, text and web files, and attached messages. Only those already on this computer are read: nothing is downloaded for it, and a protected file is left out.	Fichiers PDF, Word, Excel, PowerPoint, OpenDocument, texte et web, et messages joints. Seuls ceux qui sont déjà sur cet ordinateur sont lus : rien n’est téléchargé pour cela, et un fichier protégé est laissé de côté.
+	Search inside attachments	Chercher dans les pièces jointes
+	They're read while you're away from the window. Type infile: before a word to look only in them.	Elles sont lues quand vous n’êtes pas devant la fenêtre. Tapez infile: devant un mot pour ne chercher que dedans.
+	Being read now	Lecture en cours
+	Room it takes on this computer	Place prise sur cet ordinateur

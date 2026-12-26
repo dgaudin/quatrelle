@@ -35,6 +35,7 @@ fn a_section_shows_only_its_cards() {
     for (page, section, shown, hidden) in [
         (Page::Options, "general", "Theme", "Reading pane"),
         (Page::Options, "mail", "Reading pane", "Theme"),
+        (Page::Options, "search", "Attachments", "Reading pane"),
         (Page::Options, "junk", "Blocked senders", "Reading pane"),
         (Page::Options, "security", "Privacy", "Blocked senders"),
         (Page::Options, "data", "Keep mail from the last", "Privacy"),
@@ -49,7 +50,7 @@ fn a_section_shows_only_its_cards() {
     // The column: the sections of Options, each a button a screen reader reads.
     crate::tests::open_at(&mut a, Page::Options, "mail");
     let t = texts(&ctx, &mut a);
-    for name in ["General", "Mail", "Calendar", "Teams", "Assistant", "Junk Email", "Security and privacy", "Data"] {
+    for name in ["General", "Mail", "Calendar", "Teams", "Assistant", "Search", "Junk Email", "Security and privacy", "Data"] {
         assert!(has(&t, name), "{name}: {t:?}");
     }
     let _ = std::fs::remove_dir_all(dir);

@@ -5400,3 +5400,12 @@ Junk level	High	مرتفع
 	Unsubscribe from folder	إلغاء الاشتراك في المجلد
 	Change folder subscriptions	تغيير الاشتراكات في المجلدات
 	Close IMAP folders	إغلاق مجلدات IMAP
+# Search inside attachments
+	In {file}: {text}	في {file}: {text}
+	In attachments	في المرفقات
+	In the browser, the files attached to messages aren't searched.	في المتصفح، لا يشمل البحث محتوى الملفات المرفقة.
+	PDF, Word, Excel, PowerPoint, OpenDocument, text and web files, and attached messages. Only those already on this computer are read: nothing is downloaded for it, and a protected file is left out.	ملفات PDF وWord وExcel وPowerPoint وOpenDocument والملفات النصية وملفات الويب والرسائل المرفقة. لا يُقرأ إلا ما هو موجود بالفعل على هذا الكمبيوتر: لا يُنزَّل أي شيء لهذا الغرض، ويُستثنى الملف المحمي.
+	Search inside attachments	البحث داخل المرفقات
+	They're read while you're away from the window. Type infile: before a word to look only in them.	تُقرأ أثناء ابتعادك عن النافذة. اكتب infile: قبل كلمة للبحث فيها وحدها.
+	Being read now	تجري القراءة الآن
+	Room it takes on this computer	المساحة المستخدمة على هذا الكمبيوتر

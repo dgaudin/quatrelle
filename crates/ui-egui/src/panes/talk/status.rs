@@ -324,7 +324,8 @@ pub(crate) fn idle(s: &mut Session, ui_state: &mut UiState, ctx: &egui::Context)
         ui_state.talk_active_at = now;
     }
     let quiet = (now - ui_state.talk_active_at).max(0.0);
-    s.talk_idle(if quiet.is_finite() { quiet as u64 } else { 0 });
+    ui_state.quiet = if quiet.is_finite() { quiet as u64 } else { 0 };
+    s.talk_idle(ui_state.quiet);
     if !s.talk_chats.status_accounts().is_empty() {
         ctx.request_repaint_after(std::time::Duration::from_secs(LOOK_EVERY));
     }

@@ -91,6 +91,27 @@ impl MailApp {
         }
     }
 
+    /// The files attached are read for search on a lane of their own while nobody is at the window,
+    /// and never here.
+    pub(crate) fn send_files_work(&mut self) {
+        let Some(work) = self.session.take_files_work(self.ui.quiet) else { return };
+        let cancelled = work.cancelled();
+        let run = Box::new(move || work.run());
+        if self.services.background(Lane::Inside, Work { run, cancelled, first: false }).is_err() {
+            self.session.no_files_lane();
+        }
+    }
+
+    /// The rows drawn whose files may be what answers the search: looked at a few a frame.
+    pub(crate) fn find_excerpts(&mut self, ctx: &egui::Context) {
+        let wanted = std::mem::take(&mut self.ui.want_excerpts);
+        if !wanted.is_empty() && self.session.compacting_in_place().is_none() {
+            self.session.find_excerpts(&wanted);
+            // Drawn in the next frame, which asks for the rest.
+            ctx.request_repaint();
+        }
+    }
+
     /// The search's work waiting goes to the search lane, or is done here when no lane takes it.
     /// With none, the texts an earlier version indexed otherwise are read again there; never here.
     pub(crate) fn send_index_work(&mut self) {

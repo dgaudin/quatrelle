@@ -5392,3 +5392,12 @@ Junk level	High	高
 	Unsubscribe from folder	フォルダーの購読を解除
 	Change folder subscriptions	フォルダーの購読を変更
 	Close IMAP folders	IMAP フォルダーを閉じる
+# Search inside attachments
+	In {file}: {text}	{file} 内: {text}
+	In attachments	添付ファイル内
+	In the browser, the files attached to messages aren't searched.	ブラウザーでは、添付ファイルの中は検索されません。
+	PDF, Word, Excel, PowerPoint, OpenDocument, text and web files, and attached messages. Only those already on this computer are read: nothing is downloaded for it, and a protected file is left out.	PDF、Word、Excel、PowerPoint、OpenDocument、テキスト、Web の各ファイルと、添付されたメッセージが対象です。読み取るのは既にこのコンピューターにあるものだけで、そのために何かをダウンロードすることはありません。保護されたファイルは対象外です。
+	Search inside attachments	添付ファイルの中を検索する
+	They're read while you're away from the window. Type infile: before a word to look only in them.	ウィンドウを操作していない間に読み取られます。単語の前に infile: と入力すると、添付ファイルの中だけを検索します。
+	Being read now	読み取り中
+	Room it takes on this computer	このコンピューターでの使用容量

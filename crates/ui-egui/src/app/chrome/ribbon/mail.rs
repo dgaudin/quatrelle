@@ -197,7 +197,12 @@ pub(super) fn search(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut wi
     }
     groups.end(ui, &t, "Look in");
     // Terms to type a name after: put in the box, ready for it.
-    for (icon, label, term) in [(Icon::Person, "From", "from:"), (Icon::Send, "Sent To", "to:"), (Icon::Read, "Subject", "subject:")] {
+    for (icon, label, term) in [
+        (Icon::Person, "From", "from:"),
+        (Icon::Send, "Sent To", "to:"),
+        (Icon::Read, "Subject", "subject:"),
+        (Icon::Attach, "In attachments", "infile:"),
+    ] {
         if widgets::big_button(ui, icon, label, &t, true).clicked() {
             let text = &mut st.search_text;
             if !text.is_empty() && !text.ends_with(' ') {

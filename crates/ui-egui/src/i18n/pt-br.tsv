@@ -5394,3 +5394,12 @@ Junk level	High	Alto
 	Unsubscribe from folder	Cancelar a assinatura da pasta
 	Change folder subscriptions	Alterar as assinaturas de pastas
 	Close IMAP folders	Fechar pastas IMAP
+# Search inside attachments
+	In {file}: {text}	Em {file}: {text}
+	In attachments	Nos anexos
+	In the browser, the files attached to messages aren't searched.	No navegador, a pesquisa não olha dentro dos arquivos anexados.
+	PDF, Word, Excel, PowerPoint, OpenDocument, text and web files, and attached messages. Only those already on this computer are read: nothing is downloaded for it, and a protected file is left out.	Arquivos PDF, Word, Excel, PowerPoint, OpenDocument, de texto e da web, e mensagens anexadas. Só são lidos os que já estão neste computador: nada é baixado para isso, e um arquivo protegido fica de fora.
+	Search inside attachments	Pesquisar dentro dos anexos
+	They're read while you're away from the window. Type infile: before a word to look only in them.	Eles são lidos enquanto você não está usando a janela. Digite infile: antes de uma palavra para procurar só neles.
+	Being read now	Lendo agora
+	Room it takes on this computer	Espaço ocupado neste computador

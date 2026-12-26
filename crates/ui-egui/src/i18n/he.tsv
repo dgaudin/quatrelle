@@ -5392,3 +5392,12 @@ Junk level	High	גבוהה
 	Unsubscribe from folder	ביטול המינוי לתיקייה
 	Change folder subscriptions	שינוי המינויים לתיקיות
 	Close IMAP folders	סגירת תיקיות IMAP
+# Search inside attachments
+	In {file}: {text}	בתוך {file}: {text}
+	In attachments	בקבצים המצורפים
+	In the browser, the files attached to messages aren't searched.	בדפדפן, החיפוש אינו כולל את תוכן הקבצים המצורפים.
+	PDF, Word, Excel, PowerPoint, OpenDocument, text and web files, and attached messages. Only those already on this computer are read: nothing is downloaded for it, and a protected file is left out.	קובצי PDF, Word, Excel, PowerPoint, OpenDocument, טקסט ואינטרנט, והודעות מצורפות. נקראים רק אלה שכבר נמצאים במחשב זה: דבר אינו מורד לשם כך, וקובץ מוגן אינו נכלל.
+	Search inside attachments	חיפוש בתוך קבצים מצורפים
+	They're read while you're away from the window. Type infile: before a word to look only in them.	הם נקראים כאשר החלון אינו בשימוש. יש להקליד infile: לפני מילה כדי לחפש רק בהם.
+	Being read now	בקריאה כעת
+	Room it takes on this computer	המקום שהוא תופס במחשב זה

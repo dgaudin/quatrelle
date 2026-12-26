@@ -17,6 +17,7 @@ mod mail;
 mod notifications;
 mod safety;
 mod scam;
+mod search;
 mod teams;
 mod webex;
 mod webex_rooms;
@@ -44,6 +45,7 @@ pub(super) fn sections() -> Vec<Section> {
     out.extend([
         Section { id: "webex", title: tl!("Webex"), icon: None },
         Section { id: "assistant", title: tl!("Assistant"), icon: None },
+        Section { id: "search", title: tl!("Search"), icon: None },
         Section { id: "junk", title: tl!("Junk Email"), icon: None },
         Section { id: "security", title: tl!("Security and privacy"), icon: None },
         Section { id: "agents", title: tl!("AI agents"), icon: Some(Icon::Sparkle) },
@@ -63,6 +65,7 @@ pub(super) fn options(s: &Session, st: &UiState, ui: &mut Ui, at: &str, acts: &m
         "teams" => teams::teams(s, st, ui, acts),
         "webex" => webex::webex(s, st, ui, acts),
         "assistant" => assistant::assistant(s, &st.tokens, ui, acts),
+        "search" => search::search(s, st, ui, acts),
         "junk" => junk::junk(s, st, ui, acts),
         "security" => safety::safety(s, st, ui, acts),
         "agents" => agents::agents(s, &st.tokens, ui, acts),

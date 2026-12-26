@@ -305,6 +305,9 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                     if s.source_wanted(m) && (previews || m.kind.is_unknown()) {
                         st.want_previews.push(m.key.clone());
                     }
+                    if previews && s.excerpt_wanted(m) {
+                        st.want_excerpts.push(m.clone());
+                    }
                     let r = Rect::from_min_size(origin + vec2(0.0, top), vec2(width, mh));
                     let style = st.row_styles.of(s, m, if *count > 1 { *unread > 0 } else { !m.flags.seen });
                     let ground = match style.look.fill {

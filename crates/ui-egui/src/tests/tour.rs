@@ -430,7 +430,7 @@ pub(crate) fn backstage_tour(a: &mut MailApp, ctx: &egui::Context) {
     }
     for (page, sections) in [
         (crate::backstage::Page::Info, ["account", "replies", "mailbox", "rules", "security", "nextcloud"].as_slice()),
-        (crate::backstage::Page::Options, ["general", "mail", "calendar", "teams", "assistant", "junk", "security", "data"].as_slice()),
+        (crate::backstage::Page::Options, ["general", "mail", "calendar", "teams", "assistant", "search", "junk", "security", "data"].as_slice()),
     ] {
         for section in sections {
             open_at(a, page, section);

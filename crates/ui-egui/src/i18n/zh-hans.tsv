@@ -5403,3 +5403,12 @@ Junk level	High	高
 	Unsubscribe from folder	取消订阅文件夹
 	Change folder subscriptions	更改文件夹订阅
 	Close IMAP folders	关闭 IMAP 文件夹
+# Search inside attachments
+	In {file}: {text}	在 {file} 中：{text}
+	In attachments	附件内容
+	In the browser, the files attached to messages aren't searched.	在浏览器中，不会搜索附件的内容。
+	PDF, Word, Excel, PowerPoint, OpenDocument, text and web files, and attached messages. Only those already on this computer are read: nothing is downloaded for it, and a protected file is left out.	PDF、Word、Excel、PowerPoint、OpenDocument、文本和网页文件，以及附加的邮件。只读取已在此电脑上的文件：不会为此下载任何内容，受保护的文件会被略过。
+	Search inside attachments	在附件内容中搜索
+	They're read while you're away from the window. Type infile: before a word to look only in them.	在您不使用窗口时读取。在字词前键入 infile: 可只在附件内容中查找。
+	Being read now	正在读取
+	Room it takes on this computer	在此电脑上占用的空间

@@ -255,8 +255,12 @@ fn marks_without_who(cols: &[(Col, f32, f32)]) -> Option<Col> {
 }
 
 /// A row's preview as drawn: an Outbox message's says what became of it in the interface's
-/// language (« Peut-être parti : … »); any other's is the message's own words.
+/// language (« Peut-être parti : … »); one found by what a file attached says shows the file and
+/// its words; any other's is the message's own words.
 pub(crate) fn preview_shown<'a>(s: &'a Session, m: &'a Summary) -> std::borrow::Cow<'a, str> {
+    if let Some(e) = s.excerpt_of(&m.key) {
+        return tf!("In {file}: {text}", file = e.file, text = e.text).into();
+    }
     let preview = s.preview_of(m);
     if s.outbox_entry(&m.key).is_some() { crate::i18n::error(preview).into() } else { preview.into() }
 }

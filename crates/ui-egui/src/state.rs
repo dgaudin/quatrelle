@@ -318,6 +318,8 @@ pub struct UiState {
     pub(crate) row_styles: list::RowStyles,
     /// The rows drawn whose preview is still to be worked out from their source.
     pub(crate) want_previews: Vec<MessageKey>,
+    /// The rows drawn whose files may answer the search on screen.
+    pub(crate) want_excerpts: Vec<std::sync::Arc<quatrelle_engine::model::Summary>>,
     /// The message table's column whose width is being dragged, and how wide it is so far.
     pub(crate) column_dragged: Option<(list::Col, f32)>,
     /// Notes: the search, the note selected in the grid, and the notes open in windows.
@@ -365,6 +367,8 @@ pub struct UiState {
     /// Talk: the last time (egui's) a key, a movement, a click or the focus came; the window is
     /// quiet from then on.
     pub(crate) talk_active_at: f64,
+    /// Seconds since then.
+    pub(crate) quiet: u64,
     /// Talk's status menu: the status is for all the accounts (back to false when the menu closes).
     pub(crate) talk_status_all: bool,
     /// Talk's status menu: the account picked in it (back to none when the menu closes).
