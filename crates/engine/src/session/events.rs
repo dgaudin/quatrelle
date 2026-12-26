@@ -483,6 +483,7 @@ impl Session {
                 self.mentioned_arrived(&key, &raw);
                 self.invitation_body(&key);
                 self.rules_body(&key, &raw);
+                self.tracked_body(&key);
             }
             Event::Filled { summary } => self.filled(*summary),
             Event::TextFirst { key, raw } => self.show_text_first(&key, &raw),

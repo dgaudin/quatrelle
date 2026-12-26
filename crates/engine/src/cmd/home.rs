@@ -132,6 +132,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(has_voting)
             // Sent at once, to whoever asked.
             .asks(),
+        // Who answered, received and read a message sent: only looked at.
+        CommandSpec::new("mail.tracking", "Tracking", "Reading pane › More", tracking)
+            .params(r#"{"key"?: string (a message you sent; else the one being read)}"#),
         CommandSpec::new("mail.forwardAsAttachment", "Forward as attachment", "Reading pane › More", |s, _| s.forward_as_attachment()).when(has_reading),
         // A received message's subject changed, as Outlook's Edit Message lets it be (upstream 8b0e7fa).
         CommandSpec::new("mail.editSubject", "Edit subject", "Reading pane › More", edit_subject)

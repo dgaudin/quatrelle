@@ -90,6 +90,7 @@ impl Session {
             sent_away: Vec::new(),
             no_receipts: HashSet::new(),
             reported: Vec::new(),
+            tracks: Default::default(),
             set_aside: Vec::new(),
             interactive: false,
             drafted: HashSet::new(),

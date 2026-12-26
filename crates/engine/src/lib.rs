@@ -105,6 +105,8 @@ pub use session::{MARGIN_MAX, PAGE_TEXT_MAX, PRINT_STYLES, PageMark, PageMarks, 
 pub use session::{AGAIN_FILES_MAX, AGAIN_PEOPLE_MAX, AGAIN_REFUSALS, AgainAsk};
 // What a message asks of its sending, and the message a delivery report is about.
 pub use session::{AboutSent, COPY_BY_SERVER, MessageOptions};
+// What became of a message sent: its votes counted, and each recipient followed.
+pub use session::{Aside, AsideWhat, Said, TrackWork, Tracked, Tracking, TracksRead};
 // Named signatures, for every account.
 pub use session::{
     NamedSignature, SIGNATURE_HTML_EMPTY, SIGNATURE_HTML_LONG, SIGNATURE_NAME_MAX, SIGNATURE_NAME_TAKEN, SIGNATURE_NEEDS_WORDS,

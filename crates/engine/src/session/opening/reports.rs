@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! A delivery report shown with the message it's about. Anyone can write one, so it's believed
+//! A delivery report or a read receipt shown with the message it's about. Anyone can write one, so it's believed
 //! only as far as it goes: it names a message (by the id its envelope went with, or the
 //! `Message-ID` of what it returns), and that one is looked for among the mail sent from the
 //! account. Not found there, the report is said to match nothing sent; found, it's believed for
@@ -54,7 +54,7 @@ impl Session {
     /// about looked for.
     pub(super) fn look_for_reported(&mut self, key: &MessageKey, raw: &[u8]) {
         self.reported.retain(|(k, _)| k != key);
-        let Some(report) = mime::delivery_report(raw) else { return };
+        let Some(report) = mime::delivery_report(raw).or_else(|| mime::read_receipt(raw)) else { return };
         let sent = report.ids.iter().find_map(|id| self.find_sent(&key.account, id));
         let (to, bcc_said) = sent.as_ref().map(|(m, _)| self.sent_to(m)).unwrap_or_default();
         let (sent, subject) = sent.unzip();

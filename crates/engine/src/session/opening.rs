@@ -20,6 +20,7 @@ mod source;
 mod start;
 mod stepping;
 mod told;
+mod tracking;
 mod windows;
 pub(crate) use acted::GrownRow;
 pub use held::{HELD_SOURCE_MAX, HeldSource, NOT_DOWNLOADED, STILL_DOWNLOADING};
@@ -33,6 +34,8 @@ pub use selecting::Toward;
 pub(crate) use source::source_lines;
 pub use source::{SOURCE_SHOWN, SourceView};
 pub use told::{TOLD_HAS_NO_TRASH, TOLD_IN_TRASH, TOLD_IS_GONE, Told};
+pub(crate) use tracking::Tracks;
+pub use tracking::{Aside, AsideWhat, Said, TrackWork, Tracked, Tracking, TracksRead};
 pub(crate) use windows::OwnWindows;
 pub use windows::WindowScope;
 
@@ -260,6 +263,7 @@ impl Session {
                 w.warning = w.parsed.as_ref().and_then(|p| self.message_warning(key, p));
                 w.security = security;
                 self.look_for_reported(key, &shown);
+                self.look_for_tracking(key, &shown);
             }
             None => self.jobs.push(self.fetch_job(key)),
         }
@@ -461,6 +465,9 @@ impl Session {
             }
         }
         self.look_for_reported(key, raw);
+        if self.tracking_shown(key) {
+            self.look_for_tracking(key, raw);
+        }
         // Its subject changed here, waiting for the server or over the one protected inside.
         self.show_subject_waiting(key);
         self.request_pictures();

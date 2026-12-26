@@ -131,7 +131,7 @@ pub(crate) fn changes_mail(id: &str) -> bool {
         "reminders.snooze",
         "list.open",
     ];
-    CONTENT.iter().any(|p| id.starts_with(p))
+    id != "mail.tracking" && CONTENT.iter().any(|p| id.starts_with(p))
 }
 
 /// The message being read has voting buttons.
@@ -149,6 +149,14 @@ fn vote(s: &mut Session, v: &Value) -> CmdResult {
         None => s.reading.as_ref().map(|r| r.key.clone()).ok_or_else(|| CmdError::Disabled("open a message first".into()))?,
     };
     s.vote(&key, p::req_str(v, "choice")?)
+}
+
+fn tracking(s: &mut Session, v: &Value) -> CmdResult {
+    let key = match v.get("key") {
+        Some(_) => parse_key(v).ok_or_else(|| CmdError::Params("`key` isn't a message".into()))?,
+        None => s.reading.as_ref().map(|r| r.key.clone()).ok_or_else(|| CmdError::Disabled("open a message first".into()))?,
+    };
+    s.tracking_asked(&key)
 }
 
 fn has_compose(s: &Session) -> Option<&'static str> {

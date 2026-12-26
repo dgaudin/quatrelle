@@ -397,6 +397,10 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "reads the answers to a message sent and its receipts, in the mail here; at most, its reports not here yet are downloaded from the account's own server (nothing is sent or changed)",
+        &["mail.tracking"],
+    ),
+    (
         "asks Webex to look a name up in the user's own organisation's directory (the name typed is sent; nothing is changed or said to anyone)",
         &["webex.people"],
     ),

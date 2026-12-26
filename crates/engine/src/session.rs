@@ -68,11 +68,11 @@ pub use mailboxes::{
 };
 use mailboxes::{Contacts, Folded, Showing, bare_name, directory_key, heading_text};
 pub(crate) use mailboxes::{HEADING_CHARS, none_offered, written_message_id};
-pub use opening::AboutSent;
 pub use opening::SenderMarks;
 pub use opening::WindowScope;
 #[cfg(test)]
 pub(crate) use opening::source_lines;
+pub use opening::{AboutSent, Aside, AsideWhat, Said, TrackWork, Tracked, Tracking, TracksRead};
 pub use opening::{
     BodyWork, HELD_SOURCE_MAX, HeldSource, Loose, MAX_LOOSE, NOT_DOWNLOADED, PreparedBody, SOURCE_SHOWN, STILL_DOWNLOADING, SourceView,
     TOLD_HAS_NO_TRASH, TOLD_IN_TRASH, TOLD_IS_GONE, Told, Toward, attached_key,
@@ -336,6 +336,8 @@ pub struct Session {
     pub(crate) no_receipts: HashSet<String>,
     /// The delivery reports shown, and the message sent each is about ([`AboutSent`]).
     pub(crate) reported: Vec<(MessageKey, AboutSent)>,
+    /// The sent messages shown, and what became of them ([`Tracking`]).
+    pub(crate) tracks: opening::Tracks,
     /// Replies written in the reading pane and left for another message, as Outlook leaves them:
     /// kept in Drafts, and back in the pane when their message is read again (oldest first).
     pub set_aside: Vec<Compose>,
