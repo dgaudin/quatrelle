@@ -50,9 +50,41 @@ matches nothing found in Sent (or, from one of your addresses, in another of the
 is shown as matching nothing, and what it claims isn't repeated. Whoever had a message knows its id, so
 a report is believed only for those the message was sent to, by its To, Cc and the Bcc of its copy: any
 other address it names (a list's member, or one made up) is said to be one the message wasn't sent to
-from here. No report changes or sends anything.
+from here. No report changes or sends anything. A **read receipt** received (RFC 8098) is matched and shown
+the same way, for the one who sent it.
 
-## 4. The copy of the message sent
+## 4. What became of it: votes and receipts
+
+Above a message you sent that asked for a vote, a delivery receipt or a read receipt: how many chose
+each answer and how many haven't answered, how many had it, didn't get it, read it or deleted it unread. **Show
+each recipient** lists them, with what each answered and when, and what was said of its delivery and of its
+reading. For a message that asked for nothing, **More actions › Tracking** looks all the same.
+
+It is worked out from the mail received, when the message is shown and again as mail comes in while it stays
+open. Nothing of it is kept, and nothing is written to the server. The accounts all go the same way:
+
+| What | How it is known |
+|---|---|
+| A vote | `PidLidVerbResponse` (Exchange, Microsoft 365), or a reply whose subject starts with one of the choices |
+| Which message it answers | the reply's `In-Reply-To` and `References` |
+| A delivery report | RFC 3464, matched by the envelope's id or the message returned with it |
+| A read receipt | RFC 8098, matched by its `Original-Message-ID` |
+
+- The last answer of each person counts, once. A message read then deleted counts as read, and a delay ends
+  with what came of it.
+- **What counts comes from someone the message was sent to**, by its To, Cc and the Bcc of its copy. An answer or a
+  receipt from anyone else (a list's member, or a stranger who knows the message's id) is shown under **Not
+  counted**, with the reason. So is one your server says isn't from who it claims (`dmarc=fail`). A server that
+  checks nothing leaves a well-made forgery looking like the person it names.
+- Junk isn't looked through; Trash is.
+- A report that is in the mailbox but not on this computer is downloaded, twenty for a message at most. The card
+  says how many are still to come.
+- Up to 2,000 recipients are followed, 20,000 answers and reports weighed and 1,000 sources read for a message,
+  away from the window. Past that, the card says some may be missing.
+- The copy Quatrelle files itself (IMAP, POP) notes that a delivery receipt was asked for; the message that
+  goes out never does. On JMAP the copy can't say it, nor who was in Bcc: use **Tracking**.
+
+## 5. The copy of the message sent
 
 In Sent as usual, in another folder of the same account, or nowhere.
 
@@ -82,8 +114,11 @@ A **delayed** message whose copy goes elsewhere than Sent waits in Quatrelle's O
 Microsoft 365 too: the server, sending it by itself, would only know of Sent Items. Quatrelle has to be
 running at its time.
 
-## 5. From a command
+## 6. From a command
 
 `compose.update` takes `sensitivity`, `expires`, `deliveryReceipt` and `sentCopy`
 (`quatrelle-cli commands` says how). When an agent asks to send a message, the question shown says what
 it asks for, that no copy will be kept included.
+
+`mail.tracking` gives what became of a message sent (`key`, or the message open): the votes counted, each
+recipient, and what isn't counted. While it's still being looked for it answers `waiting`.

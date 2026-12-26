@@ -773,3 +773,6 @@ local-first, media-aware v1); the fuller request is
   notification's message, never on what the window shows; nothing is deleted for good from there. On Linux one
   connection shows them and only its server is believed; on Windows they go straight over WinRT, in safe functions.
   What is left: `gaps.md` #15.
+- **2026-12-26** — **What became of a message sent** (`docs/sending.md`): its votes counted, and each recipient
+  with their answer, its delivery and its reading, worked out from the mail received, away from the window; only
+  those it was sent to count. What is left: `gaps.md` #6 and #22.
