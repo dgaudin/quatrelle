@@ -95,6 +95,10 @@ impl Body<'_> {
         let src = s.image.as_deref()?;
         if let Some(Some((image, own))) = self.pictures.get(src) {
             let asked = s.image_size.unwrap_or_default();
+            // A dot that sets no size is a spacer, or counts readers: nothing to see, as in the pane.
+            if asked.width.is_none() && asked.height.is_none() && own.0 <= 3.0 * PX && own.1 <= 3.0 * PX {
+                return None;
+            }
             let drawing = Drawing {
                 image: image.clone(),
                 own: *own,

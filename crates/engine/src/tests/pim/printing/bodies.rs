@@ -15,11 +15,12 @@ thread_local! {
     static READ: RefCell<Vec<Vec<u8>>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Stands in for the app's reader: every file is a picture 40 by 20.
+/// Stands in for the app's reader: every file is a picture 40 by 20, but a single dot.
 fn read(data: &[u8], side: u32) -> Option<(Image, (f32, f32))> {
     assert!(side <= 4_000, "asked for within a page");
     READ.with_borrow_mut(|r| r.push(data.to_vec()));
-    Some((Image::over_white(1, 1, &[9, 9, 9, 255])?, (40.0, 20.0)))
+    let own = if data == b"DOT" { (1.0, 1.0) } else { (40.0, 20.0) };
+    Some((Image::over_white(1, 1, &[9, 9, 9, 255])?, own))
 }
 
 /// `html` read, its message carrying a picture under `Content-ID: photo`, the open one of a session.
@@ -175,18 +176,18 @@ fn pictures_print_without_the_network() {
     const CHART: &str = "https://pictures.example/chart.png";
     let mut s = open(
         "paper-pictures",
-        r#"<p><img src="cid:photo" width="80" alt="photo"></p><p><img src="data:image/png;base64,RE9U" alt="dot"></p><p><img src="https://pictures.example/chart.png" alt="The chart"></p><p>end<img src="https://pictures.example/open.gif" width="1" height="1"></p>"#,
+        r#"<p><img src="cid:photo" width="80" alt="photo"></p><p><img src="data:image/png;base64,RE9U" alt="dot"><img src="data:image/png;base64,VFdP" alt="two"></p><p><img src="https://pictures.example/chart.png" alt="The chart"></p><p>end<img src="https://pictures.example/open.gif" width="1" height="1"></p>"#,
     );
     s.take_jobs();
     let p = parts(&s);
-    assert_eq!(READ.take(), [b"PICTURE".to_vec(), b"DOT".to_vec()]);
+    assert_eq!(READ.take(), [b"PICTURE".to_vec(), b"DOT".to_vec(), b"TWO".to_vec()]);
     let d = drawings(&p);
     assert_eq!((d[0].own, d[0].width), ((30.0, 15.0), Some(quatrelle_print::Width::Pt(60.0))));
     assert!(said(&p).contains("[The chart]") && !said(&p).contains("open.gif"));
     assert!(s.take_jobs().is_empty(), "nothing is fetched to print");
     // Here, but not to be shown for this message: another one's, kept from before.
     s.pictures.insert(CHART.into(), crate::Picture::Ready(Arc::new(b"CHART".to_vec())));
-    assert_eq!(drawings(&parts(&s)).len(), 2);
+    assert_eq!(drawings(&parts(&s)).len(), 2, "the dot that sets no size isn't one");
     // Allowed, and still on its way: its description, and it isn't waited for.
     s.pictures.clear();
     s.run("message.showPictures", &json!({})).unwrap();
