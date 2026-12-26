@@ -18,7 +18,7 @@
 //! They go with the window, as the reminders' do: left up, their buttons would answer nothing.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use futures_lite::StreamExt as _;
@@ -55,8 +55,29 @@ struct Shared {
 #[derive(Clone)]
 struct Link {
     bus: zbus::Connection,
-    /// The server draws buttons (its `actions` capability).
-    buttons: bool,
+    /// Whether the server draws buttons (its `actions` capability), once it has said so.
+    buttons: Arc<OnceLock<bool>>,
+}
+
+impl Link {
+    /// Whether the server draws buttons. One that doesn't answer (not running yet, as the session
+    /// opens) is asked again with the next notification.
+    fn draws_buttons(&self) -> bool {
+        if let Some(known) = self.buttons.get() {
+            return *known;
+        }
+        let said = zbus::block_on(async {
+            let m = self.bus.call_method(Some(SERVER), PATH, Some(SERVER), "GetCapabilities", &()).await?;
+            m.body().deserialize::<Vec<String>>()
+        });
+        match said {
+            Ok(can) => *self.buttons.get_or_init(|| can.iter().any(|c| c == "actions")),
+            Err(e) => {
+                log::warn!("notification: {e}");
+                false
+            }
+        }
+    }
 }
 
 #[derive(Default)]
@@ -133,8 +154,8 @@ impl Shared {
         std::mem::take(&mut held(&self.up).list).into_iter().map(|up| up.id).collect()
     }
 
-    /// The connection, made with `open` when there's none: what the server can do asked, and what
-    /// is pressed listened for before anything is shown.
+    /// The connection, made with `open` when there's none, and what is pressed listened for before
+    /// anything is shown.
     fn link(&self, open: impl FnOnce() -> zbus::Result<zbus::Connection>, clicks: &Clicks, locked: Locked) -> Result<Link, String> {
         let mut link = held(&self.link);
         if let Some(link) = link.as_ref() {
@@ -143,18 +164,7 @@ impl Shared {
         let bus = open().map_err(|e| e.to_string())?;
         let rule = zbus::MatchRule::builder().msg_type(zbus::message::Type::Signal).interface(SERVER).build().map_err(|e| e.to_string())?;
         let mut signals = zbus::block_on(zbus::MessageStream::for_match_rule(rule, &bus, None)).map_err(|e| e.to_string())?;
-        let can: Vec<String> = zbus::block_on(async {
-            bus.call_method(Some(SERVER), PATH, Some(SERVER), "GetCapabilities", &())
-                .await?
-                .body()
-                .deserialize::<Vec<String>>()
-                .map_err(zbus::Error::from)
-        })
-        .unwrap_or_else(|e| {
-            log::warn!("notification: {e}");
-            Vec::new()
-        });
-        let made = Link { bus, buttons: can.iter().any(|c| c == "actions") };
+        let made = Link { bus, buttons: Arc::default() };
         let (me, clicks) = (self.clone(), clicks.clone());
         let listening = off_thread(std::thread::Builder::new().name("notify-answers".into()), "notification", move || {
             while let Some(m) = zbus::block_on(signals.next()) {
@@ -176,7 +186,8 @@ impl Shared {
 
     fn show(&self, link: &Link, note: &MailNote, clicks: &Clicks, locked: Locked) -> Result<(), String> {
         let mail = |buttons| Target::Mail { opens: note.opens.clone(), buttons, discreet: note.discreet };
-        let mut about = mail(if link.buttons { note.buttons.clone() } else { Vec::new() });
+        let asked_for = !note.buttons.is_empty() && link.draws_buttons();
+        let mut about = mail(if asked_for { note.buttons.clone() } else { Vec::new() });
         let buttons = about.buttons(locked);
         if buttons.is_empty() {
             about = mail(Vec::new());
@@ -188,7 +199,9 @@ impl Shared {
         for (code, words) in &buttons {
             actions.extend([code, words.as_str()]);
         }
-        let mut hints: HashMap<&str, Variant<'_>> = HashMap::new();
+        // Whose they are, by its desktop file: a desktop finds it by its window otherwise, which
+        // isn't there while Quatrelle is in the notification area, nor as it starts.
+        let mut hints: HashMap<&str, Variant<'_>> = [("desktop-entry", Variant::from(quatrelle_ui_egui::APP_ID))].into();
         if let Some(sound) = Chime::new_mail(note.sound).name_on(false) {
             hints.insert("sound-name", Variant::from(sound));
         }

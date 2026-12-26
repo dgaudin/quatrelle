@@ -186,6 +186,8 @@ pub(crate) fn show_for(d: &Desktop, title: &str, body: &str, opens: Target, chim
         // it's reported by itself, and an action would be a button.
         #[cfg(all(unix, not(target_os = "macos")))]
         {
+            // Whose it is, as new mail's say (`mail_notes.rs`).
+            n.hint(notify_rust::Hint::DesktopEntry(quatrelle_ui_egui::APP_ID.into()));
             n.action("default", tl!("Open"));
             if let Target::Chat(_, Some(words)) = &opens
                 && has_buttons()

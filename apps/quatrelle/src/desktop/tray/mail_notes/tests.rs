@@ -33,7 +33,8 @@ struct Server {
 }
 
 impl Server {
-    /// One that can do `can`, and the connection to it. `hasty`: a number is told only once the
+    /// One that can do `can` (nothing: one still starting, which says so once it has shown a
+    /// notification), and the connection to it. `hasty`: a number is told only once the
     /// notification's action `hasty` has been said to be pressed.
     fn start(can: &'static [&'static str], hasty: Option<&'static str>) -> (Server, zbus::Connection) {
         let (here, there) = UnixStream::pair().unwrap();
@@ -51,12 +52,17 @@ impl Server {
             while let Some(Ok(m)) = zbus::block_on(calls.next()) {
                 let h = m.header();
                 match h.member().map(|n| n.to_string()).as_deref() {
+                    Some("GetCapabilities") if can.is_empty() && held(&kept).shown.is_empty() => {
+                        zbus::block_on(bus.reply_error(&h, "org.freedesktop.DBus.Error.NoReply", &"starting")).unwrap();
+                    }
+                    Some("GetCapabilities") if can.is_empty() => zbus::block_on(bus.reply(&h, &["actions"].as_slice())).unwrap(),
                     Some("GetCapabilities") => zbus::block_on(bus.reply(&h, &can)).unwrap(),
                     Some("Notify") => {
                         type Notify = (String, u32, String, String, String, Vec<String>, HashMap<String, zbus::OwnedVariant>, i32);
                         let (app, replaces, _, title, body, actions, hints, _) = m.body().deserialize::<Notify>().unwrap();
-                        assert_eq!((app.as_str(), replaces), ("Quatrelle", 0));
-                        let sound = hints.get("sound-name").and_then(|v| v.downcast_ref::<&str>().ok().map(str::to_string));
+                        let hint = |name: &str| hints.get(name).and_then(|v| v.downcast_ref::<&str>().ok().map(str::to_string));
+                        assert_eq!((app.as_str(), replaces, hint("desktop-entry").as_deref()), ("Quatrelle", 0, Some("ai.storyteller.quatrelle")));
+                        let sound = hint("sound-name");
                         let id = {
                             let mut seen = held(&kept);
                             seen.shown.push(Asked { title, body, actions, sound });
@@ -170,6 +176,15 @@ fn a_notification_has_its_buttons_where_the_server_draws_some() {
     let (me, link, server, clicks) = with(&["actions"], false, None, unlocked);
     me.show(&link, &note(1), &clicks, unlocked).unwrap();
     assert_eq!(server.shown()[0].actions, all[2..]);
+}
+
+/// A server that couldn't say yet what it draws is asked again: the next one has its buttons.
+#[test]
+fn a_server_still_starting_is_asked_again() {
+    let (me, link, server, clicks) = with(&[], true, None, unlocked);
+    me.show(&link, &note(1), &clicks, unlocked).unwrap();
+    me.show(&link, &note(2), &clicks, unlocked).unwrap();
+    assert_eq!(server.shown().iter().map(|a| a.actions.len()).collect::<Vec<_>>(), [2, 8]);
 }
 
 /// Each button is about its own notification's message, whichever was shown last; pressed, it's
