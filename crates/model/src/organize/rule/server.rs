@@ -114,6 +114,10 @@ impl Rule {
         if self.sent {
             out.push("mail you send");
         }
+        // The script tells the person by the addresses known here.
+        if kind == ServerKind::Sieve && self.loses_by_absence() {
+            out.push("deleting for good by whether it's sent to you");
+        }
         out.extend(self.conditions.iter().chain(&self.exceptions).filter_map(|c| c.server_blocker(kind)));
         out.extend(self.actions.iter().filter_map(|a| a.server_blocker(kind)));
         if kind.is_exchange() {

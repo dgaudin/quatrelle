@@ -44,7 +44,11 @@ pub(crate) struct Held {
     /// Being read on another thread.
     #[serde(skip)]
     pub(super) reading: bool,
-    /// Its source as it arrived, until it's read.
+    /// Whether its source is in the cache, once looked for: the disk isn't asked again before
+    /// something may have changed there.
+    #[serde(skip)]
+    pub(super) here: Option<bool>,
+    /// Its source as it arrived, until it's read: only what the cache didn't keep.
     #[serde(skip)]
     pub(super) raw: Option<Arc<[u8]>>,
     /// One this account sent, in Sent: its source is read when it's here, never asked for.
@@ -58,7 +62,7 @@ pub(crate) struct Held {
 
 impl Held {
     fn new(key: MessageKey, since: i64, sent: bool, asked: Option<Arc<Vec<Rule>>>) -> Held {
-        Held { key, since, tries: 0, next: 0, fetching: false, reading: false, raw: None, sent, asked }
+        Held { key, since, tries: 0, next: 0, fetching: false, reading: false, here: None, raw: None, sent, asked }
     }
 }
 
@@ -82,6 +86,10 @@ pub(crate) struct RulesWork {
     /// The messages rules sent that aren't answered for yet: each one's rule.
     pub(super) out: HashMap<u64, String>,
     alerts: Vec<RuleAlert>,
+    /// How long the batch being read on another thread has been waited for, and when that was
+    /// counted last.
+    pub(super) waited: i64,
+    pub(super) counted: i64,
     /// How many messages the last run asked for matched so far.
     matched: usize,
 }
@@ -150,7 +158,11 @@ impl Session {
         // One the server has run already, which can't be told from the summary, is worth no
         // download: what it does again here changes nothing. One that stops the others is.
         let there = |r: &Rule| turn == Turn::Arrived && self.runs_there(r) && !r.stop && r.judge(&seen).is_none();
-        let turns = |r: &&Rule| r.sent == (turn == Turn::Sent) && !there(r);
+        // One about the person is the server's to judge: it knows all their addresses, and has
+        // done what it says. It does nothing here, so it stops no other either. One that would
+        // delete for good by their absence is never judged here at all.
+        let theirs = |r: &Rule| (turn == Turn::Arrived && self.runs_there(r) && r.about_me()) || r.loses_by_absence();
+        let turns = |r: &&Rule| r.sent == (turn == Turn::Sent) && !there(r) && !theirs(r);
         let holds: Vec<Rule> = rules_for(rules.iter().filter(turns), &seen, settled)?.into_iter().cloned().collect();
         let sends = holds.iter().any(|r| r.sends() && !(turn == Turn::Arrived && self.runs_there(r)));
         (settled || read.is_some() || !sends).then_some(holds)
@@ -244,10 +256,11 @@ impl Session {
         }
         if self.body.defer {
             // Read on another thread, with what else waits to be.
-            // One too long isn't read, and nothing of it is kept.
-            let raw: Option<Arc<[u8]>> = Some(Arc::from(if raw.len() <= SOURCE_MAX { raw } else { &[] }));
+            // One too long isn't read, and nothing of it is kept; one in the cache is read there.
+            let cached = raw.len() <= SOURCE_MAX && self.store.as_ref().is_some_and(|s| s.has_body(key));
+            let raw: Option<Arc<[u8]>> = (!cached).then(|| Arc::from(if raw.len() <= SOURCE_MAX { raw } else { &[] }));
             for h in self.rules_work.held.iter_mut().filter(|h| h.key == *key && !h.reading) {
-                (h.fetching, h.raw) = (false, raw.clone());
+                (h.fetching, h.here, h.raw) = (false, Some(cached), raw.clone());
             }
             return;
         }
@@ -260,7 +273,7 @@ impl Session {
     pub(in crate::session) fn rules_body_failed(&mut self, key: &MessageKey) {
         let now = self.clock.now;
         for h in self.rules_work.held.iter_mut().filter(|h| h.key == *key && h.fetching) {
-            h.fetching = false;
+            (h.fetching, h.here) = (false, None);
             h.tries = h.tries.saturating_add(1);
             h.next = now.saturating_add(60i64.saturating_mul(1i64 << h.tries.min(8)));
             if h.asked.is_some() {
@@ -272,49 +285,65 @@ impl Session {
     /// The connection stopped: what was asked of it is asked again.
     pub(in crate::session) fn rules_fetch_lost(&mut self, account: &str) {
         for h in self.rules_work.held.iter_mut().filter(|h| h.key.account == account) {
-            h.fetching = false;
+            (h.fetching, h.here) = (false, None);
         }
     }
 
     /// Go on with the messages that wait: those whose source is here are read, a few at a time;
-    /// the others' is asked for.
+    /// the others' is asked for. Called at every frame: the disk is asked once for each, a few
+    /// at a time.
     pub(in crate::session) fn rules_step(&mut self) {
         let now = self.clock.now;
-        let mut fetching = self.rules_work.held.iter().filter(|h| h.fetching).count();
+        self.rules_read_late();
+        // (A source that came and waits to be read is one on its way: only so many in memory.)
+        let mut fetching = self.rules_work.held.iter().filter(|h| h.fetching || h.raw.is_some()).count();
         let (mut i, mut reads, mut bytes) = (0usize, 0usize, 0usize);
         while let Some(h) = self.rules_work.held.get(i) {
-            if h.fetching || h.reading || h.next > now || (self.body.defer && h.raw.is_some()) {
+            // Here, it's for [`Session::take_rules_work`].
+            if h.fetching || h.reading || h.next > now || (self.body.defer && (h.raw.is_some() || h.here == Some(true))) {
+                i = i.saturating_add(1);
+                continue;
+            }
+            let late = if h.asked.is_some() { h.tries >= ASKED_TRIES } else { now.saturating_sub(h.since) > GIVE_UP };
+            let key = h.key.clone();
+            // Kept on this computer alone, its source is here or nowhere.
+            let late = late || h.sent || self.account(&key.account).is_none_or(AccountState::is_local);
+            if h.here == Some(false) && !late && fetching >= FETCHES_MAX {
                 i = i.saturating_add(1);
                 continue;
             }
             if reads >= READS_MAX || bytes >= READ_BYTES_MAX {
                 break;
             }
-            let late = if h.asked.is_some() { h.tries >= ASKED_TRIES } else { now.saturating_sub(h.since) > GIVE_UP };
-            let key = h.key.clone();
-            // Kept on this computer alone, its source is here or nowhere.
-            let late = late || h.sent || self.account(&key.account).is_none_or(AccountState::is_local);
-            if self.body.defer && self.source_here(&key) {
-                // For [`Session::take_rules_work`].
-                i = i.saturating_add(1);
+            reads = reads.saturating_add(1);
+            if h.here != Some(false) {
+                let raw = if self.body.defer { None } else { self.kept_or_held(&key) };
+                if let Some(raw) = raw {
+                    bytes = bytes.saturating_add(raw.len());
+                    self.rules_settle(i, Some(&raw));
+                    continue;
+                }
+                let here = self.body.defer && self.source_here(&key);
+                if let Some(h) = self.rules_work.held.get_mut(i) {
+                    h.here = Some(here);
+                }
+                if here {
+                    i = i.saturating_add(1);
+                    continue;
+                }
+            }
+            if late || self.held_message(&key).is_none() {
+                self.rules_settle(i, None);
                 continue;
             }
-            reads = reads.saturating_add(1);
-            if let Some(raw) = self.kept_or_held(&key) {
-                bytes = bytes.saturating_add(raw.len());
-                self.rules_settle(i, Some(&raw));
-            } else if late || self.held_message(&key).is_none() {
-                self.rules_settle(i, None);
-            } else {
-                if fetching < FETCHES_MAX {
-                    fetching = fetching.saturating_add(1);
-                    if let Some(h) = self.rules_work.held.get_mut(i) {
-                        h.fetching = true;
-                    }
-                    self.jobs.push(Job::FetchBody { key });
+            if fetching < FETCHES_MAX {
+                fetching = fetching.saturating_add(1);
+                if let Some(h) = self.rules_work.held.get_mut(i) {
+                    h.fetching = true;
                 }
-                i = i.saturating_add(1);
+                self.jobs.push(Job::FetchBody { key });
             }
+            i = i.saturating_add(1);
         }
     }
 
@@ -366,11 +395,6 @@ impl Session {
         let mut dest: Option<Dest> = None;
         for r in holds {
             let there = turn == Turn::Arrived && self.runs_there(r);
-            // The server knows all the addresses that are the person's, and has judged by them:
-            // judged by the ones known here, it could be done to the wrong mail.
-            if there && r.about_me() {
-                continue;
-            }
             // Its sendings first: a message that couldn't go isn't deleted by the same rule.
             let mut went = true;
             if turn != Turn::Sent && !there {
@@ -549,9 +573,12 @@ impl Session {
                 if r.sent {
                     return Err(CmdError::Disabled("a rule for the mail you send runs as it's sent".into()));
                 }
+                if r.loses_by_absence() {
+                    self.runs_here_refusal(&r)?;
+                }
                 vec![Rule { enabled: true, ..r }]
             }
-            None => self.rules.clone(),
+            None => self.rules.iter().filter(|r| !r.loses_by_absence()).cloned().collect(),
         };
         let only_account = only.and_then(|_| rules.first()).and_then(|r| r.account.clone());
         let folders: Vec<(String, String)> = match scope {

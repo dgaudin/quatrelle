@@ -19,7 +19,7 @@ pub use asked::{RuleSends, RunAsk};
 pub use reading::{RuleRead, RuleWork};
 pub use running::RuleAlert;
 pub(crate) use running::RulesWork;
-pub(crate) use unsent::{Unsent, refused_for_good};
+pub(crate) use unsent::{Unsent, refused_for_good, take_ids};
 
 /// What a server would be told for these rules (Quatrelle's ids left out): comparing it says
 /// whether a change is worth a round trip to the server.
@@ -56,8 +56,10 @@ impl Session {
     /// Why rule `r` would reach more mail than it reads, or none, if it would: a test that says
     /// nothing is left out by a server, which then runs the rule on the mail it was to leave. One
     /// kept here already is let be: it does nothing, and stops no other from being changed.
-    fn empty_refusal(&self, r: &Rule) -> Result<(), CmdError> {
-        if r.is_whole() || self.rules.iter().any(|k| k.conditions == r.conditions && k.exceptions == r.exceptions && k.actions == r.actions) {
+    /// (`kept`: the places of those given back already, each once.)
+    fn empty_refusal(&self, r: &Rule, kept: &mut BTreeSet<usize>) -> Result<(), CmdError> {
+        let same = |k: &Rule| k.conditions == r.conditions && k.exceptions == r.exceptions && k.actions == r.actions;
+        if r.is_whole() || self.rules.iter().enumerate().any(|(i, k)| same(k) && kept.insert(i)) {
             return Ok(());
         }
         Err(CmdError::Params(format!("rule {}: one of its tests says nothing, or it looks at nothing", r.name)))
@@ -71,6 +73,7 @@ impl Session {
         for r in &mut rules {
             self.rule_folders_as_kept(r);
         }
+        let mut kept = BTreeSet::new();
         for r in &rules {
             // One of another version's is kept as it came.
             if r.aside.is_some() {
@@ -82,9 +85,12 @@ impl Session {
             if !r.within_bounds() {
                 return Err(CmdError::Params(format!("rule {}: it says too much, or names an account or a folder too long", r.name)));
             }
-            self.empty_refusal(r)?;
+            self.empty_refusal(r, &mut kept)?;
             self.sending_refusal(r)?;
             self.sent_rule_refusal(r)?;
+            if r.enabled {
+                self.absence_refusal(r)?;
+            }
             for a in &r.actions {
                 if let RuleAction::Categorize(c) = a
                     && self.category(c).is_none()
@@ -113,7 +119,7 @@ impl Session {
                 r.enabled = false;
             }
         }
-        for r in rules.iter().filter(|r| !r.server && r.aside.is_none()) {
+        for r in rules.iter().filter(|r| r.enabled && !r.server && r.aside.is_none()) {
             self.runs_here_refusal(r)?;
         }
         match kept_home.as_slice() {
@@ -162,11 +168,8 @@ impl Session {
                 }
             }
             for account in accounts {
-                let wanted: Vec<Rule> = self.rules.iter().filter(|r| r.server && r.account.as_deref() == Some(&account)).cloned().collect();
                 let remove = delete.remove(&account).unwrap_or_default();
-                if !wanted.is_empty() || !remove.is_empty() {
-                    self.send_own_rules(&account, wanted, remove, &was);
-                }
+                self.send_changed_rules(&account, remove, &was);
             }
         }
         Ok(serde_json::json!({ "rules": self.rules.len() }))
@@ -230,16 +233,20 @@ impl Session {
     /// Outlook keeps its own copy of the rules, and a rule sent again on every connection
     /// forever was refused forever. A refusal that may pass (the network, a busy server) marks
     /// nothing: the rule goes again next time. Nor does one with another change after it on its
-    /// way (`later`): that one's answer says.
-    pub(crate) fn server_rules_refused(&mut self, account: &str, why: String, later: bool) {
+    /// way (`later`): that one's answer says. A refusal that names the rules it's about, among
+    /// those there are or `asked` for, says nothing of the others: they go again.
+    pub(crate) fn server_rules_refused(&mut self, account: &str, why: String, later: bool, asked: &[String]) {
         if refused_for_good(&why) && !later {
             let mut changed = false;
-            for r in self.rules.iter_mut().filter(|r| r.server && r.account.as_deref() == Some(account) && r.remote_id.is_none()) {
+            let named = |name: &str| why.contains(&format!("the rule “{name}”")) || why.contains(&format!("\"{name}\""));
+            let ours = |r: &Rule| r.server && r.account.as_deref() == Some(account);
+            let some = asked.iter().any(|n| named(n)) || self.rules.iter().any(|r| ours(r) && named(&r.name));
+            for r in self.rules.iter_mut().filter(|r| ours(r) && r.remote_id.is_none() && (!some || named(&r.name))) {
                 if r.refused.as_deref() != Some(why.as_str()) {
                     r.refused = Some(why.clone());
                     // What the server won't send on isn't sent from here in its place: running it
-                    // here is the person's to ask for.
-                    if r.sends() {
+                    // here is the person's to ask for. Nor is what only it can tell deleted.
+                    if r.sends() || r.loses_by_absence() {
                         r.enabled = false;
                         r.agreed.clear();
                     }
@@ -306,7 +313,7 @@ impl Session {
 
     /// The ids Quatrelle's own rules have on that account's server (what tells the server's
     /// rules apart from the ones it didn't make).
-    pub(super) fn our_server_ids(&self, account: &str) -> Vec<String> {
+    pub(crate) fn our_server_ids(&self, account: &str) -> Vec<String> {
         self.rules.iter().filter(|r| r.account.as_deref() == Some(account)).filter_map(|r| r.remote_id.clone()).collect()
     }
 
@@ -453,7 +460,7 @@ impl Session {
     /// those here, or in place of them (`replace`). A rule for an account this computer doesn't
     /// have comes in turned off; a category one files mail under is made when it's missing; a
     /// rule already here (the same in every part) isn't added twice. What came in, and how many
-    /// were turned off.
+    /// were turned off. None goes to a server by itself: that is asked for in the rule's window.
     pub fn import_rules(&mut self, bytes: &[u8], replace: bool) -> CmdResult {
         if bytes.len() > 4 << 20 {
             return Err(CmdError::Failed("that file is too big for a rules file".into()));
@@ -486,7 +493,7 @@ impl Session {
                 serde_json::from_value(whole).map_err(|e| CmdError::Failed(format!("not a Quatrelle rules file: rule {}: {e}", i + 1)))?;
             // What another computer's server knew it by is nothing here, and what it would send, or
             // delete for good, waits until the person turned it on (which asks).
-            (rule.aside, rule.remote_id, rule.priority, rule.refused) = (None, None, None, None);
+            (rule.aside, rule.remote_id, rule.priority, rule.refused, rule.server) = (None, None, None, None, false);
             if !self.acts_alone(&rule).is_empty() {
                 sending.push(rule.name.clone());
                 if std::mem::replace(&mut rule.enabled, false) {
@@ -509,6 +516,11 @@ impl Session {
                 rule.enabled = false;
                 off += 1;
             }
+            // What only a server does waits to be put there.
+            if rule.enabled && self.runs_here_refusal(&rule).is_err() {
+                rule.enabled = false;
+                off += 1;
+            }
             for a in &rule.actions {
                 if let RuleAction::Categorize(c) = a
                     && self.category(c).is_none()
@@ -518,12 +530,14 @@ impl Session {
             }
             // The same as one here, but for what that one's server gave it and whether it's on.
             let here = |k: &Rule| {
-                let (enabled, server) = (if self.acts_alone(k).is_empty() { k.enabled } else { rule.enabled }, k.server && rule.server);
-                let k = Rule { enabled, server, remote_id: None, priority: None, refused: None, agreed: BTreeSet::new(), ..k.clone() };
-                k == Rule { server, ..rule.clone() }
+                let enabled = if self.acts_alone(k).is_empty() && self.runs_here_refusal(k).is_ok() { k.enabled } else { rule.enabled };
+                let k = Rule { enabled, server: false, remote_id: None, priority: None, refused: None, agreed: BTreeSet::new(), ..k.clone() };
+                k == rule
             };
+            // In place of all there are, one its server runs already goes on as it is.
+            let there = self.rules.iter().find(|k| replace && k.server && self.acts_alone(k).is_empty() && here(k)).cloned();
             if !rules.iter().any(here) {
-                rules.push(rule);
+                rules.push(there.unwrap_or(rule));
                 added += 1;
             }
         }

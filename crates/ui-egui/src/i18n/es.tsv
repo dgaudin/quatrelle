@@ -5116,6 +5116,10 @@ margins	Normal	Normales
 	The server can't run this rule so changed: {why}.	El servidor no puede ejecutar la regla con este cambio: {why}.
 	Their senders would be answered.	Sus remitentes recibirían una respuesta.
 	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	Estas reglas envían correo o lo eliminan definitivamente por sí solas, así que se han importado desactivadas: {rules}
+	it can't delete for good what isn't sent to you, or only to you, as Quatrelle may not know all your addresses; have it Delete instead (Deleted Items)	no puede eliminar definitivamente lo que no se le envía a usted, o solo a usted, porque Quatrelle puede no conocer todas sus direcciones; elija Eliminar (Elementos eliminados)
+	deleting for good by whether it's sent to you	eliminar definitivamente según si el mensaje va dirigido a usted
+	These rules are off, as Quatrelle may not know all your addresses: deleting for good what isn't sent to you, or only to you, could lose mail. Have them Delete instead (Deleted Items): {rules}	Estas reglas están desactivadas porque Quatrelle puede no conocer todas sus direcciones: eliminar definitivamente lo que no se le envía a usted, o solo a usted, podría hacerle perder correo. Elija Eliminar en su lugar (Elementos eliminados): {rules}
+	Some mail took too long to read ({n}): rules that look at its text or headers did nothing with it	Algunos mensajes tardaron demasiado en leerse ({n}): las reglas que miran su texto o sus encabezados no hicieron nada con ellos
 	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	Estas reglas están desactivadas: lo que harían por sí solas no es lo que usted aceptó. Vuelva a activarlas para verlo: {rules}
 	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	La regla «{rule}» está desactivada: {sender} responde automáticamente a lo que envía, y no acabaría nunca
 	deletes each message it matches for good	elimina definitivamente cada mensaje que coincide

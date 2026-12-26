@@ -18,7 +18,7 @@ mod outlook_rules;
 pub mod quick_steps;
 mod rules;
 pub use rules::{RuleAlert, RuleRead, RuleSends, RuleWork, RunAsk};
-pub(crate) use rules::{RulesWork, Unsent, refused_for_good};
+pub(crate) use rules::{RulesWork, Unsent, refused_for_good, take_ids};
 pub mod search_folders;
 
 /// The folder snoozed mail waits in.

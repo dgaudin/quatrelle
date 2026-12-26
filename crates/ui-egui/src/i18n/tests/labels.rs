@@ -299,6 +299,8 @@ pub(super) const RULES: &[&str] = &[
     "showing a notification",
     "mail matching any one of its conditions",
     "mail you send",
+    "deleting for good by whether it's sent to you",
+    "it can't delete for good what isn't sent to you, or only to you, as Quatrelle may not know all your addresses; have it Delete instead (Deleted Items)",
     "the same test twice",
     "copying to several folders",
     "not an email address: {error}",

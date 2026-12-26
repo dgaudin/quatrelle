@@ -164,7 +164,7 @@ fn a_file_brings_in_nothing_that_acts_at_once() {
 fn ones_other_addresses_are_ones_own() {
     let (mut s, id) = account("rules-me");
     s.accounts[0].config.send_from = vec!["Riley <riley.films@studio.example>".into()];
-    let not_me = rule(vec![Condition::NotToMe], vec![RuleAction::DeleteForGood]);
+    let not_me = rule(vec![Condition::NotToMe], vec![RuleAction::Delete]);
     keep(&mut s, not_me.clone());
     let mut uid = 2;
     for (to, goes) in [

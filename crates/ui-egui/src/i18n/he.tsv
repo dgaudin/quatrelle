@@ -5113,6 +5113,10 @@ margins	Normal	רגילים
 	The server can't run this rule so changed: {why}.	השרת לא יכול להריץ את הכלל עם השינוי הזה: {why}.
 	Their senders would be answered.	השולחים שלהן יקבלו תשובה.
 	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	הכללים האלה שולחים דואר או מוחקים אותו לצמיתות מעצמם, ולכן יובאו כבויים: {rules}
+	it can't delete for good what isn't sent to you, or only to you, as Quatrelle may not know all your addresses; have it Delete instead (Deleted Items)	הוא לא יכול למחוק לצמיתות מה שלא נשלח אליך, או נשלח רק אליך, כי ייתכן ש-Quatrelle לא מכיר את כל הכתובות שלך; יש לבחור במקום זאת במחיקה (פריטים שנמחקו)
+	deleting for good by whether it's sent to you	מחיקה לצמיתות לפי אם ההודעה נשלחה אליך
+	These rules are off, as Quatrelle may not know all your addresses: deleting for good what isn't sent to you, or only to you, could lose mail. Have them Delete instead (Deleted Items): {rules}	הכללים האלה כבויים, כי ייתכן ש-Quatrelle לא מכיר את כל הכתובות שלך: מחיקה לצמיתות של מה שלא נשלח אליך, או נשלח רק אליך, עלולה לגרום לאובדן הודעות. יש לבחור במקום זאת במחיקה (פריטים שנמחקו): {rules}
+	Some mail took too long to read ({n}): rules that look at its text or headers did nothing with it	קריאת חלק מההודעות ארכה זמן רב מדי ({n}): כללים שבודקים את הטקסט או הכותרות שלהן לא עשו בהן דבר
 	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	הכללים האלה כבויים: מה שהם היו עושים מעצמם אינו מה שאישרת. יש להפעיל אותם שוב כדי לראות זאת: {rules}
 	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	הכלל "{rule}" כבוי: {sender} משיב אוטומטית למה שהוא שולח, וזה היה נמשך לנצח
 	deletes each message it matches for good	מוחק לצמיתות כל הודעה תואמת

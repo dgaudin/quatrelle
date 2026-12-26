@@ -146,34 +146,44 @@ impl Client {
             let id = r.remote_id.clone().filter(|id| !id.is_empty()).or_else(|| adopted.get(i).cloned().flatten());
             known.push(id.filter(|id| !known.iter().flatten().any(|k| k == id)));
         }
-        // Nothing goes when a rule can't be said whole: sent without one of the people it sends to,
-        // it would do something else.
-        for (i, (r, _)) in wanted.iter().enumerate() {
-            let was = known.get(i).and_then(Option::as_deref).and_then(|id| listed.iter().find(|t| t.get("id").and_then(Value::as_str) == Some(id)));
-            if let Some(who) = crate::exchange::inbox_rules::unreachable(r, &was.map(writing::people_named).unwrap_or_default()) {
-                return Err(NetError::No(format!("“{who}” isn't an address the rule can send to")));
-            }
-        }
-        // All written before any is sent: one refused leaves the others as they were.
-        let mut going: Vec<(Option<&str>, Value)> = Vec::with_capacity(wanted.len());
+        // One that can't be said whole isn't sent (without one of the people it sends to, it would
+        // do something else), and one the server refuses isn't kept: refused by its name, and the
+        // others go.
+        let mut refused: Vec<String> = Vec::new();
         for (i, (r, folder)) in wanted.iter().enumerate() {
-            let sequence = r.priority.and_then(|p| usize::try_from(p).ok()).unwrap_or(i + 1);
             let id = known.get(i).and_then(Option::as_deref);
             let was = id.and_then(|id| listed.iter().find(|t| t.get("id").and_then(Value::as_str) == Some(id)));
-            going.push(match was {
-                Some(was) => (id, message_rule_changes(r, folder.as_deref(), sequence, was)?),
-                None => (None, message_rule_json(r, folder.as_deref(), sequence)?),
-            });
-        }
-        for (id, body) in going {
-            match id {
+            if let Some(who) = crate::exchange::inbox_rules::unreachable(r, &was.map(writing::people_named).unwrap_or_default()) {
+                refused.push(crate::exchange::inbox_rules::no_address(&r.name, &who));
+                continue;
+            }
+            let place = r.priority.and_then(|p| usize::try_from(p).ok());
+            let written = match was {
+                Some(was) => {
+                    let there = was.get("sequence").and_then(Value::as_u64).and_then(|p| usize::try_from(p).ok());
+                    message_rule_changes(r, folder.as_deref(), place.or(there).unwrap_or(i + 1), was)
+                }
+                None => message_rule_json(r, folder.as_deref(), place.unwrap_or(i + 1)),
+            };
+            let body = match written {
+                Ok(body) => body,
+                Err(NetError::No(why)) => {
+                    refused.push(why);
+                    continue;
+                }
+                Err(e) => return Err(e),
+            };
+            let sent = match id.filter(|_| was.is_some()) {
                 Some(id) => {
                     let path = format!("/me/mailFolders/inbox/messageRules/{}", seg(id));
-                    self.send_raw("PATCH", &path, "application/json", serde_json::to_vec(&body).map_err(|e| NetError::Protocol(e.to_string()))?)?;
+                    let body = serde_json::to_vec(&body).map_err(|e| NetError::Protocol(e.to_string()))?;
+                    self.send_raw("PATCH", &path, "application/json", body).map(|_| ())
                 }
-                None => {
-                    self.post("/me/mailFolders/inbox/messageRules", &body)?;
-                }
+                None => self.post("/me/mailFolders/inbox/messageRules", &body).map(|_| ()),
+            };
+            match sent {
+                Err(NetError::No(why)) => refused.push(format!("the rule “{}”: {why}", r.name)),
+                sent => sent?,
             }
         }
         let mut deleted: Vec<&str> = Vec::new();
@@ -187,6 +197,9 @@ impl Client {
             deleted.push(id);
             let path = format!("/me/mailFolders/inbox/messageRules/{}", seg(id));
             self.send_raw("DELETE", &path, "application/json", Vec::new())?;
+        }
+        if !refused.is_empty() {
+            return Err(NetError::No(refused.join("; ")));
         }
         let after = self.message_rule_ids()?;
         let mut out = Vec::new();

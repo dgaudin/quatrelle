@@ -5127,6 +5127,10 @@ margins	Normal	標準
 	The server can't run this rule so changed: {why}.	伺服器無法執行這樣變更後的規則：{why}。
 	Their senders would be answered.	寄件者將收到回覆。
 	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	這些規則會自動寄出或永久刪除郵件，因此匯入後為關閉狀態：{rules}
+	it can't delete for good what isn't sent to you, or only to you, as Quatrelle may not know all your addresses; have it Delete instead (Deleted Items)	它不能永久刪除不是寄給您或只寄給您的郵件，因為 Quatrelle 可能不知道您的所有地址；請改用「刪除」（刪除的郵件）
+	deleting for good by whether it's sent to you	依郵件是否寄給您來永久刪除
+	These rules are off, as Quatrelle may not know all your addresses: deleting for good what isn't sent to you, or only to you, could lose mail. Have them Delete instead (Deleted Items): {rules}	下列規則已關閉，因為 Quatrelle 可能不知道您的所有地址：永久刪除不是寄給您或只寄給您的郵件可能會遺失郵件。請改用「刪除」（刪除的郵件）：{rules}
+	Some mail took too long to read ({n}): rules that look at its text or headers did nothing with it	部分郵件讀取時間過長（{n}）：需要查看其內文或標頭的規則未對其執行任何動作
 	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	這些規則已關閉：它們會自動執行的動作與您同意的不同。重新開啟即可查看：{rules}
 	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	規則「{rule}」已關閉：{sender} 會自動回覆它寄出的郵件，這樣會無止盡地循環
 	deletes each message it matches for good	永久刪除每封符合的郵件

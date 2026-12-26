@@ -29,6 +29,9 @@ pub(crate) struct Unsent {
     before: Vec<Rule>,
     /// The ids of those changed here since.
     changed: BTreeSet<String>,
+    /// The ids of those given another place among the others here since.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    moved: BTreeSet<String>,
     /// The ids of those removed here since.
     removed: BTreeSet<String>,
     /// The changes sent and not answered yet, in the order they went (the server answers them
@@ -51,6 +54,38 @@ fn id_of(r: &Rule) -> Option<&str> {
 /// What a rule's server is told of it: whether it changed for the server.
 fn said_there(r: &Rule) -> String {
     format!("{}|{}|{:?}|{}|{:?}|{:?}|{}", r.name, r.enabled, r.conditions, r.match_all, r.exceptions, r.actions, r.stop)
+}
+
+/// The ids of the rules of `now` that aren't in the place they had in `was`, among those in both.
+fn moved(was: &[&Rule], now: &[Rule]) -> BTreeSet<String> {
+    let (then, here): (Vec<&str>, Vec<&str>) = (was.iter().filter_map(|r| id_of(r)).collect(), now.iter().filter_map(id_of).collect());
+    let kept = |all: &[&str], other: &[&str]| all.iter().filter(|id| other.contains(id)).map(|id| id.to_string()).collect::<Vec<_>>();
+    kept(&here, &then).into_iter().zip(kept(&then, &here)).filter(|(a, b)| a != b).map(|(a, _)| a).collect()
+}
+
+/// Give the `rules` of an account the ids its server has for them, by name. An id that is one's
+/// already is that one's, whatever another of its name says; one without any comes before one
+/// whose own is no longer there. Whether any changed.
+pub(crate) fn take_ids<'r>(rules: impl Iterator<Item = &'r mut Rule>, ids: &[(String, String)]) -> bool {
+    let mut rules: Vec<&mut Rule> = rules.collect();
+    let mut given: BTreeSet<&str> = ids.iter().map(|(_, id)| id.as_str()).filter(|id| rules.iter().any(|r| id_of(r) == Some(id))).collect();
+    let mut changed = false;
+    for (name, id) in ids {
+        if given.contains(id.as_str()) {
+            continue;
+        }
+        let free = |r: &&mut &mut Rule| r.name == *name && r.server && id_of(r).is_none_or(|own| !given.contains(own));
+        let at = rules.iter().position(|r| r.name == *name && r.server && id_of(r).is_none());
+        let Some(r) = (match at {
+            Some(i) => rules.get_mut(i),
+            None => rules.iter_mut().find(free),
+        }) else {
+            continue;
+        };
+        (r.remote_id, r.refused, changed) = (Some(id.clone()), None, true);
+        given.insert(id);
+    }
+    changed
 }
 
 /// Whether the server may have done what it's asked again later: a refusal says no for good.
@@ -97,10 +132,59 @@ impl Session {
     }
 
     /// Send a change to Quatrelle's own rules, made here already (`was`: the rules before it):
-    /// `rules` to write, `delete` the ids to remove, with those removed before whose removal
-    /// never got there.
+    /// `delete` the ids to remove, and the rules the server hasn't as they are here. Exchange
+    /// keeps each by itself: those that are new, changed or in another place go, no other (one
+    /// changed in Outlook since, that Quatrelle can't write, kept every other from being
+    /// changed). A Sieve script holds them all, written whole.
+    pub(crate) fn send_changed_rules(&mut self, account: &str, delete: Vec<String>, was: &[Rule]) {
+        self.note_rule_changes(account, delete, was);
+        let mut rules = self.server_rules_of(account);
+        if self.server_kind(account).is_some_and(ServerKind::is_exchange) {
+            let (changed, moved, removals) =
+                self.rules_unsent.get(account).map(|u| (u.changed.clone(), u.moved.clone(), !u.removed.is_empty())).unwrap_or_default();
+            // A new one goes with its place among the account's rules, not among those sent; one
+            // only changed stays where the server has it.
+            for (i, r) in rules.iter_mut().enumerate() {
+                if id_of(r).is_none_or(|id| moved.contains(id)) {
+                    r.priority = r.priority.or_else(|| u32::try_from(i.saturating_add(1)).ok());
+                }
+            }
+            // One refused already waits to be changed.
+            let as_it_was = |r: &Rule| {
+                r.refused.is_some() && was.iter().any(|w| w.refused == r.refused && w.account == r.account && said_there(w) == said_there(r))
+            };
+            rules.retain(|r| match id_of(r) {
+                Some(id) => changed.contains(id) || moved.contains(id),
+                None => !as_it_was(r),
+            });
+            if rules.is_empty() && !removals {
+                if !self.own_rules_out(account) {
+                    self.rules_unsent.remove(account);
+                }
+                return;
+            }
+        }
+        self.send_own_rules(account, rules, Vec::new(), was);
+    }
+
+    /// The same, `rules` written whatever changed.
     pub(crate) fn send_own_rules(&mut self, account: &str, rules: Vec<Rule>, delete: Vec<String>, was: &[Rule]) {
+        self.note_rule_changes(account, delete, was);
         let change = self.next_rule_change();
+        let asked = self.server_rules_of(account);
+        let Some(unsent) = self.rules_unsent.get_mut(account) else { return };
+        // Those removed before go too: their removal may never have got there.
+        let delete = unsent.removed.iter().cloned().collect();
+        if unsent.out.len() >= RULES_OUT_MAX {
+            unsent.out.pop_front();
+        }
+        unsent.out.push_back(Out { change, asked });
+        self.save_unsent_rules(account);
+        self.jobs.push(Job::SetServerRules { account: account.to_string(), rules, delete, categories: self.rule_keywords(), change });
+    }
+
+    /// Note what a change made here is for the account's server, until it's answered.
+    pub(super) fn note_rule_changes(&mut self, account: &str, delete: Vec<String>, was: &[Rule]) {
         let asked = self.server_rules_of(account);
         let was: Vec<&Rule> = was.iter().filter(|r| r.account.as_deref() == Some(account) && id_of(r).is_some()).collect();
         let unsent = self
@@ -113,15 +197,9 @@ impl Session {
                 unsent.changed.insert(id.to_string());
             }
         }
+        unsent.moved.extend(moved(&was, &asked));
         unsent.removed.extend(delete);
         unsent.removed.retain(|id| !asked.iter().any(|r| id_of(r) == Some(id)));
-        let delete = unsent.removed.iter().cloned().collect();
-        if unsent.out.len() >= RULES_OUT_MAX {
-            unsent.out.pop_front();
-        }
-        unsent.out.push_back(Out { change, asked });
-        self.save_unsent_rules(account);
-        self.jobs.push(Job::SetServerRules { account: account.to_string(), rules, delete, categories: self.rule_keywords(), change });
     }
 
     /// The changes that never got to the account's server (it was offline when they were made,
@@ -135,12 +213,12 @@ impl Session {
         if self.docs_unread.contains(RULES_DOC) || self.own_rules_out(account) {
             return;
         }
-        let (changed, removed) = self.rules_unsent.get(account).map(|u| (u.changed.clone(), u.removed.clone())).unwrap_or_default();
+        let (changed, removed) = self.rules_unsent.get(account).map(|u| (&u.changed | &u.moved, u.removed.clone())).unwrap_or_default();
         let waits = |r: &Rule| match id_of(r) {
             Some(id) => changed.contains(id),
             None => r.refused.is_none(),
         };
-        let mut rules = self.server_rules_of(account);
+        let rules = self.server_rules_of(account);
         let removals = removed.iter().any(|id| !rules.iter().any(|r| id_of(r) == Some(id)));
         if !removals && !rules.iter().any(waits) {
             if self.rules_unsent.remove(account).is_some() {
@@ -148,19 +226,14 @@ impl Session {
             }
             return;
         }
-        match self.server_kind(account) {
-            // Each goes with its place among the account's rules, not among those sent.
-            Some(kind) if kind.is_exchange() => {
-                for (i, r) in rules.iter_mut().enumerate() {
-                    r.priority = r.priority.or_else(|| u32::try_from(i.saturating_add(1)).ok());
-                }
-                rules.retain(waits);
-            }
-            // A Sieve script holds them all, written whole: without the others, they'd stop.
-            _ => rules.retain(|r| id_of(r).is_some() || waits(r)),
-        }
         let now = self.rules.clone();
-        self.send_own_rules(account, rules, Vec::new(), &now);
+        if self.server_kind(account).is_some_and(ServerKind::is_exchange) {
+            self.send_changed_rules(account, Vec::new(), &now);
+        } else {
+            // A Sieve script holds them all, written whole: without the others, they'd stop.
+            let rules = rules.into_iter().filter(|r| id_of(r).is_some() || waits(r)).collect();
+            self.send_own_rules(account, rules, Vec::new(), &now);
+        }
     }
 
     /// Whether a change to Quatrelle's own rules is on its way to the account's server.
@@ -201,13 +274,10 @@ impl Session {
         let Some(asked) = self.answered(account, change) else { return };
         if self.own_rules_out(account) {
             if let Some(unsent) = self.rules_unsent.get_mut(account) {
-                unsent.before = asked
-                    .into_iter()
-                    .filter_map(|mut r| {
-                        r.remote_id = ids.iter().find(|(name, _)| *name == r.name).map(|(_, id)| id.clone()).or(r.remote_id);
-                        r.remote_id.is_some().then_some(r)
-                    })
-                    .collect();
+                let mut asked = asked;
+                take_ids(asked.iter_mut(), ids);
+                asked.retain(|r| r.remote_id.is_some());
+                unsent.before = asked;
             }
         } else {
             self.rules_unsent.remove(account);
@@ -219,12 +289,13 @@ impl Session {
     /// asked to (shown so, they said the server ran what it didn't). `now` is its rules read
     /// again after the refusal: Graph writes rule by rule, and has done those before the one it
     /// refused. Without them, what it had before the change. With another change on its way,
-    /// nothing is shown yet: that one's answer says.
-    pub(crate) fn rule_change_refused(&mut self, account: &str, change: u64, now: Option<Vec<ForeignRule>>) {
+    /// nothing is shown yet: that one's answer says. The names of the rules it asked for.
+    pub(crate) fn rule_change_refused(&mut self, account: &str, change: u64, now: Option<Vec<ForeignRule>>) -> Vec<String> {
         let asked = self.answered(account, change);
         let later = self.own_rules_out(account);
+        let sent: Vec<String> = asked.iter().flatten().map(|r| r.name.clone()).collect();
         if asked.is_none() && (later || !self.rules_unsent.contains_key(account)) {
-            return;
+            return sent;
         }
         // An answer that came after its connection was said stopped: the rules are still as asked.
         let asked = asked.unwrap_or_else(|| self.server_rules_of(account));
@@ -242,6 +313,7 @@ impl Session {
             self.rules_unsent.remove(account);
         }
         self.save_unsent_rules(account);
+        sent
     }
 
     /// Quatrelle's rules as the server has them `now`: those it had `before`, with what they say

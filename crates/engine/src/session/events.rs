@@ -412,11 +412,14 @@ impl Session {
                 if let Some(e) = error {
                     // Another change after it on its way: that one's answer says what's shown.
                     let later = change.is_some_and(|n| self.own_rules_out_after(&account, n));
-                    match change {
+                    let asked = match change {
                         Some(n) if !read && organize::refused_for_good(&e) => self.rule_change_refused(&account, n, now),
-                        Some(n) => self.rule_change_unsent(&account, n),
-                        None => {}
-                    }
+                        Some(n) => {
+                            self.rule_change_unsent(&account, n);
+                            Vec::new()
+                        }
+                        None => Vec::new(),
+                    };
                     // A read that failed (the rule watch's, one an IMAP account without ManageSieve
                     // can't answer) changed nothing on the server: only the watch says it's
                     // unavailable. Told as rules not changed, it marked the rules waiting to go
@@ -424,7 +427,7 @@ impl Session {
                     if read {
                         log::info!("rules: {account}'s rules couldn't be read: {e}");
                     } else {
-                        self.server_rules_refused(&account, e, later);
+                        self.server_rules_refused(&account, e, later, &asked);
                     }
                 } else {
                     if let Some(n) = change {
@@ -436,14 +439,10 @@ impl Session {
                     let mut changed = self.rules_cleared(&account, &cleared, &ids, read);
                     // Keep the id the server gave each rule: it's what changes or removes it
                     // there next time (nothing else may touch it).
-                    for r in self.rules.iter_mut().filter(|r| r.account.as_deref() == Some(&account)) {
-                        let Some((_, id)) = ids.iter().find(|(name, _)| name == &r.name) else { continue };
-                        if r.remote_id.as_deref() != Some(id.as_str()) {
-                            r.remote_id = Some(id.clone());
-                            r.refused = None;
-                            changed = true;
-                        }
-                    }
+                    changed |= organize::take_ids(self.rules.iter_mut().filter(|r| r.account.as_deref() == Some(&account)), &ids);
+                    // Only what changed goes to Exchange: ours that didn't aren't made elsewhere.
+                    let ours = self.our_server_ids(&account);
+                    self.foreign_rules.retain(|f| f.account != account || !ours.contains(&f.id));
                     if changed {
                         self.save_rules();
                     }

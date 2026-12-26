@@ -192,3 +192,36 @@ fn a_rule_gone_from_the_server_is_made_anew_with_what_it_says_now() {
     drop(pool);
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// A rule that can't be written over (given a part in Outlook that Quatrelle doesn't know), or
+/// that says nothing, is refused by its name; the others of the change go all the same.
+#[test]
+fn a_rule_that_cant_be_written_keeps_no_other_from_going() {
+    use quatrelle_model::organize::{Condition, Rule, RuleAction};
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    d.rules = vec![("R1".into(), "Theirs now".into())];
+    d.rule_conditions = vec![("R1".into(), "<t:Conditions><t:IsVoicemail>true</t:IsVoicemail></t:Conditions>".into())];
+    let server = serve(d);
+    let store = crate::fake::tests_store("ews-rule-cant-be-written");
+    let mut pool = start_at(&server.url, &store);
+    let rule = |name: &str, word: &str, id: Option<&str>| Rule {
+        name: name.into(),
+        account: Some("a1".into()),
+        conditions: vec![Condition::Subject(word.into())],
+        actions: vec![RuleAction::MarkRead],
+        server: true,
+        remote_id: id.map(str::to_string),
+        ..Default::default()
+    };
+    let rules = vec![rule("Theirs now", "x", Some("R1")), rule("Nothing", "", None), rule("Invoices", "invoice", None)];
+    pool.submit(Job::SetServerRules { account: "a1".into(), rules, delete: Vec::new(), categories: Vec::new(), change: 1 });
+    let seen = until(&pool, "answered", |e| matches!(e, Event::ServerRules { read: false, .. }));
+    let Some(Event::ServerRules { error: Some(why), now: Some(now), .. }) = seen.last() else { panic!("{seen:?}") };
+    assert!(why.contains("“Theirs now”") && why.contains("“Nothing”") && !why.contains("Invoices"), "{why}");
+    let names: Vec<&str> = now.iter().map(|r| r.name.as_str()).collect();
+    assert_eq!(names, ["Theirs now", "Invoices"]);
+    assert!(server.data.lock().unwrap().rule_conditions[0].1.contains("IsVoicemail"), "as it was there");
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}

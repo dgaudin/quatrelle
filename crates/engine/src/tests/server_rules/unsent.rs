@@ -242,7 +242,7 @@ fn a_change_the_network_failed_goes_again_at_the_next_connection() {
         let jobs = s.take_jobs();
         let places: Vec<Option<u32>> =
             jobs.iter().filter_map(|j| if let Job::SetServerRules { rules, .. } = j { rules.first().map(|r| r.priority) } else { None }).collect();
-        assert_eq!(places, [Some(2)], "its place among the account's rules");
+        assert_eq!(places, [None], "it stays where the server has it");
         assert_eq!(written(jobs), std::slice::from_ref(&again));
     }
     let n = last(&s);
@@ -298,4 +298,70 @@ fn an_answer_for_a_removed_account_is_dropped() {
     }
     s.apply(e);
     assert!(s.foreign_rules.is_empty());
+}
+
+/// Exchange keeps each rule by itself: only those new, changed or moved go, and those that
+/// didn't aren't then listed as made elsewhere, nor take the id of another of their name.
+#[test]
+fn only_what_changed_goes_to_exchange() {
+    let (mut s, account) = with_rules("rules-only-changed", &[("Invoices", "invoice"), ("Orders", "order"), ("News", "news")]);
+    let mut rules = s.rules.clone();
+    rules.push(named(&account, "Orders", "receipt", None));
+    s.run("rules.set", &json!({ "rules": rules })).unwrap();
+    let went = sets(&mut s);
+    assert_eq!(went.iter().flatten().map(|r| (r.name.as_str(), r.remote_id.as_deref(), r.priority)).collect::<Vec<_>>(), [("Orders", None, Some(4))]);
+    let mut e = rules_event(&account, &[("Orders", "R4")], &[], None, last(&s));
+    if let Event::ServerRules { others, .. } = &mut e {
+        *others = vec![there(s.rules[0].clone()), there(s.rules[1].clone()), there(named(&account, "Theirs", "x", Some("R9")))];
+    }
+    s.apply(e);
+    let ids = |s: &Session| s.rules.iter().map(|r| r.remote_id.clone().unwrap_or_default()).collect::<Vec<_>>();
+    assert_eq!(ids(&s), ["R1", "R2", "R3", "R4"]);
+    assert_eq!(s.foreign_rules.iter().map(|f| f.id.as_str()).collect::<Vec<_>>(), ["R9"]);
+    // One changed goes alone, and stays where the server has it.
+    s.run("rules.set", &json!({ "rules": [&s.rules[0], &named(&account, "Orders", "order due", Some("R2")), &s.rules[2], &s.rules[3]] })).unwrap();
+    let went = sets(&mut s);
+    assert_eq!(went.iter().flatten().map(|r| (r.remote_id.as_deref(), r.priority)).collect::<Vec<_>>(), [(Some("R2"), None)]);
+    s.apply(rules_event(&account, &[("Orders", "R2")], &[], None, last(&s)));
+    assert_eq!(ids(&s), ["R1", "R2", "R3", "R4"]);
+    // Two that change places go, each with its new one.
+    s.run("rules.set", &json!({ "rules": [&s.rules[1], &s.rules[0], &s.rules[2], &s.rules[3]] })).unwrap();
+    let went = sets(&mut s);
+    assert_eq!(
+        went.iter().flatten().map(|r| (r.remote_id.as_deref(), r.priority)).collect::<Vec<_>>(),
+        [(Some("R2"), Some(1)), (Some("R1"), Some(2))]
+    );
+    // One removed: its removal alone.
+    s.apply(rules_event(&account, &[("Orders", "R2"), ("Invoices", "R1")], &[], None, last(&s)));
+    s.run("rules.delete", &json!({ "index": 2 })).unwrap();
+    assert_eq!(sent(&mut s), [(vec![], vec!["R3".to_string()])]);
+    done(s);
+}
+
+/// A refusal that names a rule says nothing of the others: they go again at the next connection.
+#[test]
+fn a_refusal_marks_the_rule_it_names() {
+    let (mut s, account) = exchange("rules-refused-by-name");
+    for (i, why) in
+        ["the server refused: the rule “Orders” isn't sent: no", "the server refused: not valid: \"Orders\": RuleId (no)"].iter().enumerate()
+    {
+        s.rules.clear();
+        let rules = [named(&account, "Invoices", &format!("invoice {i}"), None), named(&account, "Orders", &format!("order {i}"), None)];
+        s.run("rules.set", &json!({ "rules": rules })).unwrap();
+        s.take_jobs();
+        let n = last(&s);
+        s.apply(rules_event(&account, &[], &[], Some(why), n));
+        assert_eq!(s.rules.iter().map(|r| r.refused.is_some()).collect::<Vec<_>>(), [false, true], "{why}");
+        offline(&mut s, &account);
+        online(&mut s, &account);
+        assert_eq!(sent(&mut s).iter().flat_map(|(w, _)| w).map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["Invoices"]);
+        let n = last(&s);
+        s.apply(rules_event(&account, &[("Invoices", "R1")], &[], None, n));
+        // Another changed: the one refused isn't sent with it.
+        let more = named(&account, "News", "news", None);
+        s.run("rules.set", &json!({ "rules": [&s.rules[0], &s.rules[1], &more] })).unwrap();
+        assert_eq!(sent(&mut s).iter().flat_map(|(w, _)| w).map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["News"]);
+        s.apply(rules_event(&account, &[("News", "R2")], &[], None, last(&s)));
+    }
+    done(s);
 }

@@ -9,6 +9,9 @@ use mime::Ruled;
 use super::running::{READ_BYTES_MAX, READS_MAX, SOURCE_MAX};
 use super::*;
 
+/// How long a batch is waited for, in seconds.
+const READ_WAIT: i64 = 120;
+
 /// What the rules read of a source; `None` when it's too long, or can't be read (someone else's
 /// parser on a stranger's message: a panic in it is a source not read).
 pub(super) fn read(raw: &[u8]) -> Option<Ruled> {
@@ -70,7 +73,8 @@ impl Session {
         for i in 0..self.rules_work.held.len() {
             let Some(h) = self.rules_work.held.get(i).filter(|h| !h.fetching && (h.raw.is_some() || h.next <= now)) else { continue };
             let raw = h.raw.clone().or_else(|| self.held_source(&h.key).map(HeldSource::shared));
-            if raw.is_none() && !self.source_here(&h.key) {
+            // (Looked for by the clock's step, not at every frame.)
+            if raw.is_none() && h.here != Some(true) {
                 continue;
             }
             messages.push((h.key.clone(), raw));
@@ -81,6 +85,7 @@ impl Session {
                 break;
             }
         }
+        (self.rules_work.waited, self.rules_work.counted) = (0, now);
         (!messages.is_empty()).then(|| RuleWork { store: self.store.clone(), messages })
     }
 
@@ -99,6 +104,32 @@ impl Session {
                 self.rules_settle_read(i, r.raw.as_deref().zip(r.ruled.as_ref()));
             }
         }
+    }
+
+    /// A batch that never comes back (a message that takes for ever to read) holds the rules for
+    /// no other: past [`READ_WAIT`], what its messages say isn't known, and that's said.
+    pub(super) fn rules_read_late(&mut self) {
+        if !self.rules_work.held.iter().any(|h| h.reading) {
+            return;
+        }
+        let now = self.clock.now;
+        // A computer that slept in between hasn't waited all that while.
+        let passed = now.saturating_sub(self.rules_work.counted).clamp(0, READ_WAIT / 2);
+        (self.rules_work.waited, self.rules_work.counted) = (self.rules_work.waited.saturating_add(passed), now);
+        if self.rules_work.waited < READ_WAIT {
+            return;
+        }
+        let mut n = 0usize;
+        while let Some(i) = self.rules_work.held.iter().position(|h| h.reading) {
+            self.rules_settle_read(i, None);
+            n = n.saturating_add(1);
+        }
+        log::warn!("rules: {n} messages took too long to read");
+        self.notice_with(
+            "Some mail took too long to read ({n}): rules that look at its text or headers did nothing with it",
+            &[("n", &n.to_string())],
+            true,
+        );
     }
 
     /// No thread reads for the rules any more: what one had is read here.

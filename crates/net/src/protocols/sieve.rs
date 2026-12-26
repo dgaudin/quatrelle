@@ -563,7 +563,7 @@ pub fn read_rules(s: &str) -> Vec<Rule> {
         .unwrap_or_default()
 }
 
-/// The rules our script `text` runs, when it is, word for word, the one written from the settings
+/// The rules our script `text` runs, when it is, statement for statement, the one written from the settings
 /// it names (its first lines say them, but it's the statements the server runs: another program
 /// may have changed those). `None` otherwise. One written as up to version 1.14 is ours too.
 pub fn own_rules(text: &str, addresses: &[String], categories: &[(String, String)]) -> Option<Vec<Rule>> {
@@ -582,8 +582,12 @@ pub fn outdated_rules(text: &str, addresses: &[String], categories: &[(String, S
 
 fn ours_as(text: &str, addresses: &[String], categories: &[(String, String)], how: rules::Written) -> Option<Vec<Rule>> {
     let settings = Settings { vacation: read_script(text)?, rules: read_rules(text), categories: categories.to_vec() };
-    let same = |a: &str, b: &str| a.lines().map(str::trim_end).eq(b.lines().map(str::trim_end));
-    same(&script_as(&settings, read_previous(text).as_deref(), addresses, how), text).then_some(settings.rules)
+    let written = script_as(&settings, read_previous(text).as_deref(), addresses, how);
+    // The rules' own line is what they were just read from: earlier versions wrote its fields in
+    // another order, and later ones may add to them. The rest is ours to the letter.
+    let same = |(a, b): (&str, &str)| a.trim_end() == b.trim_end() || (a.starts_with(RULES_MARK) && b.starts_with(RULES_MARK));
+    let whole = written.lines().count() == text.lines().count();
+    (whole && written.lines().zip(text.lines()).all(same)).then_some(settings.rules)
 }
 
 fn read_previous(s: &str) -> Option<String> {

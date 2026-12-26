@@ -109,6 +109,11 @@ pub(super) fn unreachable(r: &Rule, named: &[String]) -> Option<String> {
     r.recipients().into_iter().find(|t| !is_address(t) && !named.iter().any(|n| n == t.trim()))
 }
 
+/// What is said of a rule with someone it sends to that is no address ([`unreachable`]).
+pub(super) fn no_address(rule: &str, who: &str) -> String {
+    format!("the rule “{rule}” isn't sent: “{who}” isn't an address it can send to")
+}
+
 /// Refuses `r` when any part of it would be lost in what `kind` is sent: without a test, the
 /// server would run it on more mail than it reads.
 pub(super) fn said_whole(r: &Rule, kind: ServerKind) -> Result<()> {

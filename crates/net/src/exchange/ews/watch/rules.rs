@@ -259,17 +259,30 @@ impl Client {
         let mut ops = String::new();
         // The rule each operation is about, in order, for what a refusal says of it.
         let mut names: Vec<String> = Vec::new();
+        let mut refused: Vec<String> = Vec::new();
         for (i, (r, folder)) in wanted.iter().enumerate() {
             let known = known.get(i).and_then(Option::as_deref);
-            // Nothing of the request goes when a rule can't be said whole: sent without one of
-            // the people it sends to, it would do something else.
+            // One that can't be said whole isn't sent (without one of the people it sends to, it
+            // would do something else), and is refused by its name: the others go.
             let named = known.and_then(|id| listed.iter().find(|e| rule_id(e) == id)).map(writing::people_named).unwrap_or_default();
             if let Some(who) = crate::exchange::inbox_rules::unreachable(r, &named) {
-                return Err(NetError::No(format!("“{who}” isn't an address the rule can send to")));
+                refused.push(crate::exchange::inbox_rules::no_address(&r.name, &who));
+                continue;
             }
             let rule = match known.and_then(|id| listed.iter().find(|e| rule_id(e) == id).map(|e| (id, e))) {
-                Some((id, was)) => writing::inbox_rule_over(r, folder.as_deref(), i + 1, id, was)?,
-                None => inbox_rule_xml(r, folder.as_deref(), i + 1, known)?,
+                Some((id, was)) => {
+                    let place = was.text_of("Priority").and_then(|p| p.trim().parse().ok()).unwrap_or(i + 1);
+                    writing::inbox_rule_over(r, folder.as_deref(), place, id, was)
+                }
+                None => inbox_rule_xml(r, folder.as_deref(), i + 1, known),
+            };
+            let rule = match rule {
+                Ok(rule) => rule,
+                Err(NetError::No(why)) => {
+                    refused.push(why);
+                    continue;
+                }
+                Err(e) => return Err(e),
             };
             if known.is_some() {
                 ops.push_str(&format!("<t:SetRuleOperation>{rule}</t:SetRuleOperation>"));
@@ -293,12 +306,17 @@ impl Client {
             let name = listed.iter().find(|e| rule_id(e) == id).and_then(|e| e.text_of("DisplayName")).map(str::trim).unwrap_or_default();
             names.push(name.to_string());
         }
+        if !ops.is_empty() {
+            let doc = self.call(&self.update_request(&ops))?;
+            refused::rule_update_checked(&doc, &names)?;
+            self.replace_outlook_rules.set(false);
+        }
+        if !refused.is_empty() {
+            return Err(NetError::No(refused.join("; ")));
+        }
         if ops.is_empty() {
             return Ok(Vec::new());
         }
-        let doc = self.call(&self.update_request(&ops))?;
-        refused::rule_update_checked(&doc, &names)?;
-        self.replace_outlook_rules.set(false);
         // Read the ids back: creating a rule answers none. A rule we sent without one is the
         // rule that appeared, under that name.
         let after = self.inbox_rule_ids()?;

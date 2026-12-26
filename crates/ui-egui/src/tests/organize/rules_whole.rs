@@ -392,13 +392,28 @@ fn a_rules_notification_says_no_more_than_new_mails() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A rule that would delete for good what isn't the person's isn't saved: the form says why, and
+/// what to choose instead.
+#[test]
+fn the_form_refuses_to_delete_for_good_what_is_not_mine() {
+    let (mut a, dir) = app("rule-not-mine");
+    let ctx = egui::Context::default();
+    let gone = Rule { name: "Gone".into(), conditions: vec![Condition::NotToMe], actions: vec![RuleAction::DeleteForGood], ..Default::default() };
+    let form = RuleForm { index: None, ..RuleForm::from_rule(0, &gone) };
+    let why = form.save_actions(&a.session).err().unwrap_or_default();
+    assert!(why.contains("Delete instead (Deleted Items)"), "{why}");
+    a.ui.dialog = Some(Dialog::EditRule(Box::new(RuleForm { error: Some(why.clone()), ..form })));
+    assert!(settled_text_at(&ctx, &mut a, &why, SIZE).is_some());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Deleting for good is asked about in its own words; the form says which addresses are "me", and
 /// that a rule the server won't send for is off.
 #[test]
 fn what_deletes_for_good_and_who_me_is_are_said() {
     let (mut a, dir) = app("rule-ask-gone");
     let ctx = egui::Context::default();
-    let gone = Rule { name: "Gone".into(), conditions: vec![Condition::NotToMe], actions: vec![RuleAction::DeleteForGood], ..Default::default() };
+    let gone = Rule { name: "Gone".into(), conditions: vec![Condition::ToMe], actions: vec![RuleAction::DeleteForGood], ..Default::default() };
     a.run("rules.set", json!({"rules": [gone]}));
     asked(&a);
     for said in ["Let mail be deleted for good by itself?", "deletes each message it matches for good", "Let it delete"] {

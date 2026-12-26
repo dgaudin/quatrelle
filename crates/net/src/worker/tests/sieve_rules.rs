@@ -72,11 +72,26 @@ fn a_script_that_filed_before_it_marked_is_written_again() {
     };
     let settings = crate::sieve::Settings { rules: vec![rule], ..Default::default() };
     let now = crate::sieve::script(&settings, None, &["me@studio.example".into()]);
-    let (head, _) = now.split_once("if ").unwrap();
-    // As 1.0 to 1.14 wrote it.
-    let before = format!("{head}if header :contains \"subject\" \"invoice\" {{\r\n    fileinto \"Invoices\";\r\n    addflag \"\\\\Seen\";\r\n}}\r\n");
+    // As 1.0 to 1.14 wrote it, letter for letter: the rules in the order of their fields.
+    let before = concat!(
+        "# quatrelle-vacation {\"enabled\":false,\"subject\":\"\",\"text\":\"\"}\r\n",
+        "# quatrelle-rules [{\"name\":\"Invoices\",\"enabled\":true,\"account\":\"a1\",",
+        "\"conditions\":[{\"if\":\"subject\",\"value\":\"invoice\"}],\"matchAll\":true,",
+        "\"actions\":[{\"do\":\"moveTo\",\"value\":\"Invoices\"},{\"do\":\"markRead\"}],",
+        "\"stop\":false,\"server\":true,\"remoteId\":\"sieve:Invoices\"}]\r\n",
+        "require [\"fileinto\", \"imap4flags\"];\r\n",
+        "if header :contains \"subject\" \"invoice\" {\r\n",
+        "    fileinto \"Invoices\";\r\n",
+        "    addflag \"\\\\Seen\";\r\n",
+        "}\r\n",
+    )
+    .to_string();
     let changed = format!("{before}discard;\r\n");
-    for (body, active, written) in [(&before, true, true), (&before, false, false), (&changed, true, false), (&now, true, false)] {
+    // The rules it names are no longer those it runs.
+    let renamed = before.replace("contains \"subject\" \"invoice\"", "contains \"subject\" \"in\"");
+    for (body, active, written) in
+        [(&before, true, true), (&before, false, false), (&changed, true, false), (&renamed, true, false), (&now, true, false)]
+    {
         let st = crate::fake::State::new();
         let port = crate::fake::serve_tcp(&st);
         let (sieve_port, sieve) = crate::sieve::tests::serve(crate::sieve::tests::Fake {
@@ -100,7 +115,7 @@ fn a_script_that_filed_before_it_marked_is_written_again() {
         let there = sieve.lock().unwrap();
         assert_eq!(there.log.iter().any(|l| l.starts_with("PUTSCRIPT")), written, "{:?}", there.log);
         assert_eq!(there.scripts[0].1, if written { now.clone() } else { body.clone() });
-        if *body != changed {
+        if *body != changed && *body != renamed {
             // The watch reads the same rule before and after: nothing to say.
             assert_eq!(watch.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), ["Invoices"], "{watch:?}");
         }

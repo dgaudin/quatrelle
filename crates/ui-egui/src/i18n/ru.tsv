@@ -5117,6 +5117,10 @@ margins	Normal	Обычные
 	The server can't run this rule so changed: {why}.	Сервер не может выполнить правило с таким изменением: {why}.
 	Their senders would be answered.	Их отправители получат ответ.
 	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	Эти правила сами отправляют почту или удаляют её навсегда, поэтому импортированы выключенными: {rules}
+	it can't delete for good what isn't sent to you, or only to you, as Quatrelle may not know all your addresses; have it Delete instead (Deleted Items)	оно не может удалять навсегда то, что адресовано не вам или только вам: Quatrelle может знать не все ваши адреса; выберите «Удалить» (Удалённые)
+	deleting for good by whether it's sent to you	удаление навсегда в зависимости от того, вам ли адресовано письмо
+	These rules are off, as Quatrelle may not know all your addresses: deleting for good what isn't sent to you, or only to you, could lose mail. Have them Delete instead (Deleted Items): {rules}	Эти правила выключены, так как Quatrelle может знать не все ваши адреса: удаление навсегда того, что адресовано не вам или только вам, могло бы привести к потере писем. Выберите вместо этого «Удалить» (Удалённые): {rules}
+	Some mail took too long to read ({n}): rules that look at its text or headers did nothing with it	Некоторые письма читались слишком долго ({n}): правила, которым нужен их текст или заголовки, ничего с ними не сделали
 	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	Эти правила выключены: то, что они делали бы сами, отличается от того, на что вы согласились. Включите их снова, чтобы увидеть это: {rules}
 	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	Правило «{rule}» выключено: {sender} автоматически отвечает на то, что оно отправляет, и это не закончилось бы никогда
 	deletes each message it matches for good	удаляет навсегда каждое подходящее письмо

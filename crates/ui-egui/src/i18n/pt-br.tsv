@@ -625,7 +625,7 @@
 	Keep a copy of downloaded mail on the server	Manter uma cópia dos emails baixados no servidor
 	Remove it from the server after	Removê-la do servidor depois de
 	days	dias
-	Remove it from the server once it's deleted from Deleted Items	Removê-la do servidor quando for excluída de Itens Excluídos
+	Remove it from the server once it's deleted from Deleted Items	Removê-la do servidor quando for excluída de Itens excluídos
 	Arrange by: {field}	Organizar por: {field}
 	By {field} ⏷	Por {field} ⏷
 	Reverse sort	Inverter classificação
@@ -660,7 +660,7 @@
 	More delete options	Mais opções de exclusão
 	Ignore the conversation	Ignorar a conversa
 	Stop ignoring the conversation	Parar de ignorar a conversa
-	Its messages, and replies that arrive later, go to Deleted Items	Suas mensagens, e as respostas que chegarem depois, vão para Itens Excluídos
+	Its messages, and replies that arrive later, go to Deleted Items	Suas mensagens, e as respostas que chegarem depois, vão para Itens excluídos
 	Folder pane	Painel de pastas
 	Minimize the folder pane	Minimizar o painel de pastas
 	Show the folder pane	Mostrar o painel de pastas
@@ -687,7 +687,7 @@
 	Delete all…	Excluir tudo…
 	Delete all	Excluir tudo
 	Delete everything in “{folder}”?	Excluir tudo em “{folder}”?
-	Every message in it will be moved to Deleted Items.	Todas as mensagens serão movidas para Itens Excluídos.
+	Every message in it will be moved to Deleted Items.	Todas as mensagens serão movidas para Itens excluídos.
 	Find related	Localizar relacionados
 	Messages in this conversation	Mensagens desta conversa
 	Messages from sender	Mensagens do remetente
@@ -1140,7 +1140,7 @@ month	May	maio
 	And {n} more	E mais {n}
 	Clean up conversation	Limpar conversa
 	Clean up folder	Limpar pasta
-	Messages quoted in full by a later reply go to Deleted Items	Mensagens citadas por completo em uma resposta posterior vão para Itens Excluídos
+	Messages quoted in full by a later reply go to Deleted Items	Mensagens citadas por completo em uma resposta posterior vão para Itens excluídos
 	No conversations to clean up	Nenhuma conversa para limpar
 	Nothing to clean up: no message is quoted in full by a later reply	Nada para limpar: nenhuma mensagem é citada por completo em uma resposta posterior
 	Search Folders	Pastas de Pesquisa
@@ -1149,7 +1149,7 @@ month	May	maio
 	Edit Search Folder	Editar Pasta de Pesquisa
 	Customize this Search Folder…	Personalizar esta Pasta de Pesquisa…
 	Delete Search Folder	Excluir Pasta de Pesquisa
-	Shows the mail it finds in every folder, except Deleted Items and Junk Email.	Mostra os e-mails encontrados em todas as pastas, exceto Itens Excluídos e Lixo Eletrônico.
+	Shows the mail it finds in every folder, except Deleted Items and Junk Email.	Mostra os e-mails encontrados em todas as pastas, exceto Itens excluídos e Lixo Eletrônico.
 	Show	Mostrar
 	From these people (addresses or names, separated by commas)	Destas pessoas (endereços ou nomes, separados por vírgulas)
 	Search for	Pesquisar
@@ -3003,7 +3003,7 @@ presence	Offline	Offline
 	Collapse the selected task's group	Recolher o grupo da tarefa selecionada
 	Expand the selected task's group	Expandir o grupo da tarefa selecionada
 	Delete the task list {name} and the {count} tasks in it?	Excluir a lista de tarefas {name} e as {count} tarefas nela?
-	This task will be deleted here and on the Exchange server, where it goes to Deleted Items.	Esta tarefa será excluída aqui e no servidor Exchange, onde vai para Itens Excluídos.
+	This task will be deleted here and on the Exchange server, where it goes to Deleted Items.	Esta tarefa será excluída aqui e no servidor Exchange, onde vai para Itens excluídos.
 	This task will be deleted. This can't be undone.	Esta tarefa será excluída. Isso não pode ser desfeito.
 	the To-Do List gathers every list's tasks: it isn't a list of its own	a Lista de tarefas reúne as tarefas de todas as listas: não é uma lista própria
 	the account's own task list stays as it is	a lista de tarefas da própria conta fica como está
@@ -5115,6 +5115,10 @@ margins	Normal	Normais
 	The server can't run this rule so changed: {why}.	O servidor não consegue executar a regra com essa mudança: {why}.
 	Their senders would be answered.	Os remetentes receberiam uma resposta.
 	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	Estas regras enviam e-mails ou os excluem definitivamente sozinhas, por isso foram importadas desativadas: {rules}
+	it can't delete for good what isn't sent to you, or only to you, as Quatrelle may not know all your addresses; have it Delete instead (Deleted Items)	ela não pode excluir definitivamente o que não é enviado a você, ou só a você, pois o Quatrelle pode não conhecer todos os seus endereços; escolha Excluir (Itens excluídos)
+	deleting for good by whether it's sent to you	excluir definitivamente conforme a mensagem seja enviada a você
+	These rules are off, as Quatrelle may not know all your addresses: deleting for good what isn't sent to you, or only to you, could lose mail. Have them Delete instead (Deleted Items): {rules}	Estas regras estão desativadas, pois o Quatrelle pode não conhecer todos os seus endereços: excluir definitivamente o que não é enviado a você, ou só a você, poderia fazer perder mensagens. Escolha Excluir em vez disso (Itens excluídos): {rules}
+	Some mail took too long to read ({n}): rules that look at its text or headers did nothing with it	Algumas mensagens demoraram demais para ser lidas ({n}): as regras que olham seu texto ou seus cabeçalhos não fizeram nada com elas
 	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	Estas regras estão desativadas: o que elas fariam sozinhas não é o que você aceitou. Ative-as de novo para ver: {rules}
 	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	A regra "{rule}" está desativada: {sender} responde automaticamente ao que ela envia, e isso não acabaria nunca
 	deletes each message it matches for good	exclui definitivamente cada mensagem correspondente

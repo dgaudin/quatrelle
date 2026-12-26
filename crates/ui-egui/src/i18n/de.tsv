@@ -5112,6 +5112,10 @@ margins	Normal	Normal
 	The server can't run this rule so changed: {why}.	Der Server kann die so geänderte Regel nicht ausführen: {why}.
 	Their senders would be answered.	Ihre Absender bekämen eine Antwort.
 	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	Diese Regeln senden von selbst E-Mails oder löschen sie endgültig und wurden deshalb ausgeschaltet importiert: {rules}
+	it can't delete for good what isn't sent to you, or only to you, as Quatrelle may not know all your addresses; have it Delete instead (Deleted Items)	sie kann nicht endgültig löschen, was nicht oder nur an Sie gerichtet ist, da Quatrelle vielleicht nicht alle Ihre Adressen kennt; lassen Sie stattdessen löschen (Gelöschte Elemente)
+	deleting for good by whether it's sent to you	endgültiges Löschen danach, ob die Nachricht an Sie gerichtet ist
+	These rules are off, as Quatrelle may not know all your addresses: deleting for good what isn't sent to you, or only to you, could lose mail. Have them Delete instead (Deleted Items): {rules}	Diese Regeln sind ausgeschaltet, da Quatrelle vielleicht nicht alle Ihre Adressen kennt: Endgültig zu löschen, was nicht oder nur an Sie gerichtet ist, könnte Nachrichten verlieren. Lassen Sie sie stattdessen löschen (Gelöschte Elemente): {rules}
+	Some mail took too long to read ({n}): rules that look at its text or headers did nothing with it	Einige Nachrichten zu lesen dauerte zu lange ({n}): Regeln, die ihren Text oder ihre Kopfzeilen prüfen, haben nichts damit getan
 	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	Diese Regeln sind ausgeschaltet: Was sie von selbst tun würden, entspricht nicht Ihrer Zustimmung. Schalten Sie sie wieder ein, um es zu sehen: {rules}
 	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	Die Regel „{rule}“ ist ausgeschaltet: {sender} antwortet automatisch auf das, was sie sendet, und das würde endlos weitergehen
 	deletes each message it matches for good	löscht jede zutreffende Nachricht endgültig

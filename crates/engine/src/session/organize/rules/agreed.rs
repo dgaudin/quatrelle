@@ -58,10 +58,16 @@ impl Session {
     }
 
     /// Whether they agreed to it for a rule there is, for the same mail: an address already sent
-    /// to isn't new because another went, or because the rule's name changed.
+    /// to isn't new because another went, or because the rule's name changed. From an agent, only
+    /// the same mail does: more of it sent to an address the person knows is theirs to say.
     pub(super) fn agreed_before(&self, r: &Rule, before: &[Rule]) -> bool {
         let does = self.acts_alone(r);
-        before.iter().any(|k| k.enabled && (k.account.is_none() || k.account == r.account) && does.is_subset(&k.agreed))
+        let looks = |k: &Rule| {
+            k.conditions == r.conditions && k.exceptions == r.exceptions && (k.match_all == r.match_all || r.conditions.len() < 2) && k.sent == r.sent
+        };
+        before
+            .iter()
+            .any(|k| k.enabled && (k.account.is_none() || k.account == r.account) && does.is_subset(&k.agreed) && (!self.for_agent() || looks(k)))
     }
 
     /// The rules in force here: those on, that do nothing the person didn't agree to (a server's
@@ -96,6 +102,37 @@ impl Session {
             );
         }
         !names.is_empty()
+    }
+
+    /// Turn off the rules kept that would delete for good by the person's absence where not all
+    /// their addresses are known ([`Rule::loses_by_absence`]), and say which. One on its server
+    /// goes from there too.
+    pub(crate) fn turn_off_losing(&mut self) {
+        let was = self.rules.clone();
+        let known = |r: &Rule| r.account.as_deref().is_none_or(|a| self.account(a).is_some());
+        let off: Vec<usize> =
+            (was.iter().enumerate()).filter(|(_, r)| r.enabled && known(r) && self.absence_refusal(r).is_err()).map(|(i, _)| i).collect();
+        let (mut names, mut accounts) = (Vec::new(), BTreeSet::new());
+        for i in off {
+            if let Some(r) = self.rules.get_mut(i) {
+                r.enabled = false;
+                r.agreed.clear();
+                names.push(r.name.clone());
+                accounts.extend(r.account.clone().filter(|_| r.server));
+            }
+        }
+        if names.is_empty() {
+            return;
+        }
+        for a in accounts {
+            self.note_rule_changes(&a, Vec::new(), &was);
+        }
+        self.save_rules();
+        self.notice_with(
+            "These rules are off, as Quatrelle may not know all your addresses: deleting for good what isn't sent to you, or only to you, could lose mail. Have them Delete instead (Deleted Items): {rules}",
+            &[("rules", &names.join(", "))],
+            true,
+        );
     }
 
     /// Write the rules down: those an earlier version would lose whole in a document of their own

@@ -5124,6 +5124,10 @@ margins	Normal	普通
 	The server can't run this rule so changed: {why}.	服务器无法运行这样更改后的规则：{why}。
 	Their senders would be answered.	发件人将收到答复。
 	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	这些规则会自动发送或永久删除邮件，因此导入后处于关闭状态：{rules}
+	it can't delete for good what isn't sent to you, or only to you, as Quatrelle may not know all your addresses; have it Delete instead (Deleted Items)	它不能永久删除不是发给您或只发给您的邮件，因为 Quatrelle 可能不知道您的所有地址；请改用“删除”（已删除邮件）
+	deleting for good by whether it's sent to you	根据邮件是否发给您来永久删除
+	These rules are off, as Quatrelle may not know all your addresses: deleting for good what isn't sent to you, or only to you, could lose mail. Have them Delete instead (Deleted Items): {rules}	以下规则已关闭，因为 Quatrelle 可能不知道您的所有地址：永久删除不是发给您或只发给您的邮件可能会丢失邮件。请改用“删除”（已删除邮件）：{rules}
+	Some mail took too long to read ({n}): rules that look at its text or headers did nothing with it	部分邮件读取时间过长（{n}）：需要查看其正文或标头的规则未对其执行任何操作
 	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	这些规则已关闭：它们会自动执行的操作与您同意的不同。重新启用即可查看：{rules}
 	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	规则“{rule}”已关闭：{sender} 会自动回复它发出的邮件，这样会无休止地循环
 	deletes each message it matches for good	永久删除每封匹配的邮件

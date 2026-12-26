@@ -5115,6 +5115,10 @@ margins	Normal	보통
 	The server can't run this rule so changed: {why}.	서버에서 이렇게 바꾼 규칙을 실행할 수 없습니다: {why}.
 	Their senders would be answered.	보낸 사람에게 회신이 전송됩니다.
 	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	이 규칙들은 메일을 자동으로 보내거나 영구 삭제하므로 꺼진 상태로 가져왔습니다: {rules}
+	it can't delete for good what isn't sent to you, or only to you, as Quatrelle may not know all your addresses; have it Delete instead (Deleted Items)	나에게 보내지 않았거나 나에게만 보낸 메일은 영구 삭제할 수 없습니다. Quatrelle이 내 주소를 모두 알지는 못할 수 있기 때문입니다. 대신 삭제(지운 편지함)를 선택하세요
+	deleting for good by whether it's sent to you	나에게 보낸 메일인지에 따른 영구 삭제
+	These rules are off, as Quatrelle may not know all your addresses: deleting for good what isn't sent to you, or only to you, could lose mail. Have them Delete instead (Deleted Items): {rules}	Quatrelle이 내 주소를 모두 알지는 못할 수 있어 다음 규칙이 꺼져 있습니다. 나에게 보내지 않았거나 나에게만 보낸 메일을 영구 삭제하면 메일을 잃을 수 있습니다. 대신 삭제(지운 편지함)를 선택하세요: {rules}
+	Some mail took too long to read ({n}): rules that look at its text or headers did nothing with it	일부 메일을 읽는 데 너무 오래 걸렸습니다({n}). 본문이나 머리글을 보는 규칙은 해당 메일에 아무 작업도 하지 않았습니다
 	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	이 규칙들은 꺼져 있습니다. 자동으로 하려는 일이 동의하신 내용과 다릅니다. 다시 켜면 확인할 수 있습니다: {rules}
 	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	"{rule}" 규칙을 껐습니다. {sender}에서 규칙이 보낸 메일에 자동으로 답장하여 끝없이 이어질 수 있습니다
 	deletes each message it matches for good	일치하는 모든 메시지를 영구 삭제합니다

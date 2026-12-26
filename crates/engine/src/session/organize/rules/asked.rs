@@ -50,6 +50,9 @@ pub(super) fn address(text: &str) -> Option<String> {
     (!name.is_empty() && !domain.is_empty() && !a.contains(|c: char| c.is_whitespace() || c.is_control())).then(|| a.to_string())
 }
 
+/// Why a rule can't delete for good by the person's absence ([`Rule::loses_by_absence`]).
+pub(super) const LOSES_BY_ABSENCE: &str = "it can't delete for good what isn't sent to you, or only to you, as Quatrelle may not know all your addresses; have it Delete instead (Deleted Items)";
+
 impl RuleSends {
     pub(crate) fn of(r: &Rule) -> RuleSends {
         let templates: Vec<&str> = r.actions.iter().filter_map(|a| if let RuleAction::Reply(t) = a { Some(t.as_str()) } else { None }).collect();
@@ -89,6 +92,22 @@ impl Session {
         Ok(())
     }
 
+    /// Why `r` can't delete for good, if it can't: it goes by the person not being among those a
+    /// message is for, or being alone, and only an Exchange server knows all their addresses.
+    pub(super) fn absence_refusal(&self, r: &Rule) -> Result<(), CmdError> {
+        let knows =
+            |r: &Rule| r.server && r.account.as_deref().and_then(|a| self.server_kind(a)).is_some_and(|k| k.is_exchange() && r.server_ready_for(k));
+        if r.aside.is_none() && r.loses_by_absence() && !knows(r) {
+            return Err(CmdError::Disabled(format!("rule {}: {LOSES_BY_ABSENCE}", r.name)));
+        }
+        Ok(())
+    }
+
+    /// [`Session::absence_refusal`] for the rule's window, before it's saved.
+    pub fn rule_loses_by_absence(&self, r: &Rule) -> bool {
+        self.absence_refusal(r).is_err()
+    }
+
     /// Why this computer can't do what `r` says, if it can't: a server alone redirects an
     /// Exchange account's mail, and changes a message's importance.
     pub(super) fn runs_here_refusal(&self, r: &Rule) -> Result<(), CmdError> {
@@ -99,6 +118,9 @@ impl Session {
         let there = self.accounts.iter().any(|a| exchange(a) && r.account.as_ref().is_none_or(|id| *id == a.config.id));
         if there && r.actions.iter().any(|a| matches!(a, RuleAction::Redirect(_))) {
             return Err(CmdError::Disabled(format!("rule {}: only a rule on the server redirects an Exchange account's mail", r.name)));
+        }
+        if r.loses_by_absence() {
+            return Err(CmdError::Disabled(format!("rule {}: {LOSES_BY_ABSENCE}", r.name)));
         }
         if r.recipients().iter().any(|a| address(a).is_none()) {
             return Err(CmdError::Disabled(format!("rule {}: it sends to someone the server alone knows the address of", r.name)));
@@ -117,6 +139,12 @@ impl Session {
     pub fn set_rules_asking(&mut self, rules: Vec<Rule>, confirmed: bool) -> CmdResult {
         for r in &rules {
             self.sending_refusal(r)?;
+            // One kept turned off keeps no other from being changed.
+            if r.enabled
+                || !self.rules.iter().any(|k| !k.enabled && k.conditions == r.conditions && k.exceptions == r.exceptions && k.actions == r.actions)
+            {
+                self.absence_refusal(r)?;
+            }
         }
         let asks = self.new_acts(&self.rules, &rules);
         if !confirmed && !asks.is_empty() {

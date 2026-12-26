@@ -204,3 +204,19 @@ fn a_change_refused_in_the_middle_is_answered_with_what_the_server_has() {
     drop(pool);
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// One the server refuses is refused by its name, and those after it go.
+#[test]
+fn a_rule_refused_keeps_no_other_from_going() {
+    let mut data = mailbox();
+    data.message_rule_refused = Some("News".into());
+    let server = fake_graph::serve(data);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let nothing = Rule { conditions: vec![Condition::From(String::new())], ..news("Nothing", "") };
+    let why =
+        c.set_message_rules(&[(news("News", "a@example.org"), None), (nothing, None), (news("Bills", "b@example.org"), None)], &[]).unwrap_err();
+    let why = why.to_string();
+    assert!(why.contains("“News”") && why.contains("“Nothing”") && !why.contains("Bills"), "{why}");
+    let d = server.data.lock().unwrap();
+    assert_eq!(d.message_rules.iter().map(|r| r["displayName"].as_str().unwrap_or_default()).collect::<Vec<_>>(), ["Bills"]);
+}

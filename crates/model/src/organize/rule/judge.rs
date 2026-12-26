@@ -267,6 +267,15 @@ impl Rule {
         self.conditions.iter().chain(&self.exceptions).any(Condition::about_me)
     }
 
+    /// Whether it deletes for good by the person not being, or being alone, among those a message is
+    /// for. An address of theirs that isn't known makes it hold for mail that is theirs: only a
+    /// server that knows them all may run it.
+    pub fn loses_by_absence(&self) -> bool {
+        let absent = |c: &Condition| matches!(c, Condition::NotToMe | Condition::OnlyToMe);
+        let unless = |c: &Condition| matches!(c, Condition::ToMe | Condition::CcMe | Condition::ToOrCcMe | Condition::OnlyToMe);
+        self.actions.contains(&RuleAction::DeleteForGood) && (self.conditions.iter().any(absent) || self.exceptions.iter().any(unless))
+    }
+
     /// Whether what it does can't be taken back, or has to be looked for: it sends, or deletes.
     pub fn is_grave(&self) -> bool {
         let deletes = |a: &RuleAction| matches!(a, RuleAction::Delete | RuleAction::DeleteForGood | RuleAction::MoveToRole(FolderRole::Trash));

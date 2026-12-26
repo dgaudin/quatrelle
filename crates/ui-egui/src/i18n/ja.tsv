@@ -5113,6 +5113,10 @@ margins	Normal	標準
 	The server can't run this rule so changed: {why}.	この変更をしたルールはサーバーで実行できません: {why}。
 	Their senders would be answered.	差出人に返信が送られます。
 	These rules send mail by themselves, or delete it for good, so they came in turned off: {rules}	これらのルールは自動でメールを送信または完全に削除するため、オフの状態で取り込まれました: {rules}
+	it can't delete for good what isn't sent to you, or only to you, as Quatrelle may not know all your addresses; have it Delete instead (Deleted Items)	あなた宛てでない、またはあなただけに宛てたメールを完全に削除することはできません。Quatrelle があなたのすべてのアドレスを知っているとは限らないためです。代わりに「削除」(削除済みアイテム) を選んでください
+	deleting for good by whether it's sent to you	あなた宛てかどうかによる完全な削除
+	These rules are off, as Quatrelle may not know all your addresses: deleting for good what isn't sent to you, or only to you, could lose mail. Have them Delete instead (Deleted Items): {rules}	Quatrelle があなたのすべてのアドレスを知っているとは限らないため、次のルールはオフになっています。あなた宛てでない、またはあなただけに宛てたメールを完全に削除すると、メールが失われるおそれがあります。代わりに「削除」(削除済みアイテム) を選んでください: {rules}
+	Some mail took too long to read ({n}): rules that look at its text or headers did nothing with it	読み取りに時間がかかりすぎたメールがあります ({n})。本文やヘッダーを調べるルールは、それらに何もしませんでした
 	These rules are off: what they'd do by themselves isn't what you agreed to. Turn them on again to see it: {rules}	これらのルールはオフです。自動で行う内容が、同意された内容と異なります。もう一度オンにすると確認できます: {rules}
 	The rule "{rule}" is off: {sender} answers by itself what it sends, and they'd go on for ever	ルール「{rule}」をオフにしました。{sender} が送信内容に自動で返信するため、際限なく続くおそれがあります
 	deletes each message it matches for good	一致したメッセージをすべて完全に削除します

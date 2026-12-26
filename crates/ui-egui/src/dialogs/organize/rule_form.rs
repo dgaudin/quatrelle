@@ -136,6 +136,9 @@ impl RuleForm {
     /// waits for the rule to be kept: a rule refused, or one asked about first, isn't run.
     pub(crate) fn save_actions(&self, s: &Session) -> Result<Vec<Action>, String> {
         let rule = self.to_rule()?;
+        if s.rule_loses_by_absence(&rule) {
+            return Err(tl!("it can't delete for good what isn't sent to you, or only to you, as Quatrelle may not know all your addresses; have it Delete instead (Deleted Items)").into());
+        }
         // The server's own rule: only its parts go back, at the place it keeps.
         if let Some((account, id)) = &self.remote {
             return Ok(vec![Action::Submit("rules.server.save", json!({"account": account, "id": id, "rule": rule}))]);
