@@ -7,7 +7,8 @@
 //!   `org.freedesktop.Notifications`.
 //! - **GNOME:** `show-banners` of `org.gnome.desktop.notifications` (off is its Do Not Disturb),
 //!   then `enable` and `show-banners` of Quatrelle's own entry there.
-//! - **Windows and macOS:** not known: their ways take unsafe code.
+//! - **Windows:** its settings for Quatrelle's notifications, then its Do Not Disturb.
+//! - **macOS:** not known: its way takes unsafe code.
 //!
 //! Asked when the page opens only, on a thread of its own, one at a time; every wait is bounded
 //! ([`WAIT`] for a program, the bus's own limit for a call). What isn't known, or takes too long,
@@ -52,9 +53,22 @@ impl Hiding {
     }
 }
 
-#[cfg(not(all(unix, not(target_os = "macos"))))]
+#[cfg(target_os = "macos")]
 fn look() -> Option<NoticesHidden> {
     None
+}
+
+/// Windows' own word: its settings for Quatrelle's notifications, then its Do Not Disturb (a
+/// Windows without a word for the latter says nothing of it).
+#[cfg(windows)]
+fn look() -> Option<NoticesHidden> {
+    use windows::UI::Notifications::{NotificationSetting, ToastNotificationManager, ToastNotificationMode};
+    let setting = ToastNotificationManager::CreateToastNotifierWithId(&windows::core::HSTRING::from(crate::toast::APP_ID)).and_then(|n| n.Setting());
+    if setting.is_ok_and(|s| s != NotificationSetting::Enabled) {
+        return Some(NoticesHidden::TurnedOff);
+    }
+    let mode = ToastNotificationManager::GetDefault().and_then(|m| m.NotificationMode()).ok()?;
+    (mode != ToastNotificationMode::Unrestricted).then_some(NoticesHidden::DoNotDisturb)
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -174,5 +188,15 @@ mod tests {
         assert_eq!(linux::said_by(&mut Command::new("no-such-program-here"), Duration::from_secs(1)), None);
         assert_eq!(linux::said_by(&mut Command::new("false"), Duration::from_secs(5)), None, "a failure is no answer");
         assert_eq!(linux::yes_or_no("No such schema"), None);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    /// Run by hand: `cargo test -p quatrelle what_windows_says -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "asks the Windows it runs on"]
+    fn what_windows_says() {
+        println!("hidden: {:?}", super::look());
     }
 }
