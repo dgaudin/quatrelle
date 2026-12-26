@@ -213,6 +213,11 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("junk.neverBlockSender", json!({})),
         ("junk.neverBlockDomain", json!({})),
         ("junk.edit", json!({"list": "safe", "entry": "a@example.org"})),
+        ("junk.edit", json!({"list": "recipients", "entry": "list@example.org"})),
+        ("junk.neverBlockList", json!({})),
+        // Mail out of the Inbox by itself, or the filter taken away.
+        ("junk.level", json!({"level": "lists"})),
+        ("junk.level", json!({"level": "none"})),
         ("junk.edit", json!({"list": "blocked", "entry": "a@example.org", "on": false})),
         // A contact's address is known to the sender check, and its mail's web pictures may load.
         ("contact.fromMessage", json!({})),
@@ -274,6 +279,7 @@ fn must_not_ask() -> Vec<(&'static str, Value)> {
         ("mail.notJunk", json!({})),
         ("junk.edit", json!({"list": "blocked", "entry": "a@example.org"})),
         ("junk.edit", json!({"list": "safe", "entry": "a@example.org", "on": false})),
+        ("junk.edit", json!({"list": "recipients", "entry": "list@example.org", "on": false})),
         ("contact.create", json!({"name": "Zoe"})),
         ("contact.update", json!({"uid": "c1", "title": "Editor"})),
         ("compose.close", json!({})),

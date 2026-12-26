@@ -5365,3 +5365,21 @@ notification	Flag	标记
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	在您已发送的邮件中找不到与此已读回执相符的邮件。它可能与您的邮件无关。
 # A folder's total number of items
 	Show the total number of items	显示项目总数
+# Junk Email: levels of protection and safe recipients
+	Junk Email protection	垃圾邮件防护
+	What Quatrelle sends to Junk Email by itself as mail arrives in the Inbox. Your mail server's own filter is not changed.	邮件到达收件箱时，Quatrelle 自行移至垃圾邮件的内容。邮件服务器自身的筛选器不会改变。
+	No filtering by Quatrelle	Quatrelle 不进行筛选
+	Only mail from blocked senders goes to Junk Email.	只有被阻止发件人的邮件会进入垃圾邮件。
+Junk level	Low	低
+	Also the most obvious junk: mail your server marked as junk, and senders whose address imitates one you know.	还包括最明显的垃圾邮件：服务器标记为垃圾的邮件，以及地址模仿您所认识地址的发件人。
+Junk level	High	高
+	Also mail from people you don't know that was sent in bulk or isn't addressed to you, and doubtful senders. Look in Junk Email from time to time: newsletters go there too.	还包括陌生人群发或并非发给您的邮件，以及可疑的发件人。请不时查看垃圾邮件：新闻稿也会进入其中。
+	Safe lists only	仅安全列表
+	This files a lot of mail: everything goes to Junk Email except from people you know, safe senders and safe recipients. A first message from anyone new goes there.	这会移走大量邮件：除您认识的人、安全发件人和安全收件人的邮件外，所有邮件都进入垃圾邮件。任何新联系人的第一封邮件也会进入其中。
+	Safe recipients	安全收件人
+	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	发送到这些地址的邮件绝不会被视为垃圾邮件：您发送邮件或订阅的邮件列表。
+	No recipients yet.	尚无收件人。
+	Never block this mailing list	从不阻止此邮件列表
+	Mail sent to the list this message was written to is never treated as junk	发送到此邮件所发列表的邮件绝不会被视为垃圾邮件
+	Mail sent to {list} is never treated as junk	发送到 {list} 的邮件绝不会被视为垃圾邮件
+	Mail sent to {n} lists is never treated as junk	发送到 {n} 个列表的邮件绝不会被视为垃圾邮件

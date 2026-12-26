@@ -125,7 +125,7 @@ revocation checked, a Teams, Webex or Nextcloud sign-in, meeting, Webex room or 
 and signing out of Webex, which deletes the copy of its messages and those not sent yet);
 letting someone in (someone outside who wrote to you first in Teams accepted, who comes in to Teams
 meetings without waiting, files allowed out of the organisation);
-lowering a protection or trusting a sender (mail taken out of Junk, a sender or domain never
+lowering a protection or trusting a sender (mail taken out of Junk, Junk Email's level changed, a sender or domain never
 blocked, the safe senders, a sender saved in Contacts with their address, a contact group made, changed or copied (it says who a
 message to it goes to), a message said not to be
 a scam or the scam check's settings, deleting without confirming, links left as they came, the

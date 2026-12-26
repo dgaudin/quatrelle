@@ -116,6 +116,7 @@ impl Session {
                 self.senders = Some(Senders { stamp, check, org, gathered, cards });
             }
         }
+        self.file_junk_waiting();
         self.warn_open();
     }
 

@@ -5362,3 +5362,21 @@ notification	Flag	علامة
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	لا يطابق إيصال القراءة هذا أي رسالة موجودة في بريدك المرسل. قد لا يخص رسالة منك.
 # A folder's total number of items
 	Show the total number of items	إظهار العدد الإجمالي للعناصر
+# Junk Email: levels of protection and safe recipients
+	Junk Email protection	الحماية من البريد العشوائي
+	What Quatrelle sends to Junk Email by itself as mail arrives in the Inbox. Your mail server's own filter is not changed.	ما ينقله Quatrelle من تلقاء نفسه إلى البريد العشوائي عند وصول البريد إلى البريد الوارد. لا يتغير عامل تصفية خادم البريد نفسه.
+	No filtering by Quatrelle	بلا تصفية من Quatrelle
+	Only mail from blocked senders goes to Junk Email.	ينتقل بريد المرسلين المحظورين فقط إلى البريد العشوائي.
+Junk level	Low	منخفض
+	Also the most obvious junk: mail your server marked as junk, and senders whose address imitates one you know.	وكذلك البريد العشوائي الأوضح: ما وسمه خادمك بأنه عشوائي، والمرسلون الذين يقلد عنوانهم عنوانًا تعرفه.
+Junk level	High	مرتفع
+	Also mail from people you don't know that was sent in bulk or isn't addressed to you, and doubtful senders. Look in Junk Email from time to time: newsletters go there too.	وكذلك بريد من لا تعرفهم إذا أُرسل بالجملة أو لم يكن موجهًا إليك، والمرسلون المشكوك فيهم. راجع البريد العشوائي من حين لآخر: تنتقل إليه النشرات الإخبارية أيضًا.
+	Safe lists only	القوائم الآمنة فقط
+	This files a lot of mail: everything goes to Junk Email except from people you know, safe senders and safe recipients. A first message from anyone new goes there.	ينقل هذا كثيرًا من البريد: كل شيء ينتقل إلى البريد العشوائي ما عدا بريد من تعرفهم والمرسلين الآمنين والمستلمين الآمنين. وأول رسالة من أي شخص جديد تنتقل إليه.
+	Safe recipients	المستلمون الآمنون
+	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	لا يُعامَل البريد المرسل إلى هذه العناوين كبريد عشوائي أبدًا: القوائم البريدية التي تكتب إليها أو تشترك فيها.
+	No recipients yet.	لا يوجد مستلمون بعد.
+	Never block this mailing list	عدم حظر هذه القائمة البريدية أبدًا
+	Mail sent to the list this message was written to is never treated as junk	لا يُعامَل البريد المرسل إلى القائمة التي وُجهت إليها هذه الرسالة كبريد عشوائي أبدًا
+	Mail sent to {list} is never treated as junk	لا يُعامَل البريد المرسل إلى {list} كبريد عشوائي أبدًا
+	Mail sent to {n} lists is never treated as junk	لا يُعامَل البريد المرسل إلى {n} من القوائم كبريد عشوائي أبدًا

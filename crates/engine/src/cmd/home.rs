@@ -104,23 +104,38 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .on_selection(has_selection)
         .asks(),
-        CommandSpec::new("junk.lists", "Junk Email options", "Home › Delete › Junk", |s, _| {
-            Ok(json!({"blocked": s.prefs.blocked_senders, "safe": s.prefs.safe_senders}))
-        }),
+        CommandSpec::new("junk.neverBlockList", "Never block this mailing list", "Home › Delete › Junk", |s, _| s.trust_lists_of_selection())
+            .on_selection(has_selection)
+            .asks(),
+        CommandSpec::new("junk.lists", "Junk Email options", "Home › Delete › Junk", |s, _| Ok(junk_lists(s))),
+        // More mail out of the Inbox, or a filter taken away: the user's to choose.
+        CommandSpec::new("junk.level", "Junk Email protection", "Home › Delete › Junk › Junk Email options", |s, v| {
+            let code = p::req_str(v, "level")?;
+            let level = JunkLevel::from_code(code).ok_or_else(|| CmdError::Params(format!("no level `{code}` (none, low, high or lists)")))?;
+            s.prefs.junk_level = level;
+            Ok(json!({"level": level.code()}))
+        })
+        .params(r#"{"level": "none" (blocked senders' mail only) | "low" (what the server marked as junk, and look-alike domains) | "high" (also strangers' mail sent in bulk or not addressed to you) | "lists" (all but the people you know and the safe lists)}"#)
+        .asks(),
         CommandSpec::new("junk.edit", "Edit a junk list", "Home › Delete › Junk › Junk Email options", |s, v| {
             let which = match p::req_str(v, "list")? {
                 "blocked" => JunkList::Blocked,
                 "safe" => JunkList::Safe,
-                other => return Err(CmdError::Params(format!("no list `{other}` (blocked or safe)"))),
+                "recipients" => JunkList::Recipients,
+                other => return Err(CmdError::Params(format!("no list `{other}` (blocked, safe or recipients)"))),
             };
             let entry = s.set_junk_entry(which, p::req_str(v, "entry")?, p::bool(v, "on").unwrap_or(true))?;
-            Ok(json!({"entry": entry, "blocked": s.prefs.blocked_senders, "safe": s.prefs.safe_senders}))
+            let mut lists = junk_lists(s);
+            if let Some(o) = lists.as_object_mut() {
+                o.insert("entry".into(), json!(entry));
+            }
+            Ok(lists)
         })
-        .params(r#"{"list": "blocked"|"safe", "entry": string (an address or @domain), "on"?: bool}"#)
+        .params(r#"{"list": "blocked"|"safe"|"recipients" (mail written to these is never junk), "entry": string (an address or @domain), "on"?: bool}"#)
         // A sender made safe, or a blocked one let through again.
         .asks_when(|_, v| match p::str(v, "list") {
             Some("blocked") => p::bool(v, "on") == Some(false),
-            Some("safe") => p::bool(v, "on") != Some(false),
+            Some("safe" | "recipients") => p::bool(v, "on") != Some(false),
             _ => true,
         }),
         // Home › Respond
@@ -463,4 +478,14 @@ pub(super) fn mark_all_read(s: &mut Session, _: &Value) -> CmdResult {
         s.apply_op(&a, quatrelle_model::Op::SetFlag { keys, flag: Flag::Seen, on: true, all: false });
     }
     Ok(json!({"count": n}))
+}
+
+/// Junk Email's lists and its level, as the Options read them.
+fn junk_lists(s: &Session) -> Value {
+    json!({
+        "blocked": s.prefs.blocked_senders,
+        "safe": s.prefs.safe_senders,
+        "recipients": s.prefs.safe_recipients,
+        "level": s.prefs.junk_level.code(),
+    })
 }

@@ -242,6 +242,12 @@ pub struct Prefs {
     /// Junk Email: senders whose mail is never junk (taken back out of Junk; pictures load).
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub safe_senders: BTreeSet<String>,
+    /// Junk Email: addresses mail is written to (a mailing list's) whose mail is never junk.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub safe_recipients: BTreeSet<String>,
+    /// Junk Email: how much of the mail that arrives Quatrelle files there by itself.
+    #[serde(skip_serializing_if = "JunkLevel::is_default", deserialize_with = "junk::lenient_level")]
+    pub junk_level: JunkLevel,
     /// Folders the user pinned to Favorites, in order. `None` until the user changes them: the
     /// Inbox, Sent Items and Drafts of a single account are shown.
     pub favorites: Option<Vec<FolderRef>>,
@@ -605,6 +611,8 @@ impl Default for Prefs {
             trusted_senders: BTreeSet::new(),
             trusted_share_servers: BTreeSet::new(),
             blocked_senders: BTreeSet::new(),
+            safe_recipients: BTreeSet::new(),
+            junk_level: JunkLevel::default(),
             safe_senders: BTreeSet::new(),
             new_mail_window: true,
             reply_window: false,

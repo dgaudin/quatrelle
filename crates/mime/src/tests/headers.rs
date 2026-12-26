@@ -73,3 +73,26 @@ fn a_flood_of_recipients_is_left_out() {
     let p = parse(&raw).unwrap();
     assert_eq!((p.to.len(), p.subject.as_str()), (5_001, "Hi"));
 }
+
+/// A filter's own mark, as SpamAssassin writes it; anything else, or nothing, isn't one.
+#[test]
+fn mail_marked_as_junk_by_the_server_is_seen_as_such() {
+    let marked = |head: &str| {
+        let raw = format!("From: a@example.org\r\nTo: b@example.com\r\nSubject: s\r\n{head}\r\nHello\r\n");
+        let key = quatrelle_model::MessageKey { account: "a".into(), folder: "INBOX".into(), validity: 1, uid: 1 };
+        summary_from_full(raw.as_bytes(), key, Default::default(), 0, 0).marked_junk
+    };
+    for yes in [
+        "X-Spam-Flag: YES\r\n",
+        "x-spam-flag: yes\r\n",
+        "X-Spam-Status: Yes, score=9.1 required=5.0\r\n",
+        "X-Spam-Flag: NO\r\nX-Spam-Status: Yes\r\n",
+    ] {
+        assert!(marked(yes), "{yes}");
+    }
+    for no in
+        ["", "X-Spam-Flag: NO\r\n", "X-Spam-Flag:\r\n", "X-Spam-Status: No, score=0.1\r\n", "X-Spam-Status: yesterday\r\n", "X-Spam-Flag: \u{e9}\r\n"]
+    {
+        assert!(!marked(no), "{no}");
+    }
+}

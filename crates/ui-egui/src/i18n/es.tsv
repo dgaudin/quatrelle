@@ -5357,3 +5357,21 @@ notification	Flag	Marcar
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Esta confirmación de lectura no corresponde a ningún mensaje encontrado entre los enviados. Puede que no trate de uno suyo.
 # A folder's total number of items
 	Show the total number of items	Mostrar el número total de elementos
+# Junk Email: levels of protection and safe recipients
+	Junk Email protection	Protección contra el correo no deseado
+	What Quatrelle sends to Junk Email by itself as mail arrives in the Inbox. Your mail server's own filter is not changed.	Lo que Quatrelle envía por sí mismo a Correo no deseado cuando llega correo a la Bandeja de entrada. El filtro de su servidor de correo no cambia.
+	No filtering by Quatrelle	Sin filtrado de Quatrelle
+	Only mail from blocked senders goes to Junk Email.	Solo el correo de los remitentes bloqueados va a Correo no deseado.
+Junk level	Low	Bajo
+	Also the most obvious junk: mail your server marked as junk, and senders whose address imitates one you know.	También el correo no deseado más evidente: el que su servidor marcó como tal y los remitentes cuya dirección imita una que usted conoce.
+Junk level	High	Alto
+	Also mail from people you don't know that was sent in bulk or isn't addressed to you, and doubtful senders. Look in Junk Email from time to time: newsletters go there too.	También el correo de desconocidos enviado en masa o que no va dirigido a usted, y los remitentes dudosos. Mire Correo no deseado de vez en cuando: los boletines también van allí.
+	Safe lists only	Solo listas seguras
+	This files a lot of mail: everything goes to Junk Email except from people you know, safe senders and safe recipients. A first message from anyone new goes there.	Esto aparta mucho correo: todo va a Correo no deseado, salvo el de las personas que conoce, los remitentes seguros y los destinatarios seguros. El primer mensaje de alguien nuevo va allí.
+	Safe recipients	Destinatarios seguros
+	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	El correo enviado a estas direcciones nunca se trata como no deseado: las listas de correo a las que escribe o está suscrito.
+	No recipients yet.	Todavía no hay destinatarios.
+	Never block this mailing list	No bloquear nunca esta lista de correo
+	Mail sent to the list this message was written to is never treated as junk	El correo enviado a la lista a la que se escribió este mensaje nunca se trata como no deseado
+	Mail sent to {list} is never treated as junk	El correo enviado a {list} nunca se trata como no deseado
+	Mail sent to {n} lists is never treated as junk	El correo enviado a {n} listas nunca se trata como no deseado

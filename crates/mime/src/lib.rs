@@ -188,6 +188,7 @@ fn summary_from_message(m: &Message<'_>, key: MessageKey, flags: Flags, size: u3
         modseq: 0,
         bulk: is_bulk(m),
         list_id: list_id(m),
+        marked_junk: marked_junk(m),
         smime: m.root_part().content_type().map_or(quatrelle_model::Smime::None, |c| {
             quatrelle_model::Smime::from_content_type(
                 c.ctype(),
@@ -215,6 +216,19 @@ fn summary_from_message(m: &Message<'_>, key: MessageKey, flags: Flags, size: u3
 fn list_id(m: &Message<'_>) -> String {
     let v = header_raw(m.root(), "List-Id").unwrap_or_default();
     v.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(LIST_ID_MAX).collect()
+}
+
+/// Whether the receiving server's junk filter says the message is junk, in the fields SpamAssassin
+/// and those that follow it write (`X-Spam-Flag: YES`, `X-Spam-Status: Yes, score=…`:
+/// <https://spamassassin.apache.org/full/4.0.x/doc/Mail_SpamAssassin_Conf.html>). A sender who
+/// writes them harms only their own mail.
+fn marked_junk(m: &Message<'_>) -> bool {
+    ["X-Spam-Flag", "X-Spam-Status"].iter().any(|name| {
+        header_raw(m.root(), name).is_some_and(|v| {
+            let first = v.trim_start().split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or_default();
+            first.eq_ignore_ascii_case("yes")
+        })
+    })
 }
 
 /// The most of a `List-Id` kept (RFC 2919's list id is at most 255 characters, a name before it).

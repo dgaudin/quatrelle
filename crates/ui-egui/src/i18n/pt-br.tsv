@@ -5356,3 +5356,21 @@ notification	Flag	Sinalizar
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Esta confirmação de leitura não corresponde a nenhuma mensagem encontrada entre as enviadas. Talvez não seja sobre uma das suas.
 # A folder's total number of items
 	Show the total number of items	Mostrar o número total de itens
+# Junk Email: levels of protection and safe recipients
+	Junk Email protection	Proteção contra lixo eletrônico
+	What Quatrelle sends to Junk Email by itself as mail arrives in the Inbox. Your mail server's own filter is not changed.	O que o Quatrelle envia sozinho para o Lixo eletrônico quando chegam e-mails na Caixa de entrada. O filtro do seu servidor de e-mail não é alterado.
+	No filtering by Quatrelle	Sem filtragem pelo Quatrelle
+	Only mail from blocked senders goes to Junk Email.	Somente e-mails de remetentes bloqueados vão para o Lixo eletrônico.
+Junk level	Low	Baixo
+	Also the most obvious junk: mail your server marked as junk, and senders whose address imitates one you know.	Também o lixo eletrônico mais óbvio: e-mails que o servidor marcou como lixo e remetentes cujo endereço imita um que você conhece.
+Junk level	High	Alto
+	Also mail from people you don't know that was sent in bulk or isn't addressed to you, and doubtful senders. Look in Junk Email from time to time: newsletters go there too.	Também e-mails de desconhecidos enviados em massa ou não endereçados a você, e remetentes duvidosos. Olhe o Lixo eletrônico de vez em quando: boletins também vão para lá.
+	Safe lists only	Somente listas confiáveis
+	This files a lot of mail: everything goes to Junk Email except from people you know, safe senders and safe recipients. A first message from anyone new goes there.	Isto move muitos e-mails: tudo vai para o Lixo eletrônico, exceto o que vem de pessoas que você conhece, remetentes confiáveis e destinatários confiáveis. A primeira mensagem de alguém novo vai para lá.
+	Safe recipients	Destinatários confiáveis
+	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	E-mails enviados a estes endereços nunca são tratados como lixo: as listas de e-mail para as quais você escreve ou que assina.
+	No recipients yet.	Nenhum destinatário ainda.
+	Never block this mailing list	Nunca bloquear esta lista de e-mail
+	Mail sent to the list this message was written to is never treated as junk	E-mails enviados à lista para a qual esta mensagem foi escrita nunca são tratados como lixo
+	Mail sent to {list} is never treated as junk	E-mails enviados a {list} nunca são tratados como lixo
+	Mail sent to {n} lists is never treated as junk	E-mails enviados a {n} listas nunca são tratados como lixo

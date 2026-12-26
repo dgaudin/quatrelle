@@ -442,6 +442,10 @@ pub struct Summary {
     /// goes to Other.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub bulk: bool,
+    /// The server's own junk filter marked it so and left it where it was (`X-Spam-Flag: YES`,
+    /// `X-Spam-Status: Yes`), for the levels of Junk Email that go by it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub marked_junk: bool,
     /// The message mentions the account's own address (`@…` as a `mailto:` link in its HTML
     /// body), worked out once, bounded, from its source when that came; false until then, and
     /// for mail whose source was never read.

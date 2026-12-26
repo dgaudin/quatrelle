@@ -54,7 +54,7 @@ pub use session::{
     WindowScope, WorkKind, WorkLine, Written, attached_key, column_bounds, column_width, directory_people, fill_name, find_text_problem, group_entry,
     invite::{Invite, InviteProblem, MAX_FORWARD, MONTH_NAMES, MailWords, PRINT_WORDS, PrintWords, Proposal, forwarding_allowed, proposals_allowed},
     is_profile_dir,
-    junk::{JunkList, junk_entry},
+    junk::{JunkLevel, JunkList, junk_entry},
     list_answers, mail_tips_recipients, newer_release, parse_key, parse_time_of_day,
     pim::{
         ACCOUNT_COLOR, ActionGroup, AgendaItem, AgentTalk, AgentTalkDoes, AgentTalkField, AgentTalkSaid, Announced, BookRefusal, BookServer,

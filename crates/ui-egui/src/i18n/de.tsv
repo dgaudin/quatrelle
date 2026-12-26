@@ -5353,3 +5353,21 @@ notification	Flag	Kennzeichnen
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Diese Lesebestätigung passt zu keiner Nachricht, die unter Ihren gesendeten gefunden wurde. Vielleicht betrifft sie keine von Ihnen.
 # A folder's total number of items
 	Show the total number of items	Gesamtzahl der Elemente anzeigen
+# Junk Email: levels of protection and safe recipients
+	Junk Email protection	Schutz vor Junk-E-Mail
+	What Quatrelle sends to Junk Email by itself as mail arrives in the Inbox. Your mail server's own filter is not changed.	Was Quatrelle beim Eingang im Posteingang von selbst nach Junk-E-Mail verschiebt. Der Filter Ihres Mailservers bleibt unverändert.
+	No filtering by Quatrelle	Keine Filterung durch Quatrelle
+	Only mail from blocked senders goes to Junk Email.	Nur E-Mails von blockierten Absendern kommen nach Junk-E-Mail.
+Junk level	Low	Niedrig
+	Also the most obvious junk: mail your server marked as junk, and senders whose address imitates one you know.	Auch der offensichtlichste Junk: E-Mails, die Ihr Server als Junk markiert hat, und Absender, deren Adresse eine Ihnen bekannte nachahmt.
+Junk level	High	Hoch
+	Also mail from people you don't know that was sent in bulk or isn't addressed to you, and doubtful senders. Look in Junk Email from time to time: newsletters go there too.	Auch E-Mails von Unbekannten, die als Massensendung kamen oder nicht an Sie gerichtet sind, und zweifelhafte Absender. Sehen Sie ab und zu in Junk-E-Mail nach: Auch Newsletter landen dort.
+	Safe lists only	Nur sichere Listen
+	This files a lot of mail: everything goes to Junk Email except from people you know, safe senders and safe recipients. A first message from anyone new goes there.	Das verschiebt viele E-Mails: Alles kommt nach Junk-E-Mail, außer von Personen, die Sie kennen, sicheren Absendern und sicheren Empfängern. Auch die erste Nachricht jeder neuen Person landet dort.
+	Safe recipients	Sichere Empfänger
+	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	E-Mails an diese Adressen werden nie als Junk behandelt: die Mailinglisten, an die Sie schreiben oder die Sie abonniert haben.
+	No recipients yet.	Noch keine Empfänger.
+	Never block this mailing list	Diese Mailingliste nie blockieren
+	Mail sent to the list this message was written to is never treated as junk	E-Mails an die Liste, an die diese Nachricht ging, werden nie als Junk behandelt
+	Mail sent to {list} is never treated as junk	E-Mails an {list} werden nie als Junk behandelt
+	Mail sent to {n} lists is never treated as junk	E-Mails an {n} Listen werden nie als Junk behandelt

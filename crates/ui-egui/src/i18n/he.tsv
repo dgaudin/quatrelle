@@ -5354,3 +5354,21 @@ notification	Flag	סימון
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	אישור קריאה זה אינו תואם לאף הודעה שנמצאה בדואר ששלחת. ייתכן שאינו נוגע להודעה שלך.
 # A folder's total number of items
 	Show the total number of items	הצגת המספר הכולל של הפריטים
+# Junk Email: levels of protection and safe recipients
+	Junk Email protection	הגנה מפני דואר זבל
+	What Quatrelle sends to Junk Email by itself as mail arrives in the Inbox. Your mail server's own filter is not changed.	מה ש-Quatrelle מעביר מעצמו לדואר זבל כשדואר מגיע לתיבת הדואר הנכנס. המסנן של שרת הדואר שלך אינו משתנה.
+	No filtering by Quatrelle	ללא סינון של Quatrelle
+	Only mail from blocked senders goes to Junk Email.	רק דואר משולחים חסומים עובר לדואר זבל.
+Junk level	Low	נמוכה
+	Also the most obvious junk: mail your server marked as junk, and senders whose address imitates one you know.	גם דואר הזבל הברור ביותר: דואר שהשרת שלך סימן כזבל, ושולחים שכתובתם מחקה כתובת שמוכרת לך.
+Junk level	High	גבוהה
+	Also mail from people you don't know that was sent in bulk or isn't addressed to you, and doubtful senders. Look in Junk Email from time to time: newsletters go there too.	גם דואר מאנשים שאינך מכיר שנשלח בתפוצה רחבה או שאינו ממוען אליך, ושולחים מפוקפקים. כדאי להציץ בדואר זבל מדי פעם: גם ידיעונים עוברים לשם.
+	Safe lists only	רשימות בטוחות בלבד
+	This files a lot of mail: everything goes to Junk Email except from people you know, safe senders and safe recipients. A first message from anyone new goes there.	אפשרות זו מעבירה הרבה דואר: הכול עובר לדואר זבל, פרט לדואר מאנשים שמוכרים לך, משולחים בטוחים ולנמענים בטוחים. הודעה ראשונה מכל אדם חדש עוברת לשם.
+	Safe recipients	נמענים בטוחים
+	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	דואר שנשלח לכתובות אלה לעולם אינו נחשב לזבל: רשימות התפוצה שאליהן נשלח דואר ממך או שיש לך מינוי אליהן.
+	No recipients yet.	אין נמענים עדיין.
+	Never block this mailing list	לעולם אל תחסום רשימת תפוצה זו
+	Mail sent to the list this message was written to is never treated as junk	דואר שנשלח לרשימה שאליה נכתבה הודעה זו לעולם אינו נחשב לזבל
+	Mail sent to {list} is never treated as junk	דואר שנשלח אל {list} לעולם אינו נחשב לזבל
+	Mail sent to {n} lists is never treated as junk	דואר שנשלח אל {n} רשימות לעולם אינו נחשב לזבל

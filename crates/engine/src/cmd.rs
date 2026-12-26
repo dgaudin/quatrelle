@@ -11,9 +11,9 @@ use quatrelle_mime::{OutAttachment, ReplyMode, mime_from_name, sanitize_filename
 use quatrelle_model::{AccountConfig, Flag, FolderRole, Security, ServerConfig};
 use serde_json::{Value, json};
 
-use crate::JunkList;
 use crate::session::{ListFilter, MoveTarget, ReadingPane, RulesScope, SearchScope, View, parse_key};
 use crate::{CmdError, CmdResult, CommandSpec, Registry, Session, p, parse_local};
+use crate::{JunkLevel, JunkList};
 
 fn has_selection(s: &Session) -> Option<&'static str> {
     if s.selection.is_empty() { Some("no message selected") } else { None }

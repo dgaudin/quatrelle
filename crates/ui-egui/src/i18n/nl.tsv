@@ -5355,3 +5355,21 @@ notification	Flag	Markeren
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Deze leesbevestiging hoort bij geen bericht dat bij uw verzonden berichten is gevonden. Misschien gaat het niet over een van uw berichten.
 # A folder's total number of items
 	Show the total number of items	Totaal aantal items weergeven
+# Junk Email: levels of protection and safe recipients
+	Junk Email protection	Bescherming tegen ongewenste e-mail
+	What Quatrelle sends to Junk Email by itself as mail arrives in the Inbox. Your mail server's own filter is not changed.	Wat Quatrelle uit zichzelf naar Ongewenste e-mail verplaatst als e-mail in het Postvak IN binnenkomt. Het filter van uw mailserver blijft ongewijzigd.
+	No filtering by Quatrelle	Geen filtering door Quatrelle
+	Only mail from blocked senders goes to Junk Email.	Alleen e-mail van geblokkeerde afzenders gaat naar Ongewenste e-mail.
+Junk level	Low	Laag
+	Also the most obvious junk: mail your server marked as junk, and senders whose address imitates one you know.	Ook de duidelijkste ongewenste e-mail: berichten die uw server als ongewenst heeft gemarkeerd en afzenders van wie het adres een bekend adres nabootst.
+Junk level	High	Hoog
+	Also mail from people you don't know that was sent in bulk or isn't addressed to you, and doubtful senders. Look in Junk Email from time to time: newsletters go there too.	Ook e-mail van onbekenden die in bulk is verzonden of niet aan u is gericht, en twijfelachtige afzenders. Kijk af en toe in Ongewenste e-mail: ook nieuwsbrieven komen daar terecht.
+	Safe lists only	Alleen veilige lijsten
+	This files a lot of mail: everything goes to Junk Email except from people you know, safe senders and safe recipients. A first message from anyone new goes there.	Dit verplaatst veel e-mail: alles gaat naar Ongewenste e-mail, behalve van mensen die u kent, veilige afzenders en veilige geadresseerden. Een eerste bericht van een nieuw iemand komt daar terecht.
+	Safe recipients	Veilige geadresseerden
+	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	E-mail die naar deze adressen is verzonden, wordt nooit als ongewenst behandeld: de mailinglijsten waaraan u schrijft of waarop u geabonneerd bent.
+	No recipients yet.	Nog geen geadresseerden.
+	Never block this mailing list	Deze mailinglijst nooit blokkeren
+	Mail sent to the list this message was written to is never treated as junk	E-mail aan de lijst waaraan dit bericht is gericht, wordt nooit als ongewenst behandeld
+	Mail sent to {list} is never treated as junk	E-mail aan {list} wordt nooit als ongewenst behandeld
+	Mail sent to {n} lists is never treated as junk	E-mail aan {n} lijsten wordt nooit als ongewenst behandeld

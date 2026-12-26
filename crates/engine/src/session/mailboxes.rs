@@ -327,7 +327,7 @@ impl Session {
         self.invitations_arrived(account, &arrived);
         // Blocked senders' mail goes to Junk, replies in ignored conversations to Deleted Items,
         // then rules; what they file away or mark read isn't announced.
-        let mut quiet = self.block_arrived(&arrived);
+        let mut quiet = self.block_arrived(&arrived, role == Some(FolderRole::Inbox));
         let rest: Vec<Summary> = arrived.iter().filter(|m| !quiet.contains(&m.key)).cloned().collect();
         quiet.extend(self.ignore_arrived(&rest));
         let rest: Vec<Summary> = arrived.iter().filter(|m| !quiet.contains(&m.key)).cloned().collect();

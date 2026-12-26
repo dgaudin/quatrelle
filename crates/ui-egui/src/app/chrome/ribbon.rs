@@ -226,6 +226,7 @@ pub(crate) fn junk_menu(ui: &mut egui::Ui, s: &Session, acts: &mut Vec<Action>) 
         ("junk.blockSender", "Block sender", "Their mail goes to Junk Email from now on"),
         ("junk.neverBlockSender", "Never block sender", "Their mail is never treated as junk"),
         ("junk.neverBlockDomain", "Never block sender's domain", "Mail from anyone at their domain is never treated as junk"),
+        ("junk.neverBlockList", "Never block this mailing list", "Mail sent to the list this message was written to is never treated as junk"),
     ] {
         // Blocking a sender sends the mail to Junk, which the online archive's mail can't go to.
         let on = has && !(id == "junk.blockSender" && s.selection_read_only());

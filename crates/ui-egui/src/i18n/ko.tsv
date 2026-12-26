@@ -5356,3 +5356,21 @@ notification	Flag	플래그
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	이 읽음 확인과 일치하는 보낸 메시지를 찾지 못했습니다. 내가 보낸 메시지에 관한 것이 아닐 수 있습니다.
 # A folder's total number of items
 	Show the total number of items	전체 항목 수 표시
+# Junk Email: levels of protection and safe recipients
+	Junk Email protection	정크 메일 보호
+	What Quatrelle sends to Junk Email by itself as mail arrives in the Inbox. Your mail server's own filter is not changed.	받은 편지함에 메일이 도착할 때 Quatrelle이 스스로 정크 메일로 옮기는 항목입니다. 메일 서버의 자체 필터는 바뀌지 않습니다.
+	No filtering by Quatrelle	Quatrelle 필터링 없음
+	Only mail from blocked senders goes to Junk Email.	차단된 보낸 사람의 메일만 정크 메일로 이동합니다.
+Junk level	Low	낮음
+	Also the most obvious junk: mail your server marked as junk, and senders whose address imitates one you know.	가장 명백한 정크 메일도 포함: 서버가 정크로 표시한 메일과, 아는 주소를 흉내 낸 보낸 사람.
+Junk level	High	높음
+	Also mail from people you don't know that was sent in bulk or isn't addressed to you, and doubtful senders. Look in Junk Email from time to time: newsletters go there too.	모르는 사람이 대량으로 보냈거나 나에게 보낸 것이 아닌 메일과 의심스러운 보낸 사람도 포함됩니다. 뉴스레터도 이동하므로 정크 메일을 가끔 확인하세요.
+	Safe lists only	안전 목록만
+	This files a lot of mail: everything goes to Junk Email except from people you know, safe senders and safe recipients. A first message from anyone new goes there.	많은 메일이 이동합니다. 아는 사람, 안전한 보낸 사람, 안전한 받는 사람의 메일을 제외한 모든 메일이 정크 메일로 이동합니다. 새로운 사람의 첫 메일도 이동합니다.
+	Safe recipients	안전한 받는 사람
+	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	이 주소로 보낸 메일은 정크로 처리되지 않습니다. 메일을 보내거나 구독하는 메일링 리스트를 추가하세요.
+	No recipients yet.	아직 받는 사람이 없습니다.
+	Never block this mailing list	이 메일링 리스트 차단 안 함
+	Mail sent to the list this message was written to is never treated as junk	이 메일이 보내진 목록으로 온 메일은 정크로 처리되지 않습니다
+	Mail sent to {list} is never treated as junk	{list}(으)로 보낸 메일은 정크로 처리되지 않습니다
+	Mail sent to {n} lists is never treated as junk	{n}개 목록으로 보낸 메일은 정크로 처리되지 않습니다

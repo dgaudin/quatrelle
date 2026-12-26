@@ -5357,3 +5357,21 @@ notification	Flag	Suivre
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Cet accusé de lecture ne correspond à aucun message trouvé dans vos envois. Il ne concerne peut-être pas l’un des vôtres.
 # A folder's total number of items
 	Show the total number of items	Afficher le nombre total d’éléments
+# Junk Email: levels of protection and safe recipients
+	Junk Email protection	Protection contre le courrier indésirable
+	What Quatrelle sends to Junk Email by itself as mail arrives in the Inbox. Your mail server's own filter is not changed.	Ce que Quatrelle envoie de lui-même dans Courrier indésirable à l'arrivée dans la boîte de réception. Le filtre de votre serveur de messagerie n'est pas modifié.
+	No filtering by Quatrelle	Aucun filtrage de Quatrelle
+	Only mail from blocked senders goes to Junk Email.	Seuls les messages des expéditeurs bloqués vont dans Courrier indésirable.
+Junk level	Low	Faible
+	Also the most obvious junk: mail your server marked as junk, and senders whose address imitates one you know.	Aussi les indésirables les plus évidents : les messages que votre serveur a marqués comme tels, et les expéditeurs dont l'adresse en imite une que vous connaissez.
+Junk level	High	Élevé
+	Also mail from people you don't know that was sent in bulk or isn't addressed to you, and doubtful senders. Look in Junk Email from time to time: newsletters go there too.	Aussi les messages d'inconnus envoyés en nombre ou qui ne vous sont pas adressés, et les expéditeurs douteux. Regardez Courrier indésirable de temps en temps : les lettres d'information y vont aussi.
+	Safe lists only	Listes approuvées seulement
+	This files a lot of mail: everything goes to Junk Email except from people you know, safe senders and safe recipients. A first message from anyone new goes there.	Ce choix range beaucoup de courrier : tout va dans Courrier indésirable, sauf ce qui vient des personnes que vous connaissez, des expéditeurs approuvés et des destinataires approuvés. Le premier message de toute nouvelle personne y va.
+	Safe recipients	Destinataires approuvés
+	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	Les messages envoyés à ces adresses ne sont jamais traités comme indésirables : les listes de diffusion auxquelles vous écrivez ou êtes abonné.
+	No recipients yet.	Aucun destinataire pour l'instant.
+	Never block this mailing list	Ne jamais bloquer cette liste de diffusion
+	Mail sent to the list this message was written to is never treated as junk	Les messages envoyés à la liste à laquelle ce message est adressé ne sont jamais traités comme indésirables
+	Mail sent to {list} is never treated as junk	Les messages envoyés à {list} ne sont jamais traités comme indésirables
+	Mail sent to {n} lists is never treated as junk	Les messages envoyés à {n} listes ne sont jamais traités comme indésirables

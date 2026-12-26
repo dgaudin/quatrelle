@@ -5358,3 +5358,21 @@ notification	Flag	Пометить
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	Это уведомление о прочтении не соответствует ни одному из найденных отправленных писем. Возможно, оно не о вашем письме.
 # A folder's total number of items
 	Show the total number of items	Показывать общее число элементов
+# Junk Email: levels of protection and safe recipients
+	Junk Email protection	Защита от нежелательной почты
+	What Quatrelle sends to Junk Email by itself as mail arrives in the Inbox. Your mail server's own filter is not changed.	Что Quatrelle сам перемещает в нежелательную почту при поступлении писем во «Входящие». Фильтр вашего почтового сервера не меняется.
+	No filtering by Quatrelle	Без фильтрации в Quatrelle
+	Only mail from blocked senders goes to Junk Email.	В нежелательную почту попадают только письма заблокированных отправителей.
+Junk level	Low	Низкий
+	Also the most obvious junk: mail your server marked as junk, and senders whose address imitates one you know.	Также самая явная нежелательная почта: письма, которые пометил ваш сервер, и отправители, чей адрес подражает знакомому вам.
+Junk level	High	Высокий
+	Also mail from people you don't know that was sent in bulk or isn't addressed to you, and doubtful senders. Look in Junk Email from time to time: newsletters go there too.	Также письма от незнакомых, разосланные массово или адресованные не вам, и сомнительные отправители. Время от времени заглядывайте в нежелательную почту: туда попадают и рассылки.
+	Safe lists only	Только безопасные списки
+	This files a lot of mail: everything goes to Junk Email except from people you know, safe senders and safe recipients. A first message from anyone new goes there.	Так перемещается много писем: в нежелательную почту попадает всё, кроме писем знакомых вам людей, безопасных отправителей и безопасных получателей. Первое письмо от любого нового человека окажется там.
+	Safe recipients	Безопасные получатели
+	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	Письма, отправленные на эти адреса, никогда не считаются нежелательными: списки рассылки, в которые вы пишете или на которые подписаны.
+	No recipients yet.	Получателей пока нет.
+	Never block this mailing list	Никогда не блокировать этот список рассылки
+	Mail sent to the list this message was written to is never treated as junk	Письма в список, которому адресовано это сообщение, никогда не считаются нежелательными
+	Mail sent to {list} is never treated as junk	Письма на {list} никогда не считаются нежелательными
+	Mail sent to {n} lists is never treated as junk	Письма в списки ({n}) никогда не считаются нежелательными

@@ -70,7 +70,6 @@ _Status: version 1.15.0, in development._
 | 58 | **Saving a message as `.msg`** | A message is saved as `.eml`; Outlook message files (`.msg`) are read, not written. |
 | 59 | **Mail merge** | One message written to each of a list of contacts, filled in with their details, isn't offered. |
 | 60 | **Exchange: assigned tasks** | A task request (`IPM.TaskRequest`) is left aside: a task someone assigns can't be accepted or declined, and no task can be assigned to someone. |
-| 61 | **Junk mail: protection levels and safe recipients** | Blocked and safe senders are kept; the levels of protection (from no automatic filtering to safe lists only) and a list of safe recipients aren't there. |
 | 62 | **RSS feeds** | Feeds aren't read. |
 | 63 | **Invitations into the calendar as they arrive: only once the message is downloaded** | On an account whose server doesn't put invitations in the calendar itself (IMAP, POP, JMAP), a meeting's request, update or cancellation goes into the calendar, and a guest's answer is recorded, once the message's source is on this computer. The sync downloads the newest mail ahead (up to 2 MB a message), so most are taken as they arrive. A message that is a calendar and nothing else says so in its header and is downloaded for it; one with parts, as most invitations come, can't be told from other mail by its header, so where it isn't downloaded ahead (an account that keeps its mail on the server, a bigger message) it is taken when it's opened. At most 1000 such messages wait, those looked at longest ago let go first, in memory: one still waiting when Quatrelle closes is answered from its card. Asking an IMAP server for each new message's parts (`BODYSTRUCTURE`) would tell the invitations apart; it isn't done. |
 | 64 | **Messages: some boxes side by side still fill the row** | Buttons in a line and a flex row's boxes are as wide as what they hold when they all fit on one line. A row with a width or a colour of its own, one that spreads its boxes (`justify-content: space-between`), a box floated to the right, and a flex row inside centred words still share the whole width. A table of two or three columns with no width set shares it evenly too, where a browser makes each column as wide as its words. |
@@ -1176,3 +1175,10 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   lines where the server gives them (Exchange 2013 and later: tried on a fake server only); and the pointer
   resting on Calendar, People or Tasks at the window's edge shows the month and what comes next, the favorite
   people or the tasks to do, without leaving the mail (Alt+Down on the button does it by the keyboard).
+  **Junk Email's level** (File › Options › Junk Email) says what else than blocked senders' mail goes to Junk
+  as it arrives in the Inbox: nothing, as before and at first; low, what the server marked as junk and left
+  there and look-alike domains; high, also strangers' mail sent in bulk or not addressed to the user; safe
+  lists only, all but the people known. Never the contacts', the organisation's, whoever was written to, nor a
+  delivery report; and **safe recipients** are the mailing lists whose mail is never junk. It goes by the
+  message's fields, never by its words: nothing learns, and a message listed without its headers (Exchange,
+  Microsoft 365, JMAP, until it's downloaded) can't be known as marked by the server.

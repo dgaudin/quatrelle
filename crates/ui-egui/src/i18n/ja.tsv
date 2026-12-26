@@ -5354,3 +5354,21 @@ notification	Flag	フラグ
 	This read receipt matches no message found in your sent mail. It may not be about one of yours.	この開封確認に一致する送信済みメッセージが見つかりません。あなたのメッセージに関するものではない可能性があります。
 # A folder's total number of items
 	Show the total number of items	アイテムの総数を表示する
+# Junk Email: levels of protection and safe recipients
+	Junk Email protection	迷惑メール対策
+	What Quatrelle sends to Junk Email by itself as mail arrives in the Inbox. Your mail server's own filter is not changed.	受信トレイに届いたメールのうち、Quatrelle が自動で迷惑メールに移動するもの。メール サーバー側のフィルターは変更されません。
+	No filtering by Quatrelle	Quatrelle による振り分けなし
+	Only mail from blocked senders goes to Junk Email.	受信拒否した差出人からのメールだけが迷惑メールに移動します。
+Junk level	Low	低
+	Also the most obvious junk: mail your server marked as junk, and senders whose address imitates one you know.	明らかな迷惑メールも対象: サーバーが迷惑メールと判定したメールと、知っているアドレスに似せた差出人。
+Junk level	High	高
+	Also mail from people you don't know that was sent in bulk or isn't addressed to you, and doubtful senders. Look in Junk Email from time to time: newsletters go there too.	知らない人からの一斉送信メールや自分宛てでないメール、疑わしい差出人も対象です。ニュースレターも移動するため、迷惑メールをときどき確認してください。
+	Safe lists only	信頼できる一覧のみ
+	This files a lot of mail: everything goes to Junk Email except from people you know, safe senders and safe recipients. A first message from anyone new goes there.	多くのメールが移動します。知っている人、信頼できる差出人、信頼できる宛先のメール以外は、すべて迷惑メールに移動します。新しい相手からの最初のメールも移動します。
+	Safe recipients	信頼できる宛先
+	Mail sent to these addresses is never treated as junk: the mailing lists you write to or are subscribed to.	これらのアドレス宛てのメールは迷惑メールとして扱われません。投稿または購読しているメーリング リストを追加します。
+	No recipients yet.	宛先はまだありません。
+	Never block this mailing list	このメーリング リストを受信拒否しない
+	Mail sent to the list this message was written to is never treated as junk	このメールの宛先のリストに送られたメールは迷惑メールとして扱われません
+	Mail sent to {list} is never treated as junk	{list} 宛てのメールは迷惑メールとして扱われません
+	Mail sent to {n} lists is never treated as junk	{n} 件のリスト宛てのメールは迷惑メールとして扱われません

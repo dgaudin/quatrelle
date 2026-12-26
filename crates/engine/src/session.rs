@@ -77,6 +77,7 @@ pub use opening::{
     BodyWork, HELD_SOURCE_MAX, HeldSource, Loose, MAX_LOOSE, NOT_DOWNLOADED, PreparedBody, SOURCE_SHOWN, STILL_DOWNLOADING, SourceView,
     TOLD_HAS_NO_TRASH, TOLD_IN_TRASH, TOLD_IS_GONE, Told, Toward, attached_key,
 };
+pub use organize::junk::JunkLevel;
 pub use organize::{RuleAlert, RuleRead, RuleSends, RuleWork, RulesScope, RunAsk, junk, quick_steps, search_folders};
 pub use prefs::{
     ADDED_COLUMNS, AGENTS_ALWAYS_MAX, ALL_DAY_REMINDER, AgreedWork, CalendarLook, ChatNotify, CtrlEnter, DayHours, Defaults, FOLDER_LISTS_MAX,
@@ -514,6 +515,9 @@ pub struct Session {
     pub(crate) people: mailboxes::People,
     /// The sender check ([`Session::keep_senders`]), gathered again when what it's made of changes.
     pub(crate) senders: Option<opening::Senders>,
+    /// Mail that arrived before who the user knows could be told, for Junk Email's level
+    /// (`organize/junk/level.rs`).
+    junk_waiting: Vec<MessageKey>,
     /// S/MIME: each account's settings, the roots trusted for email, decrypted messages (in
     /// memory only: the MIME entity inside, and whether it was authenticated), the ones being
     /// decrypted and why others couldn't be, and messages waiting to be signed or encrypted.
