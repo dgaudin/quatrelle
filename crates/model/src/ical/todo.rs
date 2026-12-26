@@ -342,4 +342,30 @@ BEGIN:VTODO\nUID:s\nSUMMARY:Bins\nDTSTART;VALUE=DATE:20261221\nDUE;VALUE=DATE:20
             assert_eq!(read_task(&out, zone).unwrap().task.uid, "b", "{blank:?}");
         }
     }
+
+    /// A series the server's item has gone past (an occurrence done, a day taken out), its day
+    /// changed here: as many times left as it was read with.
+    #[test]
+    fn a_series_moved_from_where_it_is_has_the_times_left() {
+        let data = "BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:s\r\nDUE;VALUE=DATE:20261221\r\nRRULE:FREQ=WEEKLY;COUNT=4\r\nEXDATE;VALUE=DATE:20261221,20261228\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+        let mut t = read_task(data, paris()).unwrap().task;
+        assert_eq!(t.rrule.as_deref(), Some("FREQ=WEEKLY;COUNT=2"));
+        t.due = t.due.map(|d| d + 1);
+        let out = patch_task(data, &t, crate::pim::tasks::CH_DUE, 0, paris()).unwrap();
+        assert!(out.contains("RRULE:FREQ=WEEKLY;COUNT=2\r\n") && !out.contains("COUNT=4"), "{out}");
+        // Its name alone: its rule as it was.
+        let out = patch_task(data, &t, crate::pim::tasks::CH_SUBJECT, 0, paris()).unwrap();
+        assert!(out.contains("COUNT=4"), "{out}");
+    }
+
+    /// The day its rule names is the user's, not the one it's in UTC.
+    #[test]
+    fn a_new_series_due_just_after_midnight_keeps_its_day() {
+        let due = crate::dates::days_from_civil(2026, 12, 22);
+        let t = Task { uid: "n".into(), due: Some(due), due_time: Some(30), rrule: Some("FREQ=WEEKLY;BYDAY=TU".into()), ..Default::default() };
+        let out = new_task(&t, 0, paris());
+        assert!(out.contains("DUE:20261222T003000\r\n"), "{out}");
+        assert_eq!(read_task(&out, paris()).unwrap().task.due_time, Some(30));
+        assert!(new_task(&Task { rrule: None, ..t }, 0, paris()).contains("DUE:20261221T233000Z"));
+    }
 }

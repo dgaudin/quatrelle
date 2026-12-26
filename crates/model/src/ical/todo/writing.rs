@@ -138,6 +138,8 @@ fn day_lines(t: &Task, start_was: Option<&Line>, due_was: Option<&Line>, zones: 
     let was = due_was.or(start_was);
     let how = match (local, was) {
         (None, _) => Written::Floating,
+        // As the clock says it: the days its rule names are the user's, not those in UTC.
+        (_, None) if t.rrule.is_some() => Written::Floating,
         (_, Some(l)) => match l.param("TZID").map(|z| z.trim_matches('"').trim()).and_then(|id| Some((id.to_string(), zones.resolve(id)?))) {
             Some((id, z)) => Written::In(id, z),
             None if l.value.contains('T') && !l.value.trim().ends_with(['Z', 'z']) && l.param("TZID").is_none() => Written::Floating,
@@ -246,6 +248,13 @@ fn replaced(l: &Line, changed: u32) -> bool {
 /// [`patch_task`]; no zone: a file's times are as the clock says them.
 fn patched(data: &str, t: &Task, changed: u32, now: i64, local: Option<Zone>) -> Option<String> {
     let raw = unfolded(data)?;
+    // A series read further on than its item has it (occurrences done or taken out): its days
+    // written, its rule goes with them, as many times left as it was read with.
+    let ahead = || {
+        let item = raw.iter().filter_map(|r| parse_line(r)).filter(|l| l.name == "RRULE").any(|l| t.rrule.as_deref() == Some(l.value.trim()));
+        !item && t.rrule.is_some() && super::read_task(data, local.unwrap_or(Zone::Fixed(0))).is_some_and(|r| r.task.rrule == t.rrule)
+    };
+    let changed = if changed & (CH_START | CH_DUE) != 0 && changed & CH_REPEAT == 0 && ahead() { changed | CH_REPEAT } else { changed };
     let all: Vec<Option<Line>> = raw
         .iter()
         .map(|r| {

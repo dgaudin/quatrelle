@@ -172,6 +172,24 @@ fn a_calendar_read_before_tasks_were_is_read_for_them() {
     assert_eq!(pim.tasks[0].task.due_time, Some(9 * 60));
 }
 
+/// A server that writes its addresses one way as it lists them and another as it gives them: the
+/// same items, read once, under the address it lists them by.
+#[test]
+fn an_address_written_two_ways_is_one_item() {
+    let (server, mut pim, _) = home();
+    {
+        let mut d = server.data.lock().unwrap();
+        d.odd.encoded = true;
+        d.put(&format!("{CAL}b.ics"), &item("b", "SUMMARY:Call\r\n"));
+        d.put(&format!("{LIST}a.ics"), &item("a", "SUMMARY:Paint\r\n"));
+    }
+    for _ in 0..2 {
+        let s = go(&server, &mut pim);
+        assert!(s.calendars.unwrap().iter().all(|c| !c.ctag.is_empty()) && pim.task_lists.iter().all(|l| !l.state.is_empty()), "read whole");
+        assert!(pim.tasks.len() == 2 && pim.tasks.iter().all(|t| t.href.ends_with(".ics")), "{:?}", pim.tasks);
+    }
+}
+
 #[test]
 fn a_change_goes_line_by_line_and_the_rest_comes_back_as_it_was() {
     let (server, mut pim, _) = home();

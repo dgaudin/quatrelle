@@ -506,11 +506,15 @@ pub(super) fn merge_tasks(p: &mut Pim, sync: &DavSync) -> usize {
         let unread = &sync.tasks_unread_lists;
         p.tasks.retain(|t| t.dirty || t.href.is_empty() || moving.contains_key(&t.href) || unread.contains(&t.list));
         let mut uids: std::collections::HashSet<String> = p.tasks.iter().map(|t| t.task.uid.clone()).collect();
+        let mut here: std::collections::HashSet<String> = p.tasks.iter().filter(|t| !t.href.is_empty()).map(|t| t.href.clone()).collect();
+        let deleting: std::collections::HashSet<String> = p.deleted.iter().map(|d| d.href.clone()).collect();
         for x in server {
             // Deleted here, the server not told yet (offline): it stays deleted.
-            let deleting = p.deleted.iter().any(|d| d.href == x.href);
-            if !deleting && !left.contains(&x.href) && !p.tasks.iter().any(|t| !t.href.is_empty() && t.href == x.href) {
+            if !deleting.contains(&x.href) && !left.contains(&x.href) && !here.contains(&x.href) {
                 let mut x = x.clone();
+                if !x.href.is_empty() {
+                    here.insert(x.href.clone());
+                }
                 // Another of the account's has its uid (a CalDAV server's uids are its clients' to
                 // choose, a stranger's among them): known by its address, never taken for it.
                 if is_dav_task_list(&x.list) && uids.contains(x.task.uid.as_str()) {

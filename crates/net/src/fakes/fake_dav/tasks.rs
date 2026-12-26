@@ -29,6 +29,8 @@ pub struct Odd {
     /// Items named without their version, and items left out of what's read (by path).
     pub untagged: Vec<String>,
     pub unread: Vec<String>,
+    /// Items read are given under their address written another way (`%2e` for its dot).
+    pub encoded: bool,
     /// Collections the home doesn't name, there all the same.
     pub hidden: Vec<String>,
     /// The next deletion of an item fails (503).
@@ -143,11 +145,12 @@ impl Data {
                 }
                 answer("207 Multi-Status", all)
             }
-            "REPORT" if own.is_some() || (path == CAL && !self.odd.unread.is_empty()) => {
+            "REPORT" if own.is_some() || (path == CAL && (self.odd.encoded || !self.odd.unread.is_empty())) => {
                 let mut rs = Vec::new();
                 for href in body.split("<d:href>").skip(1).filter_map(|x| x.split("</d:href>").next()) {
                     if let Some((etag, data)) = self.items.get(href).filter(|_| !self.odd.unread.iter().any(|u| u == href)) {
-                        rs.push(response(href, &format!("<d:getetag>{}</d:getetag><c:calendar-data>{}</c:calendar-data>", esc(etag), esc(data))));
+                        let named = if self.odd.encoded { href.replace(".ics", "%2eics") } else { href.to_string() };
+                        rs.push(response(&named, &format!("<d:getetag>{}</d:getetag><c:calendar-data>{}</c:calendar-data>", esc(etag), esc(data))));
                     }
                 }
                 answer("207 Multi-Status", multistatus(&rs))

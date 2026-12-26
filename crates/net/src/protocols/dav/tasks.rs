@@ -258,7 +258,10 @@ impl Dav {
         match resp.status {
             404 | 410 => Ok(None),
             200 => {
-                let etag = resp.header("ETag").unwrap_or_default().trim().to_string();
+                // A version made weak on the way (an answer compressed): `If-Match` takes none (RFC
+                // 9110 §13.1.1), and the strong one it was is checked by the server all the same.
+                let etag = resp.header("ETag").unwrap_or_default().trim();
+                let etag = etag.strip_prefix("W/").unwrap_or(etag).to_string();
                 if etag.is_empty() {
                     return Err(NetError::No("the server gives its item no version".into()));
                 }

@@ -4,7 +4,7 @@
 //! A sync of an account's calendars and address books: what changed here goes up, then what the
 //! server has comes down.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use quatrelle_model::ical;
 use quatrelle_model::pim::{
@@ -167,7 +167,18 @@ impl Dav {
             let (kept, fetch): (Vec<_>, Vec<_>) = listing.tagged.into_iter().partition(|(h, t)| have.get(h.as_str()) == Some(&t.as_str()));
             let hrefs = |v: Vec<(String, String)>| v.into_iter().map(|(h, _)| h).collect::<Vec<String>>();
             let asked = hrefs(fetch);
-            let read = self.multiget(kind, collection, &asked)?;
+            let mut read = self.multiget(kind, collection, &asked)?;
+            // An address may be written one way in the listing and another here (`%2e` for a dot):
+            // the item is the one listed.
+            let listed: HashSet<&str> = asked.iter().map(String::as_str).collect();
+            if read.iter().any(|(h, ..)| !listed.contains(h.as_str())) {
+                let plain: HashMap<Vec<u8>, &String> = asked.iter().map(|h| (quatrelle_model::mailto::percent_decode_bytes(h), h)).collect();
+                for (h, ..) in read.iter_mut().filter(|(h, ..)| !listed.contains(h.as_str())) {
+                    if let Some(same) = plain.get(&quatrelle_model::mailto::percent_decode_bytes(h)) {
+                        h.clone_from(same);
+                    }
+                }
+            }
             Ok(Changed { kept: hrefs(kept), read, asked, untagged: listing.untagged, itself: listing.itself })
         };
         match read() {
