@@ -113,10 +113,12 @@ fn a_refusal_and_a_server_without_invitations_are_said() {
     let (read, _, error) = ask(&mut w, &pool, None);
     assert!(error.is_none() && read.unwrap().by_itself);
     // Said to be on another server: nothing goes there.
+    let other = fake_dav::serve();
     {
         let mut d = s.data.lock().unwrap();
-        (d.invites.none, d.invites.elsewhere) = (false, Some("http://127.0.0.1:1/n/".into()));
+        (d.invites.none, d.invites.elsewhere) = (false, Some(format!("{}/dav/notifications/me/", other.base)));
     }
     let (read, _, error) = ask(&mut w, &pool, None);
     assert!(read.is_none() && error.is_some());
+    assert!(other.data.lock().unwrap().log.is_empty(), "{:?}", other.data.lock().unwrap().log);
 }

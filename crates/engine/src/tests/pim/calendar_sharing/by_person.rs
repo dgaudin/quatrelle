@@ -126,6 +126,8 @@ fn only_someone_the_server_found_is_added() {
     assert!(s.run("calendar.share", &share("ana@studio.example", "freeBusyTimeOnly", false)).is_err(), "a level it doesn't have");
     let forged = json!({"entries": [{"who": {"kind": "principal", "href": "principal:principals/users/eve", "name": "Ana Diaz"}, "level": "reviewer"}], "confirm": true});
     assert!(s.run("folder.setPermissions", &forged).is_err());
+    let owner = json!({"entries": [{"who": {"kind": "principal", "href": "principal:principals/users/ana"}, "level": "owner"}], "confirm": true});
+    assert!(s.run("folder.setPermissions", &owner).is_err(), "a level this server doesn't give");
     let address = json!({"entries": [{"who": {"kind": "user", "address": "ana@studio.example"}, "level": "reviewer"}], "confirm": true});
     assert!(s.run("folder.setPermissions", &address).is_err());
     // Someone found, under a name the command made up: the server's is what's shown.
