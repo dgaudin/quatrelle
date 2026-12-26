@@ -5249,3 +5249,7 @@ margins	Normal	Normais
 	Purple	Roxo
 	Teal	Azul-petróleo
 color	None	Nenhuma
+# How a message's body is printed
+	Text only	Somente texto
+	Without its layout, its pictures and its colours	Sem o layout, as imagens e as cores
+	The addresses of links, beside them	Os endereços dos links, ao lado deles

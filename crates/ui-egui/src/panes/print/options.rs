@@ -350,6 +350,18 @@ fn setup(ui: &mut Ui, page: &mut PrintPage, t: &Tokens, acts: &mut Vec<Action>) 
             }
         });
     combo.response.labelled_by(label);
+    // How a message's body is printed: as it reads, or its text alone.
+    if matches!(page.what, What::Mail { table: false, .. }) {
+        let mut text = page.setup.text;
+        let said = tl!("Without its layout, its pictures and its colours");
+        if ui.checkbox(&mut text, tl!("Text only")).on_hover_text(said).changed() {
+            change(json!({"text": text}));
+        }
+        let mut links = page.setup.links && !text;
+        if ui.add_enabled(!text, egui::Checkbox::new(&mut links, tl!("The addresses of links, beside them"))).changed() {
+            change(json!({"links": links}));
+        }
+    }
     let more = if page.more { tl!("Fewer choices") } else { tl!("More choices…") };
     if ui.add(egui::Button::new(more).frame(false)).clicked() {
         page.more = !page.more;

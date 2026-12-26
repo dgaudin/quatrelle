@@ -5248,3 +5248,7 @@ margins	Normal	Normaal
 	Purple	Paars
 	Teal	Blauwgroen
 color	None	Geen
+# How a message's body is printed
+	Text only	Alleen tekst
+	Without its layout, its pictures and its colours	Zonder opmaak, afbeeldingen en kleuren
+	The addresses of links, beside them	De adressen van koppelingen ernaast

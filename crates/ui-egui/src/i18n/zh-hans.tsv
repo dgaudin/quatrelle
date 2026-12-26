@@ -5258,3 +5258,7 @@ margins	Normal	普通
 	Purple	紫色
 	Teal	蓝绿色
 color	None	无
+# How a message's body is printed
+	Text only	仅文本
+	Without its layout, its pictures and its colours	不含版式、图片和颜色
+	The addresses of links, beside them	在链接旁显示其地址

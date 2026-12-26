@@ -174,6 +174,8 @@ impl MailApp {
         session.interactive = true;
         // A PDF draws what its font lacks with the fonts the window does (upstream issue #291).
         session.print_fallbacks = theme::print_fallbacks(None);
+        session.print_typefaces = theme::print_monospace();
+        session.print_pictures = Some(panes::print::attached::body_picture);
         // A search's slices keep to a share of each frame, by the window's clock (the engine
         // reads none: std's panics in the browser, web-time's runs there too).
         let started = web_time::Instant::now();
@@ -397,6 +399,8 @@ impl MailApp {
             self.session.print_fonts = Some(fonts);
         }
         self.session.print_fallbacks = theme::print_fallbacks(self.ui.rtl_font.as_deref());
+        // (The others are loaded again as messages name them.)
+        self.session.print_typefaces = theme::print_monospace();
         theme::install_fonts_with(ctx, regular, bold, Vec::new(), self.ui.rtl_font.clone());
         // Emoji as pictures, from the system's colour emoji font (kept by egui across font changes).
         if !std::mem::replace(&mut self.ui.emoji_asked, true) {

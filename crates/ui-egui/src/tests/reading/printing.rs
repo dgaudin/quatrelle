@@ -13,6 +13,7 @@ use super::*;
 use crate::panes::print::{Ask, Place, PrintPage, What};
 use crate::{Abilities, PrintJob, PrintOutcome, Printer, Printers, Sides};
 
+mod bodies;
 mod page;
 mod safe;
 mod sending;

@@ -58,7 +58,11 @@ fn messages_print_one_after_the_other() {
     let (doc, left) = s.memos(&keys).unwrap();
     assert_eq!((doc.next.len(), left), (2, 0));
     s.run("list.open", &json!({"key": keys[1].to_id()})).unwrap();
-    assert_eq!(s.message_doc().unwrap().body, doc.next[0].body, "as it prints alone");
+    assert_eq!(
+        (s.message_doc().unwrap().body, s.message_doc().unwrap().blocks),
+        (doc.next[0].body.clone(), doc.next[0].blocks.clone()),
+        "as it prints alone"
+    );
     let ids: Vec<String> = keys.iter().map(|k| k.to_id()).collect();
     let (text, pages, _) = printed(&mut s, "messages.exportPdf", json!({"style": "memo", "keys": ids}), "memos");
     assert!(pages >= 3 && text.matches("(From:)").count() == 3, "{pages}");

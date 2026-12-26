@@ -57,12 +57,19 @@ impl Session {
         self.pdf_of(&self.message_doc()?)
     }
 
-    /// The open message as it prints: subject, header, text and the names of its attachments.
+    /// The open message as it prints: subject, header, body and the names of its attachments.
     pub fn message_doc(&self) -> Result<quatrelle_print::Doc, CmdError> {
+        let (mut doc, _) = self.read_work()?.make(&std::sync::atomic::AtomicBool::new(false))?;
+        doc.setup = self.print_setup("memo", &doc.title);
+        Ok(doc)
+    }
+
+    /// [`Session::message_doc`] to be made on any thread (its tables laid out, its pictures read).
+    pub fn read_work(&self) -> Result<crate::MemosWork, CmdError> {
         self.whole_here()?;
         let r = self.reading.as_ref().ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
         let m = r.parsed.as_ref().ok_or_else(|| CmdError::Disabled(crate::STILL_DOWNLOADING.into()))?;
-        Ok(self.memo(m))
+        Ok(self.message_work(&r.key, m.clone()))
     }
 }
 

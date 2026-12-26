@@ -5247,3 +5247,7 @@ margins	Normal	רגילים
 	Purple	סגול
 	Teal	טורקיז
 color	None	ללא
+# How a message's body is printed
+	Text only	טקסט בלבד
+	Without its layout, its pictures and its colours	בלי הפריסה, התמונות והצבעים שלה
+	The addresses of links, beside them	כתובות הקישורים, לצידם

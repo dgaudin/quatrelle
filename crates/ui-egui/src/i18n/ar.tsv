@@ -5255,3 +5255,7 @@ margins	Normal	عادية
 	Purple	أرجواني
 	Teal	أزرق مخضر
 color	None	بلا لون
+# How a message's body is printed
+	Text only	النص فقط
+	Without its layout, its pictures and its colours	بدون تنسيقها وصورها وألوانها
+	The addresses of links, beside them	عناوين الروابط بجانبها

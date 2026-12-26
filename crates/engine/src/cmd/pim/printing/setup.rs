@@ -18,7 +18,7 @@ pub(super) fn page_setup() -> CommandSpec {
         Ok(setup.to_value())
     })
     .params(
-        r#"{"style": "memo" (a message or another item) | "table" (a list) | "day" | "week" | "month" | "trifold" | "list" (the calendar's), "paper"?: "a4" | "letter" | "legal" | "a3" | "a5" | "b5" | "executive" | "tabloid" | null (the printer's), "landscape"?: bool, "margins"?: number (millimetres, up to 100) | {"top"?, "right"?, "bottom"?, "left"?}, "header"?: [left, middle, right], "footer"?: the same, each "none" | "page" | "pageOf" (with how many there are) | "date" | "name" (who prints) | "title" | {"text": string (80 characters at most)}, "reset"?: true (the style's own, then what else is given)} → the setup (what isn't named stays; kept)"#,
+        r#"{"style": "memo" (a message or another item) | "table" (a list) | "day" | "week" | "month" | "trifold" | "list" (the calendar's), "paper"?: "a4" | "letter" | "legal" | "a3" | "a5" | "b5" | "executive" | "tabloid" | null (the printer's), "landscape"?: bool, "margins"?: number (millimetres, up to 100) | {"top"?, "right"?, "bottom"?, "left"?}, "header"?: [left, middle, right], "footer"?: the same, each "none" | "page" | "pageOf" (with how many there are) | "date" | "name" (who prints) | "title" | {"text": string (80 characters at most)}, "text"?: bool (a message's text alone, without its layout, pictures and colours), "links"?: bool (the address of each of its links beside its words), "reset"?: true (the style's own, then what else is given)} → the setup (what isn't named stays; kept)"#,
     )
     // Words of an agent's choosing over every page printed from then on: the user says.
     .asks()

@@ -14,7 +14,7 @@ use std::sync::Arc;
 use egui::{Margin, RichText, Ui, vec2};
 use quatrelle_engine::model::MessageKey;
 use quatrelle_engine::print::{Doc, Paper, Picked, page_ranges};
-use quatrelle_engine::{CalStyle, PageSetup, Session};
+use quatrelle_engine::{CalStyle, MemosWork, PageSetup, Session};
 
 use crate::icons::Icon;
 use crate::services::{Abilities, Printers, Sides};
@@ -43,18 +43,24 @@ pub(crate) enum Place {
 }
 
 /// A message to print, as it was when it was asked for.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) struct Memo {
     pub(crate) key: MessageKey,
-    pub(crate) doc: Arc<Doc>,
+    pub(crate) title: String,
+    /// What its document is made from, whatever is read next.
+    pub(crate) work: Arc<MemosWork>,
     /// Its attachments' names; none of them printed until asked.
     pub(crate) files: Vec<String>,
     /// It came encrypted: what's outside of its pages (the printer's queue) doesn't say its subject.
     pub(crate) encrypted: bool,
 }
 
+/// What a document of several messages was made from: them, the language it's written in, and how
+/// their bodies are printed (their text alone, their links' addresses).
+pub(crate) type MemosOf = (Vec<MessageKey>, &'static str, (bool, bool));
+
 /// What's printed.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) enum What {
     /// Mail: the message read, those selected (when there are several), or the list.
     Mail { open: Option<Memo>, selected: Vec<MessageKey>, table: bool, only_selected: bool },
@@ -157,7 +163,7 @@ pub(crate) struct PrintPage {
     pub(crate) cut: bool,
     /// The messages the document shown was read from, and in which language: read once, not at
     /// each change of the page setup.
-    pub(crate) memos: Option<(Vec<MessageKey>, &'static str)>,
+    pub(crate) memos: Option<MemosOf>,
     pub(crate) closing: bool,
 }
 

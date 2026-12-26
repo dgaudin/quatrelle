@@ -271,7 +271,10 @@ impl MailApp {
         self.ui.own_windows = !ctx.embed_viewports();
         // Typefaces a message being written asked for (Arial, Calibri…), from the system.
         for name in std::mem::take(&mut self.ui.load_typefaces) {
-            crate::look::typefaces::load(&ctx, &mut *self.services, &name);
+            // Paper has it too.
+            if let Some(t) = crate::look::typefaces::load(&ctx, &mut *self.services, &name) {
+                self.session.print_typefaces.push(t);
+            }
         }
         // The window draws its own title bar: kept borderless, its scroll bars off its edges.
         caption::begin_frame(&ctx, &mut *self.services);

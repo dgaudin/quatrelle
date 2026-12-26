@@ -32,6 +32,7 @@ pub(crate) fn is_encrypted(raw: &[u8]) -> bool {
 
 /// A message's source, wherever it is, and what was decrypted of it: read away from the session (a
 /// printing reads hundreds). No `Debug`, as [`Opened`].
+#[derive(Clone)]
 pub(crate) struct Readable {
     key: MessageKey,
     store: Option<Store>,

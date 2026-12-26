@@ -5251,3 +5251,7 @@ margins	Normal	Обычные
 	Purple	Фиолетовый
 	Teal	Бирюзовый
 color	None	Нет
+# How a message's body is printed
+	Text only	Только текст
+	Without its layout, its pictures and its colours	Без разметки, рисунков и цветов
+	The addresses of links, beside them	Адреса ссылок рядом с ними

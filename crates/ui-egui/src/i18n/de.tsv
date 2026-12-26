@@ -5246,3 +5246,7 @@ margins	Normal	Normal
 	Purple	Violett
 	Teal	Petrol
 color	None	Keine
+# How a message's body is printed
+	Text only	Nur Text
+	Without its layout, its pictures and its colours	Ohne Layout, Bilder und Farben
+	The addresses of links, beside them	Die Adressen der Links daneben

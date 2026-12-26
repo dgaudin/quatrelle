@@ -13,6 +13,10 @@ use super::*;
 use crate::session::Readable;
 use crate::{NOT_DOWNLOADED, Row, mime};
 
+pub(super) mod body;
+
+use body::{How, Room, Source, Web};
+
 /// Most messages printed whole at once, and most bytes of them read.
 const MAX_MEMOS: usize = 200;
 const MAX_MEMO_BYTES: usize = 64 << 20;
@@ -51,6 +55,7 @@ pub struct FilesWork {
     message: Arc<mime::Parsed>,
     words: MailWords,
     clock: Clock,
+    how: How,
 }
 
 impl FilesWork {
@@ -58,6 +63,7 @@ impl FilesWork {
     pub fn read(&self, stop: &AtomicBool) -> Result<Vec<PrintFile>, CmdError> {
         let raw = self.source.raw().ok_or_else(|| CmdError::Failed(NOT_DOWNLOADED.into()))?;
         let mut bytes = 0usize;
+        let mut room = Room::default();
         let files = self.message.attachments.iter().filter(|a| !a.inline).take(MAX_FILES).take_while(|_| !stop.load(Ordering::Relaxed)).map(|a| {
             // Its bytes, within what's left of the room for them all.
             let mut data = || {
@@ -69,7 +75,21 @@ impl FilesWork {
                 (mime::AttachmentKind::Image, _) => data().map(PrintFileIs::Picture),
                 (mime::AttachmentKind::Pdf, _) => data().map(PrintFileIs::Pdf),
                 (_, Some("message")) => {
-                    data().and_then(|d| mime::parse(&d)).map(|m| PrintFileIs::Message(Box::new(memo(&self.words, &self.clock, &m))))
+                    let raw = data();
+                    let read = raw.as_deref().and_then(|d| mime::parse(d).map(|m| (d, m)));
+                    // (Its web pictures aren't those of the message read: none is had here.)
+                    read.map(|(d, m)| {
+                        PrintFileIs::Message(Box::new(memo(
+                            &self.words,
+                            &self.clock,
+                            &m,
+                            &self.how,
+                            &Web::default(),
+                            &Source::Here(d),
+                            &mut room,
+                            stop,
+                        )))
+                    })
                 }
                 // A web page isn't its source.
                 _ if is_web_page(&a.mime, &a.name) => Some(PrintFileIs::Other),
@@ -84,30 +104,41 @@ impl FilesWork {
 
 /// Messages to print one after the other, to be read off the window's thread
 /// ([`Session::memos_work`]).
+#[derive(Clone)]
 pub struct MemosWork {
     messages: Vec<ToPrint>,
     /// How many were asked for, those past [`MAX_MEMOS`] too.
     asked: usize,
     words: MailWords,
     clock: Clock,
+    how: How,
+    /// The pictures from the web that the message read shows.
+    web: Web,
 }
 
+#[derive(Clone)]
 enum ToPrint {
-    /// Read already.
-    Read(Arc<mime::Parsed>),
+    /// Read already, and where its pictures are.
+    Read(Arc<mime::Parsed>, Box<Readable>),
     /// To be read, and its time in the list.
     Kept(Box<Readable>, i64),
 }
 
 impl MemosWork {
+    /// Its messages' bodies printed as `setup` says (their text alone, their links' addresses).
+    pub fn set_up(&mut self, setup: &crate::PageSetup) {
+        (self.how.text, self.how.links) = (setup.text, setup.links);
+    }
+
     /// The document, its page setup still to be given, and how many of the messages aren't in it;
     /// given up (those read alone) once `stop`ped.
     pub fn make(&self, stop: &AtomicBool) -> Result<(print::Doc, usize), CmdError> {
         let mut docs: Vec<print::Doc> = Vec::new();
         let mut bytes = 0usize;
+        let mut room = Room::default();
         for message in self.messages.iter().take_while(|_| !stop.load(Ordering::Relaxed)) {
             let doc = match message {
-                ToPrint::Read(m) => memo(&self.words, &self.clock, m),
+                ToPrint::Read(m, source) => memo(&self.words, &self.clock, m, &self.how, &self.web, &Source::Kept(source), &mut room, stop),
                 ToPrint::Kept(source, date) => {
                     if bytes >= MAX_MEMO_BYTES {
                         continue;
@@ -118,7 +149,7 @@ impl MemosWork {
                     if m.date <= 0 {
                         m.date = *date;
                     }
-                    memo(&self.words, &self.clock, &m)
+                    memo(&self.words, &self.clock, &m, &self.how, &Web::default(), &Source::Here(&raw), &mut room, stop)
                 }
             };
             docs.push(doc);
@@ -131,9 +162,19 @@ impl MemosWork {
     }
 }
 
-/// A message as it prints: subject, header, text and the names of its attachments, its page setup still
-/// to be given.
-fn memo(words: &MailWords, clock: &Clock, m: &mime::Parsed) -> print::Doc {
+/// A message as it prints: subject, header, its body as it reads (or its text alone, when that's
+/// `how`) and the names of its attachments, its page setup still to be given.
+#[allow(clippy::too_many_arguments)]
+fn memo(
+    words: &MailWords,
+    clock: &Clock,
+    m: &mime::Parsed,
+    how: &How,
+    web: &Web,
+    source: &Source<'_>,
+    room: &mut Room,
+    stop: &AtomicBool,
+) -> print::Doc {
     // In the window's language, the date as Quatrelle writes it there (upstream issue #291).
     let w = &words.print;
     let mut header = vec![(w.from.clone(), m.from.to_string())];
@@ -150,7 +191,10 @@ fn memo(words: &MailWords, clock: &Clock, m: &mime::Parsed) -> print::Doc {
     if !files.is_empty() {
         header.push((w.attachments.clone(), files.join(", ")));
     }
-    print::Doc { title: m.subject.clone(), header, body: m.text.clone(), cut: w.cut.clone(), rtl: w.rtl, ..Default::default() }
+    // Mail in plain text is its text, as ever.
+    let parts = if how.text { Vec::new() } else { body::parts(m, how, web, source, room, stop) };
+    let (body, blocks) = if parts.is_empty() { (m.text.clone(), Vec::new()) } else { (String::new(), vec![print::Block::Message(parts)]) };
+    print::Doc { title: m.subject.clone(), header, body, blocks, cut: w.cut.clone(), rtl: w.rtl, ..Default::default() }
 }
 
 impl Session {
@@ -160,12 +204,44 @@ impl Session {
         self.whole_here()?;
         let r = self.reading.as_ref().ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
         let m = r.parsed.as_ref().ok_or_else(|| CmdError::Disabled(crate::STILL_DOWNLOADING.into()))?;
-        Ok(FilesWork { source: self.readable(&r.key), message: m.clone(), words: self.mail_words.clone(), clock: self.clock })
+        Ok(FilesWork {
+            source: self.readable(&r.key),
+            message: m.clone(),
+            words: self.mail_words.clone(),
+            clock: self.clock,
+            how: self.how_printed(),
+        })
     }
 
-    /// A message as it prints: subject, header, text and the names of its attachments.
-    pub(crate) fn memo(&self, m: &mime::Parsed) -> print::Doc {
-        print::Doc { setup: self.print_setup("memo", &m.subject), ..memo(&self.mail_words, &self.clock, m) }
+    /// The message read, `m`, to be made a document off the window's thread.
+    pub(crate) fn message_work(&self, key: &MessageKey, m: Arc<mime::Parsed>) -> MemosWork {
+        MemosWork {
+            messages: vec![ToPrint::Read(m, Box::new(self.readable(key)))],
+            asked: 1,
+            words: self.mail_words.clone(),
+            clock: self.clock,
+            how: self.how_printed(),
+            web: self.web_printed(),
+        }
+    }
+
+    /// How a message's body is printed: as its page setup says.
+    fn how_printed(&self) -> How {
+        let setup = self.prefs.print_setups.of("memo");
+        How { text: setup.text, links: setup.links, clean: self.prefs.clean_links, read: self.print_pictures }
+    }
+
+    /// The pictures from the web the message read shows: those already here, and only when it may
+    /// show them. None is asked for to print.
+    fn web_printed(&self) -> Web {
+        if !self.pictures_allowed() {
+            return Web::default();
+        }
+        let here = |src: String| match self.pictures.get(&src) {
+            Some(crate::Picture::Ready(bytes)) => Some((src, bytes.clone())),
+            _ => None,
+        };
+        self.remote_pictures().into_iter().filter_map(here).collect()
     }
 
     /// Messages as `messages.exportPdf`'s params ask: the list, or each one whole.
@@ -205,12 +281,13 @@ impl Session {
         let one = |key: &MessageKey| {
             // The one read is as it's shown (its protection taken off, its time told).
             match self.reading.as_ref().filter(|r| r.key == *key && !r.text_first).and_then(|r| r.parsed.clone()) {
-                Some(m) => ToPrint::Read(m),
+                Some(m) => ToPrint::Read(m, Box::new(self.readable(key))),
                 None => ToPrint::Kept(Box::new(self.readable(key)), self.summary(key).map_or(0, |s| s.date)),
             }
         };
         let messages = keys.iter().take(MAX_MEMOS).map(one).collect();
-        MemosWork { messages, asked: keys.len(), words: self.mail_words.clone(), clock: self.clock }
+        let web = if self.reading.as_ref().is_some_and(|r| keys.contains(&r.key)) { self.web_printed() } else { Web::default() };
+        MemosWork { messages, asked: keys.len(), words: self.mail_words.clone(), clock: self.clock, how: self.how_printed(), web }
     }
 
     /// The list of messages as it's shown (`only`, these alone, in this order), a row to each,

@@ -5250,3 +5250,7 @@ margins	Normal	Normales
 	Purple	Morado
 	Teal	Verde azulado
 color	None	Ninguno
+# How a message's body is printed
+	Text only	Solo texto
+	Without its layout, its pictures and its colours	Sin su diseño, sus imágenes ni sus colores
+	The addresses of links, beside them	Las direcciones de los vínculos, a su lado

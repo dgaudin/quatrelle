@@ -486,6 +486,16 @@ pub fn print_fallbacks(rtl: Option<&[u8]>) -> Vec<Arc<dyn AsRef<[u8]> + Send + S
     list
 }
 
+/// The window's font of code, for a PDF to have it too.
+pub(crate) fn print_monospace() -> Vec<quatrelle_engine::PrintTypeface> {
+    let defaults = FontDefinitions::default();
+    let first = defaults.families.get(&FontFamily::Monospace).and_then(|l| l.first()).and_then(|name| defaults.font_data.get(name));
+    first
+        .map(|d| quatrelle_engine::PrintTypeface { name: quatrelle_engine::print::MONOSPACE.into(), regular: d.font.clone(), bold: None })
+        .into_iter()
+        .collect()
+}
+
 pub fn bold(size: f32) -> egui::FontId {
     egui::FontId::new(size, FontFamily::Name("bold".into()))
 }

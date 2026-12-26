@@ -204,12 +204,13 @@ fn a_long_document_stays_within_its_bound() {
     use crate::panes::print::preview::{KEPT_MAX, Zoom};
     let (mut a, dir, _) = reading("print-long");
     let ctx = egui::Context::default();
-    let long = quatrelle_engine::print::Doc { title: "Long".into(), body: "One more line of it\n".repeat(60_000), ..Default::default() };
+    let long = "One more line of it\r\n".repeat(60_000);
+    open_raw(&mut a, 900, format!("From: zoe@studio.example\r\nTo: me@studio.example\r\nSubject: Long\r\n\r\n{long}").as_bytes());
     a.act(crate::Action::Print);
     frame(&ctx, &mut a, vec![]);
     if let What::Mail { open: Some(m), .. } = &mut shown(&mut a).what {
         // As one the reading pane has gone on from.
-        (m.doc, m.key.uid) = (std::sync::Arc::new(long), 1);
+        m.key.uid = 1;
     }
     shown(&mut a).changed = true;
     settle(&ctx, &mut a);

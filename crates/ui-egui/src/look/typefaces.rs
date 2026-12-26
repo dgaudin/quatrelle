@@ -51,36 +51,39 @@ pub(crate) fn wanted(ctx: &egui::Context, names: impl IntoIterator<Item = String
 }
 
 /// Read `name` from the system (once) and make it a family of its own, and its bold another,
-/// the usual fonts after each.
-pub(crate) fn load(ctx: &egui::Context, services: &mut dyn crate::Services, name: &str) {
+/// the usual fonts after each. The typeface, for a PDF to be written in it too, when it's there.
+pub(crate) fn load(ctx: &egui::Context, services: &mut dyn crate::Services, name: &str) -> Option<quatrelle_engine::PrintTypeface> {
     let mut st = state(ctx);
     if st.tried.contains(name) {
-        return;
+        return None;
     }
     // The fonts in place, to add to: none before the context's first frame (egui then has
     // nothing to give), in which case it's asked again at a later frame.
-    let Some(mut defs) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ctx.fonts(|f| f.definitions().clone()))).ok() else { return };
+    let mut defs = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ctx.fonts(|f| f.definitions().clone()))).ok()?;
     st.tried.insert(name.to_string());
     ctx.data_mut(|d| d.insert_temp(id(), st.clone()));
-    let Some((regular, bold)) = services.typeface(name) else { return };
+    let (regular, bold) = services.typeface(name)?;
     // A file egui can't read stops the window when the typeface is drawn with: it's drawn in
     // the usual font instead (fontconfig's Symbol on Linux is a PostScript Type 1 file, and a
     // message written in it closed the window, 29/10).
     if !readable(&format!("the typeface {name}"), &regular, 0) {
-        return;
+        return None;
     }
     let bold = bold.filter(|b| readable(&format!("the typeface {name} (bold)"), b, 0));
     let usual: Vec<String> = defs.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
     let usual_bold: Vec<String> = defs.families.get(&FontFamily::Name("bold".into())).cloned().unwrap_or_else(|| usual.clone());
     let key = format!("typeface-{name}");
-    defs.font_data.insert(key.clone(), Arc::new(FontData::from_owned(regular)));
+    let (regular, bold) = (FontData::from_owned(regular), bold.map(FontData::from_owned));
+    let paper =
+        quatrelle_engine::PrintTypeface { name: name.to_string(), regular: regular.font.clone(), bold: bold.as_ref().map(|b| b.font.clone()) };
+    defs.font_data.insert(key.clone(), Arc::new(regular));
     let mut list = vec![key.clone()];
     list.extend(usual);
     defs.families.insert(FontFamily::Name(name.to_string().into()), list);
     let bold_key = match bold {
-        Some(bytes) => {
+        Some(data) => {
             let k = format!("typeface-{name}-bold");
-            defs.font_data.insert(k.clone(), Arc::new(FontData::from_owned(bytes)));
+            defs.font_data.insert(k.clone(), Arc::new(data));
             k
         }
         None => key,
@@ -91,6 +94,7 @@ pub(crate) fn load(ctx: &egui::Context, services: &mut dyn crate::Services, name
     ctx.set_fonts(defs);
     st.loaded.insert(name.to_string());
     ctx.data_mut(|d| d.insert_temp(id(), st));
+    Some(paper)
 }
 
 /// Whether egui can read `bytes` as a font (the face at `index` of a collection), said in the

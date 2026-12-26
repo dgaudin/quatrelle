@@ -123,7 +123,7 @@ pub(crate) fn make(files: Vec<PrintFile>, fonts: &thumbs::Fonts, stop: &AtomicBo
     out
 }
 
-/// An attached message as it prints: its title, its header, its text.
+/// An attached message as it prints: its title, its header, its body.
 fn memo(doc: &Doc) -> Vec<Block> {
     let line = |text: &str, bold: bool, size: f32| vec![Run { text: text.to_string(), bold, size: Some(size), ..Default::default() }];
     let mut lines = vec![line(&doc.title, true, 14.0)];
@@ -132,7 +132,16 @@ fn memo(doc: &Doc) -> Vec<Block> {
     }));
     lines.push(Vec::new());
     lines.extend(doc.body.lines().map(|l| line(l, false, 10.5)));
-    vec![Block::Text(lines)]
+    let mut out = vec![Block::Text(lines)];
+    out.extend(doc.blocks.iter().cloned());
+    out
+}
+
+/// A picture of a message's body: its dots, at most `side` across and down, and its own size.
+/// Behind the decoder's own guard and bounds, as one attached is.
+pub(crate) fn body_picture(data: &[u8], side: u32) -> Option<(Image, (f32, f32))> {
+    let (img, _, own) = crate::reading::decode_pixels_bounded(data, side, u32::MAX)?;
+    Some((dots(&img)?, (own.x, own.y)))
 }
 
 /// A picture attached, and its size on paper, 96 dots to an inch.

@@ -84,6 +84,10 @@ pub struct PageSetup {
     /// Over and under each page: at its left, in its middle, at its right.
     pub header: [PageMark; 3],
     pub footer: [PageMark; 3],
+    /// A message's text alone, without its layout, its pictures and its colours.
+    pub text: bool,
+    /// The address of each link beside its words, when they don't say it.
+    pub links: bool,
 }
 
 impl PageSetup {
@@ -101,6 +105,8 @@ impl PageSetup {
             } else {
                 [PageMark::Name, PageMark::PageOf, PageMark::Date]
             },
+            text: false,
+            links: false,
         }
     }
 
@@ -115,6 +121,8 @@ impl PageSetup {
             "margins": {"top": mm(top), "right": mm(right), "bottom": mm(bottom), "left": mm(left)},
             "header": marks(&self.header),
             "footer": marks(&self.footer),
+            "text": self.text,
+            "links": self.links,
         })
     }
 
@@ -125,9 +133,10 @@ impl PageSetup {
             Some(Value::Null) => self.paper = None,
             Some(p) => self.paper = Some(p.as_str().and_then(Paper::named).and_then(Paper::code).ok_or("paper")?),
         }
-        match v.get("landscape") {
-            None => {}
-            Some(l) => self.landscape = l.as_bool().ok_or("landscape")?,
+        for (k, slot) in [("landscape", &mut self.landscape), ("text", &mut self.text), ("links", &mut self.links)] {
+            if let Some(on) = v.get(k) {
+                *slot = on.as_bool().ok_or(k)?;
+            }
         }
         if let Some(m) = v.get("margins") {
             let read = |x: &Value| x.as_f64().filter(|x| (0.0..=f64::from(MARGIN_MAX) / 10.0).contains(x)).map(|x| (x * 10.0).round() as u16);
@@ -266,9 +275,9 @@ mod tests {
     fn a_setup_is_kept_as_it_was_chosen() {
         let mut setups = PageSetups::default();
         let mut s = setups.of("memo");
-        s.change(&json!({"paper": "letter", "landscape": true, "margins": {"left": 12.7}, "header": ["name", {"text": " Draft\nfor Zoe "}, "date"]}))
+        s.change(&json!({"paper": "letter", "landscape": true, "margins": {"left": 12.7}, "text": true, "header": ["name", {"text": " Draft\nfor Zoe "}, "date"]}))
             .unwrap();
-        assert_eq!(s.margins, [200, 200, 200, 127]);
+        assert_eq!((s.margins, s.text, s.links), ([200, 200, 200, 127], true, false));
         assert_eq!(s.header, [PageMark::Name, PageMark::Text("Draft for Zoe".into()), PageMark::Date]);
         assert!(setups.set("memo", s.clone()));
         let back = read(serde_json::to_value(&setups).unwrap());
@@ -287,7 +296,7 @@ mod tests {
     fn what_is_wrong_in_the_settings_is_left_out() {
         let kept = json!({
             "memo": {"paper": "a9", "landscape": "yes", "margins": {"top": 1e9, "left": 5}, "footer": ["page"], "header": ["page", "none", {"text": "x".repeat(5000)}]},
-            "table": 5, "poster": {"landscape": true}, "week": {"margins": -3}, "day": {"margins": 5.04},
+            "table": 5, "poster": {"landscape": true}, "week": {"margins": -3}, "day": {"margins": 5.04, "text": 1, "links": true},
         });
         let s = read(kept);
         let memo = s.of("memo");
@@ -295,7 +304,7 @@ mod tests {
         assert_eq!(memo.footer, PageSetup::first("memo").footer);
         assert!(matches!(&memo.header[2], PageMark::Text(t) if t.chars().count() == PAGE_TEXT_MAX));
         assert_eq!((s.of("table"), s.of("week")), (PageSetup::first("table"), PageSetup::first("week")));
-        assert_eq!(s.of("day").margins, [50; 4]);
+        assert_eq!((s.of("day").margins, s.of("day").text, s.of("day").links), ([50; 4], false, true));
         for odd in [json!(null), json!([1, 2]), json!("memo"), json!({"memo": [[]]})] {
             assert!(read(odd).is_empty());
         }

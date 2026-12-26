@@ -19,8 +19,8 @@ impl MailApp {
         if self.ui.files.sending.awaited.is_some() || self.ui.files.sending.preparing.is_some() {
             return self.session.notice(tl!("Another document is being sent to the printer"), true);
         }
-        let doc = match self.session.message_doc() {
-            Ok(doc) => doc,
+        let work = match self.session.read_work() {
+            Ok(work) => work,
             Err(e) => return self.session.notice(e.to_string(), true),
         };
         match self.services.printers(false) {
@@ -33,21 +33,45 @@ impl MailApp {
             _ => {}
         }
         let encrypted = self.session.reading.as_ref().is_some_and(|r| self.session.opened_encrypted(&r.key));
+        let setup = self.session.print_setup("memo", "");
         let job = PrintJob {
             title: if encrypted { NEUTRAL.to_string() } else { self.message_file_name() },
             pdf: Vec::new(),
             printer: None,
             copies: 1,
-            paper: doc.setup.paper,
-            landscape: doc.setup.landscape,
+            paper: setup.paper,
+            landscape: setup.landscape,
             sides: None,
         };
-        let maker = self.session.pdf_maker();
-        let rx = self.off_the_window(Arc::default(), move || maker.pages(&doc, &Picked::default()));
-        self.ui.files.sending.preparing = Some((rx, Way::Printer(Box::new(job))));
+        self.prepare(work, Way::Printer(Box::new(job)));
         // Refused, the page opens for the message it was, in its window.
         self.ui.files.sending.awaited = None;
         self.ui.files.printing = Some(self.where_asked(Action::Print));
+    }
+
+    /// The pages of the message read, `work`, made off the window's thread, to go `way`.
+    fn prepare(&mut self, work: MemosWork, way: Way) {
+        let (maker, language) = (self.session.pdf_maker(), i18n::current());
+        let (setup, marks) = (self.session.prefs.print_setups.of("memo"), self.session.page_marks());
+        let rx = self.off_the_window(Arc::default(), move || {
+            // The thread's own: the message's date is written in it.
+            i18n::set_current(language);
+            let (mut doc, _) = work.make(&AtomicBool::new(false)).map_err(|e| e.to_string())?;
+            doc.setup = marks.setup(&setup, &doc.title);
+            maker.pages(&doc, &Picked::default())
+        });
+        self.ui.files.sending.preparing = Some((rx, way));
+    }
+
+    /// The message read saved as a PDF at `path`, its pages made off the window's thread.
+    pub(crate) fn save_as_pdf(&mut self, path: PathBuf) {
+        if self.ui.files.sending.awaited.is_some() || self.ui.files.sending.preparing.is_some() {
+            return self.session.notice(tl!("Another document is being sent to the printer"), true);
+        }
+        match self.session.read_work() {
+            Ok(work) => self.prepare(work, Way::To(path)),
+            Err(e) => self.session.notice(e.to_string(), true),
+        }
     }
 
     /// The pages asked for made, to go where `ask` says: those of the document shown, never of one
@@ -126,7 +150,7 @@ impl MailApp {
         let s = &self.session;
         let name = match what {
             What::Mail { table: true, .. } => crate::view_title(s),
-            What::Mail { open: Some(m), selected, .. } if selected.len() < 2 => m.doc.title.clone(),
+            What::Mail { open: Some(m), selected, .. } if selected.len() < 2 => m.title.clone(),
             What::Mail { selected, .. } => tf!("{n} messages", n = selected.len()),
             What::Calendar { .. } => tl!("Calendar").to_string(),
             What::People { picked: Some(uid), only_picked: true, .. } => s.find_person(uid).map(|p| p.card.display()).unwrap_or_default(),
@@ -156,9 +180,11 @@ impl MailApp {
                 return self.not_printed(&tf!("it has more than {n} pages, and one document holds no more", n = n));
             }
             Ok(made) => made.pdf,
+            Err(e) if matches!(way, Way::To(_)) => return self.session.notice(crate::i18n::error(&e), true),
             Err(e) => return self.not_printed(&crate::i18n::error(&e)),
         };
         match way {
+            Way::To(path) => self.write_pdf(&path, &pdf),
             Way::Printer(mut job) => {
                 job.pdf = pdf;
                 if self.services.print_on(*job) {
@@ -198,7 +224,11 @@ impl MailApp {
         let Some(name) = self.ui.files.sending.pdf.as_ref().map(|(n, _)| n.clone()) else { return };
         let Some(path) = self.file_answer_one(FileAsk::Save(format!("{name}.pdf")), Action::SavePrinted) else { return };
         let Some((_, pdf)) = self.ui.files.sending.pdf.take() else { return };
-        match std::fs::write(&path, &pdf) {
+        self.write_pdf(&path, &pdf);
+    }
+
+    fn write_pdf(&mut self, path: &std::path::Path, pdf: &[u8]) {
+        match std::fs::write(path, pdf) {
             Ok(()) => self.session.notice(tf!("Saved {path}", path = path.display()), false),
             Err(e) => self.page_error(format!("{}: {e}", path.display())),
         }
@@ -277,6 +307,18 @@ impl MailApp {
     /// window isn't waited for: it's the user's to answer.
     pub fn printing_closing(&mut self) -> bool {
         let sending = &mut self.ui.files.sending;
+        if let Some((rx, Way::To(_))) = &sending.preparing {
+            let made = match rx.try_recv() {
+                Err(mpsc::TryRecvError::Empty) => return true,
+                made => made,
+            };
+            let to = sending.preparing.take();
+            match (made, to) {
+                (Ok(Ok(made)), Some((_, Way::To(path)))) => self.write_pdf(&path, &made.pdf),
+                _ => log::warn!("saving a PDF: closed before its pages could be made"),
+            }
+            return false;
+        }
         if let Some((rx, Way::Printer(_))) = &sending.preparing {
             let made = match rx.try_recv() {
                 Err(mpsc::TryRecvError::Empty) => return true,

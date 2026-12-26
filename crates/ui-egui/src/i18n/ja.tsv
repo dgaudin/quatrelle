@@ -5247,3 +5247,7 @@ margins	Normal	標準
 	Purple	紫
 	Teal	青緑
 color	None	なし
+# How a message's body is printed
+	Text only	テキストのみ
+	Without its layout, its pictures and its colours	レイアウト、画像、色なしで印刷します
+	The addresses of links, beside them	リンクのアドレスを横に表示する

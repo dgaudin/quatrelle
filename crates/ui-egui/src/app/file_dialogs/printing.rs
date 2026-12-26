@@ -17,7 +17,7 @@ use super::*;
 use crate::backstage::{Backstage, Page};
 use crate::panes::print::attached::{self, Attached};
 use crate::panes::print::preview::Done;
-use crate::panes::print::{Ask, Memo, Place, PrintPage, What};
+use crate::panes::print::{Ask, Memo, MemosOf, Place, PrintPage, What};
 use crate::services::{PrintJob, Printers, Sides};
 use quatrelle_engine::print::{Doc, Made, Picked};
 use quatrelle_engine::{FilesWork, MemosWork, PageMarks, PageSetup, Paper, PdfMaker};
@@ -44,6 +44,8 @@ enum Way {
     /// Saved, or opened in the viewer, under this name.
     Save(String),
     View(String),
+    /// Written there: Save as PDF, which asked where first.
+    To(PathBuf),
 }
 
 /// What printing has under way.
@@ -77,7 +79,7 @@ impl Sending {
 enum Source {
     /// Made here: short work.
     Here(Box<Doc>),
-    /// The messages read for the one shown, laid out again, and how many are left out.
+    /// The messages read for the document shown, laid out again, and how many are left out.
     Read(Arc<Doc>, usize),
     /// Messages still to be read.
     Memos(Box<MemosWork>),
@@ -87,7 +89,7 @@ enum Source {
 /// messages to read, pictures to pack).
 struct Layout {
     source: Source,
-    memos: Option<(Vec<MessageKey>, &'static str)>,
+    memos: Option<MemosOf>,
     setup: PageSetup,
     marks: PageMarks,
     paper: Paper,
@@ -101,11 +103,11 @@ struct Laid {
     doc: Arc<Doc>,
     made: Made,
     left_out: usize,
-    memos: Option<(Vec<MessageKey>, &'static str)>,
+    memos: Option<MemosOf>,
 }
 
 impl Layout {
-    fn lay_out(self, stop: &AtomicBool) -> Result<Laid, String> {
+    fn lay_out(self, stop: &Arc<AtomicBool>) -> Result<Laid, String> {
         // The thread's own: a message's dates are written in it.
         i18n::set_current(self.language);
         let (mut doc, left_out) = match self.source {
@@ -118,7 +120,7 @@ impl Layout {
         if let Some(made) = self.attached {
             doc.blocks.extend(made.blocks.iter().cloned());
         }
-        let made = self.maker.pages(&doc, &Picked::default())?;
+        let made = self.maker.pages_unless(&doc, &Picked::default(), Some(stop.clone()))?;
         Ok(Laid { doc: Arc::new(doc), made, left_out, memos: self.memos })
     }
 }
@@ -193,9 +195,10 @@ impl MailApp {
     /// The message read, as it's printed now.
     fn memo_open(&self) -> Option<Memo> {
         let r = self.session.reading.as_ref()?;
-        let doc = self.session.message_doc().ok()?;
+        let work = self.session.read_work().ok()?;
         let files = r.parsed.as_ref()?.attachments.iter().filter(|a| !a.inline).map(|a| a.name.clone()).collect();
-        Some(Memo { key: r.key.clone(), doc: Arc::new(doc), files, encrypted: self.session.opened_encrypted(&r.key) })
+        let title = r.parsed.as_ref()?.subject.clone();
+        Some(Memo { key: r.key.clone(), title, work: Arc::new(work), files, encrypted: self.session.opened_encrypted(&r.key) })
     }
 
     /// Print in the own window of the message `key`, which stands in as the one read: there.
@@ -210,7 +213,7 @@ impl MailApp {
 
     /// Why the message read can't be printed.
     fn quietly_refused(&mut self) {
-        if let Err(e) = self.session.message_doc() {
+        if let Err(e) = self.session.read_work() {
             self.session.notice(e.to_string(), true);
         }
     }
@@ -427,17 +430,19 @@ impl MailApp {
         let source = match &page.what {
             What::Mail { table: true, only_selected, selected, .. } => here(s.list_doc((*only_selected).then_some(selected.as_slice()))),
             What::Mail { selected, .. } if selected.len() > 1 => {
-                let of = (selected.clone(), page.language);
+                let of = (selected.clone(), page.language, (page.setup.text, page.setup.links));
                 let read =
                     page.preview.shown.as_ref().filter(|_| page.memos.as_ref() == Some(&of)).map(|d| Source::Read(d.doc.clone(), page.left_out));
                 memos = Some(of);
                 read.unwrap_or_else(|| Source::Memos(Box::new(s.memos_work(selected))))
             }
             // As it was when it was asked for, once the reading pane has gone on.
-            What::Mail { open: Some(m), .. } => match s.message_doc().ok().filter(|_| s.reading.as_ref().is_some_and(|r| r.key == m.key)) {
-                Some(now) => here(now),
-                None => Source::Read(m.doc.clone(), 0),
-            },
+            What::Mail { open: Some(m), .. } => {
+                let now = if s.reading.as_ref().is_some_and(|r| r.key == m.key) { s.read_work().ok() } else { None };
+                let mut work = now.unwrap_or_else(|| (*m.work).clone());
+                work.set_up(&page.setup);
+                Source::Memos(Box::new(work))
+            }
             What::Mail { .. } => return Err("open a message first".into()),
             What::Calendar { from, to, style } => printed("calendar.exportPdf", json!({"from": from, "to": to, "style": style.code()}))?,
             What::People { picked: Some(uid), only_picked: true, .. } => printed("contact.exportPdf", json!({"uid": uid}))?,

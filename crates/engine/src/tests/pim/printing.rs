@@ -7,6 +7,7 @@ use super::*;
 use quatrelle_model::ical::CalEvent;
 use quatrelle_model::pim::{LOCAL, StoredEvent};
 
+mod bodies;
 mod styles;
 
 /// A command's PDF: its text and its number of pages.

@@ -674,12 +674,14 @@ impl MailApp {
             Action::QuickPrint => self.quick_print(),
             Action::PrintForm(f) => self.print_form(f),
             Action::SavePrinted => self.save_printed(),
-            Action::ExportPdf | Action::SaveMessage => {
-                let pdf = matches!(a, Action::ExportPdf);
-                let (ext, id) = if pdf { ("pdf", "message.exportPdf") } else { ("eml", "message.saveAs") };
-                let again = if pdf { Action::ExportPdf } else { Action::SaveMessage };
-                if let Some(path) = self.file_answer_one(FileAsk::Save(format!("{}.{ext}", self.message_file_name())), again) {
-                    match self.session.run(id, &json!({"path": path.to_string_lossy()})) {
+            Action::ExportPdf => {
+                if let Some(path) = self.file_answer_one(FileAsk::Save(format!("{}.pdf", self.message_file_name())), Action::ExportPdf) {
+                    self.save_as_pdf(path);
+                }
+            }
+            Action::SaveMessage => {
+                if let Some(path) = self.file_answer_one(FileAsk::Save(format!("{}.eml", self.message_file_name())), Action::SaveMessage) {
+                    match self.session.run("message.saveAs", &json!({"path": path.to_string_lossy()})) {
                         Ok(_) => self.session.notice(tf!("Saved {path}", path = path.display()), false),
                         Err(e) => self.session.notice(e.to_string(), true),
                     }

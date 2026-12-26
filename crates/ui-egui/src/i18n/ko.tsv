@@ -5249,3 +5249,7 @@ margins	Normal	보통
 	Purple	보라
 	Teal	청록
 color	None	없음
+# How a message's body is printed
+	Text only	텍스트만
+	Without its layout, its pictures and its colours	레이아웃, 그림, 색 없이
+	The addresses of links, beside them	링크 옆에 주소 표시
