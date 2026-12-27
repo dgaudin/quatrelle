@@ -67,6 +67,46 @@ impl MailApp {
         }
         if let Some(path) = self.file_answer_one(FileAsk::Contacts, Action::ImportContacts) {
             self.open_handed(&path.to_string_lossy());
+            let to = self.people_place();
+            if let Some(Dialog::AddFromFile(f)) = &self.ui.dialog
+                && !f.calendar
+                && let Some(to) = to.filter(|to| *to != f.to)
+            {
+                self.file_into(&to);
+            }
+        }
+    }
+
+    /// The address book chosen in People, when contacts can be added to it: where an import from
+    /// there starts out, as Outlook's does with the folder shown.
+    fn people_place(&self) -> Option<dialogs::FilePlace> {
+        let (account, place) = self.ui.people_book.clone()?;
+        let open = self.session.pim.get(&account)?.books.iter().any(|b| b.id == place && !b.read_only && b.id != quatrelle_engine::GROUPS_BOOK);
+        open.then_some(dialogs::FilePlace { account, place })
+    }
+
+    /// The file asked about goes `to` that calendar or address book: read again, as who is there
+    /// already isn't the same. Refused, the question stays as it was and why is said.
+    pub(crate) fn file_into(&mut self, to: &dialogs::FilePlace) {
+        let Some(Dialog::AddFromFile(f)) = &mut self.ui.dialog else { return };
+        let (name, path) = (f.name.clone(), f.path.clone());
+        let picked = f.picked.take();
+        let read = match &picked {
+            Some(data) => self.session.open_picked(&name, data, to.as_file_into()),
+            None => self.session.run("file.open", &to.params(&path)),
+        };
+        let Some(Dialog::AddFromFile(f)) = &mut self.ui.dialog else { return };
+        match (read, picked) {
+            (Ok(v), Some(data)) => **f = dialogs::FileHolds::from_picked_answer(&v, name, data),
+            (Ok(v), None) if matches!(v.get("kind").and_then(Value::as_str), Some("calendar" | "contacts")) => {
+                **f = dialogs::FileHolds::from_answer(&v);
+            }
+            // The file isn't what it was: nothing of it is added from here.
+            (Ok(_), None) => self.ui.dialog = None,
+            (Err(e), data) => {
+                f.picked = data;
+                self.session.notice(tf!("Couldn't open {file}: {error}", file = name, error = why(&e)), true);
+            }
         }
     }
 
@@ -80,7 +120,7 @@ impl MailApp {
             self.session.notice(tl!("This file is too big to import"), true);
             return;
         }
-        match self.session.open_picked(&name, &data) {
+        match self.session.open_picked(&name, &data, self.people_place().unwrap_or_default().as_file_into()) {
             Ok(v) => {
                 self.ui.backstage = None;
                 if v.get("kind").and_then(Value::as_str) == Some("contacts") {
@@ -94,15 +134,15 @@ impl MailApp {
     }
 
     /// Add a calendar or contacts file which the user agreed to, and show it.
-    pub(crate) fn add_file(&mut self, path: &str) {
+    pub(crate) fn add_file(&mut self, path: &str, to: &dialogs::FilePlace) {
         let name = path.rsplit(['/', '\\']).next().unwrap_or(path).to_string();
-        let result = self.session.run("file.add", &json!({"path": path}));
+        let result = self.session.run("file.add", &to.params(path));
         self.finish_add_file(&name, result);
     }
 
     /// Add the bytes kept by the browser confirmation dialog.
-    pub(crate) fn add_picked_contacts(&mut self, name: &str, data: Vec<u8>) {
-        let result = self.session.add_picked(name, &data);
+    pub(crate) fn add_picked_contacts(&mut self, name: &str, data: Vec<u8>, to: &dialogs::FilePlace) {
+        let result = self.session.add_picked(name, &data, to.as_file_into());
         self.finish_add_file(name, result);
     }
 

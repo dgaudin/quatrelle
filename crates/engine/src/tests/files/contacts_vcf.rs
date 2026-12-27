@@ -440,10 +440,10 @@ fn a_strangers_cards_are_read_one_by_one() {
     let text = "\u{feff}BEGIN:VCARD\r\nUID:a\r\nFN:Ana\\nLima\u{202e}\r\nEMAIL:not an address\r\nEMAIL:ana@example.com\r\nNOTE:hi\r\nEND:VCARD\r\n\
 BEGIN:VCARD\r\nUID:n\r\nTITLE:Nobody\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:Cut\r\nBEGIN:VCARD\r\nUID:b\r\nFN:Ben\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:Half";
     let (name, bytes) = ("p.vcf", text.as_bytes());
-    let held = s.open_picked(name, bytes).unwrap();
+    let held = s.open_picked(name, bytes, Default::default()).unwrap();
     assert_eq!((held["count"].as_u64(), held["unreadable"].as_u64(), held["kind"].as_str()), (Some(2), Some(3), Some("contacts")), "{held}");
     assert_eq!(held["titles"], json!(["Ana Lima", "Ben"]));
-    assert_eq!(s.add_picked(name, bytes).unwrap()["added"], 2, "as picked in a browser");
+    assert_eq!(s.add_picked(name, bytes, Default::default()).unwrap()["added"], 2, "as picked in a browser");
     let ana = &s.pim[&id].cards.iter().find(|c| c.card.uid == "a").unwrap().card;
     assert_eq!((ana.emails.len(), ana.note.as_str()), (1, "hi\nEMAIL: not an address"));
     let photo = Photo { media: "image/png".into(), base64: "AAAA".repeat(170_000) };
@@ -467,22 +467,22 @@ fn outlooks_two_exports_are_one_person() {
     let csv = "\u{feff}\"Prénom\",\"Nom\",\"Adresse de courrier\",\"Type de courrier\",\"Nom complet de l'adresse de courrier\",\"Anniversaire\",\"Notes\",\"Sexe\"\r\n\
 \"Zoé\",\"Martin 8c\",\"zoe8c@studio.example\",\"SMTP\",\"Zoé Martin 8c (zoe8c@studio.example)\",\"3/4/80\",\"Une note\n\n\"\r\n\r\n";
     let (name, bytes) = ("contacts.CSV", csv.as_bytes());
-    let held = s.open_picked(name, bytes).unwrap();
+    let held = s.open_picked(name, bytes, Default::default()).unwrap();
     assert_eq!(
         (held["count"].as_u64(), held["unreadable"].as_u64(), held["ignored"].as_array().map(Vec::len)),
         (Some(1), Some(0), Some(0)),
         "{held}"
     );
-    s.add_picked(name, bytes).unwrap();
+    s.add_picked(name, bytes, Default::default()).unwrap();
     let zoe = &s.people("Martin 8c")[0].card;
     assert_eq!((zoe.emails[0].value.as_str(), zoe.birthday.as_str(), zoe.note.as_str()), ("zoe8c@studio.example", "1980-04-03", "Une note"));
 
     let card = "BEGIN:VCARD\r\nVERSION:2.1\r\nN;LANGUAGE=fr;CHARSET=utf-8:Martin 8c;Zoé\r\nFN;CHARSET=utf-8:Zoé Martin 8c\r\nADR;WORK;PREF:;;1 rue du Four;Nantes;;44000;France\r\n\
 LABEL;WORK;PREF;ENCODING=QUOTED-PRINTABLE:1 rue du Four=0D=0A=\r\n44000 Nantes=0D=0A=\r\nFrance\r\nEMAIL;PREF;INTERNET:zoe8c@studio.example\r\nEND:VCARD\r\n";
     let (name, bytes) = ("Zoé.vcf", card.as_bytes());
-    assert_eq!(s.add_picked(name, bytes).unwrap()["already"], 1);
+    assert_eq!(s.add_picked(name, bytes, Default::default()).unwrap()["already"], 1);
     s.pim_mut(&id).cards.clear();
-    assert_eq!(s.add_picked(name, bytes).unwrap()["added"], 1);
+    assert_eq!(s.add_picked(name, bytes, Default::default()).unwrap()["added"], 1);
     let scratch = TempFolder::new("vcf-outlook");
     let path = scratch.0.join("contacts.vcf");
     export(&mut s, &path, json!({}));

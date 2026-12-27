@@ -14,7 +14,7 @@ fn disk_available(_: &Session) -> Option<&'static str> {
 
 /// An optional string that is present but has another JSON type is an error, never an absent
 /// filter (which could silently broaden an export to every contact).
-fn optional_string<'a>(v: &'a Value, key: &str) -> Result<Option<&'a str>, CmdError> {
+pub(super) fn optional_string<'a>(v: &'a Value, key: &str) -> Result<Option<&'a str>, CmdError> {
     match v.get(key) {
         None => Ok(None),
         Some(Value::String(value)) => Ok(Some(value)),

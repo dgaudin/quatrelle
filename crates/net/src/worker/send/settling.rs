@@ -55,9 +55,7 @@ impl Worker {
             return chosen;
         }
         let settled = match &self.conn {
-            Some(Conn::Graph(c)) => {
-                crate::graph::settle_copy(c, raw, &options.copy, self.chosen_folder(options).as_deref())
-            }
+            Some(Conn::Graph(c)) => crate::graph::settle_copy(c, raw, &options.copy, self.chosen_folder(options).as_deref()),
             _ => Err(NetError::Closed("not connected".into())),
         };
         match settled {

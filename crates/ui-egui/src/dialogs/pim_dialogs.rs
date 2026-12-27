@@ -118,7 +118,7 @@ pub(super) fn local_time(t: i64, s: &Session) -> String {
     format!("{:02}:{:02}", c.hour, c.minute)
 }
 
-pub(super) fn writable_calendars(s: &Session) -> Vec<(String, String, String)> {
+pub(crate) fn writable_calendars(s: &Session) -> Vec<(String, String, String)> {
     let mut out = Vec::new();
     for a in &s.accounts {
         if let Some(p) = s.pim.get(&a.config.id) {

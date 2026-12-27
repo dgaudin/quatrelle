@@ -258,7 +258,10 @@ pub enum Action {
     /// A network share's link the user said to open ([`Dialog::OpenShare`]).
     OpenShare(String),
     /// A calendar or contacts file the user said to add ([`Dialog::AddFromFile`]): its path.
-    AddFile(String),
+    /// Where it goes: its calendar or address book.
+    AddFile(String, crate::dialogs::FilePlace),
+    /// The file asked about goes there instead: read again for what is there already.
+    FileInto(crate::dialogs::FilePlace),
     /// Choose a contacts file (CSV, or cards) to preview and add.
     ImportContacts,
     /// Export the people in this captured view as CSV, natively or as a browser download.
@@ -266,7 +269,7 @@ pub enum Action {
     /// The same as one file of contact cards, which holds everything.
     ExportContactsVcf(ContactsScope),
     /// Add a browser-picked contacts file once its existing confirmation dialog is accepted.
-    AddPickedContacts(String, Vec<u8>),
+    AddPickedContacts(String, Vec<u8>, crate::dialogs::FilePlace),
     /// Run a command for the open dialog: it closes on success and shows the error otherwise.
     Submit(&'static str, Value),
     /// Server settings' Save with a domain typed and not added: `account.trustDomain`'s params,

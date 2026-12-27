@@ -384,7 +384,7 @@ fn a_talk_link_from_elsewhere_is_never_kept() {
          X-QUATRELLE-TALK-LINK:{}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
         link()
     );
-    let held = s.file_events(&ics).unwrap();
+    let held = s.file_events(&ics, Default::default()).unwrap();
     assert!(held.items.iter().all(|e| e.talk_link.is_none()), "read from the file without its link");
     assert_eq!(s.add_file_events(held).0, 1);
     let uid = "stranger-1@elsewhere.example";

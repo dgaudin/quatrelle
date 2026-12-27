@@ -10,10 +10,11 @@
 
 use std::collections::HashSet;
 
-use quatrelle_model::pim::is_local_book;
+use quatrelle_model::pim::{GROUPS_BOOK, is_local_book};
 
 use super::*;
 
+mod again;
 mod csv;
 mod known;
 mod vcf;
@@ -30,6 +31,14 @@ pub fn contacts_file_refusals() -> impl Iterator<Item = &'static str> {
 pub const MAX_FILE_EVENTS: usize = 500;
 /// People added from one contacts file, at most.
 pub const MAX_FILE_CARDS: usize = 2000;
+
+/// Where what a file holds is to go: an account, and one of its calendars or address books by its
+/// id. Each left out is chosen as for a new one: the account on screen, the first it can write in.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct FileInto<'a> {
+    pub account: Option<&'a str>,
+    pub place: Option<&'a str>,
+}
 
 /// What a file would add, and where.
 #[derive(Debug)]
@@ -123,12 +132,34 @@ fn without_googles_group(card: &mut Card) {
 }
 
 impl Session {
-    /// What a calendar file's text would add to the calendar of the account on screen.
-    pub(crate) fn file_events(&mut self, text: &str) -> Result<FromFile<CalEvent>, CmdError> {
-        let account = self.pim_account(None)?;
+    /// The account's address book a file's people go in, `wanted` or where new contacts go: never
+    /// one shared with the user, nor the one made for contact groups alone.
+    fn file_book(&mut self, account: &str, wanted: Option<&str>) -> Result<(String, String), CmdError> {
+        let p = self.pim_mut(account);
+        let book = match wanted {
+            Some(id) => p
+                .books
+                .iter()
+                .find(|b| b.id == id && !b.read_only && b.id != GROUPS_BOOK)
+                .ok_or_else(|| CmdError::Params(format!("no address book `{id}` to add to in account `{account}`")))?,
+            None => p.default_book().ok_or_else(|| CmdError::Disabled("no address book to add to".into()))?,
+        };
+        Ok((book.id.clone(), book.name.clone()))
+    }
+
+    /// What a calendar file's text would add, and to which calendar.
+    pub(crate) fn file_events(&mut self, text: &str, into: FileInto<'_>) -> Result<FromFile<CalEvent>, CmdError> {
+        let account = self.pim_account(into.account)?;
         let offset = i64::from(self.clock.offset);
-        let p = self.pim_mut(&account);
-        let cal = p.default_calendar().ok_or_else(|| CmdError::Disabled("no calendar to add to".into()))?;
+        // (It has a calendar of its own from here on, if it had none.)
+        self.pim_mut(&account);
+        let none = || CmdError::Disabled("no calendar to add to".into());
+        let p = self.pim.get(&account).ok_or_else(none)?;
+        let mut open = p.calendars.iter().filter(|c| !c.read_only && !self.calendar_removed(&account, &c.id));
+        let cal = match into.place {
+            Some(id) => open.find(|c| c.id == id).ok_or_else(|| CmdError::Params(format!("no calendar `{id}` to add to in account `{account}`")))?,
+            None => open.next().ok_or_else(none)?,
+        };
         let mut held = FromFile::new(account.clone(), cal.id.clone(), cal.name.clone());
         // An occurrence changed in a series shares the series' identifier: both are the file's.
         let there: HashSet<&str> = p.events.iter().map(|e| e.event.uid.as_str()).collect();
@@ -181,16 +212,18 @@ impl Session {
     }
 
     /// Add what [`Session::file_cards`] read; saved, and sent to the address book's server, once.
-    /// A contact group goes where the account keeps its own (on this computer for Microsoft 365).
+    /// A contact group goes with them, or where the account keeps its own (on this computer for
+    /// Microsoft 365).
     pub(crate) fn add_file_cards(&mut self, held: FromFile<Card>) -> usize {
-        let FromFile { items, account, place, .. } = held;
+        let FromFile { mut items, account, place, .. } = held;
+        self.own_uids(&account, &mut items);
         let n = items.len();
         let mut remote = false;
         for mut card in items {
             if card.uid.trim().is_empty() {
                 card.uid = self.new_uid();
             }
-            let book = if card.is_group() { self.book_for(&account, &card, None).unwrap_or_else(|_| place.clone()) } else { place.clone() };
+            let book = if card.is_group() { self.book_for(&account, &card, Some(&place)).unwrap_or_else(|_| place.clone()) } else { place.clone() };
             let dirty = !is_local_book(&book);
             remote |= dirty;
             self.pim_mut(&account).cards.push(StoredCard { book, href: String::new(), etag: String::new(), card, dirty });

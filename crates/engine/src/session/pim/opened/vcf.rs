@@ -18,6 +18,7 @@ use std::io::{BufRead, Write};
 use quatrelle_model::EmailAddress;
 use quatrelle_model::vcard::{self, GroupMember};
 
+use super::again;
 use super::known::{Known, Twins};
 use super::*;
 
@@ -121,16 +122,17 @@ fn tidy(mut card: Card) -> Option<Card> {
 }
 
 impl Session {
-    /// What a file of contact cards would add to the address book of the account on screen: the
+    /// What a file of contact cards would add, and to which address book: the
     /// first ones that aren't there. A card is there by its identifier; one without, as a line of
     /// a CSV is ([`Known`]); and where the server gives its own ([`Twins`]), by what it says.
-    pub(crate) fn file_cards(&mut self, file: &mut impl BufRead) -> Result<FromFile<Card>, CmdError> {
-        let account = self.pim_account(None)?;
+    pub(crate) fn file_cards(&mut self, file: &mut impl BufRead, into: FileInto<'_>) -> Result<FromFile<Card>, CmdError> {
+        let account = self.pim_account(into.account)?;
+        let (book, book_name) = self.file_book(&account, into.place)?;
         let renames = matches!(self.book_server(&account), Some(BookServer::Exchange | BookServer::Microsoft365));
         let p = self.pim_mut(&account);
-        let book = p.default_book().ok_or_else(|| CmdError::Disabled("no address book to add to".into()))?;
-        let mut held = FromFile::new(account.clone(), book.id.clone(), book.name.clone());
-        let there: HashSet<&str> = p.cards.iter().map(|c| c.card.uid.as_str()).collect();
+        let mut held = FromFile::new(account.clone(), book, book_name);
+        // By the identifier each came with first: here, or in another account ([`again`]).
+        let there: HashSet<&str> = p.cards.iter().map(|c| again::origin(&c.card.uid)).collect();
         let (mut seen, mut known, mut twins) = (HashSet::new(), None, None);
         let hasher = RandomState::new();
         let mut added = 0usize;
@@ -145,7 +147,7 @@ impl Session {
             } else {
                 // (One known by its identifier is taken too: it's no other card's twin.)
                 let twin = renames && twins.get_or_insert_with(|| Twins::of(own_cards(p))).take(&card);
-                there.contains(uid) || !seen.insert(hasher.hash_one(uid)) || twin
+                there.contains(again::origin(uid)) || !seen.insert(hasher.hash_one(uid)) || twin
             };
             let (before, size) = (held.items.len(), weight(&card));
             held.take(card, already, if added < MAX_ADDED { MAX_FILE_CARDS } else { before });

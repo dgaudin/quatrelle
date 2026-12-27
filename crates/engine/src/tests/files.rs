@@ -7,6 +7,7 @@ use super::*;
 
 mod contacts_csv;
 mod contacts_vcf;
+mod into;
 
 /// A scratch folder for one test, emptied when the test is over (pass or fail).
 struct TempFolder(std::path::PathBuf);

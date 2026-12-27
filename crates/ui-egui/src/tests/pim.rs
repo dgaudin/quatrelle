@@ -868,7 +868,7 @@ fn a_calendar_file_opened_asks_before_it_adds() {
     assert!(a.session.find_event("harvest@farm.example").is_none(), "nothing is added before the answer");
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
-    a.act(crate::Action::AddFile(handed));
+    a.act(crate::Action::AddFile(handed, Default::default()));
     let added = a.session.find_event("harvest@farm.example").expect("added once agreed to").1.event.clone();
     assert!(added.attendees.is_empty(), "and nobody is invited");
     let _ = std::fs::remove_dir_all(dir);

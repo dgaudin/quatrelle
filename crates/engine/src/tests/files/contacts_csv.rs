@@ -48,20 +48,23 @@ fn utf16_csv_opens_as_bytes_and_a_repeat_adds_nobody() {
 fn a_browser_csv_keeps_windows_1252_bytes_and_validates_its_source() {
     let mut s = sample_session("csv-picked");
     let bytes = b"Pr\xe9nom;Nom;Adresse de messagerie;Note interne\r\nAndr\xe9;Martin;andre@example.com;42\r\n".to_vec();
-    let held = s.open_picked("picked.csv", &bytes).unwrap();
+    let held = s.open_picked("picked.csv", &bytes, Default::default()).unwrap();
     assert_eq!(held["count"], 1, "{held}");
     assert_eq!(held["path"], "", "a picked file has no native path");
     assert_eq!(held["ignored"], json!(["Note interne"]), "{held}");
     assert!(!s.people("").iter().any(|person| person.card.given == "André"), "opening adds nobody");
-    let added = s.add_picked("picked.csv", &bytes).unwrap();
+    let added = s.add_picked("picked.csv", &bytes, Default::default()).unwrap();
     assert_eq!(added["added"], 1, "{added}");
     assert!(s.people("").iter().any(|person| person.card.given == "André" && person.card.family == "Martin"));
 
-    assert!(s.open_picked("picked.txt", &bytes).is_err());
-    assert!(s.open_picked("picked.csv", b"not contacts").is_err() && s.open_picked("picked.csv", b"").is_err());
+    assert!(s.open_picked("picked.txt", &bytes, Default::default()).is_err());
+    assert!(
+        s.open_picked("picked.csv", b"not contacts", Default::default()).is_err() && s.open_picked("picked.csv", b"", Default::default()).is_err()
+    );
     let long = vec![b'a'; csv::MAX_INPUT_BYTES + 1];
     for name in ["long.csv", "long.vcf"] {
-        let refused = [s.open_picked(name, &long), s.add_picked(name, &long)].map(|r| r.unwrap_err().to_string());
+        let refused =
+            [s.open_picked(name, &long, Default::default()), s.add_picked(name, &long, Default::default())].map(|r| r.unwrap_err().to_string());
         assert!(refused.iter().all(|r| r.contains("too big")), "{refused:?}");
     }
     // The commands take a path, not a list of bytes: each would be a number of its own in memory.
@@ -150,7 +153,7 @@ fn a_shared_address_book_or_a_group_takes_nobody_out() {
     group.mark_group();
     p.cards.push(StoredCard { book: LOCAL.into(), card: group, ..Default::default() });
     let data = b"Display Name,E-mail Address\r\nZoe Park Csv,zoe-csv@example.com\r\nAtelier Csv,\r\n".to_vec();
-    let added = s.add_picked("p.csv", &data).unwrap();
+    let added = s.add_picked("p.csv", &data, Default::default()).unwrap();
     assert_eq!((added["added"].as_u64(), added["already"].as_u64()), (Some(2), Some(0)), "{added}");
     done(s);
 }
@@ -162,7 +165,7 @@ fn a_number_and_a_name_are_enough_and_long_names_are_not_copied() {
     let mut s = sample_session("csv-number-name");
     s.run("contact.create", &json!({"name": "Ina Csv", "emails": ["ina-csv@example.com"], "phones": ["02 40 00 00 01"]})).unwrap();
     let text = "Display Name,Business Phone,Company\r\nIna Csv,0240000001,\r\n,02 40 00 00 02,Garage Martin\r\n,0240000002,GARAGE MARTIN\r\n,0240000002,Studio\r\n";
-    let held = s.open_picked("p.csv", text.as_bytes()).unwrap();
+    let held = s.open_picked("p.csv", text.as_bytes(), Default::default()).unwrap();
     assert_eq!((held["count"].as_u64(), held["already"].as_u64()), (Some(2), Some(2)), "{held}");
 
     let addresses = |n: usize| (0..50).map(|i| format!("a{n}x{i}@example.com")).collect::<Vec<_>>().join(" ::: ");
@@ -171,7 +174,7 @@ fn a_number_and_a_name_are_enough_and_long_names_are_not_copied() {
         text.push_str(&format!("{n}{},{}\r\n", "x".repeat(1_000_000), addresses(n)));
     }
     let started = std::time::Instant::now();
-    let held = s.file_csv(text.as_bytes()).unwrap();
+    let held = s.file_csv(text.as_bytes(), Default::default()).unwrap();
     assert_eq!((held.items.len(), held.already), (15, 0));
     assert!(started.elapsed() < std::time::Duration::from_secs(30), "took {:?}", started.elapsed());
     done(s);
@@ -281,7 +284,7 @@ fn each_import_of_a_big_file_reads_its_dates_alike() {
     text.push_str("Dated last,dated@example.com,25/12/1980\r\n");
     let (name, bytes) = ("dates.csv", text.as_bytes());
     for added in [crate::cmd::MAX_FILE_CARDS, 11, 0] {
-        assert_eq!(s.add_picked(name, bytes).unwrap()["added"].as_u64(), Some(added as u64));
+        assert_eq!(s.add_picked(name, bytes, Default::default()).unwrap()["added"].as_u64(), Some(added as u64));
         let dated = s.people("Dated ");
         assert!(dated.iter().all(|p| matches!(p.card.birthday.as_str(), "1980-04-03" | "1980-12-25") && p.card.note.is_empty()), "{added}");
     }
@@ -324,10 +327,10 @@ fn everyone_read_has_a_name_to_show() {
     let mut s = sample_session("csv-name-forms");
     let text = "Middle Name,Nickname,Name Prefix,Name Suffix,Company,Business Phone\r\nMiddle,,,,,\r\n,Nick,,,,\r\n,,Dr.,Jr.,,\r\n,,,,Garage 9f1,0240000009\r\n,,,,,0240000010\r\n";
     let (name, bytes) = ("names.csv", text.as_bytes());
-    let held = s.open_picked(name, bytes).unwrap();
+    let held = s.open_picked(name, bytes, Default::default()).unwrap();
     assert_eq!((held["count"].as_u64(), held["unreadable"].as_u64()), (Some(4), Some(1)), "{held}");
     assert_eq!(held["titles"], json!(["Middle", "Nick", "Garage 9f1", "0240000010"]), "{held}");
-    let added = s.add_picked(name, bytes).unwrap();
+    let added = s.add_picked(name, bytes, Default::default()).unwrap();
     assert_eq!(added["added"], 4, "{added}");
     for name in ["Middle", "Nick", "Garage 9f1", "0240000010"] {
         assert!(s.people("").iter().any(|person| person.card.display() == name), "{name}");
@@ -352,7 +355,7 @@ fn the_names_asked_about_are_plain() {
 fn a_nickname_isnt_written_to_others() {
     let mut s = sample_session("csv-nickname");
     let text = "Nickname,Title,Job Title,E-mail Address,Company\r\nLittle Bear 3c,Dr.,,bear-3c@example.com,Studio\r\n";
-    s.add_picked("p.csv", text.as_bytes()).unwrap();
+    s.add_picked("p.csv", text.as_bytes(), Default::default()).unwrap();
     let person = s.person_by_email("bear-3c@example.com").expect("the contact");
     assert_eq!((person.card.nickname.as_str(), person.card.display().as_str()), ("Little Bear 3c", "bear-3c@example.com"));
     let uid = person.card.uid.clone();

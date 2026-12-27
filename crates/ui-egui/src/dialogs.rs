@@ -51,7 +51,7 @@ pub use moving::MoveForm;
 pub(crate) use names::colleague;
 pub use names::{AddressSearch, ColleagueForm, NamesForm};
 pub use organize::*;
-pub use other::{FileHolds, ShortcutList};
+pub use other::{FileHolds, FilePlace, ShortcutList};
 pub use writing::*;
 
 /// What closing Quatrelle would lose of the user's voice messages, of the files they share in a Talk

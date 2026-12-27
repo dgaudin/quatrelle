@@ -64,7 +64,7 @@ pub use files::FilesComing;
 pub use find::{EVENT_HITS_MAX, EventHit, EventWhen};
 pub use notes::NoteRef;
 pub(crate) use opened::FromFile;
-pub use opened::{ContactsCsv, ContactsVcf, MAX_CONTACTS_FILE, MAX_FILE_CARDS, MAX_FILE_EVENTS, contacts_file_refusals};
+pub use opened::{ContactsCsv, ContactsVcf, FileInto, MAX_CONTACTS_FILE, MAX_FILE_CARDS, MAX_FILE_EVENTS, contacts_file_refusals};
 pub use people::{
     BookRefusal, BookServer, FlagChange, GROUPS_BOOK, GroupChange, GroupNews, GroupPeople, GroupRow, KeptGroup, MAX_CONTACT_FLAGS, MAX_GROUP_NAME,
     MAX_GROUP_NOTE, Person, PersonRef,

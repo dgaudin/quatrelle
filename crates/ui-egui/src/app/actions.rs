@@ -600,8 +600,9 @@ impl MailApp {
             Action::ImportContacts => self.import_contacts(),
             Action::ExportContactsCsv(scope) => self.export_contacts_csv(scope),
             Action::ExportContactsVcf(scope) => self.export_contacts_vcf(scope),
-            Action::AddFile(path) => self.add_file(&path),
-            Action::AddPickedContacts(name, data) => self.add_picked_contacts(&name, data),
+            Action::AddFile(path, to) => self.add_file(&path, &to),
+            Action::FileInto(to) => self.file_into(&to),
+            Action::AddPickedContacts(name, data, to) => self.add_picked_contacts(&name, data, &to),
             Action::SignInAgain(id) => self.sign_in_again(&id),
             Action::ExportPdf if self.services.downloads() => {
                 let name = format!("{}.pdf", self.message_file_name());

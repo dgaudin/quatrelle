@@ -6,6 +6,7 @@
 use super::*;
 
 mod contacts_csv;
+mod contacts_into;
 pub(crate) mod directory;
 mod groups;
 

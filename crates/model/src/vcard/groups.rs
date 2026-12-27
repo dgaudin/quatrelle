@@ -176,6 +176,19 @@ impl Card {
         before - self.extra.len()
     }
 
+    /// The members named by their card's UID follow it where it's another now: `now`, given the
+    /// UID as the member's line has it, bare.
+    pub fn members_follow(&mut self, now: impl Fn(&str) -> Option<String>) {
+        for l in &mut self.extra {
+            if let Some(GroupMember::Card(uid)) = read_member(l)
+                && let Some(new) = now(&uid)
+                && let Some((head, _)) = split_line(l)
+            {
+                *l = format!("{head}:urn:uuid:{}", bare_uid(&new));
+            }
+        }
+    }
+
     /// The group as a server that knows only vCard 3 is given it: its kind and members under the
     /// names vCard 3's clients use, an address that `uid_of` finds among the cards of its book as
     /// that card, the way those clients name every member.
