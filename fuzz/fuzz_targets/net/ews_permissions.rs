@@ -28,6 +28,7 @@ fuzz_target!(|data: &[u8]| {
             }
             Who::External { identity } => assert!(identity.len() <= PERMISSION_EXTERNAL_BYTES && !identity.chars().any(char::is_control)),
             Who::Default | Who::Anonymous => {}
+            Who::Principal { .. } => panic!("a calendar server's alone: {p:?}"),
         }
         // Only a calendar is read by its availability.
         assert!(set.calendar || !p.rights.read.calendar_only(), "{p:?}");

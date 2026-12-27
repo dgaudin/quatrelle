@@ -85,7 +85,9 @@ fuzz_target!(|data: &[u8]| {
             left > 0
         });
         if let Some(pdf) = pdf {
-            (0..pdf.page_count().min(3)).for_each(|n| drop(pdf.page(n)));
+            (0..pdf.page_count().min(3)).for_each(|n| {
+                let _ = pdf.page(n);
+            });
         }
     }
     left = most;
