@@ -2943,6 +2943,8 @@ presence	Offline	Offline
 	{n} appointments	{n} Termine
 	1 appointment	1 Termin
 	Hours	Stunden
+	Resize the window	Fenstergröße ändern
+	Resize the pane	Bereichsgröße ändern
 	The same passphrase again	Dieselbe Passphrase noch einmal
 	Port	Port
 	there's no appointment to send on those days	an diesen Tagen gibt es keinen Termin zu senden

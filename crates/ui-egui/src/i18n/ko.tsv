@@ -2942,6 +2942,8 @@ presence	Offline	오프라인
 	{n} appointments	약속 {n}개
 	1 appointment	약속 1개
 	Hours	시간대
+	Resize the window	창 크기 조정
+	Resize the pane	창 영역 크기 조정
 	The same passphrase again	같은 암호 문구 다시 입력
 	Port	포트
 	there's no appointment to send on those days	그 기간에 보낼 약속이 없습니다

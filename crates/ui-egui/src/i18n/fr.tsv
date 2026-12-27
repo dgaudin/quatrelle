@@ -2943,6 +2943,8 @@ presence	Offline	Hors ligne
 	{n} appointments	{n} rendez-vous
 	1 appointment	1 rendez-vous
 	Hours	Heures
+	Resize the window	Redimensionner la fenêtre
+	Resize the pane	Redimensionner le volet
 	The same passphrase again	La même phrase secrète, encore une fois
 	Port	Port
 	there's no appointment to send on those days	il n'y a aucun rendez-vous à envoyer ces jours-là

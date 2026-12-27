@@ -2940,6 +2940,8 @@ presence	Offline	غير متصل
 	{n} appointments	{n} من المواعيد
 	1 appointment	موعد واحد
 	Hours	الساعات
+	Resize the window	تغيير حجم النافذة
+	Resize the pane	تغيير حجم الجزء
 	The same passphrase again	عبارة المرور نفسها مرة أخرى
 	Port	المنفذ
 	there's no appointment to send on those days	لا يوجد موعد لإرساله في تلك الأيام

@@ -26,6 +26,13 @@ pub(super) fn roles(nodes: &mut [(NodeId, Node)], bars: &[NodeId]) {
             n.set_role(Role::GenericContainer);
             continue;
         }
+        // egui names the edges to resize by in English.
+        if n.role() == Role::Splitter
+            && let Some(name) = n.label()
+            && name.starts_with("Resize ")
+        {
+            n.set_label(if name.starts_with("Resize window") { tl!("Resize the window") } else { tl!("Resize the pane") });
+        }
         // Taken hold of by the mouse alone, and nameless (an edge, a grip): nothing to tell.
         if n.role() == Role::Unknown && !n.supports_action(Action::Click) && n.label().is_none() {
             n.set_role(Role::GenericContainer);

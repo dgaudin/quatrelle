@@ -2943,6 +2943,8 @@ presence	Offline	离线
 	{n} appointments	{n} 个约会
 	1 appointment	1 个约会
 	Hours	时段
+	Resize the window	调整窗口大小
+	Resize the pane	调整窗格大小
 	The same passphrase again	再次输入同一密码短语
 	Port	端口
 	there's no appointment to send on those days	这些日子里没有可发送的约会

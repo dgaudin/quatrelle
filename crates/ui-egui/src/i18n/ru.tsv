@@ -2944,6 +2944,8 @@ presence	Offline	Не в сети
 	{n} appointments	Встреч: {n}
 	1 appointment	Встреч: 1
 	Hours	Часы
+	Resize the window	Изменить размер окна
+	Resize the pane	Изменить размер области
 	The same passphrase again	Та же парольная фраза ещё раз
 	Port	Порт
 	there's no appointment to send on those days	в эти дни нет встреч для отправки

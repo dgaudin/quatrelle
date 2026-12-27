@@ -2940,6 +2940,8 @@ presence	Offline	オフライン
 	{n} appointments	{n} 件の予定
 	1 appointment	1 件の予定
 	Hours	時間帯
+	Resize the window	ウィンドウのサイズを変更
+	Resize the pane	ペインのサイズを変更
 	The same passphrase again	同じパスフレーズをもう一度
 	Port	ポート
 	there's no appointment to send on those days	その期間に送る予定はありません

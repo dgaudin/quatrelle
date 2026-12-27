@@ -2941,6 +2941,8 @@ presence	Offline	Offline
 	{n} appointments	{n} afspraken
 	1 appointment	1 afspraak
 	Hours	Uren
+	Resize the window	Vensterformaat wijzigen
+	Resize the pane	Deelvensterformaat wijzigen
 	The same passphrase again	Dezelfde wachtzin nogmaals
 	Port	Poort
 	there's no appointment to send on those days	er is op die dagen geen afspraak om te verzenden

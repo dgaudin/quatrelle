@@ -2946,6 +2946,8 @@ presence	Offline	離線
 	{n} appointments	{n} 個約會
 	1 appointment	1 個約會
 	Hours	時段
+	Resize the window	調整視窗大小
+	Resize the pane	調整窗格大小
 	The same passphrase again	再次輸入同一密語
 	Port	連接埠
 	there's no appointment to send on those days	這些日子裡沒有可傳送的約會

@@ -73,6 +73,25 @@ fn a_folder_says_how_deep_it_is_and_whether_its_open() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// F6 from the messages goes to something of the reading pane, not to the edge it's resized by,
+/// which comes first in it; and that edge is named in the language shown.
+#[test]
+fn f6_goes_to_a_control_not_to_a_panes_edge() {
+    let (mut a, dir, ctx) = started("told-f6");
+    told(&ctx, &mut a, vec![key(Key::ArrowDown, Modifiers::NONE)]);
+    told(&ctx, &mut a, vec![]);
+    let mut roles = Vec::new();
+    for _ in 0..5 {
+        told(&ctx, &mut a, vec![key(Key::F6, Modifiers::NONE)]);
+        let t = told(&ctx, &mut a, vec![]);
+        roles.push(node(&t, t.focus).role());
+        let edges: Vec<&str> = t.nodes.iter().filter(|(_, n)| n.role() == Role::Splitter).filter_map(|(_, n)| n.label()).collect();
+        assert!(!edges.is_empty() && edges.iter().all(|e| *e == "Resize the pane"), "{edges:?}");
+    }
+    assert!(!roles.contains(&Role::Splitter), "{roles:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Typing in the search box, or with a dialog open, the reader is there, not on the list's message.
 #[test]
 fn what_has_the_keyboard_comes_before_the_lists_message() {
