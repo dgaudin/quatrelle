@@ -631,6 +631,11 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             respond(&mut s, chunked, status, &[], b"");
             continue;
         }
+        if let Some(fault) = d.delegates_fault(&op) {
+            drop(d);
+            respond(&mut s, chunked, 500, &[], fault.as_bytes());
+            continue;
+        }
         // An operation grommunio doesn't know, or a configuration it won't keep.
         if (op.name == "FindPeople" && d.grommunio.unknown_find_people) || d.grommunio.refuses(&op) {
             drop(d);
@@ -706,7 +711,7 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
         // Sent (or filed), and the connection closed before the answer.
         let sending = op.name == "SendItem" || (op.name == "CreateItem" && op.attr("MessageDisposition").is_some_and(|m| m.starts_with("Send")));
         let filing = filing && d.between.creates_cut > 0 && !take_one(&mut d.between.cut_skips);
-        if (sending && take_one(&mut d.sends_cut)) || (filing && take_one(&mut d.between.creates_cut)) {
+        if (sending && take_one(&mut d.sends_cut)) || (filing && take_one(&mut d.between.creates_cut)) || d.delegates_cut(&op) {
             drop(d);
             let _ = s.shutdown(std::net::Shutdown::Both);
             return;
@@ -721,7 +726,8 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
         let grommunio = d.grommunio.clone();
         drop(d);
         // Operations Exchange answers in the response element itself, not in a list of
-        // response messages: automatic replies, room lists and rooms, free/busy.
+        // response messages: automatic replies, room lists and rooms, free/busy (the delegates' say
+        // where meeting requests go beside theirs).
         let plain = name.starts_with("GetUserOof")
             || name.starts_with("SetUserOof")
             || matches!(
@@ -731,14 +737,16 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
                     | "GetUserAvailabilityResponse"
                     | "GetUserRetentionPolicyTagsResponse"
                     | "FindPeopleResponse"
+                    | "GetDelegateResponse"
+                    | "AddDelegateResponse"
+                    | "UpdateDelegateResponse"
+                    | "RemoveDelegateResponse"
             );
         let inner = if plain {
             parts.concat()
         } else {
             let tag = if name == "GetMailTipsResponse" {
                 "MailTipsResponseMessageType".to_string()
-            } else if name == "GetDelegateResponse" {
-                "DelegateUserResponseMessageType".to_string()
             } else {
                 name.trim_end_matches("Response").to_string() + "ResponseMessage"
             };

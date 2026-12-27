@@ -8,6 +8,7 @@ use super::*;
 
 mod archive;
 mod between;
+mod delegates;
 mod gone_marks;
 mod lost_ids;
 mod permissions;

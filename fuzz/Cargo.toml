@@ -14,6 +14,7 @@ bin = [
     { name = "ews", bench = false, test = false, doc = false, path = "fuzz_targets/net/ews.rs" }, # Exchange's folder list, changes, directory, rules and answers
     { name = "ews_pim", bench = false, test = false, doc = false, path = "fuzz_targets/net/ews_pim.rs" }, # Exchange's appointments, contacts, notes, calendar shortcuts and rooms
     { name = "ews_permissions", bench = false, test = false, doc = false, path = "fuzz_targets/net/ews_permissions.rs" }, # a folder's permissions on Exchange, read and written back
+    { name = "ews_delegates", bench = false, test = false, doc = false, path = "fuzz_targets/net/exchange/ews_delegates.rs" }, # a mailbox's delegates on Exchange, read and written back
     { name = "ews_between", bench = false, test = false, doc = false, path = "fuzz_targets/net/ews_between.rs" }, # a move between two mailboxes: the message read to be copied, the copies found
     { name = "delayed", bench = false, test = false, doc = false, path = "fuzz_targets/net/exchange/delayed.rs" }, # Delay Delivery on Exchange and Microsoft 365: a message looked for by its Message-ID, a draft's time read back
     { name = "mapi_http", bench = false, test = false, doc = false, path = "fuzz_targets/net/exchange/mapi_http.rs" }, # MAPI over HTTP's answers, which a message sent for later is submitted through

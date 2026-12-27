@@ -117,9 +117,14 @@ fn a_list_that_cant_be_told_apart_or_isnt_whole_cant_be_changed() {
     assert!(Delegates { cut: true, ..ok.clone() }.unwritable().is_some());
     let twice = list(vec![at(ANNE, DelegateLevel::Editor, true), at("Anne@contoso.example", DelegateLevel::None, false)], None);
     assert!(twice.unwritable().is_some());
-    // Someone nobody can name leaves the others to be changed.
-    let nobody = list(vec![at(ANNE, DelegateLevel::Editor, true), Delegate { name: "Old".into(), ..Default::default() }], None);
+    // Those nobody can name leave the others to be changed, and are never changed nor taken off
+    // themselves, however alike they are.
+    let old = |copies| Delegate { copies, ..Default::default() };
+    let nobody = list(vec![at(ANNE, DelegateLevel::Editor, true), old(false), old(true)], None);
     assert_eq!(nobody.unwritable(), None);
+    assert!(delegate_changes(&nobody, &nobody).is_empty() && delegate_gaps(&nobody, &nobody, &nobody).is_empty());
+    let anne = delegate_changes(&nobody, &list(vec![], None));
+    assert!(matches!(anne.as_slice(), [DelegateChange::Removed { who }] if who.address == ANNE), "{anne:?}");
 }
 
 #[test]

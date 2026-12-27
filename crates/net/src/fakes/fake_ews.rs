@@ -284,9 +284,10 @@ pub struct Data {
     pub rules_raw: Vec<String>,
     /// GetInboxRules is refused with this message (EWS disabled, server down…).
     pub refuse_rules: Option<String>,
-    /// The watch's signals: delegates (addresses), hidden folders (name, class), associated
-    /// rule items (ids), and operations to refuse (the Inbox's permissions are `acl`'s).
-    pub delegates: Vec<String>,
+    /// The mailbox's delegates.
+    pub delegation: route::permissions::delegates::Delegation,
+    /// The watch's signals: hidden folders (name, class), associated rule items (ids), and
+    /// operations to refuse (the Inbox's permissions are `acl`'s).
     pub hidden_folders: Vec<(String, String)>,
     pub associated: Vec<String>,
     pub refuse_ops: Vec<String>,
@@ -584,7 +585,7 @@ impl Default for Data {
             rule_conditions: Vec::new(),
             rules_raw: Vec::new(),
             refuse_rules: None,
-            delegates: Vec::new(),
+            delegation: Default::default(),
             hidden_folders: Vec::new(),
             associated: Vec::new(),
             refuse_ops: Vec::new(),
@@ -879,6 +880,7 @@ mod occurrences;
 mod policy;
 mod reminders;
 mod route;
+pub use route::permissions::delegates::Delegation;
 pub(crate) use route::{GromAuth, Grommunio, mapi};
 mod server;
 mod streaming;

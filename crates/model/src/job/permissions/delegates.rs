@@ -307,7 +307,7 @@ impl Delegates {
             return Some("the server lists more delegates than Quatrelle reads: change them in Outlook");
         }
         let mut seen = std::collections::HashSet::new();
-        if self.people.iter().any(|d| !seen.insert(d.key())) {
+        if self.people.iter().filter(|d| d.nameable()).any(|d| !seen.insert(d.key())) {
             return Some("the server lists a delegate twice: change them in Outlook");
         }
         None
@@ -396,17 +396,18 @@ pub enum DelegateChange {
 }
 
 /// What having `wanted` in place of `read` changes: people in its order, then those taken off,
-/// then where the meeting requests go; empty when nothing does.
+/// then where the meeting requests go; empty when nothing does. Someone the server can't be told
+/// of is left as they are.
 pub fn delegate_changes(read: &Delegates, wanted: &Delegates) -> Vec<DelegateChange> {
     let mut out = Vec::new();
-    for w in &wanted.people {
+    for w in wanted.people.iter().filter(|w| w.nameable()) {
         match read.get(&w.key()) {
             Some(r) if r.same_rights(w) => {}
             Some(r) => out.push(DelegateChange::Changed { who: w.clone(), was: r.clone() }),
             None => out.push(DelegateChange::Added { who: w.clone() }),
         }
     }
-    out.extend(read.people.iter().filter(|r| wanted.get(&r.key()).is_none()).map(|r| DelegateChange::Removed { who: r.clone() }));
+    out.extend(read.people.iter().filter(|r| r.nameable() && wanted.get(&r.key()).is_none()).map(|r| DelegateChange::Removed { who: r.clone() }));
     if let Some(to) = wanted.delivery.filter(|to| read.delivery != Some(*to)) {
         out.push(DelegateChange::Delivery { from: read.delivery, to });
     }
@@ -504,7 +505,7 @@ pub enum DelegateGap {
 /// What the server's list `got` doesn't do of what was `asked` in place of `before`.
 pub fn delegate_gaps(asked: &Delegates, before: &Delegates, got: &Delegates) -> Vec<DelegateGap> {
     let mut out = Vec::new();
-    for a in &asked.people {
+    for a in asked.people.iter().filter(|a| a.nameable()) {
         let who = || a.clone();
         let Some(g) = got.get(&a.key()) else {
             out.push(DelegateGap::Missing { who: who() });
@@ -523,7 +524,7 @@ pub fn delegate_gaps(asked: &Delegates, before: &Delegates, got: &Delegates) -> 
             out.push(DelegateGap::Private { who: who(), asked: a.private });
         }
     }
-    for g in got.people.iter().filter(|g| asked.get(&g.key()).is_none()) {
+    for g in got.people.iter().filter(|g| g.nameable() && asked.get(&g.key()).is_none()) {
         let who = g.clone();
         out.push(if before.get(&g.key()).is_some() { DelegateGap::Kept { who } } else { DelegateGap::Extra { who } });
     }

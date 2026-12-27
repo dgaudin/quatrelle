@@ -65,8 +65,12 @@ impl Data {
             );
             return (format!("{}Response", op.name), out);
         }
-        if let Some(done) =
-            self.policy_route(op).or_else(|| self.rooms_route(op)).or_else(|| self.permissions_route(op)).or_else(|| self.group_route(op))
+        if let Some(done) = self
+            .policy_route(op)
+            .or_else(|| self.rooms_route(op))
+            .or_else(|| self.permissions_route(op))
+            .or_else(|| self.delegates_route(op))
+            .or_else(|| self.group_route(op))
         {
             return done;
         }

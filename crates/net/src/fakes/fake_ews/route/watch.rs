@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! The fake EWS server's rule-watch operations: GetDelegate, a FindFolder that asks for
-//! PR_ATTR_HIDDEN, and the Inbox's associated items, answered as Exchange answers them — what the
-//! schema requires checked (`IncludePermissions`, a view's `BasePoint`), one page at a time as the
-//! view asks, a folder's name and class only when asked for. The rest falls through (the Inbox's
-//! permissions are the permissions route's).
+//! The fake EWS server's rule-watch operations: a FindFolder that asks for PR_ATTR_HIDDEN, and the
+//! Inbox's associated items, answered as Exchange answers them — what the schema requires checked
+//! (a view's `BasePoint`), one page at a time as the view asks, a folder's name and class only
+//! when asked for. The rest falls through (the Inbox's permissions and the delegates are the
+//! permissions route's).
 
 use super::*;
 
@@ -27,25 +27,6 @@ impl Data {
         let asked = |field: &str| op.find("AdditionalProperties").is_some_and(|a| a.children("FieldURI").any(|f| f.attr("FieldURI") == Some(field)));
         let mut out = Vec::new();
         match op.name.as_str() {
-            "GetDelegate" => {
-                // The schema: the mailbox, an optional list of users, `IncludePermissions` said.
-                if op.attr("IncludePermissions").is_none() || op.kids.iter().any(|k| k.name != "Mailbox" && k.name != "UserIds") {
-                    out.push(err("ErrorSchemaValidation"));
-                    return Some(out);
-                }
-                if refused("GetDelegate") {
-                    out.push(err("ErrorAccessDenied"));
-                    return Some(out);
-                }
-                // One message per delegate; none at all for a mailbox without one.
-                for a in &self.delegates {
-                    out.push(ok(format!(
-                        "<m:DelegateUser><t:UserId><t:PrimarySmtpAddress>{}</t:PrimarySmtpAddress></t:UserId></m:DelegateUser>",
-                        esc(a)
-                    )));
-                }
-                Some(out)
-            }
             // A deep FindFolder asking for PR_ATTR_HIDDEN (0x10F4): the hidden folders.
             "FindFolder"
                 if op.attr("Traversal") == Some("Deep") && op.find("ExtendedFieldURI").is_some_and(|f| f.attr("PropertyTag") == Some("0x10F4")) =>

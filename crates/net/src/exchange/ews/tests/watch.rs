@@ -4,6 +4,7 @@
 //! at a time, the names asked for, only who may read the Inbox.
 
 use super::*;
+use crate::fakes::fake_ews::Delegation;
 use quatrelle_model::job::{Level, Permission, Rights, Who};
 use quatrelle_model::organize::rulewatch::signals::{SignalKind, SignalReason, audit_signals};
 
@@ -29,7 +30,7 @@ fn person(address: &str) -> Who {
 fn the_watch_reads_the_other_signals() {
     let mut d = crate::fakes::fake_ews::Data::default();
     let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
-    d.delegates = vec!["assistant@corp.example".into(), "evil@outside.test".into()];
+    d.delegation = Delegation::of(&["assistant@corp.example", "evil@outside.test"]);
     let visible = Rights { folder_visible: true, ..Default::default() };
     d.acl.sets.push((
         inbox,

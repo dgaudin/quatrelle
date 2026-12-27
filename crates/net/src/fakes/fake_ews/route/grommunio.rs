@@ -127,6 +127,9 @@ pub struct Grommunio {
     /// Off, it goes at its time all the same unless it was called off (`RopAbortSubmit`): what
     /// Exchange may do, its way not being written anywhere.
     pub deleting_cancels: bool,
+    /// The delegates' operations as gromox answers them (`permissions/delegates.rs`): read in its
+    /// code (27/12), not seen.
+    pub delegates: bool,
 }
 
 impl Grommunio {
@@ -163,6 +166,7 @@ impl Grommunio {
             always_files_sent: true,
             spooler_ignores_time: true,
             deleting_cancels: true,
+            delegates: true,
             ..Default::default()
         }
     }

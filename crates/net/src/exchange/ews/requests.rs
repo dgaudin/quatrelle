@@ -484,7 +484,7 @@ impl Client {
     /// [`Client::call`] where the request is sent, without looking elsewhere. A server that's
     /// busy (`ErrorServerBusy`, HTTP 503) is left alone for as long as it asks, then asked again;
     /// still busy, it's for later.
-    pub(super) fn call_here(&self, body: &str) -> Result<El> {
+    pub(crate) fn call_here(&self, body: &str) -> Result<El> {
         let mut waited = 0;
         loop {
             match self.call_once(body) {

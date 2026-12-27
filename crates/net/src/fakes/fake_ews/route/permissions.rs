@@ -11,6 +11,8 @@ use quatrelle_model::job::{ItemAccess, Level, Permission, ReadAccess, Rights, Wh
 
 use super::*;
 
+pub(in crate::fakes) mod delegates;
+
 /// What the server keeps of folders' permissions, and what a test scripts on them.
 #[derive(Clone, Debug, Default)]
 pub struct Acl {
@@ -132,7 +134,9 @@ impl Data {
                 let calendar = known == Some("calendar") || self.folders.iter().any(|f| f.id == id && f.class.starts_with("IPF.Appointment"));
                 Some((id, calendar))
             }
-            None => known.filter(|k| ["calendar", "contacts", "tasks", "inbox"].contains(k)).map(|k| (format!("known:{k}"), k == "calendar")),
+            None => known
+                .filter(|k| ["calendar", "contacts", "tasks", "inbox", "notes", "journal"].contains(k))
+                .map(|k| (format!("known:{k}"), k == "calendar")),
         }
     }
 
@@ -168,6 +172,10 @@ impl Data {
         if op.name == "GetFolder" {
             for f in op.child("FolderIds").map(|f| f.kids.clone()).unwrap_or_default() {
                 self.acl.reads += 1;
+                if self.refuse_ops.iter().any(|r| r == "GetFolder") {
+                    out.push(err("ErrorAccessDenied"));
+                    continue;
+                }
                 let Some((id, calendar)) = self.acl_folder(&f) else {
                     out.push(err("ErrorFolderNotFound"));
                     continue;

@@ -20,6 +20,9 @@ use quatrelle_model::job::{
 use crate::ews::{Client, El, esc};
 use crate::{NetError, Result};
 
+mod delegates;
+pub use delegates::{delegate_xml, delegates_of};
+
 /// The longest id of a folder named in a request.
 const MAX_FOLDER_ID: usize = 512;
 
