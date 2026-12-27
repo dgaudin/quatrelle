@@ -298,6 +298,7 @@ impl Session {
             Event::Sharees { account, ask, found, error } => self.sharees_found(&account, ask, found, error),
             Event::Subscriptions { account, ask, folders, done, only, error } => self.subscriptions_read(&account, ask, folders, done, only, error),
             Event::FolderPermissions { account, ask, read, wrote, error } => self.permissions_read(&account, ask, read, wrote, error),
+            Event::Delegates { account, ask, answer } => self.delegates_answered(&account, ask, *answer),
             Event::FolderCopied { account, ask, copied, last, validity, made, more, error, lost, mark, .. } => {
                 self.folder_copied(&account, ask, copied, last, validity, made, more, error, lost, mark)
             }

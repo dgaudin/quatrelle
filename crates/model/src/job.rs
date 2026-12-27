@@ -438,6 +438,10 @@ pub enum Job {
         #[serde(default)]
         seen: Option<PermissionSet>,
     },
+    /// The mailbox's delegates read on its Exchange server; with `write`, the changes it holds
+    /// made first, person by person, unless the server's list is no longer the one they were shown
+    /// against ([`DELEGATES_CHANGED`]: nothing is written then). Answered by [`Event::Delegates`].
+    Delegates { account: String, ask: u64, write: Option<Box<DelegatesWrite>> },
     /// The people and groups of a CalDAV or CardDAV server that `text` finds, to share `folder`
     /// with. Answered by [`Event::Sharees`].
     FindSharees { account: String, ask: u64, folder: PermissionFolder, text: String },
@@ -702,6 +706,7 @@ impl Job {
             | Job::ListRecoverable { account, .. }
             | Job::RestoreRecoverable { account, .. }
             | Job::FolderPermissions { account, .. }
+            | Job::Delegates { account, .. }
             | Job::FindSharees { account, .. }
             | Job::ShareInvitations { account, .. }
             | Job::Subscriptions { account, .. }

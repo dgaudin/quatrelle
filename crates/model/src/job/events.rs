@@ -466,6 +466,13 @@ pub enum Event {
         wrote: bool,
         error: Option<String>,
     },
+    /// The mailbox's delegates ([`Job::Delegates`]): what the server lists now, and what came of
+    /// the changes when some were asked.
+    Delegates {
+        account: String,
+        ask: u64,
+        answer: Box<super::DelegatesAnswer>,
+    },
     /// The calendars shared with the account's owner that wait for their answer
     /// ([`Job::ShareInvitations`]; `None` when they aren't known), whether an answer given was
     /// taken, and why reading or answering failed.

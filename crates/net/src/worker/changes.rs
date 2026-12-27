@@ -381,6 +381,7 @@ impl Worker {
             Job::RestoreRecoverable { ask, ids, purge, .. } => self.restore_recoverable(ask, ids, purge),
             Job::Subscriptions { ask, set, only, .. } => self.subscriptions(ask, set, only),
             Job::FolderPermissions { ask, folder, set, seen, .. } => self.folder_permissions(ask, folder, set, seen),
+            Job::Delegates { ask, write, .. } => self.delegates(ask, write),
             Job::FindSharees { ask, folder, text, .. } => self.find_sharees(ask, &folder, &text),
             Job::ShareInvitations { ask, answer, .. } => self.share_invitations(ask, answer),
             Job::CopyFolder { ask, from, to, after, validity, mark, made, retry, whole, messages, .. } => {

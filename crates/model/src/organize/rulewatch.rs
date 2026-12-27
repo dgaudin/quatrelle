@@ -209,6 +209,9 @@ pub struct WatchDoc {
     /// rules). Off by default.
     #[serde(default)]
     pub experimental_associated_rules: bool,
+    /// The delegates the user made here, which the watch doesn't tell of as someone else's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub own_delegates: Vec<signals::OwnDelegate>,
 }
 
 impl Default for WatchDoc {
@@ -230,6 +233,7 @@ impl Default for WatchDoc {
             signal_states: Default::default(),
             signal_findings: Vec::new(),
             experimental_associated_rules: false,
+            own_delegates: Vec::new(),
         }
     }
 }
@@ -276,6 +280,8 @@ pub const WATCH_SCHEMA: u32 = 1;
 /// The journal is capped: a hostile server listing thousands of rules must not grow it forever.
 pub const MAX_JOURNAL_ENTRIES: usize = 500;
 pub const MAX_NOTIFIED: usize = 1000;
+/// Kept of the delegates the user made here.
+pub const MAX_OWN_DELEGATES: usize = 200;
 pub const DEFAULT_INTERVAL_SECS: u64 = 600;
 
 fn watch_schema() -> u32 {

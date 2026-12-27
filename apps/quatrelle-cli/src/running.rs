@@ -201,6 +201,7 @@ fn work_of(j: &Job) -> Work {
         | Job::DeleteServerRule { .. } => Account("the server's rules"),
         Job::AuditSignals { .. } => Account("the mailbox watch's other signals"),
         Job::FolderPermissions { .. } => Account("a folder's permissions"),
+        Job::Delegates { .. } => Account("the mailbox's delegates"),
         Job::FindSharees { .. } => Account("the people to share with"),
         Job::ShareInvitations { .. } => Account("the calendars shared with it"),
         Job::Subscriptions { .. } => Account("the folders' subscriptions"),
@@ -322,6 +323,15 @@ fn answer(j: &Job, e: &Event) -> Option<Result<(), String>> {
         (Job::AuditSignals { account, .. }, Event::SignalsFetched { account: a, .. }) if a == account => Some(Ok(())),
         (Job::FolderPermissions { account, ask, .. }, Event::FolderPermissions { account: a, ask: k, error, .. }) if a == account && k == ask => {
             Some(said(error))
+        }
+        (Job::Delegates { account, ask, .. }, Event::Delegates { account: a, ask: k, answer }) if a == account && k == ask => {
+            // Someone refused is said as a failure, the others done all the same.
+            let refused = answer.refused.iter().map(|r| match &r.who {
+                Some(who) => format!("{}: {}", if who.address.is_empty() { &who.name } else { &who.address }, r.why),
+                None => r.why.clone(),
+            });
+            let refused = refused.collect::<Vec<_>>().join("; ");
+            Some(said(&answer.error.clone().or((!refused.is_empty()).then_some(refused))))
         }
         (Job::FindSharees { account, ask, .. }, Event::Sharees { account: a, ask: k, error, .. }) if a == account && k == ask => Some(said(error)),
         (Job::ShareInvitations { account, ask, .. }, Event::ShareInvitations { account: a, ask: k, error, .. }) if a == account && k == ask => {

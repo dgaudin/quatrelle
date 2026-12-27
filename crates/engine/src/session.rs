@@ -61,10 +61,10 @@ use listing::{
 };
 pub use mailboxes::ElsewhereWork;
 pub use mailboxes::{
-    ARCHIVE_READ_ONLY, AlsoShared, CardState, CompactPhase, Compacted, CopyState, DirectoryAnswer, DirectoryView, Expansion, FIELD_NAMES, FieldId,
-    FolderSizes, INDEX_MAX, InvitationsView, MAX_SHOWN_MEMBERS, MAX_SUGGESTIONS, MAX_TOTAL, MessagePolicy, PermissionsRefusal, PermissionsView,
-    ROW_ACTIONS_MAX, RecoverBlock, Recovered, Recovering, RowAction, ShareNotice, SharedFolder, Sizes, Source, SubscriptionsView, Suggestion,
-    VIEW_ROWS, directory_people, fill_name, share_levels,
+    ARCHIVE_READ_ONLY, AlsoShared, CardState, CompactPhase, Compacted, CopyState, DelegatesView, DirectoryAnswer, DirectoryView, Expansion,
+    FIELD_NAMES, FieldId, FolderSizes, INDEX_MAX, InvitationsView, MAX_SHOWN_MEMBERS, MAX_SUGGESTIONS, MAX_TOTAL, MessagePolicy, PermissionsRefusal,
+    PermissionsView, ROW_ACTIONS_MAX, RecoverBlock, Recovered, Recovering, RowAction, ShareNotice, SharedFolder, Sizes, Source, SubscriptionsView,
+    Suggestion, VIEW_ROWS, directory_people, fill_name, share_levels,
 };
 use mailboxes::{Contacts, Folded, Showing, bare_name, directory_key, heading_text};
 pub(crate) use mailboxes::{HEADING_CHARS, none_offered, written_message_id};
@@ -605,6 +605,8 @@ pub struct Session {
     pub recovering: Option<Recovering>,
     /// A folder's permissions on its Exchange server, as last read (`shared_mailboxes/permissions.rs`).
     pub permissions: Option<PermissionsView>,
+    /// An Exchange mailbox's delegates, as last read (`shared_mailboxes/delegates.rs`).
+    pub delegates: Option<DelegatesView>,
     /// The servers that said they don't share, since the program started: the account, the host,
     /// and whether it's of address books.
     pub(crate) unshared: std::collections::HashSet<(String, String, bool)>,

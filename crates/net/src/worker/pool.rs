@@ -583,6 +583,10 @@ impl Pool {
                 let error = Some("the account is offline".to_string());
                 self.sink.emit(Event::FolderPermissions { account, ask, read: None, wrote: false, error });
             }
+            Job::Delegates { account, ask, .. } if !self.workers.contains_key(&account) => {
+                let answer = quatrelle_model::job::DelegatesAnswer { error: Some("the account is offline".to_string()), ..Default::default() };
+                self.sink.emit(Event::Delegates { account, ask, answer: Box::new(answer) });
+            }
             Job::FindSharees { account, ask, .. } if !self.workers.contains_key(&account) => {
                 let error = Some("the account is offline".to_string());
                 self.sink.emit(Event::Sharees { account, ask, found: Default::default(), error });

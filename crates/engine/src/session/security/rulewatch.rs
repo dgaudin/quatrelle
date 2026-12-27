@@ -15,6 +15,8 @@
 use super::*;
 use quatrelle_model::organize::{Rule, rulewatch as rw};
 
+mod delegates;
+
 /// The watch's per-account state in memory (the documents are loaded on first use, like the
 /// scam check's).
 #[derive(Default)]
@@ -27,6 +29,8 @@ pub(crate) struct WatchState {
     /// The accounts whose automatic replies Quatrelle has just changed: the server's answer
     /// moves the baseline (the user's own change is no finding).
     own_vacation: HashSet<String>,
+    /// The changes to the accounts' delegates on their way to the server (`delegates.rs`).
+    changing: HashMap<String, delegates::Changing>,
     /// Counts the times a document or a journal was taken to be changed ([`Session::watch_revision`]).
     revision: u64,
 }
@@ -232,6 +236,7 @@ impl Session {
     pub(crate) fn rulewatch_signals_audit(&mut self, account: &str, signals: rw::signals::Signals) {
         use rw::signals::{SignalKind, SignalReason};
         let now = self.clock.now;
+        self.own_delegates_seen(account, &signals);
         let findings = {
             let doc = self.watch_doc(account);
             doc.last_signals = Some(signals.clone());
@@ -242,7 +247,8 @@ impl Session {
             doc.signal_states.associated_rules = Self::maybe_state(&signals.associated_rules);
             let baseline = doc.baseline_signals.clone();
             let f = rw::signals::audit_signals(baseline.as_ref(), &signals);
-            doc.signal_findings = f.clone();
+            let f = self.not_own(account, f);
+            self.watch_doc(account).signal_findings = f.clone();
             f
         };
         for f in &findings {

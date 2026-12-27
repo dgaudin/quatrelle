@@ -40,7 +40,9 @@ pub use people::{Expansion, FIELD_NAMES, FieldId, INDEX_MAX, MAX_SHOWN_MEMBERS, 
 pub use recovering::{RecoverBlock, Recovered, Recovering};
 mod envelope;
 mod shared_mailboxes;
-pub use shared_mailboxes::{AlsoShared, InvitationsView, PermissionsRefusal, PermissionsView, ShareNotice, SharedFolder, share_levels};
+pub use shared_mailboxes::{
+    AlsoShared, DelegatesView, InvitationsView, PermissionsRefusal, PermissionsView, ShareNotice, SharedFolder, share_levels,
+};
 mod synced;
 mod trust;
 pub(crate) use envelope::Envelope;

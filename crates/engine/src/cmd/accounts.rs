@@ -6,6 +6,7 @@
 use super::*;
 
 mod checking;
+mod delegates;
 mod kerberos;
 mod nextcloud;
 mod oidc;
@@ -13,6 +14,7 @@ mod oidc;
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = checking::commands();
     all.extend(kerberos::commands());
+    all.extend(delegates::commands());
     all.extend(nextcloud::commands());
     all.extend(vec![
         CommandSpec::new("folder.empty", "Empty folder", "Folder › Empty", |s, v| {

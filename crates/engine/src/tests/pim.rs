@@ -5,7 +5,7 @@
 
 use super::*;
 
-mod calendar_sharing;
+pub(super) mod calendar_sharing;
 mod contact_books;
 mod contact_writes;
 mod deleting;

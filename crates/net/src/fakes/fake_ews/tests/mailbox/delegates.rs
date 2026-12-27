@@ -206,3 +206,42 @@ fn a_mailbox_that_never_had_a_delegate_takes_its_first() {
     let (a, gaps) = save(&c, |w| w.people.push(Delegate::new(ANNE)));
     assert!(a.wrote && gaps.is_empty() && a.read.is_some_and(|r| !r.unset && r.people.len() == 1), "{gaps:?}");
 }
+
+/// The account's worker reads and changes them, and says so with the number asked; an account that
+/// isn't connected is answered too.
+#[test]
+fn the_worker_answers_for_the_mailboxs_delegates() {
+    let (server, _c) = served(false, vec![at(BO, DelegateLevel::Reviewer)], None);
+    let store = crate::fake::tests_store("ews-delegates");
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    let answered = |pool: &crate::worker::Pool, n: u64| {
+        let seen = until(pool, "the delegates", |e| matches!(e, Event::Delegates { ask, .. } if *ask == n));
+        let Some(Event::Delegates { answer, .. }) = seen.last().cloned() else { panic!("{seen:?}") };
+        *answer
+    };
+    pool.submit(Job::Delegates { account: "a1".into(), ask: 1, write: None });
+    let off = answered(&pool, 1);
+    assert!(off.read.is_none() && off.error.is_some(), "{off:?}");
+    let account = AccountConfig {
+        id: "a1".into(),
+        email: "riley@contoso.example".into(),
+        username: format!("{DOMAIN}\\{USER}"),
+        ews: Some(server.url.clone()),
+        ..Default::default()
+    };
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    pool.submit(Job::Delegates { account: "a1".into(), ask: 2, write: None });
+    let seen = answered(&pool, 2).read.expect("read");
+    let mut wanted = seen.clone();
+    wanted.people.push(Delegate { copies: false, ..Delegate::new(ANNE) });
+    pool.submit(Job::Delegates { account: "a1".into(), ask: 3, write: Some(Box::new(DelegatesWrite { wanted, seen: seen.clone() })) });
+    let a = answered(&pool, 3);
+    assert!(a.wrote && a.error.is_none() && a.read.is_some_and(|r| r.people.len() == 2));
+    // The same again on the list as it was: changed since, nothing written.
+    writes(&server);
+    pool.submit(Job::Delegates { account: "a1".into(), ask: 4, write: Some(Box::new(DelegatesWrite { wanted: seen.clone(), seen })) });
+    let a = answered(&pool, 4);
+    assert!(!a.wrote && a.error.as_deref() == Some(DELEGATES_CHANGED), "word for word, for the window to know it: {:?}", a.error);
+    assert!(writes(&server).is_empty());
+}

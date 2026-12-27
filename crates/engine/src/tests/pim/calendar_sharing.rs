@@ -11,6 +11,7 @@ use super::*;
 
 mod by_person;
 mod dav_care;
+pub(in crate::tests) mod delegates;
 mod others;
 mod permissions;
 

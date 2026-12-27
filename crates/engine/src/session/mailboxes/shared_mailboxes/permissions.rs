@@ -129,7 +129,7 @@ pub fn share_levels(read: &PermissionSet, calendar: bool) -> Vec<Level> {
 }
 
 /// A single address, lowercased; `None` for anything else.
-fn one_address(text: &str) -> Option<String> {
+pub(super) fn one_address(text: &str) -> Option<String> {
     let email = text.trim().to_ascii_lowercase();
     let ok = quatrelle_model::addr::parse_list(&email).is_ok_and(|l| l.len() == 1 && l.first().is_some_and(|a| a.email.eq_ignore_ascii_case(&email)));
     (ok && !email.contains(['/', '\\'])).then_some(email)

@@ -7,10 +7,12 @@
 
 use super::*;
 
+mod delegates;
 mod invitations;
 mod moved_across;
 mod opened;
 mod permissions;
+pub use delegates::DelegatesView;
 pub use invitations::InvitationsView;
 pub use opened::SharedFolder;
 pub use permissions::{AlsoShared, PermissionsRefusal, PermissionsView, ShareNotice, share_levels};

@@ -10,6 +10,7 @@ use super::*;
 use crate::ews_sharing;
 
 mod by_person;
+mod delegates;
 mod invitations;
 
 impl Worker {

@@ -295,7 +295,11 @@ pub(super) fn quick_job(j: &Job, acc: &AccountConfig) -> bool {
                 && !matches!(folder, quatrelle_model::job::PermissionFolder::Mail { .. })
         }
         Job::FindSharees { .. } | Job::ShareInvitations { .. } => dav::looks_for_calendars(acc),
-        Job::ServerFolderSizes { .. } | Job::FindCertificates { .. } | Job::SearchDirectory { .. } | Job::ExpandList { .. } => acc.ews.is_some(),
+        Job::ServerFolderSizes { .. }
+        | Job::Delegates { .. }
+        | Job::FindCertificates { .. }
+        | Job::SearchDirectory { .. }
+        | Job::ExpandList { .. } => acc.ews.is_some(),
         Job::Directory { .. } => acc.ews.is_some() || acc.graph.is_some(),
         Job::SyncCalendars { calendars, .. } => acc.ews.is_some() && !calendars.is_empty(),
         // A meeting forwarded is sent as a message is, never behind a long sync.

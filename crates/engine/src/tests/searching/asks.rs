@@ -58,6 +58,11 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("folder.delete", json!({"folder": "Archive"})),
         ("folder.setPermissions", json!({"entries": []})),
         ("folder.findPeople", json!({"text": "ana"})),
+        // Who acts for the user (never an agent's, even asked about: `agent_command`).
+        ("delegates.open", json!({"account": "sample"})),
+        ("delegates.save", json!({"delegates": []})),
+        ("delegates.reread", json!({})),
+        ("delegates.close", json!({})),
         ("messages.saveAs", json!({"path": "/tmp/m.eml"})),
         ("message.saveAs", json!({"path": "/tmp/m.eml"})),
         ("message.exportPdf", json!({"path": "/tmp/m.pdf"})),

@@ -98,6 +98,19 @@ pub struct PermSignal {
     pub level: String,
 }
 
+/// Someone whose rights on this mailbox the user gave here, once the server listed them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnDelegate {
+    pub address: String,
+    /// Made a delegate here; else a delegate already, given something on the Inbox here.
+    #[serde(default)]
+    pub added: bool,
+    /// The level given on the Inbox here, as the server names it: more than that is told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inbox: Option<String>,
+}
+
 /// Everything the watch read from the server this round, each signal with its own error.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -130,15 +143,26 @@ pub enum SignalReason {
     /// A delegate was added (their address).
     NewDelegate(String),
     /// The Inbox grants `Default` or `Anonymous` something (folder, level).
-    OpenPermission { folder: String, level: String },
+    OpenPermission {
+        folder: String,
+        level: String,
+    },
     /// A new user was granted something on the Inbox.
-    NewPermission { folder: String, user: String, level: String },
+    NewPermission {
+        folder: String,
+        user: String,
+        level: String,
+    },
     /// A hidden folder (its name).
     HiddenFolder(String),
     /// A folder became hidden since the baseline.
     NewHiddenFolder(String),
     /// An associated rule item (its subject/entry id).
     AssociatedRule(String),
+    /// The user made someone a delegate here, or took them off (their address): in the journal
+    /// alone, never a finding.
+    DelegateMadeHere(String),
+    DelegateTakenOffHere(String),
 }
 
 /// One signal worth telling the user about.
@@ -176,6 +200,8 @@ fn severity_of(reason: &SignalReason, first: bool) -> Severity {
         SignalReason::OofToEveryoneOutside | SignalReason::OofExternalReply | SignalReason::OofChanged => Severity::Info,
         // A folder already hidden at the first audit: the server hides some of its own.
         SignalReason::HiddenFolder(_) => Severity::Info,
+        // The user's own doing.
+        SignalReason::DelegateMadeHere(_) | SignalReason::DelegateTakenOffHere(_) => Severity::Info,
     }
 }
 

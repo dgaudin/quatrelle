@@ -45,6 +45,10 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         Job::FolderPermissions { account, ask, .. } => {
             emit(sh, Event::FolderPermissions { account, ask, read: None, wrote: false, error: Some(BROWSER_FOLDERS.to_string()) });
         }
+        Job::Delegates { account, ask, .. } => {
+            let answer = quatrelle_engine::model::job::DelegatesAnswer { error: Some(BROWSER_FOLDERS.to_string()), ..Default::default() };
+            emit(sh, Event::Delegates { account, ask, answer: Box::new(answer) });
+        }
         Job::FindSharees { account, ask, .. } => {
             emit(sh, Event::Sharees { account, ask, found: Default::default(), error: Some(BROWSER_FOLDERS.to_string()) });
         }

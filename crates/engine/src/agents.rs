@@ -250,6 +250,11 @@ impl Session {
         if USERS_ONLY.contains(&id) {
             return Err("which keys and certificates are trusted is the user's own: they compare a key's fingerprint with its owner, and import keys and certificates themselves, in File › Info › Security".into());
         }
+        // A delegate reads the user's mail and writes in their name: who is one is never an
+        // agent's to change, nor asked about, so that one Allow can't open the mailbox.
+        if id.starts_with("delegates.") {
+            return Err("who acts for the user in their mailbox is theirs alone to read and change, in File › Info › Delegates".into());
+        }
         if id == "talk.listen" {
             return Err("a shared sound is played for the user, who asks for it in the conversation".into());
         }
