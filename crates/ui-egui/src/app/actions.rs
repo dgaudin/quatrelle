@@ -360,7 +360,7 @@ impl MailApp {
                 };
                 // A contact's form has a window of its own, the main window's dialog left as it is.
                 if let Some(d) = self.window_of_its_own(d) {
-                    self.ui.dialog_for = None;
+                    self.ui.dialog_for = self.session.compose.as_ref().filter(|_| d.for_compose()).map(|c| c.id);
                     self.dialog_over_its_list(d);
                 }
             }
@@ -650,10 +650,12 @@ impl MailApp {
             }
             Action::SaveMessages(keys) => self.save_messages(keys),
             Action::EditSignature { account, insert } => {
-                self.ui.dialog = Some(Dialog::signatures(&self.session, &account, insert));
+                let d = Dialog::signatures(&self.session, &account, insert);
+                self.ask_about_message(d);
             }
             Action::Templates { new, text } => {
-                self.ui.dialog = Some(Dialog::Templates(Box::new(dialogs::TemplatesForm::new(&self.session, new, text.map(|t| *t)))));
+                let d = Dialog::Templates(Box::new(dialogs::TemplatesForm::new(&self.session, new, text.map(|t| *t))));
+                self.ask_about_message(d);
             }
             Action::SaveTemplate { params, then } => self.save_template(&params, then),
             Action::ChooseSignature(name) => self.choose_signature(name.as_deref()),
@@ -719,7 +721,8 @@ impl MailApp {
             Action::LoadTypeface(name) => self.ui.load_typefaces.push(name),
             Action::AttachItem(kind) => {
                 if let Some(c) = &self.session.compose {
-                    self.ui.dialog = Some(Dialog::attach_item(&self.session, c, kind));
+                    let d = Dialog::attach_item(&self.session, c, kind);
+                    self.ask_about_message(d);
                 }
             }
             Action::CloudBrowse => self.cloud_browse(),

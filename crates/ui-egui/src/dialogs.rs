@@ -651,8 +651,10 @@ pub(crate) fn show(
     // (delete for good? save before closing?) is an alert, as wordcraft's save prompt is.
     let id = egui::Id::unique(("dialog", std::mem::discriminant(d)));
     let role = if d.is_alert() { egui::accesskit::Role::AlertDialog } else { egui::accesskit::Role::Dialog };
-    // Its buttons' place, as laid out the frame before, for its row of buttons to take.
-    let foot_id = id.with("footer");
+    // Its buttons' place, as laid out the frame before, for its row of buttons to take. Each
+    // window's own: of a dialog open in two at once, each put its buttons where the other's were,
+    // and drew again without end.
+    let foot_id = id.with("footer").with(ctx.viewport_id());
     let foot_was: Option<Rect> = ctx.data(|data| data.get_temp(foot_id));
     ctx.data_mut(|data| data.insert_temp(footer_id(), Footer { at: foot_was, ..Default::default() }));
     // Laid out each time it opens as it was the first time. Its area keeps the size it was last drawn

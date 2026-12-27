@@ -66,9 +66,7 @@ impl MailApp {
         self.ui.editors.retain(|id, _| live.contains(id));
         self.ui.across.keep(&live);
         self.ui.compose_shown.retain(|id| live.contains(id));
-        if self.ui.dialog_for.is_some_and(|id| !live.contains(&id)) {
-            self.ui.dialog_for = None;
-        }
+        self.settle_question(&live);
         // Their contacts fields go with them, as do a meeting window's (numbered apart) and a
         // dialog's (with an OK held for them), and a book's rows with its dialog: Select Names',
         // or a meeting's Select Attendees.
@@ -88,6 +86,31 @@ impl MailApp {
         }
     }
 
+    /// Opens `d`, a question or a form about the message being written: the one acted on now, whose
+    /// it stays whatever is gone to next.
+    pub(crate) fn ask_about_message(&mut self, d: Dialog) {
+        self.ui.dialog_for = self.session.compose.as_ref().filter(|_| d.for_compose()).map(|c| c.id);
+        self.ui.dialog = Some(d);
+    }
+
+    /// A question about a message being written is that message's from the moment it's asked: the
+    /// one acted on as it opened, when it wasn't told whose. It shows in that one's window alone
+    /// (shown in two, an answer in the other was done to the other message), and goes with it.
+    fn settle_question(&mut self, live: &std::collections::HashSet<u64>) {
+        let asked = self.ui.dialog.as_ref().is_some_and(Dialog::for_compose);
+        if self.ui.dialog.is_none() {
+            // Answered: whose it was says nothing of the next one.
+            self.ui.dialog_for = None;
+        } else if self.ui.dialog_for.is_some_and(|id| !live.contains(&id)) {
+            self.ui.dialog_for = None;
+            if asked {
+                self.ui.dialog = None;
+            }
+        } else if asked && self.ui.dialog_for.is_none() {
+            self.ui.dialog_for = self.session.compose.as_ref().map(|c| c.id);
+        }
+    }
+
     /// Each message being written in a window of its own (new mail, popped out, or set aside
     /// when another was started), as Outlook keeps every one open. Closing one keeps it in Drafts.
     pub(crate) fn compose_windows(&mut self, ctx: &egui::Context, acts: &mut Vec<Action>) {
@@ -99,7 +122,7 @@ impl MailApp {
         for id in ids {
             if self.use_compose(id) {
                 let mut mine = Vec::new();
-                self.compose_window(ctx, open, &mut caught, &mut mine);
+                self.compose_window(ctx, open, before, &mut caught, &mut mine);
                 acts.extend(mine.into_iter().map(|a| Action::ForCompose(id, Box::new(a))));
             }
         }
@@ -110,9 +133,10 @@ impl MailApp {
     }
 
     /// The window of the message acted on now, opening `n` steps down and right of the last
-    /// place (as many as are open already). A panic in its drawing is kept in `caught`: the
-    /// window stays open, with what was written in it.
-    pub(crate) fn compose_window(&mut self, ctx: &egui::Context, n: usize, caught: &mut Option<Caught>, acts: &mut Vec<Action>) {
+    /// place (as many as are open already). `acted`: the message the main window's keys and
+    /// buttons are for, whose a question asked in this frame is. A panic in its drawing is kept in
+    /// `caught`: the window stays open, with what was written in it.
+    pub(crate) fn compose_window(&mut self, ctx: &egui::Context, n: usize, acted: Option<u64>, caught: &mut Option<Caught>, acts: &mut Vec<Action>) {
         let Some(c) = self.session.compose.as_ref() else { return };
         let mine = c.id;
         let t = self.ui.tokens;
@@ -160,7 +184,7 @@ impl MailApp {
                     closing = false;
                 }
                 // A dialog for a message shows in that message's window only.
-                let here = st.dialog_for.is_none_or(|f| f == mine);
+                let here = st.dialog_for.or(acted) == Some(mine);
                 if let Some(mut d) = st.dialog.take() {
                     if d.for_compose() && here {
                         #[cfg(test)]

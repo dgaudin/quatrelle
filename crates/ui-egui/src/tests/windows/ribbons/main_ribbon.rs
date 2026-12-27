@@ -300,10 +300,10 @@ fn close_all_items_asks_about_a_message_written_and_drops_nothing() {
     let open: Vec<u64> = a.session.all_composes().map(|c| c.id).collect();
     assert_eq!(open, vec![inline], "only the reply is left");
     assert_eq!(a.session.all_composes().next().map(|c| c.body.contains("Written in the reading pane.")), Some(true), "with its text");
-    // A dialog opened in the main window afterwards is the main window's, whatever came before.
+    // A question asked from the main window afterwards is the reply's there, whatever came before.
     a.ui.dialog_for = Some(written);
     a.act(crate::Action::Dialog(Dialog::EmptySubject));
-    assert_eq!(a.ui.dialog_for, None);
+    assert_eq!(a.ui.dialog_for, Some(inline));
     let _ = std::fs::remove_dir_all(dir);
 }
 

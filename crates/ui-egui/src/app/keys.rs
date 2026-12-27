@@ -200,7 +200,8 @@ impl MailApp {
             // window's; Ctrl+Shift+B opens the address book from any of its boxes.
             if typing && let Some(c) = self.session.compose.as_ref().filter(|c| compose_inline(c, ctx)) {
                 if combo == "Mod+Shift+B" {
-                    self.ui.dialog = Some(Dialog::select_names(c, "to"));
+                    let d = Dialog::select_names(c, "to");
+                    self.ask_about_message(d);
                 }
                 let opens = !plain && reg.by_shortcut(&combo).is_some_and(|c| anywhere::from_anywhere(c.id));
                 if !matches!(combo.as_str(), "Mod+S" | "Mod+Enter")
@@ -474,7 +475,7 @@ impl MailApp {
         if combo == "Mod+Enter" {
             match self.session.prefs.ctrl_enter {
                 quatrelle_engine::CtrlEnter::Ask => {
-                    self.ui.dialog = Some(Dialog::CtrlEnter { remember: false });
+                    self.ask_about_message(Dialog::CtrlEnter { remember: false });
                     return;
                 }
                 quatrelle_engine::CtrlEnter::Nothing => return,
