@@ -103,12 +103,14 @@ pub(crate) fn lost_anyway(n: u32) -> String {
     tf!("{n} messages not sent aren't in the copy: they are held in memory only and will be lost. Copy their text first to keep it.", n = n)
 }
 
-/// What the button that opens Webex's sign-in says, the messaging on: that it asks for its permissions, or
-/// that it signs in again; none while neither is needed.
+/// What the button that opens Webex's sign-in says, the messaging on: that it signs in, again or not, or that
+/// it asks for the messaging's permissions; none while neither is needed.
 pub(crate) fn sign_in_word(s: &Session) -> Option<&'static str> {
     let chat = &s.prefs.webex_chat;
     match &s.webex_chats.status {
         _ if !chat.on => None,
+        // Signed out: nothing is allowed because no one is signed in.
+        _ if !s.prefs.webex_signed_in => Some(tl!("Sign in to Webex")),
         _ if !chat.allowed => Some(tl!("Allow messaging")),
         Status::PermissionMissing { .. } => Some(tl!("Allow messaging")),
         Status::SignInAgain => Some(tl!("Sign in to Webex")),

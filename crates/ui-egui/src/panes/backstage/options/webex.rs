@@ -92,7 +92,7 @@ fn account(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     let who = match (s.prefs.webex_signed_in, user.is_empty()) {
         (true, true) => tl!("Signed in").to_string(),
         (true, false) => tf!("Signed in as {user}", user = user),
-        (false, _) => tl!("Account").to_string(),
+        (false, _) => tl!("Not signed in").to_string(),
     };
     let sign_in = sign_in_word(s).or_else(|| (!s.prefs.webex_signed_in).then(|| tl!("Sign in to Webex")));
     setting_row(ui, t, false, name(t, &who), None, |ui| {
@@ -117,6 +117,10 @@ fn account(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
         ui.label(RichText::new(text).color(color).size(12.5));
         ui.add_space(4.0);
     };
+    // Webex's button at the window's edge leads here until someone is signed in: why is said.
+    if s.prefs.webex_chat.on && !s.prefs.webex_signed_in && !s.webex.signing_in {
+        line(ui, tl!("Sign in to see your Webex conversations: until then, the Webex button opens this page.").to_string(), t.danger);
+    }
     if s.webex_unavailable().is_none()
         && let Some((text, wrong)) = standing(s)
     {

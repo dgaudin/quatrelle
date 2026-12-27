@@ -85,11 +85,14 @@ fn the_card_asks_for_the_permissions() {
     let texts = seen(&ctx, &mut a);
     assert!(shown(&texts, "Waiting for the browser…") && !shown(&texts, "Allow messaging"), "{texts:?}");
     assert!(a.session.prefs.webex_signed_in, "the meetings' stays");
-    // Signed out altogether: one button still, for both.
+    // Signed out altogether: one button still, for both, and why Webex's button at the window's edge
+    // leads here, which nothing said (it looked as if the settings had been lost).
     a.session.webex.signing_in = false;
     a.session.prefs.webex_signed_in = false;
+    let why = "Sign in to see your Webex conversations: until then, the Webex button opens this page.";
     let texts = seen(&ctx, &mut a);
-    assert!(shown(&texts, "Allow messaging") && !shown(&texts, "Sign in to Webex") && !shown(&texts, "Sign out"), "{texts:?}");
+    assert!(shown(&texts, "Sign in to Webex") && !shown(&texts, "Allow messaging") && !shown(&texts, "Sign out"), "{texts:?}");
+    assert!(shown(&texts, "Not signed in") && shown(&texts, why), "{texts:?}");
     // Its sign-in lost: said, with the way back, and the copy stays.
     a.session.prefs.webex_signed_in = true;
     a.session.prefs.webex_chat.allowed = true;
