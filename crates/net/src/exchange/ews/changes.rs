@@ -412,7 +412,10 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
             let gone: Vec<String> = ids(keys).into_iter().map(|(id, _)| id).collect();
             let how = if *tidy { "HardDelete" } else { "SoftDelete" };
             for chunk in gone.chunks(BATCH) {
-                c.call_all_present(&format!("<m:DeleteItem DeleteType=\"{how}\"><m:ItemIds>{}</m:ItemIds></m:DeleteItem>", item_ids(chunk)))?;
+                c.call_all_present(&format!(
+                    "<m:DeleteItem DeleteType=\"{how}\" {WHATEVER_IS_THERE}><m:ItemIds>{}</m:ItemIds></m:DeleteItem>",
+                    item_ids(chunk)
+                ))?;
             }
             Ok(())
         }
@@ -425,7 +428,7 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
             let gone: Vec<String> = ids(keys).into_iter().map(|(id, _)| id).collect();
             for chunk in gone.chunks(BATCH) {
                 c.call_to_deleted_items(&format!(
-                    "<m:DeleteItem DeleteType=\"MoveToDeletedItems\"><m:ItemIds>{}</m:ItemIds></m:DeleteItem>",
+                    "<m:DeleteItem DeleteType=\"MoveToDeletedItems\" {WHATEVER_IS_THERE}><m:ItemIds>{}</m:ItemIds></m:DeleteItem>",
                     item_ids(chunk)
                 ))?;
             }

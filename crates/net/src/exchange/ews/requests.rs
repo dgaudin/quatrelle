@@ -632,6 +632,11 @@ impl Client {
     }
 }
 
+/// What a `DeleteItem` of mail says of the appointments and tasks that may be among it (Deleted
+/// Items holds them all): Exchange requires it for them, and refused the whole for one; it's
+/// optional for the rest. Deleting what was deleted already tells no guest anything.
+pub(super) const WHATEVER_IS_THERE: &str = "SendMeetingCancellations=\"SendToNone\" AffectedTaskOccurrences=\"AllOccurrences\"";
+
 /// An answer's single response message, checked.
 pub(super) fn single(doc: &El) -> Result<El> {
     let m = messages(doc).first().map(|m| (*m).clone()).ok_or_else(|| NetError::Protocol("an empty answer".into()))?;

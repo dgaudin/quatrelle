@@ -118,7 +118,7 @@ fn move_across(c: &Client, id: &str, from: &str, dest: &str) -> Result<()> {
     // its mailbox's Deleted Items (another's too: the server puts it in that mailbox's own).
     match at(c, here.as_deref(), || {
         c.call_all_present(&format!(
-            "<m:DeleteItem DeleteType=\"MoveToDeletedItems\"><m:ItemIds>{}</m:ItemIds></m:DeleteItem>",
+            "<m:DeleteItem DeleteType=\"MoveToDeletedItems\" {WHATEVER_IS_THERE}><m:ItemIds>{}</m:ItemIds></m:DeleteItem>",
             item_ids(&[id.to_string()])
         ))
     }) {
@@ -571,9 +571,10 @@ fn set_read(c: &Client, id: &str, is: bool, wanted: bool) -> Result<()> {
 /// The copy `id` taken away again (`why` it is), into its mailbox's Recoverable Items: the
 /// error to give, which says when it couldn't be.
 fn retired(c: &Client, id: &str, why: &str) -> NetError {
-    match c
-        .call_all_present(&format!("<m:DeleteItem DeleteType=\"SoftDelete\"><m:ItemIds>{}</m:ItemIds></m:DeleteItem>", item_ids(&[id.to_string()])))
-    {
+    match c.call_all_present(&format!(
+        "<m:DeleteItem DeleteType=\"SoftDelete\" {WHATEVER_IS_THERE}><m:ItemIds>{}</m:ItemIds></m:DeleteItem>",
+        item_ids(&[id.to_string()])
+    )) {
         Ok(_) => NetError::No(why.to_string()),
         Err(e) => {
             log::warn!("ews: a copy filed in another mailbox couldn't be taken away again: {}", quatrelle_model::job::refusal_for_log(&plain(&e)));

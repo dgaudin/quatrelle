@@ -659,10 +659,18 @@ impl Data {
                         out.push(err("ErrorItemNotFound"));
                         continue;
                     }
-                    // A task goes only when told which of its occurrences do.
-                    let task = self.pim.iter().any(|(i, _, el)| *i == id && el.name == "Task");
-                    if task && op.attr("AffectedTaskOccurrences").is_none() {
-                        out.push(err("ErrorInvalidRequest"));
+                    // A task goes only when told which of its occurrences do, an appointment when
+                    // told who hears of it; wherever they are, Deleted Items among the mail too.
+                    let is = |el: &str, class: &str| {
+                        self.pim.iter().any(|(i, _, e)| *i == id && e.name == el)
+                            || self.items.iter().chain(&self.recoverable).any(|i| i.id == id && i.class.starts_with(class))
+                    };
+                    if is("Task", "IPM.Task") && op.attr("AffectedTaskOccurrences").is_none() {
+                        out.push(err("ErrorAffectedTaskOccurrencesRequired"));
+                        continue;
+                    }
+                    if is("CalendarItem", "IPM.Appointment") && op.attr("SendMeetingCancellations").is_none() {
+                        out.push(err("ErrorSendMeetingCancellationsRequired"));
                         continue;
                     }
                     // Purged from Recoverable Items (`HardDelete`): out of the user's reach.
@@ -672,6 +680,9 @@ impl Data {
                         self.purged.extend(gone);
                         out.push(ok(String::new()));
                         continue;
+                    }
+                    if self.items.iter().any(|i| i.id == id && i.class.starts_with("IPM.Appointment")) {
+                        self.cancellations.push((id.clone(), op.attr("SendMeetingCancellations").unwrap_or_default().to_string()));
                     }
                     self.take_items(op, |i| i.id == id);
                     if self.pim.iter().any(|(i, _, el)| *i == id && el.name == "CalendarItem") {

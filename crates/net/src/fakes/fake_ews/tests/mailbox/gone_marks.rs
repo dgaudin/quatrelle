@@ -161,6 +161,39 @@ fn a_delete_for_good_of_a_message_gone_counts_as_done_and_the_rest_goes() {
     }
 }
 
+/// Deleted Items holds the appointments and tasks deleted among the mail: Exchange lets one go only
+/// when it's told who hears of it, and what of a series goes; one in thousands had the whole
+/// refused. Emptied with them, nobody is told; and purged from what can be recovered, they go too.
+#[test]
+fn a_deleted_appointment_among_the_mail_goes_with_it_and_tells_nobody() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let ids: Vec<String> = ["Storyboard", "Weekly review", "Order film", "Sound mix"]
+        .iter()
+        .enumerate()
+        .map(|(n, subject)| d.deliver(&inbox, &super::mail(subject, &format!("m{n}")), true, &format!("2026-12-14T0{n}:00:00Z")))
+        .collect();
+    for (id, class) in [(&ids[1], "IPM.Appointment"), (&ids[2], "IPM.Task")] {
+        d.items.iter_mut().find(|i| i.id == *id).unwrap().class = class.into();
+    }
+    let id = "ews-gone-appointment";
+    let (server, store, mut pool) = started(id, d);
+    eventually("all listed", || store.load_folder(id, "INBOX").is_ok_and(|st| st.messages.len() == 4));
+    let keys: Vec<_> = store.load_folder(id, "INBOX").unwrap().messages.iter().map(|m| m.key.clone()).collect();
+    let journaled = counted(id, 1);
+    pool.submit(Job::Apply { account: id.into(), op: Op::Expunge { keys, tidy: false } });
+    let events = sent(&pool, &store, id, &journaled, 1);
+    assert!(failed(&events).is_empty(), "{:?}", failed(&events));
+    let data = server.data.clone();
+    assert!(data.lock().unwrap().items.is_empty(), "all gone from the folder");
+    assert_eq!(data.lock().unwrap().cancellations, [(ids[1].clone(), "SendToNone".to_string())], "and nobody told");
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    let (done, refused) = c.restore_recoverable(&ids, true);
+    assert!(refused.is_none() && done.len() == 4, "purged: {done:?} {refused:?}");
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
 /// Only marks and deletes: a subject changed on a message deleted on the server meanwhile is
 /// still said.
 #[test]

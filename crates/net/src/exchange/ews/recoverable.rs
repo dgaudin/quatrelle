@@ -105,7 +105,7 @@ impl Client {
         for chunk in ids.chunks(BATCH) {
             let refs: String = chunk.iter().map(|id| format!("<t:ItemId Id=\"{}\"/>", esc(id))).collect();
             let body = if purge {
-                format!("<m:DeleteItem DeleteType=\"HardDelete\"><m:ItemIds>{refs}</m:ItemIds></m:DeleteItem>")
+                format!("<m:DeleteItem DeleteType=\"HardDelete\" {WHATEVER_IS_THERE}><m:ItemIds>{refs}</m:ItemIds></m:DeleteItem>")
             } else {
                 format!("<m:MoveItem><m:ToFolderId>{}</m:ToFolderId><m:ItemIds>{refs}</m:ItemIds></m:MoveItem>", distinguished("deleteditems", None))
             };
