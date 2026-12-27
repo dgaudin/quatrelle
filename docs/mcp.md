@@ -133,7 +133,8 @@ external tag off or its domains changed, less of a sender's address shown, photo
 associated rules turned off, a retention tag); certificates, keys and how mail is encrypted
 (exporting — a private key backup included —, choosing, forgetting, the defaults; *importing* a
 key or certificate, from a file or a message, using one found on a card, and confirming someone's
-key are never open to agents: which keys are trusted is yours alone); reading a file from disk or writing one (`.ics`/`.vcf`/`.csv`/`.eml`/`.msg`/`.pst` imports,
+key are never open to agents: which keys are trusted is yours alone; nor are your mailbox's
+delegates, who read your mail and write in your name); reading a file from disk or writing one (`.ics`/`.vcf`/`.csv`/`.eml`/`.msg`/`.pst` imports,
 exports, saving messages, attachments, event or contact files, PDFs, `saveAs`); sharing (a
 folder's permissions, a calendar, an address book); setting a rule that forwards or redirects, or
 *running* one (a rule or a Quick Step runs its actions, which can forward, move or delete);
