@@ -254,13 +254,16 @@ BEGIN:VTODO\nUID:s\nSUMMARY:Bins\nDTSTART;VALUE=DATE:20261221\nDUE;VALUE=DATE:20
         assert!(!new_task(&t, 0, paris()).lines().any(|l| l.starts_with("ATTACH")));
     }
 
+    use proptest::strategy::Strategy as _;
+
     proptest::proptest! {
         /// A task made here reads back from its server's item as it was, and one field changed
-        /// in it changes that field alone.
+        /// in it changes that field alone. (Never due between two and three: one night a year has
+        /// no such hour in Paris, and it reads an hour later.)
         #[test]
         fn a_task_survives_its_servers_item(
             subject in "[a-zA-Zé;,\\\\ ]{0,30}", notes in "[a-zA-Zé;,\\\\\n ]{0,60}", start in proptest::option::of(10_000i64..30_000),
-            due in proptest::option::of(10_000i64..30_000), time in proptest::option::of(0u16..1440), status in 0usize..5, percent in 1u8..100,
+            due in proptest::option::of(10_000i64..30_000), time in proptest::option::of((0u16..1380).prop_map(|m| if m < 120 { m } else { m + 60 })), status in 0usize..5, percent in 1u8..100,
             importance in -1i8..=1, remind in proptest::option::of(20_000_000i64..40_000_000), categories in proptest::collection::vec("[a-zé,;]{1,9}", 0..4),
             private in 0usize..4, weekly in 0usize..3, parent in "[a-z]{0,5}", other in "[a-z]{1,9}",
         ) {

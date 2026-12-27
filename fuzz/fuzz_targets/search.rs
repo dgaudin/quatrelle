@@ -9,7 +9,7 @@
 
 use libfuzzer_sys::fuzz_target;
 use quatrelle_model::dates::Clock;
-use quatrelle_model::search::{Advanced, Doc, FolderIndex, Index, Query, fold_word, index_tokens, parts, tokens};
+use quatrelle_model::search::{Advanced, Doc, FileText, FolderIndex, Index, Query, fold_word, index_tokens, parts, tokens};
 use quatrelle_model::{lookalike, utf7};
 
 fuzz_target!(|data: &[u8]| {
@@ -26,13 +26,19 @@ fuzz_target!(|data: &[u8]| {
     let received = data.get(8..16).and_then(|b| b.try_into().ok()).map_or(0, i64::from_le_bytes);
     let m = quatrelle_model::Summary { subject: text.to_string(), preview: text.to_string(), date: now, received, ..Default::default() };
     let _ = q.dates_hold(&m);
-    let _ = q.matches(&Doc { summary: &m, body: Some(&text), names: Some(&text), indexed: false, awaiting: data.len() % 2 == 0 });
-    let _ = q.matches(&Doc { summary: &m, body: None, names: None, indexed: true, awaiting: false });
+    let files = [FileText { name: text.to_string(), text: text.to_string() }];
+    let awaiting = data.len() % 2 == 0;
+    let _ = q.matches(&Doc { summary: &m, body: Some(&text), names: Some(&text), files: Some(&files), indexed: false, awaiting });
+    let _ = q.matches(&Doc { summary: &m, body: None, names: None, files: None, indexed: true, awaiting: false });
     let _ = tokens(&fold_word(&text)).count();
     let _ = index_tokens(&text).map(|w| parts(&w).count()).sum::<usize>();
     let mut ix = Index::new();
     ix.add(0, &text);
     let _ = ix.candidates(&q);
+    // With the words of its files beside it, numbers aside.
+    let mut beside = Index::new();
+    beside.add_within(0, &text, 1000, 1000);
+    let _ = ix.candidates_in(&q, .., &|w, docs, out| out.extend(beside.prefix(w).into_iter().filter(|d| docs.contains(&u64::from(*d)))));
     // The same bytes as a folder's kept index (`search.idx`, a cache file: hostile), and what a
     // later run does with one: messages taken out, the rest numbered again, written back.
     let _ = Index::from_bytes(data);
