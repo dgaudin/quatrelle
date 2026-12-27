@@ -27,7 +27,7 @@ const MAX_DEPTH: usize = 32;
 /// How many `ID` are tried as the end of what a picture in a page's content says of itself.
 const MAX_ENDS: usize = 64;
 /// Most letters that are drawings looked at, as often as a font names them.
-const MAX_LETTERS: usize = 200_000;
+const MAX_LETTERS: usize = 2_000_000;
 
 /// The size a picture's own bytes say: `content` is what is under its other packings.
 pub(super) fn picture_fits(picture: Option<Filter>, content: &[u8]) -> Result<(), Refused> {
@@ -206,8 +206,8 @@ pub(super) fn content_fits(safe: &SafePdf, s: &Stream<'_>, m: &mut Meter<'_>) ->
     if !safe.size_of(s).ok_or(Refused)?.doubt {
         return Ok(());
     }
-    // (One hayro can't unpack isn't drawn.)
-    s.decoded().map_or(Ok(()), |content| pictures_drawn(&content, m))
+    // (As hayro has it to draw it: one it can't unpack, or a picture, isn't.)
+    s.decoded_data().map_or(Ok(()), |content| pictures_drawn(&content, m))
 }
 
 struct Seen<'a> {
@@ -224,8 +224,9 @@ impl Seen<'_> {
     /// Refused: a letter that is a drawing too big (they may be one in the other), or a form, a
     /// pattern or a letter with a picture in it that is.
     fn object(&mut self, o: &Object<'_>, depth: usize, m: &mut Meter<'_>) -> Result<(), Refused> {
+        // hayro goes further: what is in there would be drawn unseen.
         if depth > MAX_DEPTH {
-            return Ok(());
+            return Err(Refused);
         }
         match o {
             Object::Dict(d) => self.dict(d, depth, m)?,

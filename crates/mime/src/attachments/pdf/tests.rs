@@ -358,6 +358,85 @@ fn a_picture_in_a_letter_is_told_for_sure() {
     assert!(!opens(&font(&bomb), PdfUse::Drawing));
 }
 
+/// Two dictionaries before the same bytes: hayro may have the second, which says nothing is packed,
+/// where the first says they are.
+#[test]
+fn bytes_two_dictionaries_begin_are_looked_at_for_both() {
+    let two = |inside: &[u8]| {
+        let mut one = b"<< /Filter /FlateDecode >> % 6 0 obj << >>\nstream\n\x03\0 ".to_vec();
+        one.extend(inside);
+        one.extend(b"\nendstream");
+        let mut data = pdf_of(&[
+            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 9 9] /Contents 6 0 R >>".to_vec(),
+            b"null".to_vec(),
+            one,
+            b"null".to_vec(),
+        ]);
+        // The table has object 6 where the comment says it.
+        let at = |data: &[u8], what: &[u8]| memchr::memmem::find(data, what).unwrap();
+        let (second, last) = (at(&data, b"6 0 obj << >>"), memchr::memmem::rfind(&data, b"6 0 obj").unwrap());
+        let (said, there) = (format!("{last:010}"), format!("{second:010}"));
+        let line = at(&data, said.as_bytes());
+        data[line..line + 10].copy_from_slice(there.as_bytes());
+        data
+    };
+    let bomb = [b"BI /W 1 /H 1 /F [/Fl /Fl] ID ".to_vec(), small(&late(600)), b"\nEI Q".to_vec()].concat();
+    assert!(opens(&two(b"q Q"), PdfUse::Drawing));
+    assert!(!opens(&two(&bomb), PdfUse::Drawing));
+}
+
+/// hayro makes the table again when an entry of it is wrong: what only the new one has is looked at.
+#[test]
+fn what_a_table_made_again_has_is_looked_at() {
+    let wrong = |inside: &[u8]| {
+        let form = stream("/Type /XObject /Subtype /Form /BBox [0 0 9 9]", inside);
+        let mut data = page_with("", b"/X Do", &[b"null".to_vec(), form]);
+        let page = memchr::memmem::find(&data, b"/X 6 0 R").unwrap();
+        data[page..page + 8].copy_from_slice(b"/X 7 0 R");
+        // Object 6 said to be where the first one is, and nothing said of the seventh.
+        let line = |n: usize| memchr::memmem::rfind(&data, b"xref\n0 8\n").unwrap() + 9 + 20 * n;
+        let (first, sixth, seventh) = (line(1), line(6), line(7));
+        let one = data[first..first + 20].to_vec();
+        data[sixth..sixth + 20].copy_from_slice(&one);
+        data[seventh + 17] = b'f';
+        data
+    };
+    let bomb = [b"q BI /W 1 /H 1 /F [/Fl /Fl] ID ".to_vec(), small(&late(600)), b"\nEI Q".to_vec()].concat();
+    let fine = Arc::new(wrong(b"(BI/DWH ID) Tj"));
+    for again in [false, true] {
+        let pdf = open_pdf(&fine, PdfUse::Drawing, &mut || true).unwrap();
+        let form = pdf.page(0).unwrap().1.get::<Stream<'_>>(hayro_syntax::object::ObjectIdentifier::new(7, 0));
+        assert!(form.is_some(), "the table is made again before anything is drawn, opened again: {again}");
+    }
+    assert!(!opens(&wrong(&bomb), PdfUse::Drawing));
+}
+
+/// Fonts written one in the other, deeper than anyone goes: not opened, their letters unseen.
+#[test]
+fn fonts_too_deep_to_be_looked_at_arent_opened() {
+    let nested = |deep: usize| {
+        let font = |inside: &str| format!("<< /Type /Font /Subtype /Type3 /CharProcs << /a 6 0 R >> /Resources << /Font << /G {inside} >> >> >>");
+        let fonts = (1..deep).fold(font("null"), |inside, _| font(&inside));
+        page_with("", b"q Q", &[stream("", b"9 0 d0"), fonts.into_bytes()])
+    };
+    assert!(opens(&nested(5), PdfUse::Drawing));
+    assert!(!opens(&nested(20), PdfUse::Drawing));
+}
+
+/// A picture named as a letter isn't unpacked to be looked at: hayro doesn't draw it as one.
+#[test]
+fn a_picture_named_as_a_letter_isnt_unpacked() {
+    let font = |side: u32| {
+        let fax = stream(&format!("/Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns {side} /Rows {side} >>"), b"BI/ x");
+        let font = b"<< /Type /Font /Subtype /Type3 /CharProcs << /a 6 0 R >> >>".to_vec();
+        page_with("", b"q Q", &[fax, font])
+    };
+    assert!(opens(&font(900), PdfUse::Drawing));
+    assert!(!opens(&font(200_000), PdfUse::Drawing));
+}
+
 /// What Quatrelle made itself is shown however much of it there is.
 #[test]
 fn a_pdf_made_here_isnt_counted() {

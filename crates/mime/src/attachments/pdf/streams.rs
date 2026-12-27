@@ -40,7 +40,11 @@ pub(super) fn sizes(data: &[u8], to: PdfUse, on: &mut dyn FnMut() -> bool) -> Re
             return Err(Refused);
         }
         let Some(start) = begins(&mut r) else { continue };
-        if sizes.contains_key(&start) && ![FILTER, F, BBOX].iter().any(|k| dict.contains_key(*k)) {
+        if let Some(known) = sizes.get_mut(&start)
+            && ![FILTER, F, BBOX].iter().any(|k| dict.contains_key(*k))
+        {
+            // The same bytes, not packed for this one: nobody looked at them as they are.
+            known.doubt |= to == PdfUse::Drawing;
             continue;
         }
         let packed = Packed::of(&dict)?;

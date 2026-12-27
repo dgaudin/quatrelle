@@ -30,6 +30,8 @@ use super::streams::{LOOKS, Lengths, begins, filters, numbers, params};
 /// filled in has it a few times.
 const MAX_AGAIN: usize = 32;
 const MAX_TRAILERS: usize = 64;
+/// The strings of its objects, and where their lengths are said: a file may be nothing else.
+const MAX_PARTS: usize = 2_000_000;
 
 /// The file in clear; `None` when it isn't enciphered. Refused: a password is asked for, or its
 /// protection isn't one hayro knows.
@@ -37,7 +39,7 @@ pub(super) fn clear(data: &[u8], on: &mut dyn FnMut() -> bool) -> Result<Option<
     if memchr::memmem::find(data, b"/Encrypt").is_none() {
         return Ok(None);
     }
-    let mut read = Read { data, looks: data.len().saturating_mul(LOOKS).saturating_add(4 << 20), lengths: None };
+    let mut read = Read { data, looks: data.len().saturating_mul(LOOKS).saturating_add(4 << 20), lengths: None, parts: MAX_PARTS };
     let (objects, mut trailers) = read.objects(on)?;
     trailers.extend(read.trailers()?);
     let Some(lock) = trailers.iter().rev().find_map(|t| Lock::of(data, t, &objects)) else { return Ok(None) };
@@ -90,6 +92,8 @@ struct Read<'a> {
     /// Bytes it may still look at, some of them again.
     looks: usize,
     lengths: Option<Lengths>,
+    /// How many [`Part`]s it may still have.
+    parts: usize,
 }
 
 impl<'a> Read<'a> {
@@ -138,7 +142,9 @@ impl<'a> Read<'a> {
                     found.stream = Some(Enciphered { at: start..end, cipher: cipher(&dict), length: None });
                 }
             }
-            for part in parts(text) {
+            let parts = parts(text, self.parts)?;
+            self.parts -= parts.len();
+            for part in parts {
                 match part {
                     Part::String(s) => found.strings.push(from + s.start..from + s.end),
                     Part::Length(s) => length = length.or(Some(from + s.start..from + s.end)),
@@ -220,8 +226,8 @@ enum Part {
     Length(Range<usize>),
 }
 
-/// The strings of an object, wherever they are in it, and its length.
-fn parts(text: &[u8]) -> Vec<Part> {
+/// The strings of an object, wherever they are in it, and its length: `most` of them.
+fn parts(text: &[u8], most: usize) -> Result<Vec<Part>, Refused> {
     let mut out = Vec::new();
     let (mut at, mut depth) = (0usize, 0usize);
     let string = |at: usize| {
@@ -229,6 +235,9 @@ fn parts(text: &[u8]) -> Vec<Part> {
         r.skip::<Words<'_>>(false).map(|_| r.offset())
     };
     while let Some(b) = text.get(at) {
+        if out.len() >= most {
+            return Err(Refused);
+        }
         let two = text.get(at..at + 2);
         at += match b {
             b'<' if two == Some(b"<<") => {
@@ -260,7 +269,7 @@ fn parts(text: &[u8]) -> Vec<Part> {
             _ => 1,
         };
     }
-    out
+    Ok(out)
 }
 
 /// What a file is protected with.

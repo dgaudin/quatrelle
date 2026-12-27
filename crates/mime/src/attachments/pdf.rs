@@ -131,6 +131,15 @@ pub fn open_pdf(data: &Arc<Vec<u8>>, to: PdfUse, on: &mut dyn FnMut() -> bool) -
     }
     let read = clear.as_ref().unwrap_or(data);
     let pdf = Pdf::new(Arc::clone(read)).ok()?;
+    if to == PdfUse::Drawing {
+        // An entry of its table found wrong has hayro make the table again, once, from all the
+        // file has. Each is read first, so what is looked at here is what is drawn.
+        for _ in pdf.objects() {
+            if !again && !on() {
+                return None;
+            }
+        }
+    }
     let safe = SafePdf { pdf, base: read.as_ptr() as usize, sizes, content: Cell::new(0), own: false };
     if to == PdfUse::Drawing && !again {
         if !drawing::fits(&safe, on) {
