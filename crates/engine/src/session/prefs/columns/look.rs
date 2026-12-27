@@ -155,7 +155,7 @@ impl Session {
     }
 
     /// Where the list shown keeps columns of its own, when it does.
-    fn place_of_view(&self) -> Option<String> {
+    pub(crate) fn place_of_view(&self) -> Option<String> {
         match &self.view {
             View::Folder { account, folder } => Some(folder_place(account, folder)),
             View::Unified { role } => serde_json::to_value(role).ok()?.as_str().map(|r| format!("all:{r}")),
@@ -282,11 +282,16 @@ impl Session {
 
     /// `account`'s folders as its server lists them: the columns kept for one no longer there (renamed
     /// or deleted elsewhere) go, so another of its name doesn't take them. Those read from the
-    /// server when they're opened needn't be listed.
+    /// server when they're opened needn't be listed. Nothing goes while a change to the folders waits to be sent: one
+    /// renamed here isn't listed yet under its new name.
     pub(crate) fn lists_keep_listed(&mut self, account: &str) {
         let top = folder_place(account, "");
         let Some(a) = self.account(account).filter(|a| !a.folders.is_empty()) else { return };
         if !self.prefs.folder_lists.keys().any(|k| k.starts_with(&top)) {
+            return;
+        }
+        let waits = |store: &Store| !store.load_ops(account).is_ok_and(|ops| !ops.iter().any(Op::is_folder_op));
+        if self.store.as_ref().is_some_and(waits) {
             return;
         }
         let listed: std::collections::HashSet<&str> = a.folders.iter().map(|f| f.path.as_str()).collect();

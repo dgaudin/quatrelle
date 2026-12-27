@@ -450,6 +450,8 @@ impl Session {
                 self.organizing_follows_folder(account, from, to, delimiter);
                 self.start_follows_folder(account, from, to, delimiter);
                 self.lists_follow_folder(account, from, to, delimiter);
+                // The folder on view may be one of them: what changes its columns now is still its own.
+                self.list_place = self.place_of_view();
             }
             Op::DeleteFolder { path } => {
                 self.cache.retain(|(acc, f), _| acc != account || !quatrelle_model::is_within(f, path, delimiter));

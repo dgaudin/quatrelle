@@ -119,6 +119,13 @@ fn columns_go_with_a_folder_gone_from_the_server() {
     folders.retain(|f| f.path != "Projects" && f.path != "Projects/Short film");
     s.apply(Event::Folders { account: id.clone(), folders: s.accounts[0].folders.clone() });
     assert_eq!(s.prefs.folder_lists.len(), 4, "all still there");
+    // One renamed here, not sent yet: the server's list hasn't its new name, and its columns wait.
+    let store = s.store.clone().unwrap();
+    let renamed = Op::RenameFolder { from: "Films".into(), to: "Projects".into() };
+    store.add_op(&id, renamed.clone()).unwrap();
+    s.apply(Event::Folders { account: id.clone(), folders: folders.clone() });
+    assert_eq!(s.prefs.folder_lists.len(), 4, "a change to the folders waits");
+    store.remove_op(&id, &renamed).unwrap();
     s.apply(Event::Folders { account: id.clone(), folders: folders.clone() });
     let left: Vec<&String> = s.prefs.folder_lists.keys().collect();
     assert_eq!(left, ["all:inbox", "folder:other/Projects", &format!("folder:{id}/Sent")]);

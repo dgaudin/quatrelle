@@ -246,6 +246,11 @@ fn a_renamed_folder_keeps_its_columns() {
     s.run("view.ownColumns", &json!({"on": true})).unwrap();
     s.run("view.column", &json!({"name": "due", "on": true})).unwrap();
     s.run("folder.rename", &json!({"folder": "Projects", "name": "Films"})).unwrap();
+    // On view as it's renamed: still its own, and what's changed then is its alone.
+    assert!(s.has_own_list() && s.list_look().shows("due"));
+    let shared = s.prefs.added_columns.clone();
+    s.run("view.column", &json!({"name": "cc", "on": true})).unwrap();
+    assert_eq!(s.prefs.added_columns, shared);
     s.run("folder.open", &json!({"account": account, "folder": "Films"})).unwrap();
     assert!(s.has_own_list() && s.list_look().shows("due"), "{:?}", s.prefs.folder_lists.keys());
     assert_eq!(s.prefs.folder_lists.len(), 1);

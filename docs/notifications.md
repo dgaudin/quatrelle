@@ -57,7 +57,9 @@ The command behind them is `mail.fromNotification`; the buttons are yours to pre
 - **In front of a locked screen.** There are no buttons while the computer is locked, or when Quatrelle can't
   tell, and one shown before does nothing if it's pressed then; what is shown there is the desktop's choice, and
   *Show the subject*. A conversation's buttons are left out only when it's known to be locked. It's read from systemd's session and the desktop's screen saver on Linux, from the lock and
-  sign-in screens on Windows. A screen locker that tells neither (some tiling desktops') isn't seen.
+  sign-in screens on Windows. A screen locker that tells neither (some tiling desktops') isn't seen; on a desktop
+  where neither is there to ask (FreeBSD, light desktops without `logind` nor a screen saver on the bus), new
+  mail's notifications have no buttons.
 - **Only the notification server is believed.** On Linux and the BSDs any program of the session can send a
   signal that looks like a press: it counts only when it comes from the connection that showed the notification.
 - **What the desktop hides stays hidden.** Its own Do Not Disturb and settings are read, on GNOME, KDE and

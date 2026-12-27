@@ -108,4 +108,9 @@ fn a_folder_can_count_all_its_items() {
     let drafts = s.account("sample").and_then(|a| a.folder(quatrelle_model::FolderRole::Drafts)).unwrap().path.clone();
     assert!(s.run("folder.countItems", &of(&drafts)).is_err(), "Drafts always counts its items");
     assert!(s.run("folder.countItems", &of("No such folder")).is_err());
+    // Another account may take its id: neither setting is left to it.
+    s.run("folder.countItems", &of("INBOX")).unwrap();
+    s.prefs.unread_folders.push(crate::FolderRef { account: "sample".into(), folder: "INBOX".into() });
+    s.remove_account("sample").unwrap();
+    assert!(s.prefs.total_folders.is_empty() && s.prefs.unread_folders.is_empty());
 }

@@ -350,6 +350,9 @@ impl Session {
         self.forget_name_checks(id);
         self.prefs.notifying.set_mail_of(id, None);
         self.forget_tracks(id);
+        self.unshared.retain(|(a, ..)| a != id);
+        self.prefs.unread_folders.retain(|f| f.account != id);
+        self.prefs.total_folders.retain(|f| f.account != id);
         let mut kept = None;
         if let Some(store) = &self.store
             && leaves != Leaves::Outbox
