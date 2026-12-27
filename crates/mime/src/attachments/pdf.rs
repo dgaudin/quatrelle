@@ -61,8 +61,8 @@ pub enum PdfUse {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Size {
     bytes: usize,
-    /// Something in it looks like a picture in the middle of a content that is too big, or nobody
-    /// looked: it's told for sure when it's drawn (`drawing::pictures_drawn`).
+    /// Something in it looks like a picture in the middle of a content that is too big. It isn't
+    /// when it's read alone; after another one, it's told when it's drawn (`drawing::pictures_drawn`).
     doubt: bool,
 }
 
@@ -132,13 +132,8 @@ pub fn open_pdf(data: &Arc<Vec<u8>>, to: PdfUse, on: &mut dyn FnMut() -> bool) -
     let read = clear.as_ref().unwrap_or(data);
     let pdf = Pdf::new(Arc::clone(read)).ok()?;
     if to == PdfUse::Drawing {
-        // An entry of its table found wrong has hayro make the table again, once, from all the
-        // file has. Each is read first, so what is looked at here is what is drawn.
-        for _ in pdf.objects() {
-            if !again && !on() {
-                return None;
-            }
-        }
+        let mut goes_on = || again || on();
+        drawing::settle(&pdf, &mut goes_on).ok()?;
     }
     let safe = SafePdf { pdf, base: read.as_ptr() as usize, sizes, content: Cell::new(0), own: false };
     if to == PdfUse::Drawing && !again {
@@ -169,9 +164,11 @@ impl SafePdf {
         if self.content.get() > MAX_CONTENT {
             return None;
         }
+        // (Asked for even when nothing is in doubt: hayro keeps it, and draws that.)
+        let drawn = page.page_stream().unwrap_or_default();
         if content.doubt {
             let mut on = || true;
-            drawing::pictures_drawn(page.page_stream().unwrap_or_default(), &mut chain::Meter::new(MAX_ALL, &mut on)).ok()?;
+            drawing::pictures_drawn(drawn, &mut chain::Meter::new(MAX_ALL, &mut on)).ok()?;
         }
         Some((page, self.pdf.xref()))
     }

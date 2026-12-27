@@ -390,16 +390,30 @@ fn bytes_two_dictionaries_begin_are_looked_at_for_both() {
 /// hayro makes the table again when an entry of it is wrong: what only the new one has is looked at.
 #[test]
 fn what_a_table_made_again_has_is_looked_at() {
+    // Object 6 said to be where the first one is; its number, or what it says, read by hayro when
+    // anything will do and not when a dictionary is asked for. Nothing is said of the seventh.
+    for how in ["elsewhere", "6.0 0 obj\n[]", "<< /A#zz >>"] {
+        a_table_made_again(how);
+    }
+}
+
+fn a_table_made_again(how: &str) {
     let wrong = |inside: &[u8]| {
         let form = stream("/Type /XObject /Subtype /Form /BBox [0 0 9 9]", inside);
-        let mut data = page_with("", b"/X Do", &[b"null".to_vec(), form]);
-        let page = memchr::memmem::find(&data, b"/X 6 0 R").unwrap();
-        data[page..page + 8].copy_from_slice(b"/X 7 0 R");
-        // Object 6 said to be where the first one is, and nothing said of the seventh.
+        let sixth = if how == "elsewhere" { "null" } else { how };
+        let mut data = page_with("", b"/X Do", &[sixth.as_bytes().to_vec(), form]);
+        let page = memchr::memmem::find(&data, b"/F1 5 0 R >> /XObject << /X 6 0 R").unwrap();
+        data[page..page + 33].copy_from_slice(b"/F1 6 0 R >> /XObject << /X 7 0 R");
         let line = |n: usize| memchr::memmem::rfind(&data, b"xref\n0 8\n").unwrap() + 9 + 20 * n;
         let (first, sixth, seventh) = (line(1), line(6), line(7));
-        let one = data[first..first + 20].to_vec();
-        data[sixth..sixth + 20].copy_from_slice(&one);
+        if how == "elsewhere" {
+            let one = data[first..first + 20].to_vec();
+            data[sixth..sixth + 20].copy_from_slice(&one);
+        } else if how.starts_with("6.0") {
+            // (Past the number the object was given.)
+            let at: usize = std::str::from_utf8(&data[sixth..sixth + 10]).unwrap().parse().unwrap();
+            data[sixth..sixth + 10].copy_from_slice(format!("{:010}", at + 8).as_bytes());
+        }
         data[seventh + 17] = b'f';
         data
     };
@@ -408,9 +422,12 @@ fn what_a_table_made_again_has_is_looked_at() {
     for again in [false, true] {
         let pdf = open_pdf(&fine, PdfUse::Drawing, &mut || true).unwrap();
         let form = pdf.page(0).unwrap().1.get::<Stream<'_>>(hayro_syntax::object::ObjectIdentifier::new(7, 0));
-        assert!(form.is_some(), "the table is made again before anything is drawn, opened again: {again}");
+        assert!(form.is_some(), "{how}: the table is made again before anything is drawn, opened again: {again}");
     }
-    assert!(!opens(&wrong(&bomb), PdfUse::Drawing));
+    assert!(!opens(&wrong(&bomb), PdfUse::Drawing), "{how}");
+    // Whatever the table says: what would be drawn of any stream is told from the file itself.
+    let sizes = |data: &[u8]| streams::sizes(data, PdfUse::Drawing, &mut || true).is_ok();
+    assert!(sizes(&fine) && !sizes(&wrong(&bomb)), "{how}");
 }
 
 /// Fonts written one in the other, deeper than anyone goes: not opened, their letters unseen.

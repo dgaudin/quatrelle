@@ -6,11 +6,11 @@
 
 use std::collections::HashSet;
 
-use hayro_syntax::Filter;
 use hayro_syntax::content::UntypedIter;
 use hayro_syntax::object::dict::keys::{BBOX, CHAR_PROCS, COLUMNS, F, FILTER, H, HEIGHT, ROWS, W, WIDTH};
-use hayro_syntax::object::{Array, Dict, MaybeRef, Name, Object, Stream};
+use hayro_syntax::object::{Array, Dict, MaybeRef, Name, Object, ObjectIdentifier, Stream};
 use hayro_syntax::reader::{Reader, ReaderExt};
+use hayro_syntax::{Filter, Pdf};
 
 use super::chain::{Meter, Refused, unpack};
 use super::streams::{LOOKS, Packed, params};
@@ -183,6 +183,48 @@ fn area(dict: &Dict<'_>, colours: u64) -> u64 {
     }
     let area = w.max(1728).saturating_mul(h);
     if area > MAX_PIXELS { u64::MAX } else { area.saturating_mul(colours) }
+}
+
+/// An entry of its table found wrong has hayro make the table again, once, from all the file has:
+/// done here if it's ever to be, so what is looked at after this is what is drawn. An entry is found
+/// wrong when what is asked for isn't read there and nothing else is: each object that is named is
+/// asked for as two things it can't both be.
+pub(super) fn settle(pdf: &Pdf, on: &mut dyn FnMut() -> bool) -> Result<(), Refused> {
+    let mut named = HashSet::new();
+    for o in pdf.objects() {
+        names(&o, 0, &mut named)?;
+        if !on() {
+            return Err(Refused);
+        }
+    }
+    let table = pdf.xref();
+    for id in named {
+        let _ = (table.get::<Stream<'_>>(id), table.get::<Array<'_>>(id));
+        if !on() {
+            return Err(Refused);
+        }
+    }
+    Ok(())
+}
+
+/// The objects one names.
+fn names(o: &Object<'_>, depth: usize, named: &mut HashSet<ObjectIdentifier>) -> Result<(), Refused> {
+    if depth > MAX_DEPTH {
+        return Err(Refused);
+    }
+    let mut one = |o: MaybeRef<Object<'_>>| match o {
+        MaybeRef::Ref(r) => {
+            named.insert(r.into());
+            Ok(())
+        }
+        MaybeRef::NotRef(o) => names(&o, depth + 1, named),
+    };
+    match o {
+        Object::Dict(d) => d.entries().try_for_each(|(_, o)| one(o)),
+        Object::Stream(s) => s.dict().entries().try_for_each(|(_, o)| one(o)),
+        Object::Array(a) => a.raw_iter().try_for_each(one),
+        _ => Ok(()),
+    }
 }
 
 /// Whether the pictures of a PDF, and the letters it draws, take no more room than they may. Asked
