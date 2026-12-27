@@ -136,7 +136,12 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     b.options_section = b.options_section.take().or_else(|| st.kept_sections.1.clone());
     let mut close = false;
     // Print keeps its room for the pages in a narrow window: the rail's icons alone.
-    let rail = if b.page == Page::Print && ui.available_width() < NARROW { RAIL_ICONS } else { 200.0 };
+    let rail = match ui.available_width() {
+        w if b.page == Page::Print && w < NARROW => RAIL_ICONS,
+        // Room for every language's longest entry, where there's some to spare.
+        w if w >= WIDE => 262.0,
+        _ => 200.0,
+    };
     egui::Panel::left("backstage-rail").exact_size(rail).frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(0, 10))).show(
         ui,
         |ui| {
@@ -245,6 +250,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
 /// The narrowest window the rail keeps its words in beside Print, and its width without them.
 pub(crate) const NARROW: f32 = 900.0;
 pub(crate) const RAIL_ICONS: f32 = 52.0;
+const WIDE: f32 = 1200.0;
 
 /// An entry of the File page's rail (a message window's File page has the same); its icon alone,
 /// its words under the pointer, where the rail is narrow.
@@ -274,14 +280,14 @@ pub(crate) fn rail_item(ui: &mut Ui, t: &Tokens, icon: Icon, label: &str, on: bo
     if r.width() < 100.0 {
         return resp.on_hover_text(tl!(label));
     }
-    ui.painter().text(
-        r.left_center() + vec2(46.0, 0.0),
-        egui::Align2::LEFT_CENTER,
-        tl!(label),
-        if on { theme::bold(14.0) } else { theme::regular(14.0) },
-        if enabled { t.text } else { t.faint },
-    );
-    resp
+    // One longer than its room ends with an ellipsis, whole when pointed at.
+    let font = if on { theme::bold(14.0) } else { theme::regular(14.0) };
+    let mut job = egui::text::LayoutJob::simple_singleline(tl!(label).to_string(), font, if enabled { t.text } else { t.faint });
+    job.wrap = egui::text::TextWrapping::truncate_at_width((r.width() - 54.0).max(0.0));
+    let words = ui.painter().layout_job(job);
+    let cut = words.elided;
+    ui.painter().galley(r.left_center() + vec2(46.0, -words.size().y / 2.0), words, t.text);
+    if cut { resp.on_hover_text(tl!(label)) } else { resp }
 }
 
 fn heading(ui: &mut Ui, t: &Tokens, text: &str) {
