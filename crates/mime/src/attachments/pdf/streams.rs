@@ -54,6 +54,9 @@ pub(super) fn sizes(data: &[u8], to: PdfUse, on: &mut dyn FnMut() -> bool) -> Re
             let mut kept = Vec::new();
             let keep = to == PdfUse::Drawing;
             let bytes = if packings.is_empty() {
+                // (Said by another object, hayro may know a length nobody can tell from here: what it
+                // has is looked at again when it's drawn.)
+                most.doubt |= keep && packed.picture.is_none() && dict.get_ref(LENGTH).is_some();
                 // As it is: as long as it says, or up to its end.
                 let n = plain_length(data, &dict, near, &mut lengths)?.min(body.len());
                 m.count(n)?;

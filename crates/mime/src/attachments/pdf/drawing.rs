@@ -245,7 +245,11 @@ pub(super) fn fits(safe: &SafePdf, on: &mut dyn FnMut() -> bool) -> bool {
 
 /// Whether a stream has nothing too big in it when it's drawn as a form, a pattern or a letter.
 pub(super) fn content_fits(safe: &SafePdf, s: &Stream<'_>, m: &mut Meter<'_>) -> Result<(), Refused> {
-    if !safe.size_of(s).ok_or(Refused)?.doubt {
+    let size = safe.size_of(s).ok_or(Refused)?;
+    if size.bytes > MAX_FORM {
+        return Err(Refused);
+    }
+    if !size.doubt {
         return Ok(());
     }
     // (As hayro has it to draw it: one it can't unpack, or a picture, isn't.)
@@ -304,9 +308,6 @@ impl Seen<'_> {
                 let at = self.safe.place_of(&s).ok_or(Refused)?;
                 if self.known.contains(&at) {
                     continue;
-                }
-                if self.safe.size_of(&s).is_none_or(|n| n.bytes > MAX_FORM) {
-                    return Err(Refused);
                 }
                 content_fits(self.safe, &s, m)?;
                 self.known.insert(at);

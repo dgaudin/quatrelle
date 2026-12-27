@@ -430,6 +430,30 @@ fn a_table_made_again(how: &str) {
     assert!(sizes(&fine) && !sizes(&wrong(&bomb)), "{how}");
 }
 
+/// A stream as it is, its length said by an object only hayro finds: all it has is looked at, not
+/// what comes before the first end in it.
+#[test]
+fn a_length_said_elsewhere_hides_nothing() {
+    let long = |rest: &[u8]| {
+        let content = [b"q Q\nendstream\n", rest].concat();
+        let mut data = pdf_of(&[
+            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 9 9] /Contents 4 0 R >>".to_vec(),
+            [b"<< /Length 5 0 R >>\nstream\n", &content[..], b"\nendstream"].concat(),
+            format!("   {}", content.len()).into_bytes(),
+        ]);
+        let at = memchr::memmem::rfind(&data, b"5 0 obj\n   ").unwrap();
+        data[at..at + 11].copy_from_slice(b"5 0 %1\nobj\n");
+        (Arc::new(data), content)
+    };
+    let bomb = [b"BI /W 1 /H 1 /F [/Fl /Fl] ID ".to_vec(), small(&late(600)), b"\nEI Q".to_vec()].concat();
+    let (fine, content) = long(b"(BI/DWH ID) Tj");
+    let pdf = open_pdf(&fine, PdfUse::Drawing, &mut || true).unwrap();
+    assert_eq!(pdf.page(0).unwrap().0.page_stream(), Some(&content[..]), "hayro has all of it");
+    assert!(!opens(&long(&bomb).0, PdfUse::Drawing));
+}
+
 /// Fonts written one in the other, deeper than anyone goes: not opened, their letters unseen.
 #[test]
 fn fonts_too_deep_to_be_looked_at_arent_opened() {
