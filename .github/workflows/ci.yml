@@ -47,5 +47,14 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: ci-${{ matrix.os }}
+      # Windows keeps a closed connection's port for two minutes, and has 16,384 of them for a
+      # program's connections: the tests that cut a sync after each of its writes open more than
+      # that to their servers here, and what came next was refused its port (error 10048).
+      - name: More ports for the tests' connections
+        if: runner.os == 'Windows'
+        run: |
+          netsh int ipv4 set dynamicport tcp start=10000 num=55000
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          netsh int ipv4 show dynamicport tcp
       - name: cargo xtask ci
         run: cargo xtask ci
