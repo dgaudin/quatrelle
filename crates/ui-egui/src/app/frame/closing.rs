@@ -33,6 +33,10 @@ impl MailApp {
         if self.ui.close_now {
             self.ui.close_now = false;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            // Closed already (its close button, as the last answer came): nothing calls it off.
+            if ctx.input(|i| i.viewport().close_requested()) {
+                Self::windows_go(ctx);
+            }
         } else if ctx.input(|i| i.viewport().close_requested()) && self.session.compacting_in_place().is_some() {
             // Compact Now has the data file to itself, and redb's compaction can't be stopped part
             // way without the whole file gone through at the next start (72 s for a 45 GB one): the
@@ -77,10 +81,26 @@ impl MailApp {
                 if self.ui.put_away || ctx.input(|i| i.viewport().minimized == Some(true)) {
                     self.bring_forward(ctx);
                 }
-            } else if self.ui.restart_wanted {
-                // Restart now, and nothing stopped the close: the new version opens once installed.
-                self.services.restart_to_update();
+            } else {
+                if self.ui.restart_wanted {
+                    // Restart now, and nothing stopped the close: the new version opens once installed.
+                    self.services.restart_to_update();
+                }
+                Self::windows_go(ctx);
             }
+        }
+    }
+
+    /// The close is certain: every window goes now. What was asked last is still to be written, a
+    /// document sent to the printer, and until then a window left there doesn't answer (the desktop
+    /// offers to end Quatrelle in the middle of it).
+    fn windows_go(ctx: &egui::Context) {
+        let mut windows: Vec<egui::ViewportId> = ctx.input(|i| i.raw.viewports.keys().copied().collect());
+        if !windows.contains(&egui::ViewportId::ROOT) {
+            windows.push(egui::ViewportId::ROOT);
+        }
+        for id in windows {
+            ctx.send_viewport_cmd_to(id, egui::ViewportCommand::Visible(false));
         }
     }
 

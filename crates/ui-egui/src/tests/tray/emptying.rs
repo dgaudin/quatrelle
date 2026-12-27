@@ -56,6 +56,7 @@ fn quitting_asks_and_putting_away_does_not() {
     assert_eq!(deleted(&mut a), 2, "Enter deletes nothing");
     let told = pass(&ctx, &mut a, true);
     assert!(!told.contains(&ViewportCommand::CancelClose) && a.ui.dialog.is_none(), "it closes, asked once: {told:?}");
+    assert!(told.contains(&ViewportCommand::Visible(false)), "its window gone while the last of it is written: {told:?}");
     assert_eq!(deleted(&mut a), 2);
     let _ = std::fs::remove_dir_all(dir);
 }

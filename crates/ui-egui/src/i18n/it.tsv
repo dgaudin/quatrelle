@@ -4864,6 +4864,7 @@ key	Right	Destra
 	Reminder for new all-day events	Promemoria dei nuovi eventi di un giorno intero
 	Empty Deleted Items	Svuota la posta eliminata
 	Empty Deleted Items when Quatrelle quits	Svuotare la posta eliminata alla chiusura di Quatrelle
+	With Quatrelle kept in the notification area, closing its window doesn't quit: it asks when you choose Exit.	Se Quatrelle resta nell'area di notifica, chiudere la finestra non lo chiude: la domanda viene posta quando scegli Esci.
 	Empty Deleted Items?	Svuotare la posta eliminata?
 	These messages will be deleted for good:	Questi messaggi saranno eliminati definitivamente:
 	{account}: {n}	{account}: {n}

@@ -15,6 +15,10 @@ pub(super) fn card(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>)
         o.setting(ui, true, label, None, &mut |ui| start_folder(ui, s, label, acts));
         let label = tl!("Empty Deleted Items when Quatrelle quits");
         let mut about = tl!("It asks each time, with the number of messages in each account. They are deleted for good.").to_string();
+        if s.prefs.keep_running {
+            about.push(' ');
+            about.push_str(tl!("With Quatrelle kept in the notification area, closing its window doesn't quit: it asks when you choose Exit."));
+        }
         if s.accounts.iter().any(|a| a.config.keeps_online()) {
             about.push(' ');
             about.push_str(tl!("An account that keeps nothing on this computer is left as it is."));

@@ -4864,6 +4864,7 @@ key	Right	Direita
 	Reminder for new all-day events	Lembrete dos novos eventos de dia inteiro
 	Empty Deleted Items	Esvaziar itens excluídos
 	Empty Deleted Items when Quatrelle quits	Esvaziar os itens excluídos ao sair do Quatrelle
+	With Quatrelle kept in the notification area, closing its window doesn't quit: it asks when you choose Exit.	Com o Quatrelle mantido na área de notificação, fechar a janela não o encerra: a pergunta é feita quando você escolhe Sair.
 	Empty Deleted Items?	Esvaziar os itens excluídos?
 	These messages will be deleted for good:	Estas mensagens serão excluídas definitivamente:
 	{account}: {n}	{account}: {n}

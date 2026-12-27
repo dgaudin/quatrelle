@@ -4864,6 +4864,7 @@ key	Right	오른쪽 화살표
 	Reminder for new all-day events	새 종일 일정의 미리 알림
 	Empty Deleted Items	지운 편지함 비우기
 	Empty Deleted Items when Quatrelle quits	Quatrelle을 끝낼 때 지운 편지함 비우기
+	With Quatrelle kept in the notification area, closing its window doesn't quit: it asks when you choose Exit.	Quatrelle을 알림 영역에 남겨 두면 창을 닫아도 종료되지 않습니다. 끝내기를 선택할 때 묻습니다.
 	Empty Deleted Items?	지운 편지함을 비울까요?
 	These messages will be deleted for good:	다음 메시지가 완전히 지워집니다:
 	{account}: {n}	{account}: {n}개

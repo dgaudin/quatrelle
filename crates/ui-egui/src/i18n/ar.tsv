@@ -4870,6 +4870,7 @@ key	Right	سهم لليمين
 	Reminder for new all-day events	تذكير الأحداث الجديدة التي تستمر طوال اليوم
 	Empty Deleted Items	إفراغ العناصر المحذوفة
 	Empty Deleted Items when Quatrelle quits	إفراغ العناصر المحذوفة عند إنهاء Quatrelle
+	With Quatrelle kept in the notification area, closing its window doesn't quit: it asks when you choose Exit.	عند إبقاء Quatrelle في منطقة الإشعارات، لا يؤدي إغلاق نافذته إلى إنهائه: يُطرح السؤال عند اختيار «خروج».
 	Empty Deleted Items?	هل تريد إفراغ العناصر المحذوفة؟
 	These messages will be deleted for good:	ستُحذف هذه الرسائل نهائيًا:
 	{account}: {n}	{account}: {n}

@@ -14,6 +14,12 @@ A `.csv` or a `.vcf` opened with Quatrelle does the same as **Import contacts**.
 People; and when the page is opened from People, those the search there finds. The page says how
 many, and which, before the file is written, and the notice says it again after.
 
+**Where contacts brought in go:** the address book chosen in People, else the one of the account on
+screen. With more than one that can be written, the question asked before anything is added has the
+list of them, each with its account; another picked, the file is read again for who is there already.
+One shared with you to be read only isn't in the list. A calendar file has its list of calendars
+the same way.
+
 **Agents and the command line** have `file.open`, `file.add`, `contacts.exportCsv` and
 `contacts.exportVcf`. An agent can use them, and you're asked each time first: for an export, the
 question says where the file would be saved, how many contacts would be in it, and which.

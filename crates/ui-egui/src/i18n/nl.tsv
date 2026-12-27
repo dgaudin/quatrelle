@@ -4863,6 +4863,7 @@ key	Right	Rechts
 	Reminder for new all-day events	Herinnering voor nieuwe afspraken van een hele dag
 	Empty Deleted Items	Verwijderde items leegmaken
 	Empty Deleted Items when Quatrelle quits	Verwijderde items leegmaken bij het afsluiten van Quatrelle
+	With Quatrelle kept in the notification area, closing its window doesn't quit: it asks when you choose Exit.	Blijft Quatrelle in het systeemvak, dan sluit u het niet af door het venster te sluiten: dit wordt gevraagd als u Afsluiten kiest.
 	Empty Deleted Items?	Verwijderde items leegmaken?
 	These messages will be deleted for good:	Deze berichten worden definitief verwijderd:
 	{account}: {n}	{account}: {n}

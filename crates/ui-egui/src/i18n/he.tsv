@@ -4862,6 +4862,7 @@ key	Right	חץ ימינה
 	Reminder for new all-day events	תזכורת לאירועים חדשים של יום שלם
 	Empty Deleted Items	ריקון הפריטים שנמחקו
 	Empty Deleted Items when Quatrelle quits	לרוקן את הפריטים שנמחקו ביציאה מ־Quatrelle
+	With Quatrelle kept in the notification area, closing its window doesn't quit: it asks when you choose Exit.	כאשר Quatrelle נשאר באזור ההודעות, סגירת החלון אינה יוצאת ממנו: השאלה נשאלת כשבוחרים ביציאה.
 	Empty Deleted Items?	לרוקן את הפריטים שנמחקו?
 	These messages will be deleted for good:	ההודעות האלה יימחקו לצמיתות:
 	{account}: {n}	{account}: {n}

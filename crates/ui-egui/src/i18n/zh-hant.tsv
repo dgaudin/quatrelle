@@ -4876,6 +4876,7 @@ key	Right	向右鍵
 	Reminder for new all-day events	新全天活動的提醒
 	Empty Deleted Items	清空刪除的郵件
 	Empty Deleted Items when Quatrelle quits	結束 Quatrelle 時清空刪除的郵件
+	With Quatrelle kept in the notification area, closing its window doesn't quit: it asks when you choose Exit.	讓 Quatrelle 留在通知區域時，關閉視窗不會結束程式：選擇「結束」時才會詢問。
 	Empty Deleted Items?	清空刪除的郵件？
 	These messages will be deleted for good:	以下郵件將被永久刪除：
 	{account}: {n}	{account}：{n}

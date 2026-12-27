@@ -4866,6 +4866,7 @@ key	Right	Вправо
 	Reminder for new all-day events	Напоминание для новых событий на весь день
 	Empty Deleted Items	Очистить «Удалённые»
 	Empty Deleted Items when Quatrelle quits	Очищать «Удалённые» при выходе из Quatrelle
+	With Quatrelle kept in the notification area, closing its window doesn't quit: it asks when you choose Exit.	Пока Quatrelle остаётся в области уведомлений, закрытие окна не завершает его работу: вопрос задаётся при выборе команды «Выход».
 	Empty Deleted Items?	Очистить «Удалённые»?
 	These messages will be deleted for good:	Эти сообщения будут удалены навсегда:
 	{account}: {n}	{account}: {n}

@@ -4862,6 +4862,7 @@ key	Right	→
 	Reminder for new all-day events	新しい終日の予定のアラーム
 	Empty Deleted Items	削除済みアイテムを空にする
 	Empty Deleted Items when Quatrelle quits	Quatrelle の終了時に削除済みアイテムを空にする
+	With Quatrelle kept in the notification area, closing its window doesn't quit: it asks when you choose Exit.	Quatrelle を通知領域に残す設定では、ウィンドウを閉じても終了しません。「終了」を選んだときに確認します。
 	Empty Deleted Items?	削除済みアイテムを空にしますか?
 	These messages will be deleted for good:	次のメッセージが完全に削除されます:
 	{account}: {n}	{account}: {n} 件

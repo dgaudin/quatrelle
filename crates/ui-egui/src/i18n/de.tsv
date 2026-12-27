@@ -4861,6 +4861,7 @@ key	Right	Rechts
 	Reminder for new all-day events	Erinnerung für neue ganztägige Termine
 	Empty Deleted Items	Gelöschte Elemente leeren
 	Empty Deleted Items when Quatrelle quits	Gelöschte Elemente beim Beenden von Quatrelle leeren
+	With Quatrelle kept in the notification area, closing its window doesn't quit: it asks when you choose Exit.	Bleibt Quatrelle im Infobereich, beendet das Schließen des Fensters es nicht: Gefragt wird, wenn Sie „Beenden“ wählen.
 	Empty Deleted Items?	Gelöschte Elemente leeren?
 	These messages will be deleted for good:	Diese Nachrichten werden endgültig gelöscht:
 	{account}: {n}	{account}: {n}

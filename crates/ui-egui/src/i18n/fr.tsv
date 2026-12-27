@@ -4865,6 +4865,7 @@ key	Right	Droite
 	Reminder for new all-day events	Rappel des nouvelles journées entières
 	Empty Deleted Items	Vider les éléments supprimés
 	Empty Deleted Items when Quatrelle quits	Vider les éléments supprimés en quittant Quatrelle
+	With Quatrelle kept in the notification area, closing its window doesn't quit: it asks when you choose Exit.	Tant que Quatrelle reste dans la zone de notification, fermer sa fenêtre ne le quitte pas : la question est posée quand vous choisissez Quitter.
 	Empty Deleted Items?	Vider les éléments supprimés ?
 	These messages will be deleted for good:	Ces messages seront effacés définitivement :
 	{account}: {n}	{account} : {n}

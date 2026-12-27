@@ -4865,6 +4865,7 @@ key	Right	Derecha
 	Reminder for new all-day events	Recordatorio de los eventos nuevos de todo el día
 	Empty Deleted Items	Vaciar elementos eliminados
 	Empty Deleted Items when Quatrelle quits	Vaciar los elementos eliminados al salir de Quatrelle
+	With Quatrelle kept in the notification area, closing its window doesn't quit: it asks when you choose Exit.	Si Quatrelle sigue en el área de notificación, cerrar su ventana no lo cierra: se pregunta al elegir Salir.
 	Empty Deleted Items?	¿Vaciar los elementos eliminados?
 	These messages will be deleted for good:	Estos mensajes se eliminarán definitivamente:
 	{account}: {n}	{account}: {n}

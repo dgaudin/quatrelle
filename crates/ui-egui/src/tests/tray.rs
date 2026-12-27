@@ -172,7 +172,8 @@ fn without_a_notification_area_closing_quits() {
             assert!(area.borrow().shown.iter().all(|i| !i.shown), "no icon without new mail");
         }
         let told = pass(&ctx, &mut a, true);
-        assert!(!told.contains(&ViewportCommand::CancelClose) && !told.contains(&ViewportCommand::Visible(false)), "{hosted} {keep}: {told:?}");
+        assert!(!told.contains(&ViewportCommand::CancelClose) && !a.ui.put_away, "{hosted} {keep}: {told:?}");
+        assert!(told.contains(&ViewportCommand::Visible(false)), "gone at once, whatever is still written: {told:?}");
         let _ = std::fs::remove_dir_all(dir);
     }
 }
