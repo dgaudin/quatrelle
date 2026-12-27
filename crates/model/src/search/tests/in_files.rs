@@ -102,9 +102,15 @@ fn a_number_in_a_phrase_doesnt_hide_it() {
     let beside = |w: &str, docs: std::ops::Range<u64>, out: &mut BTreeSet<u32>| {
         out.extend(files.prefix(w).into_iter().filter(|d| docs.contains(&u64::from(*d))))
     };
-    let of = |q: &str| ix.candidates_in(&Query::parse(q), .., &|w, d, out| beside(w, d.clone(), out)).len();
-    assert_eq!((of("\"invoice 2026\""), of("infile:\"invoice 2026\""), of("infile:\"receipt 2026\"")), (1, 1, 0));
-    assert_eq!((of("infile:2026"), of("infile:\"2026\"")), (0, 0), "alone, it isn't looked for");
+    let of = |ix: &Index, q: &str| ix.candidates_in(&Query::parse(q), .., &|w, d, out| beside(w, d.clone(), out)).len();
+    assert_eq!((of(&ix, "\"invoice 2026\""), of(&ix, "infile:\"invoice 2026\""), of(&ix, "infile:\"receipt 2026\"")), (1, 1, 0));
+    assert_eq!((of(&ix, "infile:2026"), of(&ix, "infile:\"2026\"")), (0, 0), "alone, it isn't looked for");
+    // In the messages themselves the number still tells one from another: thousands say "invoice".
+    for d in 1..50 {
+        ix.add(d, &format!("invoice {}", 4000 + d));
+    }
+    assert_eq!((of(&ix, "\"invoice 4021\""), of(&ix, "\"invoice 2026\"")), (2, 1), "it, and the one whose file may say it");
+    assert_eq!(ix.candidates(&Query::parse("\"invoice 4021\"")).len(), 1, "no files known");
 }
 
 /// Two words asked of the files are found in two files of a message, by the index and by reading

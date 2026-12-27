@@ -373,11 +373,12 @@ impl Index {
                     Term::Words(f, _) | Term::Phrase(f, _) => f,
                     _ => &Field::Any,
                 };
-                let mut words = text_words(t);
-                // The numbers of the files aren't kept: a phrase that may be in one is looked for
-                // by its other words, and read there.
-                if matches!((t, field), (Term::Phrase(..), Field::Any | Field::Files)) && words.iter().any(|w| !is_number(w)) {
-                    words.retain(|w| !is_number(w));
+                let words = text_words(t);
+                if matches!((t, field), (Term::Phrase(..), Field::Any | Field::Files))
+                    && words.iter().any(|w| is_number(w))
+                    && words.iter().any(|w| !is_number(w))
+                {
+                    return Some(self.holding_numbered(&words, *field == Field::Files, docs, beside));
                 }
                 for w in words {
                     let mut hits = if *field == Field::Files { BTreeSet::new() } else { self.prefix_in(&w, docs.clone()) };
@@ -396,6 +397,36 @@ impl Index {
                 acc
             }
         }
+    }
+
+    /// The documents that may hold a phrase with numbers and other words. The numbers of the files
+    /// aren't kept: in one, it's looked for by its other words, and read there. In the message
+    /// itself (not when it's for the `files` alone) by all of them.
+    fn holding_numbered(&self, words: &[String], files: bool, docs: &(impl RangeBounds<u32> + Clone), beside: Beside<'_>) -> BTreeSet<u32> {
+        let all = |sets: Vec<BTreeSet<u32>>| sets.into_iter().reduce(|a, b| a.intersection(&b).copied().collect()).unwrap_or_default();
+        let mut found = if files { BTreeSet::new() } else { all(words.iter().map(|w| self.prefix_in(w, docs.clone())).collect()) };
+        let (start, end) = span(docs);
+        let theirs: Vec<(&String, BTreeSet<u32>)> = words
+            .iter()
+            .filter(|w| !is_number(w))
+            .map(|w| {
+                let mut hits = BTreeSet::new();
+                beside(w, start..end, &mut hits);
+                (w, hits)
+            })
+            .collect();
+        let near: BTreeSet<u32> = theirs.iter().flat_map(|(_, hits)| hits).copied().collect();
+        if near.is_empty() {
+            return found;
+        }
+        let either = |(w, mut hits): (&String, BTreeSet<u32>)| {
+            if !files {
+                hits.extend(self.prefix_in(w, docs.clone()));
+            }
+            hits
+        };
+        found.extend(all(theirs.into_iter().map(either).collect()).intersection(&near));
+        found
     }
 }
 
