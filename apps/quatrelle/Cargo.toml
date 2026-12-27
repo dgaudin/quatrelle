@@ -149,12 +149,11 @@ winit = { version = "0.30", default-features = false, features = ["wayland-csd-a
 # API: each runs its calls in `zbus::block_on` (the reminder notifications too: notify-rust's
 # handle is async there), and the portals' answers are taken off the signal stream with
 # futures-lite's `next` (the version notify-rust uses).
-zbus = { version = "6", default-features = false, features = ["default-rt"] }
+zbus = { version = "6.9", default-features = false, features = ["default-rt"] }
 futures-lite = "2.6"
 # The envelope in the notification area while new mail is unread (`desktop/tray.rs`): a
-# StatusNotifierItem, on zbus 5 with async-io as AccessKit's is (ksni 0.3 and the keyring's
-# Secret Service store are still on zbus 5).
-ksni = { version = "0.3.7", default-features = false, features = ["async-io", "blocking"] }
+# StatusNotifierItem, on the zbus and the runtime above (`zruntime` is its `default-rt`).
+ksni = { version = "0.4", default-features = false, features = ["zruntime", "blocking"] }
 
 # The microphone and speakers (`media/sound/pulse.rs`): PulseAudio's protocol, which PipeWire
 # speaks too, in Rust alone, so no library of the system is linked. Only its messages are used.
@@ -169,7 +168,7 @@ wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
 # The drag test plays the user on a virtual X server (Xvfb).
 x11rb = { version = "0.13", features = ["xtest"] }
 # The notifications' tests talk to a notification server of their own, without a bus.
-zbus = { version = "6", default-features = false, features = ["default-rt", "p2p"] }
+zbus = { version = "6.9", default-features = false, features = ["default-rt", "p2p"] }
 
 # Dragging attachments out of the window to other apps (Linux and the BSDs: `xdnd.rs`).
 [target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]

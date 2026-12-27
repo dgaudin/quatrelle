@@ -27,6 +27,10 @@ mod on_their_way;
 pub(crate) mod ringing;
 #[cfg(windows)]
 pub(crate) mod toasts;
+#[cfg(test)]
+#[cfg(all(unix, not(target_os = "macos")))]
+mod unknown_field;
+
 use std::sync::Arc;
 #[cfg(all(unix, not(target_os = "macos")))]
 use std::sync::atomic::AtomicBool;
@@ -407,7 +411,7 @@ impl ksni::Tray for Item {
     fn tool_tip(&self) -> ksni::ToolTip {
         ksni::ToolTip { title: "Quatrelle".into(), description: self.shown.tip.clone(), ..Default::default() }
     }
-    fn activate(&mut self, _x: i32, _y: i32) {
+    fn activate(&mut self, _x: i32, _y: i32, _xdg_token: Option<String>) {
         tell(&self.done, self.waker.as_ref(), OPEN);
     }
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
@@ -417,23 +421,23 @@ impl ksni::Tray for Item {
         vec![
             StandardItem {
                 label: label(&self.shown.open),
-                activate: Box::new(|item: &mut Item| tell(&item.done, item.waker.as_ref(), OPEN)),
+                activate: Box::new(|item: &mut Item, _| tell(&item.done, item.waker.as_ref(), OPEN)),
                 ..Default::default()
             }
             .into(),
             ksni::MenuItem::Separator,
             StandardItem {
                 label: label(&self.shown.quit),
-                activate: Box::new(|item: &mut Item| tell(&item.done, item.waker.as_ref(), QUIT)),
+                activate: Box::new(|item: &mut Item, _| tell(&item.done, item.waker.as_ref(), QUIT)),
                 ..Default::default()
             }
             .into(),
         ]
     }
-    fn watcher_online(&self) {
+    fn tray_available(&self) {
         self.hosted.store(true, Ordering::Relaxed);
     }
-    fn watcher_offline(&self, _reason: ksni::OfflineReason) -> bool {
+    fn tray_unavailable(&self, _reason: ksni::Error) -> bool {
         self.hosted.store(false, Ordering::Relaxed);
         true
     }

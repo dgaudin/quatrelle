@@ -44,6 +44,13 @@ ignore = [
     # gtk 0.18 brings in glib 0.18 for the `drag` crate (dragging mail out to other Linux apps).
     # The flagged `VariantStrIter` is never called here, and no `drag` release has moved on yet.
     { id = "RUSTSEC-2024-0429", reason = "glib via drag's gtk 0.18; VariantStrIter unused" },
+    # A D-Bus message with a header field nobody knows (or, before zbus 6, a flag) cuts a program off
+    # from the bus. Quatrelle's own zbus, its notifications' and its tray icon's, is one with the fix
+    # (6.9, tried in `desktop/tray/unknown_field.rs`). Two older ones have no fix and wait for the
+    # crates that bring them: zbus 5 with AccessKit (a program of the same user could cut the screen
+    # reader off until the next start), and zbus 4 with keyring 3.6 (which connects anew for each
+    # password).
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5 via AccessKit and zbus 4 via keyring; the bus is the user's own" },
 ]
 
 # Licences (see CLAUDE.md, clean room): only the permissive ones below pass. Copyleft licences
