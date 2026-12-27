@@ -144,6 +144,7 @@ impl Worker {
             Ok(OnServer::TakenBack | OnServer::Nowhere) => Some(true),
             Err(e) if e.is_retryable() => {
                 self.not_sent(item, e);
+                self.send_again_soon();
                 None
             }
             // A copy there may go yet, or went: the user's word.

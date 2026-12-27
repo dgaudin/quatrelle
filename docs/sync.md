@@ -444,6 +444,15 @@ deletes it by EWS, then looks for it there again. Refused or not asked (`ecNotIn
 wasn't waiting), it's taken out all the same, and the user is told it may still be sent; asked for
 now, it isn't sent from here, or it would go twice.
 
+MAPI not answering for now (the network, HTTP 502 to 504, a session the server let go of) while EWS
+does isn't a refusal: the message stays in the server's Outbox, and the server is asked again a
+minute later, or at the next connection. A message taken back, or that a change takes out of there,
+is said not to be back yet, then to be once it is; the changes after that one wait with it, and a
+message asked for now waits in Quatrelle's Outbox. At the third failure in a row, whichever message
+it was for, or when the message goes in less than five minutes or at a time nothing tells, it's done
+as when refused: left there, it would go for certain. A copy that was never submitted, which nothing
+sends by itself, waits whatever its time.
+
 What the server answers is hostile: 256 KB at most, 600 `PENDING` lines, 16 cookies in 8 KB, one
 uncompressed block, every length checked; the whole is behind `catch_unwind`, a connection lasts
 two minutes at most, and the log says the host, the step and numbers only (no X.500 name,

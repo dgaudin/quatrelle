@@ -2722,6 +2722,7 @@ presence	Offline	Не в сети
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server yet and may still be sent; it's tried again as soon as the server answers	сообщение, удалённое из папки «Исходящие» или возвращённое для изменения, пока не удалось забрать с сервера, и оно ещё может быть отправлено; попытка повторится, как только сервер ответит
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server and may still be sent; check the account's Outbox and Sent Items	сообщение, удалённое из папки «Исходящие» или возвращённое для изменения, не удалось забрать с сервера, и оно ещё может быть отправлено; проверьте папки «Исходящие» и «Отправленные» учётной записи
 	a message deleted from the Outbox, or taken back to be changed, had already been sent by the server	сообщение, удалённое из папки «Исходящие» или возвращённое для изменения, уже было отправлено сервером
+	a message deleted from the Outbox, or taken back to be changed, has now been taken back from the server: it won't be sent	сообщение, удалённое из папки «Исходящие» или возвращённое для изменения, теперь удалось забрать с сервера: оно не будет отправлено
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	сообщения больше нет
 	the message can't be read	не удаётся прочитать сообщение

@@ -45,10 +45,14 @@ pub struct MapiScript {
     pub missing: bool,
     /// Answered with this HTTP status, this many times.
     pub status: Option<(u16, usize)>,
+    /// Requests cut off unanswered, nothing carried out, this many times.
+    pub cut: usize,
     /// The sign-in is refused there (401), though EWS takes it.
     pub refuses_sign_in: bool,
     /// The `X-ResponseCode` a request type is answered with, in the header or after `DONE`.
     pub code: Option<(&'static str, u32, bool)>,
+    /// So many of them carried out first.
+    pub code_after: usize,
     pub compressed: bool,
     /// Masked though asked not to.
     pub masked: bool,
@@ -238,6 +242,9 @@ impl Data {
             *left -= 1;
             return Answer::Sent { status: *status, headers: Vec::new(), body: Vec::new() };
         }
+        if super::super::server::take_one(&mut self.mapi.script.cut) {
+            return Answer::Cut;
+        }
         self.release_due();
         // What every request says of itself.
         let named = header("X-RequestId");
@@ -253,6 +260,7 @@ impl Data {
         }
         if let Some((k, code, late)) = self.mapi.script.code
             && k == kind
+            && !super::super::server::take_one(&mut self.mapi.script.code_after)
         {
             let headers = vec![("X-ResponseCode".into(), if late { 0 } else { code }.to_string())];
             return Answer::Sent { status: 200, headers, body: framed(0, code, &[]) };

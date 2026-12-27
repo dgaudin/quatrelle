@@ -2719,6 +2719,7 @@ presence	Offline	Offline
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server yet and may still be sent; it's tried again as soon as the server answers	een bericht dat uit Postvak UIT is verwijderd of teruggehaald om te wijzigen, kon nog niet van de server worden teruggehaald en kan nog worden verzonden; het wordt opnieuw geprobeerd zodra de server antwoordt
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server and may still be sent; check the account's Outbox and Sent Items	een bericht dat uit Postvak UIT is verwijderd of teruggehaald om te wijzigen, kon niet van de server worden teruggehaald en kan nog worden verzonden; controleer Postvak UIT en Verzonden items van het account
 	a message deleted from the Outbox, or taken back to be changed, had already been sent by the server	een bericht dat uit Postvak UIT is verwijderd of teruggehaald om te wijzigen, was al door de server verzonden
+	a message deleted from the Outbox, or taken back to be changed, has now been taken back from the server: it won't be sent	een bericht dat uit Postvak UIT is verwijderd of teruggehaald om te wijzigen, is nu van de server teruggehaald: het wordt niet verzonden
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	het bericht is er niet meer
 	the message can't be read	het bericht kan niet worden gelezen

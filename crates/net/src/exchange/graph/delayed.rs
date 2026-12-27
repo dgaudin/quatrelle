@@ -163,5 +163,5 @@ pub(crate) fn recall(c: &Client, mid: &str) -> Result<Recalled> {
         Err(e) => Err(e),
     };
     // Taken out of there, it's cancelled: Graph has no other way.
-    delayed::recall(|| in_folder(c, "outbox", mid), || Ok(!in_folder(c, "sentitems", mid)?.is_empty()), |_| None, take_out)
+    delayed::recall(|| in_folder(c, "outbox", mid), || Ok(!in_folder(c, "sentitems", mid)?.is_empty()), |_| Ok(None), take_out)
 }

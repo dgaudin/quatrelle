@@ -276,6 +276,10 @@ impl Worker {
             for j in urgent {
                 self.handle(j);
             }
+            // A message the server couldn't be asked back for may go before the pass ends.
+            if !self.closed {
+                self.ask_again_when_due();
+            }
             if self.closed || self.conn.is_none() {
                 return;
             }

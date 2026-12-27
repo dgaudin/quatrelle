@@ -2720,6 +2720,7 @@ presence	Offline	Offline
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server yet and may still be sent; it's tried again as soon as the server answers	un messaggio eliminato dalla Posta in uscita, o ripreso per modificarlo, non è ancora stato ritirato dal server e può ancora essere inviato; si riprova appena il server risponde
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server and may still be sent; check the account's Outbox and Sent Items	un messaggio eliminato dalla Posta in uscita, o ripreso per modificarlo, non è stato ritirato dal server e può ancora essere inviato; controlla la Posta in uscita e la Posta inviata dell'account
 	a message deleted from the Outbox, or taken back to be changed, had already been sent by the server	un messaggio eliminato dalla Posta in uscita, o ripreso per modificarlo, era già stato inviato dal server
+	a message deleted from the Outbox, or taken back to be changed, has now been taken back from the server: it won't be sent	un messaggio eliminato dalla Posta in uscita, o ripreso per modificarlo, è stato ora ritirato dal server: non sarà inviato
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	il messaggio non c’è più
 	the message can't be read	il messaggio non può essere letto

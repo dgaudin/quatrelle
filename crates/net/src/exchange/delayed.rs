@@ -85,18 +85,19 @@ pub(crate) enum Recalled {
 
 /// Take a message back from the server's Outbox. `waiting`: its copies there, by their ids;
 /// `sent`: whether it's in Sent Items; `call_off`: ask the server not to send those copies, whether
-/// it said it won't (`None`: there's no asking it, one out of its Outbox isn't sent); `take_out`: take one out, whether it was there, called off or not. The server
-/// is asked again once they're out: only what it says then tells.
+/// it said it won't (`None`: there's no asking it, one out of its Outbox isn't sent; an error: it
+/// can't be asked for now, and they're left there); `take_out`: take one out, whether it was there,
+/// called off or not. The server is asked again once they're out: only what it says then tells.
 pub(crate) fn recall(
     waiting: impl Fn() -> Result<Vec<String>, NetError>,
     sent: impl Fn() -> Result<bool, NetError>,
-    call_off: impl FnOnce(&[String]) -> Option<bool>,
+    call_off: impl FnOnce(&[String]) -> Result<Option<bool>, NetError>,
     take_out: impl Fn(&str) -> Result<bool, NetError>,
 ) -> Result<Recalled, NetError> {
     let copies = waiting()?;
     let mut all = !copies.is_empty();
     let mut refused = None;
-    let off = if copies.is_empty() { None } else { call_off(&copies) };
+    let off = if copies.is_empty() { None } else { call_off(&copies)? };
     for id in &copies {
         match take_out(id) {
             Ok(there) => all &= there,

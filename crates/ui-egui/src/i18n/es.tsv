@@ -2721,6 +2721,7 @@ presence	Offline	Desconectado
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server yet and may still be sent; it's tried again as soon as the server answers	un mensaje eliminado de la Bandeja de salida, o recuperado para modificarlo, aún no se pudo retirar del servidor y puede enviarse; se volverá a intentar en cuanto el servidor responda
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server and may still be sent; check the account's Outbox and Sent Items	un mensaje eliminado de la Bandeja de salida, o recuperado para modificarlo, no se pudo retirar del servidor y aún puede enviarse; comprueba la Bandeja de salida y los Elementos enviados de la cuenta
 	a message deleted from the Outbox, or taken back to be changed, had already been sent by the server	un mensaje eliminado de la Bandeja de salida, o recuperado para modificarlo, ya había sido enviado por el servidor
+	a message deleted from the Outbox, or taken back to be changed, has now been taken back from the server: it won't be sent	un mensaje eliminado de la Bandeja de salida, o recuperado para modificarlo, ya se ha retirado del servidor: no se enviará
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	el mensaje ya no está
 	the message can't be read	no se puede leer el mensaje

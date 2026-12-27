@@ -2718,6 +2718,7 @@ presence	Offline	לא מחובר
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server yet and may still be sent; it's tried again as soon as the server answers	הודעה שנמחקה מהדואר היוצא, או הוחזרה לשינוי, עדיין לא הוחזרה מהשרת והיא עשויה להישלח; ייעשה ניסיון נוסף ברגע שהשרת יענה
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server and may still be sent; check the account's Outbox and Sent Items	הודעה שנמחקה מהדואר היוצא, או הוחזרה לשינוי, לא ניתן היה להחזיר מהשרת והיא עדיין עשויה להישלח; בדוק את הדואר היוצא ואת הפריטים שנשלחו של החשבון
 	a message deleted from the Outbox, or taken back to be changed, had already been sent by the server	הודעה שנמחקה מהדואר היוצא, או הוחזרה לשינוי, כבר נשלחה על ידי השרת
+	a message deleted from the Outbox, or taken back to be changed, has now been taken back from the server: it won't be sent	הודעה שנמחקה מהדואר היוצא, או הוחזרה לשינוי, הוחזרה כעת מהשרת: היא לא תישלח
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	ההודעה כבר לא קיימת
 	the message can't be read	לא ניתן לקרוא את ההודעה

@@ -2721,6 +2721,7 @@ presence	Offline	Hors ligne
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server yet and may still be sent; it's tried again as soon as the server answers	un message supprimé de la boîte d’envoi, ou repris pour être modifié, n’a pas encore pu être repris au serveur et peut encore partir ; Quatrelle réessaie dès que le serveur répond
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server and may still be sent; check the account's Outbox and Sent Items	un message supprimé de la boîte d’envoi, ou repris pour être modifié, n’a pas pu être repris au serveur et peut encore partir ; vérifiez la boîte d’envoi et les éléments envoyés du compte
 	a message deleted from the Outbox, or taken back to be changed, had already been sent by the server	un message supprimé de la boîte d’envoi, ou repris pour être modifié, avait déjà été envoyé par le serveur
+	a message deleted from the Outbox, or taken back to be changed, has now been taken back from the server: it won't be sent	un message supprimé de la boîte d’envoi, ou repris pour être modifié, a maintenant été repris au serveur : il ne partira pas
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	le message n’est plus là
 	the message can't be read	le message ne peut pas être lu

@@ -2718,6 +2718,7 @@ presence	Offline	オフライン
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server yet and may still be sent; it's tried again as soon as the server answers	送信トレイから削除した、または変更のために取り戻したメッセージをまだサーバーから取り戻せていません。送信される可能性があります。サーバーが応答しだい再試行します
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server and may still be sent; check the account's Outbox and Sent Items	送信トレイから削除した、または変更のために取り戻したメッセージをサーバーから取り戻せませんでした。まだ送信される可能性があります。アカウントの送信トレイと送信済みアイテムを確認してください
 	a message deleted from the Outbox, or taken back to be changed, had already been sent by the server	送信トレイから削除した、または変更のために取り戻したメッセージは、すでにサーバーから送信されていました
+	a message deleted from the Outbox, or taken back to be changed, has now been taken back from the server: it won't be sent	送信トレイから削除した、または変更のために取り戻したメッセージをサーバーから取り戻しました。送信されません
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	メッセージがもうありません
 	the message can't be read	メッセージを読み取れません

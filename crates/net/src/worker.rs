@@ -518,6 +518,8 @@ pub(crate) struct Worker {
     /// disk: taken back from there at the user's word ([`Worker::withdraw_all`]), and the user
     /// told of one the server still has after its time ([`Worker::late_on_server`]).
     held_there: Vec<send::held::HeldThere>,
+    /// When the server that couldn't be asked about them is asked again, and what waits for that.
+    asks_again: send::held::AsksAgain,
 }
 
 /// Where an account keeps its folders' own windows.
@@ -649,6 +651,7 @@ impl Worker {
             mapi: Default::default(),
             address_book: Default::default(),
             held_there,
+            asks_again: Default::default(),
         }
     }
 

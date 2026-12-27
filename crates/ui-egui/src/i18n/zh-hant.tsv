@@ -2724,6 +2724,7 @@ presence	Offline	離線
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server yet and may still be sent; it's tried again as soon as the server answers	一封已從寄件匣刪除或取回修改的郵件尚未能從伺服器撤回，仍可能寄出；伺服器回應後會立即重試
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server and may still be sent; check the account's Outbox and Sent Items	一封已從寄件匣刪除或取回修改的郵件無法從伺服器撤回，仍可能寄出；請查看該帳戶的寄件匣和寄件備份
 	a message deleted from the Outbox, or taken back to be changed, had already been sent by the server	一封已從寄件匣刪除或取回修改的郵件先前已由伺服器寄出
+	a message deleted from the Outbox, or taken back to be changed, has now been taken back from the server: it won't be sent	一封已從寄件匣刪除或取回修改的郵件現已從伺服器撤回，不會寄出
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	這封郵件已不在
 	the message can't be read	無法讀取這封郵件

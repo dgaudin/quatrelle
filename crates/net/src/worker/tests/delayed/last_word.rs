@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::fakes::fake_ews::Grommunio;
-use crate::worker::send::held::{HELD_THERE, MAY_STILL_GO, NOT_BACK_YET, WENT_ALREADY};
+use crate::worker::send::held::{BACK_NOW, HELD_THERE, MAY_STILL_GO, NOT_BACK_YET, WENT_ALREADY};
 
 /// What the user does, as the window writes it (`engine`'s `session/outbox.rs`).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -236,7 +236,7 @@ fn one_sent_already_is_said() {
 }
 
 /// Offline as the word came, or Quatrelle closed: written down, said once, and done at the next
-/// connection.
+/// connection, which is said too.
 #[test]
 fn offline_it_is_taken_back_at_the_next_connection() {
     let rig = exchange("Exchange");
@@ -255,7 +255,7 @@ fn offline_it_is_taken_back_at_the_next_connection() {
     let mut w = connected(&rig, &store, &pool);
     w.flush_outbox();
     assert!(rig.in_folder("outbox").is_empty());
-    assert_eq!(notices(&pool), Vec::<String>::new());
+    assert_eq!(notices(&pool), [BACK_NOW]);
     assert!(w.held_there.is_empty());
 }
 

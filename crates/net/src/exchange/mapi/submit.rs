@@ -33,11 +33,11 @@ const LASTS: Duration = Duration::from_secs(120);
 
 /// How many times in a row MAPI not answering (the network, HTTP 503) leaves the message for the
 /// next round, while EWS answers; then the message waits here for its time.
-const STALLS: u8 = 3;
+pub(super) const STALLS: u8 = 3;
 
 /// `ecNotFound` of a session (`X-ResponseCode` 10, [MS-OXCMAPIHTTP] 2.2.3.3.3): the server let go
 /// of it meanwhile (a long message going up), which says nothing of the next.
-const SESSION_GONE: u32 = 10;
+pub(super) const SESSION_GONE: u32 = 10;
 
 /// What the account's worker knows of its server's MAPI, as long as it runs.
 #[derive(Default)]
@@ -52,6 +52,8 @@ pub(crate) struct Known {
     sessions: u64,
     /// The times in a row it didn't answer.
     stalls: u8,
+    /// The same, asked to call a message off.
+    pub(super) stalled: Option<super::abort::Stalled>,
     /// The message being handed over: the item made on the server, and whether its submission
     /// began to go out.
     made: Option<String>,

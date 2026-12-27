@@ -485,6 +485,8 @@ impl Worker {
             if self.closed {
                 break;
             }
+            // A message the server couldn't be asked back for may go before the pass ends.
+            self.ask_again_when_due();
             // Free meanwhile: the Inbox looked at when its time comes, once a reader has read it.
             if *inbox_read {
                 self.look_during_full_sync();

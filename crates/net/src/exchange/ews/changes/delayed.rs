@@ -109,10 +109,11 @@ fn delete(c: &Client, id: &str) -> Result<bool> {
 
 /// Take copies of a message that weren't submitted ([`Found::Unsent`]) out of the server's
 /// Outbox, so they never go from there: those it doesn't say are drafts are called off first.
-/// Whether every one was still there and won't go: one that left meanwhile may have gone.
+/// Whether every one was still there and won't go: one that left meanwhile may have gone. An error
+/// to try again after ([`NetError::is_retryable`]): some may be there still.
 pub(crate) fn take_back(c: &Client, known: &mut Known, ids: &[String]) -> Result<bool> {
     let unsaid: Vec<Waiting> = looked_at(c, ids)?.into_iter().filter(|w| w.flags.is_none_or(|f| f & UNSENT == 0)).collect();
-    let mut all = call_off(c, known, &unsaid);
+    let mut all = call_off(c, known, &unsaid, true)?;
     for id in ids {
         all &= delete(c, id)?;
     }
@@ -120,14 +121,16 @@ pub(crate) fn take_back(c: &Client, known: &mut Known, ids: &[String]) -> Result
 }
 
 /// The message `mid` (its Message-ID, without brackets), handed to the server to be sent at its
-/// time, taken back from its Outbox: called off ([`call_off`]), then deleted there.
-pub(crate) fn recall(c: &Client, known: &mut Known, mid: &str) -> Result<Recalled> {
+/// time, taken back from its Outbox: called off ([`call_off`]), then deleted there. `can_wait`:
+/// left there while the server can't be asked not to send it, for that to be tried again.
+pub(crate) fn recall(c: &Client, known: &mut Known, mid: &str, can_wait: bool) -> Result<Recalled> {
     let waiting = || Ok(in_folder(c, "outbox", mid)?.into_iter().map(|h| h.id).collect());
     let off = |ids: &[String]| match looked_at(c, ids) {
-        Ok(there) => Some(call_off(c, known, &there)),
+        Ok(there) => call_off(c, known, &there, can_wait).map(Some),
+        Err(e) if can_wait && e.is_retryable() => Err(e),
         Err(e) => {
             log::warn!("ews: a message to call off couldn't be looked at: {e}");
-            Some(false)
+            Ok(Some(false))
         }
     };
     delayed::recall(waiting, || Ok(!in_folder(c, "sentitems", mid)?.is_empty()), off, |id| delete(c, id))
@@ -139,6 +142,8 @@ pub(crate) struct Waiting {
     pub(crate) message_id: String,
     /// What the server says of it (`PidTagMessageFlags`), when it says it.
     flags: Option<i64>,
+    /// When it's to go (`PidTagDeferredSendTime`), when the server says it.
+    pub(crate) at: Option<i64>,
     /// Its EntryID, as EWS gives it.
     entry: Vec<u8>,
 }
@@ -161,6 +166,7 @@ pub(crate) fn looked_at(c: &Client, ids: &[String]) -> Result<Vec<Waiting>> {
         let doc = c.call(&format!(
             "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties><t:FieldURI FieldURI=\"message:InternetMessageId\"/>\
              <t:ExtendedFieldURI PropertyTag=\"{MESSAGE_FLAGS}\" PropertyType=\"Integer\"/>\
+             <t:ExtendedFieldURI PropertyTag=\"{DEFERRED_SEND_TIME}\" PropertyType=\"SystemTime\"/>\
              <t:ExtendedFieldURI PropertyTag=\"{ENTRY_ID}\" PropertyType=\"Binary\"/></t:AdditionalProperties></m:ItemShape>\
              <m:ItemIds>{items}</m:ItemIds></m:GetItem>"
         ))?;
@@ -175,6 +181,7 @@ pub(crate) fn looked_at(c: &Client, ids: &[String]) -> Result<Vec<Waiting>> {
             there.push(Waiting {
                 message_id: mid.trim_start_matches('<').trim_end_matches('>').to_string(),
                 flags: extended(it, MESSAGE_FLAGS),
+                at: extended_text(it, DEFERRED_SEND_TIME).and_then(quatrelle_jmap::utc_date),
                 entry: entry.unwrap_or_default(),
             });
         }
@@ -183,10 +190,10 @@ pub(crate) fn looked_at(c: &Client, ids: &[String]) -> Result<Vec<Waiting>> {
 }
 
 /// Ask the server not to send those messages ([`crate::exchange::mapi::abort`]): whether it said
-/// it won't send any of them.
-pub(crate) fn call_off(c: &Client, known: &mut Known, waiting: &[Waiting]) -> bool {
+/// it won't send any of them. `can_wait`: one that can't be asked for now is an error.
+pub(crate) fn call_off(c: &Client, known: &mut Known, waiting: &[Waiting], can_wait: bool) -> Result<bool> {
     let entries: Vec<Vec<u8>> = waiting.iter().map(|w| w.entry.clone()).collect();
-    abort(c, known, &entries).iter().all(|said| *said == Aborted::Off)
+    Ok(abort(c, known, &entries, can_wait)?.iter().all(|said| *said == Aborted::Off))
 }
 
 /// The most messages of the server's Outbox looked at before it's emptied.

@@ -22,6 +22,10 @@ const HELD_MAX: usize = 256;
 const HELD_BYTES: u64 = 1 << 20;
 /// How long before a message the server couldn't be asked back for is asked for again.
 const ASKED_BACK_AGAIN: Duration = Duration::from_secs(60);
+/// This close to its time (seconds), a message isn't left in the server's Outbox for that: taken
+/// out of there, it may still not go. Longer than the tries take, which something long (the
+/// calendars read in full) can hold up.
+const TOO_CLOSE: i64 = 300;
 
 /// Said when a message deleted from the Outbox, or taken back to be changed, was sent already.
 pub(crate) const WENT_ALREADY: &str = "a message deleted from the Outbox, or taken back to be changed, had already been sent by the server";
@@ -29,6 +33,9 @@ pub(crate) const WENT_ALREADY: &str = "a message deleted from the Outbox, or tak
 pub(crate) const MAY_STILL_GO: &str = "a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server and may still be sent; check the account's Outbox and Sent Items";
 /// Said when the server couldn't be asked for it back for now.
 pub(crate) const NOT_BACK_YET: &str = "a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server yet and may still be sent; it's tried again as soon as the server answers";
+/// Said when it's taken back from there after all, the user told before that it might still go.
+pub(crate) const BACK_NOW: &str =
+    "a message deleted from the Outbox, or taken back to be changed, has now been taken back from the server: it won't be sent";
 /// Kept with a message asked for now that the server won't give back: sent from here, it would go twice.
 pub(crate) const HELD_THERE: &str = "the server has it to send at its time and wouldn't give it back, so it wasn't sent now; delete it from the account's Outbox on the server, then send it again";
 /// Kept with a message asked for now that the server took, and has nowhere any more.
@@ -126,6 +133,36 @@ fn save(store: &Store, account: &str, held: &mut Vec<HeldThere>) {
     }
 }
 
+/// What's asked of a server again that couldn't be asked, for now, not to send messages it has.
+#[derive(Default)]
+pub(in crate::worker) struct AsksAgain {
+    /// When. The messages taken back are asked for again then too ([`Worker::withdraw_all`]).
+    at: Option<Instant>,
+    /// A change waits for it that takes some out of the server's Outbox.
+    pub(in crate::worker) change: bool,
+    /// The user was told so.
+    pub(in crate::worker) said: bool,
+    /// So does a message asked for now.
+    send: bool,
+}
+
+impl AsksAgain {
+    /// Whether it's not time yet.
+    pub(in crate::worker) fn is_waiting(&self) -> bool {
+        self.at.is_some_and(|at| Instant::now() < at)
+    }
+
+    /// Whether it's time, which is then past.
+    pub(in crate::worker) fn is_due(&mut self) -> bool {
+        self.at.take_if(|at| *at <= Instant::now()).is_some()
+    }
+
+    /// Connected anew: no more waiting.
+    pub(in crate::worker) fn at_once(&mut self) {
+        self.at = self.at.map(|_| Instant::now());
+    }
+}
+
 /// What came of a message asked back from the server.
 enum Back {
     /// It has it no more, and won't send it.
@@ -142,6 +179,12 @@ enum Back {
     Refused(String),
     /// It couldn't be asked for now.
     Later(NetError),
+}
+
+/// Whether a message to go `at` may stay in the server's Outbox while it can't be asked not to send
+/// it: it isn't about to go. One whose time isn't known may be.
+pub(in crate::worker) fn may_stay_there(at: Option<i64>) -> bool {
+    at.is_some_and(|at| at > now().saturating_add(TOO_CLOSE))
 }
 
 impl Worker {
@@ -200,11 +243,16 @@ impl Worker {
     }
 
     /// The messages the user deleted or took back to change that the server may have, taken back
-    /// from there.
+    /// from there. Those it couldn't be asked for a moment ago wait for their time to be asked
+    /// again, or for the next connection.
     pub(in crate::worker) fn withdraw_all(&mut self) {
         let asked = self.store.outbox_recalls(&self.acc.id);
+        let not_yet = self.conn.is_some() && self.asks_again.is_waiting();
         let mut ids: Vec<u64> = Vec::new();
         for h in &mut self.held_there {
+            if not_yet && h.recall && h.told {
+                continue;
+            }
             // One whose submission began and that's no longer here was taken out by the user:
             // the server's word on it is written down before it leaves.
             if h.recall || asked.contains(&h.id) || (!h.taken && self.store.outbox_item(&self.acc.id, h.id).is_none()) {
@@ -230,7 +278,12 @@ impl Worker {
         self.write_down(id, |h| h.recall = true);
         let Some(h) = self.held_there.iter().find(|h| h.id == id).cloned() else { return };
         match self.ask_back(&h.message_id) {
-            Back::Here => log::info!("{}: message {id}, deleted or taken back here, was taken back from the server", self.acc.id),
+            Back::Here => {
+                log::info!("{}: message {id}, deleted or taken back here, was taken back from the server", self.acc.id);
+                if h.told {
+                    self.notice(BACK_NOW);
+                }
+            }
             Back::Went => self.notice(WENT_ALREADY),
             // Its submission had no answer, which the user knew.
             Back::Nowhere if !h.taken && h.told => {}
@@ -253,12 +306,44 @@ impl Worker {
     }
 
     /// The server's Outbox looked at again in a while, and what's to be taken back with it.
-    fn ask_back_soon(&mut self) {
-        let outbox = self.folders.iter().find(|f| f.role == FolderRole::Outbox && f.mailbox.is_none()).map(|f| f.path.clone());
-        if let (Some(f), Some(at)) = (outbox, Instant::now().checked_add(ASKED_BACK_AGAIN))
-            && !self.soon.iter().any(|(t, g)| *g == f && *t <= at)
-        {
-            self.soon.push((at, f));
+    pub(in crate::worker) fn ask_back_soon(&mut self) {
+        let now = Instant::now();
+        let Some(mut at) = now.checked_add(ASKED_BACK_AGAIN) else { return };
+        if let Some(f) = self.folders.iter().find(|f| f.role == FolderRole::Outbox && f.mailbox.is_none()).map(|f| f.path.clone()) {
+            // Not one whose time is past, still to be read (a full sync goes on): that would be at once.
+            match self.soon.iter().filter(|(t, g)| *g == f && *t > now && *t <= at).map(|(t, _)| *t).min() {
+                Some(sooner) => at = sooner,
+                None => self.soon.push((at, f)),
+            }
+        }
+        self.asks_again.at = Some(at);
+    }
+
+    /// The Outbox sent again once the server is asked again.
+    pub(super) fn send_again_soon(&mut self) {
+        self.asks_again.send = true;
+        self.ask_back_soon();
+    }
+
+    /// The server asked again once it's time: the messages taken back, the change that waits for it
+    /// made, the message asked for now sent.
+    pub(in crate::worker) fn ask_again_when_due(&mut self) {
+        if !self.asks_again.is_due() {
+            return;
+        }
+        self.withdraw_all();
+        // Not connected, both are at the next connection.
+        if self.conn.is_some() && std::mem::take(&mut self.asks_again.change) {
+            let first = |w: &Worker| w.store.first_op(&w.acc.id).ok().flatten();
+            let before = first(self);
+            self.replay();
+            // Undone meanwhile (the one that waits is the first): the next to wait is said.
+            if !self.asks_again.change && (before.is_none() || first(self) != before) {
+                self.asks_again.said = false;
+            }
+        }
+        if self.conn.is_some() && std::mem::take(&mut self.asks_again.send) {
+            self.flush_outbox();
         }
     }
 
@@ -269,7 +354,7 @@ impl Worker {
     pub(in crate::worker) fn late_on_server(&mut self) {
         let is_due = |h: &HeldThere| h.taken && !h.recall && h.due_in().is_zero();
         let due: Vec<HeldThere> = self.held_there.iter().filter(|h| is_due(h)).cloned().collect();
-        if due.is_empty() || self.conn.is_none() {
+        if due.is_empty() || self.conn.is_none() || self.asks_again.is_waiting() {
             return;
         }
         let mut late = false;
@@ -324,6 +409,7 @@ impl Worker {
             }
             Back::Later(e) => {
                 self.not_sent(item, e);
+                self.send_again_soon();
                 return None;
             }
             // Told already that it may have gone, the user asked for it again: their word.
@@ -350,6 +436,11 @@ impl Worker {
         }
         let mid = crate::exchange::delayed::message_id(raw).unwrap_or_default();
         self.held_there.iter().any(|h| h.recall && h.id != id && h.message_id == mid)
+    }
+
+    /// When the message `message_id` is to go from the server, as it's written down here.
+    pub(in crate::worker) fn goes_at(&self, message_id: &str) -> Option<i64> {
+        self.held_there.iter().find(|h| h.message_id == message_id && !message_id.is_empty()).map(|h| h.at)
     }
 
     /// The message `message_id` asked back from the server.
@@ -380,9 +471,10 @@ impl Worker {
         if self.conn.is_none() {
             self.connect()?;
         }
+        let can_wait = may_stay_there(self.goes_at(message_id));
         match &self.conn {
             Some(Conn::Graph(c)) => crate::graph::recall(c, message_id),
-            Some(Conn::Ews(c)) => crate::ews::recall(c, &mut self.mapi, message_id),
+            Some(Conn::Ews(c)) => crate::ews::recall(c, &mut self.mapi, message_id, can_wait),
             _ => Err(NetError::Closed("not connected".into())),
         }
     }

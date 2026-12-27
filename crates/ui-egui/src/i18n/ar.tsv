@@ -2718,6 +2718,7 @@ presence	Offline	غير متصل
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server yet and may still be sent; it's tried again as soon as the server answers	رسالة حُذفت من علبة الصادر، أو استُعيدت لتعديلها، تعذّر سحبها من الخادم حتى الآن وقد تُرسل رغم ذلك؛ تُعاد المحاولة حالما يستجيب الخادم
 	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server and may still be sent; check the account's Outbox and Sent Items	رسالة حُذفت من علبة الصادر، أو استُعيدت لتعديلها، تعذّر سحبها من الخادم وقد تُرسل رغم ذلك؛ تحقق من علبة الصادر والعناصر المرسلة في الحساب
 	a message deleted from the Outbox, or taken back to be changed, had already been sent by the server	رسالة حُذفت من علبة الصادر، أو استُعيدت لتعديلها، كان الخادم قد أرسلها بالفعل
+	a message deleted from the Outbox, or taken back to be changed, has now been taken back from the server: it won't be sent	رسالة حُذفت من علبة الصادر، أو استُعيدت لتعديلها، سُحبت الآن من الخادم: لن تُرسل
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	لم تعد الرسالة موجودة
 	the message can't be read	تتعذّر قراءة الرسالة

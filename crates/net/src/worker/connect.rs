@@ -449,6 +449,8 @@ impl Worker {
                 // token never tried (the origin's 526d82a3). A token refused as it signs in still
                 // means signing in again; renewals made at once stay limited (`Renewals`).
                 self.token_retried = false;
+                // What the server couldn't be asked is asked at the next connection.
+                self.asks_again.at_once();
                 if self.main.is_none() {
                     self.note_limits();
                 }
