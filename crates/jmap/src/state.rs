@@ -211,6 +211,18 @@ impl State {
         Ok(s)
     }
 
+    /// The server's id of the account's folder `path`, as last kept: for whoever has no use for the
+    /// numbering, tens of megabytes for a big mailbox, none of which is held. `None`: not listed,
+    /// or it couldn't be read.
+    pub fn kept_mailbox(store: &Store, account: &str, path: &str) -> Option<String> {
+        #[derive(Default, Deserialize)]
+        struct Folders {
+            #[serde(default)]
+            mailboxes: BTreeMap<String, String>,
+        }
+        store.load_account_doc_strict::<Folders>(account, STATE_DOC).ok()?.mailboxes.remove(path)
+    }
+
     /// A numbering of its own, read from no store: numbers from 1, noted nowhere (tests).
     /// ([`State::default`] stands for one not read: it gives none, and is never kept.)
     #[doc(hidden)]

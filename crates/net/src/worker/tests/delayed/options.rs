@@ -102,29 +102,41 @@ fn a_plain_message_says_nothing_of_them() {
     assert!(d.options.receipts.is_empty() && d.options.given.is_empty() && d.sent.len() == 1);
 }
 
+/// A message in the server's Inbox.
+fn received(rig: &Rig, raw: &[u8]) {
+    const AT: &str = "2026-12-17T08:00:00Z";
+    match &rig.fake {
+        Fake::Ews(s) => {
+            let mut d = s.data.lock().unwrap();
+            let inbox = d.folders.iter().find(|f| f.known.as_deref() == Some("inbox")).map(|f| f.id.clone()).unwrap();
+            d.deliver(&inbox, raw, false, AT);
+        }
+        Fake::Graph(s) => {
+            let mut d = s.data.lock().unwrap();
+            let inbox = d.folders.iter().find(|f| f.known.as_deref() == Some("inbox")).map(|f| f.id.clone()).unwrap();
+            d.deliver(&inbox, raw, false, AT);
+        }
+    }
+}
+
+/// The Inbox read: its path here.
+fn read_inbox(w: &mut Worker, store: &Store) -> String {
+    let inbox = store.load_folders("a1").unwrap().into_iter().find(|f| f.role == FolderRole::Inbox).unwrap().path;
+    w.sync_one(&inbox);
+    inbox
+}
+
 /// Read back with the folder: the list knows the sensitivity and the expiry before the message is
 /// opened.
 #[test]
 fn a_folder_read_says_what_its_messages_ask() {
     for what in ["ews", "graph"] {
         let rig = rig(what, |_| {});
-        match &rig.fake {
-            Fake::Ews(s) => {
-                let mut d = s.data.lock().unwrap();
-                let inbox = d.folders.iter().find(|f| f.known.as_deref() == Some("inbox")).map(|f| f.id.clone()).unwrap();
-                d.deliver(&inbox, &marked(&rig.acc, 7), false, "2026-12-17T08:00:00Z");
-            }
-            Fake::Graph(s) => {
-                let mut d = s.data.lock().unwrap();
-                let inbox = d.folders.iter().find(|f| f.known.as_deref() == Some("inbox")).map(|f| f.id.clone()).unwrap();
-                d.deliver(&inbox, &marked(&rig.acc, 7), false, "2026-12-17T08:00:00Z");
-            }
-        }
+        received(&rig, &marked(&rig.acc, 7));
         let store = Store::failing();
         let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
         let mut w = connected(&rig, &store, &pool);
-        let inbox = store.load_folders("a1").unwrap().into_iter().find(|f| f.role == FolderRole::Inbox).unwrap().path;
-        w.sync_one(&inbox);
+        let inbox = read_inbox(&mut w, &store);
         let m = store.load_folder("a1", &inbox).unwrap().messages.remove(0);
         assert_eq!((m.sensitivity, m.expires), (quatrelle_model::Sensitivity::Confidential, EXPIRES), "{what}");
     }
@@ -152,6 +164,55 @@ fn the_copy_goes_in_the_folder_chosen() {
         let events = sent_with(&rig, &message(&rig.acc, 7), asks(false, SentCopy::Folder("Projects".into())));
         assert_eq!((rig.sent(), named(&rig, "Projects"), rig.in_folder("sentitems").len()), (1, 1, 0), "{what}");
         assert_eq!(notices(&events), Vec::<String>::new(), "{what}");
+    }
+}
+
+/// Sent as a window sends it, over the account's second connection, which keeps no numbering on
+/// Exchange (and Microsoft 365's was read as it started): the copy still goes in the folder chosen,
+/// one made since the account started too, and nothing is said of it.
+#[test]
+fn the_second_connection_knows_the_folder_chosen() {
+    for what in ["ews", "graph"] {
+        let rig = rig(what, |_| {});
+        let store = Store::failing();
+        let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+        received(&rig, &message(&rig.acc, 1));
+        let mut quick = quick(&rig, &store, &pool);
+        let mut main = connected(&rig, &store, &pool);
+        read_inbox(&mut main, &store);
+        let (to_main, handed) = mpsc::channel();
+        quick.main = Some(to_main);
+        quick.send_quick(sent_to(&rig, 7, "Projects"));
+        assert_eq!((rig.sent(), named(&rig, "Projects"), rig.in_folder("sentitems").len()), (1, 1, 0), "{what}");
+        assert_eq!(notices(&said(&pool)), Vec::<String>::new(), "{what}");
+        assert!(!handed.try_iter().any(|j| matches!(j, Job::Send { .. })), "{what}: sent there, not handed on");
+        // Gone meanwhile, or not known of yet: the main connection, which knows the folders, has
+        // the message on Exchange, and it goes once.
+        if what == "ews" {
+            quick.send_quick(sent_to(&rig, 8, "Elsewhere"));
+            assert_eq!(rig.sent(), 1, "left to the main connection");
+            handed.try_iter().filter(|j| matches!(j, Job::Send { .. })).for_each(|j| main.handle(j));
+            assert_eq!((rig.sent(), rig.in_folder("sentitems").len()), (2, 1));
+            assert_eq!(notices(&said(&pool)), [COPY_IN_SENT]);
+        }
+    }
+}
+
+/// The account's second connection, as [`Pool`] starts it: before the main one has listed anything.
+fn quick(rig: &Rig, store: &Store, pool: &Pool) -> Worker {
+    let auth = Auth::held(rig.secret, None);
+    Worker::with_numbering(rig.acc.clone(), auth, store.clone(), pool.sink.clone(), SyncOptions::default(), rig.acc.ews.is_none())
+}
+
+fn sent_to(rig: &Rig, id: u64, folder: &str) -> Job {
+    Job::Send {
+        account: "a1".into(),
+        id,
+        raw: message(&rig.acc, id),
+        from: rig.acc.email.clone(),
+        recipients: vec!["zoe@studio.example".into()],
+        sent_folder: None,
+        options: asks(false, SentCopy::Folder(folder.into())),
     }
 }
 

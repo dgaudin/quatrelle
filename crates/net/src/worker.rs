@@ -133,11 +133,13 @@ fn push_job(queue: &mut VecDeque<Job>, j: Job) {
 }
 
 /// Jobs a full sync serves between two folders rather than at its end: what someone is waiting
-/// on (an opened message) and the edits they just made.
+/// on (an opened message, a message being sent that the second connection left to this one) and
+/// the edits they just made.
 fn between_folders(j: &Job) -> bool {
     matches!(
         j,
-        Job::FetchBody { .. }
+        Job::Send { .. }
+            | Job::FetchBody { .. }
             | Job::FetchTextFirst { .. }
             | Job::ReadOnline { .. }
             | Job::Apply { .. }

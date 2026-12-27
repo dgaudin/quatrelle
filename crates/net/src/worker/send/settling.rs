@@ -25,6 +25,16 @@ pub(super) fn no_copy(copy: &SentCopy, e: &NetError) -> String {
 }
 
 impl Worker {
+    /// The server's id of the folder `options` chose for the copy, on Exchange and Microsoft 365.
+    /// The account's second connection, which sends, keeps no numbering on Exchange, and has
+    /// Microsoft 365's as it was when it started: it looks in what the main one kept since. (Not
+    /// looked for there, no folder chosen ever took a copy: each was said to be gone.)
+    pub(super) fn chosen_folder(&self, options: &SendOptions) -> Option<String> {
+        let path = options.copy.folder()?;
+        let kept = self.main.is_some().then(|| jmap::State::kept_mailbox(&self.store, &self.acc.id, path)).flatten();
+        kept.or_else(|| self.jstate.mailbox(path).ok().map(str::to_string))
+    }
+
     /// The copy the server filed itself (`elsewhere`: in Sent, the folder chosen being gone), put
     /// where the user chose: Exchange and JMAP were told as the message went; Microsoft 365 is told
     /// now. The folder it's in, when it isn't the usual one.
@@ -46,8 +56,7 @@ impl Worker {
         }
         let settled = match &self.conn {
             Some(Conn::Graph(c)) => {
-                let to = chosen.as_deref().and_then(|f| self.jstate.mailbox(f).ok());
-                crate::graph::settle_copy(c, raw, &options.copy, to)
+                crate::graph::settle_copy(c, raw, &options.copy, self.chosen_folder(options).as_deref())
             }
             _ => Err(NetError::Closed("not connected".into())),
         };

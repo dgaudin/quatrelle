@@ -32,7 +32,7 @@ fn the_attached_key_arrives_where_the_autocrypt_header_is_taken_off() {
             d.folder("Sent Items", None, Some("sentitems"), "IPF.Note");
         });
         let c = signed_in(&server);
-        crate::ews::send(&c, &Default::default(), message().as_bytes(), &["bo@fabrikam.example".to_string()], &Default::default()).unwrap();
+        crate::ews::send(&c, None, message().as_bytes(), &["bo@fabrikam.example".to_string()], &Default::default()).unwrap();
         let d = server.data.lock().unwrap();
         let sent = String::from_utf8_lossy(d.sent.last().unwrap()).to_string();
         let got = String::from_utf8_lossy(d.delivered.last().unwrap()).to_string();

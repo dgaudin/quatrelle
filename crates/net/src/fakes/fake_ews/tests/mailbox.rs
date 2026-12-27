@@ -96,7 +96,7 @@ fn voting_buttons_go_out_as_outlook_reads_them() {
     let from = quatrelle_model::addr::parse_list("Riley <riley@contoso.example>").unwrap().remove(0);
     let raw = quatrelle_mime::build(&draft, &from, 1_792_000_000, "lunch-1@contoso.example").unwrap();
     assert!(String::from_utf8_lossy(&raw).contains(quatrelle_mime::VOTING_HEADER));
-    crate::ews::send(&c, &Default::default(), &raw, &["zoe@contoso.example".into()], &Default::default()).unwrap();
+    crate::ews::send(&c, None, &raw, &["zoe@contoso.example".into()], &Default::default()).unwrap();
     let data = server.data.lock().unwrap();
     let item = data.items.iter().find(|i| i.folder == sent).unwrap();
     assert_eq!(quatrelle_model::voting::choices(&item.voting), ["Oui", "Non", "Peut-être"]);

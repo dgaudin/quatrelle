@@ -442,6 +442,9 @@ fn what_someone_waits_on_jumps_the_queue() {
     for j in [Job::FetchBody { key: key.clone() }, Job::FetchTextFirst { key: key.clone() }, Job::ReadOnline { key: key.clone() }] {
         assert!(jumps_queue(&j) && between_folders(&j), "{j:?}");
     }
+    // A message left to the main connection isn't kept till a whole pass is done.
+    let (raw, from, recipients) = (Vec::new(), String::new(), Vec::new());
+    assert!(between_folders(&Job::Send { account: "a".into(), id: 1, raw, from, recipients, sent_folder: None, options: Default::default() }));
 }
 
 #[test]

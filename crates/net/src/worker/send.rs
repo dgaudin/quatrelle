@@ -153,6 +153,16 @@ impl Worker {
     /// would send it again.
     pub(super) fn send_quick(&mut self, job: Job) {
         let Job::Send { id, raw, from, recipients, sent_folder, options, .. } = &job else { return };
+        // A folder chosen for its copy that isn't known here: just made maybe, or gone. The main
+        // connection knows the folders, and Exchange is told where the copy goes as it's sent.
+        if self.acc.ews.is_some()
+            && options.copy.folder().is_some()
+            && self.chosen_folder(options).is_none()
+            && let Some(m) = &self.main
+            && m.send(job.clone()).is_ok()
+        {
+            return log::info!("{}: message {id} left to the main connection: the folder for its copy isn't known here", self.acc.id);
+        }
         match self.deliver(raw, from, recipients, sent_folder.as_deref(), options) {
             Ok(elsewhere) => {
                 log::info!("{}: message {id} sent to {} recipient(s)", self.acc.id, recipients.len());
@@ -369,7 +379,7 @@ impl Worker {
                 self.connect()?;
             }
             let Some(Conn::Ews(c)) = &self.conn else { return Err(NetError::Closed("not connected".into())) };
-            return crate::ews::send(c, &self.jstate, raw, recipients, options);
+            return crate::ews::send(c, self.chosen_folder(options).as_deref(), raw, recipients, options);
         }
         if self.acc.jmap.is_some() {
             // Its copy goes in the Sent folder the numbering knows: while that can't be read, the
