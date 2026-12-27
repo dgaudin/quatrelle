@@ -126,9 +126,7 @@ pub async fn sync_folder<H: Http>(
     // Gone, out of the window or received before the time kept (the server measures it, by
     // when it received each message: a message's own date can be far older), and flag changes.
     let (kept, gone): (Vec<Summary>, Vec<Summary>) = std::mem::take(&mut fs.messages).into_iter().partition(|m| wanted.contains_key(&m.key.uid));
-    for m in &gone {
-        store.remove_body(&m.key);
-    }
+    store.remove_bodies(gone.iter().map(|m| &m.key));
     report.removed = gone.len();
     fs.messages = kept;
     for m in &mut fs.messages {

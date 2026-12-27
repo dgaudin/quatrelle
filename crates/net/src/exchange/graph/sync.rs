@@ -164,9 +164,7 @@ pub fn sync_folder_then(
     let old = |m: &Summary| since.is_some_and(|t| m.received_at() < t) && !st.was_found(folder, m.key.uid);
     let (kept, gone): (Vec<Summary>, Vec<Summary>) =
         std::mem::take(&mut fs.messages).into_iter().partition(|m| wanted.contains_key(&m.key.uid) && !old(m));
-    for m in &gone {
-        store.remove_body(&m.key);
-    }
+    store.remove_bodies(gone.iter().map(|m| &m.key));
     report.removed += gone.len();
     fs.messages = kept;
     for m in &mut fs.messages {

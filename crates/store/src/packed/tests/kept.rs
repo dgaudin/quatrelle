@@ -5,6 +5,43 @@
 
 use super::*;
 
+/// Thousands of messages deleted for good take a transaction for hundreds of them, never some for
+/// each: whoever closed Quatrelle after emptying Deleted Items waited for them all (47 s for 4,190).
+#[test]
+fn many_messages_go_in_a_few_transactions() {
+    let t = temp("many-gone");
+    let s = Store::open_packed(t.join("app"), t.join("Files")).unwrap();
+    s.save_accounts(&[account("a1", "zoe@studio.example")]).unwrap();
+    let key = |uid: u32| MessageKey { account: "a1".into(), folder: "Trash".into(), validity: 1, uid };
+    let big = noise(300_000, 1);
+    let bodies: Vec<(MessageKey, Vec<u8>)> =
+        (1..=2_500u32).map(|n| (key(n), if n % 500 == 0 { big.clone() } else { format!("Subject: {n}\r\n\r\nx").into_bytes() })).collect();
+    s.write_bodies(&bodies).unwrap();
+    s.save_files_text(&key(7), &crate::KeptFiles::default()).unwrap();
+    let list = |uids: std::ops::RangeInclusive<u32>| uids.map(|n| Summary { key: key(n), ..Default::default() }).collect::<Vec<_>>();
+    s.save_folder("a1", "Trash", &crate::FolderState { validity: 1, messages: list(1..=2_500), ..Default::default() }).unwrap();
+    let writes = || {
+        let crate::files::Files::Packed(x) = &s.files.main else { panic!("in data files") };
+        x.writes.count()
+    };
+    let before = writes();
+    s.apply_op("a1", &quatrelle_model::Op::Expunge { keys: (1..=2_499).map(key).collect(), tidy: false }).unwrap();
+    let took = writes() - before;
+    assert!(took <= 8, "{took} transactions for 2,499 messages");
+    assert_eq!(s.load_folder("a1", "Trash").unwrap().messages.len(), 1);
+    assert!((1..=2_499).all(|n| !s.has_body(&key(n))), "their sources are gone");
+    let crate::files::Files::Packed(x) = &s.files.main else { panic!("in data files") };
+    let mut whose = x.pieces_of("a1");
+    whose.dedup();
+    assert_eq!(whose.len(), 1, "and the pieces of the big ones, but for the one kept: {whose:?}");
+    assert_eq!(s.read_body(&key(2_500)).unwrap(), big, "the one kept keeps its source, pieces and all");
+    assert!(s.load_files_text(&key(7)).is_none(), "what its files said too");
+    // Nothing there: nothing written.
+    let before = writes();
+    s.remove_bodies(&(1..=2_499).map(key).collect::<Vec<_>>());
+    assert_eq!(writes(), before);
+}
+
 /// Big files go in pieces that fill their pages (a whole value took the next power of two
 /// of pages: imported mail came to more than twice its size), and come back whole, through
 /// renames, removals, overwrites and copies into another data file.

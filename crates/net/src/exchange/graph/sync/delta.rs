@@ -217,9 +217,7 @@ fn apply(
     }
     st.keep_found(folder, |n| !gone_uids.contains(&n));
     let (kept, removed): (Vec<Summary>, Vec<Summary>) = std::mem::take(&mut fs.messages).into_iter().partition(|m| !gone_uids.contains(&m.key.uid));
-    for m in &removed {
-        store.remove_body(&m.key);
-    }
+    store.remove_bodies(removed.iter().map(|m| &m.key));
     report.removed = removed.len();
     fs.messages = kept;
     for m in &mut fs.messages {
@@ -248,9 +246,7 @@ fn apply(
         let (head, tail) = fs.messages.split_at(split);
         let mut rest: Vec<Summary> = tail.iter().filter(|m| st.was_found(folder, m.key.uid)).cloned().collect();
         let dropped: Vec<&Summary> = tail.iter().filter(|m| !st.was_found(folder, m.key.uid)).collect();
-        for m in &dropped {
-            store.remove_body(&m.key);
-        }
+        store.remove_bodies(dropped.iter().map(|m| &m.key));
         report.removed += dropped.len();
         fs.messages = head.to_vec();
         fs.messages.append(&mut rest);

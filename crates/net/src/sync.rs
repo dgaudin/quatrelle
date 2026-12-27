@@ -152,9 +152,7 @@ pub fn list_folder<S: Read + Write>(c: &mut Client<S>, store: &Store, account: &
         }
         let (alive, gone): (Vec<Summary>, Vec<Summary>) =
             std::mem::take(&mut st.messages).into_iter().partition(|m| !vanished.iter().any(|r| r.contains(&m.key.uid)));
-        for m in &gone {
-            store.remove_body(&m.key);
-        }
+        store.remove_bodies(gone.iter().map(|m| &m.key));
         st.messages = alive;
         report.removed = gone.len() + age_out(store, &mut st, &kept, cutoff);
         new_mail(c, &mut st, account, folder, cached_max, info.uid_next, cutoff, &mut report)?;
@@ -189,9 +187,7 @@ pub fn list_folder<S: Read + Write>(c: &mut Client<S>, store: &Store, account: &
             let alive = c.uid_search(&format!("UID {range}"))?;
             let (alive, gone): (Vec<Summary>, Vec<Summary>) =
                 std::mem::take(&mut st.messages).into_iter().partition(|m| alive.binary_search(&m.key.uid).is_ok());
-            for m in &gone {
-                store.remove_body(&m.key);
-            }
+            store.remove_bodies(gone.iter().map(|m| &m.key));
             report.removed = gone.len();
             st.messages = alive;
         }

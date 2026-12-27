@@ -100,9 +100,7 @@ pub(super) fn age_out(store: &Store, st: &mut FolderState, kept: &Kept, cutoff: 
     let found: HashSet<u32> = kept.found.iter().copied().collect();
     let (keep, gone): (Vec<Summary>, Vec<Summary>) =
         std::mem::take(&mut st.messages).into_iter().partition(|m| m.received_at() >= cutoff || found.contains(&m.key.uid));
-    for m in &gone {
-        store.remove_body(&m.key);
-    }
+    store.remove_bodies(gone.iter().map(|m| &m.key));
     st.messages = keep;
     gone.len()
 }

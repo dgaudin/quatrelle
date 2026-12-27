@@ -92,6 +92,9 @@ fn builder(path: &Path) -> redb::Builder {
     b
 }
 
+/// How many files a transaction of [`Packs::remove_many`] takes away.
+const REMOVED_AT_ONCE: usize = 1000;
+
 /// Where a store path lives.
 enum Place {
     /// An ordinary file (directly in the root, or outside it).
@@ -521,6 +524,41 @@ impl Packs {
             Place::Account(_) => Err(io::Error::from(io::ErrorKind::IsADirectory)),
             Place::Disk => fs::remove_file(p),
         }
+    }
+
+    /// Remove many files at once, those not there passed over: a transaction for
+    /// [`REMOVED_AT_ONCE`] of them (one each held whoever waited for thousands to go: 47 s for
+    /// 4,190 messages, as Quatrelle closed), so that another write waits for no more than that.
+    /// Every one is tried; the first refusal is said.
+    pub(crate) fn remove_many(&self, paths: &[PathBuf]) -> io::Result<()> {
+        let mut said = Ok(());
+        let mut hear = |r: io::Result<()>| {
+            if said.is_ok() {
+                said = r;
+            }
+        };
+        let mut by_account: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for p in paths {
+            match self.place(p) {
+                // One not there asks for no transaction; one that can't be told is tried.
+                Place::In(a, k) => {
+                    if self.has(&a, &k).unwrap_or(true) {
+                        by_account.entry(a).or_default().push(k);
+                    }
+                }
+                Place::Account(_) => {}
+                Place::Disk => match fs::remove_file(p) {
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                    r => hear(r),
+                },
+            }
+        }
+        for (a, keys) in by_account {
+            for some in keys.chunks(REMOVED_AT_ONCE) {
+                hear(self.change(&a, |t| some.iter().try_for_each(|k| t.drop_kept(k))));
+            }
+        }
+        said
     }
 
     /// An account's data file closed and its name forgotten together, under the lock an open takes

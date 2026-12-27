@@ -258,6 +258,26 @@ impl Files {
         }
     }
 
+    /// Many files at once, those not there passed over; every one is tried, the first refusal said.
+    pub(super) fn remove_many(&self, paths: &[PathBuf]) -> io::Result<()> {
+        match self {
+            #[cfg(not(target_arch = "wasm32"))]
+            Files::Packed(x) => x.remove_many(paths),
+            _ => {
+                let mut said = Ok(());
+                for p in paths {
+                    if let Err(e) = self.remove_file(p)
+                        && e.kind() != io::ErrorKind::NotFound
+                        && said.is_ok()
+                    {
+                        said = Err(e);
+                    }
+                }
+                said
+            }
+        }
+    }
+
     pub(super) fn remove_dir_all(&self, p: &Path) -> io::Result<()> {
         match self {
             Files::Disk => fs::remove_dir_all(p),
@@ -511,6 +531,15 @@ impl Routed {
     pub(super) fn remove_file(&self, p: &Path) -> io::Result<()> {
         self.may_change()?;
         self.at(p).remove_file(p)
+    }
+
+    /// [`Files::remove_many`], each file where it's kept.
+    pub(super) fn remove_many(&self, paths: &[PathBuf]) -> io::Result<()> {
+        self.may_change()?;
+        let (held, main): (Vec<_>, Vec<_>) = paths.iter().cloned().partition(|p| std::ptr::eq(self.at(p), &self.held));
+        let held = if held.is_empty() { Ok(()) } else { self.held.remove_many(&held) };
+        let main = if main.is_empty() { Ok(()) } else { self.main.remove_many(&main) };
+        held.and(main)
     }
 
     pub(super) fn remove_dir_all(&self, p: &Path) -> io::Result<()> {

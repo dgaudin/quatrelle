@@ -44,7 +44,7 @@ impl Store {
         self.folder_dir(account, folder).join("files")
     }
 
-    fn files_text_path(&self, key: &MessageKey) -> PathBuf {
+    pub(super) fn files_text_path(&self, key: &MessageKey) -> PathBuf {
         self.files_dir(&key.account, &key.folder).join(format!("{}-{}.json", key.validity, key.uid))
     }
 
@@ -71,6 +71,11 @@ impl Store {
             .collect()
     }
 
+    /// Where it's noted how far a folder's files were gone through.
+    pub(super) fn files_pass_path(&self, account: &str, folder: &str) -> PathBuf {
+        self.files_dir(account, folder).join("pass.json")
+    }
+
     /// A message's source went, or isn't the same any more: what its files said goes.
     pub fn remove_files_text(&self, key: &MessageKey) {
         let _ = self.files.remove_file(&self.files_text_path(key));
@@ -78,17 +83,17 @@ impl Store {
     }
 
     pub fn save_files_pass(&self, account: &str, folder: &str, pass: &FilesPass) -> Result<()> {
-        self.write_json(&self.files_dir(account, folder).join("pass.json"), pass)
+        self.write_json(&self.files_pass_path(account, folder), pass)
     }
 
     pub fn load_files_pass(&self, account: &str, folder: &str) -> Option<FilesPass> {
-        let bytes = self.files.read_within(&self.files_dir(account, folder).join("pass.json"), 4096).ok()?;
+        let bytes = self.files.read_within(&self.files_pass_path(account, folder), 4096).ok()?;
         serde_json::from_slice(&bytes).ok()
     }
 
     /// The folder is to be gone through again: a source came or went.
     pub fn forget_files_pass(&self, account: &str, folder: &str) {
-        let _ = self.files.remove_file(&self.files_dir(account, folder).join("pass.json"));
+        let _ = self.files.remove_file(&self.files_pass_path(account, folder));
     }
 
     /// Keep the words of a folder's files (bytes of `quatrelle_model::search::FolderIndex`).

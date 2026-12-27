@@ -198,9 +198,7 @@ pub fn sync_folder_then(
     }
     st.keep_found(folder, |n| wanted.contains_key(&n));
     let (kept, gone): (Vec<Summary>, Vec<Summary>) = std::mem::take(&mut fs.messages).into_iter().partition(|m| wanted.contains_key(&m.key.uid));
-    for m in &gone {
-        store.remove_body(&m.key);
-    }
+    store.remove_bodies(gone.iter().map(|m| &m.key));
     report.removed = gone.len();
     fs.messages = kept;
     for m in &mut fs.messages {
@@ -316,6 +314,7 @@ fn changes(
     let mut report = SyncReport::default();
     let mut state = since.to_string();
     let mut created: Vec<String> = Vec::new();
+    let mut gone: Vec<MessageKey> = Vec::new();
     let set = |m: &mut Summary, f: &Flags, report: &mut SyncReport| {
         if take_marks(&mut m.flags, f) {
             report.changed += 1;
@@ -347,8 +346,7 @@ fn changes(
                     if let Some(n) = st.known(&item)
                         && let Some(at) = fs.messages.iter().position(|m| m.key.uid == n)
                     {
-                        let m = fs.messages.remove(at);
-                        store.remove_body(&m.key);
+                        gone.push(fs.messages.remove(at).key);
                         report.removed += 1;
                     }
                 }
@@ -359,6 +357,7 @@ fn changes(
             break;
         }
     }
+    store.remove_bodies(&gone);
     created.dedup();
     for it in c.headers(&created)? {
         let Some(item) = it.child("ItemId").and_then(|i| i.attr("Id")) else { continue };
@@ -376,9 +375,7 @@ fn changes(
     if let Some(oldest) = opts.since(now) {
         let (keep, old): (Vec<Summary>, Vec<Summary>) =
             std::mem::take(&mut fs.messages).into_iter().partition(|m| m.received_at() >= oldest || st.was_found(folder, m.key.uid));
-        for m in &old {
-            store.remove_body(&m.key);
-        }
+        store.remove_bodies(old.iter().map(|m| &m.key));
         report.removed += old.len();
         fs.messages = keep;
     }

@@ -372,9 +372,7 @@ impl Store {
             // The list first: one that can't be saved still has its messages' sources.
             let gone = std::mem::take(&mut st.messages);
             self.save_folder(account, path, &st)?;
-            for m in &gone {
-                self.remove_body(&m.key);
-            }
+            self.remove_bodies(gone.iter().map(|m| &m.key));
             let mut list = self.load_folders(account)?;
             for f in list.iter_mut().filter(|f| &f.path == path) {
                 f.total = 0;
@@ -473,9 +471,7 @@ impl Store {
             // burst of moves made offline made them all again at each one, over the whole list).
             self.save_list(account, folder, &st, marked.as_ref(), false, extra)?;
             // Once the list no longer has them: one that can't be saved keeps their sources.
-            for k in sources_gone {
-                self.remove_body(k);
-            }
+            self.remove_bodies(sources_gone);
         }
         Ok(folders)
     }

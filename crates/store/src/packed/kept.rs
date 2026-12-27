@@ -226,6 +226,12 @@ impl Tables<'_> {
         Ok(Some(out))
     }
 
+    /// A file and its pieces gone, without reading what they held.
+    pub(super) fn drop_kept(&mut self, key: &str) -> io::Result<()> {
+        let pieced = self.files.remove(key).map_err(other)?.is_some_and(|g| pieced_len(g.value()).is_some());
+        if pieced { self.drop_pieces(key) } else { Ok(()) }
+    }
+
     fn drop_pieces(&mut self, key: &str) -> io::Result<()> {
         self.pieces.retain_in((key, 0)..=(key, u32::MAX), |_, _| false).map_err(other)
     }
@@ -372,5 +378,15 @@ impl io::Read for PieceReader<'_> {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+impl Packs {
+    /// Whose pieces an account's data file holds, one for each, in order.
+    pub(super) fn pieces_of(&self, account: &str) -> Vec<String> {
+        use redb::ReadableTable;
+        let tx = self.db(account, false).unwrap().unwrap().begin_read().unwrap();
+        tx.open_table(PIECES).unwrap().iter().unwrap().flatten().map(|(k, _)| k.value().0.to_string()).collect()
     }
 }

@@ -226,9 +226,7 @@ fn finish(c: &Client, st: &mut State, store: &Store, at: Place, said: &HashSet<u
     st.keep_found(at.folder, |n| said.contains(&n) || still.contains_key(&n));
     let (kept, gone): (Vec<Summary>, Vec<Summary>) =
         std::mem::take(&mut fs.messages).into_iter().partition(|m| said.contains(&m.key.uid) || still.contains_key(&m.key.uid));
-    for m in &gone {
-        store.remove_body(&m.key);
-    }
+    store.remove_bodies(gone.iter().map(|m| &m.key));
     report.removed += gone.len();
     fs.messages = kept;
     for m in &mut fs.messages {

@@ -478,9 +478,7 @@ pub fn move_locally(store: &Store, account: &str, keys: &[MessageKey], to: &str)
             store.save_folder(account, folder, src)?;
         }
     }
-    for (old, _) in &pairs {
-        store.remove_body(old);
-    }
+    store.remove_bodies(pairs.iter().map(|(old, _)| old));
     changed.push(to.to_string());
     moved(store, account, &pairs)?;
     Ok(changed)

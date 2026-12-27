@@ -68,6 +68,12 @@ impl Writes {
         self.began.load(Ordering::SeqCst) == seen.saturating_add(1)
     }
 
+    /// How many there were.
+    #[cfg(test)]
+    pub(super) fn count(&self) -> u64 {
+        self.began.load(Ordering::SeqCst)
+    }
+
     pub(super) fn begin(&self) -> Writing<'_> {
         self.began.fetch_add(1, Ordering::SeqCst);
         Writing(self)

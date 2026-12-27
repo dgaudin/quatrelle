@@ -128,8 +128,23 @@ impl Store {
     }
 
     pub fn remove_body(&self, key: &MessageKey) {
-        let _ = self.files.remove_file(&self.body_path(key));
-        self.remove_files_text(key);
+        self.remove_bodies(std::iter::once(key));
+    }
+
+    /// Many messages' sources gone at once, and what their files said ([`Store::remove_files_text`]):
+    /// a transaction for hundreds of them in a data file, not three for each (thousands deleted
+    /// for good kept Quatrelle from closing for a minute).
+    pub fn remove_bodies<'k>(&self, keys: impl IntoIterator<Item = &'k MessageKey>) {
+        let mut paths = Vec::new();
+        let mut folders = std::collections::BTreeSet::new();
+        for key in keys {
+            paths.extend([self.body_path(key), self.files_text_path(key)]);
+            folders.insert((key.account.as_str(), key.folder.as_str()));
+        }
+        paths.extend(folders.into_iter().map(|(account, folder)| self.files_pass_path(account, folder)));
+        if let Err(e) = self.files.remove_many(&paths) {
+            log::warn!("{} message sources gone from the cache may still be there: {e}", paths.len() / 2);
+        }
     }
 
     /// Where a folder's kept search index lives, beside what it caches of its messages.
