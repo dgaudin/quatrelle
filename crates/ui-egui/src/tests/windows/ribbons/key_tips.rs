@@ -15,8 +15,12 @@ fn released(k: Key) -> Event {
     Event::Key { key: k, physical_key: None, pressed: false, repeat: false, modifiers: Modifiers::NONE }
 }
 
+/// Not on a Mac, whose Option key types characters: F10 alone shows the letters there.
+const ALT_ALONE: bool = !cfg!(target_os = "macos");
+
+/// The key that shows the letters: Alt pressed and let go, or a Mac's F10.
 fn alt_tap() -> Vec<Event> {
-    vec![key(Key::AltLeft, ALT), released(Key::AltLeft)]
+    if ALT_ALONE { vec![key(Key::AltLeft, ALT), released(Key::AltLeft)] } else { vec![key(Key::F10, Modifiers::NONE)] }
 }
 
 /// A letter as a keyboard sends it: the key, then its text.
@@ -57,7 +61,10 @@ fn alt_then_letters_go_to_a_tab_and_press_its_button() {
     frame(&ctx, &mut a, vec![key(Key::AltLeft, ALT)]);
     assert!(!shown(&ctx), "not while it's held");
     frame(&ctx, &mut a, vec![released(Key::AltLeft)]);
-    assert!(shown(&ctx));
+    assert_eq!(shown(&ctx), ALT_ALONE);
+    if !ALT_ALONE {
+        frame(&ctx, &mut a, alt_tap());
+    }
     go(&ctx, &mut a, "View");
     assert_eq!(a.ui.tab, RibbonTab::View);
     let was = a.session.prefs.compact;

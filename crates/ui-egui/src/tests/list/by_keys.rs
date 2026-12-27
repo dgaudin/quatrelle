@@ -10,6 +10,8 @@ use super::*;
 use crate::SearchDrop;
 
 const SHIFTED: Modifiers = Modifiers { command: true, ctrl: true, shift: true, ..Modifiers::NONE };
+/// The name of the key the shortcuts are with, as this system's keyboards have it.
+const CTRL: &str = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
 
 fn started(name: &str) -> (MailApp, std::path::PathBuf, egui::Context) {
     let (mut a, dir) = app(name);
@@ -190,8 +192,8 @@ fn the_users_own_keys_come_before_the_forms() {
     assert!(matches!(a.ui.dialog, Some(Dialog::Contact(_))), "a form by a key of one's own");
     // The list of keys says the same.
     let list = format!("{:?}", crate::dialogs::ShortcutList::new(&a.session, &a.ui.keymap));
-    assert!(list.contains(r#"keys: "Ctrl+J", does: "New contact", own: true"#), "{list}");
-    assert!(!list.contains(r#"keys: "Ctrl+Shift+I""#) && !list.contains(r#"keys: "F6", does: "Next pane""#));
+    assert!(list.contains(&format!(r#"keys: "{CTRL}+J", does: "New contact", own: true"#)), "{list}");
+    assert!(!list.contains(&format!(r#"keys: "{CTRL}+Shift+I""#)) && !list.contains(r#"keys: "F6", does: "Next pane""#));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -204,7 +206,8 @@ fn the_list_of_keys_speaks_the_language() {
     frames(&ctx, &mut a, 2);
     let list = crate::dialogs::ShortcutList::new(&a.session, &a.ui.keymap);
     let text = format!("{list:?}");
-    for keys in ["Maj+Suppr", "Retour arrière", "Inser", "Ctrl+Maj+L", "Ctrl+-", "Alt+Haut", "Maj+Page suiv."] {
+    let with_ctrl = ["Maj+L", "-"].map(|k| format!("{CTRL}+{k}"));
+    for keys in ["Maj+Suppr", "Retour arrière", "Inser", "Alt+Haut", "Maj+Page suiv."].into_iter().chain(with_ctrl.iter().map(String::as_str)) {
         assert!(text.contains(&format!("{keys}\"")) || text.contains(&format!("{keys} /")), "{keys}: {text}");
     }
     assert!(!text.contains("Shift") && !text.contains("PageDown") && !text.contains("Escape"), "{text}");
@@ -212,7 +215,7 @@ fn the_list_of_keys_speaks_the_language() {
     frames(&ctx, &mut a, 3);
     frame(&ctx, &mut a, vec![Event::Text("suppr".into())]);
     let shapes = frame_shapes(&ctx, &mut a, vec![], egui::vec2(1280.0, 800.0));
-    assert!(text_at(&shapes, "Maj+Suppr").is_some() && text_at(&shapes, "Ctrl+R").is_none(), "what's typed looks in it");
+    assert!(text_at(&shapes, "Maj+Suppr").is_some() && text_at(&shapes, &format!("{CTRL}+R")).is_none(), "what's typed looks in it");
     a.ui.language = "en".into();
     frames(&ctx, &mut a, 2);
     let _ = std::fs::remove_dir_all(dir);

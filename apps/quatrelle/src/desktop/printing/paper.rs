@@ -202,7 +202,8 @@ mod tests {
         let asked = Asked::start_with(move || lpoptions().as_deref().and_then(cups_media).unwrap_or(Paper::A4));
         let first = asked.get();
         let took = began.elapsed();
-        assert!(took < Duration::from_millis(50), "the window waited {took:?}");
+        // It'd be two seconds, waiting; a slow machine takes a while to start a thread.
+        assert!(took < Duration::from_millis(500), "the window waited {took:?}");
         assert_eq!(first, None, "not known yet");
         while asked.get().is_none() && began.elapsed() < Duration::from_secs(10) {
             std::thread::sleep(Duration::from_millis(20));

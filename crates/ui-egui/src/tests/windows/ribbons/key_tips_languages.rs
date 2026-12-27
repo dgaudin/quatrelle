@@ -15,6 +15,8 @@ const MODULES: [Module; 8] =
 
 const WIDE: egui::Vec2 = egui::vec2(2600.0, 900.0);
 const NARROW: egui::Vec2 = egui::vec2(1000.0, 900.0);
+/// Where groups fold whatever the fonts installed.
+const NARROWER: egui::Vec2 = egui::vec2(800.0, 900.0);
 
 fn draw(ctx: &egui::Context, a: &mut MailApp, events: Vec<Event>, size: egui::Vec2) {
     frame_sized(ctx, a, events, size);
@@ -84,8 +86,8 @@ fn main_window(name: &str, langs: &[&str]) {
                 if tab == RibbonTab::Search {
                     search(&mut a, module, true);
                 }
-                let mut at_width: Vec<std::collections::BTreeMap<String, String>> = Vec::new();
-                for size in [WIDE, NARROW] {
+                let mut at_width: Vec<Vec<(String, String)>> = Vec::new();
+                for size in [WIDE, NARROW, NARROWER] {
                     a.ui.tab = tab;
                     for _ in 0..3 {
                         draw(&ctx, &mut a, vec![], size);
@@ -106,17 +108,20 @@ fn main_window(name: &str, langs: &[&str]) {
                     // A tab may have no button at all.
                     if key_tips::on_screen(&ctx).is_some_and(|s| !s.is_empty()) {
                         bad.extend(wrong(&ctx, row, egui::LayerId::background()).into_iter().map(|w| format!("{place}: {w}")));
-                        at_width.push(key_tips::given(&ctx).into_iter().collect());
+                        at_width.push(key_tips::given(&ctx));
                     }
                     draw(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)], size);
                     draw(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)], size);
                     assert!(key_tips::on_screen(&ctx).is_none(), "{place}: Escape twice is out");
                 }
-                // Wide or narrow, a button keeps its letters (a folded group's own come besides).
-                if let [wide, narrow] = &at_width[..] {
-                    for (name, code) in wide {
-                        if narrow.get(name) != Some(code) {
-                            bad.push(format!("{lang}: {module:?} › {tab:?}: {name} is {code}, then {:?}", narrow.get(name)));
+                // Wide or narrow, a button keeps its letters. A folded group's own come besides,
+                // under a name another button may have (in Chinese, Theme's is that of Subject).
+                if let Some((wide, narrower)) = at_width.split_first() {
+                    for (narrow, given) in narrower.iter().flat_map(|n| wide.iter().map(move |g| (n, g))) {
+                        if !narrow.contains(given) {
+                            let (name, code) = given;
+                            let then: Vec<&String> = narrow.iter().filter(|(n, _)| n == name).map(|(_, c)| c).collect();
+                            bad.push(format!("{lang}: {module:?} › {tab:?}: {name} is {code}, then {then:?}"));
                         }
                     }
                 }
