@@ -14,7 +14,7 @@ use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_interpret::font::{FontData, FontQuery, StandardFont};
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{PixmapSettings, RenderCache, RenderSettings};
-use quatrelle_engine::mime::pdf::{PdfUse, open_pdf};
+use quatrelle_engine::mime::pdf::{PdfUse, SafePdf, open_own_pdf, open_pdf};
 
 /// The interface's fonts (regular, bold), shared with the work that draws PDF pages rather than
 /// copied for each page.
@@ -61,6 +61,16 @@ type OnPaper = (egui::ColorImage, usize, (f32, f32));
 
 /// [`pdf_page`], and the page's size on paper.
 pub fn pdf_page_on_paper(data: &Arc<Vec<u8>>, n: usize, fit: Fit, limit: u32, fonts: Fonts) -> Option<OnPaper> {
+    // (What it unpacks to is counted first: past what memory holds, no guard helps.)
+    page_drawn(|| open_pdf(data, PdfUse::Drawing, &mut || true), n, fit, limit, fonts)
+}
+
+/// [`pdf_page`], of a PDF Quatrelle has just made, to be seen before it's printed.
+pub fn own_pdf_page(data: &Arc<Vec<u8>>, n: usize, fit: Fit, limit: u32, fonts: Fonts) -> Option<egui::ColorImage> {
+    page_drawn(|| open_own_pdf(data), n, fit, limit, fonts).map(|(img, ..)| img)
+}
+
+fn page_drawn(open: impl FnOnce() -> Option<SafePdf>, n: usize, fit: Fit, limit: u32, fonts: Fonts) -> Option<OnPaper> {
     let regular: Option<FontData> = fonts.0.map(|f| f as FontData);
     let bold: Option<FontData> = fonts.1.map(|f| f as FontData).or_else(|| regular.clone());
     let interpreter = InterpreterSettings {
@@ -71,8 +81,7 @@ pub fn pdf_page_on_paper(data: &Arc<Vec<u8>>, n: usize, fit: Fit, limit: u32, fo
         ..Default::default()
     };
     let rendered = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
-        // (What it unpacks to is counted first: past what memory holds, no guard helps.)
-        let pdf = open_pdf(data, PdfUse::Drawing, &mut || true)?;
+        let pdf = open()?;
         let count = pdf.page_count();
         let (page, _) = pdf.page(n)?;
         let (w, h) = page.render_dimensions();

@@ -86,7 +86,10 @@ be written by then is told at the next start.
   before it's drawn, as for its thumbnail and its preview (`mime::pdf`, [search.md](search.md)): one that
   would fill the memory, that asks for a password, or whose packings can't be told isn't drawn, and is said
   not to be readable. One protected against copying or printing that asks for no password is drawn, its
-  streams counted in a copy in clear, which stays in memory.
+  streams counted in a copy in clear, which stays in memory. A long document of pictures kept without any
+  loss (some twenty colour pages scanned at 300 dots an inch) is over what a file may unpack to, and isn't
+  drawn either: **Open** gives it to the PDF reader. The pages Quatrelle made itself, shown before they're
+  printed, aren't counted.
 - **A message's body** is a stranger's: it's laid out from what the reading pane made of it, never from
   its HTML, away from the window's thread, and given up as soon as a choice makes it useless. Tables in
   tables are followed 40 deep, 200,000 lines laid out, 400 pictures read (96 MB of them, each within the

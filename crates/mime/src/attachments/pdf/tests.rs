@@ -306,19 +306,78 @@ fn a_bomb_in_the_middle_of_a_content_is_found() {
     ] {
         assert!(!opens(&inside(dict, data), PdfUse::Drawing), "{what}");
     }
-    let cut = |first: &[u8]| {
+    let cut = |first: &[u8], data: &[u8]| {
         let objects = [
             b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
             b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
             b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 9 9] /Contents [4 0 R 5 0 R] >>".to_vec(),
             stream("", first),
-            stream("", b"/W 1 /H 1 /F /Fl ID x\nEI Q"),
+            stream("", &[b"/W 1 /H 1 /F [/Fl /Fl] ID ", data, b"\nEI Q"].concat()),
         ];
         pdf_of(&objects)
     };
-    assert!(opens(&cut(b"q Q"), PdfUse::Drawing));
-    for first in [&b"q BI"[..], b"q BI /X 1", b"q BI /F /Fl ID "] {
-        assert!(!opens(&cut(first), PdfUse::Drawing), "cut between two streams: {}", String::from_utf8_lossy(first));
+    for first in [&b"q Q"[..], b"q BI", b"q BI /X 1", b"q BI /F /Fl ID "] {
+        assert!(opens(&cut(first, b"x"), PdfUse::Drawing), "cut between two streams: {}", String::from_utf8_lossy(first));
+    }
+    for first in [&b"q BI"[..], b"q BI /X 1"] {
+        assert!(!opens(&cut(first, &bomb), PdfUse::Drawing), "a bomb cut between two streams: {}", String::from_utf8_lossy(first));
+    }
+}
+
+/// `BI/` in what no page has as its content (a photo's bytes, a font's), or in its words, is no picture.
+#[test]
+fn what_only_looks_like_a_picture_in_a_content_is_drawn() {
+    let photo = b"\xff\xd8\xffBI/\x9c\x01IDBI /\xd9 ID";
+    let form = "/Type /XObject /Subtype /Form /BBox [0 0 9 9]";
+    let bomb = [b"q BI /W 1 /H 1 /F [/Fl /Fl] ID ".to_vec(), small(&late(600)), b"\nEI Q".to_vec()].concat();
+    for (what, content, other) in [
+        ("a photo", &b"/X Do"[..], stream("/Subtype /Image /Width 9 /Height 9 /Filter /DCTDecode", photo)),
+        ("its dots", b"/X Do", stream("/Subtype /Image /Width 9 /Height 9 /Filter /FlateDecode", &deflated(photo))),
+        ("a font", b"/X Do", stream("/Length1 40", photo)),
+        ("a page's words", b"BT (BI/DWH ID) Tj (BI / ETL) Tj ET", b"null".to_vec()),
+        ("a form's words", b"/X Do", stream(form, b"BT (BI/DWH ID) Tj ET")),
+    ] {
+        assert!(opens(&page_with("", content, &[other]), PdfUse::Drawing), "{what}");
+    }
+    assert!(!opens(&page_with("", b"/X Do", &[stream(form, &bomb)]), PdfUse::Drawing), "a form's bomb");
+    // An image's stream that a page has as its content after all.
+    for dict in ["/Subtype /Image", "/Subtype /Image /Width 1 /Height 1"] {
+        assert!(!opens(&page_with(dict, &bomb, &[]), PdfUse::Drawing), "{dict}");
+    }
+}
+
+/// A letter that is a drawing is a content too, looked at in the same way.
+#[test]
+fn a_picture_in_a_letter_is_told_for_sure() {
+    let font = |letter: &[u8]| {
+        let font = b"<< /Type /Font /Subtype /Type3 /FontBBox [0 0 9 9] /CharProcs << /a 6 0 R /b 6 0 R >> >>".to_vec();
+        page_with("", b"q Q", &[stream("", letter), font])
+    };
+    let bomb = [b"BI /W 1 /H 1 /F [/Fl /Fl] ID ".to_vec(), small(&late(600)), b"\nEI".to_vec()].concat();
+    assert!(opens(&font(b"9 0 d0 (BI/DWH ID) Tj"), PdfUse::Drawing));
+    assert!(!opens(&font(&bomb), PdfUse::Drawing));
+}
+
+/// What Quatrelle made itself is shown however much of it there is.
+#[test]
+fn a_pdf_made_here_isnt_counted() {
+    let sheet = stream("/Subtype /Image /Width 9 /Height 9 /Filter /FlateDecode", &late(200));
+    let data = Arc::new(page_with("", b"q Q", &[sheet.clone(), sheet.clone(), sheet]));
+    assert!(open_pdf(&data, PdfUse::Drawing, &mut || true).is_none());
+    let own = open_own_pdf(&data).unwrap();
+    assert!(own.page_count() == 1 && own.page(0).is_some() && own.page(1).is_none());
+}
+
+/// Beginnings of pictures one in the other are gone through a few times, not each to the end.
+#[test]
+fn many_beginnings_of_pictures_take_no_time() {
+    let n = 1 << 20;
+    let read = [b"BI /A%".repeat(n), b"\n1 ID x EI ".to_vec()].concat();
+    let skipped = [b"BI%".repeat(n), b"\nq Q".to_vec()].concat();
+    for content in [read, skipped] {
+        let began = Instant::now();
+        opens(&page_with("/Filter /FlateDecode", &deflated(&content), &[]), PdfUse::Drawing);
+        assert!(began.elapsed() < Duration::from_secs(20), "{:?}", began.elapsed());
     }
 }
 
@@ -383,7 +442,7 @@ proptest! {
         let one = Reader::new(&object).read_indirect::<Stream<'_>>(&ReaderContext::dummy()).unwrap();
         let mut ours = Vec::new();
         let mut on = || true;
-        let mut m = chain::Meter { left: usize::MAX, on: &mut on };
+        let mut m = chain::Meter::new(usize::MAX, &mut on);
         chain::unpack(&bytes, &hows, usize::MAX, &mut m, &mut |b| ours.extend_from_slice(b)).unwrap();
         if let Ok(theirs) = one.decoded() {
             // (The last byte of letters cut short is another one, and what it says when unpacked.)

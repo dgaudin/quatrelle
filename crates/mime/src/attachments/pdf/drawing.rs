@@ -4,15 +4,17 @@
 //! they have, the pictures written in the middle of a page's content, and the letters that are
 //! drawings themselves.
 
+use std::collections::HashSet;
+
 use hayro_syntax::Filter;
 use hayro_syntax::content::UntypedIter;
-use hayro_syntax::object::dict::keys::{CHAR_PROCS, COLUMNS, F, FILTER, H, HEIGHT, ROWS, W, WIDTH};
+use hayro_syntax::object::dict::keys::{BBOX, CHAR_PROCS, COLUMNS, F, FILTER, H, HEIGHT, ROWS, W, WIDTH};
 use hayro_syntax::object::{Array, Dict, MaybeRef, Name, Object, Stream};
 use hayro_syntax::reader::{Reader, ReaderExt};
 
 use super::chain::{Meter, Refused, unpack};
-use super::streams::{Packed, params};
-use super::{MAX_FORM, MAX_STREAM, SafePdf};
+use super::streams::{LOOKS, Packed, params};
+use super::{MAX_ALL, MAX_FORM, MAX_STREAM, SafePdf};
 
 /// Most pixels of a picture: a sheet of 80 × 60 cm at 400 dots an inch.
 const MAX_PIXELS: u64 = 128 << 20;
@@ -24,6 +26,8 @@ const MAX_WAVES: u64 = 160 << 20;
 const MAX_DEPTH: usize = 32;
 /// How many `ID` are tried as the end of what a picture in a page's content says of itself.
 const MAX_ENDS: usize = 64;
+/// Most letters that are drawings looked at, as often as a font names them.
+const MAX_LETTERS: usize = 200_000;
 
 /// The size a picture's own bytes say: `content` is what is under its other packings.
 pub(super) fn picture_fits(picture: Option<Filter>, content: &[u8]) -> Result<(), Refused> {
@@ -52,13 +56,18 @@ fn waves(content: &[u8], at: usize) -> u64 {
 }
 
 /// The pictures written in the middle of a content (`BI … ID … EI`), unpacked in their turn.
-/// Looked for in everything that unpacks: any stream may be named as a page's content.
+/// Looked for in the bytes of everything that may be a page's content, whatever they are and
+/// whatever comes before or after them there: when it's fine here, no page that has it needs another
+/// look. What isn't may only look like one, and is told by [`pictures_drawn`].
 pub(super) fn pictures_within(content: &[u8], m: &mut Meter<'_>) -> Result<(), Refused> {
+    // Beginnings one in the other would each be read to the end.
+    let mut looks = content.len().saturating_mul(LOOKS).saturating_add(4 << 20);
     for sign in [&b"BI"[..], b"B#49", b"#42I", b"#42#49"] {
         for at in memchr::memmem::find_iter(content, sign) {
             let after = at + sign.len();
             let mut r = Reader::new(content.get(after..).unwrap_or_default());
             r.skip_white_spaces_and_comments();
+            looks = looks.checked_sub(r.offset()).ok_or(Refused)?;
             match r.peek_byte() {
                 Some(b'/') => {}
                 // Cut there, the rest of it may be in the page's next stream.
@@ -67,14 +76,18 @@ pub(super) fn pictures_within(content: &[u8], m: &mut Meter<'_>) -> Result<(), R
                 Some(_) => continue,
             }
             m.count(0)?;
-            picture_within(content.get(at..).unwrap_or_default(), sign.len(), m)?;
+            picture_within(content.get(at..).unwrap_or_default(), sign.len(), &mut looks, m)?;
         }
     }
     Ok(())
 }
 
 /// One of them, where it begins.
-fn picture_within(text: &[u8], from: usize, m: &mut Meter<'_>) -> Result<(), Refused> {
+fn picture_within(text: &[u8], from: usize, looks: &mut usize, m: &mut Meter<'_>) -> Result<(), Refused> {
+    let mut look = |n: usize| {
+        *looks = looks.checked_sub(n).ok_or(Refused)?;
+        Ok(())
+    };
     let ends = memchr::memmem::find_iter(text.get(from..).unwrap_or_default(), b"ID");
     for (n, end) in ends.enumerate() {
         let end = from + end + 2;
@@ -82,6 +95,7 @@ fn picture_within(text: &[u8], from: usize, m: &mut Meter<'_>) -> Result<(), Ref
             break;
         }
         // hayro reads it itself, given an end right there.
+        look(end)?;
         let mut one = text.get(..end).unwrap_or_default().to_vec();
         one.extend(b" EI ");
         let mut all = UntypedIter::new(&one);
@@ -104,15 +118,56 @@ fn picture_within(text: &[u8], from: usize, m: &mut Meter<'_>) -> Result<(), Ref
                 }
             };
             // Not at its end when the stream is: the rest may be in the page's next one.
-            if unpack(data, packings, MAX_STREAM, m, &mut keep)?.cut {
+            let came = unpack(data, packings, MAX_STREAM, m, &mut keep)?;
+            look(came.read)?;
+            if came.cut {
                 return Err(Refused);
             }
             picture_fits(packed.picture, &kept)?;
         }
-        return if packed.ways.iter().all(Vec::is_empty) { picture_fits(packed.picture, data) } else { Ok(()) };
+        if packed.ways.iter().all(Vec::is_empty) && packed.picture.is_some() {
+            look(data.len())?;
+            picture_fits(packed.picture, data)?;
+        }
+        return Ok(());
     }
     // What it says of itself has no end here. Something else, or it goes on in the next stream.
     Err(Refused)
+}
+
+/// The pictures in the middle of a content, as hayro has them when it draws it: `content` is all of
+/// what it's given, a page's streams together. Never less than it unpacks.
+pub(super) fn pictures_drawn(content: &[u8], m: &mut Meter<'_>) -> Result<(), Refused> {
+    let mut all = UntypedIter::new(content);
+    while let Some(one) = all.next() {
+        m.count(0)?;
+        for o in one.operands() {
+            let Object::Stream(s) = o else { continue };
+            let dict = s.dict();
+            if area(dict, 4) > MAX_SAMPLES {
+                return Err(Refused);
+            }
+            if !dict.contains_key(F) && !dict.contains_key(FILTER) {
+                continue;
+            }
+            let packed = Packed::of(dict)?;
+            for packings in &packed.ways {
+                let mut kept = Vec::new();
+                let mut keep = |b: &[u8]| {
+                    if packed.picture.is_some() {
+                        kept.extend_from_slice(b);
+                    }
+                };
+                if packings.is_empty() {
+                    keep(&s.raw_data());
+                } else {
+                    unpack(&s.raw_data(), packings, MAX_STREAM, m, &mut keep)?;
+                }
+                picture_fits(packed.picture, &kept)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The samples a picture says it has, of `colours` a pixel; the most there may be when it's too
@@ -133,35 +188,54 @@ fn area(dict: &Dict<'_>, colours: u64) -> u64 {
 /// Whether the pictures of a PDF, and the letters it draws, take no more room than they may. Asked
 /// once the file is open: a size may be an object of its own.
 pub(super) fn fits(safe: &SafePdf, on: &mut dyn FnMut() -> bool) -> bool {
-    let mut seen = Seen { safe, colours: 4, letters: true };
+    let mut m = Meter::new(MAX_ALL, on);
+    let mut seen = Seen { safe, colours: 4, letters: MAX_LETTERS, known: HashSet::new() };
     for o in safe.pdf.objects() {
-        seen.object(&o, 0);
-        if !seen.letters || !on() {
+        if m.count(0).is_err() || seen.object(&o, 0, &mut m).is_err() {
             return false;
         }
     }
     safe.pdf.objects().into_iter().all(|o| match o {
-        Object::Stream(s) => on() && area(s.dict(), seen.colours) <= MAX_SAMPLES,
+        Object::Stream(s) => m.count(0).is_ok() && area(s.dict(), seen.colours) <= MAX_SAMPLES,
         _ => true,
     })
+}
+
+/// Whether a stream has nothing too big in it when it's drawn as a form, a pattern or a letter.
+pub(super) fn content_fits(safe: &SafePdf, s: &Stream<'_>, m: &mut Meter<'_>) -> Result<(), Refused> {
+    if !safe.size_of(s).ok_or(Refused)?.doubt {
+        return Ok(());
+    }
+    // (One hayro can't unpack isn't drawn.)
+    s.decoded().map_or(Ok(()), |content| pictures_drawn(&content, m))
 }
 
 struct Seen<'a> {
     safe: &'a SafePdf,
     /// The most colours a pixel of the file may have.
     colours: u64,
-    /// Every letter that is a drawing is small enough: they may be one in the other.
-    letters: bool,
+    /// How many letters may still be looked at.
+    letters: usize,
+    /// Those that are fine, by where their bytes begin.
+    known: HashSet<usize>,
 }
 
 impl Seen<'_> {
-    fn object(&mut self, o: &Object<'_>, depth: usize) {
+    /// Refused: a letter that is a drawing too big (they may be one in the other), or a form, a
+    /// pattern or a letter with a picture in it that is.
+    fn object(&mut self, o: &Object<'_>, depth: usize, m: &mut Meter<'_>) -> Result<(), Refused> {
         if depth > MAX_DEPTH {
-            return;
+            return Ok(());
         }
         match o {
-            Object::Dict(d) => self.dict(d, depth),
-            Object::Stream(s) => self.dict(s.dict(), depth),
+            Object::Dict(d) => self.dict(d, depth, m)?,
+            Object::Stream(s) => {
+                // What hayro draws besides a page's content and the letters says its box.
+                if s.dict().contains_key(BBOX) {
+                    content_fits(self.safe, s, m)?;
+                }
+                self.dict(s.dict(), depth, m)?;
+            }
             Object::Array(a) => {
                 let mut items = a.flex_iter();
                 if items.next::<Name<'_>>().is_some_and(|n| n.as_ref() == b"DeviceN") {
@@ -170,23 +244,36 @@ impl Seen<'_> {
                 }
                 for item in a.raw_iter() {
                     if let MaybeRef::NotRef(o) = item {
-                        self.object(&o, depth + 1);
+                        self.object(&o, depth + 1, m)?;
                     }
                 }
             }
             _ => {}
         }
+        Ok(())
     }
 
-    fn dict(&mut self, d: &Dict<'_>, depth: usize) {
+    fn dict(&mut self, d: &Dict<'_>, depth: usize, m: &mut Meter<'_>) -> Result<(), Refused> {
         if let Some(letters) = d.get::<Dict<'_>>(CHAR_PROCS) {
-            self.letters &=
-                letters.keys().filter_map(|k| letters.get::<Stream<'_>>(k.as_ref())).all(|s| self.safe.size_of(&s).is_some_and(|n| n <= MAX_FORM));
+            for s in letters.keys().filter_map(|k| letters.get::<Stream<'_>>(k.as_ref())) {
+                self.letters = self.letters.checked_sub(1).ok_or(Refused)?;
+                m.count(0)?;
+                let at = self.safe.place_of(&s).ok_or(Refused)?;
+                if self.known.contains(&at) {
+                    continue;
+                }
+                if self.safe.size_of(&s).is_none_or(|n| n.bytes > MAX_FORM) {
+                    return Err(Refused);
+                }
+                content_fits(self.safe, &s, m)?;
+                self.known.insert(at);
+            }
         }
         for (_, value) in d.entries() {
             if let MaybeRef::NotRef(o) = value {
-                self.object(&o, depth + 1);
+                self.object(&o, depth + 1, m)?;
             }
         }
+        Ok(())
     }
 }

@@ -29,12 +29,26 @@ pub(super) struct Meter<'a> {
     /// Bytes that may still come out, of all packings together.
     pub left: usize,
     pub on: &'a mut dyn FnMut() -> bool,
+    /// None may any more, or whoever waits had enough: nothing else of the file is worth a look.
+    pub over: bool,
 }
 
-impl Meter<'_> {
+impl<'a> Meter<'a> {
+    pub(super) fn new(left: usize, on: &'a mut dyn FnMut() -> bool) -> Meter<'a> {
+        Meter { left, on, over: false }
+    }
+
     pub(super) fn count(&mut self, n: usize) -> Result<(), Refused> {
-        self.left = self.left.checked_sub(n).ok_or(Refused)?;
-        if (self.on)() { Ok(()) } else { Err(Refused) }
+        match self.left.checked_sub(n) {
+            Some(left) if (self.on)() => {
+                self.left = left;
+                Ok(())
+            }
+            _ => {
+                self.over = true;
+                Err(Refused)
+            }
+        }
     }
 }
 
@@ -43,6 +57,8 @@ impl Meter<'_> {
 pub(super) struct Came {
     /// Bytes out of the last packing.
     pub bytes: usize,
+    /// Bytes given to the first one.
+    pub read: usize,
     /// It asked for more than there was, at its first packing.
     pub cut: bool,
 }
@@ -52,15 +68,17 @@ pub(super) struct Came {
 pub(super) fn unpack(data: &[u8], packings: &[Packing], max: usize, m: &mut Meter<'_>, last: &mut dyn FnMut(&[u8])) -> Result<Came, Refused> {
     let mut stages: Vec<Stage> = packings.iter().map(|p| Stage::new(*p)).collect();
     let mut out = Out { bytes: 0, max, last };
+    let mut read = 0;
     for piece in data.chunks(INPUT) {
         if stages.first().is_none_or(|s| s.done) {
             break;
         }
+        read += piece.len();
         feed(&mut stages, piece, m, &mut out)?;
     }
     let cut = stages.first().is_some_and(|s| !s.done);
     end(&mut stages, m, &mut out)?;
-    Ok(Came { bytes: out.bytes, cut })
+    Ok(Came { bytes: out.bytes, read, cut })
 }
 
 /// Bytes given to the first packing at once.

@@ -516,7 +516,7 @@ impl MailApp {
                 if stale.load(Ordering::Relaxed) {
                     return;
                 }
-                let picture = crate::thumbs::pdf_page(&pdf, n, crate::thumbs::Fit::Width(px), limit, fonts).map(|(img, _)| img);
+                let picture = crate::thumbs::own_pdf_page(&pdf, n, crate::thumbs::Fit::Width(px), limit, fonts);
                 let _ = tx.send(Done { page: n, px, version, picture });
                 ctx.request_repaint();
             });

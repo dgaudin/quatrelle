@@ -6,21 +6,21 @@
 use std::collections::HashMap;
 
 use hayro_syntax::Filter;
-use hayro_syntax::object::dict::keys::{BBOX, DECODE_PARMS, DP, EARLY_CHANGE, ENCRYPT, F, FILTER, LENGTH, PREDICTOR, W};
-use hayro_syntax::object::{Array, Dict, MaybeRef, Stream};
+use hayro_syntax::object::dict::keys::{BBOX, DECODE_PARMS, DP, EARLY_CHANGE, ENCRYPT, F, FILTER, IMAGE, LENGTH, PREDICTOR, SUBTYPE, W};
+use hayro_syntax::object::{Array, Dict, MaybeRef, Name, Stream};
 use hayro_syntax::reader::{Reader, ReaderContext, ReaderExt};
 
 use super::chain::{Meter, Packing, Refused, unpack};
-use super::{MAX_ALL, MAX_FORM, MAX_STREAM, MAX_TABLE, PdfUse, drawing};
+use super::{MAX_ALL, MAX_FORM, MAX_STREAM, MAX_TABLE, PdfUse, Size, Sizes, drawing};
 
 /// How many times over its own size a PDF may be gone through for its dictionaries and for where
 /// its streams end: a file of beginnings with a single end far off would take hours.
 pub(super) const LOOKS: usize = 24;
 
-/// Bytes each stream unpacks to, by where its own begin.
-pub(super) fn sizes(data: &[u8], to: PdfUse, on: &mut dyn FnMut() -> bool) -> Result<HashMap<usize, usize>, Refused> {
-    let mut sizes = HashMap::new();
-    let mut m = Meter { left: MAX_ALL, on };
+/// What each stream unpacks to, by where its own bytes begin.
+pub(super) fn sizes(data: &[u8], to: PdfUse, on: &mut dyn FnMut() -> bool) -> Result<Sizes, Refused> {
+    let mut sizes = Sizes::new();
+    let mut m = Meter::new(MAX_ALL, on);
     let mut looks = data.len().saturating_mul(LOOKS).saturating_add(4 << 20);
     let mut table = MAX_TABLE;
     let mut lengths = None;
@@ -40,18 +40,23 @@ pub(super) fn sizes(data: &[u8], to: PdfUse, on: &mut dyn FnMut() -> bool) -> Re
             return Err(Refused);
         }
         let Some(start) = begins(&mut r) else { continue };
-        if sizes.contains_key(&start) && !dict.contains_key(FILTER) && !dict.contains_key(F) {
+        if sizes.contains_key(&start) && ![FILTER, F, BBOX].iter().any(|k| dict.contains_key(*k)) {
             continue;
         }
         let packed = Packed::of(&dict)?;
         let body = data.get(start..).unwrap_or_default();
         let near = ends.find(body).unwrap_or(body.len());
         looks = looks.checked_sub(near).ok_or(Refused)?;
-        let mut most = 0;
+        let mut most = Size::default();
+        // A picture's own bytes aren't gone through for others: a page that has them as its content
+        // all the same is looked at again when it's drawn.
+        let picture = packed.picture.is_some() || dict.get::<Name<'_>>(SUBTYPE).is_some_and(|n| n.as_ref() == IMAGE);
+        let picture = picture && !dict.contains_key(BBOX);
+        most.doubt = to == PdfUse::Drawing && picture;
         for packings in &packed.ways {
             let max = if dict.contains_key(BBOX) { MAX_FORM } else { MAX_STREAM };
             let mut kept = Vec::new();
-            let keep = to == PdfUse::Drawing;
+            let keep = to == PdfUse::Drawing && (!picture || packed.picture.is_some());
             let bytes = if packings.is_empty() {
                 // As it is: as long as it says, or up to its end.
                 let n = plain_length(data, &dict, near, &mut lengths)?.min(body.len());
@@ -67,7 +72,9 @@ pub(super) fn sizes(data: &[u8], to: PdfUse, on: &mut dyn FnMut() -> bool) -> Re
                         kept.extend_from_slice(b);
                     }
                 };
-                unpack(body, packings, max, &mut m, &mut keep_it)?.bytes
+                let came = unpack(body, packings, max, &mut m, &mut keep_it)?;
+                looks = looks.checked_sub(came.read).ok_or(Refused)?;
+                came.bytes
             };
             if dict.get::<Array<'_>>(W).is_some() {
                 table = table.checked_sub(bytes).ok_or(Refused)?;
@@ -75,12 +82,18 @@ pub(super) fn sizes(data: &[u8], to: PdfUse, on: &mut dyn FnMut() -> bool) -> Re
             if keep {
                 let content = if packings.is_empty() { body.get(..bytes).unwrap_or_default() } else { &kept };
                 drawing::picture_fits(packed.picture, content)?;
-                drawing::pictures_within(content, &mut m)?;
+                if !picture && drawing::pictures_within(content, &mut m).is_err() {
+                    // Seen from its bytes alone, which may be anything's: a font's, a page's words.
+                    if m.over {
+                        return Err(Refused);
+                    }
+                    most.doubt = true;
+                }
             }
-            most = most.max(bytes);
+            most.bytes = most.bytes.max(bytes);
         }
-        let known = sizes.entry(start).or_insert(0);
-        *known = most.max(*known);
+        let known = sizes.entry(start).or_default();
+        *known = Size { bytes: known.bytes.max(most.bytes), doubt: known.doubt || most.doubt };
     }
     Ok(sizes)
 }

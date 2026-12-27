@@ -47,8 +47,7 @@ files together, the first million; a message over 96 MB isn't read.
 **What is read and still not found:**
 - a number on its own: no list of words has them (a workbook would fill it). One is found in a phrase
   with a word beside it, `"invoice 4815"`;
-- past 3,000 different words in a message, a word no other message of the folder has; those the folder
-  knows are still found;
+- past 3,000 different words in a message's files, the rest of them;
 - the folders with the oldest mail, once the words of all of them take 256 MB of memory.
 
 File › Options › Search counts the messages and the folders this leaves out.
@@ -97,7 +96,10 @@ Nobody opened these files, and anyone can send one. So:
   printing). Each stream is unpacked into nothing, **every packing's whole output going into the next**:
   256 MB at most for one packing, 512 MB for a file, less for what hayro keeps several of. What can't be
   counted is refused (packings named by reference, a packing hayro doesn't know), and so is a
-  picture of over 128 million points. In doubt, the file isn't read. A protected PDF isn't read for the
+  picture of over 128 million points (a sheet of 80 × 60 cm scanned at 400 dots an inch). In doubt, the
+  file isn't read. A picture written in the middle of a page is looked for in the bytes of all that may
+  be a page's content; what only looks like one there (a photo's bytes, "BI/" in the text) is told by
+  reading the content as hayro will. A protected PDF isn't read for the
   search; when it asks for no password, it's drawn from a copy in clear, made in memory with nothing
   unpacked, and it is that copy that is counted and that hayro has.
 - A document's own entities are left as they're written.
