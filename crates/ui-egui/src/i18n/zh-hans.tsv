@@ -5434,3 +5434,80 @@ Junk level	High	高
 	Messages with attachments read: {read} of {total}	已读取的带附件邮件：{read}/{total}
 	Messages whose attachments aren't read yet: {n}	附件尚未读取的邮件：{n}
 	Room it takes on this computer	在此电脑上占用的空间
+	People who read, write and answer for you in this mailbox, such as an assistant	在此邮箱中代你阅读、撰写和答复的人，例如助理
+	Manage delegates…	管理代理…
+	{folder}: {level}	{folder}：{level}
+	No right in any folder	在任何文件夹中都没有权限
+	copies of the meeting requests	会议邀请的副本
+	private items	私密项目
+	no right left in it	在其中不再有任何权限
+	reads everything in it	可阅读其中的全部内容
+	reads everything in it, adds to it, and changes what they added	可阅读其中的全部内容、添加内容，并更改自己添加的内容
+	reads, adds, changes and deletes everything in it	可阅读、添加、更改和删除其中的全部内容
+	Added: {who}	添加：{who}
+	Changed: {who}	更改：{who}
+	Taken off: {who}	移除：{who}
+	Loses every right in the calendar, the tasks, the Inbox, the contacts, the notes and the journal, and no longer sends mail in your name. Rights given in other folders stay.	失去在日历、任务、收件箱、联系人、便笺和日记中的全部权限，也不再以你的名义发送邮件。在其他文件夹中授予的权限仍然保留。
+	Your meeting requests: {to}	你的会议邀请：{to}
+	{folder}: {level} ({meaning})	{folder}：{level}（{meaning}）
+	Receives a copy of your meeting requests, and can answer them for you	会收到你的会议邀请的副本，并可代你答复
+	No longer receives your meeting requests	不再收到你的会议邀请
+	Sees your private items	可看到你的私密项目
+	No longer sees your private items	不再看到你的私密项目
+	Can send mail in your name, whatever their levels	无论级别如何，都可以以你的名义发送邮件
+	Will be able to read your mail	将能阅读你的邮件
+	{who}, {folder}: asked {asked}, the server gives {got}	{who}，{folder}：要求 {asked}，服务器给出 {got}
+	{who}: the server didn't keep that they receive copies of your meeting requests	{who}：服务器没有保留其接收会议邀请副本的设置
+	{who}: the server still sends them copies of your meeting requests	{who}：服务器仍向其发送会议邀请的副本
+	{who}: the server didn't keep that they see your private items	{who}：服务器没有保留其查看私密项目的设置
+	{who}: the server still shows them your private items	{who}：服务器仍向其显示你的私密项目
+	{who}: asked for, the server doesn't list them	{who}：已要求，但服务器未列出
+	{who}: taken off, the server still lists them	{who}：已移除，但服务器仍列出
+	{who}: not asked for, the server lists them	{who}：未要求，但服务器列出了
+	Your meeting requests: asked “{asked}”, the server says “{got}”	你的会议邀请：要求“{asked}”，服务器显示“{got}”
+	Your meeting requests: asked “{asked}”, the server didn't keep it	你的会议邀请：要求“{asked}”，服务器没有保留
+	{who}: taken off, and still has rights in {folder} ({level}). Take them away in that folder's permissions.	{who}：已移除，但在 {folder} 中仍有权限（{level}）。请在该文件夹的权限中去掉。
+	Whether those taken off still have rights in your folders couldn't be read: look at each folder's permissions.	无法读取已移除的人在你的文件夹中是否仍有权限：请查看每个文件夹的权限。
+	Not added: {who} ({error})	未添加：{who}（{error}）
+	Not taken off: {who} ({error})	未移除：{who}（{error}）
+	Not changed: {who} ({error})	未更改：{who}（{error}）
+	Where your meeting requests go wasn't changed ({error})	你的会议邀请的去向未更改（{error}）
+	Custom rights were given on the folder itself: they stay as they are unless you choose a level.	文件夹本身设置了自定义权限：除非你选择一个级别，否则保持不变。
+	Receives copies of my meeting requests	接收我的会议邀请的副本
+	Only an editor of your calendar can receive them.	只有你的日历的编辑者才能接收。
+	Can see my private items	可以看到我的私密项目
+	My meeting requests go to	我的会议邀请发给
+	No delegate receives copies of them.	没有代理接收其副本。
+	The server doesn't say where they go.	服务器没有说明它们发给谁。
+	Reading the delegates on the server…	正在读取服务器上的代理…
+	They act for you in this mailbox, and can send mail in your name: only add people you trust.	他们在此邮箱中代你行事，并可以以你的名义发送邮件：只添加你信任的人。
+	These delegates aren't open any more.	这些代理已不再打开。
+	The delegates of {account} weren't changed as asked, or not all of them: open them to see what the server has.	{account} 的代理人未按要求更改，或未全部更改：请打开查看服务器上的内容。
+	No delegate.	没有代理。
+	Delegates the server can't tell about (removed accounts, mostly): {n}	服务器无法说明的代理（多为已删除的帐户）：{n}
+	This mailbox has no delegate settings yet. Someone an administrator lets write in your name isn't listed.	此邮箱还没有代理设置。由管理员允许以你的名义写信的人不会列出。
+	you made {who} a delegate, here	你在此处将 {who} 设为代理
+	you took {who} off the delegates, here	你在此处将 {who} 从代理中移除
+	My delegates answer them; I only see them	由我的代理答复；我只查看
+	My delegates only	仅我的代理
+	My delegates and me	我的代理和我
+	Not passed on to my delegates	不转给我的代理
+	Microsoft 365 doesn't let Quatrelle change delegates: in Outlook, they're in File › Info › Account Settings › Delegate Access	Microsoft 365 不允许 Quatrelle 更改代理：在 Outlook 中，它们位于“文件”›“信息”›“帐户设置”›“代理访问”
+	only an Exchange server keeps delegates	只有 Exchange 服务器保存代理
+	connect first: the server keeps the delegates	请先连接：代理保存在服务器上
+	the server lists more delegates than Quatrelle reads: change them in Outlook	服务器列出的代理多于 Quatrelle 读取的数量：请在 Outlook 中更改
+	the server lists a delegate twice: change them in Outlook	服务器将同一代理列出了两次：请在 Outlook 中更改
+	the delegates changed on the server since they were read, so nothing was written: look at the changes again, then confirm	读取后服务器上的代理已更改，因此未写入任何内容：请重新查看更改后再确认
+	this person is already a delegate of the mailbox	此人已是该邮箱的代理
+	this person is no longer a delegate of the mailbox	此人不再是该邮箱的代理
+	the server knows nobody at this address who can be a delegate	服务器在此地址找不到可以担任代理的人
+	this person owns the mailbox	此人是该邮箱的所有者
+	the server doesn't give a delegate these rights	服务器不会授予代理这些权限
+	the server doesn't let this account change its delegates	服务器不允许此帐户更改其代理
+	the server gives nothing to name this delegate by: change them in Outlook	服务器没有给出可用来指明此代理的信息：请在 Outlook 中更改
+	custom rights are given on the folder itself, not to a delegate	自定义权限在文件夹本身上授予，而不是授予代理
+	Change delegates	更改代理
+	Read the delegates again	重新读取代理
+	Close delegates	关闭代理
+Outlook folder	Journal	日记
+Outlook folder	Notes	便笺

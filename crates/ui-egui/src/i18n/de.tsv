@@ -5422,3 +5422,79 @@ Junk level	High	Hoch
 	Messages with attachments read: {read} of {total}	Gelesene Nachrichten mit Anlagen: {read} von {total}
 	Messages whose attachments aren't read yet: {n}	Nachrichten, deren Anlagen noch nicht gelesen sind: {n}
 	Room it takes on this computer	Platzbedarf auf diesem Computer
+	People who read, write and answer for you in this mailbox, such as an assistant	Personen, die in diesem Postfach für Sie lesen, schreiben und antworten, etwa eine Assistenz
+	Manage delegates…	Delegierte verwalten…
+	{folder}: {level}	{folder}: {level}
+	No right in any folder	In keinem Ordner Rechte
+	copies of the meeting requests	Kopien der Besprechungsanfragen
+	private items	private Elemente
+	no right left in it	hat dort keine Rechte mehr
+	reads everything in it	liest alles darin
+	reads everything in it, adds to it, and changes what they added	liest alles darin, fügt etwas hinzu und ändert das selbst Hinzugefügte
+	reads, adds, changes and deletes everything in it	liest, ergänzt, ändert und löscht alles darin
+	Added: {who}	Hinzugefügt: {who}
+	Changed: {who}	Geändert: {who}
+	Taken off: {who}	Entfernt: {who}
+	Loses every right in the calendar, the tasks, the Inbox, the contacts, the notes and the journal, and no longer sends mail in your name. Rights given in other folders stay.	Verliert alle Rechte an Kalender, Aufgaben, Posteingang, Kontakten, Notizen und Journal und sendet keine Nachrichten mehr in Ihrem Namen. In anderen Ordnern vergebene Rechte bleiben.
+	Your meeting requests: {to}	Ihre Besprechungsanfragen: {to}
+	{folder}: {level} ({meaning})	{folder}: {level} ({meaning})
+	Receives a copy of your meeting requests, and can answer them for you	Erhält eine Kopie Ihrer Besprechungsanfragen und kann sie für Sie beantworten
+	No longer receives your meeting requests	Erhält Ihre Besprechungsanfragen nicht mehr
+	Sees your private items	Sieht Ihre privaten Elemente
+	No longer sees your private items	Sieht Ihre privaten Elemente nicht mehr
+	Can send mail in your name, whatever their levels	Kann Nachrichten in Ihrem Namen senden, unabhängig von den Stufen
+	Will be able to read your mail	Wird Ihre E-Mails lesen können
+	{who}, {folder}: asked {asked}, the server gives {got}	{who}, {folder}: verlangt {asked}, der Server gibt {got}
+	{who}: the server didn't keep that they receive copies of your meeting requests	{who}: Der Server hat nicht behalten, dass diese Person Kopien Ihrer Besprechungsanfragen erhält
+	{who}: the server still sends them copies of your meeting requests	{who}: Der Server sendet dieser Person weiterhin Kopien Ihrer Besprechungsanfragen
+	{who}: the server didn't keep that they see your private items	{who}: Der Server hat nicht behalten, dass diese Person Ihre privaten Elemente sieht
+	{who}: the server still shows them your private items	{who}: Der Server zeigt dieser Person weiterhin Ihre privaten Elemente
+	{who}: asked for, the server doesn't list them	{who}: verlangt, aber nicht in der Liste des Servers
+	{who}: taken off, the server still lists them	{who}: entfernt, aber noch in der Liste des Servers
+	{who}: not asked for, the server lists them	{who}: nicht verlangt, aber in der Liste des Servers
+	Your meeting requests: asked “{asked}”, the server says “{got}”	Ihre Besprechungsanfragen: verlangt „{asked}“, der Server meldet „{got}“
+	Your meeting requests: asked “{asked}”, the server didn't keep it	Ihre Besprechungsanfragen: verlangt „{asked}“, der Server hat es nicht behalten
+	{who}: taken off, and still has rights in {folder} ({level}). Take them away in that folder's permissions.	{who}: entfernt, hat aber noch Rechte in {folder} ({level}). Nehmen Sie sie in den Berechtigungen dieses Ordners weg.
+	Whether those taken off still have rights in your folders couldn't be read: look at each folder's permissions.	Ob die Entfernten noch Rechte in Ihren Ordnern haben, konnte nicht gelesen werden: Prüfen Sie die Berechtigungen jedes Ordners.
+	Not added: {who} ({error})	Nicht hinzugefügt: {who} ({error})
+	Not taken off: {who} ({error})	Nicht entfernt: {who} ({error})
+	Not changed: {who} ({error})	Nicht geändert: {who} ({error})
+	Where your meeting requests go wasn't changed ({error})	Wohin Ihre Besprechungsanfragen gehen, wurde nicht geändert ({error})
+	Custom rights were given on the folder itself: they stay as they are unless you choose a level.	Benutzerdefinierte Rechte wurden am Ordner selbst vergeben: Sie bleiben, wie sie sind, solange Sie keine Stufe wählen.
+	Receives copies of my meeting requests	Erhält Kopien meiner Besprechungsanfragen
+	Only an editor of your calendar can receive them.	Nur ein Bearbeiter Ihres Kalenders kann sie erhalten.
+	Can see my private items	Kann meine privaten Elemente sehen
+	My meeting requests go to	Meine Besprechungsanfragen gehen an
+	No delegate receives copies of them.	Kein Delegierter erhält Kopien davon.
+	The server doesn't say where they go.	Der Server sagt nicht, wohin sie gehen.
+	Reading the delegates on the server…	Delegierte werden auf dem Server gelesen…
+	They act for you in this mailbox, and can send mail in your name: only add people you trust.	Sie handeln in diesem Postfach für Sie und können Nachrichten in Ihrem Namen senden: Fügen Sie nur Personen hinzu, denen Sie vertrauen.
+	These delegates aren't open any more.	Diese Delegierten sind nicht mehr geöffnet.
+	The delegates of {account} weren't changed as asked, or not all of them: open them to see what the server has.	Die Delegierten von {account} wurden nicht oder nicht alle wie gewünscht geändert: Öffnen Sie sie, um zu sehen, was der Server hat.
+	No delegate.	Kein Delegierter.
+	Delegates the server can't tell about (removed accounts, mostly): {n}	Delegierte, zu denen der Server nichts sagen kann (meist entfernte Konten): {n}
+	This mailbox has no delegate settings yet. Someone an administrator lets write in your name isn't listed.	Dieses Postfach hat noch keine Einstellungen für Delegierte. Wer durch einen Administrator in Ihrem Namen schreiben darf, steht nicht in der Liste.
+	you made {who} a delegate, here	Sie haben {who} hier zum Delegierten gemacht
+	you took {who} off the delegates, here	Sie haben {who} hier aus den Delegierten entfernt
+	My delegates answer them; I only see them	Meine Delegierten beantworten sie; ich sehe sie nur
+	My delegates only	Nur meine Delegierten
+	My delegates and me	Meine Delegierten und ich
+	Not passed on to my delegates	Nicht an meine Delegierten weitergegeben
+	Microsoft 365 doesn't let Quatrelle change delegates: in Outlook, they're in File › Info › Account Settings › Delegate Access	Microsoft 365 lässt Quatrelle die Delegierten nicht ändern: In Outlook finden Sie sie unter Datei › Informationen › Kontoeinstellungen › Zugriffsrechte für Stellvertretung
+	only an Exchange server keeps delegates	nur ein Exchange-Server speichert Delegierte
+	connect first: the server keeps the delegates	zuerst verbinden: der Server speichert die Delegierten
+	the server lists more delegates than Quatrelle reads: change them in Outlook	der Server listet mehr Delegierte auf, als Quatrelle liest: ändern Sie sie in Outlook
+	the server lists a delegate twice: change them in Outlook	der Server listet einen Delegierten zweimal auf: ändern Sie sie in Outlook
+	the delegates changed on the server since they were read, so nothing was written: look at the changes again, then confirm	die Delegierten haben sich auf dem Server geändert, seit sie gelesen wurden, daher wurde nichts geschrieben: sehen Sie die Änderungen erneut durch und bestätigen Sie dann
+	this person is already a delegate of the mailbox	diese Person ist bereits Delegierter des Postfachs
+	this person is no longer a delegate of the mailbox	diese Person ist kein Delegierter des Postfachs mehr
+	the server knows nobody at this address who can be a delegate	der Server kennt unter dieser Adresse niemanden, der Delegierter sein kann
+	this person owns the mailbox	dieser Person gehört das Postfach
+	the server doesn't give a delegate these rights	der Server gibt einem Delegierten diese Rechte nicht
+	the server doesn't let this account change its delegates	der Server lässt dieses Konto seine Delegierten nicht ändern
+	the server gives nothing to name this delegate by: change them in Outlook	der Server nennt nichts, womit sich dieser Delegierte benennen lässt: ändern Sie ihn in Outlook
+	custom rights are given on the folder itself, not to a delegate	benutzerdefinierte Rechte werden am Ordner selbst vergeben, nicht an einen Delegierten
+	Change delegates	Delegierte ändern
+	Read the delegates again	Delegierte erneut lesen
+	Close delegates	Delegierte schließen
+Outlook folder	Journal	Journal

@@ -44,7 +44,15 @@ pub struct DelegatesView {
     pub again: Option<Delegates>,
     /// Counts the server's answers: the window takes its list again at each.
     pub revision: u64,
+    /// The window was closed while it was being written: what comes of it is said in the main
+    /// window, when it isn't all that was asked.
+    pub put_away: bool,
+    /// When it was last written.
+    pub written: i64,
 }
+
+/// A write whose window was closed is waited for that long (seconds) before another is opened.
+const ANSWERED_WITHIN: i64 = 300;
 
 /// A delegate as a command gives them, over what the server lists of them (`None`: someone new,
 /// with Outlook's rights where none are said).
@@ -107,6 +115,15 @@ impl Session {
         if let Some(why) = self.delegates_refused(account) {
             return Err(CmdError::Disabled(why.into()));
         }
+        // Still being written, its window closed: that one is shown again, for what comes of it.
+        let now = self.clock.now;
+        if let Some(v) = self.delegates.as_mut().filter(|v| v.writing && v.put_away && now.saturating_sub(v.written) < ANSWERED_WITHIN) {
+            if v.account != account {
+                return Err(CmdError::Disabled("wait for the server's answer".into()));
+            }
+            v.put_away = false;
+            return Ok(serde_json::json!({"account": account}));
+        }
         let ask = ASKED.fetch_add(1, Ordering::Relaxed);
         self.delegates = Some(DelegatesView {
             account: account.to_string(),
@@ -120,6 +137,8 @@ impl Session {
             gaps: None,
             again: None,
             revision: 0,
+            put_away: false,
+            written: 0,
         });
         self.jobs.push(Job::Delegates { account: account.to_string(), ask, write: None });
         Ok(serde_json::json!({"account": account}))
@@ -138,8 +157,12 @@ impl Session {
         Ok(serde_json::json!({"asked": true}))
     }
 
+    /// The window closed; while it's being written, what comes of it is still waited for.
     pub fn close_delegates(&mut self) -> CmdResult {
-        self.delegates = None;
+        match self.delegates.as_mut().filter(|v| v.writing) {
+            Some(v) => v.put_away = true,
+            None => self.delegates = None,
+        }
         Ok(serde_json::json!({}))
     }
 
@@ -209,8 +232,9 @@ impl Session {
             return Ok(serde_json::json!({"changes": changes, "confirm": "nothing is written until this is run again with confirm: true"}));
         }
         log::info!("{account}: {} changes to the delegates written", changes.len());
+        let now = self.clock.now;
         if let Some(view) = self.delegates.as_mut() {
-            view.writing = true;
+            (view.writing, view.written) = (true, now);
             view.error = None;
             view.gaps = None;
             view.refused.clear();
@@ -258,6 +282,20 @@ impl Session {
         v.refused = refused;
         v.error = error;
         v.read = read;
+        if !v.put_away {
+            return;
+        }
+        let all_done = v.error.is_none() && v.refused.is_empty() && v.gaps.as_ref().is_none_or(Vec::is_empty);
+        self.delegates = None;
+        // (An account taken off since has nobody to say it for.)
+        let name = self.account(account).map(|a| a.shown_name().to_string());
+        if let Some(name) = name.filter(|_| !all_done) {
+            self.notice_with(
+                "The delegates of {account} weren't changed as asked, or not all of them: open them to see what the server has.",
+                &[("account", &name)],
+                true,
+            );
+        }
     }
 }
 

@@ -170,6 +170,7 @@ fn account(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Ve
         // Exchange and Microsoft 365: the other mailboxes it opens.
         if !a.is_local() && (a.config.ews.is_some() || a.config.graph.is_some()) {
             shared_mailboxes(t, ui, a, acts);
+            delegates(s, t, ui, a, acts);
         }
         // IMAP only: the other kinds of account have no Archive folder to leave for this computer.
         if s.is_imap(&id) {
@@ -217,6 +218,30 @@ fn account(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Ve
                 acts.push(Action::Dialog(Dialog::RemoveAccount { account: id.clone(), email: a.config.email.clone() }));
             }
         });
+    });
+}
+
+/// Who acts for the user in this mailbox (Outlook's Delegate Access): on Exchange, read and changed
+/// from here; for a Microsoft 365 account, why not, and where in Outlook.
+fn delegates(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Action>) {
+    let id = &a.config.id;
+    let refused = s.delegates_refused(id);
+    let about = match refused {
+        Some(why) if a.config.graph.is_some() => crate::i18n::error(why),
+        _ => tl!("People who read, write and answer for you in this mailbox, such as an assistant").to_string(),
+    };
+    setting_row(ui, t, false, name(t, tl!("Delegates")), Some(note(t, &about)), |ui| {
+        if a.config.graph.is_some() {
+            return;
+        }
+        let manage = ui.add_enabled(refused.is_none(), egui::Button::new(tl!("Manage delegates…")));
+        let manage = match refused {
+            Some(why) => manage.on_disabled_hover_text(crate::i18n::error(why)),
+            None => manage,
+        };
+        if manage.clicked() {
+            crate::dialogs::open_delegates(id, acts);
+        }
     });
 }
 

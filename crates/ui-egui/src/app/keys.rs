@@ -55,6 +55,9 @@ impl MailApp {
                 if matches!(&self.ui.dialog, Some(Dialog::Permissions(_) | Dialog::Share(_))) {
                     self.run("folder.closePermissions", json!({}));
                 }
+                if matches!(&self.ui.dialog, Some(Dialog::Delegates(_))) {
+                    self.run("delegates.close", json!({}));
+                }
                 if matches!(&self.ui.dialog, Some(Dialog::Invitations)) {
                     self.run("calendar.closeInvitations", json!({}));
                 }

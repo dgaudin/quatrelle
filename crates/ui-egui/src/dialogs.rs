@@ -281,6 +281,8 @@ pub enum Dialog {
     OpenSharedCalendar(Box<CalendarsForm>),
     /// A folder's permissions on its Exchange server (Folder › Permissions).
     Permissions(Box<folders::PermissionsForm>),
+    /// An Exchange mailbox's delegates (File › Info › Account › Delegates).
+    Delegates(Box<DelegatesForm>),
     /// An IMAP server's folders and which are subscribed to (a folder's menu › IMAP folders).
     Subscriptions(Box<folders::SubscriptionsForm>),
     /// A calendar or contacts shared with someone (Home › Share).
@@ -782,7 +784,7 @@ fn body(
         Dialog::TalkRules(f) => crate::panes::talk::rules::draw(ui, f, s, t, acts),
         Dialog::TalkLater(f) => crate::panes::talk::later::draw(ui, f, s, t, acts),
         Dialog::TalkEntering(f) => crate::panes::talk::entering::draw(ui, f, s, t, acts),
-        Dialog::Vacation(..) => mailbox::draw(ui, d, s, t, acts),
+        Dialog::Vacation(..) | Dialog::Delegates(..) => mailbox::draw(ui, d, s, t, acts),
         Dialog::FolderSize { .. } => folder_sizes::draw(ui, d, s, t, acts),
         Dialog::Recover(..) => recovering::draw(ui, d, s, t, acts),
         Dialog::ConfirmDelete { .. }

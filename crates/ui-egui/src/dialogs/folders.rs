@@ -11,6 +11,7 @@ mod go_to;
 pub use go_to::GoTo;
 mod move_across;
 mod permissions;
+pub(in crate::dialogs) use permissions::address_field;
 mod subscriptions;
 pub use move_across::NewFolder;
 #[cfg(test)]

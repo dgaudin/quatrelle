@@ -5426,3 +5426,79 @@ Junk level	High	Alto
 	Messages with attachments read: {read} of {total}	Mensajes con adjuntos leídos: {read} de {total}
 	Messages whose attachments aren't read yet: {n}	Mensajes cuyos adjuntos aún no se han leído: {n}
 	Room it takes on this computer	Espacio que ocupa en este equipo
+	People who read, write and answer for you in this mailbox, such as an assistant	Personas que leen, escriben y responden por usted en este buzón, como un asistente
+	Manage delegates…	Administrar delegados…
+	{folder}: {level}	{folder}: {level}
+	No right in any folder	Ningún derecho en ninguna carpeta
+	copies of the meeting requests	copias de las solicitudes de reunión
+	private items	elementos privados
+	no right left in it	ya no tiene ningún derecho en ella
+	reads everything in it	lee todo lo que contiene
+	reads everything in it, adds to it, and changes what they added	lee todo lo que contiene, añade elementos y cambia los que añadió
+	reads, adds, changes and deletes everything in it	lee, añade, cambia y elimina todo lo que contiene
+	Added: {who}	Añadido: {who}
+	Changed: {who}	Cambiado: {who}
+	Taken off: {who}	Quitado: {who}
+	Loses every right in the calendar, the tasks, the Inbox, the contacts, the notes and the journal, and no longer sends mail in your name. Rights given in other folders stay.	Pierde todos sus derechos en el calendario, las tareas, la bandeja de entrada, los contactos, las notas y el diario, y ya no envía mensajes en su nombre. Los derechos dados en otras carpetas se mantienen.
+	Your meeting requests: {to}	Sus solicitudes de reunión: {to}
+	{folder}: {level} ({meaning})	{folder}: {level} ({meaning})
+	Receives a copy of your meeting requests, and can answer them for you	Recibe una copia de sus solicitudes de reunión y puede responderlas por usted
+	No longer receives your meeting requests	Ya no recibe sus solicitudes de reunión
+	Sees your private items	Ve sus elementos privados
+	No longer sees your private items	Ya no ve sus elementos privados
+	Can send mail in your name, whatever their levels	Puede enviar mensajes en su nombre, sean cuales sean sus niveles
+	Will be able to read your mail	Podrá leer su correo
+	{who}, {folder}: asked {asked}, the server gives {got}	{who}, {folder}: se pidió {asked}, el servidor da {got}
+	{who}: the server didn't keep that they receive copies of your meeting requests	{who}: el servidor no guardó que recibe copias de sus solicitudes de reunión
+	{who}: the server still sends them copies of your meeting requests	{who}: el servidor aún le envía copias de sus solicitudes de reunión
+	{who}: the server didn't keep that they see your private items	{who}: el servidor no guardó que ve sus elementos privados
+	{who}: the server still shows them your private items	{who}: el servidor aún le muestra sus elementos privados
+	{who}: asked for, the server doesn't list them	{who}: se pidió, pero el servidor no lo incluye en la lista
+	{who}: taken off, the server still lists them	{who}: quitado, pero el servidor aún lo incluye en la lista
+	{who}: not asked for, the server lists them	{who}: no se pidió, pero el servidor lo incluye en la lista
+	Your meeting requests: asked “{asked}”, the server says “{got}”	Sus solicitudes de reunión: se pidió «{asked}», el servidor indica «{got}»
+	Your meeting requests: asked “{asked}”, the server didn't keep it	Sus solicitudes de reunión: se pidió «{asked}», el servidor no lo guardó
+	{who}: taken off, and still has rights in {folder} ({level}). Take them away in that folder's permissions.	{who}: quitado, pero aún tiene derechos en {folder} ({level}). Quítelos en los permisos de esa carpeta.
+	Whether those taken off still have rights in your folders couldn't be read: look at each folder's permissions.	No se pudo leer si las personas quitadas aún tienen derechos en sus carpetas: consulte los permisos de cada una.
+	Not added: {who} ({error})	No añadido: {who} ({error})
+	Not taken off: {who} ({error})	No quitado: {who} ({error})
+	Not changed: {who} ({error})	No cambiado: {who} ({error})
+	Where your meeting requests go wasn't changed ({error})	No se cambió adónde van sus solicitudes de reunión ({error})
+	Custom rights were given on the folder itself: they stay as they are unless you choose a level.	Se dieron derechos personalizados en la propia carpeta: se quedan como están salvo que elija un nivel.
+	Receives copies of my meeting requests	Recibe copias de mis solicitudes de reunión
+	Only an editor of your calendar can receive them.	Solo un editor de su calendario puede recibirlas.
+	Can see my private items	Puede ver mis elementos privados
+	My meeting requests go to	Mis solicitudes de reunión van a
+	No delegate receives copies of them.	Ningún delegado recibe copias de ellas.
+	The server doesn't say where they go.	El servidor no dice adónde van.
+	Reading the delegates on the server…	Leyendo los delegados en el servidor…
+	They act for you in this mailbox, and can send mail in your name: only add people you trust.	Actúan por usted en este buzón y pueden enviar mensajes en su nombre: añada solo a personas de confianza.
+	These delegates aren't open any more.	Estos delegados ya no están abiertos.
+	The delegates of {account} weren't changed as asked, or not all of them: open them to see what the server has.	Los delegados de {account} no se cambiaron como se pidió, o no todos: ábralos para ver qué tiene el servidor.
+	No delegate.	Ningún delegado.
+	Delegates the server can't tell about (removed accounts, mostly): {n}	Delegados de los que el servidor no puede decir nada (cuentas eliminadas, casi siempre): {n}
+	This mailbox has no delegate settings yet. Someone an administrator lets write in your name isn't listed.	Este buzón aún no tiene ajustes de delegados. Alguien a quien un administrador permite escribir en su nombre no aparece en la lista.
+	you made {who} a delegate, here	hizo delegado a {who}, aquí
+	you took {who} off the delegates, here	quitó a {who} de los delegados, aquí
+	My delegates answer them; I only see them	Las responden mis delegados; yo solo las veo
+	My delegates only	Solo mis delegados
+	My delegates and me	Mis delegados y yo
+	Not passed on to my delegates	No se transmiten a mis delegados
+	Microsoft 365 doesn't let Quatrelle change delegates: in Outlook, they're in File › Info › Account Settings › Delegate Access	Microsoft 365 no permite que Quatrelle cambie los delegados: en Outlook están en Archivo › Información › Configuración de la cuenta › Acceso delegado
+	only an Exchange server keeps delegates	solo un servidor Exchange guarda delegados
+	connect first: the server keeps the delegates	conéctese primero: el servidor guarda los delegados
+	the server lists more delegates than Quatrelle reads: change them in Outlook	el servidor tiene más delegados de los que Quatrelle lee: cámbielos en Outlook
+	the server lists a delegate twice: change them in Outlook	el servidor incluye a un delegado dos veces: cámbielos en Outlook
+	the delegates changed on the server since they were read, so nothing was written: look at the changes again, then confirm	los delegados cambiaron en el servidor desde que se leyeron, así que no se escribió nada: revise los cambios y vuelva a confirmar
+	this person is already a delegate of the mailbox	esta persona ya es delegado del buzón
+	this person is no longer a delegate of the mailbox	esta persona ya no es delegado del buzón
+	the server knows nobody at this address who can be a delegate	el servidor no conoce a nadie en esta dirección que pueda ser delegado
+	this person owns the mailbox	esta persona es la propietaria del buzón
+	the server doesn't give a delegate these rights	el servidor no da estos derechos a un delegado
+	the server doesn't let this account change its delegates	el servidor no permite que esta cuenta cambie sus delegados
+	the server gives nothing to name this delegate by: change them in Outlook	el servidor no da nada con que nombrar a este delegado: cámbielo en Outlook
+	custom rights are given on the folder itself, not to a delegate	los derechos personalizados se dan en la propia carpeta, no a un delegado
+	Change delegates	Cambiar los delegados
+	Read the delegates again	Leer los delegados de nuevo
+	Close delegates	Cerrar los delegados
+Outlook folder	Journal	Diario

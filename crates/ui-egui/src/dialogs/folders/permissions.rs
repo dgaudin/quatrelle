@@ -269,7 +269,7 @@ fn rights_editor(ui: &mut Ui, p: &mut Permission, calendar: bool) -> bool {
 
 /// An address typed or picked from the address book, and the book on asking; the address taken
 /// when it's one.
-fn address_field(
+pub(in crate::dialogs) fn address_field(
     ui: &mut Ui,
     t: &Tokens,
     text: &mut String,

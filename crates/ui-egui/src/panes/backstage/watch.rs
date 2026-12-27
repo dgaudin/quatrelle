@@ -35,6 +35,13 @@ fn signal_label(signal: &str) -> &'static str {
 /// watch in words (the journal names them by their codes).
 fn journal_what(e: &serde_json::Value) -> String {
     if let Some(signal) = e["signal"].as_str() {
+        // The user's own doing, here.
+        if let Some(who) = e["signalReason"]["delegateMadeHere"].as_str() {
+            return tf!("you made {who} a delegate, here", who = who);
+        }
+        if let Some(who) = e["signalReason"]["delegateTakenOffHere"].as_str() {
+            return tf!("you took {who} off the delegates, here", who = who);
+        }
         let label = signal_label(signal);
         return if label.is_empty() { tl!("Something else the watch found").to_string() } else { label.to_string() };
     }

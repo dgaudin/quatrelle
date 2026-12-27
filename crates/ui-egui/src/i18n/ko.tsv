@@ -5425,3 +5425,79 @@ Junk level	High	높음
 	Messages with attachments read: {read} of {total}	읽은 첨부 파일 포함 메시지: {total}개 중 {read}개
 	Messages whose attachments aren't read yet: {n}	첨부 파일을 아직 읽지 않은 메시지: {n}개
 	Room it takes on this computer	이 컴퓨터에서 차지하는 공간
+	People who read, write and answer for you in this mailbox, such as an assistant	비서처럼 이 사서함에서 나를 대신해 읽고 쓰고 답하는 사람
+	Manage delegates…	대리인 관리…
+	{folder}: {level}	{folder}: {level}
+	No right in any folder	어느 폴더에도 권한 없음
+	copies of the meeting requests	회의 요청 사본
+	private items	비공개 항목
+	no right left in it	더 이상 권한 없음
+	reads everything in it	안의 모든 항목 읽기
+	reads everything in it, adds to it, and changes what they added	안의 모든 항목을 읽고, 추가하고, 자신이 추가한 항목을 변경
+	reads, adds, changes and deletes everything in it	안의 모든 항목을 읽고 추가, 변경, 삭제
+	Added: {who}	추가됨: {who}
+	Changed: {who}	변경됨: {who}
+	Taken off: {who}	제거됨: {who}
+	Loses every right in the calendar, the tasks, the Inbox, the contacts, the notes and the journal, and no longer sends mail in your name. Rights given in other folders stay.	일정, 작업, 받은 편지함, 연락처, 메모, 업무 일지에 대한 권한이 모두 없어지고, 내 이름으로 메일을 보내지 못합니다. 다른 폴더에 준 권한은 남습니다.
+	Your meeting requests: {to}	내 회의 요청: {to}
+	{folder}: {level} ({meaning})	{folder}: {level}({meaning})
+	Receives a copy of your meeting requests, and can answer them for you	내 회의 요청의 사본을 받고, 나를 대신해 답할 수 있습니다
+	No longer receives your meeting requests	더 이상 내 회의 요청을 받지 않습니다
+	Sees your private items	내 비공개 항목을 봅니다
+	No longer sees your private items	더 이상 내 비공개 항목을 보지 못합니다
+	Can send mail in your name, whatever their levels	수준과 관계없이 내 이름으로 메일을 보낼 수 있습니다
+	Will be able to read your mail	내 메일을 읽을 수 있게 됩니다
+	{who}, {folder}: asked {asked}, the server gives {got}	{who}, {folder}: 요청 {asked}, 서버 {got}
+	{who}: the server didn't keep that they receive copies of your meeting requests	{who}: 회의 요청 사본을 받는 설정을 서버가 보관하지 않았습니다
+	{who}: the server still sends them copies of your meeting requests	{who}: 서버가 아직 회의 요청 사본을 보냅니다
+	{who}: the server didn't keep that they see your private items	{who}: 비공개 항목을 보는 설정을 서버가 보관하지 않았습니다
+	{who}: the server still shows them your private items	{who}: 서버가 아직 비공개 항목을 보여 줍니다
+	{who}: asked for, the server doesn't list them	{who}: 요청했지만 서버 목록에 없습니다
+	{who}: taken off, the server still lists them	{who}: 제거했지만 아직 서버 목록에 있습니다
+	{who}: not asked for, the server lists them	{who}: 요청하지 않았지만 서버 목록에 있습니다
+	Your meeting requests: asked “{asked}”, the server says “{got}”	내 회의 요청: 요청 “{asked}”, 서버 “{got}”
+	Your meeting requests: asked “{asked}”, the server didn't keep it	내 회의 요청: “{asked}”을(를) 요청했지만 서버가 보관하지 않았습니다
+	{who}: taken off, and still has rights in {folder} ({level}). Take them away in that folder's permissions.	{who}: 제거했지만 {folder}에 아직 권한이 있습니다({level}). 그 폴더의 권한에서 없애세요.
+	Whether those taken off still have rights in your folders couldn't be read: look at each folder's permissions.	제거한 사람에게 아직 내 폴더 권한이 있는지 읽지 못했습니다. 각 폴더의 권한을 확인하세요.
+	Not added: {who} ({error})	추가하지 못함: {who}({error})
+	Not taken off: {who} ({error})	제거하지 못함: {who}({error})
+	Not changed: {who} ({error})	변경하지 못함: {who}({error})
+	Where your meeting requests go wasn't changed ({error})	내 회의 요청을 받을 곳이 변경되지 않았습니다({error})
+	Custom rights were given on the folder itself: they stay as they are unless you choose a level.	폴더 자체에 사용자 지정 권한이 주어졌습니다. 수준을 고르지 않으면 그대로 유지됩니다.
+	Receives copies of my meeting requests	내 회의 요청의 사본 받기
+	Only an editor of your calendar can receive them.	내 일정의 편집자만 받을 수 있습니다.
+	Can see my private items	내 비공개 항목을 볼 수 있음
+	My meeting requests go to	내 회의 요청을 받을 곳
+	No delegate receives copies of them.	사본을 받는 대리인이 없습니다.
+	The server doesn't say where they go.	서버가 받을 곳을 알려 주지 않습니다.
+	Reading the delegates on the server…	서버의 대리인을 읽는 중…
+	They act for you in this mailbox, and can send mail in your name: only add people you trust.	대리인은 이 사서함에서 나를 대신하며 내 이름으로 메일을 보낼 수 있습니다. 믿을 수 있는 사람만 추가하세요.
+	These delegates aren't open any more.	이 대리인 목록은 더 이상 열려 있지 않습니다.
+	The delegates of {account} weren't changed as asked, or not all of them: open them to see what the server has.	{account}의 대리인이 요청대로 변경되지 않았거나 일부만 변경되었습니다. 열어서 서버에 있는 내용을 확인하세요.
+	No delegate.	대리인이 없습니다.
+	Delegates the server can't tell about (removed accounts, mostly): {n}	서버가 알려 주지 못하는 대리인(대부분 삭제된 계정): {n}
+	This mailbox has no delegate settings yet. Someone an administrator lets write in your name isn't listed.	이 사서함에는 아직 대리인 설정이 없습니다. 관리자가 내 이름으로 쓰도록 허용한 사람은 목록에 나오지 않습니다.
+	you made {who} a delegate, here	여기에서 {who}을(를) 대리인으로 지정함
+	you took {who} off the delegates, here	여기에서 {who}을(를) 대리인에서 제거함
+	My delegates answer them; I only see them	대리인이 답하고, 나는 보기만 함
+	My delegates only	대리인만
+	My delegates and me	대리인과 나
+	Not passed on to my delegates	대리인에게 전달되지 않음
+	Microsoft 365 doesn't let Quatrelle change delegates: in Outlook, they're in File › Info › Account Settings › Delegate Access	Microsoft 365에서는 Quatrelle이 대리인을 변경할 수 없습니다. Outlook의 파일 › 정보 › 계정 설정 › 대리인 액세스에 있습니다
+	only an Exchange server keeps delegates	대리인은 Exchange 서버만 보관합니다
+	connect first: the server keeps the delegates	먼저 연결하세요. 대리인은 서버에 저장됩니다
+	the server lists more delegates than Quatrelle reads: change them in Outlook	서버에 Quatrelle이 읽는 것보다 많은 대리인이 있습니다. Outlook에서 변경하세요
+	the server lists a delegate twice: change them in Outlook	서버 목록에 같은 대리인이 두 번 있습니다. Outlook에서 변경하세요
+	the delegates changed on the server since they were read, so nothing was written: look at the changes again, then confirm	읽은 뒤에 서버의 대리인이 바뀌어 아무것도 쓰지 않았습니다. 변경 사항을 다시 확인한 다음 확정하세요
+	this person is already a delegate of the mailbox	이 사람은 이미 사서함의 대리인입니다
+	this person is no longer a delegate of the mailbox	이 사람은 더 이상 사서함의 대리인이 아닙니다
+	the server knows nobody at this address who can be a delegate	서버에 이 주소로 대리인이 될 수 있는 사람이 없습니다
+	this person owns the mailbox	이 사람은 사서함의 소유자입니다
+	the server doesn't give a delegate these rights	서버가 대리인에게 이 권한을 주지 않습니다
+	the server doesn't let this account change its delegates	서버가 이 계정의 대리인 변경을 허용하지 않습니다
+	the server gives nothing to name this delegate by: change them in Outlook	서버가 이 대리인을 가리킬 정보를 주지 않습니다. Outlook에서 변경하세요
+	custom rights are given on the folder itself, not to a delegate	사용자 지정 권한은 대리인이 아니라 폴더 자체에 줍니다
+	Change delegates	대리인 변경
+	Read the delegates again	대리인 다시 읽기
+	Close delegates	대리인 닫기
+Outlook folder	Journal	업무 일지

@@ -5423,3 +5423,79 @@ Junk level	High	高
 	Messages with attachments read: {read} of {total}	読み取り済みの添付ファイル付きメッセージ: {read} / {total}
 	Messages whose attachments aren't read yet: {n}	添付ファイルがまだ読み取られていないメッセージ: {n}
 	Room it takes on this computer	このコンピューターでの使用容量
+	People who read, write and answer for you in this mailbox, such as an assistant	秘書など、このメールボックスであなたの代わりに読み書きや返信をする人
+	Manage delegates…	代理人の管理…
+	{folder}: {level}	{folder}: {level}
+	No right in any folder	どのフォルダーにも権限なし
+	copies of the meeting requests	会議の招待の写し
+	private items	非公開アイテム
+	no right left in it	権限はなくなります
+	reads everything in it	中のすべてを閲覧
+	reads everything in it, adds to it, and changes what they added	中のすべてを閲覧し、追加と、自分が追加したものの変更が可能
+	reads, adds, changes and deletes everything in it	中のすべてを閲覧、追加、変更、削除
+	Added: {who}	追加: {who}
+	Changed: {who}	変更: {who}
+	Taken off: {who}	外す: {who}
+	Loses every right in the calendar, the tasks, the Inbox, the contacts, the notes and the journal, and no longer sends mail in your name. Rights given in other folders stay.	予定表、タスク、受信トレイ、連絡先、メモ、履歴での権限がすべてなくなり、あなたの名前でメールを送ることもなくなります。ほかのフォルダーで与えた権限は残ります。
+	Your meeting requests: {to}	あなたへの会議の招待: {to}
+	{folder}: {level} ({meaning})	{folder}: {level} ({meaning})
+	Receives a copy of your meeting requests, and can answer them for you	あなたへの会議の招待の写しを受け取り、代わりに返答できます
+	No longer receives your meeting requests	あなたへの会議の招待を受け取らなくなります
+	Sees your private items	あなたの非公開アイテムが見えます
+	No longer sees your private items	あなたの非公開アイテムが見えなくなります
+	Can send mail in your name, whatever their levels	レベルにかかわらず、あなたの名前でメールを送れます
+	Will be able to read your mail	あなたのメールを読めるようになります
+	{who}, {folder}: asked {asked}, the server gives {got}	{who}、{folder}: 要求は {asked}、サーバーは {got}
+	{who}: the server didn't keep that they receive copies of your meeting requests	{who}: 会議の招待の写しを受け取る設定を、サーバーは保持しませんでした
+	{who}: the server still sends them copies of your meeting requests	{who}: サーバーはまだ会議の招待の写しを送っています
+	{who}: the server didn't keep that they see your private items	{who}: 非公開アイテムを見せる設定を、サーバーは保持しませんでした
+	{who}: the server still shows them your private items	{who}: サーバーはまだ非公開アイテムを見せています
+	{who}: asked for, the server doesn't list them	{who}: 要求しましたが、サーバーの一覧にありません
+	{who}: taken off, the server still lists them	{who}: 外しましたが、サーバーの一覧にまだあります
+	{who}: not asked for, the server lists them	{who}: 要求していませんが、サーバーの一覧にあります
+	Your meeting requests: asked “{asked}”, the server says “{got}”	あなたへの会議の招待: 要求は「{asked}」、サーバーは「{got}」
+	Your meeting requests: asked “{asked}”, the server didn't keep it	あなたへの会議の招待: 「{asked}」を要求しましたが、サーバーは保持しませんでした
+	{who}: taken off, and still has rights in {folder} ({level}). Take them away in that folder's permissions.	{who}: 外しましたが、{folder} にまだ権限があります ({level})。そのフォルダーのアクセス許可で外してください。
+	Whether those taken off still have rights in your folders couldn't be read: look at each folder's permissions.	外した人があなたのフォルダーにまだ権限を持つかどうか、読み取れませんでした。各フォルダーのアクセス許可を確認してください。
+	Not added: {who} ({error})	追加できませんでした: {who} ({error})
+	Not taken off: {who} ({error})	外せませんでした: {who} ({error})
+	Not changed: {who} ({error})	変更できませんでした: {who} ({error})
+	Where your meeting requests go wasn't changed ({error})	会議の招待の送り先は変更されませんでした ({error})
+	Custom rights were given on the folder itself: they stay as they are unless you choose a level.	フォルダー自体に独自の権限が与えられています。レベルを選ばない限り、そのままです。
+	Receives copies of my meeting requests	自分への会議の招待の写しを受け取る
+	Only an editor of your calendar can receive them.	受け取れるのは、あなたの予定表の編集者だけです。
+	Can see my private items	自分の非公開アイテムを見られる
+	My meeting requests go to	自分への会議の招待の送り先
+	No delegate receives copies of them.	写しを受け取る代理人はいません。
+	The server doesn't say where they go.	サーバーは送り先を示していません。
+	Reading the delegates on the server…	サーバー上の代理人を読み込んでいます…
+	They act for you in this mailbox, and can send mail in your name: only add people you trust.	代理人はこのメールボックスであなたの代わりに行動し、あなたの名前でメールを送れます。信頼できる人だけを追加してください。
+	These delegates aren't open any more.	これらの代理人はもう開かれていません。
+	The delegates of {account} weren't changed as asked, or not all of them: open them to see what the server has.	{account} の代理人は指定どおりに変更されていないか、一部だけが変更されました。開いてサーバーの内容を確認してください。
+	No delegate.	代理人はいません。
+	Delegates the server can't tell about (removed accounts, mostly): {n}	サーバーが示せない代理人 (多くは削除されたアカウント): {n}
+	This mailbox has no delegate settings yet. Someone an administrator lets write in your name isn't listed.	このメールボックスにはまだ代理人の設定がありません。管理者があなたの名前で書くことを許可した人は、一覧に出ません。
+	you made {who} a delegate, here	ここで {who} を代理人にしました
+	you took {who} off the delegates, here	ここで {who} を代理人から外しました
+	My delegates answer them; I only see them	代理人が返答し、自分は見るだけ
+	My delegates only	代理人だけ
+	My delegates and me	代理人と自分
+	Not passed on to my delegates	代理人には渡されません
+	Microsoft 365 doesn't let Quatrelle change delegates: in Outlook, they're in File › Info › Account Settings › Delegate Access	Microsoft 365 では Quatrelle から代理人を変更できません。Outlook の [ファイル] › [情報] › [アカウント設定] › [代理人アクセス] にあります
+	only an Exchange server keeps delegates	代理人を保持するのは Exchange サーバーだけです
+	connect first: the server keeps the delegates	先に接続してください。代理人はサーバーが保持しています
+	the server lists more delegates than Quatrelle reads: change them in Outlook	サーバーには Quatrelle が読む数より多くの代理人がいます。Outlook で変更してください
+	the server lists a delegate twice: change them in Outlook	サーバーの一覧に同じ代理人が 2 回あります。Outlook で変更してください
+	the delegates changed on the server since they were read, so nothing was written: look at the changes again, then confirm	読み込んだ後にサーバー上の代理人が変わったため、何も書き込みませんでした。変更内容をもう一度確認してから確定してください
+	this person is already a delegate of the mailbox	この人はすでにこのメールボックスの代理人です
+	this person is no longer a delegate of the mailbox	この人はもうこのメールボックスの代理人ではありません
+	the server knows nobody at this address who can be a delegate	このアドレスには、代理人になれる人がサーバーにいません
+	this person owns the mailbox	この人はこのメールボックスの所有者です
+	the server doesn't give a delegate these rights	サーバーは代理人にこれらの権限を与えません
+	the server doesn't let this account change its delegates	サーバーは、このアカウントが代理人を変更することを許可していません
+	the server gives nothing to name this delegate by: change them in Outlook	サーバーがこの代理人を特定するものを示していません。Outlook で変更してください
+	custom rights are given on the folder itself, not to a delegate	独自の権限は代理人ではなく、フォルダー自体に与えます
+	Change delegates	代理人を変更
+	Read the delegates again	代理人を読み直す
+	Close delegates	代理人を閉じる
+Outlook folder	Journal	履歴

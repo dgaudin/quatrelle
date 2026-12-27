@@ -5425,3 +5425,79 @@ Junk level	High	Alto
 	Messages with attachments read: {read} of {total}	Messaggi con allegati letti: {read} su {total}
 	Messages whose attachments aren't read yet: {n}	Messaggi i cui allegati non sono ancora stati letti: {n}
 	Room it takes on this computer	Spazio occupato su questo computer
+	People who read, write and answer for you in this mailbox, such as an assistant	Persone che leggono, scrivono e rispondono per te in questa casella, come un assistente
+	Manage delegates…	Gestisci i delegati…
+	{folder}: {level}	{folder}: {level}
+	No right in any folder	Nessun diritto in nessuna cartella
+	copies of the meeting requests	copie delle richieste di riunione
+	private items	elementi privati
+	no right left in it	non vi ha più alcun diritto
+	reads everything in it	vi legge tutto
+	reads everything in it, adds to it, and changes what they added	vi legge tutto, aggiunge elementi e modifica i propri
+	reads, adds, changes and deletes everything in it	vi legge, aggiunge, modifica ed elimina tutto
+	Added: {who}	Aggiunto: {who}
+	Changed: {who}	Modificato: {who}
+	Taken off: {who}	Tolto: {who}
+	Loses every right in the calendar, the tasks, the Inbox, the contacts, the notes and the journal, and no longer sends mail in your name. Rights given in other folders stay.	Perde ogni diritto su calendario, attività, posta in arrivo, contatti, note e diario, e non invia più messaggi a tuo nome. I diritti dati su altre cartelle restano.
+	Your meeting requests: {to}	Le tue richieste di riunione: {to}
+	{folder}: {level} ({meaning})	{folder}: {level} ({meaning})
+	Receives a copy of your meeting requests, and can answer them for you	Riceve una copia delle tue richieste di riunione e può rispondere per te
+	No longer receives your meeting requests	Non riceve più le tue richieste di riunione
+	Sees your private items	Vede i tuoi elementi privati
+	No longer sees your private items	Non vede più i tuoi elementi privati
+	Can send mail in your name, whatever their levels	Può inviare messaggi a tuo nome, quali che siano i suoi livelli
+	Will be able to read your mail	Potrà leggere la tua posta
+	{who}, {folder}: asked {asked}, the server gives {got}	{who}, {folder}: chiesto {asked}, il server dà {got}
+	{who}: the server didn't keep that they receive copies of your meeting requests	{who}: il server non ha conservato la ricezione delle copie delle tue richieste di riunione
+	{who}: the server still sends them copies of your meeting requests	{who}: il server gli invia ancora copie delle tue richieste di riunione
+	{who}: the server didn't keep that they see your private items	{who}: il server non ha conservato l'accesso ai tuoi elementi privati
+	{who}: the server still shows them your private items	{who}: il server gli mostra ancora i tuoi elementi privati
+	{who}: asked for, the server doesn't list them	{who}: chiesto, ma assente dall'elenco del server
+	{who}: taken off, the server still lists them	{who}: tolto, ma ancora nell'elenco del server
+	{who}: not asked for, the server lists them	{who}: non chiesto, ma presente nell'elenco del server
+	Your meeting requests: asked “{asked}”, the server says “{got}”	Le tue richieste di riunione: chiesto “{asked}”, il server indica “{got}”
+	Your meeting requests: asked “{asked}”, the server didn't keep it	Le tue richieste di riunione: chiesto “{asked}”, il server non l'ha conservato
+	{who}: taken off, and still has rights in {folder} ({level}). Take them away in that folder's permissions.	{who}: tolto, ma ha ancora diritti in {folder} ({level}). Toglili nelle autorizzazioni di quella cartella.
+	Whether those taken off still have rights in your folders couldn't be read: look at each folder's permissions.	Non è stato possibile leggere se le persone tolte hanno ancora diritti nelle tue cartelle: guarda le autorizzazioni di ciascuna.
+	Not added: {who} ({error})	Non aggiunto: {who} ({error})
+	Not taken off: {who} ({error})	Non tolto: {who} ({error})
+	Not changed: {who} ({error})	Non modificato: {who} ({error})
+	Where your meeting requests go wasn't changed ({error})	La destinazione delle tue richieste di riunione non è stata modificata ({error})
+	Custom rights were given on the folder itself: they stay as they are unless you choose a level.	Sono stati dati diritti personalizzati sulla cartella stessa: restano come sono, a meno che tu non scelga un livello.
+	Receives copies of my meeting requests	Riceve copie delle mie richieste di riunione
+	Only an editor of your calendar can receive them.	Solo un editore del tuo calendario può riceverle.
+	Can see my private items	Può vedere i miei elementi privati
+	My meeting requests go to	Le mie richieste di riunione vanno a
+	No delegate receives copies of them.	Nessun delegato ne riceve copia.
+	The server doesn't say where they go.	Il server non dice dove vanno.
+	Reading the delegates on the server…	Lettura dei delegati sul server…
+	They act for you in this mailbox, and can send mail in your name: only add people you trust.	Agiscono per te in questa casella e possono inviare messaggi a tuo nome: aggiungi solo persone di cui ti fidi.
+	These delegates aren't open any more.	Questi delegati non sono più aperti.
+	The delegates of {account} weren't changed as asked, or not all of them: open them to see what the server has.	I delegati di {account} non sono stati modificati come richiesto, o non tutti: aprili per vedere che cosa ha il server.
+	No delegate.	Nessun delegato.
+	Delegates the server can't tell about (removed accounts, mostly): {n}	Delegati di cui il server non sa dire nulla (di solito account eliminati): {n}
+	This mailbox has no delegate settings yet. Someone an administrator lets write in your name isn't listed.	Questa casella non ha ancora impostazioni dei delegati. Chi può scrivere a tuo nome per decisione di un amministratore non è nell'elenco.
+	you made {who} a delegate, here	hai reso {who} un delegato, qui
+	you took {who} off the delegates, here	hai tolto {who} dai delegati, qui
+	My delegates answer them; I only see them	Rispondono i miei delegati; io le vedo soltanto
+	My delegates only	Solo i miei delegati
+	My delegates and me	I miei delegati e io
+	Not passed on to my delegates	Non trasmesse ai miei delegati
+	Microsoft 365 doesn't let Quatrelle change delegates: in Outlook, they're in File › Info › Account Settings › Delegate Access	Microsoft 365 non permette a Quatrelle di modificare i delegati: in Outlook sono in File › Informazioni › Impostazioni account › Accesso delegato
+	only an Exchange server keeps delegates	solo un server Exchange conserva i delegati
+	connect first: the server keeps the delegates	prima connettiti: è il server a conservare i delegati
+	the server lists more delegates than Quatrelle reads: change them in Outlook	il server elenca più delegati di quanti Quatrelle ne legga: modificali in Outlook
+	the server lists a delegate twice: change them in Outlook	il server elenca due volte un delegato: modificali in Outlook
+	the delegates changed on the server since they were read, so nothing was written: look at the changes again, then confirm	i delegati sono cambiati sul server da quando sono stati letti, quindi non è stato scritto nulla: ricontrolla le modifiche, poi conferma
+	this person is already a delegate of the mailbox	questa persona è già un delegato della casella
+	this person is no longer a delegate of the mailbox	questa persona non è più un delegato della casella
+	the server knows nobody at this address who can be a delegate	il server non conosce nessuno a questo indirizzo che possa essere un delegato
+	this person owns the mailbox	questa persona è la proprietaria della casella
+	the server doesn't give a delegate these rights	il server non dà questi diritti a un delegato
+	the server doesn't let this account change its delegates	il server non permette a questo account di modificare i suoi delegati
+	the server gives nothing to name this delegate by: change them in Outlook	il server non dà nulla con cui indicare questo delegato: modificalo in Outlook
+	custom rights are given on the folder itself, not to a delegate	i diritti personalizzati si danno sulla cartella stessa, non a un delegato
+	Change delegates	Modifica i delegati
+	Read the delegates again	Rileggi i delegati
+	Close delegates	Chiudi i delegati
+Outlook folder	Journal	Diario

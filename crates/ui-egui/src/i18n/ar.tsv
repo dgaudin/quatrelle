@@ -5431,3 +5431,79 @@ Junk level	High	مرتفع
 	Messages with attachments read: {read} of {total}	الرسائل ذات المرفقات المقروءة: {read} من {total}
 	Messages whose attachments aren't read yet: {n}	الرسائل التي لم تُقرأ مرفقاتها بعد: {n}
 	Room it takes on this computer	المساحة المستخدمة على هذا الكمبيوتر
+	People who read, write and answer for you in this mailbox, such as an assistant	أشخاص يقرؤون ويكتبون ويردّون نيابةً عنك في صندوق البريد هذا، مثل مساعد
+	Manage delegates…	إدارة المفوَّضين…
+	{folder}: {level}	{folder}: {level}
+	No right in any folder	لا حقوق في أي مجلد
+	copies of the meeting requests	نسخ من طلبات الاجتماع
+	private items	عناصر خاصة
+	no right left in it	لم تعد له أي حقوق فيه
+	reads everything in it	يقرأ كل ما فيه
+	reads everything in it, adds to it, and changes what they added	يقرأ كل ما فيه، ويضيف إليه، ويغيّر ما أضافه
+	reads, adds, changes and deletes everything in it	يقرأ كل ما فيه ويضيف ويغيّر ويحذف
+	Added: {who}	إضافة: {who}
+	Changed: {who}	تغيير: {who}
+	Taken off: {who}	إزالة: {who}
+	Loses every right in the calendar, the tasks, the Inbox, the contacts, the notes and the journal, and no longer sends mail in your name. Rights given in other folders stay.	يفقد كل حقوقه في التقويم والمهام وعلبة الوارد وجهات الاتصال والملاحظات ودفتر اليومية، ولا يرسل بريدًا باسمك بعد ذلك. تبقى الحقوق الممنوحة في مجلدات أخرى.
+	Your meeting requests: {to}	طلبات الاجتماع الخاصة بك: {to}
+	{folder}: {level} ({meaning})	{folder}: {level} ({meaning})
+	Receives a copy of your meeting requests, and can answer them for you	يتلقى نسخة من طلبات الاجتماع الخاصة بك، ويمكنه الرد عليها نيابةً عنك
+	No longer receives your meeting requests	لم يعد يتلقى طلبات الاجتماع الخاصة بك
+	Sees your private items	يرى عناصرك الخاصة
+	No longer sees your private items	لم يعد يرى عناصرك الخاصة
+	Can send mail in your name, whatever their levels	يمكنه إرسال بريد باسمك، أيًّا كانت مستوياته
+	Will be able to read your mail	سيتمكن من قراءة بريدك
+	{who}, {folder}: asked {asked}, the server gives {got}	{who}، {folder}: المطلوب {asked}، والخادم يعطي {got}
+	{who}: the server didn't keep that they receive copies of your meeting requests	{who}: لم يحتفظ الخادم بتلقيه نسخًا من طلبات الاجتماع الخاصة بك
+	{who}: the server still sends them copies of your meeting requests	{who}: لا يزال الخادم يرسل إليه نسخًا من طلبات الاجتماع الخاصة بك
+	{who}: the server didn't keep that they see your private items	{who}: لم يحتفظ الخادم برؤيته لعناصرك الخاصة
+	{who}: the server still shows them your private items	{who}: لا يزال الخادم يعرض له عناصرك الخاصة
+	{who}: asked for, the server doesn't list them	{who}: طُلب، لكنه ليس في قائمة الخادم
+	{who}: taken off, the server still lists them	{who}: أُزيل، لكنه لا يزال في قائمة الخادم
+	{who}: not asked for, the server lists them	{who}: لم يُطلب، لكنه في قائمة الخادم
+	Your meeting requests: asked “{asked}”, the server says “{got}”	طلبات الاجتماع الخاصة بك: المطلوب «{asked}»، والخادم يقول «{got}»
+	Your meeting requests: asked “{asked}”, the server didn't keep it	طلبات الاجتماع الخاصة بك: المطلوب «{asked}»، ولم يحتفظ به الخادم
+	{who}: taken off, and still has rights in {folder} ({level}). Take them away in that folder's permissions.	{who}: أُزيل، ولا تزال له حقوق في {folder} ({level}). أزلها من أذونات ذلك المجلد.
+	Whether those taken off still have rights in your folders couldn't be read: look at each folder's permissions.	تعذّرت قراءة ما إذا كانت لمن أُزيلوا حقوق في مجلداتك: راجع أذونات كل مجلد.
+	Not added: {who} ({error})	لم يُضَف: {who} ({error})
+	Not taken off: {who} ({error})	لم يُزَل: {who} ({error})
+	Not changed: {who} ({error})	لم يُغيَّر: {who} ({error})
+	Where your meeting requests go wasn't changed ({error})	لم تتغير وجهة طلبات الاجتماع الخاصة بك ({error})
+	Custom rights were given on the folder itself: they stay as they are unless you choose a level.	مُنحت حقوق مخصصة على المجلد نفسه: تبقى كما هي ما لم تختر مستوى.
+	Receives copies of my meeting requests	يتلقى نسخًا من طلبات الاجتماع الخاصة بي
+	Only an editor of your calendar can receive them.	لا يمكن أن يتلقاها إلا محرر لتقويمك.
+	Can see my private items	يمكنه رؤية عناصري الخاصة
+	My meeting requests go to	تذهب طلبات الاجتماع الخاصة بي إلى
+	No delegate receives copies of them.	لا يتلقى أي مفوَّض نسخًا منها.
+	The server doesn't say where they go.	لا يقول الخادم إلى أين تذهب.
+	Reading the delegates on the server…	تجري قراءة المفوَّضين على الخادم…
+	They act for you in this mailbox, and can send mail in your name: only add people you trust.	يتصرفون نيابةً عنك في صندوق البريد هذا، ويمكنهم إرسال بريد باسمك: لا تضف إلا من تثق بهم.
+	These delegates aren't open any more.	لم يعد هؤلاء المفوَّضون مفتوحين.
+	The delegates of {account} weren't changed as asked, or not all of them: open them to see what the server has.	لم يتم تغيير مفوَّضي {account} كما طُلب، أو لم يتم تغييرهم جميعًا: افتحهم لمعرفة ما لدى الخادم.
+	No delegate.	لا يوجد مفوَّض.
+	Delegates the server can't tell about (removed accounts, mostly): {n}	مفوَّضون لا يستطيع الخادم أن يقول عنهم شيئًا (حسابات محذوفة غالبًا): {n}
+	This mailbox has no delegate settings yet. Someone an administrator lets write in your name isn't listed.	ليست لصندوق البريد هذا إعدادات مفوَّضين بعد. من يسمح له مسؤول بالكتابة باسمك لا يظهر في القائمة.
+	you made {who} a delegate, here	جعلتَ {who} مفوَّضًا، هنا
+	you took {who} off the delegates, here	أزلتَ {who} من المفوَّضين، هنا
+	My delegates answer them; I only see them	يرد عليها مفوَّضيّ؛ وأنا أراها فقط
+	My delegates only	مفوَّضيّ فقط
+	My delegates and me	مفوَّضيّ وأنا
+	Not passed on to my delegates	لا تُنقل إلى مفوَّضيّ
+	Microsoft 365 doesn't let Quatrelle change delegates: in Outlook, they're in File › Info › Account Settings › Delegate Access	لا يسمح Microsoft 365 لبرنامج Quatrelle بتغيير المفوَّضين: تجدهم في Outlook ضمن ملف › معلومات › إعدادات الحساب › وصول المفوَّض
+	only an Exchange server keeps delegates	خادم Exchange وحده يحفظ المفوَّضين
+	connect first: the server keeps the delegates	اتصل أولًا: الخادم هو من يحفظ المفوَّضين
+	the server lists more delegates than Quatrelle reads: change them in Outlook	يسرد الخادم مفوَّضين أكثر مما يقرأ Quatrelle: غيّرهم في Outlook
+	the server lists a delegate twice: change them in Outlook	يسرد الخادم مفوَّضًا مرتين: غيّرهم في Outlook
+	the delegates changed on the server since they were read, so nothing was written: look at the changes again, then confirm	تغيّر المفوَّضون على الخادم منذ قراءتهم، لذا لم يُكتب شيء: راجع التغييرات مرة أخرى ثم أكّد
+	this person is already a delegate of the mailbox	هذا الشخص مفوَّض لصندوق البريد بالفعل
+	this person is no longer a delegate of the mailbox	لم يعد هذا الشخص مفوَّضًا لصندوق البريد
+	the server knows nobody at this address who can be a delegate	لا يعرف الخادم أحدًا في هذا العنوان يمكن أن يكون مفوَّضًا
+	this person owns the mailbox	هذا الشخص هو مالك صندوق البريد
+	the server doesn't give a delegate these rights	لا يمنح الخادم مفوَّضًا هذه الحقوق
+	the server doesn't let this account change its delegates	لا يسمح الخادم لهذا الحساب بتغيير مفوَّضيه
+	the server gives nothing to name this delegate by: change them in Outlook	لا يعطي الخادم ما يُسمّى به هذا المفوَّض: غيّره في Outlook
+	custom rights are given on the folder itself, not to a delegate	تُمنح الحقوق المخصصة على المجلد نفسه، لا لمفوَّض
+	Change delegates	تغيير المفوَّضين
+	Read the delegates again	قراءة المفوَّضين مجددًا
+	Close delegates	إغلاق المفوَّضين
+Outlook folder	Journal	دفتر اليومية

@@ -5423,3 +5423,79 @@ Junk level	High	גבוהה
 	Messages with attachments read: {read} of {total}	הודעות עם קבצים מצורפים שנקראו: {read} מתוך {total}
 	Messages whose attachments aren't read yet: {n}	הודעות שהקבצים המצורפים שלהן עדיין לא נקראו: {n}
 	Room it takes on this computer	המקום שהוא תופס במחשב זה
+	People who read, write and answer for you in this mailbox, such as an assistant	אנשים שקוראים, כותבים ומשיבים בשמכם בתיבת הדואר הזו, למשל עוזר
+	Manage delegates…	ניהול נציגים מורשים…
+	{folder}: {level}	{folder}: {level}
+	No right in any folder	אין הרשאה באף תיקייה
+	copies of the meeting requests	עותקים של בקשות הפגישה
+	private items	פריטים פרטיים
+	no right left in it	לא נותרה בה שום הרשאה
+	reads everything in it	קורא את כל מה שבה
+	reads everything in it, adds to it, and changes what they added	קורא את כל מה שבה, מוסיף ומשנה את מה שהוסיף
+	reads, adds, changes and deletes everything in it	קורא, מוסיף, משנה ומוחק את כל מה שבה
+	Added: {who}	הוספה: {who}
+	Changed: {who}	שינוי: {who}
+	Taken off: {who}	הסרה: {who}
+	Loses every right in the calendar, the tasks, the Inbox, the contacts, the notes and the journal, and no longer sends mail in your name. Rights given in other folders stay.	מאבד כל הרשאה בלוח השנה, במשימות, בדואר הנכנס, באנשי הקשר, בפתקים וביומן, ולא ישלח עוד דואר בשמכם. הרשאות שניתנו בתיקיות אחרות נשארות.
+	Your meeting requests: {to}	בקשות הפגישה שלכם: {to}
+	{folder}: {level} ({meaning})	{folder}: {level} ({meaning})
+	Receives a copy of your meeting requests, and can answer them for you	מקבל עותק של בקשות הפגישה שלכם, ויכול להשיב עליהן בשמכם
+	No longer receives your meeting requests	לא מקבל עוד את בקשות הפגישה שלכם
+	Sees your private items	רואה את הפריטים הפרטיים שלכם
+	No longer sees your private items	לא רואה עוד את הפריטים הפרטיים שלכם
+	Can send mail in your name, whatever their levels	יכול לשלוח דואר בשמכם, יהיו הרמות אשר יהיו
+	Will be able to read your mail	יוכל לקרוא את הדואר שלכם
+	{who}, {folder}: asked {asked}, the server gives {got}	{who}, {folder}: התבקש {asked}, השרת נותן {got}
+	{who}: the server didn't keep that they receive copies of your meeting requests	{who}: השרת לא שמר את קבלת העותקים של בקשות הפגישה שלכם
+	{who}: the server still sends them copies of your meeting requests	{who}: השרת עדיין שולח לו עותקים של בקשות הפגישה שלכם
+	{who}: the server didn't keep that they see your private items	{who}: השרת לא שמר את הגישה לפריטים הפרטיים שלכם
+	{who}: the server still shows them your private items	{who}: השרת עדיין מציג לו את הפריטים הפרטיים שלכם
+	{who}: asked for, the server doesn't list them	{who}: התבקש, אך אינו ברשימת השרת
+	{who}: taken off, the server still lists them	{who}: הוסר, אך עדיין ברשימת השרת
+	{who}: not asked for, the server lists them	{who}: לא התבקש, אך נמצא ברשימת השרת
+	Your meeting requests: asked “{asked}”, the server says “{got}”	בקשות הפגישה שלכם: התבקש „{asked}”, השרת מציין „{got}”
+	Your meeting requests: asked “{asked}”, the server didn't keep it	בקשות הפגישה שלכם: התבקש „{asked}”, השרת לא שמר זאת
+	{who}: taken off, and still has rights in {folder} ({level}). Take them away in that folder's permissions.	{who}: הוסר, ועדיין יש לו הרשאות ב-{folder} ({level}). הסירו אותן בהרשאות של התיקייה.
+	Whether those taken off still have rights in your folders couldn't be read: look at each folder's permissions.	לא ניתן היה לקרוא אם למי שהוסרו עדיין יש הרשאות בתיקיות שלכם: בדקו את ההרשאות של כל תיקייה.
+	Not added: {who} ({error})	לא נוסף: {who} ({error})
+	Not taken off: {who} ({error})	לא הוסר: {who} ({error})
+	Not changed: {who} ({error})	לא שונה: {who} ({error})
+	Where your meeting requests go wasn't changed ({error})	היעד של בקשות הפגישה שלכם לא שונה ({error})
+	Custom rights were given on the folder itself: they stay as they are unless you choose a level.	הרשאות מותאמות אישית ניתנו על התיקייה עצמה: הן נשארות כפי שהן אלא אם תבחרו רמה.
+	Receives copies of my meeting requests	מקבל עותקים של בקשות הפגישה שלי
+	Only an editor of your calendar can receive them.	רק עורך של לוח השנה שלכם יכול לקבל אותן.
+	Can see my private items	יכול לראות את הפריטים הפרטיים שלי
+	My meeting requests go to	בקשות הפגישה שלי מגיעות אל
+	No delegate receives copies of them.	אף נציג מורשה לא מקבל עותקים שלהן.
+	The server doesn't say where they go.	השרת לא אומר לאן הן מגיעות.
+	Reading the delegates on the server…	קורא את הנציגים המורשים בשרת…
+	They act for you in this mailbox, and can send mail in your name: only add people you trust.	הם פועלים בשמכם בתיבת הדואר הזו, ויכולים לשלוח דואר בשמכם: הוסיפו רק אנשים שאתם סומכים עליהם.
+	These delegates aren't open any more.	הנציגים המורשים האלה כבר לא פתוחים.
+	The delegates of {account} weren't changed as asked, or not all of them: open them to see what the server has.	הנציגים המורשים של {account} לא שונו כפי שהתבקש, או לא כולם: פתחו אותם כדי לראות מה יש בשרת.
+	No delegate.	אין נציג מורשה.
+	Delegates the server can't tell about (removed accounts, mostly): {n}	נציגים מורשים שהשרת לא יכול לומר עליהם דבר (לרוב חשבונות שהוסרו): {n}
+	This mailbox has no delegate settings yet. Someone an administrator lets write in your name isn't listed.	לתיבת הדואר הזו עדיין אין הגדרות של נציגים מורשים. מי שמנהל מערכת מתיר לו לכתוב בשמכם לא מופיע ברשימה.
+	you made {who} a delegate, here	הפכתם את {who} לנציג מורשה, כאן
+	you took {who} off the delegates, here	הסרתם את {who} מהנציגים המורשים, כאן
+	My delegates answer them; I only see them	הנציגים המורשים שלי משיבים; אני רק רואה אותן
+	My delegates only	רק הנציגים המורשים שלי
+	My delegates and me	הנציגים המורשים שלי ואני
+	Not passed on to my delegates	לא מועברות לנציגים המורשים שלי
+	Microsoft 365 doesn't let Quatrelle change delegates: in Outlook, they're in File › Info › Account Settings › Delegate Access	Microsoft 365 לא מאפשר ל-Quatrelle לשנות נציגים מורשים: ב-Outlook הם נמצאים תחת קובץ › מידע › הגדרות חשבון › גישת נציג
+	only an Exchange server keeps delegates	רק שרת Exchange שומר נציגים מורשים
+	connect first: the server keeps the delegates	התחברו קודם: השרת שומר את הנציגים המורשים
+	the server lists more delegates than Quatrelle reads: change them in Outlook	בשרת רשומים יותר נציגים מורשים מכפי ש-Quatrelle קורא: שנו אותם ב-Outlook
+	the server lists a delegate twice: change them in Outlook	השרת רושם נציג מורשה פעמיים: שנו אותם ב-Outlook
+	the delegates changed on the server since they were read, so nothing was written: look at the changes again, then confirm	הנציגים המורשים בשרת השתנו מאז שנקראו, ולכן לא נכתב דבר: עברו שוב על השינויים ואז אשרו
+	this person is already a delegate of the mailbox	האדם הזה כבר נציג מורשה של תיבת הדואר
+	this person is no longer a delegate of the mailbox	האדם הזה כבר אינו נציג מורשה של תיבת הדואר
+	the server knows nobody at this address who can be a delegate	השרת לא מכיר בכתובת הזו אף אחד שיכול להיות נציג מורשה
+	this person owns the mailbox	האדם הזה הוא הבעלים של תיבת הדואר
+	the server doesn't give a delegate these rights	השרת לא נותן לנציג מורשה את ההרשאות האלה
+	the server doesn't let this account change its delegates	השרת לא מאפשר לחשבון הזה לשנות את הנציגים המורשים שלו
+	the server gives nothing to name this delegate by: change them in Outlook	השרת לא נותן דבר שבו אפשר לציין את הנציג המורשה הזה: שנו אותו ב-Outlook
+	custom rights are given on the folder itself, not to a delegate	הרשאות מותאמות אישית ניתנות על התיקייה עצמה, לא לנציג מורשה
+	Change delegates	שינוי נציגים מורשים
+	Read the delegates again	קריאה חוזרת של הנציגים המורשים
+	Close delegates	סגירת הנציגים המורשים
+Outlook folder	Notes	פתקים

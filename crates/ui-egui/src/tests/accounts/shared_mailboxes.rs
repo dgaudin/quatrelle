@@ -8,6 +8,8 @@ use quatrelle_engine::model::job::SharedRefusal;
 
 use super::*;
 
+pub(in crate::tests) mod delegates;
+
 const SIZE: egui::Vec2 = egui::vec2(1280.0, 1600.0);
 
 /// The texts a frame of Info draws, each with its colour.

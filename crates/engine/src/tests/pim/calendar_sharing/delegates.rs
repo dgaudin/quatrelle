@@ -213,6 +213,41 @@ fn what_came_of_it_is_said_once_each() {
     done(s);
 }
 
+/// The window closed while the server is written: what it didn't do is said all the same, what it
+/// did isn't; opened again before the answer, it's that one.
+#[test]
+fn a_window_closed_while_its_written_still_says_what_wasnt_done() {
+    let (mut s, id) = exchange("delegates-closed");
+    let refused = vec![DelegateRefusal { who: Some(bo()), doing: DelegateDoing::Remove, why: "no".into() }];
+    for (answered, said) in [
+        (DelegatesAnswer { read: Some(list(vec![], None)), wrote: true, ..Default::default() }, 0),
+        (DelegatesAnswer { read: Some(list(vec![bo()], None)), wrote: true, refused, ..Default::default() }, 1),
+        (DelegatesAnswer { read: Some(list(vec![bo()], None)), wrote: true, ..Default::default() }, 1),
+        (DelegatesAnswer { error: Some("network: gone".into()), ..Default::default() }, 1),
+    ] {
+        opened(&mut s, &id, list(vec![bo()], None));
+        s.run("delegates.save", &json!({"delegates": [], "confirm": true})).unwrap();
+        let (ask, _) = job(&mut s);
+        s.run("delegates.close", &json!({})).unwrap();
+        s.notices.clear();
+        answer(&mut s, &id, ask, answered);
+        assert!(s.delegates.is_none());
+        let told: Vec<_> = s.notices.iter().map(|n| (n.error, n.text.contains("weren't changed as asked"))).collect();
+        assert_eq!(told, vec![(true, true); said]);
+    }
+    // Opened again while it's written: what comes of it is in the window.
+    opened(&mut s, &id, list(vec![bo()], None));
+    s.run("delegates.save", &json!({"delegates": [], "confirm": true})).unwrap();
+    let (ask, _) = job(&mut s);
+    s.run("delegates.close", &json!({})).unwrap();
+    s.run("delegates.open", &json!({"account": id})).unwrap();
+    assert!(s.take_jobs().is_empty(), "nothing asked again");
+    s.notices.clear();
+    answer(&mut s, &id, ask, DelegatesAnswer { read: Some(list(vec![bo()], None)), wrote: true, ..Default::default() });
+    assert!(s.notices.is_empty() && s.delegates.as_ref().is_some_and(|v| v.gaps.as_ref().is_some_and(|g| !g.is_empty())));
+    done(s);
+}
+
 /// Someone changed them meanwhile: nothing was written, and the same change is to be confirmed on
 /// what's there now — someone added there since isn't taken off unseen.
 #[test]

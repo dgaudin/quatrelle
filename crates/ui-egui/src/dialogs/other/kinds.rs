@@ -159,6 +159,7 @@ impl Dialog {
             Dialog::ProposeTime(f) => f.error = Some(e),
             Dialog::AcceptProposal(f) => f.error = Some(e),
             Dialog::Permissions(f) => f.error = Some(e),
+            Dialog::Delegates(f) => f.error = Some(e),
             Dialog::Subscriptions(f) => f.error = Some(e),
             Dialog::Share(f) => f.error = Some(e),
             Dialog::CalendarChange(f) => f.error = Some(e),

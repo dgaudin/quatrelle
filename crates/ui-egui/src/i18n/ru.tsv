@@ -5427,3 +5427,79 @@ Junk level	High	Высокий
 	Messages with attachments read: {read} of {total}	Прочитано сообщений с вложениями: {read} из {total}
 	Messages whose attachments aren't read yet: {n}	Сообщения, вложения которых ещё не прочитаны: {n}
 	Room it takes on this computer	Занимаемое место на этом компьютере
+	People who read, write and answer for you in this mailbox, such as an assistant	Люди, которые читают, пишут и отвечают за вас в этом почтовом ящике, например помощник
+	Manage delegates…	Управление делегатами…
+	{folder}: {level}	{folder}: {level}
+	No right in any folder	Нет прав ни в одной папке
+	copies of the meeting requests	копии приглашений на встречи
+	private items	частные элементы
+	no right left in it	больше не имеет там прав
+	reads everything in it	читает всё содержимое
+	reads everything in it, adds to it, and changes what they added	читает всё содержимое, добавляет своё и изменяет добавленное
+	reads, adds, changes and deletes everything in it	читает, добавляет, изменяет и удаляет всё содержимое
+	Added: {who}	Добавлено: {who}
+	Changed: {who}	Изменено: {who}
+	Taken off: {who}	Убрано: {who}
+	Loses every right in the calendar, the tasks, the Inbox, the contacts, the notes and the journal, and no longer sends mail in your name. Rights given in other folders stay.	Теряет все права на календарь, задачи, папку «Входящие», контакты, заметки и дневник и больше не отправляет письма от вашего имени. Права, данные в других папках, остаются.
+	Your meeting requests: {to}	Ваши приглашения на встречи: {to}
+	{folder}: {level} ({meaning})	{folder}: {level} ({meaning})
+	Receives a copy of your meeting requests, and can answer them for you	Получает копию ваших приглашений на встречи и может отвечать на них за вас
+	No longer receives your meeting requests	Больше не получает ваши приглашения на встречи
+	Sees your private items	Видит ваши частные элементы
+	No longer sees your private items	Больше не видит ваши частные элементы
+	Can send mail in your name, whatever their levels	Может отправлять письма от вашего имени при любых уровнях
+	Will be able to read your mail	Сможет читать вашу почту
+	{who}, {folder}: asked {asked}, the server gives {got}	{who}, {folder}: запрошено «{asked}», сервер даёт «{got}»
+	{who}: the server didn't keep that they receive copies of your meeting requests	{who}: сервер не сохранил получение копий ваших приглашений на встречи
+	{who}: the server still sends them copies of your meeting requests	{who}: сервер всё ещё отправляет этому человеку копии ваших приглашений на встречи
+	{who}: the server didn't keep that they see your private items	{who}: сервер не сохранил доступ к вашим частным элементам
+	{who}: the server still shows them your private items	{who}: сервер всё ещё показывает этому человеку ваши частные элементы
+	{who}: asked for, the server doesn't list them	{who}: запрошено, но в списке сервера отсутствует
+	{who}: taken off, the server still lists them	{who}: убрано, но всё ещё в списке сервера
+	{who}: not asked for, the server lists them	{who}: не запрошено, но есть в списке сервера
+	Your meeting requests: asked “{asked}”, the server says “{got}”	Ваши приглашения на встречи: запрошено «{asked}», сервер сообщает «{got}»
+	Your meeting requests: asked “{asked}”, the server didn't keep it	Ваши приглашения на встречи: запрошено «{asked}», сервер этого не сохранил
+	{who}: taken off, and still has rights in {folder} ({level}). Take them away in that folder's permissions.	{who}: убрано, но права в папке «{folder}» остались ({level}). Уберите их в разрешениях этой папки.
+	Whether those taken off still have rights in your folders couldn't be read: look at each folder's permissions.	Не удалось прочитать, остались ли у убранных людей права в ваших папках: проверьте разрешения каждой папки.
+	Not added: {who} ({error})	Не добавлено: {who} ({error})
+	Not taken off: {who} ({error})	Не убрано: {who} ({error})
+	Not changed: {who} ({error})	Не изменено: {who} ({error})
+	Where your meeting requests go wasn't changed ({error})	Куда идут ваши приглашения на встречи, не изменено ({error})
+	Custom rights were given on the folder itself: they stay as they are unless you choose a level.	Особые права даны на самой папке: они остаются как есть, пока вы не выберете уровень.
+	Receives copies of my meeting requests	Получает копии моих приглашений на встречи
+	Only an editor of your calendar can receive them.	Их может получать только редактор вашего календаря.
+	Can see my private items	Может видеть мои частные элементы
+	My meeting requests go to	Мои приглашения на встречи получают
+	No delegate receives copies of them.	Ни один делегат не получает их копий.
+	The server doesn't say where they go.	Сервер не сообщает, куда они идут.
+	Reading the delegates on the server…	Чтение делегатов на сервере…
+	They act for you in this mailbox, and can send mail in your name: only add people you trust.	Они действуют за вас в этом почтовом ящике и могут отправлять письма от вашего имени: добавляйте только тех, кому доверяете.
+	These delegates aren't open any more.	Эти делегаты больше не открыты.
+	The delegates of {account} weren't changed as asked, or not all of them: open them to see what the server has.	Делегаты {account} не изменены, как было запрошено, или изменены не все: откройте их, чтобы увидеть, что есть на сервере.
+	No delegate.	Нет делегатов.
+	Delegates the server can't tell about (removed accounts, mostly): {n}	Делегаты, о которых сервер ничего не может сказать (чаще всего удалённые учётные записи): {n}
+	This mailbox has no delegate settings yet. Someone an administrator lets write in your name isn't listed.	В этом почтовом ящике ещё нет настроек делегатов. Тот, кому писать от вашего имени разрешил администратор, в списке не указан.
+	you made {who} a delegate, here	вы сделали {who} делегатом, здесь
+	you took {who} off the delegates, here	вы убрали {who} из делегатов, здесь
+	My delegates answer them; I only see them	Мои делегаты отвечают на них; я их только вижу
+	My delegates only	Только мои делегаты
+	My delegates and me	Мои делегаты и я
+	Not passed on to my delegates	Не передаются моим делегатам
+	Microsoft 365 doesn't let Quatrelle change delegates: in Outlook, they're in File › Info › Account Settings › Delegate Access	Microsoft 365 не позволяет Quatrelle изменять делегатов: в Outlook они находятся в разделе Файл › Сведения › Настройка учетных записей › Делегирование доступа
+	only an Exchange server keeps delegates	делегатов хранит только сервер Exchange
+	connect first: the server keeps the delegates	сначала подключитесь: делегатов хранит сервер
+	the server lists more delegates than Quatrelle reads: change them in Outlook	на сервере больше делегатов, чем читает Quatrelle: измените их в Outlook
+	the server lists a delegate twice: change them in Outlook	сервер указывает одного делегата дважды: измените их в Outlook
+	the delegates changed on the server since they were read, so nothing was written: look at the changes again, then confirm	делегаты на сервере изменились с момента чтения, поэтому ничего не записано: просмотрите изменения ещё раз и подтвердите
+	this person is already a delegate of the mailbox	этот человек уже делегат почтового ящика
+	this person is no longer a delegate of the mailbox	этот человек больше не делегат почтового ящика
+	the server knows nobody at this address who can be a delegate	сервер не знает по этому адресу никого, кто может быть делегатом
+	this person owns the mailbox	этот человек — владелец почтового ящика
+	the server doesn't give a delegate these rights	сервер не даёт делегату таких прав
+	the server doesn't let this account change its delegates	сервер не позволяет этой учётной записи изменять своих делегатов
+	the server gives nothing to name this delegate by: change them in Outlook	сервер не сообщает, как назвать этого делегата: измените его в Outlook
+	custom rights are given on the folder itself, not to a delegate	особые права даются на самой папке, а не делегату
+	Change delegates	Изменить делегатов
+	Read the delegates again	Прочитать делегатов снова
+	Close delegates	Закрыть делегатов
+Outlook folder	Journal	Дневник

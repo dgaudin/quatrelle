@@ -5424,3 +5424,78 @@ Junk level	High	Hoog
 	Messages with attachments read: {read} of {total}	Gelezen berichten met bijlagen: {read} van {total}
 	Messages whose attachments aren't read yet: {n}	Berichten waarvan de bijlagen nog niet zijn gelezen: {n}
 	Room it takes on this computer	Ruimte op deze computer
+	People who read, write and answer for you in this mailbox, such as an assistant	Personen die in dit postvak namens u lezen, schrijven en antwoorden, zoals een assistent
+	Manage delegates…	Gedelegeerden beheren…
+	{folder}: {level}	{folder}: {level}
+	No right in any folder	Geen rechten in enige map
+	copies of the meeting requests	kopieën van de vergaderverzoeken
+	private items	privé-items
+	no right left in it	heeft er geen rechten meer
+	reads everything in it	leest alles erin
+	reads everything in it, adds to it, and changes what they added	leest alles erin, voegt iets toe en wijzigt wat zelf is toegevoegd
+	reads, adds, changes and deletes everything in it	leest, voegt toe, wijzigt en verwijdert alles erin
+	Added: {who}	Toegevoegd: {who}
+	Changed: {who}	Gewijzigd: {who}
+	Taken off: {who}	Verwijderd: {who}
+	Loses every right in the calendar, the tasks, the Inbox, the contacts, the notes and the journal, and no longer sends mail in your name. Rights given in other folders stay.	Verliest alle rechten op de agenda, de taken, het Postvak IN, de contactpersonen, de notities en het logboek, en verzendt geen berichten meer namens u. Rechten in andere mappen blijven bestaan.
+	Your meeting requests: {to}	Uw vergaderverzoeken: {to}
+	{folder}: {level} ({meaning})	{folder}: {level} ({meaning})
+	Receives a copy of your meeting requests, and can answer them for you	Ontvangt een kopie van uw vergaderverzoeken en kan ze namens u beantwoorden
+	No longer receives your meeting requests	Ontvangt uw vergaderverzoeken niet meer
+	Sees your private items	Ziet uw privé-items
+	No longer sees your private items	Ziet uw privé-items niet meer
+	Can send mail in your name, whatever their levels	Kan berichten namens u verzenden, wat de niveaus ook zijn
+	Will be able to read your mail	Zal uw e-mail kunnen lezen
+	{who}, {folder}: asked {asked}, the server gives {got}	{who}, {folder}: gevraagd {asked}, de server geeft {got}
+	{who}: the server didn't keep that they receive copies of your meeting requests	{who}: de server heeft niet bewaard dat deze persoon kopieën van uw vergaderverzoeken ontvangt
+	{who}: the server still sends them copies of your meeting requests	{who}: de server stuurt deze persoon nog steeds kopieën van uw vergaderverzoeken
+	{who}: the server didn't keep that they see your private items	{who}: de server heeft niet bewaard dat deze persoon uw privé-items ziet
+	{who}: the server still shows them your private items	{who}: de server toont deze persoon nog steeds uw privé-items
+	{who}: asked for, the server doesn't list them	{who}: gevraagd, maar staat niet in de lijst van de server
+	{who}: taken off, the server still lists them	{who}: verwijderd, maar staat nog in de lijst van de server
+	{who}: not asked for, the server lists them	{who}: niet gevraagd, maar staat in de lijst van de server
+	Your meeting requests: asked “{asked}”, the server says “{got}”	Uw vergaderverzoeken: gevraagd “{asked}”, de server meldt “{got}”
+	Your meeting requests: asked “{asked}”, the server didn't keep it	Uw vergaderverzoeken: gevraagd “{asked}”, de server heeft het niet bewaard
+	{who}: taken off, and still has rights in {folder} ({level}). Take them away in that folder's permissions.	{who}: verwijderd, maar heeft nog rechten in {folder} ({level}). Neem ze weg in de machtigingen van die map.
+	Whether those taken off still have rights in your folders couldn't be read: look at each folder's permissions.	Of de verwijderde personen nog rechten in uw mappen hebben, kon niet worden gelezen: bekijk de machtigingen van elke map.
+	Not added: {who} ({error})	Niet toegevoegd: {who} ({error})
+	Not taken off: {who} ({error})	Niet verwijderd: {who} ({error})
+	Not changed: {who} ({error})	Niet gewijzigd: {who} ({error})
+	Where your meeting requests go wasn't changed ({error})	Waar uw vergaderverzoeken heen gaan, is niet gewijzigd ({error})
+	Custom rights were given on the folder itself: they stay as they are unless you choose a level.	Er zijn aangepaste rechten op de map zelf gegeven: ze blijven zoals ze zijn, tenzij u een niveau kiest.
+	Receives copies of my meeting requests	Ontvangt kopieën van mijn vergaderverzoeken
+	Only an editor of your calendar can receive them.	Alleen een redacteur van uw agenda kan ze ontvangen.
+	Can see my private items	Kan mijn privé-items zien
+	My meeting requests go to	Mijn vergaderverzoeken gaan naar
+	No delegate receives copies of them.	Geen enkele gedelegeerde ontvangt er kopieën van.
+	The server doesn't say where they go.	De server zegt niet waar ze heen gaan.
+	Reading the delegates on the server…	Gedelegeerden op de server lezen…
+	They act for you in this mailbox, and can send mail in your name: only add people you trust.	Zij handelen namens u in dit postvak en kunnen berichten namens u verzenden: voeg alleen personen toe die u vertrouwt.
+	These delegates aren't open any more.	Deze gedelegeerden zijn niet meer geopend.
+	The delegates of {account} weren't changed as asked, or not all of them: open them to see what the server has.	De gedelegeerden van {account} zijn niet of niet allemaal gewijzigd zoals gevraagd: open ze om te zien wat de server heeft.
+	No delegate.	Geen gedelegeerde.
+	Delegates the server can't tell about (removed accounts, mostly): {n}	Gedelegeerden over wie de server niets kan zeggen (meestal verwijderde accounts): {n}
+	This mailbox has no delegate settings yet. Someone an administrator lets write in your name isn't listed.	Dit postvak heeft nog geen instellingen voor gedelegeerden. Iemand die van een beheerder namens u mag schrijven, staat niet in de lijst.
+	you made {who} a delegate, here	u hebt {who} hier gedelegeerde gemaakt
+	you took {who} off the delegates, here	u hebt {who} hier uit de gedelegeerden verwijderd
+	My delegates answer them; I only see them	Mijn gedelegeerden beantwoorden ze; ik zie ze alleen
+	My delegates only	Alleen mijn gedelegeerden
+	My delegates and me	Mijn gedelegeerden en ik
+	Not passed on to my delegates	Niet doorgegeven aan mijn gedelegeerden
+	Microsoft 365 doesn't let Quatrelle change delegates: in Outlook, they're in File › Info › Account Settings › Delegate Access	Microsoft 365 laat Quatrelle de gedelegeerden niet wijzigen: in Outlook staan ze in Bestand › Info › Accountinstellingen › Gemachtigde toegang
+	only an Exchange server keeps delegates	alleen een Exchange-server bewaart gedelegeerden
+	connect first: the server keeps the delegates	maak eerst verbinding: de server bewaart de gedelegeerden
+	the server lists more delegates than Quatrelle reads: change them in Outlook	de server heeft meer gedelegeerden dan Quatrelle leest: wijzig ze in Outlook
+	the server lists a delegate twice: change them in Outlook	de server vermeldt een gedelegeerde twee keer: wijzig ze in Outlook
+	the delegates changed on the server since they were read, so nothing was written: look at the changes again, then confirm	de gedelegeerden zijn op de server veranderd sinds ze zijn gelezen, dus er is niets geschreven: bekijk de wijzigingen opnieuw en bevestig dan
+	this person is already a delegate of the mailbox	deze persoon is al een gedelegeerde van het postvak
+	this person is no longer a delegate of the mailbox	deze persoon is geen gedelegeerde van het postvak meer
+	the server knows nobody at this address who can be a delegate	de server kent niemand op dit adres die gedelegeerde kan zijn
+	this person owns the mailbox	deze persoon is de eigenaar van het postvak
+	the server doesn't give a delegate these rights	de server geeft een gedelegeerde deze rechten niet
+	the server doesn't let this account change its delegates	de server laat dit account zijn gedelegeerden niet wijzigen
+	the server gives nothing to name this delegate by: change them in Outlook	de server geeft niets om deze gedelegeerde mee aan te duiden: wijzig die in Outlook
+	custom rights are given on the folder itself, not to a delegate	aangepaste rechten worden op de map zelf gegeven, niet aan een gedelegeerde
+	Change delegates	Gedelegeerden wijzigen
+	Read the delegates again	Gedelegeerden opnieuw lezen
+	Close delegates	Gedelegeerden sluiten
