@@ -9,8 +9,13 @@
 
 use serde::{Deserialize, Serialize};
 
+mod delegates;
 mod invitations;
 mod terms;
+pub use delegates::{
+    DELEGATES_CHANGED, Delegate, DelegateChange, DelegateDoing, DelegateFolder, DelegateGap, DelegateLevel, DelegateLevels, DelegateRefusal,
+    DelegateStill, Delegates, DelegatesAnswer, DelegatesWrite, MAX_DELEGATES, MeetingDelivery, delegate_changes, delegate_gaps,
+};
 pub use invitations::{INVITATION_CHANGED, MAX_SHARE_INVITATIONS, ShareAnswer, ShareInvitation, ShareInvitations};
 pub use terms::{MAX_SHAREES, Role, SHAREE_TEXT_CHARS, ShareReply, Sharees, Terms, permission_steps};
 

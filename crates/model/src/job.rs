@@ -864,10 +864,12 @@ pub use copying::transfer;
 pub use copying::{COPY_BATCH, COPY_MAX_DEPTH, COPY_MAX_FOLDERS, COPY_MAX_MESSAGES, CopyMark};
 mod permissions;
 pub use permissions::{
-    INVITATION_CHANGED, ItemAccess, Level, MAX_PERMISSIONS, MAX_SHARE_INVITATIONS, MAX_SHAREES, MAX_UNKNOWN_ENTRIES, NO_SHARING,
-    PERMISSION_ADDRESS_BYTES, PERMISSION_EXTERNAL_BYTES, PERMISSION_NAME_CHARS, PERMISSION_SID_BYTES, PERMISSIONS_CHANGED, PUBLIC_LINK_APPEARED,
-    Permission, PermissionChange, PermissionFolder, PermissionGap, PermissionSet, ReadAccess, Rights, Role, SHAREE_TEXT_CHARS, ShareAnswer,
-    ShareInvitation, ShareInvitations, ShareReply, Sharees, Terms, Who, everyone_widened, permission_changes, permission_gaps, permission_steps,
+    DELEGATES_CHANGED, Delegate, DelegateChange, DelegateDoing, DelegateFolder, DelegateGap, DelegateLevel, DelegateLevels, DelegateRefusal,
+    DelegateStill, Delegates, DelegatesAnswer, DelegatesWrite, INVITATION_CHANGED, ItemAccess, Level, MAX_DELEGATES, MAX_PERMISSIONS,
+    MAX_SHARE_INVITATIONS, MAX_SHAREES, MAX_UNKNOWN_ENTRIES, MeetingDelivery, NO_SHARING, PERMISSION_ADDRESS_BYTES, PERMISSION_EXTERNAL_BYTES,
+    PERMISSION_NAME_CHARS, PERMISSION_SID_BYTES, PERMISSIONS_CHANGED, PUBLIC_LINK_APPEARED, Permission, PermissionChange, PermissionFolder,
+    PermissionGap, PermissionSet, ReadAccess, Rights, Role, SHAREE_TEXT_CHARS, ShareAnswer, ShareInvitation, ShareInvitations, ShareReply, Sharees,
+    Terms, Who, delegate_changes, delegate_gaps, everyone_widened, permission_changes, permission_gaps, permission_steps,
 };
 mod pgp;
 mod policy;
