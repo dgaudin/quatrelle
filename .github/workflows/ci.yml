@@ -52,6 +52,7 @@ jobs:
       # that to their servers here, and what came next was refused its port (error 10048).
       - name: More ports for the tests' connections
         if: runner.os == 'Windows'
+        shell: pwsh
         run: |
           netsh int ipv4 set dynamicport tcp start=10000 num=55000
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
