@@ -24,8 +24,17 @@ pub enum SetOff {
 /// What opens the box an original set off goes out in: found again as it is when a draft is opened
 /// again ([`SetOff::open`]).
 const INDENTED: &str = "<blockquote class=\"quatrelle-indented\" style=\"margin:5pt 0 5pt 30pt\">";
-const LINED: &str = "<blockquote class=\"quatrelle-lined\" style=\"margin:5pt 0; border:none; border-left:1.5pt solid #2b579a; padding:0 0 0 6pt\">";
 const CLOSED: &str = "</blockquote>";
+/// The line is a box's of its own inside, written the way Outlook writes its own beside an
+/// original: the one of a `blockquote` with no margin didn't show in Outlook (its recipient's
+/// window, not a page of Microsoft's, says so; that this one does is supposed). The `blockquote`
+/// stays, by which mail apps know what's quoted.
+const LINED: &str = "<blockquote class=\"quatrelle-lined\" style=\"margin:5pt 0; border:none; padding:0\">\
+                     <div style=\"border:none; border-left:solid #2b579a 1.5pt; padding:0cm 0cm 0cm 6.0pt\">";
+const LINED_CLOSED: &str = "</div></blockquote>";
+/// The same as 1.15 wrote it: a draft kept then is opened again.
+const LINED_BEFORE: &str =
+    "<blockquote class=\"quatrelle-lined\" style=\"margin:5pt 0; border:none; border-left:1.5pt solid #2b579a; padding:0 0 0 6pt\">";
 
 impl SetOff {
     pub fn is_no(&self) -> bool {
@@ -37,15 +46,16 @@ impl SetOff {
         match self {
             SetOff::No => html,
             SetOff::Indent => format!("{INDENTED}{html}{CLOSED}"),
-            SetOff::Line => format!("{LINED}{html}{CLOSED}"),
+            SetOff::Line => format!("{LINED}{html}{LINED_CLOSED}"),
         }
     }
 
     /// HTML as [`SetOff::wrap`] wrote it: how it was set off, and what was.
     pub fn open(html: &str) -> (SetOff, &str) {
         let html = html.trim();
-        for (how, opened) in [(SetOff::Indent, INDENTED), (SetOff::Line, LINED)] {
-            if let Some(inside) = html.strip_prefix(opened).and_then(|h| h.strip_suffix(CLOSED)) {
+        let boxes = [(SetOff::Indent, INDENTED, CLOSED), (SetOff::Line, LINED, LINED_CLOSED), (SetOff::Line, LINED_BEFORE, CLOSED)];
+        for (how, opened, closed) in boxes {
+            if let Some(inside) = html.strip_prefix(opened).and_then(|h| h.strip_suffix(closed)) {
                 return (how, inside);
             }
         }
@@ -80,6 +90,15 @@ pub fn quote_sign(sign: &str) -> Option<&str> {
 mod tests {
     use super::*;
 
+    /// Outlook's own writing of the line: on a box that isn't the `blockquote`, its style first.
+    #[test]
+    fn the_line_is_written_as_outlook_writes_its_own() {
+        let html = SetOff::Line.wrap("<p>a</p>".into());
+        assert!(html.starts_with("<blockquote ") && html.contains("<div style=\"border:none; border-left:solid #"), "{html}");
+        let open = html.split('>').next().unwrap();
+        assert!(!open.contains("border-left"), "one line, not two: {open}");
+    }
+
     /// What's set off is found again as it was; what isn't Quatrelle's box is left alone.
     #[test]
     fn a_box_put_round_the_original_is_opened_again() {
@@ -87,6 +106,7 @@ mod tests {
         for how in [SetOff::No, SetOff::Indent, SetOff::Line] {
             assert_eq!(SetOff::open(&how.wrap(html.into())), (how, html));
         }
+        assert_eq!(SetOff::open(&format!("{LINED_BEFORE}{html}{CLOSED}")), (SetOff::Line, html), "a draft of 1.15's");
         for other in ["<blockquote>a</blockquote>", "<blockquote class=\"quatrelle-lined\">a</blockquote>", "", LINED] {
             assert_eq!(SetOff::open(other), (SetOff::No, other));
         }

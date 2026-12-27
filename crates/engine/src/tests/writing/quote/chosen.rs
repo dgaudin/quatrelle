@@ -43,8 +43,7 @@ fn an_original_in_html_is_set_off_with_its_header() {
     let mut s = sample_session("original-html");
     open_mill(&mut s);
     sign_as(&mut s, "Sam Rivers");
-    for (code, how, line, mark) in
-        [("indent", SetOff::Indent, "margin:5pt 0 5pt 30pt", "    "), ("prefix", SetOff::Line, "border-left:1.5pt solid", "| ")]
+    for (code, how, line, mark) in [("indent", SetOff::Indent, "margin:5pt 0 5pt 30pt", "    "), ("prefix", SetOff::Line, "border-left:solid", "| ")]
     {
         s.run("options.original", &json!({"reply": code, "forward": code, "sign": "|"})).unwrap();
         for answer in ["mail.reply", "mail.forward"] {
