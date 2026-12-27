@@ -704,6 +704,11 @@ pub(crate) fn show(
             node.push_labelled_by(title.accesskit_id());
         }
     });
+    // A question with no field to type in has the keyboard nowhere: a screen reader is on the
+    // dialog itself, so it reads it as it opens, not what's behind it.
+    if modal.is_top_modal && ctx.memory(|m| m.focused().is_none()) {
+        ctx.set_accesskit_focus(node_id);
+    }
     // Escape (when nothing in it, a list it opened, has it first) and its own buttons close a
     // dialog; a click beside it closes only one to look at (a click there put away a rule or an
     // automatic reply half written, as Windows' dialogs never do).

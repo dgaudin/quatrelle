@@ -365,6 +365,7 @@ fn attach_item(ui: &mut Ui, f: &mut ItemForm, s: &Session, t: &Tokens, acts: &mu
             }
             let p = ui.painter_at(rect.shrink2(vec2(8.0, 0.0)));
             let title = if row.title.trim().is_empty() { tl!("(no subject)").to_string() } else { row.title.clone() };
+            widgets::listed_as(&resp, picked, &[&title, &row.detail, &when]);
             p.text(rect.left_top() + vec2(8.0, 4.0), egui::Align2::LEFT_TOP, title, theme::regular(13.0), t.text);
             p.text(rect.left_bottom() + vec2(8.0, -4.0), egui::Align2::LEFT_BOTTOM, &row.detail, theme::regular(12.0), t.dim);
             p.text(rect.right_top() + vec2(-8.0, 4.0), egui::Align2::RIGHT_TOP, when, theme::regular(12.0), t.dim);

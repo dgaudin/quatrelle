@@ -201,7 +201,9 @@ pub(super) fn form_row(ui: &mut Ui, t: &Tokens, icons_used: bool, icon: Option<I
         let indent = if icons_used { 24.0 } else { 0.0 };
         let galley = ui.painter().layout(tl!(label).to_string(), theme::regular(13.0), t.dim, (LABEL_W - indent - 8.0).max(24.0));
         let tall = FIELD_H.max(galley.size().y + 8.0);
-        let (r, _) = ui.allocate_exact_size(vec2(LABEL_W, tall), Sense::hover());
+        let (r, words) = ui.allocate_exact_size(vec2(LABEL_W, tall), Sense::hover());
+        // Said too: the field's name, to a screen reader (`a11y/names.rs`).
+        words.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, tl!(label)));
         let line = egui::Rect::from_min_size(r.min, vec2(LABEL_W, FIELD_H));
         if let Some(icon) = icon {
             icons::paint(ui.painter(), egui::Rect::from_center_size(egui::pos2(r.left() + 8.0, line.center().y), vec2(16.0, 16.0)), icon, t.dim);

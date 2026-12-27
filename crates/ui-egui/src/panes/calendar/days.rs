@@ -210,6 +210,7 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
             for (i, &day) in (0..).zip(days) {
                 let r = Rect::from_min_size(pos2(strip.min.x + day_x(i, j), strip.min.y), vec2(cw, strip.height()));
                 let resp = ui.interact(r, all_day_id(day, j), Sense::click_and_drag());
+                part_said(&resp, day, tl!("All day"), sel(st, day, j));
                 if sel(st, day, j) {
                     ui.painter().rect_filled(r.shrink(1.0), 2.0, t.accent_soft);
                 } else if resp.hovered() && st.cal_drag.is_none() && st.cal_strip_drag.is_none() {
@@ -382,6 +383,8 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
                     let col = Rect::from_min_size(pos2(grid.min.x + day_x(i, j), grid.min.y), vec2(cw, grid.height()));
                     let slot = |half: i64| Rect::from_min_size(pos2(col.min.x, hours.line_y(grid.min.y, half)), vec2(cw, LINE)).shrink(1.0);
                     let r = ui.interact(col, ui.scope_id().with(("hours", day, j)), Sense::click_and_drag());
+                    let picked = matches!(&st.cal_pick, Some(Pick::Slot { day: d, pane, .. }) if *d == day && *pane == j);
+                    part_said(&r, day, tl!("Hours"), picked);
                     // The half hour under the pointer lights up (not while something is being dragged
                     // over it); the stretch selected stays lit, in the selection's colour.
                     if let Some(p) = r.hover_pos().filter(|_| st.cal_drag.is_none() && st.cal_slot_drag.is_none()) {
@@ -529,6 +532,11 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
     if let Some(by_day) = &tasks {
         daily_tasks::strip(ui, s, st, by_day, gutter, cw, acts);
     }
+}
+
+/// To a screen reader a day's column of hours, and its strip over them, are cells of the grid.
+fn part_said(resp: &egui::Response, day: i64, part: &str, picked: bool) {
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::GridCell, true, picked, format!("{}, {part}", super::long_date(day))));
 }
 
 /// The least height an appointment's box has in the hours.

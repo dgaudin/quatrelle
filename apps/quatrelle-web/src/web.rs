@@ -279,6 +279,11 @@ impl Services for WebServices {
     fn downloads(&self) -> bool {
         true
     }
+    /// More contrast, as the browser says the system asks for it (it says light or dark itself).
+    fn system_style(&self) -> quatrelle_ui_egui::theme::SystemStyle {
+        let asked = web_sys::window().and_then(|w| w.match_media("(prefers-contrast: more)").ok().flatten()).is_some_and(|m| m.matches());
+        quatrelle_ui_egui::theme::SystemStyle { contrast: asked.then(Default::default), ..Default::default() }
+    }
     fn open_message_window(&mut self, key: &str) -> bool {
         let Some(w) = web_sys::window() else { return false };
         let path = w.location().pathname().unwrap_or_else(|_| "/".into());

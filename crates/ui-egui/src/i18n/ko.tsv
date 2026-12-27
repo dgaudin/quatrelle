@@ -306,6 +306,9 @@
 	The link couldn't be opened: {error}	링크를 열 수 없습니다: {error}
 	The sign-in page couldn't be opened: {error}	로그인 페이지를 열 수 없습니다: {error}
 	Theme	테마
+	High contrast	고대비
+	On: your system asks for it	켜짐: 시스템 설정에 따름
+	Colours that stand well apart. Also on whenever your system asks for it.	뚜렷하게 구분되는 색을 사용합니다. 시스템이 요청할 때도 켜집니다.
 	Then	동작
 	These {n} messages will be deleted for good. This can't be undone.	메시지 {n}개가 영구적으로 삭제됩니다. 되돌릴 수 없습니다.
 	These {n} messages will be deleted from here, but the Exchange server keeps them for a while among its recoverable items.	메시지 {n}개가 여기에서 삭제되지만, Exchange 서버가 복구 가능한 항목으로 한동안 보관합니다.
@@ -2937,6 +2940,10 @@ presence	Offline	오프라인
 	{calendar}, {day}	{calendar}, {day}
 	{calendar}, {from} to {to}	{calendar}, {from}~{to}
 	{n} appointments	약속 {n}개
+	1 appointment	약속 1개
+	Hours	시간대
+	The same passphrase again	같은 암호 문구 다시 입력
+	Port	포트
 	there's no appointment to send on those days	그 기간에 보낼 약속이 없습니다
 	only a calendar of your own is sent by mail	메일로는 내 일정만 보낼 수 있습니다
 	none of this account's calendars shown can go into a group: show them first	이 계정의 표시된 일정 중 그룹에 넣을 수 있는 것이 없습니다. 먼저 표시하세요

@@ -117,6 +117,7 @@ pub(super) fn interact(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose
     let painter = ui.painter().clone();
     for (at, rect, cid) in placed {
         let r = ui.interact(rect, egui::Id::unique(("compose-picture", c.id, at)), Sense::click());
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, tl!("Picture")));
         if r.clicked() || r.secondary_clicked() {
             ed.sel = at..at + 1;
             ed.refocus = Some(at..at + 1);
@@ -131,7 +132,8 @@ pub(super) fn interact(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose
             let handle = Rect::from_center_size(rect.right_bottom() - vec2(4.0, 4.0), vec2(10.0, 10.0));
             let h = ui
                 .interact(handle, egui::Id::unique(("compose-picture-size", c.id, at)), Sense::click_and_drag())
-                .on_hover_cursor(egui::CursorIcon::ResizeNwSe);
+                .on_hover_cursor(egui::CursorIcon::ResizeNwSe)
+                .accessible_name(tl!("Picture size"));
             painter.rect(handle, 1.0, t.accent, Stroke::new(1.0, t.surface), egui::StrokeKind::Inside);
             if h.double_clicked() && c.styles.style(at).picture_width.is_some() {
                 ed.remember(c, at + 1);

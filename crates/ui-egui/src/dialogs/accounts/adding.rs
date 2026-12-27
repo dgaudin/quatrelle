@@ -203,7 +203,7 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                         .add_sized(
                             [56.0, 26.0],
                             egui::TextEdit::singleline(&mut f.pop_port).hint_text("995").align(egui::Align2::CENTER_TOP),
-                        )
+                        ).accessible_name(tl!("Port"))
                         .changed();
                     security_combo(ui, "popsec", &mut f.pop_security);
                 });
@@ -218,7 +218,7 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                         .add_sized(
                             [56.0, 26.0],
                             egui::TextEdit::singleline(&mut f.imap_port).hint_text("993").align(egui::Align2::CENTER_TOP),
-                        )
+                        ).accessible_name(tl!("Port"))
                         .changed();
                     security_combo(ui, "imapsec", &mut f.imap_security);
                 });
@@ -232,7 +232,7 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                     .add_sized(
                         [56.0, 26.0],
                         egui::TextEdit::singleline(&mut f.smtp_port).hint_text("465").align(egui::Align2::CENTER_TOP),
-                    )
+                    ).accessible_name(tl!("Port"))
                     .changed();
                 security_combo(ui, "smtpsec", &mut f.smtp_security);
             });

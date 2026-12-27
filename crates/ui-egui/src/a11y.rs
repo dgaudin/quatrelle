@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
-//! What a screen reader is sent: a guard on every AccessKit update egui produces.
+// Copyright (c) 2026 Didier Gaudin
+//! What a screen reader is sent: every AccessKit update egui produces is read over before the
+//! system's adapter has it. What egui can't know is put right there ([`mend`]), a form's fields
+//! take the name written beside them ([`names`]), and a guard keeps its focus among its nodes.
 //!
 //! AccessKit's contract is that an update's focus is one of its nodes, and the consumer behind
 //! the Windows, macOS and Linux adapters treats a breach as fatal: it panics on the UI thread,
@@ -9,16 +12,33 @@
 //! that frame. The guard points such an update's focus at the root, so the reader starts from the
 //! top of the window instead of Quatrelle closing (WordCraft #2726 found it).
 
-/// The guard, as an egui plugin: it sees each frame's output before the adapter does.
-pub(crate) struct FocusGuard;
+mod mend;
+mod names;
+mod place;
 
-impl egui::plugin::Plugin for FocusGuard {
+pub(crate) use place::{acted_on, announce, in_list, in_tree, list, tree};
+
+/// What reads each update over, as an egui plugin: it sees a frame's output before the adapter
+/// does. It also shows where the keyboard is, in every window.
+#[derive(Default)]
+pub(crate) struct ReadOver {
+    keyboard: place::Keyboard,
+}
+
+impl egui::plugin::Plugin for ReadOver {
     fn debug_name(&self) -> &'static str {
-        "a11y focus guard"
+        "a11y"
     }
 
-    fn output_hook(&mut self, _ctx: &egui::Context, output: &mut egui::FullOutput) {
+    fn on_end_pass(&mut self, ui: &mut egui::Ui) {
+        self.keyboard.ring(ui.ctx());
+    }
+
+    fn output_hook(&mut self, ctx: &egui::Context, output: &mut egui::FullOutput) {
         if let Some(update) = &mut output.platform_output.accesskit_update {
+            let bars: Vec<_> = ctx.memory(|m| m.layer_ids().map(|l| mend::title_bar(l).accesskit_id()).collect());
+            mend::roles(&mut update.nodes, &bars);
+            names::fields(&mut update.nodes);
             guard_update(update);
         }
     }

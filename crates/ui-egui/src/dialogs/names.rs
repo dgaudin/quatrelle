@@ -227,10 +227,11 @@ pub(crate) fn search(ui: &mut Ui, id: egui::Id, f: &mut AddressSearch, t: &Token
                         cut
                     };
                     let name_w = 244.0;
-                    let cut_name = cell(ui, &name, 6.0, name_w, t.text);
                     // A contact group has no address: its reference stands where one would.
                     let group = quatrelle_engine::model::addr::parse_group_ref(&a.email).is_some();
                     let email = if group { tl!("Contact group") } else { a.email.as_str() };
+                    widgets::listed_as(&r, on, &[&name, if name == email { "" } else { email }]);
+                    let cut_name = cell(ui, &name, 6.0, name_w, t.text);
                     let cut_email = cell(ui, email, 256.0, (rect.width() - 262.0).max(40.0), t.dim);
                     if cut_name || cut_email { r.on_hover_text(format!("{name} <{email}>")) } else { r }
                 });

@@ -25,6 +25,10 @@ fn reads_the_portal_values() {
     assert_eq!(scheme(&owned(Variant::U32(0))), None);
     assert_eq!(scheme(&owned(Variant::from("dark"))), None);
     assert_eq!(scheme(&None), None);
+    assert_eq!(contrast(&owned(Variant::U32(1))), Some(Contrast::default()));
+    for none in [owned(Variant::U32(0)), owned(Variant::U32(2)), owned(Variant::from("high")), None] {
+        assert_eq!(contrast(&none), None);
+    }
     let blue = owned(Variant::from((0.208_f64, 0.518_f64, 0.894_f64)));
     assert_eq!(accent(&blue), Some(egui::Color32::from_rgb(53, 132, 228)));
     // Out of range: no accent chosen.

@@ -303,7 +303,7 @@ fn picked(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
     let mut out = ctx.run_ui(input, |ui| a.ui(ui));
     out.textures_delta.clear();
     let nodes = out.platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default();
-    let on = |n: &egui::accesskit::Node| n.toggled() == Some(egui::accesskit::Toggled::True);
+    let on = |n: &egui::accesskit::Node| n.is_selected() == Some(true);
     nodes.iter().filter(|(_, n)| on(n)).filter_map(|(_, n)| n.label()).filter(|l| l.starts_with("Person")).map(str::to_string).collect()
 }
 

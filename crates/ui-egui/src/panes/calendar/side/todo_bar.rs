@@ -50,7 +50,7 @@ pub fn todo_bar(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Actio
             break;
         }
         // The line between this part and the next: dragged, this part grows or shrinks.
-        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), SPLIT), Sense::drag());
+        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), SPLIT), Sense::DRAG);
         let resp = resp.on_hover_cursor(egui::CursorIcon::ResizeVertical);
         let color = if resp.hovered() || resp.dragged() { t.accent } else { t.border };
         ui.painter().line_segment([r.left_center(), r.right_center()], egui::Stroke::new(1.0, color));
@@ -194,6 +194,7 @@ fn calendar_part(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Acti
             })
             .response
             .interact(Sense::click());
+        super::said(&resp, s, item, false);
         if resp.hovered() {
             ui.painter().rect_filled(resp.rect.expand(2.0), 4.0, t.hover_row.gamma_multiply(0.6));
         }
@@ -217,6 +218,7 @@ fn people_part(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
         let person = s.person_by_email(email);
         let name = person.as_ref().map(|p| p.card.display()).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| email.clone());
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
+        widgets::listed_as(&resp, false, &[&name]);
         if resp.hovered() {
             ui.painter().rect_filled(rect.shrink2(vec2(4.0, 1.0)), 4.0, t.hover);
         }

@@ -18,7 +18,7 @@ mod pane_sizes;
 mod reminder_buttons;
 mod ribbons;
 pub(super) use ribbons::main_ribbon;
-mod sample_chats;
+pub(in crate::tests) mod sample_chats;
 mod theme;
 mod title_bar;
 mod zoom;

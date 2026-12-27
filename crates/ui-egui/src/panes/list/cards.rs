@@ -19,7 +19,7 @@ pub(super) fn message_row(
     style: &quatrelle_engine::RowStyle,
     acts: &mut Vec<Action>,
 ) {
-    let id = ui.make_persistent_id(("row", &m.key));
+    let id = row_id(ui, m);
     let resp = ui.interact(r, id, Sense::click_and_drag());
     // The pointer anywhere on the row, its own buttons included (egui hovers only the button
     // under the pointer, and the buttons must stay while they're pointed at).
@@ -35,7 +35,9 @@ pub(super) fn message_row(
     // What the sender check says about the sender: a warning, their address, External (never
     // for the user's own mail, nor in Sent, which lists whom it went to).
     let marks = if sent_view { quatrelle_engine::SenderMarks::default() } else { s.sender_marks(m) };
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, lit, row_spoken(s, m, &marks, unread, sent_view, &[], &style.names)));
+    resp.widget_info(|| {
+        egui::WidgetInfo::selected(egui::Role::ListItem, true, lit, row_spoken(s, m, &marks, (unread, count), sent_view, &[], &style.names))
+    });
     let p = ui.painter_at(r);
     let sel = crate::motion::toward(ui.ctx(), id.with("selected"), lit, crate::motion::NORMAL);
     let hover = crate::motion::toward(ui.ctx(), id.with("hover"), hovered, crate::motion::FAST);

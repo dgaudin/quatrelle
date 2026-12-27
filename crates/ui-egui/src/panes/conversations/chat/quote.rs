@@ -102,7 +102,10 @@ pub(super) fn quote(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMess
     let words_h = name_h + line_g.size().y + 5.0;
     let size = vec2(lead + head.max(line_g.size().x) + 14.0, if image.is_some() { words_h.max(previews::SMALL + 6.0) } else { words_h });
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    widgets::named(ui, &resp, &line, true, None);
+    // All it shows, who wrote it and whether they're outside included, not its words alone.
+    let said = [outside.as_ref().map_or("", |_| tl!("External")), name.as_str(), mark.as_ref().map_or("", |_| tl!("Guest")), line.as_str()];
+    let said: Vec<&str> = said.into_iter().filter(|x| !x.is_empty()).collect();
+    widgets::named(ui, &resp, &said.join(", "), true, None);
     let painter = ui.painter();
     painter.vline(rect.left() + 1.5, rect.y_range(), egui::Stroke::new(3.0, t.accent));
     let at = rect.left_top() + vec2(10.0 + lead, 2.0);

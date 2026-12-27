@@ -39,6 +39,7 @@ pub(super) fn cards(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<A
                         let name = c.display();
                         let selected = super::picking::is_picked(st, &c.uid);
                         let (r, resp) = ui.allocate_exact_size(vec2(card_w, card_h), Sense::click());
+                        widgets::listed_as(&resp, selected, &[&name, &super::subtitle(c)]);
                         let fill = if selected {
                             t.accent_soft
                         } else if resp.hovered() {
@@ -112,6 +113,8 @@ pub(super) fn phone_list(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut 
         let widths: Vec<f32> = cols.iter().map(|c| w * weight(c) / total).collect();
         let row = |ui: &mut Ui, cells: &[String], header: bool, fill: Option<egui::Color32>| -> (egui::Response, Vec<egui::Rect>) {
             let (r, resp) = ui.allocate_exact_size(vec2(w, 30.0), Sense::click());
+            let said: Vec<&str> = cells.iter().map(String::as_str).collect();
+            widgets::listed_as(&resp, fill == Some(t.accent_soft), &said);
             if let Some(f) = fill {
                 ui.painter().rect_filled(r, 4.0, f);
             }

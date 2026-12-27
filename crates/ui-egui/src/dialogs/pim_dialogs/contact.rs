@@ -411,7 +411,7 @@ pub fn contact(ui: &mut Ui, f: &mut ContactForm, pictures: bool, own_window: boo
         // Outlook's Full Name: a button beside it shows the name's parts.
         let was = f.name.clone();
         let parts = button_row(ui, t, ui.make_persistent_id("contact-full-name"), "Full name", tl!("Add name details"), |ui| {
-            field(ui, &mut f.name, tl!("First and last name"), f32::INFINITY);
+            field(ui, &mut f.name, tl!("First and last name"), f32::INFINITY).accessible_name(tl!("Full name"));
         });
         if parts {
             f.parts_shown = !f.parts_shown;
@@ -497,7 +497,7 @@ pub fn contact(ui: &mut Ui, f: &mut ContactForm, pictures: bool, own_window: boo
         let shown = f.address_shown.min(2);
         if let Some(a) = f.addresses.get_mut(shown) {
             form_row(ui, t, false, None, "Street", |ui| {
-                area(ui, &mut a.street, "", 2);
+                area(ui, &mut a.street, "", 2).accessible_name(tl!("Street"));
             });
             form_row(ui, t, false, None, "Postal code", |ui| {
                 field(ui, &mut a.postcode, "", 110.0);
@@ -515,7 +515,7 @@ pub fn contact(ui: &mut Ui, f: &mut ContactForm, pictures: bool, own_window: boo
             field(ui, &mut f.birthday, tl!("YYYY-MM-DD"), 140.0);
         });
         form_row(ui, t, false, None, "Notes", |ui| {
-            area(ui, &mut f.note, "", 3);
+            area(ui, &mut f.note, "", 3).accessible_name(tl!("Notes"));
         });
     });
     if let Some(e) = &f.error {

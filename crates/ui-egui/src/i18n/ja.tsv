@@ -306,6 +306,9 @@
 	The link couldn't be opened: {error}	リンクを開けませんでした: {error}
 	The sign-in page couldn't be opened: {error}	サインイン ページを開けませんでした: {error}
 	Theme	テーマ
+	High contrast	ハイコントラスト
+	On: your system asks for it	オン: システムの設定に従っています
+	Colours that stand well apart. Also on whenever your system asks for it.	はっきり見分けられる配色にします。システムが求めるときにも有効になります。
 	Then	アクション
 	These {n} messages will be deleted for good. This can't be undone.	これら {n} 件のメッセージは完全に削除されます。元に戻すことはできません。
 	These {n} messages will be deleted from here, but the Exchange server keeps them for a while among its recoverable items.	これら {n} 件のメッセージはここから削除されますが、Exchange サーバーはしばらくの間、回復可能なアイテムとして保持します。
@@ -2935,6 +2938,10 @@ presence	Offline	オフライン
 	{calendar}, {day}	{calendar}、{day}
 	{calendar}, {from} to {to}	{calendar}、{from}～{to}
 	{n} appointments	{n} 件の予定
+	1 appointment	1 件の予定
+	Hours	時間帯
+	The same passphrase again	同じパスフレーズをもう一度
+	Port	ポート
 	there's no appointment to send on those days	その期間に送る予定はありません
 	only a calendar of your own is sent by mail	メールで送れるのは自分の予定表だけです
 	none of this account's calendars shown can go into a group: show them first	このアカウントの表示中の予定表はどれもグループに入れられません。先に表示してください

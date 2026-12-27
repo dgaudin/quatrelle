@@ -59,8 +59,9 @@ pub(crate) fn color_button(
     egui::Popup::menu(&resp).show(|ui| {
         ui.horizontal_wrapped(|ui| {
             ui.set_max_width(6.0 * 26.0);
-            for c in swatches {
+            for (i, c) in swatches.iter().enumerate() {
                 let (r, s) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::click());
+                crate::widgets::swatch(&s, current == Some(*c), i + 1);
                 // A stronger edge under the pointer.
                 let edge = if s.hovered() { Stroke::new(2.0, t.text) } else { Stroke::new(1.0, t.border) };
                 ui.painter().rect(r, 3.0, Color32::from_rgb(c[0], c[1], c[2]), edge, egui::StrokeKind::Inside);

@@ -14,11 +14,12 @@ fn file_name(path: &str) -> String {
 
 /// A passphrase field (`focus`: it takes the keyboard when nothing has it). Enter in it presses
 /// the dialog's default button ([`enter`]).
-fn passphrase_field(ui: &mut Ui, text: &mut quatrelle_engine::model::Secret, focus: bool) {
+fn passphrase_field(ui: &mut Ui, text: &mut quatrelle_engine::model::Secret, focus: bool) -> egui::Response {
     let r = crate::look::secret_box::add(ui, egui::TextEdit::singleline(&mut *text.0).desired_width(f32::INFINITY), None);
     if focus && ui.memory(|m| m.focused().is_none()) {
         r.request_focus();
     }
+    r
 }
 
 fn faint(ui: &mut Ui, t: &Tokens, text: &str) {
@@ -51,7 +52,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, t: &Tokens, acts: &mut Vec<Actio
             ui.add_space(8.0);
             passphrase_field(ui, passphrase, true);
             ui.add_space(4.0);
-            passphrase_field(ui, again, false);
+            passphrase_field(ui, again, false).accessible_name(tl!("The same passphrase again"));
             let same = !passphrase.0.is_empty() && passphrase.0 == again.0;
             ui.add_space(4.0);
             if !again.0.is_empty() && !same {

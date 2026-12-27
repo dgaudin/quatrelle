@@ -306,6 +306,9 @@
 	The link couldn't be opened: {error}	לא ניתן היה לפתוח את הקישור: {error}
 	The sign-in page couldn't be opened: {error}	לא ניתן היה לפתוח את דף הכניסה: {error}
 	Theme	ערכת נושא
+	High contrast	ניגודיות גבוהה
+	On: your system asks for it	פועל: המערכת מבקשת זאת
+	Colours that stand well apart. Also on whenever your system asks for it.	צבעים שנבדלים היטב זה מזה. פועל גם בכל פעם שהמערכת מבקשת זאת.
 	Then	אז
 	These {n} messages will be deleted for good. This can't be undone.	{n} ההודעות האלה יימחקו לצמיתות. אי אפשר לבטל את זה.
 	These {n} messages will be deleted from here, but the Exchange server keeps them for a while among its recoverable items.	{n} ההודעות האלה יימחקו מכאן, אבל שרת Exchange שומר אותן זמן מה בין הפריטים הניתנים לשחזור.
@@ -2935,6 +2938,10 @@ presence	Offline	לא מחובר
 	{calendar}, {day}	{calendar}, {day}
 	{calendar}, {from} to {to}	{calendar}, מ־{from} עד {to}
 	{n} appointments	{n} פגישות
+	1 appointment	פגישה אחת
+	Hours	שעות
+	The same passphrase again	אותו משפט סיסמה שוב
+	Port	יציאה
 	there's no appointment to send on those days	אין פגישה לשלוח בימים האלה
 	only a calendar of your own is sent by mail	רק לוח שנה משלך נשלח בדואר
 	none of this account's calendars shown can go into a group: show them first	אף אחד מלוחות השנה המוצגים של חשבון זה לא יכול להיכנס לקבוצה: הצג אותם קודם

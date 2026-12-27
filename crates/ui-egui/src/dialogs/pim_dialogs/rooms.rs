@@ -228,6 +228,7 @@ pub fn room_row_id(window: u64, email: &str) -> egui::Id {
 fn room_row(ui: &mut Ui, t: &Tokens, id: egui::Id, label: &str, booked: bool, shown: bool) -> egui::Response {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
     let resp = ui.interact(rect, id, Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, booked, label));
     if shown || resp.hovered() {
         ui.painter().rect_filled(rect, 3.0, if shown { t.accent_soft } else { t.hover_row });
     }

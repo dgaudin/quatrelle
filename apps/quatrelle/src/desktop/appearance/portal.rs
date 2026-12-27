@@ -14,7 +14,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use futures_lite::StreamExt as _;
-use quatrelle_ui_egui::theme::SystemStyle;
+use quatrelle_ui_egui::theme::{Contrast, SystemStyle};
 use zbus::{OwnedObjectPath, OwnedVariant, Variant};
 
 /// The portals' bus name and object.
@@ -204,7 +204,8 @@ pub(super) async fn read_from(bus: &zbus::Connection) -> Option<SystemStyle> {
             return None;
         }
     };
-    Some(SystemStyle { dark, accent: setting(bus, NS, "accent-color").await.ok().and_then(|v| accent(&v)) })
+    let accent = setting(bus, NS, "accent-color").await.ok().and_then(|v| accent(&v));
+    Some(SystemStyle { dark, accent, contrast: setting(bus, NS, "contrast").await.ok().and_then(|v| contrast(&v)) })
 }
 
 /// One setting: `ReadOne` (portal version 2), else the older `Read`, which wraps the value
@@ -253,6 +254,11 @@ pub(super) fn scheme(v: &Option<OwnedVariant>) -> Option<bool> {
         Some(2) => Some(false),
         _ => None,
     }
+}
+
+/// `contrast`: 1 asks for more of it, 0 says nothing. The portal gives no colours for it.
+pub(super) fn contrast(v: &Option<OwnedVariant>) -> Option<Contrast> {
+    (v.as_ref().and_then(|v| u32::try_from(v).ok()) == Some(1)).then(Contrast::default)
 }
 
 /// `accent-color`: red, green and blue from 0 to 1; outside that range, none was chosen.

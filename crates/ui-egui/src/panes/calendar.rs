@@ -159,13 +159,17 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                     (CalMode::Schedule, "Schedule view", "schedule"),
                 ];
                 let current = views.iter().find(|(m, _, _)| *m == s.cal_mode).map_or("Week", |(_, l, _)| *l);
-                egui::ComboBox::from_id_salt("calendar-view").selected_text(tl!(current)).show_ui(ui, |ui| {
-                    for (mode, label, code) in views {
-                        if ui.selectable_label(s.cal_mode == mode, tl!(label)).clicked() {
-                            acts.push(Action::Run("calendar.view", json!({"mode": code})));
+                egui::ComboBox::from_id_salt("calendar-view")
+                    .selected_text(tl!(current))
+                    .show_ui(ui, |ui| {
+                        for (mode, label, code) in views {
+                            if ui.selectable_label(s.cal_mode == mode, tl!(label)).clicked() {
+                                acts.push(Action::Run("calendar.view", json!({"mode": code})));
+                            }
                         }
-                    }
-                });
+                    })
+                    .response
+                    .accessible_name(tl!("View"));
             });
         });
     });
@@ -269,6 +273,7 @@ fn chip(ui: &mut Ui, s: &Session, st: &mut UiState, rect: Rect, item: &AgendaIte
         acts.extend(open(s, item));
     }
     let picked = st.cal_pick.as_ref().is_some_and(|p| p.is(item));
+    said(&resp, s, item, picked);
     let c = item_color(item, t);
     // Called off, it's drawn as one not answered yet, its words greyed.
     let tentative = item.needs_reply || item.status == "TENTATIVE" || item.cancelled();
@@ -285,9 +290,16 @@ fn chip(ui: &mut Ui, s: &Session, st: &mut UiState, rect: Rect, item: &AgendaIte
             (false, true) => 0.3,
         }),
     };
-    // Selected: a thicker, darker border round it (Outlook's).
-    let stroke =
-        if picked { egui::Stroke::new(2.0, pick::outline(c, t)) } else { egui::Stroke::new(if tentative || hovered { 1.0 } else { 0.0 }, c) };
+    // Selected: a thicker, darker border round it (Outlook's). In high contrast every one has an
+    // edge, and the hours' lines, plain there, stay behind it: they'd cross its words.
+    let stroke = if picked {
+        egui::Stroke::new(2.0, if t.contrast { t.text } else { pick::outline(c, t) })
+    } else {
+        egui::Stroke::new(if tentative || hovered || t.contrast { 1.0 } else { 0.0 }, c)
+    };
+    if t.contrast {
+        ui.painter().rect_filled(rect, 4.0, t.surface);
+    }
     ui.painter().rect(rect, 4.0, fill, stroke, egui::StrokeKind::Inside);
     // How it shows the user's time, in the strip at its left, as Outlook draws it.
     strip(ui.painter(), t, Rect::from_min_size(rect.min, vec2(STRIP, rect.height())), c, strip_look(item.show_as));
@@ -446,6 +458,30 @@ pub(crate) fn card_rows(s: &Session, item: &AgendaItem) -> Vec<(Icon, String)> {
         out.push((Icon::Attach, crate::widgets::shorten(&names.join(", "), 120)));
     }
     out
+}
+
+/// To a screen reader an appointment's box is one of the calendar's, chosen or not: its title,
+/// then what its card says of it (the box itself can't hold it all, and the card is the pointer's).
+pub(super) fn said(resp: &egui::Response, s: &Session, item: &AgendaItem, picked: bool) {
+    resp.widget_info(|| {
+        let name = Some(title(item)).filter(|x| !x.trim().is_empty()).unwrap_or_else(|| tl!("(no title)").to_string());
+        let said: Vec<String> = std::iter::once(name).chain(card_rows(s, item).into_iter().map(|(_, text)| text)).collect();
+        egui::WidgetInfo::selected(egui::Role::ListItem, true, picked, said.join(", "))
+    });
+}
+
+/// To a screen reader a day of a grid is a cell, chosen or not: its date in full (its number alone
+/// says neither the month nor the weekday), and how many appointments it has when that's known.
+pub(crate) fn day_said(resp: &egui::Response, day: i64, count: Option<usize>, picked: bool) {
+    resp.widget_info(|| {
+        let mut said = long_date(day);
+        match count {
+            None | Some(0) => {}
+            Some(1) => said.push_str(&format!(", {}", tl!("1 appointment"))),
+            Some(n) => said.push_str(&format!(", {}", tf!("{n} appointments", n = n))),
+        }
+        egui::WidgetInfo::selected(egui::Role::GridCell, true, picked, said)
+    });
 }
 
 /// When the reminder sounds, as Outlook's card says it: `15 minutes before`, `1 hour before`.
@@ -648,6 +684,7 @@ fn month(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaItem], d0: i
             );
             let todays: Vec<&AgendaItem> =
                 items.iter().filter(|it| day_of(it.start, s) <= d && day_of(it.end.max(it.start + 1) - 1, s) >= d).collect();
+            day_said(&bg, d, Some(todays.len()), selected);
             let fit = ((rh - 26.0) / pitch).floor().max(0.0) as usize;
             let shown = if todays.len() > fit { fit.saturating_sub(1) } else { todays.len() };
             for (k, it) in todays.iter().take(shown).enumerate() {

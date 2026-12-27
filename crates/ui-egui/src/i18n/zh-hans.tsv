@@ -306,6 +306,9 @@
 	The link couldn't be opened: {error}	无法打开链接: {error}
 	The sign-in page couldn't be opened: {error}	无法打开登录页面: {error}
 	Theme	主题
+	High contrast	高对比度
+	On: your system asks for it	已开启：系统要求
+	Colours that stand well apart. Also on whenever your system asks for it.	使用彼此分明的颜色。系统要求时也会开启。
 	Then	则
 	These {n} messages will be deleted for good. This can't be undone.	这 {n} 封邮件将被永久删除。此操作无法撤消。
 	These {n} messages will be deleted from here, but the Exchange server keeps them for a while among its recoverable items.	这 {n} 封邮件将从这里删除，但 Exchange 服务器会在可恢复项目中保留一段时间。
@@ -2938,6 +2941,10 @@ presence	Offline	离线
 	{calendar}, {day}	{calendar}，{day}
 	{calendar}, {from} to {to}	{calendar}，{from} 至 {to}
 	{n} appointments	{n} 个约会
+	1 appointment	1 个约会
+	Hours	时段
+	The same passphrase again	再次输入同一密码短语
+	Port	端口
 	there's no appointment to send on those days	这些日子里没有可发送的约会
 	only a calendar of your own is sent by mail	只能通过邮件发送你自己的日历
 	none of this account's calendars shown can go into a group: show them first	此帐户所显示的日历都不能放入组中：请先显示它们

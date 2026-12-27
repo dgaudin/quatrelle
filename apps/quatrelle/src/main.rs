@@ -705,6 +705,9 @@ fn run(
             } else if args.iter().any(|a| a == "--dark") {
                 app.ui.dark = Some(true);
             }
+            if args.iter().any(|a| a == "--high-contrast") {
+                app.ui.high_contrast = true;
+            }
             desktop::start::run_start_commands(&mut app, &args);
             for h in &handed {
                 app.open_handed(h);

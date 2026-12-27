@@ -320,8 +320,14 @@ impl MailApp {
         }
         let system = self.services.system_style();
         let dark = self.ui.dark.or(system.dark).unwrap_or_else(|| ctx.system_theme() == Some(egui::Theme::Dark));
-        let tokens = Tokens::for_dark(dark).with_accent(system.accent.filter(|_| self.ui.system_accent));
-        if dark != self.ui.tokens.dark || tokens.accent != self.ui.tokens.accent || ctx.global_style().visuals.panel_fill != self.ui.tokens.surface {
+        // More contrast, chosen here or asked for by the system, comes before the other choices.
+        let high = system.contrast.or(self.ui.high_contrast.then(theme::Contrast::default));
+        let tokens = match high {
+            Some(c) => Tokens::high_contrast(dark, c.colors),
+            None => Tokens::for_dark(dark).with_accent(system.accent.filter(|_| self.ui.system_accent)),
+        };
+        let dark = tokens.dark;
+        if tokens != self.ui.tokens || ctx.global_style().visuals.panel_fill != self.ui.tokens.surface {
             self.ui.tokens = tokens;
             theme::apply(&ctx, &self.ui.tokens);
         }

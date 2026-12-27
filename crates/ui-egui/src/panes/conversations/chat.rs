@@ -539,7 +539,9 @@ fn bubble(
         if deleting {
             ui.multiply_opacity(DIMMED);
         }
-        egui::Frame::new().fill(fill).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 7)).show(ui, |ui| {
+        // Its ground is the pane's in high contrast: an edge shows where each one ends.
+        let edge = if p.t.contrast { egui::Stroke::new(1.0, p.t.border) } else { egui::Stroke::NONE };
+        egui::Frame::new().fill(fill).stroke(edge).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 7)).show(ui, |ui| {
             ui.set_max_width(width);
             // The user's own hug the right, others' the left.
             let align = if p.is_own(m) { Align::Max } else { Align::Min };

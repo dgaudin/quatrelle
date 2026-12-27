@@ -27,6 +27,16 @@ pub(super) fn general(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Act
         if ui.checkbox(&mut accent, tl!("Use the system's accent colour")).changed() {
             acts.push(Action::SetSystemAccent(accent));
         }
+        // Asked for by the system it's on already, and can't be off here.
+        let asked = t.contrast && !st.high_contrast;
+        let about =
+            if asked { tl!("On: your system asks for it") } else { tl!("Colours that stand well apart. Also on whenever your system asks for it.") };
+        o.setting(ui, false, tl!("High contrast"), Some(about), &mut |ui| {
+            let mut on = t.contrast;
+            if ui.add_enabled_ui(!asked, |ui| widgets::switch(ui, &t, &mut on, tl!("High contrast"))).inner.changed() {
+                acts.push(Action::SetHighContrast(on));
+            }
+        });
         // Windows, Linux and the BSDs: the top bar is the window's title bar, or the system's is kept.
         if cfg!(any(windows, all(unix, not(target_os = "macos")))) {
             o.setting(ui, false, tl!("Use the system title bar"), Some(tl!("Applies when Quatrelle starts again")), &mut |ui| {

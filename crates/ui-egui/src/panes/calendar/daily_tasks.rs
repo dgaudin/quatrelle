@@ -72,6 +72,7 @@ pub(super) fn strip(ui: &mut Ui, s: &Session, st: &UiState, by_day: &[(Vec<TodoR
 fn task_row(ui: &mut Ui, t: &Tokens, r: Rect, row: &TodoRef, today: i64, acts: &mut Vec<Action>) {
     let id = row.uid();
     let resp = ui.interact(r, egui::Id::unique(("daily-task", &id)), Sense::click());
+    widgets::listed_as(&resp, false, &[row.subject()]);
     if resp.hovered() {
         ui.painter().rect_filled(r, 3.0, t.hover);
     }
@@ -82,6 +83,7 @@ fn task_row(ui: &mut Ui, t: &Tokens, r: Rect, row: &TodoRef, today: i64, acts: &
     if tick_resp.hovered() {
         icons::paint(ui.painter(), tick.shrink(2.0), Icon::Done, t.dim);
     }
+    tick_resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, false, tl!("Mark Complete")));
     if tick_resp.on_hover_text(tl!("Mark Complete")).clicked() {
         match row {
             TodoRef::Task(task) => acts.push(Action::Run("task.complete", json!({"uid": task.task.uid, "done": true}))),

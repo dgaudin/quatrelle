@@ -356,7 +356,7 @@ fn a_conversations_row_is_selected_while_one_of_its_messages_is_open() {
     let selected: Vec<String> = tree
         .nodes
         .iter()
-        .filter(|(_, n)| n.role() == Role::ListItem && n.bounds().is_some() && n.toggled() == Some(egui::accesskit::Toggled::True))
+        .filter(|(_, n)| n.role() == Role::ListItem && n.bounds().is_some() && n.is_selected() == Some(true))
         .filter_map(|(_, n)| n.label().map(|l| l.to_string()))
         .collect();
     assert_eq!(selected.len(), 1, "one row selected, the conversation's: {selected:?}");

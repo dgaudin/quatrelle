@@ -306,6 +306,9 @@
 	The link couldn't be opened: {error}	تعذّر فتح الرابط: {error}
 	The sign-in page couldn't be opened: {error}	تعذّر فتح صفحة تسجيل الدخول: {error}
 	Theme	السمة
+	High contrast	تباين عالٍ
+	On: your system asks for it	مفعّل: نظامك يطلبه
+	Colours that stand well apart. Also on whenever your system asks for it.	ألوان متباعدة بوضوح. يُفعَّل أيضًا كلما طلبه نظامك.
 	Then	ثم
 	These {n} messages will be deleted for good. This can't be undone.	ستُحذف هذه الرسائل ({n}) نهائيًا. لا يمكن التراجع عن ذلك.
 	These {n} messages will be deleted from here, but the Exchange server keeps them for a while among its recoverable items.	ستُحذف هذه الرسائل ({n}) من هنا، لكن خادم Exchange يحتفظ بها مدة بين عناصره القابلة للاسترداد.
@@ -2935,6 +2938,10 @@ presence	Offline	غير متصل
 	{calendar}, {day}	{calendar}، {day}
 	{calendar}, {from} to {to}	{calendar}، من {from} إلى {to}
 	{n} appointments	{n} من المواعيد
+	1 appointment	موعد واحد
+	Hours	الساعات
+	The same passphrase again	عبارة المرور نفسها مرة أخرى
+	Port	المنفذ
 	there's no appointment to send on those days	لا يوجد موعد لإرساله في تلك الأيام
 	only a calendar of your own is sent by mail	لا يُرسل بالبريد إلا تقويم خاص بك
 	none of this account's calendars shown can go into a group: show them first	لا يمكن وضع أي من تقويمات هذا الحساب المعروضة في مجموعة: اعرضها أولًا

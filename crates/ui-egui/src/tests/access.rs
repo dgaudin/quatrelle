@@ -7,6 +7,9 @@ use egui::accesskit::{Action, Node, Role};
 
 use super::*;
 
+pub(in crate::tests) mod audit;
+mod told;
+
 /// The controls a screen reader would read as nameless or as "unknown", in a frame drawn with
 /// AccessKit on: `role: name` for each, nameless ones as `role: ?`.
 pub(in crate::tests) fn unnamed(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {

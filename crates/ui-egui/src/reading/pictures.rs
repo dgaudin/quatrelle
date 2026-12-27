@@ -167,7 +167,7 @@ fn drawn(ui: &mut Ui, tex: Option<&egui::TextureHandle>, at: Vec2, size: Option<
     if let Some(tex) = tex {
         egui::Image::new(tex).fit_to_exact_size(at).maintain_aspect_ratio(false).corner_radius(corner(look.radius, at, zoom)).paint_at(ui, rect);
     }
-    r.widget_info(|| egui::WidgetInfo::new(egui::Role::Image));
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, tl!("Picture")));
     r
 }
 
@@ -433,7 +433,8 @@ pub(super) fn carried_picture(
         }
     };
     let at = shown(own)?;
-    Some(drawn(ui, tex.as_ref(), at * zoom, size, zoom))
+    let r = drawn(ui, tex.as_ref(), at * zoom, size, zoom);
+    Some(if pic.name.trim().is_empty() { r } else { r.accessible_name(pic.name.as_str()) })
 }
 
 /// Where a picture of its own size `own` covering `rect` goes: as big as it takes to cover it.

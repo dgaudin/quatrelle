@@ -466,6 +466,7 @@ fn browse(ui: &mut Ui, f: &mut CloudForm, s: &Session, t: &Tokens, acts: &mut Ve
 /// The way up to the folder holding the one shown: whether it was clicked.
 fn parent_row(ui: &mut Ui, t: &Tokens, width: f32) -> bool {
     let (r, resp) = ui.allocate_exact_size(vec2(width, ROW), Sense::click());
+    widgets::named(ui, &resp, tl!("Parent folder"), true, None);
     if resp.hovered() {
         ui.painter().rect_filled(r, 4.0, t.hover_row);
     }
@@ -498,8 +499,10 @@ fn entry_row(ui: &mut Ui, t: &Tokens, s: &Session, e: &CloudEntry, picked: bool,
     }
     let size = if e.folder { String::new() } else { e.size.map(widgets::size_text).unwrap_or_default() };
     let size_at = egui::pos2(r.left() + 34.0 + name_w + SIZE_W, r.center().y);
-    ui.painter().text(size_at, egui::Align2::RIGHT_CENTER, size, font.clone(), t.dim);
+    ui.painter().text(size_at, egui::Align2::RIGHT_CENTER, &size, font.clone(), t.dim);
+    let kind = if e.folder { tl!("Folder") } else { "" };
     let when = e.modified.filter(|d| *d > 0).map(|d| crate::i18n::date(&dates::list_time(d, &s.clock))).unwrap_or_default();
+    widgets::listed_as(&resp, picked, &[&shown(&e.name), kind, mark, &size, &when]);
     ui.painter().text(egui::pos2(r.right() - 6.0, r.center().y), egui::Align2::RIGHT_CENTER, when, font, t.dim);
     if unshared { resp.on_hover_text(tl!("This file can't be shared by a link: it can only be attached as a copy")) } else { resp }
 }

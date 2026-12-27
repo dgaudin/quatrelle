@@ -21,7 +21,7 @@ pub(crate) fn table_row(
     style: &quatrelle_engine::RowStyle,
     acts: &mut Vec<Action>,
 ) {
-    let id = ui.make_persistent_id(("row", &m.key));
+    let id = row_id(ui, m);
     let to_named = who_is_to(cols, sent_view);
     let resp = ui.interact(r, id, Sense::click_and_drag());
     let hovered = ui.rect_contains_pointer(r) && !ui.ctx().is_being_dragged(id) || resp.hovered();
@@ -31,7 +31,9 @@ pub(crate) fn table_row(
     let unread = if count > 1 { unread_in_thread > 0 } else { !m.flags.seen };
     // What the sender check says about the sender, as the list's rows say it.
     let marks = if sent_view { quatrelle_engine::SenderMarks::default() } else { s.sender_marks(m) };
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, lit, row_spoken(s, m, &marks, unread, to_named, cols, &style.names)));
+    resp.widget_info(|| {
+        egui::WidgetInfo::selected(egui::Role::ListItem, true, lit, row_spoken(s, m, &marks, (unread, count), to_named, cols, &style.names))
+    });
     let p = ui.painter_at(r);
     // At rest, its ground (every other message's shade, when asked).
     let fill = if lit {

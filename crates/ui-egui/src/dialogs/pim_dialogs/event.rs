@@ -460,7 +460,12 @@ fn repeat_label(r: &str) -> String {
 
 /// How it repeats, among Outlook's simple choices (one set elsewhere is kept as Custom).
 pub(super) fn repeat_choice(ui: &mut Ui, f: &mut EventForm, width: f32) {
-    egui::ComboBox::from_id_salt("event-repeat").width(width).selected_text(repeat_label(&f.repeat)).show_ui(ui, |ui| repeat_options(ui, f));
+    egui::ComboBox::from_id_salt("event-repeat")
+        .width(width)
+        .selected_text(repeat_label(&f.repeat))
+        .show_ui(ui, |ui| repeat_options(ui, f))
+        .response
+        .accessible_name(tl!("Repeat"));
 }
 
 /// The repeats to pick from, the one chosen ticked (a menu or a list's).
@@ -533,7 +538,8 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
                 .min_size(vec2(w, 36.0))
                 .margin(Margin::symmetric(10, 8))
                 .align(egui::Align2::LEFT_CENTER),
-        );
+        )
+        .accessible_name(tl!("Title"));
         ui.add_space(12.0);
         form_row(ui, t, true, Some(Icon::Clock), "Starts", |ui| {
             field(ui, &mut f.date, tl!("YYYY-MM-DD"), 120.0);

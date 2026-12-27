@@ -7,6 +7,7 @@
 //!   and KDE both answer; winit doesn't tell egui whether the desktop is dark there.
 //! - **Windows:** the accent colour in the user's registry (winit already follows dark mode).
 //! - **macOS:** the accent colour from the global defaults.
+//! - **More contrast,** an accessibility setting of each: `contrast.rs`.
 //!
 //! The style is read on a thread of its own every few seconds, so a change in the desktop's
 //! settings shows without a restart.
@@ -16,6 +17,8 @@ use std::time::Duration;
 
 use quatrelle_ui_egui::theme::SystemStyle;
 
+#[cfg(any(windows, target_os = "macos", test))]
+mod contrast;
 mod text_scale;
 pub(crate) use text_scale::SystemScale;
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -123,7 +126,7 @@ fn read(_: &mut Reading) -> Read {
     let scale = text_scale::from_windows(
         windows_registry::CURRENT_USER.open(r"Software\Microsoft\Accessibility").and_then(|k| k.get_u32("TextScaleFactor")).ok(),
     );
-    Read { style: SystemStyle { dark: None, accent }, scale }
+    Read { style: SystemStyle { dark: None, accent, contrast: contrast::windows() }, scale }
 }
 
 #[cfg(target_os = "macos")]
@@ -142,7 +145,8 @@ fn read(_: &mut Reading) -> Read {
         Some(6) => [0xF7, 0x4F, 0x9E],
         _ => [0x00, 0x7A, 0xFF],
     };
-    Read { style: SystemStyle { dark: None, accent: Some(egui::Color32::from_rgb(rgb[0], rgb[1], rgb[2])) }, scale: None }
+    let accent = Some(egui::Color32::from_rgb(rgb[0], rgb[1], rgb[2]));
+    Read { style: SystemStyle { dark: None, accent, contrast: contrast::mac() }, scale: None }
 }
 
 #[cfg(not(any(unix, target_os = "windows")))]

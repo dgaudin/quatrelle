@@ -306,6 +306,9 @@
 	The link couldn't be opened: {error}	De koppeling kon niet worden geopend: {error}
 	The sign-in page couldn't be opened: {error}	De aanmeldpagina kon niet worden geopend: {error}
 	Theme	Thema
+	High contrast	Hoog contrast
+	On: your system asks for it	Aan: uw systeem vraagt erom
+	Colours that stand well apart. Also on whenever your system asks for it.	Kleuren die duidelijk van elkaar verschillen. Ook aan wanneer uw systeem erom vraagt.
 	Then	Dan
 	These {n} messages will be deleted for good. This can't be undone.	Deze {n} berichten worden definitief verwijderd. Dit kan niet ongedaan worden gemaakt.
 	These {n} messages will be deleted from here, but the Exchange server keeps them for a while among its recoverable items.	Deze {n} berichten worden hier verwijderd, maar de Exchange-server bewaart ze nog een tijd bij zijn herstelbare items.
@@ -2936,6 +2939,10 @@ presence	Offline	Offline
 	{calendar}, {day}	{calendar}, {day}
 	{calendar}, {from} to {to}	{calendar}, {from} tot {to}
 	{n} appointments	{n} afspraken
+	1 appointment	1 afspraak
+	Hours	Uren
+	The same passphrase again	Dezelfde wachtzin nogmaals
+	Port	Poort
 	there's no appointment to send on those days	er is op die dagen geen afspraak om te verzenden
 	only a calendar of your own is sent by mail	alleen een eigen agenda wordt per e-mail verzonden
 	none of this account's calendars shown can go into a group: show them first	geen van de weergegeven agenda's van dit account kan in een groep: geef ze eerst weer

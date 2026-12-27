@@ -98,7 +98,7 @@ pub(super) fn detail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui,
     });
     let resp = sink.inner;
     let selected = tu.selected.as_deref() == Some(id.as_str());
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, spoken(s, r, today)));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, selected, spoken(s, r, today)));
     if resp.clicked() {
         tu.selected = Some(id.clone());
     }
@@ -255,6 +255,11 @@ fn mail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, mail: &quatr
         ui.painter().line_segment([pos2(top.x, rect.center().y), pos2(top.x + size.x, rect.center().y)], egui::Stroke::new(1.0, t.faint));
     }
     ui.painter().galley(top, g, color);
+    resp.widget_info(|| {
+        let mut said = vec![mail.subject.clone(), tl!(if done { "Completed" } else { "Flagged" }).to_string()];
+        said.extend(mail.due.map(|d| tf!("Due {date}", date = short_day(d))));
+        egui::WidgetInfo::selected(egui::Role::ListItem, true, picked, said.join(", "))
+    });
     if resp.clicked() {
         tu.selected = Some(id.clone());
     }
@@ -392,7 +397,7 @@ fn task_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, (row, r, dep
         ui.painter().line_segment([pos2(top.x, y), pos2(top.x + size.x, y)], egui::Stroke::new(1.0, t.faint));
     }
     ui.painter().galley(top, g, color);
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, picked, spoken(s, row, today)));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, picked, spoken(s, row, today)));
     if resp.clicked() {
         tu.selected = Some(task.uid.clone());
     }

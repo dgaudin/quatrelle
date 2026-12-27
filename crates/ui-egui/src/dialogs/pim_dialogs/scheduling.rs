@@ -339,7 +339,25 @@ fn grid(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<
         let name_rect = Rect::from_min_size(row.min, vec2(NAMES_W - 8.0, ROW_H));
         let label = widgets::one_line(ui, &r.name, theme::regular(12.0), t.text, NAMES_W - 14.0);
         p.galley(pos2(name_rect.min.x + 4.0, row.center().y - label.size().y / 2.0), label, t.text);
-        ui.interact(name_rect, id.with(("sched-who", i)), Sense::hover()).on_hover_text(format!("{} · {}", tl!(r.kind), r.email));
+        // To a screen reader the whole row is said with the name: when they're busy, and how, as
+        // the blocks beside it are only drawn.
+        let who = ui.interact(name_rect, id.with(("sched-who", i)), Sense::hover());
+        who.widget_info(|| {
+            let mut said = vec![r.name.clone(), tl!(r.kind).to_string()];
+            said.extend(match s.availability_now(&account, &r.email, day_from, day_to) {
+                None | Some(Fetched::Loading) => vec![tl!("Loading availability…").to_string()],
+                Some(Fetched::Failed(_)) => vec![tl!("No information").to_string()],
+                Some(Fetched::Ready(a)) if a.error.is_some() => vec![tl!("No information").to_string()],
+                Some(Fetched::Ready(a)) => a
+                    .slots
+                    .iter()
+                    .filter(|x| x.start < shown_to && x.end > shown_from)
+                    .map(|x| format!("{} {} – {}", tl!(kind_label(x.kind)), crate::calendar::hm(x.start, s), crate::calendar::hm(x.end, s)))
+                    .collect(),
+            });
+            egui::WidgetInfo::labeled(egui::Role::ListItem, true, said.join(", "))
+        });
+        who.on_hover_text(format!("{} · {}", tl!(r.kind), r.email));
         // Their hours, those off work shaded.
         let lane = lane_of(row);
         shade(lane, work.get(i).map_or(&[][..], Vec::as_slice));
@@ -387,6 +405,7 @@ fn grid(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<
     // A click puts the meeting there; a drag carries it along, as long as it was.
     let timeline = Rect::from_min_max(pos2(rect.min.x + NAMES_W, rect.min.y + HEAD_H), rect.max);
     let resp = ui.interact(timeline, id, Sense::click_and_drag());
+    widgets::named(ui, &resp, tl!("Click or drag the meeting to move it."), true, None);
     let len = (end - start).max(SNAP);
     let place = |f: &mut EventForm, at: i64| {
         // max last, not clamp: one longer than the day has its bounds the wrong way round, and starts with it.

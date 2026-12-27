@@ -203,7 +203,8 @@ fn day_heading(p: &Pane, ui: &mut Ui, day: i64) {
     ui.add_space(12.0);
     let label = day_label(p.s, day);
     let g = ui.painter().layout_no_wrap(label, theme::bold(12.0), t.dim);
-    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), g.size().y + 4.0), Sense::hover());
+    let (r, said) = ui.allocate_exact_size(vec2(ui.available_width(), g.size().y + 4.0), Sense::hover());
+    said.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, g.text()));
     let (mid, w) = (r.center(), g.size().x);
     let stroke = egui::Stroke::new(1.0, t.border);
     ui.painter().hline(r.left()..=(mid.x - w / 2.0 - 10.0), mid.y, stroke);

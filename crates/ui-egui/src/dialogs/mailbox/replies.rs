@@ -316,12 +316,14 @@ fn form(ui: &mut Ui, f: &mut VacationForm, t: &Tokens, acts: &mut Vec<Action>) {
                     match &mut f.outside_edit {
                         Some(e) => reply_editor(ui, t, e, "vacation-outside", acts),
                         None => {
-                            let r = ui.add(
-                                egui::TextEdit::multiline(&mut f.external)
-                                    .hint_text(tl!("I'm away until…"))
-                                    .desired_rows(rows)
-                                    .desired_width(f32::INFINITY),
-                            );
+                            let r = ui
+                                .add(
+                                    egui::TextEdit::multiline(&mut f.external)
+                                        .hint_text(tl!("I'm away until…"))
+                                        .desired_rows(rows)
+                                        .desired_width(f32::INFINITY),
+                                )
+                                .accessible_name(tl!("Outside my organization"));
                             lines(ui, r.id);
                         }
                     }

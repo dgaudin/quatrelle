@@ -102,7 +102,7 @@ pub(crate) fn hidden_bar(t: &Tokens, ui: &mut Ui, key: &MessageKey, p: &mime::Pa
     ui.horizontal_wrapped(|ui| {
         let (ir, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
         icons::paint(ui.painter(), ir, Icon::Warning, t.faint);
-        ui.label(RichText::new(words).color(t.faint).small()).on_hover_text(why);
+        ui.label(RichText::new(&words).color(t.faint).small()).on_hover_text(why);
         ui.label(RichText::new("·").color(t.faint).small());
         if ui.link(RichText::new(if open { tl!("Hide") } else { tl!("Show") }).small()).on_hover_text(why).clicked() {
             open = !open;
@@ -115,12 +115,14 @@ pub(crate) fn hidden_bar(t: &Tokens, ui: &mut Ui, key: &MessageKey, p: &mime::Pa
                 ui.set_width(ui.available_width());
                 egui::ScrollArea::vertical().id_salt(id).max_height(180.0).show(ui, |ui| {
                     let mut text = p.hidden_text.as_str();
-                    let r = ui.add(
-                        egui::TextEdit::multiline(&mut text)
-                            .font(egui::FontId::monospace(12.0))
-                            .desired_width(f32::INFINITY)
-                            .frame(egui::Frame::NONE),
-                    );
+                    let r = ui
+                        .add(
+                            egui::TextEdit::multiline(&mut text)
+                                .font(egui::FontId::monospace(12.0))
+                                .desired_width(f32::INFINITY)
+                                .frame(egui::Frame::NONE),
+                        )
+                        .accessible_name(words);
                     find::read_only(ui.ctx(), r.id);
                 });
             },

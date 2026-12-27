@@ -306,6 +306,9 @@
 	The link couldn't be opened: {error}	Impossibile aprire il collegamento: {error}
 	The sign-in page couldn't be opened: {error}	Impossibile aprire la pagina di accesso: {error}
 	Theme	Tema
+	High contrast	Contrasto elevato
+	On: your system asks for it	Attivo: lo chiede il sistema
+	Colours that stand well apart. Also on whenever your system asks for it.	Colori ben distinti tra loro. Attivo anche quando lo chiede il sistema.
 	Then	Allora
 	These {n} messages will be deleted for good. This can't be undone.	Questi {n} messaggi verranno eliminati definitivamente. Non si può annullare.
 	These {n} messages will be deleted from here, but the Exchange server keeps them for a while among its recoverable items.	Questi {n} messaggi verranno eliminati da qui, ma il server Exchange li conserva per un po' tra i suoi elementi recuperabili.
@@ -2937,6 +2940,10 @@ presence	Offline	Offline
 	{calendar}, {day}	{calendar}, {day}
 	{calendar}, {from} to {to}	{calendar}, dal {from} al {to}
 	{n} appointments	{n} appuntamenti
+	1 appointment	1 appuntamento
+	Hours	Ore
+	The same passphrase again	La stessa passphrase, di nuovo
+	Port	Porta
 	there's no appointment to send on those days	non ci sono appuntamenti da inviare in quei giorni
 	only a calendar of your own is sent by mail	si invia per posta solo un tuo calendario
 	none of this account's calendars shown can go into a group: show them first	nessuno dei calendari mostrati di questo account può andare in un gruppo: mostrali prima

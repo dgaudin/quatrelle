@@ -28,7 +28,7 @@ impl crate::Backend for Network {
 }
 
 /// The sample mailbox with its chats, as the app opens it, and what it asks of the network.
-fn with_chats(name: &str) -> (MailApp, std::path::PathBuf, Rc<RefCell<Vec<Job>>>) {
+pub(in crate::tests) fn with_chats(name: &str) -> (MailApp, std::path::PathBuf, Rc<RefCell<Vec<Job>>>) {
     let (mut a, dir) = app(name);
     quatrelle_engine::sample::give_chats(&mut a.session);
     let asked = Rc::new(RefCell::new(Vec::new()));

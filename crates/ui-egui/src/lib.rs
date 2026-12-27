@@ -242,6 +242,7 @@ impl MailApp {
                 pending_move,
                 dark: None,
                 system_accent: true,
+                high_contrast: false,
                 ribbon_collapsed: false,
                 tab: RibbonTab::Home,
                 search_text: String::new(),
@@ -413,8 +414,8 @@ impl MailApp {
         }
         self.ui.fonts_ready = true;
         // Every path into the window comes here first, with its context: from now on a screen
-        // reader's update always carries its focus (`a11y`; added once, however often called).
-        ctx.add_plugin(a11y::FocusGuard);
+        // reader's update is read over (`a11y`; added once, however often called).
+        ctx.add_plugin(a11y::ReadOver::default());
         ctx.add_plugin(key_tips::KeyTips::default());
     }
 
@@ -701,7 +702,7 @@ impl MailApp {
 
     /// Preferences and theme for the app to save.
     pub fn saved_state(&self) -> Value {
-        json!({ "prefs": self.session.settings_to_save().to_saved(), "dark": self.ui.dark, "systemAccent": self.ui.system_accent, "ribbonCollapsed": self.ui.ribbon_collapsed, "language": self.ui.language, "windows": self.ui.places, "peopleView": self.session.prefs.people_view, "peopleList": self.session.prefs.people_list, "listColumns": self.session.prefs.earlier_widths(), "envelope": self.session.envelope_keys(), "unsavedPdfs": self.unsaved_pdfs() })
+        json!({ "prefs": self.session.settings_to_save().to_saved(), "dark": self.ui.dark, "systemAccent": self.ui.system_accent, "highContrast": self.ui.high_contrast, "ribbonCollapsed": self.ui.ribbon_collapsed, "language": self.ui.language, "windows": self.ui.places, "peopleView": self.session.prefs.people_view, "peopleList": self.session.prefs.people_list, "listColumns": self.session.prefs.earlier_widths(), "envelope": self.session.envelope_keys(), "unsavedPdfs": self.unsaved_pdfs() })
     }
 
     /// What [`MailApp::saved_state`] kept, taken back; `Value::Null` when nothing was yet.
@@ -772,6 +773,7 @@ impl MailApp {
         self.tell_unsaved_pdfs(saved_key(v, "unsavedPdfs").unwrap_or_default());
         self.ui.dark = v.get("dark").and_then(Value::as_bool);
         self.ui.system_accent = v.get("systemAccent").and_then(Value::as_bool).unwrap_or(true);
+        self.ui.high_contrast = v.get("highContrast").and_then(Value::as_bool).unwrap_or(false);
         self.ui.ribbon_collapsed = v.get("ribbonCollapsed").and_then(Value::as_bool).unwrap_or(false);
         if let Some(w) = saved_key(v, "windows") {
             self.ui.places = w;

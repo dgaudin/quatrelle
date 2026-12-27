@@ -96,6 +96,7 @@ fn month(ui: &mut Ui, t: &Tokens, month_id: egui::Id, chosen: Option<i64>, today
                 let day = start + week * 7 + i;
                 let (r, resp) = ui.allocate_exact_size(vec2(w, 24.0), Sense::click());
                 let (_, dm, dd) = civil_from_days(day);
+                crate::calendar::day_said(&resp, day, None, Some(day) == chosen);
                 if Some(day) == chosen {
                     ui.painter().circle_filled(r.center(), 11.0, t.accent);
                 } else if resp.hovered() {

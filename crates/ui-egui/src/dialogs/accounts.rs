@@ -342,5 +342,7 @@ pub(super) fn security_combo(ui: &mut Ui, id: &str, v: &mut Security) {
             ui.selectable_value(v, Security::Tls, "SSL/TLS");
             ui.selectable_value(v, Security::StartTls, "STARTTLS");
             ui.selectable_value(v, Security::None, tl!("None (unsafe)"));
-        });
+        })
+        .response
+        .accessible_name(tl!("Security"));
 }

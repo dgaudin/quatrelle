@@ -237,6 +237,7 @@ fn list(ui: &mut Ui, t: &Tokens, s: &Session, f: &mut RecoverForm, rows: &[&Reco
         let name = if label == "Type" { "" } else { tl!(label) };
         let text = if marked { format!("{name} {}", if f.flipped { "▴" } else { "▾" }) } else { name.to_string() };
         let resp = ui.interact(r, egui::Id::unique(("recover-head", label)), Sense::click());
+        widgets::named(ui, &resp, tl!(label), true, None);
         let color = if marked || resp.hovered() { t.text } else { t.dim };
         let (pos, align) =
             if right { (r.right_center() - vec2(6.0, 0.0), egui::Align2::RIGHT_CENTER) } else { (r.left_center(), egui::Align2::LEFT_CENTER) };
@@ -283,6 +284,7 @@ fn list(ui: &mut Ui, t: &Tokens, s: &Session, f: &mut RecoverForm, rows: &[&Reco
             text(ui, &item.from, FROM_W, t.dim);
             let when = if item.deleted > 0 { crate::i18n::date(&dates::full_time(item.deleted, &s.clock)) } else { String::new() };
             text(ui, &when, DATE_W, t.dim);
+            widgets::listed_as(&resp, on, &[subject, &item.from, &when]);
             ui.painter().text(
                 egui::pos2(r.right() - 6.0, r.center().y),
                 egui::Align2::RIGHT_CENTER,

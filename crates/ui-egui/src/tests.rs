@@ -119,9 +119,11 @@ fn frame_sized(ctx: &egui::Context, app: &mut MailApp, events: Vec<Event>, size:
 /// A frame in a window of `size`, and what it drew, every grouped shape taken apart.
 fn frame_shapes(ctx: &egui::Context, app: &mut MailApp, events: Vec<Event>, size: egui::Vec2) -> Vec<egui::Shape> {
     let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)), events, ..Default::default() };
+    access::audit::before(ctx);
     let mut out = ctx.run_ui(input, |ui| app.ui(ui));
     // No renderer here: drop the texture uploads deliberately.
     out.textures_delta.clear();
+    access::audit::after(app, &out);
     fn flat(s: egui::Shape, out: &mut Vec<egui::Shape>) {
         match s {
             egui::Shape::Vec(v) => v.into_iter().for_each(|s| flat(s, out)),

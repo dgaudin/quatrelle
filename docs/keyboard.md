@@ -30,6 +30,9 @@ and a screen reader says its name. There, Tab goes from one control to the next;
 Delete act on what has the keyboard, no longer on the message list; in the reading pane, the arrows
 and Page Up and Down scroll the message.
 
+Wherever Tab or the arrows go, the control the keyboard is on has a ring round it until the mouse is used
+([accessibility.md](accessibility.md)).
+
 **A look at the calendar, the people or the tasks:** with the keyboard on Calendar, People or Tasks at the
 window's edge (Tab goes there), Alt+Down shows beside it what the pointer resting on it shows, and goes in
 it; Esc goes back to the button and does nothing else, and Tab out of it closes it.

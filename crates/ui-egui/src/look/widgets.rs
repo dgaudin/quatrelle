@@ -141,6 +141,22 @@ pub(crate) fn named(ui: &Ui, resp: &Response, label: &str, enabled: bool, on: Op
     key_tips::drawn(ui, resp, label, enabled);
 }
 
+/// To a screen reader a row drawn by hand is one of its list's, chosen (`on`) or not: `say` is what
+/// it shows (translated).
+pub(crate) fn listed(resp: &Response, on: bool, say: impl Fn() -> String) {
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, on, say()));
+}
+
+/// The same with what `parts` say, those that say something.
+pub(crate) fn listed_as(resp: &Response, on: bool, parts: &[&str]) {
+    listed(resp, on, || parts.iter().map(|p| p.trim()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join(", "));
+}
+
+/// To a screen reader a colour to pick is told by its number among those shown, from 1.
+pub(crate) fn swatch(resp: &Response, on: bool, number: usize) {
+    listed(resp, on, || tf!("Color {n}", n = number));
+}
+
 /// A checkbox on the ribbon, named `label` (translated), with its letter.
 pub fn ribbon_checkbox(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     let r = ui.checkbox(on, label);

@@ -163,7 +163,7 @@ Before every commit: `cargo xtask ci`. Commit after every arc of work that build
 ## Running and looking at the app
 - `cargo run -p quatrelle -- --sample` (local sample mailbox). Script it at start-up:
   `--cmd 'list.open={"key":"sample:1:1:INBOX"}' --cmd mail.reply`, `--light` / `--dark`,
-  `--cmd ui.addAccount`, `--cmd ui.file` / `ui.options` / `ui.about` (the File page).
+  `--high-contrast`, `--cmd ui.addAccount`, `--cmd ui.file` / `ui.options` / `ui.about` (the File page).
 - For UI work, look at the result: screenshot **the Quatrelle window only** and read the PNG.
   `QUATRELLE_SCREENSHOT=out.png` makes the app save its own window once it has settled (the
   window must be visible: a hidden one draws nothing).

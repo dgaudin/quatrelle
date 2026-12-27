@@ -306,6 +306,9 @@
 	The link couldn't be opened: {error}	無法開啟連結: {error}
 	The sign-in page couldn't be opened: {error}	無法開啟登入頁面: {error}
 	Theme	佈景主題
+	High contrast	高對比
+	On: your system asks for it	已開啟：系統要求
+	Colours that stand well apart. Also on whenever your system asks for it.	使用彼此分明的色彩。系統要求時也會開啟。
 	Then	則
 	These {n} messages will be deleted for good. This can't be undone.	這 {n} 封郵件將永久刪除。此動作無法復原。
 	These {n} messages will be deleted from here, but the Exchange server keeps them for a while among its recoverable items.	這 {n} 封郵件將從這裡刪除，但 Exchange 伺服器會在可復原的項目中保留一段時間。
@@ -2941,6 +2944,10 @@ presence	Offline	離線
 	{calendar}, {day}	{calendar}，{day}
 	{calendar}, {from} to {to}	{calendar}，{from} 至 {to}
 	{n} appointments	{n} 個約會
+	1 appointment	1 個約會
+	Hours	時段
+	The same passphrase again	再次輸入同一密語
+	Port	連接埠
 	there's no appointment to send on those days	這些日子裡沒有可傳送的約會
 	only a calendar of your own is sent by mail	只能以郵件傳送你自己的行事曆
 	none of this account's calendars shown can go into a group: show them first	此帳戶所顯示的行事曆都不能放入群組中：請先顯示它們

@@ -360,6 +360,8 @@ impl Groups {
         let right = ui.cursor().min.x;
         if !folded {
             let at = egui::pos2((self.start + right - galley.size().x) / 2.0, self.top + RIBBON_BUTTON_H + 2.0);
+            let said = ui.interact(egui::Rect::from_min_size(at, galley.size()), ui.scope_id().with(("group-name", name)), Sense::hover());
+            said.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, tl!(name)));
             ui.painter().galley_with_override_text_color(at, galley, t.dim);
         }
         // Keep the row tall enough for the names.

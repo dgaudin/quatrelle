@@ -164,6 +164,7 @@ pub enum Action {
     /// Show one message's formatting as Markdown text (`true`), or as before.
     ShowMarkdown(MessageKey, bool),
     SetSystemAccent(bool),
+    SetHighContrast(bool),
     /// File › Print (Ctrl+P): the print page, on the message read (in its own window, there), or on
     /// what the module shows.
     Print,

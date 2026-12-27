@@ -147,7 +147,7 @@ fn thumbnail(ui: &mut Ui, picture: &Portrait) -> egui::Response {
     let most = vec2(THUMB.x.min(ui.max_rect().width()).max(PICTURE_MIN), THUMB.y);
     let scale = (most.x / size.x.max(1.0)).min(most.y / size.y.max(1.0)).min(1.0);
     let (rect, r) = ui.allocate_exact_size(size * scale, Sense::click());
-    r.widget_info(|| egui::WidgetInfo::new(egui::Role::Image));
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, tl!("Picture")));
     if ui.is_rect_visible(rect) {
         picture.framed(ui, rect, 4.0);
     }

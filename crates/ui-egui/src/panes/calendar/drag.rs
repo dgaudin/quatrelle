@@ -243,7 +243,7 @@ pub(super) fn chip(
     let same = |d: &Drag| d.item.uid == item.uid && d.item.occurrence == item.occurrence && d.item.start == item.start;
     // The edges, in the hours: the bottom one dragged, the end moves and the start stays; the top
     // one, the start moves and the end stays.
-    let edge = |r: Rect, name: &str, cursor| ui.interact(r, resp.id.with(name), Sense::drag()).on_hover_cursor(cursor);
+    let edge = |r: Rect, name: &str, cursor| ui.interact(r, resp.id.with(name), Sense::DRAG).on_hover_cursor(cursor);
     let down = egui::CursorIcon::ResizeVertical;
     // In the all-day strip, the right edge changes the last day and the left one the first (none
     // where the chip runs on past the days shown).

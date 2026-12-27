@@ -175,6 +175,7 @@ fn draw(ui: &mut Ui, t: &Tokens, job: LayoutJob, links: &[(std::ops::Range<usize
     let galley = ui.fonts_mut(|f| f.layout_job(job));
     let sense = if links.is_empty() { Sense::hover() } else { Sense::click() };
     let (rect, resp) = ui.allocate_exact_size(galley.size(), sense);
+    resp.widget_info(|| egui::WidgetInfo::labeled(if links.is_empty() { egui::Role::Label } else { egui::Role::Link }, true, galley.text()));
     ui.painter().galley(rect.min, galley.clone(), t.text);
     if links.is_empty() {
         return;
@@ -191,6 +192,12 @@ fn draw(ui: &mut Ui, t: &Tokens, job: LayoutJob, links: &[(std::ops::Range<usize
         && let Some(url) = resp.interact_pointer_pos().and_then(under)
     {
         acts.push(Action::OpenUrl(url));
+    } else if resp.clicked()
+        && resp.interact_pointer_pos().is_none()
+        && let [(_, url)] = links
+    {
+        // Pressed by the keyboard or a screen reader: its one link (which of several isn't told).
+        acts.push(Action::OpenUrl(url.clone()));
     }
 }
 

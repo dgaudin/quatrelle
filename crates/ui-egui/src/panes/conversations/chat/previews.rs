@@ -86,6 +86,7 @@ pub(super) fn above(p: &Pane, c: &ConversationsUi, ui: &mut Ui, file: &str, shap
     };
     ui.add_space(4.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Picture")));
     match image {
         Some((image, own)) if ui.is_rect_visible(rect) => image.framed(ui, Rect::from_min_size(rect.min, own), 4.0),
         Some(_) => {}

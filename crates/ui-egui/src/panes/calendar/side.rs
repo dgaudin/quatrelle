@@ -145,6 +145,7 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
                 icons::paint(ui.painter(), icons::centered(r, 11.0), if open { Icon::ChevronDown } else { Icon::ChevronRight }, ink);
                 let title_resp =
                     ui.add(egui::Label::new(RichText::new(title).font(theme::bold(13.0)).color(t.text)).selectable(false)).interact(Sense::click());
+                widgets::named(ui, &title_resp, title, true, Some(open));
                 (arrow, title_resp)
             });
             if show_all {
@@ -289,7 +290,7 @@ fn group_drag(s: &Session, t: &Tokens, ui: &mut Ui, header: &egui::Response, tit
         return;
     };
     let at = |g: &str| order.iter().position(|x| x.eq_ignore_ascii_case(g));
-    let resp = header.interact(Sense::drag());
+    let resp = header.interact(Sense::DRAG);
     if resp.drag_started() && s.calendar_group_order(&account, title).is_ok() {
         resp.dnd_set_drag_payload(DragGroup { account: account.clone(), group: title.to_string() });
     }
@@ -377,8 +378,18 @@ pub(super) fn section_heading(s: &Session, t: &Tokens, ui: &mut Ui, key: &str, a
         ui.add(egui::Label::new(RichText::new(name).font(theme::bold(12.0)).color(t.dim)).truncate().selectable(false));
     });
     if !shared && let Some(a) = s.account(key) {
-        row.response.interact(Sense::click()).context_menu(|ui| menu::account_menu(ui, s, a, acts));
+        let resp = row.response.interact(Sense::click());
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Group, true, a.config.email.as_str()));
+        resp.context_menu(|ui| menu::account_menu(ui, s, a, acts));
     }
+}
+
+/// A calendar's name as the side pane has it: on one line, without control or bidi characters.
+fn shown_name(c: &quatrelle_engine::model::pim::CalendarInfo) -> String {
+    if c.id == quatrelle_engine::model::pim::LOCAL {
+        return tl!("Calendar").to_string();
+    }
+    quatrelle_engine::model::pim::teams::one_line(&c.name)
 }
 
 /// A calendar in the side pane: ticked (in its colour) when shown, a click on the box hides or
@@ -403,6 +414,7 @@ pub(super) fn calendar_row(
         // In the colour chosen on this computer, when there's one; else as the server has it.
         let chosen = s.chosen_color(&a.config.id, &c.id).is_some();
         let c32 = color(if chosen { s.calendar_color(a, c) } else { c.color }, t);
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, shown, shown_name(c)));
         if shown {
             ui.painter().rect_filled(r, 3.0, c32);
             let p = |x: f32, y: f32| pos2(r.min.x + r.width() * x, r.min.y + r.height() * y);
@@ -415,12 +427,7 @@ pub(super) fn calendar_row(
         if resp.on_hover_text(tip).clicked() {
             acts.push(Action::Run("calendar.show", json!({"account": a.config.id, "calendar": c.id, "shown": !shown})));
         }
-        // The server's name on one line, without control or bidi characters.
-        let name = if c.id == quatrelle_engine::model::pim::LOCAL {
-            tl!("Calendar").to_string()
-        } else {
-            quatrelle_engine::model::pim::teams::one_line(&c.name)
-        };
+        let name = shown_name(c);
         let tip = match (&shared, s.pim.get(&a.config.id)) {
             // A shared mailbox's calendar comes with the mailbox; only one opened by hand closes.
             (Some(owner), Some(p)) if !p.shared.iter().any(|x| x.eq_ignore_ascii_case(owner)) => {
@@ -465,6 +472,7 @@ pub(super) fn calendar_row(
     let opened = shared.filter(|email| s.pim.get(&a.config.id).is_some_and(|p| p.shared.iter().any(|x| x.eq_ignore_ascii_case(email))));
     let extra = menu::Extra { web: web.is_some(), opened };
     let resp = row.response.interact(Sense::click_and_drag());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Group, true, shown_name(c)));
     if resp.drag_started() {
         resp.dnd_set_drag_payload(DragCalendar {
             account: a.config.id.clone(),
@@ -613,6 +621,7 @@ pub(super) fn mini_month_to(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &m
                 let d = start + week * 7 + i;
                 let (r, resp) = ui.allocate_exact_size(vec2(w, 22.0), Sense::click());
                 let (_, dm, dd) = civil_from_days(d);
+                super::day_said(&resp, d, None, d >= sel0 && d < sel1);
                 if d >= sel0 && d < sel1 && s.cal_mode != CalMode::Month {
                     ui.painter().rect_filled(r.shrink(1.0), 4.0, t.accent_soft);
                 }

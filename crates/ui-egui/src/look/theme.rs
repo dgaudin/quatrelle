@@ -1,22 +1,26 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! Design tokens (light and dark) and the egui style.
+//! Design tokens (light, dark and high contrast) and the egui style.
 
 use std::sync::Arc;
 
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Stroke, Visuals};
 
+mod high;
 mod ink;
 
+pub use high::{Contrast, ContrastColors};
 pub use ink::draw_light_text_fuller;
 
 /// Quatrelle's app colour: a deep teal, distinct from the other Craft apps.
 pub const APP_COLOR: Color32 = Color32::from_rgb(0x0E, 0x7C, 0x86);
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tokens {
     pub dark: bool,
+    /// High contrast: colours that stand well apart, for who reads the others with difficulty.
+    pub contrast: bool,
     /// Window background (behind the panes).
     pub bg: Color32,
     /// Panes: message list, reading pane.
@@ -47,12 +51,24 @@ impl Tokens {
     /// The label of a command that is off, in the ribbon: a grey that still reads (4.5:1 on the
     /// ribbon's colour); `faint` is for what isn't text to read.
     pub fn quiet_text(&self) -> Color32 {
-        if self.dark { Color32::from_rgb(0x8F, 0x96, 0x9F) } else { Color32::from_rgb(0x66, 0x6E, 0x78) }
+        if self.contrast {
+            self.dim
+        } else if self.dark {
+            Color32::from_rgb(0x8F, 0x96, 0x9F)
+        } else {
+            Color32::from_rgb(0x66, 0x6E, 0x78)
+        }
+    }
+
+    /// The least contrast text has with what's under it (WCAG's AA, or AAA in high contrast).
+    pub fn text_contrast(&self) -> f32 {
+        if self.contrast { 7.0 } else { 4.5 }
     }
 
     pub fn light() -> Tokens {
         Tokens {
             dark: false,
+            contrast: false,
             bg: Color32::from_rgb(0xF3, 0xF4, 0xF6),
             surface: Color32::WHITE,
             chrome: Color32::from_rgb(0xF7, 0xF8, 0xFA),
@@ -75,6 +91,7 @@ impl Tokens {
     pub fn dark() -> Tokens {
         Tokens {
             dark: true,
+            contrast: false,
             bg: Color32::from_rgb(0x17, 0x18, 0x1B),
             surface: Color32::from_rgb(0x22, 0x24, 0x28),
             chrome: Color32::from_rgb(0x1C, 0x1E, 0x21),
@@ -130,6 +147,8 @@ pub struct SystemStyle {
     pub dark: Option<bool>,
     /// The accent colour chosen in the desktop's settings.
     pub accent: Option<Color32>,
+    /// More contrast, when the desktop asks for it (an accessibility setting).
+    pub contrast: Option<Contrast>,
 }
 
 /// Avatar colours, picked by a hash of the address so a sender always gets the same one.
@@ -222,11 +241,11 @@ pub fn category_wash(t: &Tokens, c: Color32) -> Color32 {
 }
 
 /// Text of the colour `c` on `ground`: `c` itself, or as much nearer the theme's text as it takes
-/// to read there (4.5:1).
+/// to read there ([`Tokens::text_contrast`]).
 pub fn readable_on(t: &Tokens, c: Color32, ground: Color32) -> Color32 {
     const STEPS: u8 = 20;
     let (from, to, ground) = (rgb(c), rgb(t.text), rgb(ground));
-    let read = (0..STEPS).map(|k| mix(from, to, f32::from(k) / f32::from(STEPS))).find(|x| contrast(*x, ground) >= 4.5);
+    let read = (0..STEPS).map(|k| mix(from, to, f32::from(k) / f32::from(STEPS))).find(|x| contrast(*x, ground) >= t.text_contrast());
     let [r, g, b] = read.unwrap_or(to);
     Color32::from_rgb(r, g, b)
 }
@@ -242,7 +261,8 @@ pub fn category_label_fill(t: &Tokens, c: Color32) -> Color32 {
 fn readable_wash(t: &Tokens, c: Color32, most: f32, quiet: bool) -> Color32 {
     const STEPS: u8 = 40;
     let (surface, c) = (rgb(t.surface), rgb(c));
-    let reads = |w: [u8; 3]| contrast(rgb(t.text), w) >= 4.5 && (!quiet || contrast(rgb(t.dim), w) >= 4.5 && contrast(rgb(t.accent), w) >= 3.0);
+    let least = t.text_contrast();
+    let reads = |w: [u8; 3]| contrast(rgb(t.text), w) >= least && (!quiet || contrast(rgb(t.dim), w) >= least && contrast(rgb(t.accent), w) >= 3.0);
     let mut w = surface;
     for step in 0..=STEPS {
         let k = most * f32::from(STEPS - step) / f32::from(STEPS);
@@ -288,6 +308,9 @@ pub fn apply(ctx: &egui::Context, t: &Tokens) {
     v.widgets.active.bg_fill = t.accent_soft;
     v.widgets.active.fg_stroke = Stroke::new(1.0, t.text);
     v.widgets.open.weak_bg_fill = t.accent_soft;
+    if t.contrast {
+        high::edges(&mut v, t);
+    }
     ctx.set_visuals(v);
     ctx.global_style_mut(|s| {
         s.spacing.item_spacing = egui::vec2(8.0, 6.0);
@@ -369,14 +392,15 @@ pub fn line_color(c: [u8; 3], page: [u8; 3], t: &Tokens) -> Color32 {
 pub fn mail_colors_on(fg: Option<[u8; 3]>, bg: Option<[u8; 3]>, page: [u8; 3], t: &Tokens, default: Color32) -> (Color32, Option<Color32>) {
     let bg = box_color(bg, page, t);
     let under = bg.unwrap_or(page);
+    let least = if t.contrast { t.text_contrast() } else { 3.0 };
     let fg = match fg {
-        Some(c) if contrast(c, under) >= 3.0 => Some(c),
+        Some(c) if contrast(c, under) >= least => Some(c),
         // Too close to what's under it: a lighter or darker version of the same hue, if that reads.
         Some(c) => {
             let towards = if luminance(under) < 0.3 { 255.0 } else { 0.0 };
             let mix = |v: u8| (f32::from(v) * 0.45 + towards * 0.55) as u8;
             let m = [mix(c[0]), mix(c[1]), mix(c[2])];
-            (contrast(m, under) >= 3.0).then_some(m)
+            (contrast(m, under) >= least).then_some(m)
         }
         None => None,
     };
@@ -387,7 +411,7 @@ pub fn mail_colors_on(fg: Option<[u8; 3]>, bg: Option<[u8; 3]>, page: [u8; 3], t
         (None, Some(b)) => black_or_white(b),
         // On a cell of its own colour the theme's text doesn't read on (a light blue row in
         // dark mode, a dark heading row in light mode): the same.
-        (None, None) if contrast([default.r(), default.g(), default.b()], under) < 3.0 => black_or_white(under),
+        (None, None) if contrast([default.r(), default.g(), default.b()], under) < least => black_or_white(under),
         (None, None) => default,
     };
     (text, bg.map(|b| Color32::from_rgb(b[0], b[1], b[2])))

@@ -9,12 +9,13 @@ use super::*;
 /// markers show (a sender to check, external, unread, flagged or completed, what the message is
 /// or was done with, attachments), its categories, and what the columns added to the table (`cols`;
 /// none for a card) have of it, each under its heading's name; last, the
-/// names of the person's rules that change its look (`rules`), as a colour says nothing here.
+/// names of the person's rules that change its look (`rules`), as a colour says nothing here. `count`:
+/// the messages of the conversation it stands for.
 pub(super) fn row_spoken(
     s: &Session,
     m: &Summary,
     marks: &quatrelle_engine::SenderMarks,
-    unread: bool,
+    (unread, count): (bool, usize),
     sent_view: bool,
     cols: &[(Col, f32, f32)],
     rules: &[String],
@@ -25,6 +26,14 @@ pub(super) fn row_spoken(
     }
     let subject = if m.subject.is_empty() { tl!("(no subject)") } else { m.subject.as_str() };
     let mut spoken = vec![who, subject.to_string(), crate::i18n::date(&dates::list_time(m.received_at(), &s.clock))];
+    // A conversation: how many messages its row stands for.
+    if count > 1 {
+        spoken.push(tf!("{n} messages", n = count));
+    }
+    // One waiting in the Outbox: why it hasn't gone, which its row shows in its preview's place.
+    if s.view == quatrelle_engine::View::Outbox && !m.preview.trim().is_empty() {
+        spoken.push(m.preview.trim().to_string());
+    }
     if let Some(score) = marks.scam {
         spoken.push(crate::reading::scam_headline(score).to_string());
     }

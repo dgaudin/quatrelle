@@ -496,11 +496,16 @@ pub(crate) fn show_as_label(x: ShowAs) -> &'static str {
 
 /// Outlook's Show As: how its time shows to others.
 fn show_as_choice(ui: &mut Ui, f: &mut EventForm) {
-    egui::ComboBox::from_id_salt("event-show-as").width(130.0).selected_text(tl!(show_as_label(f.show_as))).show_ui(ui, |ui| {
-        for x in ShowAs::ALL {
-            ui.selectable_value(&mut f.show_as, x, tl!(show_as_label(x)));
-        }
-    });
+    egui::ComboBox::from_id_salt("event-show-as")
+        .width(130.0)
+        .selected_text(tl!(show_as_label(f.show_as)))
+        .show_ui(ui, |ui| {
+            for x in ShowAs::ALL {
+                ui.selectable_value(&mut f.show_as, x, tl!(show_as_label(x)));
+            }
+        })
+        .response
+        .accessible_name(tl!("Show As"));
 }
 
 /// The categories to tick, each in its colour (Outlook's Categorize).

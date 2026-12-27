@@ -42,6 +42,7 @@ pub(crate) fn choice_dialog(ctx: &egui::Context, t: &Tokens, choice: &NameChoice
                         ui.painter().rect_filled(rect, 3.0, if on { t.accent_soft } else { t.hover_row });
                     }
                     let name = p.display();
+                    crate::widgets::listed_as(&r, on, &[name, &p.address]);
                     let mid = rect.center().y;
                     let name_clip = Rect::from_min_max(rect.min, egui::pos2(rect.left() + 240.0, rect.bottom()));
                     ui.painter().with_clip_rect(name_clip).text(

@@ -240,8 +240,19 @@ fn add(ui: &Ui, r: &Response, name: &str, enabled: bool, kind: Kind) {
     });
 }
 
+/// `r` is called `name` by a screen reader too, unless it says its own (a list to choose in says
+/// only what's chosen).
+fn called(ui: &Ui, r: &Response, name: &str) {
+    ui.ctx().accesskit_node_builder(r.id, |n| {
+        if n.label().is_none_or(|l| l.trim().is_empty()) && n.labelled_by().is_empty() {
+            n.set_label(name);
+        }
+    });
+}
+
 /// The button `r`, named `name` (translated), in the row being drawn, if one is.
 pub(crate) fn name(ui: &Ui, r: &Response, name: &str) {
+    called(ui, r, name);
     add(ui, r, name, r.enabled() && r.sense.senses_click(), Kind::Button);
 }
 
@@ -257,6 +268,7 @@ pub(crate) fn tab(ui: &Ui, r: &Response, name: &str) {
 
 /// A box to type in.
 pub(crate) fn field(ui: &Ui, r: &Response, name: &str) {
+    called(ui, r, name);
     add(ui, r, name, r.enabled(), Kind::Field);
 }
 

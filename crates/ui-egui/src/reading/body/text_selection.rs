@@ -336,7 +336,7 @@ pub(crate) fn begin(st: &mut UiState, ui: &mut Ui, id: egui::Id, window: bool) {
     // drag of the scroll area. Not on a touch screen, where a finger's drag scrolls (as over
     // egui's labels there).
     let touch = ui.input(|i| i.has_touch_screen());
-    d.under = d.rect.filter(|_| !touch).map(|r| ui.interact(r, id.with("text-under"), Sense::drag()));
+    d.under = d.rect.filter(|_| !touch).map(|r| ui.interact(r, id.with("text-under"), Sense::DRAG));
     ts.cur = Some((id, d));
 }
 

@@ -362,6 +362,16 @@ fn setting_row(ui: &mut Ui, t: &Tokens, first: bool, label: RichText, about: Opt
     let wide: f32 = ui.data(|d| d.get_temp(id)).unwrap_or(0.0);
     let under = wide > ui.available_width() * 0.55;
     let height = if about.is_some() { 38.0 } else { 28.0 };
+    // Its controls are a group of the setting's name: one with no name of its own goes by it,
+    // beside the words or under them (`a11y/names.rs`).
+    let said = label.text().to_string();
+    let control = |ui: &mut Ui| {
+        ui.ctx().accesskit_node_builder(ui.unique_id(), |n| {
+            n.set_role(egui::accesskit::Role::Group);
+            n.set_label(said);
+        });
+        control(ui);
+    };
     let words = |ui: &mut Ui, width: f32| match about {
         // One line, cut short before the controls (all of it on hover).
         None => {

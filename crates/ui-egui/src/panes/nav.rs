@@ -149,6 +149,7 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     // under it.
     crate::widgets::solid_scroll_bars(ui);
     egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+        crate::a11y::tree(ui, tl!("Folder pane"));
         ui.spacing_mut().item_spacing.y = 1.0;
         // Hidden altogether (View › Favorites), or collapsed to its heading.
         let favorites_open = s.prefs.show_favorites && !s.prefs.collapsed.contains("favorites");
@@ -596,6 +597,7 @@ fn folder_row(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, f: &
     // The online archive is read-only: nothing is dropped on its folders, none is dragged or edited.
     let user_folder = !f.is_fixed() && owner.is_none() && !f.archive;
     let resp = row(ui, t, role_icon(f.look()), &name, count, depth, selected, f.selectable && !f.archive, user_folder && !favorite);
+    crate::a11y::in_tree(ui.ctx(), resp.id, depth, collapse.map(|collapsed| !collapsed));
     if let Some(collapsed) = collapse {
         let x = resp.rect.min.x + 10.0 + depth as f32 * 14.0 - 14.0;
         let chev = egui::Rect::from_min_size(egui::pos2(x, resp.rect.center().y - 6.0), vec2(12.0, 12.0));

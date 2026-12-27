@@ -511,7 +511,8 @@ pub(super) fn attachment_preview(s: &Session, st: &mut UiState, ui: &mut Ui, key
                     .desired_width(f32::INFINITY)
                     .font(theme::regular(14.0))
                     .text_color(t.text),
-            );
+            )
+            .accessible_name(a.name.as_str());
         }
         Shown::Office(p) => office_preview(&t, ui, p, a.index),
         Shown::Nothing => no_preview(&t, ui, a, acts),
@@ -614,7 +615,7 @@ pub(super) fn pdf_pages(st: &mut UiState, ui: &mut Ui, key: &MessageKey, a: &mim
                     shape = sz.y / sz.x;
                 }
                 let (r, response) = ui.allocate_exact_size(vec2(width, width * shape), Sense::hover());
-                response.widget_info(|| egui::WidgetInfo::new(egui::Role::Image));
+                response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, a.name.as_str()));
                 // On the screen's whole pixels when it's made for this width.
                 let at = if (sz.x - width * scale).abs() < 1.0 { Rect::from_min_size(r.min.round_to_pixels(scale), sz / scale) } else { r };
                 egui::Image::new(&tex).maintain_aspect_ratio(false).fit_to_exact_size(at.size()).paint_at(ui, at);

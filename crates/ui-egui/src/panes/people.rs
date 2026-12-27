@@ -227,6 +227,7 @@ fn books(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let accounts = all.iter().map(|(a, _, _)| a).collect::<std::collections::BTreeSet<_>>().len();
     let row = |ui: &mut Ui, on: bool, label: &str, tip: Option<String>, shared: bool| {
         let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
+        widgets::listed_as(&resp, on, &[label]);
         if on || resp.hovered() {
             ui.painter().rect_filled(r, 5.0, if on { t.accent_soft } else { t.hover_row });
         }
@@ -374,6 +375,7 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
                         t.text,
                     );
                     let sub = subtitle(&p.card);
+                    widgets::listed_as(&resp, selected, &[&name, &sub]);
                     ui.painter().with_clip_rect(r.shrink2(vec2(2.0, 0.0))).text(
                         r.left_center() + vec2(42.0, 8.0),
                         egui::Align2::LEFT_CENTER,
@@ -390,6 +392,9 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
             for c in 'A'..='Z' {
                 let has = letters.contains(&c);
                 let (r, resp) = ui.allocate_exact_size(vec2(INDEX_W, 16.0), if has { Sense::click() } else { Sense::hover() });
+                if has {
+                    widgets::named(ui, &resp, &c.to_string(), true, None);
+                }
                 if resp.hovered() && has {
                     ui.painter().rect_filled(r, 3.0, t.hover_row);
                 }

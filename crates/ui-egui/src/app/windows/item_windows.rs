@@ -400,9 +400,9 @@ fn deleted_task(ui: &mut Ui, t: &Tokens, form: Option<&crate::tasks::TaskForm>) 
     let Some(f) = form else { return };
     ui.add_space(10.0);
     let (mut subject, mut notes) = (f.subject.as_str(), f.notes.as_str());
-    ui.add(egui::TextEdit::singleline(&mut subject).font(theme::bold(17.0)).desired_width(f32::INFINITY));
+    ui.add(egui::TextEdit::singleline(&mut subject).font(theme::bold(17.0)).desired_width(f32::INFINITY)).accessible_name(tl!("Subject"));
     ui.add_space(8.0);
-    ui.add(egui::TextEdit::multiline(&mut notes).desired_rows(10).desired_width(f32::INFINITY));
+    ui.add(egui::TextEdit::multiline(&mut notes).desired_rows(10).desired_width(f32::INFINITY)).accessible_name(tl!("Notes"));
 }
 
 /// A window's title: `name`, or Untitled, said by `with`.

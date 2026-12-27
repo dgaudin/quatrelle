@@ -28,11 +28,16 @@ pub(in crate::dialogs::pim_dialogs) fn reminder_choice(ui: &mut Ui, f: &mut Even
     if !choices.contains(&f.reminder) {
         choices.push(f.reminder);
     }
-    egui::ComboBox::from_id_salt("event-reminder").width(width).selected_text(label(f.reminder)).show_ui(ui, |ui| {
-        for c in choices {
-            if ui.selectable_value(&mut f.reminder, c, label(c)).clicked() {
-                f.reminder_chosen = true;
+    egui::ComboBox::from_id_salt("event-reminder")
+        .width(width)
+        .selected_text(label(f.reminder))
+        .show_ui(ui, |ui| {
+            for c in choices {
+                if ui.selectable_value(&mut f.reminder, c, label(c)).clicked() {
+                    f.reminder_chosen = true;
+                }
             }
-        }
-    });
+        })
+        .response
+        .accessible_name(tl!("Reminder"));
 }

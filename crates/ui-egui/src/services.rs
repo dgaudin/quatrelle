@@ -525,8 +525,8 @@ pub trait Services {
     fn take_picked(&mut self) -> Vec<(String, String, Vec<u8>)> {
         Vec::new()
     }
-    /// The desktop's light or dark style and accent colour, as last read (called every frame,
-    /// so reading them belongs on another thread). The default says nothing.
+    /// The desktop's light or dark style, its accent colour and whether it asks for more contrast,
+    /// as last read (called every frame, so reading them belongs on another thread). The default says nothing.
     fn system_style(&self) -> theme::SystemStyle {
         theme::SystemStyle::default()
     }

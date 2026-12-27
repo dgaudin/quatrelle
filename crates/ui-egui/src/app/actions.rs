@@ -587,6 +587,7 @@ impl MailApp {
             Action::ShowFormatted(key, on) => self.ui.shown_as.set(&key, on, self.session.prefs.show_html),
             Action::ShowMarkdown(key, on) => self.ui.shown_as.set_markdown(&key, on),
             Action::SetSystemAccent(on) => self.ui.system_accent = on,
+            Action::SetHighContrast(on) => self.ui.high_contrast = on,
             Action::SetLanguage(l) => self.ui.language = l,
             Action::OpenUrl(url) => self.open_link(&url),
             Action::OpenWebexApp(link) => self.open_webex_app(&link),

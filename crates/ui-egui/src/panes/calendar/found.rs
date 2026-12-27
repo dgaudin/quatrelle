@@ -158,17 +158,21 @@ fn scope_menu(s: &Session, st: &mut UiState, ui: &mut Ui) {
         Some((a, c)) => all.iter().find(|(x, y, _)| x == a && y == c).map_or_else(|| tl!("All calendars").to_string(), |x| x.2.clone()),
         None => tl!("All calendars").to_string(),
     };
-    egui::ComboBox::from_id_salt("calendar-search-scope").selected_text(shown).show_ui(ui, |ui| {
-        if ui.selectable_label(st.cal_search.scope.is_none(), tl!("All calendars")).clicked() {
-            st.cal_search.scope = None;
-        }
-        for (a, c, name) in all {
-            let on = st.cal_search.scope.as_ref().is_some_and(|(x, y)| x == a && y == c);
-            if ui.selectable_label(on, name).clicked() {
-                st.cal_search.scope = Some((a.clone(), c.clone()));
+    egui::ComboBox::from_id_salt("calendar-search-scope")
+        .selected_text(shown)
+        .show_ui(ui, |ui| {
+            if ui.selectable_label(st.cal_search.scope.is_none(), tl!("All calendars")).clicked() {
+                st.cal_search.scope = None;
             }
-        }
-    });
+            for (a, c, name) in all {
+                let on = st.cal_search.scope.as_ref().is_some_and(|(x, y)| x == a && y == c);
+                if ui.selectable_label(on, name).clicked() {
+                    st.cal_search.scope = Some((a.clone(), c.clone()));
+                }
+            }
+        })
+        .response
+        .accessible_name(tl!("Calendars"));
     if st.cal_search.searchable.is_none() {
         st.cal_search.searchable = kept;
     }
@@ -220,6 +224,8 @@ fn list(s: &Session, st: &mut UiState, ui: &mut Ui, hits: &[EventHit], acts: &mu
                 Line::Heading(upcoming) => {
                     let r = Rect::from_min_size(origin + vec2(0.0, *top), vec2(width, HEADING));
                     let label = if *upcoming { tl!("Upcoming") } else { tl!("Past") };
+                    let said = ui.interact(r, ui.scope_id().with(("found-heading", *upcoming)), Sense::hover());
+                    said.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label));
                     ui.painter().text(pos2(r.min.x, r.max.y - 12.0), Align2::LEFT_CENTER, label, theme::bold(13.0), t.dim);
                 }
                 Line::Hit(i) => {

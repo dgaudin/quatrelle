@@ -25,6 +25,14 @@ pub(crate) struct ListRows {
     /// The rows shaded when every other message is ([`banded`]), worked out with the tops.
     odd: Vec<bool>,
     total: f32,
+    /// How many messages are over each row, and in all: what a screen reader says of its place.
+    nth: Vec<u32>,
+    messages: u32,
+}
+
+/// The id of a message's row.
+fn row_id(ui: &Ui, m: &Summary) -> egui::Id {
+    ui.make_persistent_id(("row", &m.key))
 }
 
 /// Which rows are shaded when every other message is (#352): the second, fourth… message under
@@ -227,15 +235,22 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     if st.list_rows.as_ref().is_none_or(|c| c.key != key || c.tops.len() != rows.len()) {
         let mut tops = Vec::with_capacity(rows.len());
         let mut y = 0.0;
+        let (mut nth, mut messages) = (Vec::with_capacity(rows.len()), 0u32);
         for r in rows {
             tops.push(y);
-            y += if matches!(r, Row::Header(_) | Row::Group(_)) { hh } else { mh };
+            nth.push(messages);
+            if matches!(r, Row::Header(_) | Row::Group(_)) {
+                y += hh;
+            } else {
+                y += mh;
+                messages = messages.saturating_add(1);
+            }
         }
-        st.list_rows = Some(ListRows { key, tops, odd: banded(rows), total: y });
+        st.list_rows = Some(ListRows { key, tops, odd: banded(rows), total: y, nth, messages });
     }
     let Some(cached) = st.list_rows.take() else { return };
     st.row_styles.begin(s);
-    let ListRows { tops, odd, total, .. } = &cached;
+    let ListRows { tops, odd, total, nth, .. } = &cached;
     let (tops, total) = (tops.as_slice(), *total);
     if rows.is_empty() {
         ui.vertical_centered(|ui| {
@@ -277,6 +292,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
         ui.set_height(total + if has_footer { footer_h } else { 0.0 });
         let origin = ui.min_rect().min;
         let width = ui.available_width();
+        crate::a11y::list(ui, tl!("Message list"), cached.messages);
         if let Some(ri) = scroll_to
             && let Some(&top) = tops.get(ri)
         {
@@ -320,6 +336,13 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                         table_row(s, &t, ui, r, &cols, m, (*count, *unread), sent_view, ground, &style, acts);
                     } else {
                         message_row(s, &t, ui, r, m, (*count, *unread), sent_view, ground, &style, acts);
+                    }
+                    // The list's keys are the window's, no row has the keyboard: the one they act
+                    // on is said to be where it is, so a screen reader reads each message gone to.
+                    let id = row_id(ui, m);
+                    crate::a11y::in_list(ui.ctx(), id, nth.get(i).copied().unwrap_or_default());
+                    if s.focus.as_ref() == Some(&m.key) || s.row_of_reading(&m.key, *count) {
+                        crate::a11y::acted_on(ui.ctx(), id);
                     }
                 }
             }

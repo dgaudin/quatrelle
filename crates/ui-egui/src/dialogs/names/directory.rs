@@ -127,6 +127,7 @@ pub(super) fn list(ui: &mut Ui, id: egui::Id, f: &mut Listing, query: &str, t: &
             let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
             f.across = rect.width();
             let Some(c) = f.row(i) else {
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ListItem, false, tl!("Loading…")));
                 cell(ui, rect.shrink2(vec2(6.0, 0.0)), "…", theme::regular(13.5), t.faint);
                 continue;
             };
@@ -134,7 +135,7 @@ pub(super) fn list(ui: &mut Ui, id: egui::Id, f: &mut Listing, query: &str, t: &
             let on = !c.address.is_empty() && f.picked.as_ref().is_some_and(|p| p.email.eq_ignore_ascii_case(&c.address));
             let mut words = vec![c.display()];
             words.extend([c.title.as_str(), c.department.as_str(), c.office.as_str(), c.phone.as_str()].into_iter().filter(|x| !x.is_empty()));
-            r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, !c.address.is_empty(), on, words.join(", ")));
+            r.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, !c.address.is_empty(), on, words.join(", ")));
             if on || r.hovered() || r.has_focus() {
                 ui.painter().rect_filled(rect, 3.0, if on { t.accent_soft } else { t.hover_row });
             }

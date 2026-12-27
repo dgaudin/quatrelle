@@ -241,6 +241,9 @@ fn table(ui: &mut Ui, t: &Tokens, lines: &[Line], sort: &mut SizeSort, server: b
         let marked = by == Some(*sort);
         let text = if marked { format!("{} ▾", tl!(label)) } else { tl!(label).to_string() };
         let resp = ui.interact(r, egui::Id::unique(("size-head", label)), if by.is_some() { Sense::click() } else { Sense::hover() });
+        if by.is_some() {
+            widgets::named(ui, &resp, tl!(label), true, None);
+        }
         let color = if marked || resp.hovered() { t.text } else { t.dim };
         let (pos, align) =
             if right { (r.right_center() - vec2(6.0, 0.0), egui::Align2::RIGHT_CENTER) } else { (r.left_center(), egui::Align2::LEFT_CENTER) };

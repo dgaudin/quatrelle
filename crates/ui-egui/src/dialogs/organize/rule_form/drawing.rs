@@ -38,21 +38,33 @@ fn importance(ui: &mut Ui, id: impl egui::AsIdSalt, level: &mut i8, width: f32) 
         0 => tl!("Normal importance"),
         _ => tl!("Low importance"),
     };
-    egui::ComboBox::from_id_salt(id).width(width).truncate().selected_text(said(*level)).show_ui(ui, |ui| {
-        for n in [1, 0, -1] {
-            ui.selectable_value(level, n, said(n));
-        }
-    });
+    egui::ComboBox::from_id_salt(id)
+        .width(width)
+        .truncate()
+        .selected_text(said(*level))
+        .show_ui(ui, |ui| {
+            for n in [1, 0, -1] {
+                ui.selectable_value(level, n, said(n));
+            }
+        })
+        .response
+        .accessible_name(tl!("Importance"));
 }
 
 /// The categories, to choose one.
 fn category(ui: &mut Ui, id: impl egui::AsIdSalt, chosen: &mut String, s: &Session, width: f32) {
     let shown = if chosen.is_empty() { tl!("Choose…").to_string() } else { crate::i18n::category(chosen).to_string() };
-    egui::ComboBox::from_id_salt(id).width(width).truncate().selected_text(shown).show_ui(ui, |ui| {
-        for c in &s.prefs.categories {
-            ui.selectable_value(chosen, c.name.clone(), crate::i18n::category(&c.name));
-        }
-    });
+    egui::ComboBox::from_id_salt(id)
+        .width(width)
+        .truncate()
+        .selected_text(shown)
+        .show_ui(ui, |ui| {
+            for c in &s.prefs.categories {
+                ui.selectable_value(chosen, c.name.clone(), crate::i18n::category(&c.name));
+            }
+        })
+        .response
+        .accessible_name(tl!("Category"));
 }
 
 /// One end of the time a message came in: whether it counts, its day and its hour.
@@ -79,11 +91,17 @@ fn looked_for(ui: &mut Ui, id: usize, c: &mut RuleCond, s: &Session, w: f32) {
         RuleTest::Importance => importance(ui, ("rule-importance", id), &mut c.level, w),
         RuleTest::Sensitivity => {
             let said = crate::dialogs::sensitivity_name;
-            egui::ComboBox::from_id_salt(("rule-sensitivity", id)).width(w).truncate().selected_text(said(c.sensitivity)).show_ui(ui, |ui| {
-                for x in Sensitivity::ALL {
-                    ui.selectable_value(&mut c.sensitivity, x, said(x));
-                }
-            });
+            egui::ComboBox::from_id_salt(("rule-sensitivity", id))
+                .width(w)
+                .truncate()
+                .selected_text(said(c.sensitivity))
+                .show_ui(ui, |ui| {
+                    for x in Sensitivity::ALL {
+                        ui.selectable_value(&mut c.sensitivity, x, said(x));
+                    }
+                })
+                .response
+                .accessible_name(c.test.label());
         }
         RuleTest::Category => category(ui, ("rule-category", id), &mut c.text, s, w),
         RuleTest::Size => {
@@ -147,11 +165,18 @@ pub(in crate::dialogs::organize) fn tests_rows(
         let id = from + i;
         ui.horizontal_top(|ui| {
             let before = c.test;
-            egui::ComboBox::from_id_salt(("rule-test", id)).width(w.test).truncate().height(420.0).selected_text(c.test.label()).show_ui(ui, |ui| {
-                for x in RuleTest::ALL.into_iter().filter(|x| offered(*x)) {
-                    ui.selectable_value(&mut c.test, x, x.label());
-                }
-            });
+            egui::ComboBox::from_id_salt(("rule-test", id))
+                .width(w.test)
+                .truncate()
+                .height(420.0)
+                .selected_text(c.test.label())
+                .show_ui(ui, |ui| {
+                    for x in RuleTest::ALL.into_iter().filter(|x| offered(*x)) {
+                        ui.selectable_value(&mut c.test, x, x.label());
+                    }
+                })
+                .response
+                .accessible_name(tl!("When a message"));
             if c.test != before {
                 // Another test, another field (or none): made again from the text, unless what
                 // was typed was a category, or is to be one.
@@ -298,9 +323,12 @@ pub(in crate::dialogs::organize) fn edit_rule(
     for (i, a) in f.actions.iter_mut().enumerate() {
         ui.horizontal_top(|ui| {
             let before = a.action;
-            egui::ComboBox::from_id_salt(("rule-do", i)).width(w.test.min(200.0)).truncate().height(420.0).selected_text(a.action.label()).show_ui(
-                ui,
-                |ui| {
+            egui::ComboBox::from_id_salt(("rule-do", i))
+                .width(w.test.min(200.0))
+                .truncate()
+                .height(420.0)
+                .selected_text(a.action.label())
+                .show_ui(ui, |ui| {
                     for x in RuleDo::ALL {
                         let offered = match x {
                             _ if f.sent && !x.for_sent() => false,
@@ -311,8 +339,9 @@ pub(in crate::dialogs::organize) fn edit_rule(
                             ui.selectable_value(&mut a.action, x, x.label());
                         }
                     }
-                },
-            );
+                })
+                .response
+                .accessible_name(tl!("Then"));
             if a.action != before {
                 people.reset_window(DIALOG_WINDOWS | (ACTIONS + i) as u64);
                 // Whom it goes to stays from one way of sending it on to another.
@@ -338,20 +367,26 @@ pub(in crate::dialogs::organize) fn edit_rule(
                         .unwrap_or_else(|| tl!("Choose…").into());
                     // A copy stays in the rule's own account.
                     let own = f.account.as_deref().filter(|_| a.action == RuleDo::CopyTo);
-                    egui::ComboBox::from_id_salt(("rule-folder", i)).width(w.words).truncate().selected_text(shown).show_ui(ui, |ui| {
-                        for acc in offered.iter().filter(|acc| own.is_none_or(|o| o == acc.config.id)) {
-                            ui.label(RichText::new(acc.shown_name()).small().color(t.faint));
-                            for x in acc.folders.iter().filter(|x| x.selectable) {
-                                let on = in_account.as_deref() == Some(acc.config.id.as_str()) && a.target == x.path;
-                                let label = format!("{}{}", "    ".repeat(x.depth()), crate::i18n::folder(x));
-                                if ui.selectable_label(on, label).clicked() {
-                                    a.account = Some(acc.config.id.clone());
-                                    a.target = x.path.clone();
-                                    picked_in = Some(acc.config.id.clone());
+                    egui::ComboBox::from_id_salt(("rule-folder", i))
+                        .width(w.words)
+                        .truncate()
+                        .selected_text(shown)
+                        .show_ui(ui, |ui| {
+                            for acc in offered.iter().filter(|acc| own.is_none_or(|o| o == acc.config.id)) {
+                                ui.label(RichText::new(acc.shown_name()).small().color(t.faint));
+                                for x in acc.folders.iter().filter(|x| x.selectable) {
+                                    let on = in_account.as_deref() == Some(acc.config.id.as_str()) && a.target == x.path;
+                                    let label = format!("{}{}", "    ".repeat(x.depth()), crate::i18n::folder(x));
+                                    if ui.selectable_label(on, label).clicked() {
+                                        a.account = Some(acc.config.id.clone());
+                                        a.target = x.path.clone();
+                                        picked_in = Some(acc.config.id.clone());
+                                    }
                                 }
                             }
-                        }
-                    });
+                        })
+                        .response
+                        .accessible_name(a.action.label());
                 }
                 RuleDo::Categorize => category(ui, ("rule-cat", i), &mut a.target, s, w.words),
                 RuleDo::Importance => importance(ui, ("rule-set-importance", i), &mut a.level, w.words),
@@ -372,11 +407,17 @@ pub(in crate::dialogs::organize) fn edit_rule(
                         let none = tl!("No template yet: My templates, in a message being written, makes them.");
                         ui.add(egui::Label::new(RichText::new(none).color(t.dim).small()).wrap());
                     } else {
-                        egui::ComboBox::from_id_salt(("rule-template", i)).width(w.words).selected_text(shown).truncate().show_ui(ui, |ui| {
-                            for x in templates.iter() {
-                                ui.selectable_value(&mut a.target, x.title.clone(), x.title.as_str());
-                            }
-                        });
+                        egui::ComboBox::from_id_salt(("rule-template", i))
+                            .width(w.words)
+                            .selected_text(shown)
+                            .truncate()
+                            .show_ui(ui, |ui| {
+                                for x in templates.iter() {
+                                    ui.selectable_value(&mut a.target, x.title.clone(), x.title.as_str());
+                                }
+                            })
+                            .response
+                            .accessible_name(a.action.label());
                     }
                 }
                 RuleDo::Notify => {

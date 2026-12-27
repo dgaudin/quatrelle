@@ -250,6 +250,7 @@ pub(crate) fn color_menu(ui: &mut Ui, s: &Session, account: &str, id: &str, acts
             ui.spacing_mut().item_spacing.x = 2.0;
             for i in row * 4..row * 4 + 4 {
                 let (rect, resp) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::click());
+                widgets::swatch(&resp, chosen == Some(i), usize::from(i) + 1);
                 if resp.hovered() {
                     ui.painter().circle_filled(rect.center(), 12.0, hover);
                 }

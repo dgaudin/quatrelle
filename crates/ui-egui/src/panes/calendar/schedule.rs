@@ -268,6 +268,8 @@ fn free_time(
         return;
     }
     let resp = ui.interact(hit, lane_id(&row.account, &row.calendar), Sense::click_and_drag());
+    let picked = matches!(&st.cal_pick, Some(Pick::Lane { account, calendar, .. }) if *account == row.account && *calendar == row.calendar);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::GridCell, true, picked, format!("{}, {}", row.name, super::long_date(day))));
     let here = |p: &Option<Pick>| matches!(p, Some(Pick::Lane { day: d, account, calendar, .. }) if *d == day && *account == row.account && *calendar == row.calendar);
     let inside = |p: &Option<Pick>, line: i64| {
         matches!(p, Some(Pick::Lane { first, last, .. }) if line >= (*first).min(*last) && line <= (*first).max(*last)) && here(p)
@@ -391,6 +393,7 @@ fn appointment(
         resp.on_hover_text(format!("{}\n{when}", tl!(busy_label(kind))));
         return;
     }
+    super::said(&resp, s, item, st.cal_pick.as_ref().is_some_and(|p| p.is(item)));
     if resp.clicked() || resp.secondary_clicked() || resp.double_clicked() {
         st.cal_pick = Some(Pick::of(item));
     }

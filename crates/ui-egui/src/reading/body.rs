@@ -387,11 +387,17 @@ impl Body<'_> {
         let t = st.tokens;
         if let Some(src) = &sp.image {
             self.shown.push(src.clone());
+            // Said by the words the message gives for it (its `alt`), as the link it opens in one.
+            let said = |r: &egui::Response| {
+                let words = Some(sp.text.trim()).filter(|x| !x.is_empty()).unwrap_or_else(|| tl!("Picture"));
+                let role = if sp.link.is_some() { egui::Role::Link } else { egui::Role::Image };
+                r.widget_info(|| egui::WidgetInfo::labeled(role, true, words));
+            };
             let r = if let Some(pic) = src.strip_prefix("cid:").and_then(|cid| self.inline.iter().find(|p| p.cid == cid)) {
-                carried_picture(st, ui, pic, width, sp.image_size, self.zoom)
+                carried_picture(st, ui, pic, width, sp.image_size, self.zoom).inspect(said)
             } else {
                 match picture(self.s, st, ui, self.key, self.p, src, self.allowed, width, sp.image_size, self.zoom, self.acts) {
-                    (true, r) => r,
+                    (true, r) => r.inspect(said),
                     (false, _) => unseen(&t, ui, sp, width, page, self.zoom, self.p.trackers.pictures.contains(src)),
                 }
             };

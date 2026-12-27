@@ -21,6 +21,7 @@ pub(crate) fn table_header(
 ) {
     let sent_view = who_is_to(cols, sent_view);
     let (r, beside) = ui.allocate_exact_size(vec2(ui.available_width(), TABLE_HEADER_H), Sense::click());
+    widgets::named(ui, &beside, tl!("Columns"), true, None);
     beside.context_menu(|ui| columns_menu(ui, s, acts));
     let p = ui.painter_at(r);
     bottom_line(&p, r, 0.0, t.border);
@@ -125,6 +126,7 @@ pub(crate) fn table_header(
         let grip = Rect::from_x_y_ranges(edge - 3.0..=edge + 3.0, r.y_range());
         let resp =
             ui.interact(grip, ui.scope_id().with(("col-edge", c as u8)), Sense::click_and_drag()).on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Splitter, true, column_name(c, sent_view)));
         if resp.dragged() {
             let dx = resp.drag_delta().x * sign;
             let now = dragging.filter(|d| d.0 == c).map_or(current, |d| d.1);

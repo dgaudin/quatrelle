@@ -63,7 +63,8 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
         label(ui, "Incoming mail (POP)");
         ui.horizontal(|ui| {
             ui.add_sized([host_w, 26.0], egui::TextEdit::singleline(host).hint_text("pop.example.com"));
-            ui.add_sized([56.0, 26.0], egui::TextEdit::singleline(port).hint_text("995").align(egui::Align2::CENTER_TOP));
+            ui.add_sized([56.0, 26.0], egui::TextEdit::singleline(port).hint_text("995").align(egui::Align2::CENTER_TOP))
+                .accessible_name(tl!("Port"));
             security_combo(ui, "edit-popsec", security);
         });
         checking::under(ui, t, &said, Field::Incoming);
@@ -72,7 +73,8 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
         label(ui, "Outgoing mail (SMTP)");
         ui.horizontal(|ui| {
             ui.add_sized([host_w, 26.0], egui::TextEdit::singleline(&mut f.smtp_host).hint_text("smtp.example.com"));
-            ui.add_sized([56.0, 26.0], egui::TextEdit::singleline(&mut f.smtp_port).hint_text("465").align(egui::Align2::CENTER_TOP));
+            ui.add_sized([56.0, 26.0], egui::TextEdit::singleline(&mut f.smtp_port).hint_text("465").align(egui::Align2::CENTER_TOP))
+                .accessible_name(tl!("Port"));
             security_combo(ui, "edit-smtpsec", &mut f.smtp_security);
         });
         checking::under(ui, t, &said, Field::Outgoing);
@@ -95,7 +97,8 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
         label(ui, "Incoming mail (IMAP)");
         ui.horizontal(|ui| {
             ui.add_sized([host_w, 26.0], egui::TextEdit::singleline(&mut f.imap_host).hint_text("imap.example.com"));
-            ui.add_sized([56.0, 26.0], egui::TextEdit::singleline(&mut f.imap_port).hint_text("993").align(egui::Align2::CENTER_TOP));
+            ui.add_sized([56.0, 26.0], egui::TextEdit::singleline(&mut f.imap_port).hint_text("993").align(egui::Align2::CENTER_TOP))
+                .accessible_name(tl!("Port"));
             security_combo(ui, "edit-imapsec", &mut f.imap_security);
         });
         checking::under(ui, t, &said, Field::Incoming);
@@ -103,7 +106,8 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
         label(ui, "Outgoing mail (SMTP)");
         ui.horizontal(|ui| {
             ui.add_sized([host_w, 26.0], egui::TextEdit::singleline(&mut f.smtp_host).hint_text("smtp.example.com"));
-            ui.add_sized([56.0, 26.0], egui::TextEdit::singleline(&mut f.smtp_port).hint_text("465").align(egui::Align2::CENTER_TOP));
+            ui.add_sized([56.0, 26.0], egui::TextEdit::singleline(&mut f.smtp_port).hint_text("465").align(egui::Align2::CENTER_TOP))
+                .accessible_name(tl!("Port"));
             security_combo(ui, "edit-smtpsec", &mut f.smtp_security);
         });
         checking::under(ui, t, &said, Field::Outgoing);

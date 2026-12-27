@@ -366,7 +366,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
                 let mut shown = text.as_str();
                 ui.add(
                     egui::TextEdit::multiline(&mut shown).font(egui::FontId::monospace(13.0)).desired_width(f32::INFINITY).frame(egui::Frame::NONE),
-                );
+                )
+                .accessible_name(name.as_str());
             });
             ui.add_space(6.0);
             button_row(ui, |ui| {
