@@ -28,7 +28,7 @@ pub(super) fn general(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Act
             acts.push(Action::SetSystemAccent(accent));
         }
         // Asked for by the system it's on already, and can't be off here.
-        let asked = t.contrast && !st.high_contrast;
+        let asked = st.contrast_asked;
         let about =
             if asked { tl!("On: your system asks for it") } else { tl!("Colours that stand well apart. Also on whenever your system asks for it.") };
         o.setting(ui, false, tl!("High contrast"), Some(about), &mut |ui| {

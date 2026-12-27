@@ -321,6 +321,7 @@ impl MailApp {
         let system = self.services.system_style();
         let dark = self.ui.dark.or(system.dark).unwrap_or_else(|| ctx.system_theme() == Some(egui::Theme::Dark));
         // More contrast, chosen here or asked for by the system, comes before the other choices.
+        self.ui.contrast_asked = system.contrast.is_some();
         let high = system.contrast.or(self.ui.high_contrast.then(theme::Contrast::default));
         let tokens = match high {
             Some(c) => Tokens::high_contrast(dark, c.colors),

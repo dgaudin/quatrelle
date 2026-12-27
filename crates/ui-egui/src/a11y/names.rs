@@ -3,8 +3,12 @@
 //! The names of a form's fields. A sighted person knows what a box is for by the words beside
 //! it: those are its name to a screen reader too, unless it was given one. Read from where they
 //! are drawn: on its line, before it (after it, in a language read from the right), else just
-//! above it, in the same window; failing those, by the grey words the box holds while empty. A
-//! box for a day and one for a time say which: two of them often share the words before them.
+//! above it; failing those, by the grey words the box holds while empty. A box for a day and one
+//! for a time say which: two of them often share the words before them.
+//!
+//! What is hostile here: a message, a chat, a shared calendar are drawn in the same window, and a
+//! line of theirs at a field's height isn't its name (« Password », beside the box for a new
+//! task). Only the words laid out with the field count: [`FORM`].
 
 use std::collections::HashMap;
 
@@ -14,6 +18,9 @@ use egui::accesskit::{Node, NodeId, Role};
 /// How far before a field its words can be, and how far above.
 const BESIDE: f32 = 320.0;
 const ABOVE: f32 = 30.0;
+/// How many of the boxes round a field its words can be in: its row, its form. What another pane
+/// shows is much further (the panes only meet at the window).
+const FORM: usize = 4;
 /// Words longer than this are an explanation: the shorter ones over them are the name.
 const LONG: usize = 48;
 
@@ -60,33 +67,39 @@ pub(super) fn fields(nodes: &mut [(NodeId, Node)]) {
     if !nodes.iter().any(|(_, n)| nameless(n)) {
         return;
     }
-    let windows = Windows::of(nodes);
-    let said: Vec<(NodeId, Rect, &str)> = nodes.iter().filter_map(|(id, n)| Some((windows.of_node(*id), rect(n)?, words(n)?))).collect();
+    let tree = Tree::of(nodes);
+    let said: Vec<(NodeId, Rect, &str)> = nodes.iter().filter_map(|(id, n)| Some((*id, rect(n)?, words(n)?))).collect();
     let rtl = crate::i18n::current().rtl();
-    let mut found: Vec<(usize, String)> = Vec::new();
+    // Its name, and what is said of it under that.
+    let mut found: Vec<(usize, String, Option<String>)> = Vec::new();
     for (i, (id, n)) in nodes.iter().enumerate().filter(|(_, (_, n))| nameless(n)) {
-        let window = windows.of_node(*id);
-        let near: Vec<(Rect, &str)> = said.iter().filter(|(w, ..)| *w == window).map(|(_, r, s)| (*r, *s)).collect();
+        let form = tree.form(*id);
+        let near: Vec<(Rect, &str)> = said.iter().filter(|(w, ..)| tree.is_in(*w, &form)).map(|(_, r, s)| (*r, *s)).collect();
         let Some(r) = rect(n) else { continue };
         let grey = worded(n.placeholder());
         let part = grey.and_then(part);
         let grey = grey.filter(|_| part.is_none());
-        let name = windows
+        let over = above(r, &near, rtl);
+        let name = tree
             .group(*id, nodes)
             .or_else(|| before(r, &near, rtl, BESIDE))
             .or_else(|| grey.filter(|g| !is_example(g)))
-            .or_else(|| above(r, &near, rtl))
+            .or(over.map(|(name, _)| name))
             // A setting's box is at the far end of its row.
             .or_else(|| before(r, &near, rtl, f32::INFINITY))
             .or(grey)
             .or(part);
         let Some(name) = name else { continue };
         let name = name.trim_end_matches([':', '：', ' ', '\u{a0}']);
-        found.push((i, part.filter(|p| *p != name).map_or_else(|| name.to_string(), |p| format!("{name}, {p}"))));
+        let told = over.filter(|(of, _)| *of == name).and_then(|(_, told)| told).map(str::to_string);
+        found.push((i, part.filter(|p| *p != name).map_or_else(|| name.to_string(), |p| format!("{name}, {p}")), told));
     }
-    for (i, name) in found {
+    for (i, name, told) in found {
         if let Some((_, n)) = nodes.get_mut(i) {
             n.set_label(name);
+            if let Some(told) = told.filter(|_| n.description().is_none()) {
+                n.set_description(told);
+            }
         }
     }
 }
@@ -126,9 +139,9 @@ fn before<'a>(r: Rect, said: &[(Rect, &'a str)], rtl: bool, far: f32) -> Option<
     best.map(|(.., s)| s)
 }
 
-/// Of the words `said`, those just above a field at `r`, lined up with it; the ones over them
-/// when they only explain it.
-fn above<'a>(r: Rect, said: &[(Rect, &'a str)], rtl: bool) -> Option<&'a str> {
+/// Of the words `said`, those just above a field at `r`, lined up with it; when they're long, they
+/// explain it, and the ones over them are its name.
+fn above<'a>(r: Rect, said: &[(Rect, &'a str)], rtl: bool) -> Option<(&'a str, Option<&'a str>)> {
     let over = |r: Rect| {
         let lined = move |w: &Rect| if rtl { (r.right() - w.right()).abs() <= 12.0 } else { (w.left() - r.left()).abs() <= 12.0 };
         let up = move |w: &Rect| r.top() - w.bottom();
@@ -137,53 +150,46 @@ fn above<'a>(r: Rect, said: &[(Rect, &'a str)], rtl: bool) -> Option<&'a str> {
     let (w, s) = over(r)?;
     let long = |s: &str| s.chars().count() > LONG;
     let name = over(w).filter(|(_, n)| long(s) && !long(n)).map(|(_, n)| n);
-    Some(name.unwrap_or(s))
+    Some(name.map_or((s, None), |name| (name, Some(s))))
 }
 
-/// The window, dialog or pane each node is in: the topmost of those above it, under the root.
-struct Windows {
+/// Which box each node is laid out in.
+struct Tree {
     parents: HashMap<NodeId, NodeId>,
     /// The groups that have a name, by their place among the nodes.
     groups: HashMap<NodeId, usize>,
 }
 
-impl Windows {
-    fn of(nodes: &[(NodeId, Node)]) -> Windows {
-        Windows {
+impl Tree {
+    fn of(nodes: &[(NodeId, Node)]) -> Tree {
+        let named = |n: &Node| n.role() == Role::Group && worded(n.label()).is_some();
+        Tree {
             parents: nodes.iter().flat_map(|(id, n)| n.children().iter().map(|c| (*c, *id))).collect(),
-            groups: nodes
-                .iter()
-                .enumerate()
-                .filter(|(_, (_, n))| n.role() == Role::Group && worded(n.label()).is_some())
-                .map(|(i, (id, _))| (*id, i))
-                .collect(),
+            groups: nodes.iter().enumerate().filter(|(_, (_, n))| named(n)).map(|(i, (id, _))| (*id, i)).collect(),
         }
+    }
+
+    /// The boxes round `id`, from the nearest, the window left out.
+    fn over(&self, id: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+        let root = egui::accesskit_root_id().accesskit_id();
+        // As deep as a tree is, at most: a damaged one can't hold the frame.
+        std::iter::successors(self.parents.get(&id).copied(), |at| self.parents.get(at).copied()).take_while(move |at| *at != root).take(256)
+    }
+
+    /// The boxes a field's words can be in with it.
+    fn form(&self, id: NodeId) -> Vec<NodeId> {
+        self.over(id).take(FORM).collect()
+    }
+
+    fn is_in(&self, id: NodeId, form: &[NodeId]) -> bool {
+        self.over(id).any(|at| form.contains(&at))
     }
 
     /// The name of the group just over `id` (a setting's controls): not of one further up, which
     /// is the name of more than the field.
     fn group<'a>(&self, id: NodeId, nodes: &'a [(NodeId, Node)]) -> Option<&'a str> {
-        let mut at = id;
-        for _ in 0..3 {
-            at = *self.parents.get(&at)?;
-            if let Some((_, n)) = self.groups.get(&at).and_then(|i| nodes.get(*i)) {
-                return worded(n.label());
-            }
-        }
-        None
-    }
-
-    fn of_node(&self, id: NodeId) -> NodeId {
-        let root = egui::accesskit_root_id().accesskit_id();
-        let mut at = id;
-        // As deep as a tree is, at most: a damaged one can't hold the frame.
-        for _ in 0..256 {
-            match self.parents.get(&at) {
-                Some(up) if *up != root => at = *up,
-                _ => break,
-            }
-        }
-        at
+        let (_, n) = self.over(id).take(3).find_map(|at| self.groups.get(&at)).and_then(|i| nodes.get(*i))?;
+        worded(n.label())
     }
 }
 
@@ -259,6 +265,12 @@ mod tests {
             typed(ui);
         });
         assert_eq!(got, ["Keep mail", "Blocked senders"]);
+        // What's said of it is its description.
+        let (name, told) =
+            (Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(80.0, 14.0)), Rect::from_min_size(egui::pos2(0.0, 18.0), egui::vec2(300.0, 14.0)));
+        let long = "Mail from these addresses and domains goes to Junk Email as it arrives.";
+        let field = Rect::from_min_size(egui::pos2(0.0, 36.0), egui::vec2(200.0, 26.0));
+        assert_eq!(above(field, &[(name, "Blocked senders"), (told, long)], false), Some(("Blocked senders", Some(long))));
     }
 
     /// Of a day and a time after the same words, each says which it is.

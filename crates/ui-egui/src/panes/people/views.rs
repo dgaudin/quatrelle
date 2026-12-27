@@ -111,10 +111,14 @@ pub(super) fn phone_list(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut 
         let weight = |c: &Option<Column>| c.map_or(1.5, Column::weight);
         let total: f32 = cols.iter().map(weight).sum::<f32>().max(1.0);
         let widths: Vec<f32> = cols.iter().map(|c| w * weight(c) / total).collect();
-        let row = |ui: &mut Ui, cells: &[String], header: bool, fill: Option<egui::Color32>| -> (egui::Response, Vec<egui::Rect>) {
+        // `picked`: whether the row is, `None` for the headings.
+        let row = |ui: &mut Ui, cells: &[String], picked: Option<bool>, fill: Option<egui::Color32>| -> (egui::Response, Vec<egui::Rect>) {
+            let header = picked.is_none();
             let (r, resp) = ui.allocate_exact_size(vec2(w, 30.0), Sense::click());
-            let said: Vec<&str> = cells.iter().map(String::as_str).collect();
-            widgets::listed_as(&resp, fill == Some(t.accent_soft), &said);
+            match picked {
+                None => widgets::named(ui, &resp, &cells.join(", "), true, None),
+                Some(on) => widgets::listed(&resp, on, || cells.join(", ")),
+            }
             if let Some(f) = fill {
                 ui.painter().rect_filled(r, 4.0, f);
             }
@@ -138,7 +142,7 @@ pub(super) fn phone_list(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut 
                 if *c == list.sort { format!("{name}{arrow}") } else { name }
             })
             .collect();
-        let (head, rects) = row(ui, &heads, true, None);
+        let (head, rects) = row(ui, &heads, None, None);
         if head.clicked()
             && let Some(p) = head.interact_pointer_pos()
             && let Some(i) = rects.iter().position(|r| r.contains(p))
@@ -190,7 +194,7 @@ pub(super) fn phone_list(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut 
                 } else {
                     None
                 };
-                let resp = ui.push_id(id, |ui| row(ui, &cells, false, fill).0).inner;
+                let resp = ui.push_id(id, |ui| row(ui, &cells, Some(selected), fill).0).inner;
                 super::picking::row(ui, s, st, &resp, &uids, p, acts);
             }
         });

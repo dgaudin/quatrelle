@@ -243,6 +243,7 @@ impl MailApp {
                 dark: None,
                 system_accent: true,
                 high_contrast: false,
+                contrast_asked: false,
                 ribbon_collapsed: false,
                 tab: RibbonTab::Home,
                 search_text: String::new(),

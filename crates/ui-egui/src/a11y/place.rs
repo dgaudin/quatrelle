@@ -50,14 +50,14 @@ pub(crate) fn acted_on(ctx: &Context, id: Id) {
 
 /// The notice `id`, drawn at `rect`, is read out as it shows, at once (`grave`) or when the reader
 /// has finished. By an id of its own, not the label's, which goes by its place: the ones left when
-/// a notice goes would be read again.
-pub(crate) fn announce(ui: &egui::Ui, id: Id, rect: egui::Rect, text: &str, grave: bool) {
-    ui.interact(rect, id, egui::Sense::hover());
+/// a notice goes would be read again. The label is left out: it says the same.
+pub(crate) fn announce(ui: &egui::Ui, id: Id, label: &egui::Response, text: &str, grave: bool) {
+    ui.interact(label.rect, id, egui::Sense::hover());
+    ui.ctx().accesskit_node_builder(label.id, |n| n.set_hidden());
     ui.ctx().accesskit_node_builder(id, |n| {
         n.set_role(if grave { Role::Alert } else { Role::Status });
         n.set_live(if grave { Live::Assertive } else { Live::Polite });
         n.set_label(text);
-        n.set_value(text);
     });
 }
 

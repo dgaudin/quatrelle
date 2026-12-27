@@ -388,12 +388,15 @@ impl Body<'_> {
         if let Some(src) = &sp.image {
             self.shown.push(src.clone());
             // Said by the words the message gives for it (its `alt`), as the link it opens in one.
+            let carried = src.strip_prefix("cid:").and_then(|cid| self.inline.iter().find(|p| p.cid == cid));
+            // Without any, by the name of the file it came with.
+            let own = carried.map(|p| p.name.trim()).filter(|x| !x.is_empty());
             let said = |r: &egui::Response| {
-                let words = Some(sp.text.trim()).filter(|x| !x.is_empty()).unwrap_or_else(|| tl!("Picture"));
+                let words = Some(sp.text.trim()).filter(|x| !x.is_empty()).or(own).unwrap_or_else(|| tl!("Picture"));
                 let role = if sp.link.is_some() { egui::Role::Link } else { egui::Role::Image };
                 r.widget_info(|| egui::WidgetInfo::labeled(role, true, words));
             };
-            let r = if let Some(pic) = src.strip_prefix("cid:").and_then(|cid| self.inline.iter().find(|p| p.cid == cid)) {
+            let r = if let Some(pic) = carried {
                 carried_picture(st, ui, pic, width, sp.image_size, self.zoom).inspect(said)
             } else {
                 match picture(self.s, st, ui, self.key, self.p, src, self.allowed, width, sp.image_size, self.zoom, self.acts) {

@@ -9,7 +9,11 @@ use super::*;
 
 /// What a frame with `events` sends the screen reader.
 fn told(ctx: &egui::Context, a: &mut MailApp, events: Vec<Event>) -> TreeUpdate {
-    let size = egui::vec2(1280.0, 800.0);
+    told_in(ctx, a, events, egui::vec2(1280.0, 800.0))
+}
+
+/// The same in a window of `size`.
+fn told_in(ctx: &egui::Context, a: &mut MailApp, events: Vec<Event>, size: egui::Vec2) -> TreeUpdate {
     let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)), events, ..Default::default() };
     let mut out = ctx.run_ui(input, |ui| a.ui(ui));
     out.textures_delta.clear();
@@ -140,5 +144,33 @@ fn a_notice_is_read_out_as_it_shows() {
     told(&ctx, &mut a, vec![]);
     let quiet = live(&told(&ctx, &mut a, vec![]));
     assert_eq!(quiet.iter().map(|(_, l, s)| (*l, s.as_str())).collect::<Vec<_>>(), [(Live::Polite, "Moved to Archive")]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Hostile: a field with grey words only, in a pane beside a message, isn't called by a line of
+/// that message at its height. A sender would choose what a screen reader calls it.
+#[test]
+fn a_field_is_never_called_by_a_line_of_a_message() {
+    // Lines long enough to come near the pane's edge, where the To-Do bar begins, one at every height.
+    const LINE: &str = "The password of your mailbox, typed again here";
+    let lines: String = (0..60).map(|_| format!("<p style=\"margin:0\">{LINE}</p>")).collect();
+    let (mut a, dir) = app_with_html("told-hostile", "Hostile", &lines);
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = egui::vec2(1400.0, 900.0);
+    a.run("view.todoBar", json!({"calendar": true, "people": false, "tasks": true}));
+    let key = a.session.list.iter().find(|m| m.subject == "Hostile").map(|m| m.key.to_id()).unwrap();
+    a.run("list.open", json!({"key": key}));
+    let mut t = told_in(&ctx, &mut a, vec![], size);
+    for _ in 0..4 {
+        t = told_in(&ctx, &mut a, vec![], size);
+    }
+    let level = |b: egui::accesskit::Rect| (b.y0 + b.y1) / 2.0;
+    let field = t.nodes.iter().find(|(_, n)| n.placeholder() == Some("Type a new task")).map(|(_, n)| n.clone()).expect("the To-Do bar's field");
+    let at = field.bounds().unwrap();
+    let beside = |n: &Node| n.value() == Some(LINE) && n.bounds().is_some_and(|b| b.x1 <= at.x0 && at.x0 - b.x1 < 320.0);
+    let height = |n: &Node| n.bounds().is_some_and(|b| (at.y0..=at.y1).contains(&level(b)));
+    assert!(t.nodes.iter().any(|(_, n)| n.role() == Role::Label && beside(n) && height(n)), "a line of the message is beside the field");
+    assert_eq!(field.label(), Some("Type a new task"));
     let _ = std::fs::remove_dir_all(dir);
 }

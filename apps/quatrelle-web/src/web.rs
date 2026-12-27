@@ -113,8 +113,13 @@ pub fn start() {
                         session.mix_random(u64::from_le_bytes(bits));
                     }
                     let backend = WebBackend::new(store.clone(), cc.egui_ctx.clone());
-                    let services =
-                        WebServices { picked: Rc::default(), ctx: cc.egui_ctx.clone(), font: Rc::default(), contacts_picking: Rc::default() };
+                    let services = WebServices {
+                        picked: Rc::default(),
+                        ctx: cc.egui_ctx.clone(),
+                        font: Rc::default(),
+                        contacts_picking: Rc::default(),
+                        contrast: Default::default(),
+                    };
                     let mut app = MailApp::new(session, Box::new(backend), Box::new(services));
                     if sample {
                         app.ui.title_base = "Quatrelle – Sample mailbox".into();
@@ -248,6 +253,8 @@ struct WebServices {
     font: Rc<RefCell<FontFetch>>,
     /// One contacts file picker at a time, so a later answer can't replace the first confirmation.
     contacts_picking: Rc<RefCell<bool>>,
+    /// What the browser says of the system's contrast, kept up to date by it.
+    contrast: std::cell::OnceCell<Option<web_sys::MediaQueryList>>,
 }
 
 /// The Simplified Chinese font, fetched once when wanted.
@@ -281,7 +288,9 @@ impl Services for WebServices {
     }
     /// More contrast, as the browser says the system asks for it (it says light or dark itself).
     fn system_style(&self) -> quatrelle_ui_egui::theme::SystemStyle {
-        let asked = web_sys::window().and_then(|w| w.match_media("(prefers-contrast: more)").ok().flatten()).is_some_and(|m| m.matches());
+        // Asked of the browser once: what it gave says how it stands since.
+        let ask = || web_sys::window().and_then(|w| w.match_media("(prefers-contrast: more)").ok().flatten());
+        let asked = self.contrast.get_or_init(ask).as_ref().is_some_and(web_sys::MediaQueryList::matches);
         quatrelle_ui_egui::theme::SystemStyle { contrast: asked.then(Default::default), ..Default::default() }
     }
     fn open_message_window(&mut self, key: &str) -> bool {

@@ -180,6 +180,10 @@ fn draw(ui: &mut Ui, t: &Tokens, job: LayoutJob, links: &[(std::ops::Range<usize
     if links.is_empty() {
         return;
     }
+    // Where its one link goes, which the pointer shows over it, is said too, before it's opened.
+    if let [(_, url)] = links {
+        ui.ctx().accesskit_node_builder(resp.id, |n| n.set_description(super::parts::shown(&super::parts::destination(url, clean))));
+    }
     let under = |p: egui::Pos2| {
         let at = galley.cursor_from_pos(p - rect.min).index.0;
         links.iter().find(|(r, _)| r.contains(&at)).map(|(_, url)| url.clone())

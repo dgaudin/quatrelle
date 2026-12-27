@@ -90,8 +90,11 @@ pub(crate) fn first(ctx: &egui::Context, pane: Pane, r: &egui::Response) {
     });
 }
 
-/// How thick the edge a pane is resized by is, at most.
-const EDGE: f32 = 12.0;
+/// Whether `r` is an edge to resize by: thin, and long (a small arrow is a control as another).
+fn is_edge(r: Rect) -> bool {
+    let (thin, long) = (r.width().min(r.height()), r.width().max(r.height()));
+    thin <= 12.0 && long > 60.0
+}
 
 /// The widgets of the window's own layer that can take the keyboard, in the order drawn. Not the
 /// edges the panes are resized by, which are among them: F6 stopped there, on nothing to be seen.
@@ -101,7 +104,7 @@ fn takers(ctx: &egui::Context, within: Rect) -> Vec<Id> {
             .widgets
             .get_layer(egui::LayerId::background())
             .filter(|w| w.enabled && w.visible && w.sense.is_focusable() && within.contains(w.rect.center()) && w.interact_rect.is_positive())
-            .filter(|w| w.rect.width() > EDGE && w.rect.height() > EDGE)
+            .filter(|w| !is_edge(w.rect))
             .map(|w| w.id)
             .collect()
     })

@@ -144,7 +144,7 @@ impl MailApp {
                                         // Already in the interface's language (`i18n::notice`).
                                         let said = ui.label(RichText::new(&toast.text).color(ink));
                                         let id = egui::Id::unique(("notice", &toast.text, at.to_bits()));
-                                        crate::a11y::announce(ui, id, said.rect, &toast.text, toast.critical || toast.error);
+                                        crate::a11y::announce(ui, id, &said, &toast.text, toast.critical || toast.error);
                                         let link = |ui: &mut Ui, label: &str| {
                                             let r = ui.add(egui::Label::new(RichText::new(label).color(ink).underline()).sense(Sense::click()));
                                             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, label));

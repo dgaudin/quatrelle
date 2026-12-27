@@ -300,6 +300,8 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             ui.scroll_to_rect(r, None);
         }
         let first = tops.partition_point(|&top| top + mh < viewport.min.y);
+        // The row the list's keys act on: the message's own, or its conversation's.
+        let acted_on = s.focus.as_ref().and_then(|k| s.row_index_of(k));
         // Rows come without a preview when their source was downloaded ahead: worked out for
         // the rows drawn, after the frame.
         let previews = s.prefs.show_preview && !s.prefs.compact;
@@ -341,7 +343,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                     // on is said to be where it is, so a screen reader reads each message gone to.
                     let id = row_id(ui, m);
                     crate::a11y::in_list(ui.ctx(), id, nth.get(i).copied().unwrap_or_default());
-                    if s.focus.as_ref() == Some(&m.key) || s.row_of_reading(&m.key, *count) {
+                    if acted_on == Some(i) {
                         crate::a11y::acted_on(ui.ctx(), id);
                     }
                 }

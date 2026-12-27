@@ -11,8 +11,11 @@ VoiceOver on a Mac), without a mouse, and in high contrast.
 - **Every control has a name:** buttons drawn as an icon, the ribbon, folders, days, appointments,
   contacts, tasks, the rows of the dialogs' lists. A day of a calendar is said with its full date and how
   many appointments it has; an appointment with when, where and in which calendar.
-- **Fields go by the words beside them,** those anyone reads on the screen. A box for a day and one for
-  a time say which they are.
+- **Fields go by the words beside them,** those anyone reads on the screen, in the same form: a line of a
+  message shown next to a field is never taken for its name. A box for a day and one for a time say which
+  they are.
+- **A link in a chat** is said with where it goes, as the pointer over it shows; so is a quote with who
+  wrote it.
 - **What's chosen is said to be selected,** in lists, folders and calendars; only a box to tick is ticked.
   A folder says how deep it is, and whether the folders in it are shown.
 - **Notices are read as they show:** at once for an error or a warning, once the reader has finished
@@ -41,7 +44,7 @@ It is on whenever your system asks for it:
 |---|---|
 | Windows | Settings › Accessibility › Contrast themes. The theme's own colours are used |
 | GNOME, KDE, and others whose settings portal says it | The desktop's accessibility settings, High contrast |
-| macOS | System Settings › Accessibility › Display › Increase contrast |
+| macOS | System Settings › Accessibility › Display › Increase contrast (not tried on a Mac yet) |
 | The browser | As the browser says the system asks for it |
 
 Elsewhere, or to have it in Quatrelle alone: File › Options › General › **High contrast**. It comes before

@@ -118,7 +118,7 @@ fn account(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
         ui.add_space(4.0);
     };
     // Webex's button at the window's edge leads here until someone is signed in: why is said.
-    if s.prefs.webex_chat.on && !s.prefs.webex_signed_in && !s.webex.signing_in {
+    if s.prefs.webex_chat.on && !s.prefs.webex_signed_in && !s.webex.signing_in && !s.prefs.webex_client_id.is_empty() {
         line(ui, tl!("Sign in to see your Webex conversations: until then, the Webex button opens this page.").to_string(), t.danger);
     }
     if s.webex_unavailable().is_none()

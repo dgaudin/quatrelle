@@ -101,6 +101,8 @@ pub struct UiState {
     pub system_accent: bool,
     /// High contrast, whatever the desktop asks for (it's followed when it does).
     pub high_contrast: bool,
+    /// The desktop asks for more contrast now.
+    pub contrast_asked: bool,
     /// The ribbon folded away to its tabs (Ctrl+F1, or its ⌃), as Outlook's.
     pub ribbon_collapsed: bool,
     pub tab: RibbonTab,
