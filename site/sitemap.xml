@@ -12,4 +12,40 @@
     <xhtml:link rel="alternate" hreflang="fr" href="https://dgaudin.github.io/quatrelle/fr/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://dgaudin.github.io/quatrelle/"/>
   </url>
+  <url>
+    <loc>https://dgaudin.github.io/quatrelle/outlook-alternative-linux/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://dgaudin.github.io/quatrelle/outlook-alternative-linux/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://dgaudin.github.io/quatrelle/fr/remplacer-outlook-linux/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dgaudin.github.io/quatrelle/outlook-alternative-linux/"/>
+  </url>
+  <url>
+    <loc>https://dgaudin.github.io/quatrelle/fr/remplacer-outlook-linux/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://dgaudin.github.io/quatrelle/outlook-alternative-linux/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://dgaudin.github.io/quatrelle/fr/remplacer-outlook-linux/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dgaudin.github.io/quatrelle/outlook-alternative-linux/"/>
+  </url>
+  <url>
+    <loc>https://dgaudin.github.io/quatrelle/exchange-linux/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://dgaudin.github.io/quatrelle/exchange-linux/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://dgaudin.github.io/quatrelle/fr/exchange-linux/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dgaudin.github.io/quatrelle/exchange-linux/"/>
+  </url>
+  <url>
+    <loc>https://dgaudin.github.io/quatrelle/fr/exchange-linux/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://dgaudin.github.io/quatrelle/exchange-linux/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://dgaudin.github.io/quatrelle/fr/exchange-linux/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dgaudin.github.io/quatrelle/exchange-linux/"/>
+  </url>
+  <url>
+    <loc>https://dgaudin.github.io/quatrelle/grommunio-desktop-client/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://dgaudin.github.io/quatrelle/grommunio-desktop-client/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://dgaudin.github.io/quatrelle/fr/client-grommunio/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dgaudin.github.io/quatrelle/grommunio-desktop-client/"/>
+  </url>
+  <url>
+    <loc>https://dgaudin.github.io/quatrelle/fr/client-grommunio/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://dgaudin.github.io/quatrelle/grommunio-desktop-client/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://dgaudin.github.io/quatrelle/fr/client-grommunio/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dgaudin.github.io/quatrelle/grommunio-desktop-client/"/>
+  </url>
 </urlset>

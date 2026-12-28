@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exchange on Linux: read an Exchange or Microsoft 365 mailbox — Quatrelle</title>
+  <meta name="description" content="Open your organisation’s Exchange mailbox on Linux over EWS, with a password or Kerberos, or Microsoft 365 over Graph: how to sign in, what works and what doesn’t.">
+  <link rel="canonical" href="https://dgaudin.github.io/quatrelle/exchange-linux/">
+  <link rel="alternate" hreflang="en" href="https://dgaudin.github.io/quatrelle/exchange-linux/">
+  <link rel="alternate" hreflang="fr" href="https://dgaudin.github.io/quatrelle/fr/exchange-linux/">
+  <link rel="alternate" hreflang="x-default" href="https://dgaudin.github.io/quatrelle/exchange-linux/">
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" href="../images/quatrelle.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../images/quatrelle-256.png">
+  <meta name="theme-color" content="#0e7c86">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Quatrelle">
+  <meta property="og:title" content="Exchange on Linux: read an Exchange or Microsoft 365 mailbox">
+  <meta property="og:description" content="Open your organisation’s Exchange mailbox on Linux over EWS, with a password or Kerberos, or Microsoft 365 over Graph: how to sign in, what works and what doesn’t.">
+  <meta property="og:url" content="https://dgaudin.github.io/quatrelle/exchange-linux/">
+  <meta property="og:image" content="https://dgaudin.github.io/quatrelle/images/schedule.png">
+  <meta property="og:image:width" content="1320">
+  <meta property="og:image:height" content="820">
+  <meta property="og:image:alt" content="Quatrelle’s Schedule view: a row for each calendar across the day, with the free/busy legend below">
+  <meta property="og:locale" content="en_GB">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Exchange on Linux: read an Exchange or Microsoft 365 mailbox">
+  <meta name="twitter:description" content="Open your organisation’s Exchange mailbox on Linux over EWS, with a password or Kerberos, or Microsoft 365 over Graph: how to sign in, what works and what doesn’t.">
+  <meta name="twitter:image" content="https://dgaudin.github.io/quatrelle/images/schedule.png">
+  <link rel="stylesheet" href="../site.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://dgaudin.github.io/quatrelle/exchange-linux/",
+        "url": "https://dgaudin.github.io/quatrelle/exchange-linux/",
+        "name": "Exchange on Linux: read an Exchange or Microsoft 365 mailbox",
+        "description": "Open your organisation’s Exchange mailbox on Linux over EWS, with a password or Kerberos, or Microsoft 365 over Graph: how to sign in, what works and what doesn’t.",
+        "inLanguage": "en",
+        "datePublished": "2026-12-28",
+        "dateModified": "2026-12-28",
+        "primaryImageOfPage": "https://dgaudin.github.io/quatrelle/images/schedule.png",
+        "isPartOf": {
+          "@type": "WebSite",
+          "name": "Quatrelle",
+          "url": "https://dgaudin.github.io/quatrelle/"
+        },
+        "about": {
+          "@type": "SoftwareApplication",
+          "name": "Quatrelle",
+          "description": "An open-source, local-first desktop email client: mail, calendar, people and tasks over IMAP and SMTP, JMAP, Exchange and Microsoft 365.",
+          "url": "https://dgaudin.github.io/quatrelle/",
+          "applicationCategory": "CommunicationApplication",
+          "operatingSystem": "Linux, Windows, FreeBSD",
+          "downloadUrl": "https://github.com/dgaudin/quatrelle/releases/latest",
+          "isAccessibleForFree": true,
+          "license": [
+            "https://opensource.org/license/mit",
+            "https://www.apache.org/licenses/LICENSE-2.0"
+          ],
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "EUR"
+          }
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Quatrelle",
+            "item": "https://dgaudin.github.io/quatrelle/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Exchange on Linux",
+            "item": "https://dgaudin.github.io/quatrelle/exchange-linux/"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the content</a>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="../"><img src="../images/quatrelle-64.png" alt="" width="32" height="32">Quatrelle</a>
+      <nav aria-label="Page">
+        <a class="section-link" href="../#features">Features</a>
+        <a class="section-link" href="../#download">Download</a>
+        <a class="section-link" href="https://github.com/dgaudin/quatrelle">Source code</a>
+        <a class="lang" href="../fr/exchange-linux/" hreflang="fr" lang="fr">Français</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <article class="guide">
+      <div class="wrap">
+        <nav aria-label="Breadcrumb">
+          <p class="crumb"><a href="../">Quatrelle</a> › <span aria-current="page">Exchange on Linux</span></p>
+        </nav>
+        <h1>How to read an Exchange mailbox on Linux</h1>
+        <p class="lead">There are two kinds of Exchange, and they don’t open the same way: a server your organisation runs itself, and Exchange Online, part of Microsoft 365. Quatrelle, a free desktop email client, connects to both. Here is how, and where it stops.</p>
+
+        <div class="body">
+        <nav class="contents" aria-labelledby="contents">
+          <h2 id="contents">On this page</h2>
+          <ul>
+            <li><a href="#protocols">Which protocols does it use?</a></li>
+            <li><a href="#own-server">How do I sign in to my organisation’s server?</a></li>
+            <li><a href="#microsoft-365">How do I sign in to Microsoft 365?</a></li>
+            <li><a href="#works">What works, on each of the two?</a></li>
+            <li><a href="#limits">What doesn’t work?</a></li>
+            <li><a href="#tried">What has been tried on real servers?</a></li>
+            <li><a href="#offline">Is my mail kept on my computer?</a></li>
+          </ul>
+        </nav>
+
+        <div class="text">
+          <section class="short" aria-labelledby="short">
+            <h2 id="short">In short</h2>
+            <ul>
+              <li><strong>Your organisation’s own server:</strong> through Exchange Web Services (EWS), from Exchange 2010 SP2 on, with a password or a Kerberos ticket.</li>
+              <li><strong>Microsoft 365:</strong> through Microsoft Graph, signing in with your browser. Your organisation has to register the application first.</li>
+              <li><strong>On both:</strong> mail, calendar, contacts, tasks, shared mailboxes, server rules and automatic replies.</li>
+              <li><strong>On your own server only:</strong> the organisation’s address book and the public folders.</li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="protocols">
+            <h2 id="protocols">Which protocols does it use?</h2>
+            <p><strong>With your organisation’s server,</strong> EWS over HTTPS. When the server also offers MAPI over HTTP, Quatrelle
+              uses it for two things: listing the organisation’s address book, and leaving a delayed message with the server.</p>
+            <p><strong>With Microsoft 365,</strong> Microsoft Graph and nothing else. Microsoft is
+              <a href="https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/deprecation-of-ews-exchange-online">retiring EWS in Exchange Online</a>,
+              from October 2026 and for good in April 2027 by its present calendar. Your organisation’s own server isn’t concerned.</p>
+            <p>Quatrelle doesn’t speak ActiveSync, the protocol of telephones. If your administrator has switched EWS off, your
+              mailbox can only be read over IMAP, where the server offers it.</p>
+          </section>
+
+          <section aria-labelledby="own-server">
+            <h2 id="own-server">How do I sign in to my organisation’s server?</h2>
+            <ol>
+              <li>In <strong>File</strong>, choose <strong>Add account…</strong> and type your address.</li>
+              <li>Tick <strong>Server settings</strong> and choose <strong>Exchange server (EWS)</strong>.</li>
+              <li>Leave the server’s address empty: it is found with Autodiscover. If it isn’t, it looks like
+                <code>https://mail.company.example/EWS/Exchange.asmx</code>.</li>
+              <li>Give your user name, <code>DOMAIN\user</code> or your address, then choose the <strong>logon security</strong>:</li>
+            </ol>
+            <table>
+              <caption>The four choices of logon security</caption>
+              <thead><tr><th scope="col">Choice</th><th scope="col">What happens</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Kerberos, then NTLM</th><td>The one proposed. Your password gets a Kerberos ticket; NTLM is used where Kerberos can’t be.</td></tr>
+                <tr><th scope="row">Kerberos only</th><td>The same, without falling back to NTLM.</td></tr>
+                <tr><th scope="row">NTLM or Basic</th><td>As the server proposes.</td></tr>
+                <tr><th scope="row">This computer’s session</th><td>The Kerberos ticket you already have. No password is asked or kept.</td></tr>
+              </tbody>
+            </table>
+            <h3>Without a password, with a Kerberos ticket</h3>
+            <p>Quatrelle uses the MIT Kerberos library and the ticket that <code>kinit</code> gives you, unless your session already
+              got one as you signed in:</p>
+            <pre tabindex="0"><code># Fedora, RHEL and their relatives
+sudo dnf install krb5-libs krb5-workstation
+# Debian, Ubuntu
+sudo apt install libgssapi-krb5-2 krb5-user
+
+kinit you@COMPANY.EXAMPLE
+klist</code></pre>
+            <p>The server needs a Kerberos name (an SPN) for the address you use, and that address must be https. The Flatpak can’t
+              reach the ticket: take another package. More in <a href="https://github.com/dgaudin/quatrelle/blob/main/docs/kerberos.md">the page about Kerberos</a>.</p>
+            <h3>On your organisation’s own sign-in page</h3>
+            <p>If the server takes OpenID Connect, tick <strong>Sign in on your organisation’s own page</strong>. This has been
+              tested against simulated servers only.</p>
+          </section>
+
+          <section aria-labelledby="microsoft-365">
+            <h2 id="microsoft-365">How do I sign in to Microsoft 365?</h2>
+            <p>You sign in on Microsoft’s page, in your browser: Quatrelle never sees your password. But Microsoft lets in only
+              applications it knows, and the packages published here carry no registration. So your administrator does this once, in
+              Microsoft Entra:</p>
+            <ol>
+              <li>register an application for your organisation alone, of the <em>Mobile and desktop</em> kind, with no secret;</li>
+              <li>add the addresses <code>http://localhost</code>, <code>http://127.0.0.1</code> and <code>http://127.0.0.1/</code>,
+                and allow public client flows;</li>
+              <li>consent to the permissions Quatrelle asks for: mail, calendars, contacts, tasks and mailbox settings, in the
+                name of the person who signs in;</li>
+              <li>give you the <em>application (client) ID</em> and the <em>tenant</em>.</li>
+            </ol>
+            <p>You type both under <strong>Server settings</strong>, with <strong>Exchange (Microsoft 365)</strong> chosen, and your
+              browser opens. The exact permissions are in <a href="https://github.com/dgaudin/quatrelle/blob/main/docs/oauth.md">the page about signing in</a>.</p>
+          </section>
+
+          <section aria-labelledby="works">
+            <h2 id="works">What works, on each of the two?</h2>
+            <table>
+              <caption>What Quatrelle does with each kind of Exchange</caption>
+              <thead><tr><th scope="col">Function</th><th scope="col">Your organisation’s server</th><th scope="col">Microsoft 365</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Mail, folders, categories</th><td>Yes</td><td>Yes</td></tr>
+                <tr><th scope="row">Calendar and invitations</th><td>Yes</td><td>Yes</td></tr>
+                <tr><th scope="row">Contacts</th><td>Yes</td><td>Yes</td></tr>
+                <tr><th scope="row">Tasks</th><td>Yes</td><td>Yes, with Microsoft To Do</td></tr>
+                <tr><th scope="row">Shared mailboxes</th><td>Yes</td><td>Yes, but mail can’t be moved between two mailboxes</td></tr>
+                <tr><th scope="row">Colleagues’ calendars</th><td>Yes, as far as your rights go</td><td>Yes, as far as your rights go</td></tr>
+                <tr><th scope="row">Free/busy times, rooms</th><td>Yes</td><td>Yes</td></tr>
+                <tr><th scope="row">Rules on the server</th><td>Yes</td><td>Yes</td></tr>
+                <tr><th scope="row">Automatic replies</th><td>Yes</td><td>Yes</td></tr>
+                <tr><th scope="row">Organisation’s address book</th><td>Yes, with a copy to use offline</td><td>No</td></tr>
+                <tr><th scope="row">Public folders</th><td>Yes; their calendars and contacts read-only</td><td>No</td></tr>
+                <tr><th scope="row">Contact groups, notes</th><td>Yes</td><td>On this computer only</td></tr>
+                <tr><th scope="row">Online archive</th><td>To read, not to change</td><td>No</td></tr>
+                <tr><th scope="row">Your delegates</th><td>From version 1.16</td><td>No: set them in Outlook</td></tr>
+              </tbody>
+            </table>
+            <figure>
+              <img src="../images/schedule.png" width="1320" height="820" loading="lazy"
+                alt="The calendar’s Schedule view: a row for each calendar across the day, each appointment in its calendar’s colour, and the free/busy legend below">
+              <figcaption>The calendar’s Schedule view, with Quatrelle’s sample mailbox.</figcaption>
+            </figure>
+          </section>
+
+          <section aria-labelledby="limits">
+            <h2 id="limits">What doesn’t work?</h2>
+            <h3>On both</h3>
+            <ul>
+              <li>A message can’t be recalled.</li>
+              <li>A message protected by rights management can’t be read; sensitivity labels aren’t shown.</li>
+              <li>A task can’t be assigned to someone, nor one assigned to you accepted.</li>
+              <li>A shared mailbox’s tasks aren’t read.</li>
+            </ul>
+            <h3>On your organisation’s server</h3>
+            <ul>
+              <li>A server that only offers old encryption (TLS 1.0 or 1.1, or TLS 1.2 without its modern ciphers) is refused.</li>
+              <li>Rules that Outlook runs only on its own computer aren’t listed: the server doesn’t give them.</li>
+              <li>A delegate can’t answer an invitation in the name of the mailbox’s owner.</li>
+              <li>Behind a proxy that shares its connections between people, NTLM may be refused: the administrator can
+                <a href="https://github.com/dgaudin/quatrelle/blob/main/docs/gaps.md">keep each person’s connection apart</a> (row 40).</li>
+            </ul>
+            <h3>On Microsoft 365</h3>
+            <ul>
+              <li>The organisation’s address book can’t be searched: Quatrelle doesn’t ask for the permission that would allow it.</li>
+              <li>A file can’t be attached as a OneDrive or SharePoint link.</li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="tried">
+            <h2 id="tried">What has been tried on real servers?</h2>
+            <p>Quatrelle is used for daily mail on real Exchange and IMAP servers. Some functions were tried only against simulated
+              servers, written from Microsoft’s documentation. A real one must still confirm:</p>
+            <ul>
+              <li><strong>Kerberos with a password.</strong> With this computer’s ticket, signing in was tried on Linux, with an
+                Active Directory domain run by Samba and a grommunio server. On a Windows domain with Exchange 2016, someone
+                reported that this part works by itself; the whole application is still to be tried there.</li>
+              <li><strong>On your organisation’s server:</strong> the address book’s full list, the list of meeting rooms, delegates,
+                changes to contact groups, tasks that repeat and the online archive.</li>
+              <li><strong>On Microsoft 365:</strong> categories, Focused Inbox, the list of meeting rooms, sharing a calendar and
+                tasks that repeat.</li>
+            </ul>
+            <p>If something behaves differently with your server, <a href="https://github.com/dgaudin/quatrelle/issues/new/choose">tell us</a>: that is how these
+              lines will change.</p>
+          </section>
+
+          <section aria-labelledby="offline">
+            <h2 id="offline">Is my mail kept on my computer?</h2>
+            <p>Yes: the last two years unless you choose otherwise, so it can be read and searched without a connection. Older mail is
+              read on the server when you ask for it. To keep none, tick <strong>Online only</strong> when you add the account.</p>
+            <p>Quatrelle talks to your mail server directly, with no relay in between, and your password stays in your desktop’s
+              keychain.</p>
+            <div class="actions">
+              <a class="button primary" href="https://github.com/dgaudin/quatrelle/releases/latest">Download for Linux</a>
+              <a class="button secondary" href="../demo/?sample">Try the sample mailbox</a>
+            </div>
+          </section>
+
+          <section class="next" aria-labelledby="next">
+            <h2 id="next">Read next</h2>
+            <ul>
+              <li><a href="../outlook-alternative-linux/">An Outlook alternative for Linux: what’s the same, what’s missing</a></li>
+              <li><a href="../grommunio-desktop-client/">A desktop client for grommunio, on Linux and Windows</a></li>
+            </ul>
+            <p class="fine">Written in December 2026. It describes Quatrelle 1.15 and 1.16.</p>
+          </section>
+        </div>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>By Didier Gaudin. Quatrelle started as a fork of <a href="https://github.com/ZIDAN44/mailcraft">ZIDAN44/mailcraft</a>.</p>
+      <p>Free software under the <a href="https://github.com/dgaudin/quatrelle/blob/main/LICENSE-MIT">MIT</a> or
+        <a href="https://github.com/dgaudin/quatrelle/blob/main/LICENSE-APACHE">Apache-2.0</a> licence.
+        The interface icons are Microsoft's Fluent UI System Icons (MIT); Quatrelle is not affiliated with Microsoft.</p>
+      <p><a href="https://github.com/dgaudin/quatrelle">github.com/dgaudin/quatrelle</a>. <a href="../fr/exchange-linux/" hreflang="fr" lang="fr">Version française</a></p>
+    </div>
+  </footer>
+</body>
+</html>

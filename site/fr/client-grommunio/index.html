@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Un client de bureau pour grommunio, sous Linux et Windows — Quatrelle</title>
+  <meta name="description" content="Utiliser grommunio depuis un client de messagerie de bureau sous Linux, Windows ou FreeBSD : comment connecter Quatrelle par EWS, ce qui marche, ce qui diffère d’Exchange.">
+  <link rel="canonical" href="https://dgaudin.github.io/quatrelle/fr/client-grommunio/">
+  <link rel="alternate" hreflang="en" href="https://dgaudin.github.io/quatrelle/grommunio-desktop-client/">
+  <link rel="alternate" hreflang="fr" href="https://dgaudin.github.io/quatrelle/fr/client-grommunio/">
+  <link rel="alternate" hreflang="x-default" href="https://dgaudin.github.io/quatrelle/grommunio-desktop-client/">
+  <link rel="icon" href="../../favicon.ico" sizes="any">
+  <link rel="icon" href="../../images/quatrelle.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../images/quatrelle-256.png">
+  <meta name="theme-color" content="#0e7c86">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Quatrelle">
+  <meta property="og:title" content="Un client de bureau pour grommunio, sous Linux et Windows">
+  <meta property="og:description" content="Utiliser grommunio depuis un client de messagerie de bureau sous Linux, Windows ou FreeBSD : comment connecter Quatrelle par EWS, ce qui marche, ce qui diffère d’Exchange.">
+  <meta property="og:url" content="https://dgaudin.github.io/quatrelle/fr/client-grommunio/">
+  <meta property="og:image" content="https://dgaudin.github.io/quatrelle/images/calendar.png">
+  <meta property="og:image:width" content="1320">
+  <meta property="og:image:height" content="820">
+  <meta property="og:image:alt" content="Le calendrier de Quatrelle sur une semaine de travail, avec plusieurs calendriers dans leurs couleurs">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_GB">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Un client de bureau pour grommunio, sous Linux et Windows">
+  <meta name="twitter:description" content="Utiliser grommunio depuis un client de messagerie de bureau sous Linux, Windows ou FreeBSD : comment connecter Quatrelle par EWS, ce qui marche, ce qui diffère d’Exchange.">
+  <meta name="twitter:image" content="https://dgaudin.github.io/quatrelle/images/calendar.png">
+  <link rel="stylesheet" href="../../site.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://dgaudin.github.io/quatrelle/fr/client-grommunio/",
+        "url": "https://dgaudin.github.io/quatrelle/fr/client-grommunio/",
+        "name": "Un client de bureau pour grommunio, sous Linux et Windows",
+        "description": "Utiliser grommunio depuis un client de messagerie de bureau sous Linux, Windows ou FreeBSD : comment connecter Quatrelle par EWS, ce qui marche, ce qui diffère d’Exchange.",
+        "inLanguage": "fr",
+        "datePublished": "2026-12-28",
+        "dateModified": "2026-12-28",
+        "primaryImageOfPage": "https://dgaudin.github.io/quatrelle/images/calendar.png",
+        "isPartOf": {
+          "@type": "WebSite",
+          "name": "Quatrelle",
+          "url": "https://dgaudin.github.io/quatrelle/"
+        },
+        "about": {
+          "@type": "SoftwareApplication",
+          "name": "Quatrelle",
+          "description": "Un client de messagerie de bureau, libre et local : courrier, calendrier, contacts et tâches sur IMAP et SMTP, JMAP, Exchange et Microsoft 365.",
+          "url": "https://dgaudin.github.io/quatrelle/fr/",
+          "applicationCategory": "CommunicationApplication",
+          "operatingSystem": "Linux, Windows, FreeBSD",
+          "downloadUrl": "https://github.com/dgaudin/quatrelle/releases/latest",
+          "isAccessibleForFree": true,
+          "license": [
+            "https://opensource.org/license/mit",
+            "https://www.apache.org/licenses/LICENSE-2.0"
+          ],
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "EUR"
+          }
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Quatrelle",
+            "item": "https://dgaudin.github.io/quatrelle/fr/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Client de bureau pour grommunio",
+            "item": "https://dgaudin.github.io/quatrelle/fr/client-grommunio/"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Aller au contenu</a>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="../"><img src="../../images/quatrelle-64.png" alt="" width="32" height="32">Quatrelle</a>
+      <nav aria-label="Page">
+        <a class="section-link" href="../#fonctions">Fonctions</a>
+        <a class="section-link" href="../#telecharger">Télécharger</a>
+        <a class="section-link" href="https://github.com/dgaudin/quatrelle">Code source</a>
+        <a class="lang" href="../../grommunio-desktop-client/" hreflang="en" lang="en">English</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <article class="guide">
+      <div class="wrap">
+        <nav aria-label="Fil d’Ariane">
+          <p class="crumb"><a href="../">Quatrelle</a> › <span aria-current="page">Client de bureau pour grommunio</span></p>
+        </nav>
+        <h1>Un client de bureau pour grommunio</h1>
+        <p class="lead">grommunio est un serveur de messagerie et de travail en groupe qui parle les protocoles d’Exchange. Quatrelle, un client de bureau gratuit pour Linux, Windows et FreeBSD, s’y connecte comme à un serveur Exchange, et réunit le courrier, le calendrier, les contacts et les tâches dans une seule fenêtre.</p>
+
+        <div class="body">
+        <nav class="contents" aria-labelledby="contents">
+          <h2 id="contents">Sur cette page</h2>
+          <ul>
+            <li><a href="#connexion">Comment se connecter&nbsp;?</a></li>
+            <li><a href="#sans-mot-de-passe">Peut-on se connecter sans taper de mot de passe&nbsp;?</a></li>
+            <li><a href="#ce-qui-marche">Qu’est-ce qui marche&nbsp;?</a></li>
+            <li><a href="#differences">Qu’est-ce qui diffère d’un serveur Exchange&nbsp;?</a></li>
+            <li><a href="#limites">Qu’est-ce qui n’y est pas, ou n’est pas certain&nbsp;?</a></li>
+            <li><a href="#essayer">Comment l’essayer&nbsp;?</a></li>
+          </ul>
+        </nav>
+
+        <div class="text">
+          <section class="short" aria-labelledby="short">
+            <h2 id="short">En bref</h2>
+            <ul>
+              <li><strong>Par EWS&nbsp;:</strong> courrier, calendrier, contacts, tâches, notes, boîtes partagées et règles du serveur.</li>
+              <li><strong>Pour se connecter&nbsp;:</strong> un mot de passe, Kerberos, le ticket de l’ordinateur ou la page de connexion de votre organisation.</li>
+              <li><strong>Tout n’est pas comme avec Exchange&nbsp;:</strong> les différences sont dites plus bas.</li>
+              <li><strong>Jusqu’où c’est essayé&nbsp;:</strong> sur un serveur grommunio d’essai, pas dans l’usage quotidien d’une organisation. Quatrelle est un projet indépendant, qui n’est pas celui de grommunio.</li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="connexion">
+            <h2 id="connexion">Comment se connecter&nbsp;?</h2>
+            <ol>
+              <li>Dans <strong>Fichier</strong>, choisissez <strong>Ajouter un compte…</strong>, puis tapez votre adresse et votre mot de
+                passe.</li>
+              <li>Cochez <strong>Paramètres du serveur</strong> et choisissez <strong>Serveur Exchange (EWS)</strong> plutôt qu’IMAP&nbsp;: le
+                calendrier, les contacts et les tâches viennent avec le courrier.</li>
+              <li>Laissez vide l’adresse du serveur&nbsp;: la découverte automatique (Autodiscover) la donne. Sinon, tapez
+                <code>https://mail.entreprise.example/EWS/Exchange.asmx</code>, avec le nom de votre serveur.</li>
+              <li>Choisissez <strong>Se connecter</strong>. Les réglages sont vérifiés avant que le compte soit ajouté.</li>
+            </ol>
+            <p>Ne cherchez pas de réglage «&nbsp;grommunio&nbsp;»&nbsp;: Quatrelle traite de la même façon tous les serveurs qui parlent EWS, et
+              s’en tient à ce qu’ils répondent.</p>
+            <figure>
+              <img src="../../images/calendar.png" width="1320" height="820" loading="lazy"
+                alt="La semaine de travail du calendrier : le navigateur de dates à gauche, le ruban avec Jour, Semaine de travail, Semaine et Mois, et les rendez-vous de la semaine aux couleurs de leurs calendriers">
+              <figcaption>Le calendrier, avec la boîte d’exemple de Quatrelle.</figcaption>
+            </figure>
+          </section>
+
+          <section aria-labelledby="sans-mot-de-passe">
+            <h2 id="sans-mot-de-passe">Peut-on se connecter sans taper de mot de passe&nbsp;?</h2>
+            <p><strong>Avec un ticket Kerberos, oui.</strong> Si grommunio fait partie de votre domaine Active Directory, choisissez
+              <em>Session de cet ordinateur</em> dans la sécurité de la connexion&nbsp;: Quatrelle se sert du ticket donné par
+              <code>kinit</code>. Cela a été essayé sous Linux, avec un serveur grommunio et un domaine tenu par Samba. La marche à
+              suivre est sur la page <a href="../../fr/exchange-linux/#serveur">Exchange sous Linux</a>.</p>
+            <p><strong>Sur la page de connexion de votre organisation, en principe.</strong> Quand grommunio fonctionne en mode
+              <code>oidc</code>, avec Keycloak par exemple, cochez <strong>Se connecter sur la page de votre organisation</strong>, puis
+              donnez l’adresse de cette page et l’ID du client. L’administrateur crée un client public avec PKCE (S256), comme
+              <a href="https://github.com/dgaudin/quatrelle/blob/main/docs/oauth.md">expliqué ici</a> (en anglais). Cela n’a été essayé que sur des serveurs simulés&nbsp;: un vrai grommunio
+              doit encore le confirmer.</p>
+          </section>
+
+          <section aria-labelledby="ce-qui-marche">
+            <h2 id="ce-qui-marche">Qu’est-ce qui marche&nbsp;?</h2>
+            <ul>
+              <li><strong>Le courrier&nbsp;:</strong> dossiers, indicateurs, catégories, recherche avec ou sans connexion, et nouveaux messages
+                annoncés par le serveur.</li>
+              <li><strong>Le calendrier&nbsp;:</strong> rendez-vous périodiques, invitations et réponses, calendriers des collègues selon vos
+                droits, disponibilités et salles.</li>
+              <li><strong>Les contacts, les tâches et les notes,</strong> lus et écrits sur le serveur, avec les groupes de contacts.</li>
+              <li><strong>Les boîtes partagées,</strong> montrées chacune comme une boîte à part. Si seule la boîte de réception est
+                partagée, elle s’ouvre seule.</li>
+              <li><strong>Sur le serveur&nbsp;:</strong> les règles, qui s’exécutent même quand Quatrelle est fermé, et les réponses
+                automatiques.</li>
+              <li><strong>Les délégués,</strong> à partir de la version 1.16&nbsp;: les voir, en ajouter, les changer, les retirer.</li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="differences">
+            <h2 id="differences">Qu’est-ce qui diffère d’un serveur Exchange&nbsp;?</h2>
+            <p>Ces différences ont été rencontrées sur un serveur d’essai ou lues dans le code source de grommunio. Une version plus récente
+              de grommunio peut les changer.</p>
+            <ul>
+              <li><strong>Déplacer un message vers une boîte partagée&nbsp;:</strong> grommunio ne déplace rien entre deux boîtes. Quatrelle
+                dépose une copie, la vérifie, et n’enlève l’original qu’ensuite.</li>
+              <li><strong>Les nouveaux messages&nbsp;:</strong> derrière un proxy qui retient les annonces du serveur, ils peuvent arriver avec
+                environ une minute de retard.</li>
+              <li><strong>Les délégués&nbsp;:</strong> grommunio ne garde pas le réglage qui leur envoie une copie des demandes de réunion.
+                Quatrelle relit le serveur, et le dit.</li>
+              <li><strong>Les rappels&nbsp;:</strong> celui d’un seul jour d’une série, une fois fermé, ne l’est que sur cet ordinateur.</li>
+              <li><strong>Les contacts&nbsp;:</strong> de plusieurs adresses de messagerie instantanée, grommunio garde la première. Quatrelle le
+                dit.</li>
+              <li><strong>Les heures de travail&nbsp;:</strong> le serveur ne les garde pas pour Quatrelle&nbsp;; elles restent sur cet
+                ordinateur.</li>
+              <li><strong>Les dossiers publics&nbsp;:</strong> le serveur essayé en annonce, puis refuse d’en donner la liste. Aucun n’est alors
+                montré.</li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="limites">
+            <h2 id="limites">Qu’est-ce qui n’y est pas, ou n’est pas certain&nbsp;?</h2>
+            <ul>
+              <li><strong>La messagerie instantanée et les réunions vidéo de grommunio&nbsp;:</strong> Quatrelle ne les ouvre pas. Les discussions
+                qu’il connaît sont celles de Nextcloud Talk, de Microsoft Teams et de Webex.</li>
+              <li><strong>Pas encore confirmé sur un vrai grommunio&nbsp;:</strong> changer les délégués et les groupes de contacts, la liste des
+                salles, la prochaine échéance d’une tâche périodique, et répondre à une invitation sans prévenir l’organisateur.</li>
+              <li><strong>Le carnet d’adresses de l’organisation&nbsp;:</strong> on peut y chercher un nom. Parcourir la liste entière et en garder
+                une copie hors connexion n’ont pas été confirmés avec grommunio.</li>
+              <li><strong>L’envoi différé&nbsp;:</strong> Quatrelle laisse le message au serveur s’il l’accepte. Sinon, il doit être ouvert à
+                l’heure de l’envoi.</li>
+              <li><strong>Ce qui manque à Quatrelle avec tous les serveurs</strong> (rappel d’un message, compléments, messages protégés…) est
+                sur la page <a href="../../fr/remplacer-outlook-linux/#manque">Remplacer Outlook sous Linux</a>.</li>
+            </ul>
+            <p>Vous utilisez grommunio tous les jours&nbsp;? <a href="https://github.com/dgaudin/quatrelle/issues/new/choose">Dites ce qui marche et ce qui ne marche pas</a>, en
+              français ou en anglais.</p>
+          </section>
+
+          <section aria-labelledby="essayer">
+            <h2 id="essayer">Comment l’essayer&nbsp;?</h2>
+            <p>D’abord dans votre navigateur, avec une boîte d’exemple. Puis sur votre ordinateur, à côté du logiciel que vous utilisez
+              aujourd’hui&nbsp;: les deux voient la même boîte, sur le serveur. Quatrelle est un logiciel libre (MIT ou Apache-2.0), en paquets
+              pour Linux, Windows et FreeBSD. Il n’y a pas encore de paquet pour macOS.</p>
+            <div class="actions">
+              <a class="button primary" href="https://github.com/dgaudin/quatrelle/releases/latest">Télécharger</a>
+              <a class="button secondary" href="../../demo/?sample">Ouvrir la boîte d’exemple</a>
+            </div>
+          </section>
+
+          <section class="next" aria-labelledby="next">
+            <h2 id="next">À lire ensuite</h2>
+            <ul>
+              <li><a href="../exchange-linux/">Lire une boîte Exchange ou Microsoft 365 sous Linux</a></li>
+              <li><a href="../remplacer-outlook-linux/">Remplacer Outlook sous Linux&nbsp;: ce qui est pareil, ce qui manque</a></li>
+            </ul>
+            <p class="fine">Page écrite en décembre 2026. Elle décrit Quatrelle 1.15 et 1.16.</p>
+          </section>
+        </div>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>Par Didier Gaudin. Quatrelle est né d’un fork de <a href="https://github.com/ZIDAN44/mailcraft">ZIDAN44/mailcraft</a>.</p>
+      <p>Logiciel libre sous licence <a href="https://github.com/dgaudin/quatrelle/blob/main/LICENSE-MIT">MIT</a> ou
+        <a href="https://github.com/dgaudin/quatrelle/blob/main/LICENSE-APACHE">Apache-2.0</a>.
+        Les icônes de l’interface sont les Fluent UI System Icons de Microsoft (MIT)&nbsp;; Quatrelle n’est lié ni à Microsoft ni à grommunio.</p>
+      <p><a href="https://github.com/dgaudin/quatrelle">github.com/dgaudin/quatrelle</a>. <a href="../../grommunio-desktop-client/" hreflang="en" lang="en">English version</a></p>
+    </div>
+  </footer>
+</body>
+</html>
