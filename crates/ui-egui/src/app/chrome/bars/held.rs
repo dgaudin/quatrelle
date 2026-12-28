@@ -34,6 +34,7 @@ pub(super) fn banners(ui: &mut Ui, s: &Session, t: &Tokens, all: &mut bool) -> O
                     crate::a11y::announce(ui, egui::Id::unique(("held", c.id)), &said, &told, false);
                     let subject = c.subject.trim();
                     let subject = if subject.is_empty() { tl!("Untitled").to_string() } else { widgets::shorten(subject, SUBJECT) };
+                    let subject = if c.merge.is_some() { format!("{} · {subject}", tl!("Mail merge")) } else { subject };
                     ui.label(RichText::new(subject).color(t.surface).small());
                     if link(ui, action, t.surface) {
                         undone = Some(c.id);

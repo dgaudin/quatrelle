@@ -1218,8 +1218,9 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   Ctrl+Z outside a text, opens it again as it was, where it was. Until then nothing is sent and the
   message it answers isn't marked: it's still a message being written, out of sight, its copy in
   Drafts. Quitting sends it at once and waits for it; ended by a power cut, Quatrelle says at its next start
-  that it's in Drafts. A message with a time of its own to go at, a mail merge, a meeting, a script and an
-  AI agent don't wait. Left: the editor's own steps to undo (Ctrl+Z in the text) start over in a
+  that it's in Drafts. A mail merge waits as a whole, once its summary was agreed to: none of it is made
+  before, and its list changed meanwhile, it comes back to be looked at again. A message with a time of its
+  own to go at, a meeting, a script and an AI agent don't wait. Left: the editor's own steps to undo (Ctrl+Z in the text) start over in a
   message brought back; and Quatrelle closed all the same while one is going, its next start doesn't say
   whether it went.
 - **The keyboard (1.15):** the ribbon by its letters (Alt or F10), F6 from pane to pane, Ctrl+Y to a

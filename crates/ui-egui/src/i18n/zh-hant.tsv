@@ -5734,6 +5734,7 @@ Outlook folder	Notes	記事
 	this file has no one in it	此檔案中沒有任何人
 	no column of this file has email addresses	此檔案沒有包含電子郵件地址的欄
 	the mail merge was cancelled	合併郵件已取消
+	the mail merge's list changed as it waited: press Send to see again what would go	等候期間合併郵件的名單已變更：請按「傳送」以再次檢視將傳送的內容
 	an internal error stopped the mail merge: nothing of it was sent	內部錯誤導致合併郵件停止：一封也沒有寄出
 	some messages of the mail merge aren't in the Outbox: none of them is sent	合併郵件的部分郵件不在寄件匣中：一封也不寄出
 	the Outbox couldn't keep it: {error}	寄件匣無法儲存：{error}

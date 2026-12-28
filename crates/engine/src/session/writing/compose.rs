@@ -81,6 +81,9 @@ pub struct Compose {
     /// Sent, and kept back until then for its Send to be undone (`sending/held.rs`).
     #[serde(skip)]
     pub held_until: Option<i64>,
+    /// A mail merge kept back so: what was agreed to ([`crate::MergeSummary::accept`]).
+    #[serde(skip)]
+    pub held_accept: Option<String>,
     pub error: Option<String>,
     /// [`Compose::error`] says the server never said whether it took the message: it may have
     /// gone, so it isn't said "Not sent", and only the user sends it again.

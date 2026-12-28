@@ -5722,6 +5722,7 @@ Junk level	High	Élevé
 	this file has no one in it	ce fichier ne contient personne
 	no column of this file has email addresses	aucune colonne de ce fichier ne contient d’adresses e-mail
 	the mail merge was cancelled	le publipostage a été annulé
+	the mail merge's list changed as it waited: press Send to see again what would go	la liste du publipostage a changé pendant l’attente : cliquez sur Envoyer pour revoir ce qui partirait
 	an internal error stopped the mail merge: nothing of it was sent	une erreur interne a arrêté le publipostage : rien n’en est parti
 	some messages of the mail merge aren't in the Outbox: none of them is sent	des messages du publipostage manquent dans la Boîte d’envoi : aucun n’est envoyé
 	the Outbox couldn't keep it: {error}	la Boîte d’envoi n’a pas pu le garder : {error}

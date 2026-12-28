@@ -5728,6 +5728,7 @@ Outlook folder	Journal	دفتر اليومية
 	this file has no one in it	لا أحد في هذا الملف
 	no column of this file has email addresses	لا يحتوي أي عمود في هذا الملف على عناوين بريد
 	the mail merge was cancelled	أُلغي دمج المراسلات
+	the mail merge's list changed as it waited: press Send to see again what would go	تغيّرت قائمة دمج المراسلات أثناء الانتظار: اضغط «إرسال» لمراجعة ما سيُرسَل من جديد
 	an internal error stopped the mail merge: nothing of it was sent	أوقف خطأ داخلي دمج المراسلات: لم يُرسل منه شيء
 	some messages of the mail merge aren't in the Outbox: none of them is sent	بعض رسائل الدمج ليست في علبة الصادر: لا يُرسل أي منها
 	the Outbox couldn't keep it: {error}	تعذر على علبة الصادر حفظها: {error}

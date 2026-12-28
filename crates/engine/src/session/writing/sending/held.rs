@@ -72,7 +72,9 @@ impl Session {
     /// and as it was. One already gone is past that.
     pub fn undo_send(&mut self, id: Option<u64>) -> CmdResult {
         let id = id.or_else(|| self.held_sends.last().map(|c| c.id)).ok_or_else(|| CmdError::Disabled("no message is waiting to go".into()))?;
-        let c = self.take_held(id).ok_or_else(|| CmdError::Disabled("the message has gone already".into()))?;
+        let mut c = self.take_held(id).ok_or_else(|| CmdError::Disabled("the message has gone already".into()))?;
+        // A mail merge's summary is looked at again.
+        c.held_accept = None;
         if c.window {
             // In its own window again, the one in the reading pane left there.
             self.composes.push(c);
@@ -118,12 +120,17 @@ impl Session {
     /// sight, as one closed as it goes; refused, it opens again with why. The message being
     /// written is set aside meanwhile, never out of the session.
     fn let_go_held(&mut self, id: u64) {
-        let Some(c) = self.take_held(id) else { return };
+        let Some(mut c) = self.take_held(id) else { return };
+        let accepted = c.held_accept.take();
         let removed = self.account(&c.account).is_none();
         let writing = self.compose.as_ref().map(|c| c.id);
         self.composes.push(c);
         self.activate_compose(id);
-        let gone = if removed { Err(CmdError::Failed("the sending account is gone".into())) } else { self.send_compose(true, true, false) };
+        let gone = match accepted {
+            _ if removed => Err(CmdError::Failed("the sending account is gone".into())),
+            Some(accepted) => self.send_held_merge(&accepted),
+            None => self.send_compose(true, true, false),
+        };
         if self.compose.as_ref().is_some_and(|c| c.id == id) {
             match gone {
                 Ok(_) => {

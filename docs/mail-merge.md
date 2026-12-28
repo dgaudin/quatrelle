@@ -43,6 +43,9 @@ out and why, what's empty, which addresses are there twice, and what's checked b
 (an address that looks like another's, a file said and missing), over the whole list. What you agree to
 is what goes: if the text or the list has changed since, it's said again.
 
+With *Let me undo a send* on (File › Options › Mail), it then waits those 5 or 10 seconds as any message
+does. Undo opens it again as it was, and none of it was made.
+
 The messages are then made, with how far they are, and can be cancelled: none goes before they're all
 in the Outbox. From there they go one after the other, behind any other mail, and the status bar says
 `Mail merge: 12 of 42 sent`. **Stop what hasn't gone** takes the rest out of the Outbox there and then.

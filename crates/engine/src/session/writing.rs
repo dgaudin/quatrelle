@@ -494,7 +494,7 @@ impl Session {
     pub fn send_compose(&mut self, allow_empty_subject: bool, checked: bool, undoable: bool) -> CmdResult {
         // One of a mail merge never goes as it stands, to everyone at once.
         if self.compose.as_ref().is_some_and(|c| c.merge.is_some()) {
-            return self.send_merge(allow_empty_subject, None);
+            return self.send_merge(allow_empty_subject, None, false);
         }
         // Encryption following the recipients: as they are now.
         if self.compose.as_ref().is_some_and(|c| c.encrypt_auto) {

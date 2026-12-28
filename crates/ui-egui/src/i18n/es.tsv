@@ -5723,6 +5723,7 @@ Outlook folder	Journal	Diario
 	this file has no one in it	este archivo no contiene a nadie
 	no column of this file has email addresses	ninguna columna de este archivo tiene direcciones de correo
 	the mail merge was cancelled	se canceló la combinación de correspondencia
+	the mail merge's list changed as it waited: press Send to see again what would go	la lista de la combinación de correspondencia ha cambiado durante la espera: pulse Enviar para volver a ver lo que saldría
 	an internal error stopped the mail merge: nothing of it was sent	un error interno detuvo la combinación de correspondencia: no se envió nada de ella
 	some messages of the mail merge aren't in the Outbox: none of them is sent	faltan mensajes de la combinación en la Bandeja de salida: no se envía ninguno
 	the Outbox couldn't keep it: {error}	la Bandeja de salida no pudo guardarlo: {error}

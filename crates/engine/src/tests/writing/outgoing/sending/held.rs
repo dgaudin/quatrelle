@@ -248,8 +248,8 @@ fn a_reply_marks_its_original_once_gone() {
     done(s);
 }
 
-/// What never waits: a message with a time of its own, an AI agent's, a script's, a mail merge,
-/// a meeting's invitations. And with the setting off, as at first, a Send is what it was, down to
+/// What never waits: a message with a time of its own, an AI agent's, a script's, a meeting's
+/// invitations. And with the setting off, as at first, a Send is what it was, down to
 /// the order of what's asked of the network.
 #[test]
 fn the_rest_goes_as_before() {
@@ -271,10 +271,6 @@ fn the_rest_goes_as_before() {
     s.compose = None;
     write(&mut s, json!({}));
     assert!(s.run("compose.send", &json!({})).unwrap().get("sending").is_some());
-    s.compose = None;
-    write(&mut s, json!({}));
-    s.compose.as_mut().unwrap().merge = Some(Default::default());
-    let _ = s.run("compose.send", &json!({"undoable": true}));
     s.compose = None;
     s.take_jobs();
     let invite =

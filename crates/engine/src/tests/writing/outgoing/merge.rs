@@ -11,6 +11,7 @@ use crate::MergeSummary;
 
 mod drafts;
 mod going;
+mod held;
 mod written;
 
 /// A session on an account that sends through a server (`kind`: "imap", "ews"), its contacts

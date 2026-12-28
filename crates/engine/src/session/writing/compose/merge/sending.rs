@@ -44,8 +44,9 @@ pub struct MergeSummary {
 
 impl Session {
     /// Send the mail merge being written. Unless `accepted` is what the summary said, nothing goes
-    /// and the answer is that summary (`{"merge": {…}}`).
-    pub(crate) fn send_merge(&mut self, allow_empty_subject: bool, accepted: Option<&str>) -> CmdResult {
+    /// and the answer is that summary (`{"merge": {…}}`). `undoable`: agreed to, it's kept back as
+    /// long as was chosen, for its Send to be undone; nothing of it is made before.
+    pub(crate) fn send_merge(&mut self, allow_empty_subject: bool, accepted: Option<&str>, undoable: bool) -> CmdResult {
         // Encryption following the recipients: as they are now (and a merge isn't encrypted).
         if self.compose.as_ref().is_some_and(|c| c.encrypt_auto) {
             self.encryption_reach();
@@ -95,6 +96,12 @@ impl Session {
         if c.follow_up.is_some() && !self.can_watch(now.list.people.len()) {
             return Err(CmdError::Failed(refusals::FOLLOW_UPS.into()));
         }
+        if undoable && let Some(secs) = self.undo_delay(&c) {
+            if let Some(c) = &mut self.compose {
+                c.held_accept = Some(accept);
+            }
+            return self.hold_send(secs);
+        }
         // A bank account number never seen in sent mail is warned about (not held).
         let html = d.html.take().unwrap_or_default();
         self.iban_outgoing(&c.account, &d.body, &html);
@@ -106,6 +113,13 @@ impl Session {
         self.mark_sending(id);
         self.make_merge(make);
         Ok(serde_json::json!({ "merging": id, "messages": count }))
+    }
+
+    /// The mail merge being written, kept back until now, goes. What was agreed to is what goes:
+    /// its list or its text another since (a contact changed), none of it does, and it's said.
+    pub(in crate::session) fn send_held_merge(&mut self, accepted: &str) -> CmdResult {
+        let said = self.send_merge(true, Some(accepted), false)?;
+        if said.get("merge").is_some() { Err(CmdError::Failed(refusals::CHANGED.into())) } else { Ok(said) }
     }
 
     /// What a summary is said of, in short: the message as it's written, who it's from and

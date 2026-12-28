@@ -147,7 +147,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(has_compose).asks(),
         CommandSpec::new("compose.send", "Send", "Message", |s, v| {
             if s.compose.as_ref().is_some_and(|c| c.merge.is_some()) {
-                return s.send_merge(p::bool(v, "allowEmptySubject").unwrap_or(false), p::str(v, "merge"));
+                let set = |name: &str| p::bool(v, name).unwrap_or(false);
+                return s.send_merge(set("allowEmptySubject"), p::str(v, "merge"), set("undoable"));
             }
             let set = |name: &str| p::bool(v, name).unwrap_or(false);
             s.send_compose(set("allowEmptySubject"), set("checked"), set("undoable"))

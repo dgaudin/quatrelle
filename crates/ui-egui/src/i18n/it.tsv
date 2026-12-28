@@ -5722,6 +5722,7 @@ Outlook folder	Journal	Diario
 	this file has no one in it	questo file non contiene nessuno
 	no column of this file has email addresses	nessuna colonna di questo file contiene indirizzi e-mail
 	the mail merge was cancelled	la stampa unione è stata annullata
+	the mail merge's list changed as it waited: press Send to see again what would go	l'elenco della stampa unione è cambiato durante l'attesa: premi Invia per rivedere che cosa partirebbe
 	an internal error stopped the mail merge: nothing of it was sent	un errore interno ha fermato la stampa unione: non ne è partito nulla
 	some messages of the mail merge aren't in the Outbox: none of them is sent	alcuni messaggi della stampa unione mancano in Posta in uscita: non ne viene inviato nessuno
 	the Outbox couldn't keep it: {error}	Posta in uscita non ha potuto conservarlo: {error}

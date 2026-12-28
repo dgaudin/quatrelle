@@ -31,6 +31,8 @@ refusals! {
     // How many it has.
     FILE_LONG = "a mail merge writes to 1,000 people at most, and this file has: {error}";
     CANCELLED = "the mail merge was cancelled";
+    // Sent, and kept back a few seconds for its Send to be undone.
+    CHANGED = "the mail merge's list changed as it waited: press Send to see again what would go";
     UNEXPECTED = "an internal error stopped the mail merge: nothing of it was sent";
     NOT_ALL_THERE = "some messages of the mail merge aren't in the Outbox: none of them is sent";
     NOT_KEPT = "the Outbox couldn't keep it: {error}";

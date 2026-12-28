@@ -5722,6 +5722,7 @@ Outlook folder	Journal	Diário
 	this file has no one in it	este arquivo não tem ninguém
 	no column of this file has email addresses	nenhuma coluna deste arquivo tem endereços de e-mail
 	the mail merge was cancelled	a mala direta foi cancelada
+	the mail merge's list changed as it waited: press Send to see again what would go	a lista da mala direta mudou durante a espera: clique em Enviar para rever o que seria enviado
 	an internal error stopped the mail merge: nothing of it was sent	um erro interno parou a mala direta: nada dela foi enviado
 	some messages of the mail merge aren't in the Outbox: none of them is sent	faltam mensagens da mala direta na Caixa de saída: nenhuma é enviada
 	the Outbox couldn't keep it: {error}	a Caixa de saída não conseguiu guardá-la: {error}

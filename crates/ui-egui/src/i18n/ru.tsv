@@ -5724,6 +5724,7 @@ Outlook folder	Journal	Дневник
 	this file has no one in it	в этом файле никого нет
 	no column of this file has email addresses	ни в одном столбце этого файла нет адресов электронной почты
 	the mail merge was cancelled	рассылка отменена
+	the mail merge's list changed as it waited: press Send to see again what would go	список рассылки изменился за время ожидания: нажмите «Отправить», чтобы снова увидеть, что будет отправлено
 	an internal error stopped the mail merge: nothing of it was sent	внутренняя ошибка остановила рассылку: ничего из неё не отправлено
 	some messages of the mail merge aren't in the Outbox: none of them is sent	часть писем рассылки не попала в «Исходящие»: ни одно не отправляется
 	the Outbox couldn't keep it: {error}	«Исходящие» не смогли это сохранить: {error}

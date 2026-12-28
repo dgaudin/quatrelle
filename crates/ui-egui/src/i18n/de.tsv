@@ -5719,6 +5719,7 @@ Outlook folder	Journal	Journal
 	this file has no one in it	in dieser Datei steht niemand
 	no column of this file has email addresses	keine Spalte dieser Datei enthält E-Mail-Adressen
 	the mail merge was cancelled	die Serienmail wurde abgebrochen
+	the mail merge's list changed as it waited: press Send to see again what would go	die Liste der Serienmail hat sich während des Wartens geändert: Klicken Sie auf Senden, um noch einmal zu sehen, was gesendet würde
 	an internal error stopped the mail merge: nothing of it was sent	ein interner Fehler hat die Serienmail gestoppt: Nichts davon wurde gesendet
 	some messages of the mail merge aren't in the Outbox: none of them is sent	einige Nachrichten der Serienmail fehlen im Postausgang: Keine davon wird gesendet
 	the Outbox couldn't keep it: {error}	der Postausgang konnte es nicht aufbewahren: {error}
