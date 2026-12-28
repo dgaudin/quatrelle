@@ -3610,6 +3610,17 @@ kind	Home	Residencial
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	Com uma senha de app, o Google só deixa os apps de e-mail lerem os e-mails, não o calendário. O endereço secreto mostra o calendário aqui, somente leitura: nas configurações do Google Agenda na Web, escolha sua agenda, depois “Integrar agenda”, e copie o endereço secreto no formato iCal. Qualquer pessoa que tenha esse endereço pode ler o calendário.
 	Open Google Calendar's settings	Abrir as configurações do Google Agenda
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Mensagens novas, respostas e encaminhamentos destas contas pedem confirmação de leitura. Você pode desativá-la em uma mensagem enquanto a escreve.
+	Looking for your organisation's sign-in page…	Procurando a página de entrada da sua organização…
+	Use a password	Usar uma senha
+	Your organisation has its own sign-in page	Sua organização tem a própria página de entrada
+	You are going to sign in on {host}	Você vai entrar em {host}
+	This page isn't on {domain}, your address's domain. Many organisations have theirs elsewhere: if you don't know this name, ask your administrator before you go on.	Esta página não está em {domain}, o domínio do seu endereço. Isso acontece em muitas organizações: se você não conhece este nome, pergunte ao administrador antes de continuar.
+	Its name looks like {domain}, and isn't: check it letter by letter.	O nome se parece com {domain}, mas não é: confira letra por letra.
+	Sign in on this page	Entrar nesta página
+	Finish signing in in your browser, on {host}.	Conclua a entrada no navegador, em {host}.
+	Finish signing in in your browser.	Conclua a entrada no navegador.
+	If the page shows an error, check the application ID with your administrator: Cancel brings you back to it.	Se a página mostrar um erro, confira o ID do aplicativo com o administrador: Cancelar leva você de volta a ele.
+	Leave it as it is unless your administrator gave you another.	Deixe como está, a menos que o administrador tenha dado outro.
 	Find the organisation's sign-in page	Procurar a página de entrada da organização
 	Stop checking account settings	Parar de verificar as configurações da conta
 	Sign in on your organisation's own page (OpenID Connect)	Entrar na página da sua própria organização (OpenID Connect)

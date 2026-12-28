@@ -7,6 +7,8 @@
 use super::*;
 use crate::AgentAnswer;
 
+pub(crate) mod finding;
+
 /// The Add account form, Exchange server (EWS) kind, offers the organisation's sign-in page with
 /// its two fields; the params carry them (trimmed, one trailing slash off the issuer), and the
 /// form is ready to Connect on them — no password — only when the issuer checks.

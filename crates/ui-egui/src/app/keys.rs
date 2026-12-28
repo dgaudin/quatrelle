@@ -55,6 +55,10 @@ impl MailApp {
                 if matches!(&self.ui.dialog, Some(Dialog::CloudFiles(_))) {
                     return;
                 }
+                // A sign-in page waited for in the browser: the window answers Escape, back to its fields.
+                if self.ui.dialog.as_ref().is_some_and(|d| d.waits_for_a_page(&self.session)) {
+                    return;
+                }
                 // A folder's permissions are forgotten with their window (never kept).
                 if matches!(&self.ui.dialog, Some(Dialog::Permissions(_) | Dialog::Share(_))) {
                     self.run("folder.closePermissions", json!({}));

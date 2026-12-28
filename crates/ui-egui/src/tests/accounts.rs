@@ -12,7 +12,7 @@ mod connections;
 mod importing;
 mod kerberos;
 mod nextcloud;
-mod oidc;
+pub(super) mod oidc;
 mod pgp;
 mod read_receipts;
 mod recovering;

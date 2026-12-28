@@ -65,6 +65,8 @@ pub struct AccountForm {
     /// EWS: the « logon security » — Kerberos under Negotiate, with the realm and the confirmed
     /// domain controllers. Hidden while signing in on the organisation's page.
     pub kerberos: KerberosForm,
+    /// The organisation's page looked for by itself, for an Exchange server.
+    pub page: PageSearch,
     /// Its settings checked before it's added (Connect).
     pub check: Check,
 }
@@ -284,6 +286,10 @@ impl AccountForm {
             if self.oidc {
                 p["oidcIssuer"] = json!(quatrelle_engine::model::oidc_issuer_typed(self.oidc_issuer.trim()));
                 p["oidcClientId"] = json!(self.oidc_client_id.trim());
+                // A password typed before the page was chosen never goes with it.
+                if let Some(mut password) = p.as_object_mut().and_then(|o| o.remove("password")) {
+                    crate::wipe_strings(&mut password);
+                }
             }
             self.kerberos.params(&mut p);
             return p;
@@ -381,6 +387,8 @@ pub struct EditForm {
     pub oidc: bool,
     pub oidc_issuer: String,
     pub oidc_client_id: String,
+    /// The organisation's page looked for once the box is ticked.
+    pub page: PageSearch,
     /// EWS: the « logon security » — Kerberos under Negotiate, with the realm and the confirmed
     /// domain controllers. Hidden while signing in on the organisation's page.
     pub kerberos: KerberosForm,
@@ -571,6 +579,7 @@ impl Dialog {
             oidc: a.oauth.as_deref() == Some("oidc"),
             oidc_issuer: a.oidc_issuer.clone().unwrap_or_default(),
             oidc_client_id: a.oidc_client_id.clone().unwrap_or_default(),
+            page: PageSearch::default(),
             kerberos: KerberosForm::of(a),
             trust_add: String::new(),
             error: None,

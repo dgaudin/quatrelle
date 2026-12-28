@@ -99,9 +99,40 @@ password is asked or stored. They're kept with the account (`oidc_issuer`, `oidc
 `accounts.json`, no secret among them), and changing either forgets the sign-in kept for the
 old one and asks for a new one.
 
+**The page is found by itself.** Add an account, choose **Exchange server (EWS)**, type the address:
+before it asks for a password, Quatrelle looks for the page, as Outlook and phones do, and shows
+where it is — "You are going to sign in on auth.example.org". Nothing opens until **Sign in on this
+page** is clicked; **Use a password** and the page typed by hand stay there. A page that isn't on the
+address's own domain says so: that is usual, and worth a look. Nothing found, or no answer within 15
+seconds, leaves the window as it is without a search. In the settings of an account that is there
+already, ticking *Sign in on your organisation's own page* looks for it and fills in the two fields
+when they're empty; an account that signs in on a page keeps it, whatever its server announces later.
+
+How it's found, for whoever runs the server:
+
+1. `https://autodiscover.<domain>/autodiscover/autodiscover.xml`, then
+   `https://<domain>/autodiscover/autodiscover.xml`, are asked without signing in, and without saying
+   for whom. The first to answer `401` is the one that counts. Its challenge names an authority:
+   `WWW-Authenticate: Bearer client_id="…", authorization_uri="https://mail.example.org/adfs/oauth2/authorize", …`
+2. The part before `/oauth2/authorize` (or `/oauth2/v2.0/authorize`) is asked for its
+   `/.well-known/openid-configuration`, of which the `issuer` alone is taken: the endpoints there are
+   made for Outlook. The authority has to be on one of those two hosts or on the address's own site.
+3. That issuer is shown, and asked nothing until the click; then its own discovery document is read
+   and checked as for a page typed by hand.
+
+All of it is over https with the certificate checked, no redirect followed, 64 KB a document. Two
+`Bearer` challenges naming different authorities, an authority on another site, in figures or
+Microsoft's, find nothing (a Microsoft 365 address goes through Graph, below).
+
+No server says which **Application (client) ID** Quatrelle has at the provider. It offers `quatrelle`:
+**register it under that name**, and nobody has anything to type. When the provider doesn't know the ID,
+its page says so in the browser and Quatrelle hears nothing: **Cancel**, while it waits, goes back to
+the ID to change it.
+
 What the administrator creates at the provider (Keycloak, Entra ID, grommunio's own, …):
 
-1. A **public client** (no secret): authorization code flow, **PKCE with S256**, declared in `code_challenge_methods_supported` of the discovery
+1. A **public client** (no secret), with the client ID `quatrelle` (any other works, typed by each
+   person): authorization code flow, **PKCE with S256**, declared in `code_challenge_methods_supported` of the discovery
    document (Quatrelle refuses a provider that doesn't declare it — the field absent, or
    `plain` alone, is a refusal).
 2. Redirect URIs `http://127.0.0.1/` with **any port** (RFC 8252 lets loopback redirects use an
@@ -113,7 +144,7 @@ What the administrator creates at the provider (Keycloak, Entra ID, grommunio's 
 4. For grommunio: the server run in its `oidc` mode, with the provider's realm as the issuer and
    EWS set to answer `Bearer`.
 
-Quatrelle asks the issuer only for `https://<issuer>/.well-known/openid-configuration`, and sends
+Once the page is confirmed, Quatrelle asks the issuer only for `https://<issuer>/.well-known/openid-configuration`, and sends
 the token only to the issuer's own token endpoint (and its own revocation endpoint, below), the
 account's own Autodiscover host (`https://autodiscover.<domain>/…`), and the EWS address that
 host names (https, on the account's domain or a subdomain, or a site the user allowed). A redirect to another domain is

@@ -206,8 +206,9 @@ pub(crate) fn under(ui: &mut Ui, t: &Tokens, said: &Said, field: Field) {
 
 /// The window's main button `ok`, `also` beside it when there's one (Add anyway, already in the
 /// interface's language), and Cancel: whether each was pressed. `busy`: the settings being
-/// checked, a spinner beside the buttons. The main button is the default one, pressed by Enter.
-pub(crate) fn buttons(ui: &mut Ui, t: &Tokens, ok: &str, ok_enabled: bool, also: Option<&str>, busy: bool) -> (bool, bool, bool) {
+/// checked, a spinner beside the buttons. The main button is the default one, pressed by Enter,
+/// unless it opens the browser on a page that was found (`click_only`): a click says it was read.
+pub(crate) fn buttons(ui: &mut Ui, t: &Tokens, ok: &str, ok_enabled: bool, also: Option<&str>, busy: bool, click_only: bool) -> (bool, bool, bool) {
     let mut res = (false, false, false);
     if !in_footer(ui) {
         ui.add_space(10.0);
@@ -223,7 +224,7 @@ pub(crate) fn buttons(ui: &mut Ui, t: &Tokens, ok: &str, ok_enabled: bool, also:
             ui.spinner();
         }
     });
-    res.0 |= ok_enabled && !res.1 && !res.2 && enter(ui);
+    res.0 |= ok_enabled && !click_only && !res.1 && !res.2 && enter(ui);
     res
 }
 

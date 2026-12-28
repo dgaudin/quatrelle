@@ -3609,6 +3609,17 @@ kind	Home	Privé
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	Met een app-wachtwoord laat Google mailapps alleen e-mail lezen, niet de agenda. Via het geheime adres is die hier te zien, alleen-lezen: kies in de instellingen van Google Agenda op het web je agenda, dan ‘Agenda integreren’, en kopieer het geheime adres in iCal-indeling. Iedereen die dat adres heeft, kan de agenda lezen.
 	Open Google Calendar's settings	Instellingen van Google Agenda openen
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Nieuwe berichten, antwoorden en doorgestuurde berichten van deze accounts vragen om een leesbevestiging. Je kunt dit per bericht uitzetten terwijl je het schrijft.
+	Looking for your organisation's sign-in page…	De inlogpagina van uw organisatie wordt gezocht…
+	Use a password	Een wachtwoord gebruiken
+	Your organisation has its own sign-in page	Uw organisatie heeft een eigen inlogpagina
+	You are going to sign in on {host}	U gaat inloggen op {host}
+	This page isn't on {domain}, your address's domain. Many organisations have theirs elsewhere: if you don't know this name, ask your administrator before you go on.	Deze pagina staat niet op {domain}, het domein van uw adres. Dat is bij veel organisaties zo: als deze naam u niets zegt, vraag het dan aan uw beheerder voordat u verdergaat.
+	Its name looks like {domain}, and isn't: check it letter by letter.	De naam lijkt op {domain}, maar is het niet: controleer hem letter voor letter.
+	Sign in on this page	Inloggen op deze pagina
+	Finish signing in in your browser, on {host}.	Rond het inloggen af in uw browser, op {host}.
+	Finish signing in in your browser.	Rond het inloggen af in uw browser.
+	If the page shows an error, check the application ID with your administrator: Cancel brings you back to it.	Als de pagina een fout toont, controleer dan de toepassings-id met uw beheerder: Annuleren brengt u ernaar terug.
+	Leave it as it is unless your administrator gave you another.	Laat dit zo, tenzij uw beheerder u een andere heeft gegeven.
 	Find the organisation's sign-in page	De inlogpagina van de organisatie zoeken
 	Stop checking account settings	Controle van de accountinstellingen stoppen
 	Sign in on your organisation's own page (OpenID Connect)	Inloggen via de eigen pagina van uw organisatie (OpenID Connect)

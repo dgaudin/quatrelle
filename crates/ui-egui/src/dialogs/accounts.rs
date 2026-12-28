@@ -17,12 +17,14 @@ pub(crate) use kerberos::note_for_error;
 pub(crate) use session::{session_note, session_status};
 mod naming;
 mod nextcloud;
+mod page;
 
 use adding::add_account;
 pub use checking::{Check, Field};
 use editing::edit_account;
 pub use forms::*;
 pub use nextcloud::NextcloudSignIn;
+pub use page::PageSearch;
 
 /// Whether `site` is the site of the account's Nextcloud server `base` (its host is the site or
 /// under it).
@@ -38,7 +40,11 @@ fn on_nextcloud(base: Option<&str>, site: &str) -> bool {
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut PeopleFields, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
-        Dialog::AddAccount(f) => add_account(ui, f, s, t, acts),
+        // While a sign-in page is waited for in the browser, Cancel goes back to its fields.
+        Dialog::AddAccount(f) => {
+            let stays = add_account(ui, f, s, t, acts);
+            stays || d.leave_the_page(s, acts)
+        }
         Dialog::Password { account, email, password } => {
             ui.set_width(380.0);
             title(ui, t, "Sign in again");
@@ -190,7 +196,10 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
             }
             !cancel
         }
-        Dialog::EditAccount(f) => edit_account(ui, f, s, t, acts),
+        Dialog::EditAccount(f) => {
+            let stays = edit_account(ui, f, s, t, acts);
+            stays || d.leave_the_page(s, acts)
+        }
         Dialog::OpenSharedMailbox { account, email, calendar, error } => {
             ui.set_width(440.0);
             title(ui, t, "Open another mailbox");
@@ -262,32 +271,6 @@ fn microsoft_app(ui: &mut Ui, t: &Tokens, w: f32, client_id: &mut String, tenant
     );
     if !built_in && !client_id.trim().is_empty() && !quatrelle_engine::model::valid_oauth_client_id(client_id.trim()) {
         ui.label(RichText::new(tl!("That isn't an application (client) ID.")).color(t.warn).small());
-    }
-}
-
-/// Sign in on the organisation's own OpenID Connect page (an Exchange server whose organisation
-/// runs its own sign-in, grommunio in `oidc` mode, a Keycloak of its own…): its issuer's address
-/// and the public client ID registered there. Ticked, no password is asked; Connect waits for
-/// both fields to check (`AccountForm::oidc_ready`).
-pub(super) fn oidc_fields(ui: &mut Ui, t: &Tokens, w: f32, on: &mut bool, issuer: &mut String, client_id: &mut String) {
-    ui.add_space(6.0);
-    widgets::checkbox_wrapped(ui, on, tl!("Sign in on your organisation's own page (OpenID Connect)"));
-    if *on {
-        ui.add(
-            egui::Label::new(
-                RichText::new(tl!("The organisation's sign-in page: you sign in there in the browser, and no password is stored."))
-                    .color(t.faint)
-                    .small(),
-            )
-            .wrap(),
-        );
-        ui.label(RichText::new(tl!("Sign-in page address")).color(t.dim).small());
-        ui.add_sized([w, 26.0], egui::TextEdit::singleline(issuer).hint_text("https://login.example.com/realms/mail"));
-        if !issuer.trim().is_empty() && !quatrelle_engine::model::valid_oidc_issuer(&quatrelle_engine::model::oidc_issuer_typed(issuer.trim())) {
-            ui.label(RichText::new(tl!("That isn't a sign-in page address (https://…).")).color(t.warn).small());
-        }
-        ui.label(RichText::new(tl!("Application (client) ID")).color(t.dim).small());
-        ui.add_sized([w, 26.0], egui::TextEdit::singleline(client_id).hint_text("quatrelle"));
     }
 }
 

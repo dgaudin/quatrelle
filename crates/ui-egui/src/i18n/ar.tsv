@@ -3616,6 +3616,17 @@ kind	Home	المنزل
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	باستخدام كلمة مرور التطبيقات، تسمح Google لتطبيقات البريد بقراءة البريد فقط، لا التقويم. عنوانه السري يعرضه هنا للقراءة فقط: في إعدادات تقويم Google على الويب، اختر تقويمك، ثم «دمج التقويم»، وانسخ العنوان السري بتنسيق iCal. كل من لديه هذا العنوان يمكنه قراءة التقويم.
 	Open Google Calendar's settings	فتح إعدادات تقويم Google
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	تطلب الرسائل الجديدة والردود وإعادة التوجيه من هذه الحسابات إيصال قراءة. يمكنك إيقافه لرسالة واحدة أثناء كتابتها.
+	Looking for your organisation's sign-in page…	جارٍ البحث عن صفحة تسجيل دخول مؤسستك…
+	Use a password	استخدام كلمة مرور
+	Your organisation has its own sign-in page	لدى مؤسستك صفحة تسجيل دخول خاصة بها
+	You are going to sign in on {host}	ستسجّل الدخول على {host}
+	This page isn't on {domain}, your address's domain. Many organisations have theirs elsewhere: if you don't know this name, ask your administrator before you go on.	هذه الصفحة ليست على {domain}، نطاق عنوانك. هذا شائع في مؤسسات كثيرة: إذا كنت لا تعرف هذا الاسم، فاسأل المسؤول قبل المتابعة.
+	Its name looks like {domain}, and isn't: check it letter by letter.	يشبه اسمها {domain} وليس هو: تحقق منه حرفًا حرفًا.
+	Sign in on this page	تسجيل الدخول على هذه الصفحة
+	Finish signing in in your browser, on {host}.	أكمل تسجيل الدخول في المتصفح، على {host}.
+	Finish signing in in your browser.	أكمل تسجيل الدخول في المتصفح.
+	If the page shows an error, check the application ID with your administrator: Cancel brings you back to it.	إذا أظهرت الصفحة خطأ، فتحقق من معرّف التطبيق مع المسؤول: يعيدك «إلغاء» إليه.
+	Leave it as it is unless your administrator gave you another.	اتركه كما هو ما لم يعطك المسؤول معرّفًا آخر.
 	Find the organisation's sign-in page	البحث عن صفحة تسجيل دخول المؤسسة
 	Stop checking account settings	إيقاف التحقق من إعدادات الحساب
 	Sign in on your organisation's own page (OpenID Connect)	تسجيل الدخول عبر صفحة مؤسستك الخاصة (OpenID Connect)

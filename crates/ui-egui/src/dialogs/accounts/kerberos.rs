@@ -67,6 +67,12 @@ impl KerberosForm {
         }
     }
 
+    /// Whether how the account signs in was chosen here: another choice than the one it starts with,
+    /// or a realm or controllers given.
+    pub(crate) fn chosen(&self) -> bool {
+        self.session || self.security != LogonSecurity::Negotiate || !self.realm.trim().is_empty() || !self.kdcs.trim().is_empty()
+    }
+
     /// Whether the realm as typed is one.
     fn realm_ok(&self) -> bool {
         self.realm.trim().is_empty() || realm_of(&self.realm).is_some()
@@ -123,7 +129,8 @@ impl KerberosForm {
         ui.add_space(4.0);
         ui.label(RichText::new(tl!("Domain controllers, one per line")).color(t.dim).small());
         ui.add_sized([w, 52.0], egui::TextEdit::multiline(&mut self.kdcs).hint_text("kdc1.example.org\nkdc2.example.org:88").char_limit(1024));
-        ui.horizontal(|ui| {
+        // Wrapped: on one line, what the button does made the window as wide as its words.
+        ui.horizontal_wrapped(|ui| {
             if ui.add_sized([196.0, 26.0], egui::Button::new(tl!("Find the domain controllers"))).clicked() {
                 let mut v = json!({ "email": email });
                 if !username.trim().is_empty() {

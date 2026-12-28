@@ -62,6 +62,7 @@ pub(crate) fn tour() {
         windows::main_ribbon::tour(&mut a, &ctx);
         updates::tour(&mut a, &ctx);
         accounts::checking::tour(&mut a, &ctx);
+        accounts::oidc::finding::tour(&mut a, &ctx);
         accounts::shared_mailboxes::delegates::tour(&mut a, &ctx);
         meetings::for_someone::tour(&mut a, &ctx);
         cloud_tour(&mut a, &ctx);

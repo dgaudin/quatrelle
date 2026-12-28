@@ -733,6 +733,10 @@ pub(crate) fn show(
     {
         f.put_back(s, acts);
     }
+    // A sign-in page waited for in the browser: Escape goes back to its fields, as Cancel does.
+    if closing && keep && d.leave_the_page(s, acts) {
+        return true;
+    }
     // A question about a rule: Escape is a no, its form back.
     if closing
         && keep

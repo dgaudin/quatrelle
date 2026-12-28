@@ -6,6 +6,7 @@
 //! the browser where that's the way. Connect checks the settings first (`checking`): the account
 //! is added once they pass, or anyway when what failed may not be them.
 
+use super::page::{self, Page, PageFields};
 use super::*;
 
 pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
@@ -39,12 +40,14 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         }
     }
     let said = f.check.said(s, f.smtp_sign_in.own);
+    let mut page = Page::None;
     egui::Grid::new("acct").num_columns(2).spacing(vec2(10.0, 8.0)).show(ui, |ui| {
         ui.label(tl!("Email address"));
         let r = ui.add(egui::TextEdit::singleline(&mut f.email).hint_text(tl!("you@example.com")).min_size(vec2(300.0, 26.0)).desired_width(300.0));
         if r.changed() {
             // Another address: what was confirmed was the servers found for the last.
             f.servers_confirmed = false;
+            f.page_address_changed(s, acts);
         }
         if r.changed() && !f.servers_edited {
             f.guess();
@@ -89,6 +92,12 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                 f.graph = true;
             }
         }
+        // The organisation's sign-in page, as it's known for the address as it is now; looked for
+        // once it's typed, never at each letter.
+        page = f.page(s);
+        if !s.jmap_only && !r.has_focus() {
+            f.look_for_page(ui, s, acts);
+        }
         ui.end_row();
         ui.label(tl!("Your name"));
         ui.add(egui::TextEdit::singleline(&mut f.name).hint_text(tl!("Shown on mail you send")).min_size(vec2(300.0, 26.0)).desired_width(300.0));
@@ -101,12 +110,22 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
             || f.oidc
             || f.on_session()
             || (!f.jmap && !f.ews && quatrelle_engine::model::microsoft_consumer(&f.email) && s.oauth_available.iter().any(|p| p == "microsoft"));
-        if !browser_only {
+        // Nor is one asked while the organisation's page is looked for or shown, unless one is
+        // being typed.
+        let asked = page == Page::None || f.page.in_password || !f.password.0.is_empty();
+        f.page.in_password = false;
+        if !browser_only && asked {
             ui.label(tl!("Password"));
-            crate::look::secret_box::add(ui, egui::TextEdit::singleline(&mut *f.password.0).min_size(vec2(300.0, 26.0)).desired_width(300.0), None);
+            let edit = egui::TextEdit::singleline(&mut *f.password.0).min_size(vec2(300.0, 26.0)).desired_width(300.0);
+            let r = crate::look::secret_box::add(ui, edit, None);
+            if std::mem::take(&mut f.page.to_password) {
+                r.request_focus();
+            }
+            f.page.in_password = r.has_focus();
             ui.end_row();
         }
     });
+    f.page_ui(ui, s, t, &page, acts);
     checking::under(ui, t, &said, Field::Password);
     ui.add_space(6.0);
     if !s.jmap_only {
@@ -142,9 +161,13 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                 if kind == 4 && !f.pop && f.pop_host.is_empty() {
                     f.guess_pop();
                 }
+                let was_ews = f.ews;
                 (f.jmap, f.graph, f.ews, f.pop) = (kind == 1, kind == 2, kind == 3, kind == 4);
                 if !f.ews {
                     f.oidc = false;
+                } else if !was_ews {
+                    // Just chosen: its page is looked for from the next frame.
+                    ui.ctx().request_repaint();
                 }
             }
             let built_in = s.oauth_available.iter().any(|p| p == "microsoft");
@@ -160,7 +183,7 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                 return;
             }
             if f.ews {
-                if !f.on_session() {
+                if !f.on_session() && !f.oidc && !page.found() {
                     ui.label(
                         RichText::new(tl!(
                             "For Exchange servers run by your organisation, through Exchange Web Services. Signs in with your network user name and password."
@@ -176,12 +199,20 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                 ui.add_sized([w, 26.0], egui::TextEdit::singleline(&mut f.username).hint_text(tl!("DOMAIN\\user, or the email address")));
                 user_agent_field(ui, t, w, &mut f.user_agent);
                 // The « logon security », hidden while signing in on the organisation's page.
-                if !f.oidc {
+                if !f.oidc && !page.found() {
                     let email = f.email.trim().to_ascii_lowercase();
                     let username = f.username.trim().to_string();
                     f.kerberos.ui(ui, t, w, s, acts, &email, &username);
                 }
-                oidc_fields(ui, t, w, &mut f.oidc, &mut f.oidc_issuer, &mut f.oidc_client_id);
+                let fields = PageFields {
+                    on: &mut f.oidc,
+                    issuer: &mut f.oidc_issuer,
+                    client_id: &mut f.oidc_client_id,
+                    search: &mut f.page,
+                    email: &f.email,
+                    shown_above: page.found(),
+                };
+                page::fields(ui, t, w, s, fields, acts);
                 checking::under(ui, t, &said, Field::Incoming);
                 return;
             }
@@ -426,14 +457,17 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         && !f.graph
         && !consumer
         && !f.email.trim().is_empty()
-        // A password, or the organisation's sign-in page with both its fields checked, or this
+        // A password, or the organisation's sign-in page with both its fields checked (typed: one
+        // found has its own button, so that Enter never opens the browser there), or this
         // computer's session, which needs nothing more.
-        && (!f.password.0.is_empty() || f.oidc_ready() || f.on_session())
+        && (!f.password.0.is_empty() && !f.oidc || f.oidc_ready() && !page.found() || f.on_session())
         && (!f.jmap || !f.jmap_url.trim().is_empty())
         && confirmed;
     // Only while the form says what was checked: a field changed, Connect checks again.
     let anyway = (said.anyway && !running && f.check.still(f.params())).then_some(tl!("Add anyway"));
-    let (ok, add_anyway, cancel) = checking::buttons(ui, t, "Connect", ready, anyway, running);
+    let in_browser = page::waiting(f.oidc, &f.check, s);
+    let (ok, add_anyway, cancel) =
+        checking::buttons(ui, t, "Connect", ready, anyway, running && !in_browser, f.oidc && f.page.filled_in(&f.oidc_issuer));
     if ok {
         if !f.jmap && !f.ews && f.imap_host.is_empty() {
             f.guess();

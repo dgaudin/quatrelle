@@ -3612,6 +3612,17 @@ kind	Home	Домашний
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	С паролем приложения Google разрешает почтовым программам читать только почту, но не календарь. Закрытый адрес покажет его здесь, только для чтения: в настройках Google Календаря в браузере выберите свой календарь, затем «Интеграция календаря», и скопируйте закрытый адрес в формате iCal. Любой, у кого есть этот адрес, может читать календарь.
 	Open Google Calendar's settings	Открыть настройки Google Календаря
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	Новые сообщения, ответы и пересылки с этих учётных записей запрашивают уведомление о прочтении. Для отдельного сообщения его можно отключить при написании.
+	Looking for your organisation's sign-in page…	Поиск страницы входа вашей организации…
+	Use a password	Использовать пароль
+	Your organisation has its own sign-in page	У вашей организации есть своя страница входа
+	You are going to sign in on {host}	Вы будете входить на {host}
+	This page isn't on {domain}, your address's domain. Many organisations have theirs elsewhere: if you don't know this name, ask your administrator before you go on.	Эта страница находится не на {domain}, домене вашего адреса. Так бывает во многих организациях: если это имя вам незнакомо, спросите администратора, прежде чем продолжить.
+	Its name looks like {domain}, and isn't: check it letter by letter.	Имя похоже на {domain}, но это не он: проверьте его по буквам.
+	Sign in on this page	Войти на этой странице
+	Finish signing in in your browser, on {host}.	Завершите вход в браузере, на {host}.
+	Finish signing in in your browser.	Завершите вход в браузере.
+	If the page shows an error, check the application ID with your administrator: Cancel brings you back to it.	Если страница показывает ошибку, уточните идентификатор приложения у администратора: «Отмена» вернёт вас к нему.
+	Leave it as it is unless your administrator gave you another.	Не меняйте, если администратор не дал вам другой.
 	Find the organisation's sign-in page	Найти страницу входа организации
 	Stop checking account settings	Прекратить проверку параметров учётной записи
 	Sign in on your organisation's own page (OpenID Connect)	Вход через собственную страницу организации (OpenID Connect)

@@ -5,6 +5,7 @@
 //! other servers it may send its password to. Changed servers or sign-in are checked before
 //! they're saved (`checking`), each failure said under its field.
 
+use super::page::{self, PageFields};
 use super::*;
 
 /// A server setting that leaves the password in the clear is said where it's chosen.
@@ -53,7 +54,16 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
             let username = f.username.trim().to_string();
             f.kerberos.ui(ui, t, w, s, acts, &email, &username);
         }
-        oidc_fields(ui, t, w, &mut f.oidc, &mut f.oidc_issuer, &mut f.oidc_client_id);
+        let fields = PageFields {
+            on: &mut f.oidc,
+            issuer: &mut f.oidc_issuer,
+            client_id: &mut f.oidc_client_id,
+            search: &mut f.page,
+            email: &f.email,
+            shown_above: false,
+        };
+        page::fields(ui, t, w, s, fields, acts);
+        page::wait_in_settings(ui, t, f, s);
         checking::under(ui, t, &said, Field::Incoming);
         // What a Kerberos problem said, in words.
         if let Some(note) = said.incoming.as_ref().and_then(|n| note_for_error(&n.error)) {
@@ -138,7 +148,9 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
     let running = f.check.running(s);
     // Only while the form says what was checked: a field changed, Save checks again.
     let anyway = (said.anyway && !running && f.check.still(f.params())).then_some(tl!("Save anyway"));
-    let (ok, save_anyway, cancel) = checking::buttons(ui, t, "Save", !running, anyway, running);
+    let in_browser = page::waiting(f.oidc, &f.check, s);
+    let (ok, save_anyway, cancel) =
+        checking::buttons(ui, t, "Save", !running, anyway, running && !in_browser, f.oidc && f.page.filled_in(&f.oidc_issuer));
     if ok {
         f.error = None;
         // What signs in unchanged (its name, a folder, how long POP keeps mail), or signing in

@@ -3622,6 +3622,17 @@ kind	Home	住家
 	With an app password, Google lets mail apps read mail only, not the calendar. Its secret address shows it here, read-only: in Google Calendar's settings on the web, pick your calendar, then Integrate calendar, and copy the secret address in iCal format. Anyone who has that address can read the calendar.	使用應用程式密碼時，Google 只允許郵件應用程式讀取郵件，不能讀取行事曆。可以用行事曆的私人網址在此以唯讀方式顯示：在網頁版 Google 日曆的設定中選擇您的日曆，再選擇「整合日曆」，然後複製 iCal 格式的私人網址。任何擁有該網址的人都能讀取此行事曆。
 	Open Google Calendar's settings	開啟 Google 日曆設定
 	New messages, replies and forwards from these accounts ask for a read receipt. You can turn it off for one message as you write it.	這些帳戶的新郵件、回覆和轉寄會要求讀取回條。撰寫時可針對單封郵件關閉。
+	Looking for your organisation's sign-in page…	正在尋找組織的登入頁面…
+	Use a password	使用密碼
+	Your organisation has its own sign-in page	您的組織有自己的登入頁面
+	You are going to sign in on {host}	您將在 {host} 登入
+	This page isn't on {domain}, your address's domain. Many organisations have theirs elsewhere: if you don't know this name, ask your administrator before you go on.	此頁面不在您地址的網域 {domain} 上。許多組織都是如此：如果您不認得這個名稱，請先詢問系統管理員再繼續。
+	Its name looks like {domain}, and isn't: check it letter by letter.	此名稱看起來像 {domain}，但並不是：請逐字母核對。
+	Sign in on this page	在此頁面登入
+	Finish signing in in your browser, on {host}.	請在瀏覽器中完成登入：{host}。
+	Finish signing in in your browser.	請在瀏覽器中完成登入。
+	If the page shows an error, check the application ID with your administrator: Cancel brings you back to it.	如果頁面顯示錯誤，請與系統管理員核對應用程式識別碼：按「取消」即可返回修改。
+	Leave it as it is unless your administrator gave you another.	除非系統管理員給了您其他識別碼，否則請保持不變。
 	Find the organisation's sign-in page	尋找組織的登入頁面
 	Stop checking account settings	停止檢查帳戶設定
 	Sign in on your organisation's own page (OpenID Connect)	使用組織自己的頁面登入（OpenID Connect）
