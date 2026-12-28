@@ -3636,6 +3636,41 @@ kind	Home	Домашний
 	Ends on	Действует до
 	Files shared as links:	Файлы, отправленные ссылками:
 	For those who open the link	Для тех, кто откроет ссылку
+	Search for a file by its name, in every folder	Поиск файла по имени во всех папках
+	Recent files	Недавние файлы
+	Folders in between	Промежуточные папки
+	Click a file to choose it, a folder to open it.	Щёлкните файл, чтобы выбрать его, или папку, чтобы открыть её.
+	Keep them	Оставить
+	Change account	Сменить учётную запись
+	The files chosen are of this account: changing lets them go.	Выбранные файлы относятся к этой учётной записи: при смене выбор сбросится.
+	Attach 1 file	Вложить 1 файл
+	Attach {n} files	Вложить файлы ({n})
+	1 file, {size}	1 файл, {size}
+	{n} files, {size}	Файлов: {n}, {size}
+	At most {n} files are attached at once.	За один раз можно вложить не более {n} файлов.
+	A message holds at most {n} links.	В сообщении может быть не более {n} ссылок.
+	Elsewhere on Nextcloud	В других папках Nextcloud
+	Among the recent files	Среди недавних файлов
+	Among the favorites	Среди избранного
+	In this folder	В этой папке
+	Quatrelle couldn't ask Nextcloud for these files.	Quatrelle не смог запросить эти файлы у Nextcloud.
+	No recent files.	Недавних файлов нет.
+	No favorites yet: on Nextcloud, mark a file or a folder with the star to find it here.	Избранного пока нет: отметьте файл или папку звёздочкой в Nextcloud, чтобы находить их здесь.
+	Quatrelle couldn't ask Nextcloud for this search.	Quatrelle не смог отправить этот поиск в Nextcloud.
+	Nextcloud couldn't search: {why}	Nextcloud не смог выполнить поиск: {why}
+	This Nextcloud server doesn't offer a search: only the files shown here are filtered.	Этот сервер Nextcloud не поддерживает поиск: фильтруются только показанные здесь файлы.
+	Type one more letter to look in every folder.	Введите ещё одну букву, чтобы искать во всех папках.
+	No file has this name on Nextcloud.	В Nextcloud нет файлов с таким именем.
+	No other file has this name on Nextcloud.	В Nextcloud больше нет файлов с таким именем.
+	Only the first {n} files found are shown: type more of the name.	Показаны только первые найденные файлы ({n}): введите имя точнее.
+	This Nextcloud server doesn't offer its list of favorites.	Этот сервер Nextcloud не предоставляет список избранного.
+	This Nextcloud server doesn't offer its recent files.	Этот сервер Nextcloud не предоставляет недавние файлы.
+	Nextcloud couldn't list these files: {why}	Nextcloud не смог показать эти файлы: {why}
+	Files on Nextcloud	Файлы в Nextcloud
+	Show its folder	Показать его папку
+	Modified	Изменён
+	Ascending	По возрастанию
+	Descending	По убыванию
 	How do you want to attach these {n} files?	Как вложить эти файлы ({n})?
 	How do you want to attach {name}?	Как вложить {name}?
 	KB	КБ
@@ -3645,7 +3680,6 @@ kind	Home	Домашний
 	Nextcloud couldn't list this folder: {why}	Nextcloud не смог показать эту папку: {why}
 	Note	Примечание
 	Only the first {n} items of this folder are shown.	Показаны только первые элементы этой папки: {n}.
-	Parent folder	Родительская папка
 	Protect with a password	Защитить паролем
 	Send it to them apart from the message.	Отправьте его отдельно от письма.
 	Sent attachments	Отправленные вложения
@@ -3666,7 +3700,6 @@ kind	Home	Домашний
 	link ends on {date}	ссылка действует до {date}
 	protected by a password	защищено паролем
 	{day}/{month}/{year}	{day}.{month}.{year}
-	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle не смог запросить эту папку у Nextcloud.
 	uploading the file…	загрузка файла…
 	making the link…	создание ссылки…
 	link not checked	ссылка не проверена
@@ -4030,6 +4063,11 @@ kind	Home	Домашний
 	Read the Inbox's hidden rule items (experimental)	Читать скрытые элементы правил входящих (экспериментально)
 	Read the permissions again	Прочитать разрешения ещё раз
 	Remember the folder	Запомнить папку
+	Find files on Nextcloud	Найти файлы в Nextcloud
+	Remember the view	Запомнить вид
+	Keep the files chosen	Сохранить выбранные файлы
+	The search stopped on an error; try again	Поиск прервался из-за ошибки; повторите попытку
+	Too many searches are going: wait for one to end	Слишком много поисков одновременно: дождитесь окончания одного из них
 	Remove a link	Удалить ссылку
 	Remove a server rule	Удалить правило сервера
 	Remove a word from the dictionary	Удалить слово из словаря

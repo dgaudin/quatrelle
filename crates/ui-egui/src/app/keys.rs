@@ -51,6 +51,10 @@ impl MailApp {
                 if matches!(&self.ui.dialog, Some(Dialog::TalkMembers(_) | Dialog::TalkRules(_) | Dialog::TalkLater(_) | Dialog::TalkEntering(_))) {
                     return;
                 }
+                // Nextcloud's files: Escape empties the search first, else the window closes there.
+                if matches!(&self.ui.dialog, Some(Dialog::CloudFiles(_))) {
+                    return;
+                }
                 // A folder's permissions are forgotten with their window (never kept).
                 if matches!(&self.ui.dialog, Some(Dialog::Permissions(_) | Dialog::Share(_))) {
                     self.run("folder.closePermissions", json!({}));

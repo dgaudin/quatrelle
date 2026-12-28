@@ -52,6 +52,8 @@ pub(in crate::worker) struct NextcloudJobs {
     sign_ins: HashMap<String, Arc<AtomicBool>>,
     /// The files going down or up, by account: at most `MAX_TRANSFERS` of each at a time.
     transfers: HashMap<String, Arc<std::sync::atomic::AtomicUsize>>,
+    /// The searches through all the folders of an account: as many of each at a time.
+    searches: HashMap<String, Arc<std::sync::atomic::AtomicUsize>>,
     pub(in crate::worker) client: Client,
     /// The organization's token: what the clients and the check read ([`token`]).
     pub(in crate::worker) tokens: OrgTokens,
@@ -66,6 +68,7 @@ impl NextcloudJobs {
             calls: None,
             sign_ins: HashMap::new(),
             transfers: HashMap::new(),
+            searches: HashMap::new(),
             client: Arc::new(move |account, creds| token::client_of(account, creds, &for_clients)),
             tokens,
             polling: Polling { every: POLL_EVERY, within: SIGN_IN_WAIT },

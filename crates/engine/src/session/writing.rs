@@ -34,6 +34,7 @@ pub use compose::{COPY_BY_SERVER, MessageOptions};
 pub use compose::{Compose, TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, template_title};
 pub use compose::{FONT_NAME_MAX, WritingLook, font_name};
 use compose::{add_pictures, signature_block, signature_text};
+pub(in crate::session) use compose::{is_first_view, lenient_view};
 pub use finding::{FIND_MAX, FindIn, Finding, Found, REPLACE_ALL_MAX, find_text_problem};
 pub use items::{ItemChoice, ItemKind};
 pub use mailtips::{MailTipsState, mail_tips_recipients};

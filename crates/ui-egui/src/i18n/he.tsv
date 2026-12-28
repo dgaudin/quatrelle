@@ -3632,6 +3632,41 @@ kind	Home	בית
 	Ends on	מסתיים ב
 	Files shared as links:	קבצים ששותפו כקישורים:
 	For those who open the link	למי שפותח את הקישור
+	Search for a file by its name, in every folder	חיפוש קובץ לפי שמו, בכל התיקיות
+	Recent files	קבצים אחרונים
+	Folders in between	תיקיות הביניים
+	Click a file to choose it, a folder to open it.	לחץ על קובץ כדי לבחור אותו, על תיקייה כדי לפתוח אותה.
+	Keep them	להשאיר אותם
+	Change account	החלף חשבון
+	The files chosen are of this account: changing lets them go.	הקבצים שנבחרו שייכים לחשבון הזה: החלפה תבטל את הבחירה.
+	Attach 1 file	צרף קובץ אחד
+	Attach {n} files	צרף {n} קבצים
+	1 file, {size}	קובץ אחד, {size}
+	{n} files, {size}	{n} קבצים, {size}
+	At most {n} files are attached at once.	אפשר לצרף לכל היותר {n} קבצים בבת אחת.
+	A message holds at most {n} links.	הודעה מכילה לכל היותר {n} קישורים.
+	Elsewhere on Nextcloud	במקום אחר ב-Nextcloud
+	Among the recent files	בין הקבצים האחרונים
+	Among the favorites	בין המועדפים
+	In this folder	בתיקייה הזו
+	Quatrelle couldn't ask Nextcloud for these files.	Quatrelle לא הצליח לבקש את הקבצים האלה מ-Nextcloud.
+	No recent files.	אין קבצים אחרונים.
+	No favorites yet: on Nextcloud, mark a file or a folder with the star to find it here.	אין עדיין מועדפים: סמן ב-Nextcloud קובץ או תיקייה בכוכב כדי למצוא אותם כאן.
+	Quatrelle couldn't ask Nextcloud for this search.	Quatrelle לא הצליח לבקש את החיפוש הזה מ-Nextcloud.
+	Nextcloud couldn't search: {why}	Nextcloud לא הצליח לחפש: {why}
+	This Nextcloud server doesn't offer a search: only the files shown here are filtered.	שרת Nextcloud הזה לא מציע חיפוש: רק הקבצים המוצגים כאן מסוננים.
+	Type one more letter to look in every folder.	הקלד אות נוספת כדי לחפש בכל התיקיות.
+	No file has this name on Nextcloud.	אין קובץ בשם הזה ב-Nextcloud.
+	No other file has this name on Nextcloud.	אין קובץ נוסף בשם הזה ב-Nextcloud.
+	Only the first {n} files found are shown: type more of the name.	מוצגים רק {n} הקבצים הראשונים שנמצאו: הקלד עוד מהשם.
+	This Nextcloud server doesn't offer its list of favorites.	שרת Nextcloud הזה לא מציע את רשימת המועדפים.
+	This Nextcloud server doesn't offer its recent files.	שרת Nextcloud הזה לא מציע את הקבצים האחרונים.
+	Nextcloud couldn't list these files: {why}	Nextcloud לא הצליח להציג את הקבצים האלה: {why}
+	Files on Nextcloud	קבצים ב-Nextcloud
+	Show its folder	הצג את התיקייה שלו
+	Modified	שונה
+	Ascending	סדר עולה
+	Descending	סדר יורד
 	How do you want to attach these {n} files?	איך לצרף את {n} הקבצים האלה?
 	How do you want to attach {name}?	איך לצרף את {name}?
 	KB	ק״ב
@@ -3641,7 +3676,6 @@ kind	Home	בית
 	Nextcloud couldn't list this folder: {why}	Nextcloud לא הצליח להציג את התיקייה הזו: {why}
 	Note	הערה
 	Only the first {n} items of this folder are shown.	מוצגים רק {n} הפריטים הראשונים בתיקייה הזו.
-	Parent folder	תיקיית האב
 	Protect with a password	הגנה בסיסמה
 	Send it to them apart from the message.	שלחו אותה בנפרד מההודעה.
 	Sent attachments	קבצים מצורפים שנשלחו
@@ -3662,7 +3696,6 @@ kind	Home	בית
 	link ends on {date}	הקישור מסתיים ב-{date}
 	protected by a password	מוגן בסיסמה
 	{day}/{month}/{year}	{day}/{month}/{year}
-	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle לא הצליח לבקש את התיקייה הזו מ-Nextcloud.
 	uploading the file…	מעלה את הקובץ…
 	making the link…	יוצר את הקישור…
 	link not checked	הקישור לא נבדק
@@ -4026,6 +4059,11 @@ kind	Home	בית
 	Read the Inbox's hidden rule items (experimental)	לקרוא את פריטי הכללים הנסתרים של תיבת הדואר הנכנסת (נסיוני)
 	Read the permissions again	לקרוא את ההרשאות שוב
 	Remember the folder	לזכור את התיקייה
+	Find files on Nextcloud	למצוא קבצים ב-Nextcloud
+	Remember the view	לזכור את התצוגה
+	Keep the files chosen	לשמור את הקבצים שנבחרו
+	The search stopped on an error; try again	החיפוש נעצר בגלל שגיאה; נסה שוב
+	Too many searches are going: wait for one to end	יותר מדי חיפושים פועלים: המתן שאחד מהם יסתיים
 	Remove a link	להסיר קישור
 	Remove a server rule	להסיר כלל שרת
 	Remove a word from the dictionary	להסיר מילה מהמילון

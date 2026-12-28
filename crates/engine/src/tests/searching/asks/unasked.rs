@@ -145,6 +145,8 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
         "changes only how this computer shows things or how its window behaves",
         &[
             "cloud.folder",
+            "cloud.view",
+            "cloud.pick",
             "cloud.dismissReminder",
             "view.spelling",
             "view.signatureDashes",
@@ -475,6 +477,10 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
     (
         "asks the user's own Nextcloud server for its ready-made status messages (the request is sent, nothing is changed or said to anyone)",
         &["talk.predefinedStatuses"],
+    ),
+    (
+        "asks the user's own Nextcloud server which of their files changed last, have a star or are called so (the words looked for are sent; no file is fetched, nothing is changed or said to anyone)",
+        &["cloud.find"],
     ),
     (
         "asks the user's own Nextcloud server to search their conversations (the term is sent, nothing is changed or said to anyone)",

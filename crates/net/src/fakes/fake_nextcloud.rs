@@ -296,6 +296,11 @@ impl Data {
             let signed = self.who(get("Authorization")).signed();
             return self.preview_call(target, signed);
         }
+        if self.who(get("Authorization")).signed()
+            && let Some(found) = self.query_call(method, path, body)
+        {
+            return found;
+        }
         if Data::is_files(path) {
             if !self.who(get("Authorization")).signed() {
                 return (401, Value::Null);

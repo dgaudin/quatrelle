@@ -101,7 +101,7 @@ fn a_link_is_asked_then_ready() {
     s.run("compose.update", &json!({"subject": "Quote for the site"})).unwrap();
     // A listing says what the file is.
     let list = s.run("cloud.list", &json!({"account": "sample", "path": "/Plans"})).unwrap()["ask"].as_u64().unwrap();
-    assert!(matches!(&cloud_jobs(&mut s)[..], [cloud::Job::List { ask, path, .. }] if *ask == list && path == "/Plans"));
+    assert!(matches!(&cloud_jobs(&mut s)[..], [cloud::Job::List { ask, of: cloud::Place::Folder(path), .. }] if *ask == list && path == "/Plans"));
     let entry = CloudEntry {
         path: "/Plans/site.pdf".into(),
         name: "site.pdf".into(),
@@ -376,8 +376,8 @@ fn the_twenty_first_link_is_refused() {
     let r = s.run("compose.attachCloud", &json!({"account": "sample", "paths": ["/one-more.pdf"], "as": "link"}));
     assert!(matches!(&r, Err(CmdError::Disabled(m)) if m.contains("20")), "{r:?}");
     assert!(cloud_jobs(&mut s).is_empty());
-    let r = s.run("compose.attachCloud", &json!({"account": "sample", "paths": (0..21).map(|i| format!("/g{i}")).collect::<Vec<_>>(), "as": "copy"}));
-    assert!(matches!(&r, Err(CmdError::Params(_))), "at most 20 paths a call: {r:?}");
+    let r = s.run("compose.attachCloud", &json!({"account": "sample", "paths": (0..51).map(|i| format!("/g{i}")).collect::<Vec<_>>(), "as": "copy"}));
+    assert!(matches!(&r, Err(CmdError::Params(_))), "at most 50 paths a call: {r:?}");
     done(s);
 }
 

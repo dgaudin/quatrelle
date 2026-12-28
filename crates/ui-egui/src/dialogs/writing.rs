@@ -13,9 +13,9 @@ mod signatures;
 mod templates;
 pub use again::AgainForm;
 pub(crate) use again::menu_item as again_item;
-#[cfg(test)]
-pub(crate) use cloud::CloudStep;
 pub use cloud::{BigFileForm, CloudForm, RightsForm};
+#[cfg(test)]
+pub(crate) use cloud::{CloudScreen, CloudStep};
 pub use properties::PropertiesForm;
 pub(crate) use properties::{options_said, properties_button, sensitivity_name};
 pub use signatures::SignatureForm;

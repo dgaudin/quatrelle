@@ -577,7 +577,7 @@ pub(crate) fn pim_tour(a: &mut MailApp, ctx: &egui::Context) {
 /// the pieces of a message's links in each state, and the bar of passwords to send apart.
 pub(crate) fn cloud_tour(a: &mut MailApp, ctx: &egui::Context) {
     use quatrelle_engine::model::NextcloudCaps;
-    use quatrelle_engine::model::cloud::{CloudEntry, LinkId, LinkPolicy, LinkRights, Listing, SharedLink};
+    use quatrelle_engine::model::cloud::{CloudEntry, LinkId, LinkPolicy, LinkRights, Listing, Place, SharedLink};
     use quatrelle_engine::model::job::Secret;
     use quatrelle_engine::{LinkAttachment, LinkState, Listed, PasswordReminder};
     let account = quatrelle_engine::sample::SAMPLE_ACCOUNT;
@@ -605,16 +605,39 @@ pub(crate) fn cloud_tour(a: &mut MailApp, ctx: &egui::Context) {
     };
     let folder = CloudEntry { path: "/Projects/Drafts".into(), name: "Drafts".into(), folder: true, shareable: true, ..CloudEntry::default() };
     let listing = Listing { path: "/Projects".into(), entries: vec![folder, file("Plan.pdf", 240_000), file("film.mov", 90 << 20)], more: true };
-    a.session.cloud.listings.insert(1, Listed { account: account.into(), path: "/Projects".into(), listing: Some(listing), error: None });
     a.session
         .cloud
         .listings
-        .insert(2, Listed { account: account.into(), path: "/Gone".into(), listing: None, error: Some("Nextcloud answered 404".into()) });
-    let form = |path: &str, step, picked: Vec<String>| crate::dialogs::CloudForm {
+        .insert(1, Listed { account: account.into(), of: Place::Folder("/Projects".into()), listing: Some(listing), error: None });
+    a.session.cloud.listings.insert(
+        2,
+        Listed { account: account.into(), of: Place::Folder("/Gone".into()), listing: None, error: Some("Nextcloud answered 404".into()) },
+    );
+    a.session.cloud.listings.insert(
+        3,
+        Listed {
+            account: account.into(),
+            of: Place::Named("plan".into()),
+            listing: Some(Listing {
+                path: "/".into(),
+                entries: vec![CloudEntry {
+                    path: "/Archives/Plans/Plan 2025.pdf".into(),
+                    name: "Plan 2025.pdf".into(),
+                    favorite: true,
+                    ..file("x", 9)
+                }],
+                more: true,
+            }),
+            error: None,
+        },
+    );
+    for (n, of) in (4..).zip([Place::Recent, Place::Favorites]) {
+        a.session.cloud.listings.insert(n, Listed { account: account.into(), of, listing: Some(Listing::default()), error: None });
+    }
+    let form = |path: &str, step, picked: Vec<CloudEntry>| crate::dialogs::CloudForm {
         account: account.into(),
         accounts: vec![account.into(), "work".into()],
-        path: path.into(),
-        ask: 1,
+        here: crate::dialogs::CloudScreen { of: Place::Folder(path.into()), ..Default::default() },
         picked,
         step,
         as_link: true,
@@ -623,7 +646,12 @@ pub(crate) fn cloud_tour(a: &mut MailApp, ctx: &egui::Context) {
         ..crate::dialogs::CloudForm::default()
     };
     use crate::dialogs::CloudStep;
-    let both = vec!["/Projects/Plan.pdf".to_string(), "/Projects/film.mov".to_string()];
+    let both = vec![file("Plan.pdf", 240_000), file("film.mov", 90 << 20)];
+    let one = vec![file("Plan.pdf", 240_000)];
+    let typed = |of: Place, query: &str| {
+        let here = crate::dialogs::CloudScreen { of, query: query.into(), ..Default::default() };
+        Dialog::CloudFiles(Box::new(crate::dialogs::CloudForm { here, ..form("/Projects", CloudStep::Browse, Vec::new()) }))
+    };
     let shared = |id: u64, edit: bool, protected: bool| SharedLink {
         at: LinkId { id, token: format!("tok{id}"), path: format!("/f{id}") },
         rights: LinkRights { edit, expires: Some("2027-01-20".into()), ..LinkRights::default() },
@@ -638,8 +666,10 @@ pub(crate) fn cloud_tour(a: &mut MailApp, ctx: &egui::Context) {
         ..LinkAttachment::default()
     };
     for d in [
-        Dialog::CloudFiles(Box::new(form("/Projects", CloudStep::Browse, vec!["/Projects/Plan.pdf".into()]))),
+        Dialog::CloudFiles(Box::new(form("/Projects", CloudStep::Browse, one.clone()))),
         Dialog::CloudFiles(Box::new(form("/Gone", CloudStep::Browse, Vec::new()))),
+        typed(Place::Recent, ""),
+        typed(Place::Favorites, ""),
         Dialog::CloudFiles(Box::new(form("/Projects", CloudStep::Question, both.clone()))),
         Dialog::CloudFiles(Box::new(form("/Projects", CloudStep::Rights, both))),
         Dialog::LinkRights(Box::new(crate::dialogs::RightsForm::for_link(&a.session, &rights_of).unwrap())),
@@ -648,6 +678,22 @@ pub(crate) fn cloud_tour(a: &mut MailApp, ctx: &egui::Context) {
     ] {
         a.ui.dialog = Some(d);
         frame(ctx, a, vec![]);
+        frame(ctx, a, vec![key(Key::Escape, Modifiers::NONE)]);
+        assert!(a.ui.dialog.is_none(), "Escape closes dialogs");
+    }
+    // What a search says, and the account changed with files picked: Escape first undoes those.
+    let changing = crate::dialogs::CloudForm { leaving: Some("work".into()), ..form("/Projects", CloudStep::Browse, one) };
+    for d in [
+        typed(Place::Folder("/Projects".into()), "plan"),
+        typed(Place::Folder("/Projects".into()), "film"),
+        typed(Place::Recent, "plan"),
+        typed(Place::Favorites, "p"),
+        Dialog::CloudFiles(Box::new(changing)),
+    ] {
+        a.ui.dialog = Some(d);
+        frame(ctx, a, vec![]);
+        frame(ctx, a, vec![key(Key::Escape, Modifiers::NONE)]);
+        assert!(a.ui.dialog.is_some(), "still open");
         frame(ctx, a, vec![key(Key::Escape, Modifiers::NONE)]);
         assert!(a.ui.dialog.is_none(), "Escape closes dialogs");
     }

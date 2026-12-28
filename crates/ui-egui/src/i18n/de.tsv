@@ -3635,6 +3635,41 @@ kind	Home	Privat
 	Ends on	Endet am
 	Files shared as links:	Als Link geteilte Dateien:
 	For those who open the link	Für alle, die den Link öffnen
+	Search for a file by its name, in every folder	Datei nach ihrem Namen suchen, in allen Ordnern
+	Recent files	Zuletzt geänderte Dateien
+	Folders in between	Dazwischenliegende Ordner
+	Click a file to choose it, a folder to open it.	Klicken Sie auf eine Datei, um sie auszuwählen, auf einen Ordner, um ihn zu öffnen.
+	Keep them	Behalten
+	Change account	Konto wechseln
+	The files chosen are of this account: changing lets them go.	Die ausgewählten Dateien gehören zu diesem Konto: Beim Wechsel wird die Auswahl aufgehoben.
+	Attach 1 file	1 Datei anfügen
+	Attach {n} files	{n} Dateien anfügen
+	1 file, {size}	1 Datei, {size}
+	{n} files, {size}	{n} Dateien, {size}
+	At most {n} files are attached at once.	Es werden höchstens {n} Dateien auf einmal angefügt.
+	A message holds at most {n} links.	Eine Nachricht enthält höchstens {n} Links.
+	Elsewhere on Nextcloud	Anderswo auf Nextcloud
+	Among the recent files	Unter den zuletzt geänderten Dateien
+	Among the favorites	Unter den Favoriten
+	In this folder	In diesem Ordner
+	Quatrelle couldn't ask Nextcloud for these files.	Quatrelle konnte diese Dateien nicht bei Nextcloud anfragen.
+	No recent files.	Keine zuletzt geänderten Dateien.
+	No favorites yet: on Nextcloud, mark a file or a folder with the star to find it here.	Noch keine Favoriten: Markieren Sie in Nextcloud eine Datei oder einen Ordner mit dem Stern, um sie hier zu finden.
+	Quatrelle couldn't ask Nextcloud for this search.	Quatrelle konnte diese Suche nicht bei Nextcloud anfragen.
+	Nextcloud couldn't search: {why}	Nextcloud konnte nicht suchen: {why}
+	This Nextcloud server doesn't offer a search: only the files shown here are filtered.	Dieser Nextcloud-Server bietet keine Suche an: Nur die hier angezeigten Dateien werden gefiltert.
+	Type one more letter to look in every folder.	Geben Sie einen weiteren Buchstaben ein, um in allen Ordnern zu suchen.
+	No file has this name on Nextcloud.	Keine Datei mit diesem Namen auf Nextcloud.
+	No other file has this name on Nextcloud.	Keine weitere Datei mit diesem Namen auf Nextcloud.
+	Only the first {n} files found are shown: type more of the name.	Nur die ersten {n} gefundenen Dateien werden angezeigt: Geben Sie mehr vom Namen ein.
+	This Nextcloud server doesn't offer its list of favorites.	Dieser Nextcloud-Server bietet seine Favoritenliste nicht an.
+	This Nextcloud server doesn't offer its recent files.	Dieser Nextcloud-Server bietet die zuletzt geänderten Dateien nicht an.
+	Nextcloud couldn't list these files: {why}	Nextcloud konnte diese Dateien nicht auflisten: {why}
+	Files on Nextcloud	Dateien auf Nextcloud
+	Show its folder	Ordner der Datei anzeigen
+	Modified	Geändert
+	Ascending	Aufsteigend
+	Descending	Absteigend
 	How do you want to attach these {n} files?	Wie sollen diese {n} Dateien angehängt werden?
 	How do you want to attach {name}?	Wie soll {name} angehängt werden?
 	KB	KB
@@ -3644,7 +3679,6 @@ kind	Home	Privat
 	Nextcloud couldn't list this folder: {why}	Nextcloud konnte diesen Ordner nicht auflisten: {why}
 	Note	Notiz
 	Only the first {n} items of this folder are shown.	Nur die ersten {n} Einträge dieses Ordners werden angezeigt.
-	Parent folder	Übergeordneter Ordner
 	Protect with a password	Mit einem Passwort schützen
 	Send it to them apart from the message.	Senden Sie es getrennt von der Nachricht.
 	Sent attachments	Gesendete Anhänge
@@ -3665,7 +3699,6 @@ kind	Home	Privat
 	link ends on {date}	Link endet am {date}
 	protected by a password	mit Passwort geschützt
 	{day}/{month}/{year}	{day}.{month}.{year}
-	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle konnte diesen Ordner nicht bei Nextcloud anfragen.
 	uploading the file…	Datei wird hochgeladen…
 	making the link…	Link wird erstellt…
 	link not checked	Link nicht geprüft
@@ -4025,6 +4058,11 @@ kind	Home	Privat
 	Read the Inbox's hidden rule items (experimental)	Die versteckten Regelelemente des Posteingangs lesen (experimentell)
 	Read the permissions again	Die Berechtigungen erneut lesen
 	Remember the folder	Sich den Ordner merken
+	Find files on Nextcloud	Dateien auf Nextcloud finden
+	Remember the view	Sich die Ansicht merken
+	Keep the files chosen	Die ausgewählten Dateien behalten
+	The search stopped on an error; try again	Die Suche wurde durch einen Fehler beendet; versuchen Sie es erneut
+	Too many searches are going: wait for one to end	Zu viele Suchen laufen: Warten Sie, bis eine beendet ist
 	Remove a link	Einen Link entfernen
 	Remove a server rule	Eine Serverregel entfernen
 	Remove a word from the dictionary	Ein Wort aus dem Wörterbuch entfernen

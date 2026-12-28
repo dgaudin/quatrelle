@@ -44,7 +44,7 @@ pub use chat::{
     members_begun, members_of, messages_of, note_message_of, notes_of, overview_of, own_of, people_of, pinned_of, poll_begun, poll_of, predefined_of,
     preview_kind, reactors_of, rooms_of, shared_of, suggestions_of, talk_reference, threads_of,
 };
-pub use cloud::{link_of, link_policy_of, listing_of};
+pub use cloud::{files_found_of, link_of, link_policy_of, listing_of};
 pub(crate) use push::{PushEnd, PushLimits, PushNews, PushRun, spawn_channel};
 pub use push::{PushEndpoints, PushOffer, PushRefused, PushSignal, push_endpoints_of, push_frames_of, push_signal_of};
 pub use webdav::{FEDERATED_FILES, MAX_DOWNLOAD, MAX_UPLOAD, NUMBERED_MAX};

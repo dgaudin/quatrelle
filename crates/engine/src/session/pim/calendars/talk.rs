@@ -475,6 +475,7 @@ impl Session {
         }
         self.talk_reconcile();
         if back {
+            self.cloud_looked_at(account);
             self.cloud_retry_unshares(account);
         }
     }

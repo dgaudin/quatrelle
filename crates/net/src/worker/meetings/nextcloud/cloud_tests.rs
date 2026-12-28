@@ -65,7 +65,7 @@ fn a_list_is_answered_with_its_ask() {
     let server = fake_nextcloud::serve(files());
     let account = account(&server);
     let (mut pool, _) = signed_in("cloud-list", &account);
-    pool.submit(Job::Cloud { job: cloud::Job::List { ask: 3, account: account.clone(), path: "/Documents".into() } });
+    pool.submit(Job::Cloud { job: cloud::Job::List { ask: 3, account: account.clone(), of: cloud::Place::Folder("/Documents".into()) } });
     match cloud_of(&answers(&pool, 1)[0]) {
         cloud::Event::Listed { ask: 3, account, result: Ok(listing) } => {
             assert_eq!(account, "a1");
@@ -143,6 +143,33 @@ fn a_copy_and_an_upload_answer_from_their_own_threads() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A server that takes its time to look through all the folders holds nothing else back: a folder
+/// opened meanwhile is listed at once.
+#[test]
+fn a_slow_search_does_not_hold_a_folder_back() {
+    let slow = fake_nextcloud::serve(files());
+    let hold = Arc::default();
+    slow.data.lock().unwrap().dav.hold_queries = Some(Arc::clone(&hold));
+    let quick = fake_nextcloud::serve(files());
+    let (looked, listed) = (account(&slow), AccountConfig { id: "a2".into(), ..account(&quick) });
+    let (mut pool, creds) = signed_in("cloud-slow-search", &looked);
+    creds.set_secret(&listed, &secret_name(&listed), crate::fake_nextcloud::APP_PASSWORD).unwrap();
+    let of = cloud::Place::Named("plan".into());
+    pool.submit(Job::Cloud { job: cloud::Job::List { ask: 1, account: looked, of } });
+    hold.come();
+    pool.submit(Job::Cloud { job: cloud::Job::List { ask: 2, account: listed, of: cloud::Place::Folder("/Documents".into()) } });
+    let first = answers(&pool, 1);
+    assert!(matches!(first.first().map(cloud_of), Some(cloud::Event::Listed { ask: 2, result: Ok(_), .. })), "{first:?}");
+    hold.let_go();
+    match answers(&pool, 1).first().map(cloud_of) {
+        Some(cloud::Event::Listed { ask: 1, account, result: Ok(found) }) => {
+            assert_eq!(account, "a1");
+            assert_eq!(found.entries.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(), ["/Documents/plan.pdf"]);
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
 /// Four of an account's files going down at once: a fifth is refused at once, then goes once
 /// they have ended.
 #[test]
@@ -178,7 +205,7 @@ fn without_sign_in_every_cloud_job_says_sign_in() {
     let (mut pool, _) = pool("cloud-no-sign-in");
     let link = first_link("/Documents/plan.pdf");
     let jobs = [
-        cloud::Job::List { ask: 1, account: account.clone(), path: "/".into() },
+        cloud::Job::List { ask: 1, account: account.clone(), of: cloud::Place::Folder("/".into()) },
         cloud::Job::Share {
             ask: 2,
             account: account.clone(),
@@ -282,7 +309,7 @@ fn an_app_password_whose_login_isnt_the_id_lists_the_users_files() {
     let account = account(&server);
     let (mut pool, _) = signed_in("cloud-user-id", &account);
     for ask in [1, 2] {
-        pool.submit(Job::Cloud { job: cloud::Job::List { ask, account: account.clone(), path: "/Documents".into() } });
+        pool.submit(Job::Cloud { job: cloud::Job::List { ask, account: account.clone(), of: cloud::Place::Folder("/Documents".into()) } });
         match cloud_of(&answers(&pool, 1)[0]) {
             cloud::Event::Listed { result: Ok(listing), .. } => assert_eq!(listing.entries.len(), 2),
             other => panic!("{other:?}"),

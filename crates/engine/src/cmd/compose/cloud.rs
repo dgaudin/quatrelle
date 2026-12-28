@@ -17,8 +17,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"account": string (an account signed in to its Nextcloud), "path": string (a folder from the root: "/" or "/Folder")} (answers {"ask": number}; the listing comes later)"#)
         .when(has_cloud),
+        CommandSpec::new("cloud.find", "Find files on Nextcloud", "Message › Attach File › Browse Nextcloud", |s, v| {
+            let ask = s.cloud_find(p::req_str(v, "account")?, p::req_str(v, "what")?, p::str(v, "text"))?;
+            Ok(json!({ "ask": ask }))
+        })
+        .params(r#"{"account": string (an account signed in to its Nextcloud), "what": "recent" (the files last changed)|"favorites" (the ones with a star)|"name", "text"?: string (with "name": 2 to 100 characters of it)} (across all the folders; answers {"ask": number}; the listing comes later)"#)
+        .when(has_cloud),
         CommandSpec::new("compose.attachCloud", "Attach from Nextcloud", "Message › Attach File › Browse Nextcloud", attach_cloud)
-            .params(r#"{"account": string, "paths": [string] (files from the root, at most 20), "as": "link"|"copy", "rights"?: {"edit": bool, "download": bool, "expires": "YYYY-MM-DD"|null, "note": string} (a link's; the server's defaults without them), "password"?: string (one for the links made together)} (answers {"links": [number]} or {"copies": number})"#)
+            .params(r#"{"account": string, "paths": [string] (files from the root, at most 50, and 20 links in a message), "as": "link"|"copy", "rights"?: {"edit": bool, "download": bool, "expires": "YYYY-MM-DD"|null, "note": string} (a link's; the server's defaults without them), "password"?: string (one for the links made together)} (answers {"links": [number]} or {"copies": number})"#)
             .when(has_compose)
             // A public link is made: asked. A copy is only read from the user's own server.
             .asks_when(|_, v| p::str(v, "as") != Some("copy")),
@@ -71,7 +77,24 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.cloud_remember_folder(p::req_str(v, "account")?, p::req_str(v, "path")?)
         })
         .params(r#"{"account": string, "path": string (a folder from the root)} (the Nextcloud window opens there next time)"#),
+        CommandSpec::new("cloud.view", "Remember the view", "Message › Attach File › Browse Nextcloud", |s, v| s.cloud_keep_view(p::req_str(v, "view")?))
+            .params(r#"{"view": "recent"|"favorites"|"files"} (the Nextcloud window opens on it next time)"#),
+        CommandSpec::new("cloud.pick", "Keep the files chosen", "Message › Attach File › Browse Nextcloud", |s, v| {
+            let account = p::req_str(v, "account")?;
+            s.cloud_pick(account, &paths_param(v)?)
+        })
+        .params(r#"{"account": string, "paths": [string] (files seen in a listing, at most 50)} (what is known of them is kept until they're attached)"#),
     ]
+}
+
+/// The files a command is given, from the root.
+fn paths_param(v: &Value) -> Result<Vec<String>, CmdError> {
+    let list = v.get("paths").and_then(Value::as_array).ok_or_else(|| CmdError::Params("`paths` (a list of strings) is required".into()))?;
+    if list.len() > crate::PATHS_MAX {
+        return Err(CmdError::Params(format!("`paths` holds at most {} files", crate::PATHS_MAX)));
+    }
+    let paths = list.iter().map(|x| x.as_str().map(str::to_string)).collect::<Option<Vec<String>>>();
+    paths.ok_or_else(|| CmdError::Params("`paths` is a list of strings".into()))
 }
 
 fn link_param(v: &Value) -> Result<u64, CmdError> {
@@ -85,12 +108,7 @@ fn has_cloud(s: &Session) -> Option<&'static str> {
 
 fn attach_cloud(s: &mut Session, v: &Value) -> CmdResult {
     let account = p::req_str(v, "account")?;
-    let list = v.get("paths").and_then(Value::as_array).ok_or_else(|| CmdError::Params("`paths` (a list of strings) is required".into()))?;
-    if list.len() > crate::PATHS_MAX {
-        return Err(CmdError::Params(format!("`paths` holds at most {} files", crate::PATHS_MAX)));
-    }
-    let paths = list.iter().map(|x| x.as_str().map(str::to_string)).collect::<Option<Vec<String>>>();
-    let paths = paths.ok_or_else(|| CmdError::Params("`paths` is a list of strings".into()))?;
+    let paths = paths_param(v)?;
     let as_link = match p::str(v, "as") {
         Some("link") => true,
         Some("copy") => false,

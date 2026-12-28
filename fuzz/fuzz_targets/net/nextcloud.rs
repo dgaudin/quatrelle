@@ -8,15 +8,19 @@
 //! read from a file (kept as https, of its own origin, kept again unchanged, its app password's
 //! name the same) and a Talk link (its origin the link's, its token a token). The bytes as a
 //! folder's listing (WebDAV's `PROPFIND`): at most `MAX_ENTRIES` entries, each a plain path right
-//! in the folder listed, its name shown safely, folders first. The bytes as JSON: a share (a public
+//! in the folder listed, its name shown safely, folders first; and as what a query across the folders
+//! found (`SEARCH`, `REPORT`): no more than asked for, each once, a plain path under the user's
+//! files. What was looked for in those names marks whole letters, in order. The bytes as JSON: a share (a public
 //! link only with a valid token, a plain path, a real end day, a bounded note) and the sharing
 //! settings of the capabilities (no link unless they say so).
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use quatrelle_model::job::cloud::{LinkPolicy, MAX_ENTRIES, MAX_LINK_NOTE, valid_date, valid_share_token};
+use quatrelle_model::job::cloud::{
+    CloudEntry, FOUND_MAX, LinkPolicy, MAX_ENTRIES, MAX_LINK_NOTE, TERM_MAX, TERM_MIN, name_marks, search_term, valid_date, valid_share_token,
+};
 use quatrelle_model::{NextcloudError, nextcloud_secret, same_origin, talk_link_parts, valid_nextcloud_base, valid_talk_token};
-use quatrelle_net::nextcloud::{link_of, link_policy_of, listing_of, login_answer_of, login_flow_of, ocs_data, refusal_of};
+use quatrelle_net::nextcloud::{files_found_of, link_of, link_policy_of, listing_of, login_answer_of, login_flow_of, ocs_data, refusal_of};
 
 /// The servers the answers are read for, the first byte choosing.
 const BASES: [&str; 3] = ["https://cloud.example.org", "https://example.org/nextcloud", "https://[::1]:8443"];
@@ -27,6 +31,27 @@ fn status_of(data: &[u8]) -> u16 {
         [a, b, ..] => u16::from_be_bytes([*a, *b]),
         [a] => u16::from(*a),
         [] => 200,
+    }
+}
+
+/// A file or folder kept from an answer: a plain path from the user's root, a name on one line.
+fn plain(entry: &CloudEntry) {
+    assert!(entry.path.starts_with('/') && entry.path.len() <= 4096, "{:?}", entry.path);
+    for part in entry.path.split('/').skip(1) {
+        assert!(!part.is_empty() && part.len() <= 255 && part != "." && part != ".." && !part.contains('\\'), "{:?}", entry.path);
+    }
+    assert!(!entry.path.chars().any(char::is_control), "{:?}", entry.path);
+    assert!(!entry.name.is_empty(), "{:?}", entry.path);
+    assert!(!entry.name.chars().any(|c| c.is_control() || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')), "{:?}", entry.name);
+}
+
+/// What `typed` marks in `name`: whole letters, in order, none touching another.
+fn marked(name: &str, typed: &str) {
+    let mut end = None;
+    for mark in name_marks(name, typed).into_iter().flatten() {
+        assert!(name.get(mark.clone()).is_some_and(|m| !m.is_empty()), "{mark:?} of {name:?} for {typed:?}");
+        assert!(end.is_none_or(|end| end < mark.start), "{mark:?} of {name:?} for {typed:?}");
+        end = Some(mark.end);
     }
 }
 
@@ -78,14 +103,32 @@ fuzz_target!(|data: &[u8]| {
     assert_eq!(listing.path, folder);
     assert!(listing.entries.len() <= MAX_ENTRIES && (!listing.more || listing.entries.len() == MAX_ENTRIES));
     for entry in &listing.entries {
-        let (parent, last) = entry.path.rsplit_once('/').unwrap_or_default();
+        plain(entry);
+        let (parent, _) = entry.path.rsplit_once('/').unwrap_or_default();
         assert_eq!(if parent.is_empty() { "/" } else { parent }, folder, "{:?}", entry.path);
-        assert!(!last.is_empty() && last.len() <= 255 && last != "." && last != ".." && !last.contains('\\'), "{:?}", entry.path);
-        assert!(!entry.path.chars().any(char::is_control), "{:?}", entry.path);
-        assert!(!entry.name.is_empty(), "{:?}", entry.path);
-        assert!(!entry.name.chars().any(|c| c.is_control() || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')), "{:?}", entry.name);
     }
     assert!(listing.entries.windows(2).all(|w| w[0].folder >= w[1].folder), "folders first");
+    // The same bytes as what a search found, and the start of them as what was looked for.
+    let most = if data.first().copied().unwrap_or_default() % 2 == 0 { FOUND_MAX } else { 2 };
+    let found = files_found_of(&String::from_utf8_lossy(body), &root, most);
+    assert!(found.entries.len() <= most && (!found.more || found.entries.len() == most));
+    let typed: String = String::from_utf8_lossy(body).chars().take(12).collect();
+    let mut paths = std::collections::BTreeSet::new();
+    for entry in &found.entries {
+        plain(entry);
+        assert!(paths.insert(&entry.path), "twice: {:?}", entry.path);
+        marked(&entry.name, &typed);
+    }
+    let (one, two) = body.split_at(body.len() / 2);
+    let (name, typed) = (String::from_utf8_lossy(one), String::from_utf8_lossy(two));
+    marked(&name, &typed);
+    if let Some(term) = search_term(&typed) {
+        assert!((TERM_MIN..=TERM_MAX).contains(&term.chars().count()) && !term.chars().any(char::is_control), "{term:?}");
+        assert_eq!(search_term(&term).as_deref(), Some(term.as_str()), "looked for as it is");
+        // A name that is what was typed holds it.
+        assert!(name_marks(&term, &term).is_some(), "{term:?}");
+        marked(&term, &term);
+    }
     // A share, alone or in a list, and the sharing settings, at the root or where they belong.
     let json: serde_json::Value = serde_json::from_slice(body).unwrap_or_default();
     let shares = std::iter::once(&json).chain(json.as_array().into_iter().flatten());

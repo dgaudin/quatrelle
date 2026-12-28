@@ -22,7 +22,7 @@ use super::cloud::{ASKS_MAX, Asked, PasswordReminder};
 use super::*;
 
 /// The most files attached from Nextcloud in one call.
-pub const PATHS_MAX: usize = 20;
+pub const PATHS_MAX: usize = 50;
 /// The longest path taken, in bytes.
 const PATH_MAX: usize = 4096;
 /// The longest label of a link, in characters.
@@ -101,14 +101,12 @@ impl Session {
         Ok(a.config.clone())
     }
 
-    /// What the newest listing of `account` that has the file `path` says of it.
-    fn cloud_entry(&self, account: &str, path: &str) -> Option<&cloud::CloudEntry> {
-        self.cloud
-            .listings
-            .values()
-            .rev()
-            .filter(|l| l.account == account)
-            .find_map(|l| l.listing.as_ref().and_then(|x| x.entries.iter().find(|e| e.path == path)))
+    /// What the newest listing of `account` that has the file `path` says of it, else what was
+    /// known of it when it was chosen.
+    pub(super) fn cloud_entry(&self, account: &str, path: &str) -> Option<&cloud::CloudEntry> {
+        let listed = self.cloud.listings.values().rev().filter(|l| l.account == account);
+        let chosen = self.cloud.picked.iter().rev().find(|(a, e)| a == account && e.path == path).map(|(_, e)| e);
+        listed.filter_map(|l| l.listing.as_ref()).find_map(|x| x.entries.iter().find(|e| e.path == path)).or(chosen)
     }
 
     /// Attach the files `paths` of `account`'s Nextcloud to the message being written: as links

@@ -66,7 +66,7 @@ fn every_job_has_its_refusal() {
         };
     }
     let cases = [
-        (Job::List { ask: 1, account: account.clone(), path: "/".into() }, Event::Listed { ask: 1, account: "a1".into(), result: err!() }),
+        (Job::List { ask: 1, account: account.clone(), of: Place::Recent }, Event::Listed { ask: 1, account: "a1".into(), result: err!() }),
         (
             Job::Share {
                 ask: 2,

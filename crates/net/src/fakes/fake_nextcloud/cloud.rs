@@ -7,7 +7,8 @@
 use super::*;
 use crate::http::pct;
 
-/// When every entry was last changed, as WebDAV writes it.
+/// When an entry was last changed unless a test says otherwise ([`Files::changed`]), as WebDAV
+/// writes it.
 const MODIFIED: &str = "Fri, 11 Dec 2026 09:30:00 GMT";
 
 impl Data {
@@ -45,7 +46,7 @@ impl Data {
     }
 
     /// One `<d:response>`: a folder when `content` is `None`.
-    fn entry(&self, root: &str, path: &str, content: Option<&str>, id: usize) -> String {
+    pub(super) fn entry(&self, root: &str, path: &str, content: Option<&str>, id: usize) -> String {
         let mut href = root.to_string();
         for segment in path.split('/').filter(|s| !s.is_empty()) {
             href.push('/');
@@ -66,11 +67,13 @@ impl Data {
                 )
             }
         };
+        let changed = self.dav.changed.get(path).map_or_else(|| MODIFIED.to_string(), |at| crate::fake_graph::http_date(*at));
         format!(
-            "<d:response><d:href>{href}</d:href><d:propstat><d:prop>{kind}<d:getlastmodified>{MODIFIED}</d:getlastmodified>\
-             <oc:fileid>{}</oc:fileid><oc:permissions>{perms}</oc:permissions></d:prop>\
+            "<d:response><d:href>{href}</d:href><d:propstat><d:prop>{kind}<d:getlastmodified>{changed}</d:getlastmodified>\
+             <oc:fileid>{}</oc:fileid><oc:permissions>{perms}</oc:permissions><oc:favorite>{}</oc:favorite></d:prop>\
              <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>",
-            100 + id
+            100 + id,
+            u8::from(self.dav.starred.contains(path))
         )
     }
 }

@@ -14,6 +14,7 @@ mod options;
 mod sent_links;
 mod templates;
 pub use cloud::{CLOUD_UNSHARES, CloudState, LISTINGS_MAX, Listed, PasswordReminder, PendingUnshare, new_link_password};
+pub(in crate::session) use cloud::{is_first_view, lenient_view};
 pub use links::{LinkAttachment, LinkState, PATHS_MAX};
 pub use look::{FONT_NAME_MAX, WritingLook, font_name};
 pub use mime::rich::template::template_title;

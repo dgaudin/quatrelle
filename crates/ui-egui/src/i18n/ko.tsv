@@ -3634,6 +3634,41 @@ kind	Home	집
 	Ends on	종료일
 	Files shared as links:	링크로 공유한 파일:
 	For those who open the link	링크를 여는 사람에게
+	Search for a file by its name, in every folder	모든 폴더에서 이름으로 파일 검색
+	Recent files	최근 파일
+	Folders in between	중간 폴더
+	Click a file to choose it, a folder to open it.	파일을 클릭하면 선택되고, 폴더를 클릭하면 열립니다.
+	Keep them	유지
+	Change account	계정 바꾸기
+	The files chosen are of this account: changing lets them go.	선택한 파일은 이 계정의 파일입니다. 계정을 바꾸면 선택이 해제됩니다.
+	Attach 1 file	파일 1개 첨부
+	Attach {n} files	파일 {n}개 첨부
+	1 file, {size}	파일 1개, {size}
+	{n} files, {size}	파일 {n}개, {size}
+	At most {n} files are attached at once.	한 번에 첨부할 수 있는 파일은 최대 {n}개입니다.
+	A message holds at most {n} links.	메시지 하나에는 링크를 최대 {n}개까지 넣을 수 있습니다.
+	Elsewhere on Nextcloud	Nextcloud의 다른 위치
+	Among the recent files	최근 파일 중
+	Among the favorites	즐겨찾기 중
+	In this folder	이 폴더
+	Quatrelle couldn't ask Nextcloud for these files.	Quatrelle이 Nextcloud에 이 파일을 요청하지 못했습니다.
+	No recent files.	최근 파일이 없습니다.
+	No favorites yet: on Nextcloud, mark a file or a folder with the star to find it here.	아직 즐겨찾기가 없습니다. Nextcloud에서 파일이나 폴더에 별표를 표시하면 여기에 나타납니다.
+	Quatrelle couldn't ask Nextcloud for this search.	Quatrelle이 Nextcloud에 이 검색을 요청하지 못했습니다.
+	Nextcloud couldn't search: {why}	Nextcloud에서 검색하지 못했습니다: {why}
+	This Nextcloud server doesn't offer a search: only the files shown here are filtered.	이 Nextcloud 서버는 검색을 제공하지 않습니다. 여기에 표시된 파일만 필터링됩니다.
+	Type one more letter to look in every folder.	모든 폴더에서 검색하려면 한 글자 더 입력하세요.
+	No file has this name on Nextcloud.	Nextcloud에 이 이름의 파일이 없습니다.
+	No other file has this name on Nextcloud.	Nextcloud에 이 이름의 다른 파일이 없습니다.
+	Only the first {n} files found are shown: type more of the name.	찾은 파일 중 처음 {n}개만 표시합니다. 이름을 더 입력하세요.
+	This Nextcloud server doesn't offer its list of favorites.	이 Nextcloud 서버는 즐겨찾기 목록을 제공하지 않습니다.
+	This Nextcloud server doesn't offer its recent files.	이 Nextcloud 서버는 최근 파일을 제공하지 않습니다.
+	Nextcloud couldn't list these files: {why}	Nextcloud에서 이 파일 목록을 가져오지 못했습니다: {why}
+	Files on Nextcloud	Nextcloud의 파일
+	Show its folder	폴더 표시
+	Modified	수정한 날짜
+	Ascending	오름차순
+	Descending	내림차순
 	How do you want to attach these {n} files?	이 파일 {n}개를 어떻게 첨부할까요?
 	How do you want to attach {name}?	{name}을(를) 어떻게 첨부할까요?
 	KB	KB
@@ -3643,7 +3678,6 @@ kind	Home	집
 	Nextcloud couldn't list this folder: {why}	Nextcloud에서 이 폴더 목록을 가져오지 못했습니다: {why}
 	Note	메모
 	Only the first {n} items of this folder are shown.	이 폴더의 처음 {n}개 항목만 표시합니다.
-	Parent folder	상위 폴더
 	Protect with a password	암호로 보호
 	Send it to them apart from the message.	메시지와 따로 보내세요.
 	Sent attachments	보낸 첨부 파일
@@ -3664,7 +3698,6 @@ kind	Home	집
 	link ends on {date}	링크 종료일: {date}
 	protected by a password	암호로 보호됨
 	{day}/{month}/{year}	{year}. {month}. {day}.
-	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle이 Nextcloud에 이 폴더를 요청하지 못했습니다.
 	uploading the file…	파일 업로드 중…
 	making the link…	링크 만드는 중…
 	link not checked	링크 확인 안 됨
@@ -4028,6 +4061,11 @@ kind	Home	집
 	Read the Inbox's hidden rule items (experimental)	받은편지함의 숨겨진 규칙 항목 읽기(실험적)
 	Read the permissions again	권한 다시 읽기
 	Remember the folder	폴더 기억
+	Find files on Nextcloud	Nextcloud에서 파일 찾기
+	Remember the view	보기 기억
+	Keep the files chosen	선택한 파일 유지
+	The search stopped on an error; try again	오류로 검색이 중단되었습니다. 다시 시도하세요
+	Too many searches are going: wait for one to end	진행 중인 검색이 너무 많습니다. 하나가 끝날 때까지 기다리세요
 	Remove a link	링크 제거
 	Remove a server rule	서버 규칙 제거
 	Remove a word from the dictionary	사전에서 단어 제거

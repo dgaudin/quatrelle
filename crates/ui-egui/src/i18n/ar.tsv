@@ -3640,6 +3640,41 @@ kind	Home	المنزل
 	Ends on	ينتهي في
 	Files shared as links:	ملفات مشاركة كروابط:
 	For those who open the link	لمن يفتح الرابط
+	Search for a file by its name, in every folder	ابحث عن ملف باسمه في كل المجلدات
+	Recent files	الملفات الأخيرة
+	Folders in between	المجلدات الوسيطة
+	Click a file to choose it, a folder to open it.	انقر على ملف لاختياره، وعلى مجلد لفتحه.
+	Keep them	الإبقاء عليها
+	Change account	تغيير الحساب
+	The files chosen are of this account: changing lets them go.	الملفات المختارة تخص هذا الحساب: تغييره يلغي الاختيار.
+	Attach 1 file	إرفاق ملف واحد
+	Attach {n} files	إرفاق الملفات ({n})
+	1 file, {size}	ملف واحد، {size}
+	{n} files, {size}	الملفات: {n}، {size}
+	At most {n} files are attached at once.	يمكن إرفاق {n} ملفًا كحد أقصى في المرة الواحدة.
+	A message holds at most {n} links.	تحمل الرسالة {n} رابطًا كحد أقصى.
+	Elsewhere on Nextcloud	في مكان آخر على Nextcloud
+	Among the recent files	ضمن الملفات الأخيرة
+	Among the favorites	ضمن المفضلة
+	In this folder	في هذا المجلد
+	Quatrelle couldn't ask Nextcloud for these files.	تعذّر على Quatrelle طلب هذه الملفات من Nextcloud.
+	No recent files.	لا توجد ملفات حديثة.
+	No favorites yet: on Nextcloud, mark a file or a folder with the star to find it here.	لا توجد مفضلات بعد: ضع نجمة على ملف أو مجلد في Nextcloud لتجده هنا.
+	Quatrelle couldn't ask Nextcloud for this search.	تعذّر على Quatrelle طلب هذا البحث من Nextcloud.
+	Nextcloud couldn't search: {why}	تعذّر على Nextcloud البحث: {why}
+	This Nextcloud server doesn't offer a search: only the files shown here are filtered.	لا يوفّر خادم Nextcloud هذا البحث: تُصفّى الملفات المعروضة هنا فقط.
+	Type one more letter to look in every folder.	اكتب حرفًا آخر للبحث في كل المجلدات.
+	No file has this name on Nextcloud.	لا يوجد ملف بهذا الاسم على Nextcloud.
+	No other file has this name on Nextcloud.	لا يوجد ملف آخر بهذا الاسم على Nextcloud.
+	Only the first {n} files found are shown: type more of the name.	تُعرض أول الملفات التي عُثر عليها فقط ({n}): اكتب المزيد من الاسم.
+	This Nextcloud server doesn't offer its list of favorites.	لا يوفّر خادم Nextcloud هذا قائمة المفضلة.
+	This Nextcloud server doesn't offer its recent files.	لا يوفّر خادم Nextcloud هذا الملفات الأخيرة.
+	Nextcloud couldn't list these files: {why}	تعذّر على Nextcloud عرض هذه الملفات: {why}
+	Files on Nextcloud	الملفات على Nextcloud
+	Show its folder	إظهار مجلده
+	Modified	آخر تعديل
+	Ascending	تصاعدي
+	Descending	تنازلي
 	How do you want to attach these {n} files?	كيف تريد إرفاق هذه الملفات ({n})؟
 	How do you want to attach {name}?	كيف تريد إرفاق {name}؟
 	KB	ك.ب
@@ -3649,7 +3684,6 @@ kind	Home	المنزل
 	Nextcloud couldn't list this folder: {why}	تعذّر على Nextcloud عرض هذا المجلد: {why}
 	Note	ملاحظة
 	Only the first {n} items of this folder are shown.	تُعرض أول {n} عناصر فقط من هذا المجلد.
-	Parent folder	المجلد الأعلى
 	Protect with a password	الحماية بكلمة مرور
 	Send it to them apart from the message.	أرسلها بشكل منفصل عن الرسالة.
 	Sent attachments	المرفقات المرسلة
@@ -3670,7 +3704,6 @@ kind	Home	المنزل
 	link ends on {date}	ينتهي الرابط في {date}
 	protected by a password	محمي بكلمة مرور
 	{day}/{month}/{year}	{day}/{month}/{year}
-	Quatrelle couldn't ask Nextcloud for this folder.	تعذّر على Quatrelle طلب هذا المجلد من Nextcloud.
 	uploading the file…	جارٍ رفع الملف…
 	making the link…	جارٍ إنشاء الرابط…
 	link not checked	لم يُتحقق من الرابط
@@ -4034,6 +4067,11 @@ kind	Home	المنزل
 	Read the Inbox's hidden rule items (experimental)	قراءة عناصر القواعد المخفية في البريد الوارد (تجريبي)
 	Read the permissions again	قراءة الأذونات مرة أخرى
 	Remember the folder	تذكُّر المجلد
+	Find files on Nextcloud	العثور على ملفات على Nextcloud
+	Remember the view	تذكُّر العرض
+	Keep the files chosen	الاحتفاظ بالملفات المختارة
+	The search stopped on an error; try again	توقّف البحث بسبب خطأ؛ حاول مجددًا
+	Too many searches are going: wait for one to end	عمليات البحث الجارية كثيرة جدًا: انتظر انتهاء إحداها
 	Remove a link	إزالة رابط
 	Remove a server rule	إزالة قاعدة خادم
 	Remove a word from the dictionary	إزالة كلمة من القاموس

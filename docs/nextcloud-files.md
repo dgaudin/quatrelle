@@ -14,20 +14,45 @@ Nothing here is in the browser build, which only speaks JMAP.
 While no account is signed in to a Nextcloud, **Message › Attach File** behaves as it always has.
 Once one is, it opens a menu: **Browse This PC…** and **Browse Nextcloud…**.
 
-**Browse Nextcloud…** opens a window on the files of the message's account's Nextcloud (with
-several signed in, a choice of the account at its top, the message's first). It opens on the
-folder last browsed for that account, else the root.
+**Browse Nextcloud…** opens a window on the files of the message's account's Nextcloud, the search
+at its top having the keyboard. Quatrelle remembers which of three ways in was chosen last:
 
-- Each row has the file's name, size and last change; a folder opens with a double-click, the row
-  above the list goes up, and the trail of folders at the top goes back to any of them.
-- A click picks a file, Ctrl adds or removes one, Shift picks the files between. Folders aren't
-  attached.
+- **Recent**: the 50 files last changed, the newest first, wherever they are. It is what the window
+  opens on the first time.
+- **Favorites**: the files and folders marked with a star on Nextcloud.
+- **All files**: the folders, from the one last seen for that account (once more: from the root).
+
+With several accounts signed in, the one whose files are shown is chosen under them (the message's
+first).
+
+**Search.** The first letter already filters what is shown. From two letters on, once the typing
+has stopped for 0.4 seconds (or at once with Enter), Nextcloud is asked for every file and folder of
+that name, in all the folders: they come under **Elsewhere on Nextcloud**, each with its folder,
+which its button (or a right-click) shows. Several words are looked for each on its own, in any
+order. Neither case nor, in what is shown already, accents count; for the other folders, accents are
+as the server compares them. Only names are looked in, never what the files contain. 200 results
+at most are shown, and a line says when there are more. A server that has no search says so: the
+folders still filter. Escape empties the search, then closes the window.
+
+**The list.** A click opens a folder; a click picks a file, or lets it go, and a double-click
+attaches (Ctrl and Shift work as elsewhere). The path over the list goes back to any of its folders;
+too long, it is cut in its middle, what is left out in a menu. The arrow at its left (Alt+Left)
+goes back to the screen before, where it was. **Name**, **Modified** and **Size** sort, folders
+always first. The keyboard does it all: the arrows from the search into the list, Enter to open or
+attach, Space to pick, Backspace to go up, Ctrl+F to come back to the search.
+
+**The files picked** stay under the list whatever it shows, each with its ×: files of several
+folders go together, 50 at most at once. They are of one account: choosing another asks before
+letting them go. The window's corner makes it bigger or smaller.
+
+Then:
+
 - **Attach** asks once for the files picked: **Share a link — the file stays on your Nextcloud**
   (the default) or **Attach a copy**. A choice that can't be made is greyed and says why: a file
   the server doesn't let the user share, or copies that would take the message over 25 MB. When
   the server allows no public links, the files come as copies without a question.
-- A folder that can't be listed is said in words (sign in again, the folder is gone, the server is
-  busy), with **Try again**.
+- What can't be listed is said in words (sign in again, the folder is gone, the server is busy),
+  with **Try again**.
 
 ## 2. Links and their pieces
 
@@ -121,13 +146,19 @@ links on Nextcloud, where their label finds them.
   the message as a whole.
 - Of several big files attached at once, only the first is offered as a link; the others are
   refused as before.
-- At most 20 links in a message, 5,000 entries shown in a folder (a line says when there are more).
+- At most 20 links in a message (past them, the files picked can only go as copies), 5,000 entries
+  shown in a folder (a line says when there are more).
+- **The search is the server's.** Whether it reads accents away is up to it. It is asked with
+  WebDAV `SEARCH`, the favorites with `REPORT`: a proxy in front of Nextcloud that lets neither
+  through has the window say that there is no search.
 
 ## 8. What is hostile, and what is protected
 
 | Hostile | Protection |
 |---|---|
 | A folder's listing (names, addresses, sizes, dates, permissions) | Read within bounds (size, depth, 5,000 entries); every address brought back under the user's root and checked, else ignored; names drawn on one line without control or bidi characters, never clickable. |
+| What is typed in the search | One line, 2 to 100 characters, 8 words; escaped for XML and for `like` (`%`, `_`), and what the server answers to such a sign checked again; one search at a time, the last one typed replacing the one that waits; never in a log. |
+| What a search, the recent files or the favorites answer | Read within the same bounds as a folder's listing; every address brought back under the user's root and checked, else left out; 200, 50 and 5,000 entries at most; an answer to what isn't typed any more never shown. |
 | The server's answer to a new link | Bounded; its token checked (letters, figures, `-`, `_`, 64 at most); the link's address built by Quatrelle from the account's server, never taken from the answer. |
 | A server that ignores a link's setting | The rights read back after every change; a link more open than asked is taken off, and that is said. |
 | A draft's link headers (drafts come from the mail server) | Written only in a draft's copy, never read on a message received; at most 20, every field bounded, token and path checked, the server one the user set up; the address rebuilt; each link checked on Nextcloud (a public link, the same token, the same path, a file) when the draft is reopened and before any change or removal; a header set aside is said, never silently. |

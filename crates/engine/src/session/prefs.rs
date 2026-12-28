@@ -5,6 +5,7 @@
 
 use quatrelle_model::pim::teams::MeetingAccess;
 
+use super::writing::{is_first_view, lenient_view};
 use super::*;
 
 mod calendar_look;
@@ -97,6 +98,10 @@ pub struct Prefs {
     /// The folder of each account's Nextcloud last browsed for a file to attach (`cloud.folder`).
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub cloud_folders: std::collections::BTreeMap<String, String>,
+    /// How the window of Nextcloud's files opens: on the recent ones, the favorites or the
+    /// folders, as last chosen (`cloud.view`).
+    #[serde(skip_serializing_if = "is_first_view", deserialize_with = "lenient_view")]
+    pub cloud_view: quatrelle_model::cloud::View,
     /// The folder of each account's Nextcloud big files are put up in, kept once made so it
     /// doesn't change with the interface's language.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -563,6 +568,7 @@ impl Default for Prefs {
             calendar_colors: std::collections::BTreeMap::new(),
             calendar_order: std::collections::BTreeMap::new(),
             cloud_folders: std::collections::BTreeMap::new(),
+            cloud_view: Default::default(),
             cloud_upload_folders: std::collections::BTreeMap::new(),
             removed_calendars: BTreeSet::new(),
             calendars_side_by_side: false,

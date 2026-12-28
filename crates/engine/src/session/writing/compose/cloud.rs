@@ -6,16 +6,22 @@
 //! block of links.
 //!
 //! What is hostile here: the worker's answers are taken only for a job asked, of the same
-//! account; a link made for a message gone is taken off as it comes. What is kept is bounded:
-//! [`LISTINGS_MAX`] listings, [`ASKS_MAX`] jobs waiting, [`UNSHARES_MAX`] links to take off (for
+//! account; a link made for a message gone is taken off as it comes. What is kept is bounded: the
+//! listings (`cloud/listing.rs`), [`ASKS_MAX`] jobs waiting, [`UNSHARES_MAX`] links to take off (for
 //! at most [`UNSHARE_DAYS`] days). The links to take off hold no secret: an account, the share's
 //! id, its token and its path, read again before anything is deleted.
 
 use quatrelle_model::NextcloudError;
-use quatrelle_model::job::cloud::{self, LINK_LOOSER, LinkId, LinkPolicy, LinkRights, Listing, PasswordChange};
+use quatrelle_model::job::cloud::{self, LINK_LOOSER, LinkId, LinkPolicy, LinkRights, PasswordChange};
 use serde_json::json;
 
+use super::links::PATHS_MAX;
 use super::*;
+
+mod listing;
+
+pub use listing::{LISTINGS_MAX, Listed};
+pub(in crate::session) use listing::{is_first_view, lenient_view};
 
 /// The file of the links to take off that couldn't be ([`PendingUnshare`]).
 pub const CLOUD_UNSHARES: &str = "cloud-unshares.json";
@@ -23,8 +29,6 @@ pub const CLOUD_UNSHARES: &str = "cloud-unshares.json";
 const UNSHARES_MAX: usize = 500;
 /// The days a link to take off is tried again, then given up.
 const UNSHARE_DAYS: i64 = 30;
-/// The most listings kept for the window: past it, the oldest goes.
-pub const LISTINGS_MAX: usize = 8;
 /// The most jobs on Nextcloud's files waiting for an answer.
 pub(super) const ASKS_MAX: usize = 256;
 /// Why a link read again failed: the server no longer has it.
@@ -33,16 +37,6 @@ const LINK_GONE: &str = "This link is gone";
 const WHY_MAX: usize = 300;
 /// The largest [`CLOUD_UNSHARES`] read.
 const UNSHARES_FILE_MAX: u64 = 4 << 20;
-
-/// A folder listed for the window, by the number of its ask: `listing` and `error` both empty
-/// while it's on its way.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Listed {
-    pub account: String,
-    pub path: String,
-    pub listing: Option<Listing>,
-    pub error: Option<String>,
-}
 
 /// A link to take off that couldn't be (the server was away or busy).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,8 +58,8 @@ pub struct PasswordReminder {
 /// A job on Nextcloud's files asked and not answered yet.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Asked {
-    /// A folder listed ([`CloudState::listings`]).
-    List { account: String },
+    /// A place listed ([`CloudState::listings`]), asked at `since` by the session's clock.
+    List { account: String, since: i64 },
     /// A link made or read again: the piece with this ask.
     Link { account: String },
     /// A link's rights changed: the piece with this ask, the rights asked, and what becomes of
@@ -81,7 +75,7 @@ pub(crate) enum Asked {
 impl Asked {
     fn account(&self) -> &str {
         match self {
-            Asked::List { account }
+            Asked::List { account, .. }
             | Asked::Link { account }
             | Asked::Set { account, .. }
             | Asked::Upload { account, .. }
@@ -93,8 +87,11 @@ impl Asked {
 /// What the engine keeps of the user's Nextcloud files.
 #[derive(Default)]
 pub struct CloudState {
-    /// The folders listed, by ask, oldest first (at most [`LISTINGS_MAX`]).
+    /// The places listed, by ask, oldest first (at most [`LISTINGS_MAX`], the searches apart).
     pub listings: BTreeMap<u64, Listed>,
+    pub(crate) searches: listing::Searches,
+    /// The files chosen in the window, by account, as the server told of them.
+    pub(crate) picked: Vec<(String, cloud::CloudEntry)>,
     pub(crate) asks: HashMap<u64, Asked>,
     /// The links to take off when the server is back ([`CLOUD_UNSHARES`]).
     pub unshares: Vec<PendingUnshare>,
@@ -207,27 +204,6 @@ impl Session {
         LinkRights { edit: false, no_download: false, expires, note: String::new() }
     }
 
-    /// List the folder `path` of `account`'s Nextcloud: its ask, whose [`Listed`] the window
-    /// reads.
-    pub(crate) fn cloud_list(&mut self, account: &str, path: &str) -> Result<u64, CmdError> {
-        let config = self.cloud_account(account)?;
-        if !links::valid_cloud_path(path, true) {
-            return Err(CmdError::Params("`path` is a folder's path from the root (`/` or `/Folder`)".into()));
-        }
-        let ask = self.fresh_id();
-        while self.cloud.listings.len() >= LISTINGS_MAX {
-            let Some((old, _)) = self.cloud.listings.pop_first() else { break };
-            self.cloud.asks.remove(&old);
-        }
-        if self.cloud.asks.len() >= ASKS_MAX {
-            return Err(CmdError::Disabled("too much is waiting for Nextcloud: wait for it to answer".into()));
-        }
-        self.cloud.listings.insert(ask, Listed { account: account.to_string(), path: path.to_string(), listing: None, error: None });
-        self.cloud.asks.insert(ask, Asked::List { account: account.to_string() });
-        self.push_job(Job::Cloud { job: cloud::Job::List { ask, account: config, path: path.to_string() } });
-        Ok(ask)
-    }
-
     /// Why the message `c` can't go yet: a link or a copy from Nextcloud is on its way.
     pub fn cloud_busy(&self, c: &Compose) -> Option<&'static str> {
         // A link put up, made or changed: the message would tell of what isn't so yet. One taken
@@ -325,17 +301,7 @@ impl Session {
     /// The worker's word on a job on Nextcloud's files. Taken only for one asked, of that account.
     pub(crate) fn cloud_apply(&mut self, e: cloud::Event) {
         match e {
-            cloud::Event::Listed { ask, account, result } => {
-                if !self.cloud_answer(ask, &account) {
-                    return;
-                }
-                if let Some(l) = self.cloud.listings.get_mut(&ask).filter(|l| l.account == account) {
-                    match result {
-                        Ok(listing) => l.listing = Some(listing),
-                        Err(e) => l.error = Some(said(&e)),
-                    }
-                }
-            }
+            cloud::Event::Listed { ask, account, result } => self.cloud_listed(ask, &account, result),
             cloud::Event::Shared { ask, account, result } => {
                 if !self.cloud_answer(ask, &account) {
                     return;

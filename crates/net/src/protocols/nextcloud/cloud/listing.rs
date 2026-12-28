@@ -12,42 +12,41 @@ use super::*;
 use crate::dav::multistatus;
 
 /// The longest answer to a listing read: 8 MiB.
-const MAX_LISTING: usize = 8 << 20;
+pub(super) const MAX_LISTING: usize = 8 << 20;
 /// The longest type of a file kept, in bytes.
 const MAX_MIME: usize = 255;
 
 /// The properties asked of each entry.
-const PROPERTIES: &str = r#"<?xml version="1.0" encoding="utf-8"?>
-<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
-  <d:prop>
-    <d:resourcetype/>
-    <d:getcontentlength/>
-    <oc:size/>
-    <d:getlastmodified/>
-    <d:getcontenttype/>
-    <oc:fileid/>
-    <oc:permissions/>
-  </d:prop>
-</d:propfind>"#;
+pub(super) const PROPERTIES: &str = "<d:prop><d:resourcetype/><d:getcontentlength/><oc:size/><d:getlastmodified/><d:getcontenttype/>\
+                                     <oc:fileid/><oc:permissions/><oc:favorite/></d:prop>";
+
+/// The query of a folder's entries, or of a file.
+fn propfind() -> Vec<u8> {
+    format!(r#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">{PROPERTIES}</d:propfind>"#)
+        .into_bytes()
+}
 
 impl Nextcloud {
     /// What the folder `path` of the user's files holds (`/` the root), at most [`MAX_ENTRIES`].
     pub fn dav_list(&self, path: &str) -> Result<Listing, NextcloudError> {
         let folder = folder_of(path);
-        let root = self.dav_root()?;
-        let url = if folder == "/" { format!("{root}/") } else { format!("{}/", self.dav_url(&folder)?) };
-        // The path of the user's files as the server's addresses carry it, after the base's own.
-        let root_path = Url::parse(&root)
-            .ok()
-            .and_then(|u| decoded(&u.path))
-            .ok_or_else(|| NextcloudError::Failed("This server's address can't be used".into()))?;
+        let url = if folder == "/" { format!("{}/", self.dav_root()?) } else { format!("{}/", self.dav_url(&folder)?) };
+        let root_path = self.dav_root_path()?;
         let mut req = self.dav_request("PROPFIND", &url, MAX_LISTING)?.header("Depth", "1").header("Content-Type", "application/xml; charset=utf-8");
-        req.body = PROPERTIES.as_bytes().to_vec().into();
+        req.body = propfind().into();
         let r = self.send(&req, "webdav list")?;
         match r.status {
             200 | 207 => Ok(listing_of(&String::from_utf8_lossy(&r.body), &root_path, &folder)),
             _ => Err(webdav::dav_error(&r)),
         }
+    }
+
+    /// The path of the user's files as the server's addresses carry it, after the base's own.
+    pub(super) fn dav_root_path(&self) -> Result<String, NextcloudError> {
+        Url::parse(&self.dav_root()?)
+            .ok()
+            .and_then(|u| decoded(&u.path))
+            .ok_or_else(|| NextcloudError::Failed("This server's address can't be used".into()))
     }
 }
 
@@ -59,7 +58,7 @@ impl Nextcloud {
             .dav_request("PROPFIND", &self.dav_url(path)?, MAX_LISTING)?
             .header("Depth", "0")
             .header("Content-Type", "application/xml; charset=utf-8");
-        req.body = PROPERTIES.as_bytes().to_vec().into();
+        req.body = propfind().into();
         let r = self.send(&req, "webdav look")?;
         match r.status {
             200 | 207 => {}
@@ -114,7 +113,7 @@ fn decoded(s: &str) -> Option<String> {
 
 /// The path from the user's root of the resource at `href` (an absolute path, or a full address
 /// whose path is taken), when it is under `root` and made of plain segments: `/a/b`.
-fn path_of(href: &str, root: &str) -> Option<String> {
+pub(super) fn path_of(href: &str, root: &str) -> Option<String> {
     let href = match href.split_once("://") {
         Some((_, rest)) => rest.find('/').and_then(|at| rest.get(at..))?,
         None => href,
@@ -131,7 +130,7 @@ fn path_of(href: &str, root: &str) -> Option<String> {
 }
 
 /// The entry at `path` from what the server said of it.
-fn entry(path: String, item: &crate::dav::Item) -> CloudEntry {
+pub(super) fn entry(path: String, item: &crate::dav::Item) -> CloudEntry {
     let prop = |name: &str| item.props.get(name).map(|v| v.trim());
     let folder = item.kinds.iter().any(|k| k == "collection");
     let size = prop(if folder { "size" } else { "getcontentlength" }).and_then(|v| v.parse::<u64>().ok());
@@ -149,6 +148,7 @@ fn entry(path: String, item: &crate::dav::Item) -> CloudEntry {
         shareable: perms.contains('R'),
         writable: perms.contains('W'),
         mime: mime.map(str::to_string),
+        favorite: prop("favorite") == Some("1"),
         path,
     }
 }

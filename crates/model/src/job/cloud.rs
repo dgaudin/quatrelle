@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The files of the user's own Nextcloud, attached to a message as a public link or as a copy:
-//! what a folder holds, a link and its rights, and the jobs and events that carry them
-//! ([`crate::Job::Cloud`], [`crate::Event::Cloud`]). `account` is the account's id in an event.
+//! what a folder holds and what is found across them all ([`Place`]), a link and its rights, and
+//! the jobs and events that carry them ([`crate::Job::Cloud`], [`crate::Event::Cloud`]). `account`
+//! is the account's id in an event.
 //!
 //! Everything here that comes from the server is hostile until checked: a share's token is
 //! [`valid_share_token`] before it makes a link, a date [`valid_date`], and a link that came back
@@ -12,6 +13,10 @@ use serde::{Deserialize, Serialize};
 
 use super::{NextcloudError, Secret};
 use crate::AccountConfig;
+
+mod finding;
+
+pub use finding::{FOUND_MAX, NO_FAVORITES, NO_SEARCH, Place, RECENT_MAX, TERM_MAX, TERM_MIN, View, name_marks, name_words, search_term};
 
 /// The most entries of a folder kept from one listing ([`Listing::more`] says there were more).
 pub const MAX_ENTRIES: usize = 5_000;
@@ -63,16 +68,19 @@ pub struct CloudEntry {
     pub writable: bool,
     /// Its type, as the server says.
     pub mime: Option<String>,
+    /// The user marked it with a star on Nextcloud.
+    #[serde(default)]
+    pub favorite: bool,
 }
 
-/// What a folder holds.
+/// What a [`Place`] holds.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Listing {
-    /// The folder listed.
+    /// The folder listed; the root for what is found across the folders.
     pub path: String,
-    /// At most [`MAX_ENTRIES`].
+    /// At most [`MAX_ENTRIES`] ([`FOUND_MAX`] found by their name, [`RECENT_MAX`] recent files).
     pub entries: Vec<CloudEntry>,
-    /// The folder held more than [`MAX_ENTRIES`].
+    /// There were more than are kept.
     pub more: bool,
 }
 
@@ -153,8 +161,9 @@ pub fn looser(asked: &LinkRights, password: bool, got: &SharedLink) -> bool {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "cloud", rename_all = "camelCase")]
 pub enum Job {
-    /// List the folder `path`; answered by [`Event::Listed`].
-    List { ask: u64, account: AccountConfig, path: String },
+    /// List what `of` holds: a folder, or files found across them all; answered by
+    /// [`Event::Listed`].
+    List { ask: u64, account: AccountConfig, of: Place },
     /// Make a public link to the file `path`, called `label`; answered by [`Event::Shared`].
     Share { ask: u64, account: AccountConfig, path: String, label: String, rights: LinkRights, password: Option<Secret> },
     /// Read a link again; answered by [`Event::Checked`].
@@ -187,6 +196,13 @@ impl Job {
     /// its own, at most [`MAX_TRANSFERS`] of an account at a time.
     pub fn is_transfer(&self) -> bool {
         matches!(self, Job::Fetch { .. } | Job::Upload { .. })
+    }
+
+    /// Whether the job looks through all the folders ([`Place`] other than one folder), which may
+    /// take the server a while: it runs on a thread of its own, so that a folder opened meanwhile
+    /// doesn't wait for it.
+    pub fn is_search(&self) -> bool {
+        matches!(self, Job::List { of, .. } if !matches!(of, Place::Folder(_)))
     }
 }
 

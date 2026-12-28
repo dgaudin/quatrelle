@@ -73,14 +73,17 @@ pub(crate) fn dav_segments(path: &str) -> Result<Vec<&str>, NextcloudError> {
 impl Nextcloud {
     /// The address of the user's files (`<base>/remote.php/dav/files/<user>`, no trailing slash).
     pub(super) fn dav_root(&self) -> Result<String, NextcloudError> {
-        // The user's own id names their files; the login does only until it is known (a token's
-        // client always has it).
-        let user = match (self.user_id.as_deref(), self.auth.as_ref().ok_or(NextcloudError::SignIn)?) {
-            (Some(id), _) => id,
-            (None, Sign::App { login, .. }) => login,
-            (None, Sign::Token { .. }) => return Err(NextcloudError::SignIn),
-        };
-        Ok(format!("{}/remote.php/dav/files/{}", self.base, pct(user)))
+        Ok(format!("{}/remote.php/dav/files/{}", self.base, pct(self.dav_user()?)))
+    }
+
+    /// Who the user's files are named by: their own id; the login does only until it is known (a
+    /// token's client always has it).
+    pub(super) fn dav_user(&self) -> Result<&str, NextcloudError> {
+        match (self.user_id.as_deref(), self.auth.as_ref().ok_or(NextcloudError::SignIn)?) {
+            (Some(id), _) => Ok(id),
+            (None, Sign::App { login, .. }) => Ok(login),
+            (None, Sign::Token { .. }) => Err(NextcloudError::SignIn),
+        }
     }
 
     /// The address of `path` among the user's files.

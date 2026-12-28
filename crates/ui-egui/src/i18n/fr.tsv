@@ -3635,6 +3635,41 @@ kind	Home	Domicile
 	Ends on	Fin le
 	Files shared as links:	Fichiers partagés par lien :
 	For those who open the link	Pour les personnes qui ouvrent le lien
+	Search for a file by its name, in every folder	Rechercher un fichier par son nom, dans tous les dossiers
+	Recent files	Fichiers récents
+	Folders in between	Dossiers intermédiaires
+	Click a file to choose it, a folder to open it.	Cliquez sur un fichier pour le choisir, sur un dossier pour l’ouvrir.
+	Keep them	Les garder
+	Change account	Changer de compte
+	The files chosen are of this account: changing lets them go.	Les fichiers choisis sont ceux de ce compte : en changer vide le choix.
+	Attach 1 file	Joindre 1 fichier
+	Attach {n} files	Joindre {n} fichiers
+	1 file, {size}	1 fichier, {size}
+	{n} files, {size}	{n} fichiers, {size}
+	At most {n} files are attached at once.	{n} fichiers au plus sont joints à la fois.
+	A message holds at most {n} links.	Un message porte au plus {n} liens.
+	Elsewhere on Nextcloud	Ailleurs sur Nextcloud
+	Among the recent files	Parmi les fichiers récents
+	Among the favorites	Parmi les favoris
+	In this folder	Dans ce dossier
+	Quatrelle couldn't ask Nextcloud for these files.	Quatrelle n’a pas pu demander ces fichiers à Nextcloud.
+	No recent files.	Aucun fichier récent.
+	No favorites yet: on Nextcloud, mark a file or a folder with the star to find it here.	Pas encore de favori : sur Nextcloud, marquez un fichier ou un dossier de l’étoile pour le retrouver ici.
+	Quatrelle couldn't ask Nextcloud for this search.	Quatrelle n’a pas pu demander cette recherche à Nextcloud.
+	Nextcloud couldn't search: {why}	Nextcloud n’a pas pu faire la recherche : {why}
+	This Nextcloud server doesn't offer a search: only the files shown here are filtered.	Ce serveur Nextcloud ne propose pas la recherche : seuls les fichiers affichés ici sont filtrés.
+	Type one more letter to look in every folder.	Tapez une lettre de plus pour chercher dans tous les dossiers.
+	No file has this name on Nextcloud.	Aucun fichier de ce nom sur Nextcloud.
+	No other file has this name on Nextcloud.	Aucun autre fichier de ce nom sur Nextcloud.
+	Only the first {n} files found are shown: type more of the name.	Seuls les {n} premiers fichiers trouvés sont affichés : tapez davantage du nom.
+	This Nextcloud server doesn't offer its list of favorites.	Ce serveur Nextcloud ne propose pas la liste de ses favoris.
+	This Nextcloud server doesn't offer its recent files.	Ce serveur Nextcloud ne propose pas les fichiers récents.
+	Nextcloud couldn't list these files: {why}	Nextcloud n’a pas pu lister ces fichiers : {why}
+	Files on Nextcloud	Fichiers sur Nextcloud
+	Show its folder	Afficher son dossier
+	Modified	Modifié
+	Ascending	Croissant
+	Descending	Décroissant
 	How do you want to attach these {n} files?	Comment joindre ces {n} fichiers ?
 	How do you want to attach {name}?	Comment joindre {name} ?
 	KB	Ko
@@ -3644,7 +3679,6 @@ kind	Home	Domicile
 	Nextcloud couldn't list this folder: {why}	Nextcloud n’a pas pu lister ce dossier : {why}
 	Note	Note
 	Only the first {n} items of this folder are shown.	Seuls les {n} premiers éléments de ce dossier sont affichés.
-	Parent folder	Dossier parent
 	Protect with a password	Protéger par un mot de passe
 	Send it to them apart from the message.	Envoyez-le à part, hors du message.
 	Sent attachments	Pièces jointes envoyées
@@ -3665,7 +3699,6 @@ kind	Home	Domicile
 	link ends on {date}	lien valable jusqu’au {date}
 	protected by a password	protégé par un mot de passe
 	{day}/{month}/{year}	{day}/{month}/{year}
-	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle n’a pas pu demander ce dossier à Nextcloud.
 	uploading the file…	dépôt du fichier…
 	making the link…	création du lien…
 	link not checked	lien non vérifié
@@ -4029,6 +4062,11 @@ kind	Home	Domicile
 	Read the Inbox's hidden rule items (experimental)	Lire les éléments de règles cachés de la boîte de réception (expérimental)
 	Read the permissions again	Relire les permissions
 	Remember the folder	Se souvenir du dossier
+	Find files on Nextcloud	Trouver des fichiers sur Nextcloud
+	Remember the view	Se souvenir de la vue
+	Keep the files chosen	Garder les fichiers choisis
+	The search stopped on an error; try again	La recherche s’est arrêtée sur une erreur ; réessayez
+	Too many searches are going: wait for one to end	Trop de recherches sont en cours : attendez que l’une se termine
 	Remove a link	Supprimer un lien
 	Remove a server rule	Supprimer une règle du serveur
 	Remove a word from the dictionary	Retirer un mot du dictionnaire

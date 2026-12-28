@@ -3633,6 +3633,41 @@ kind	Home	Privé
 	Ends on	Eindigt op
 	Files shared as links:	Bestanden gedeeld als link:
 	For those who open the link	Voor wie de link opent
+	Search for a file by its name, in every folder	Zoek een bestand op naam, in alle mappen
+	Recent files	Recente bestanden
+	Folders in between	Tussenliggende mappen
+	Click a file to choose it, a folder to open it.	Klik op een bestand om het te kiezen, op een map om die te openen.
+	Keep them	Behouden
+	Change account	Ander account
+	The files chosen are of this account: changing lets them go.	De gekozen bestanden horen bij dit account: bij wisselen vervalt de keuze.
+	Attach 1 file	1 bestand bijvoegen
+	Attach {n} files	{n} bestanden bijvoegen
+	1 file, {size}	1 bestand, {size}
+	{n} files, {size}	{n} bestanden, {size}
+	At most {n} files are attached at once.	Er worden hoogstens {n} bestanden tegelijk bijgevoegd.
+	A message holds at most {n} links.	Een bericht bevat hoogstens {n} links.
+	Elsewhere on Nextcloud	Elders op Nextcloud
+	Among the recent files	Bij de recente bestanden
+	Among the favorites	Bij de favorieten
+	In this folder	In deze map
+	Quatrelle couldn't ask Nextcloud for these files.	Quatrelle kon deze bestanden niet bij Nextcloud opvragen.
+	No recent files.	Geen recente bestanden.
+	No favorites yet: on Nextcloud, mark a file or a folder with the star to find it here.	Nog geen favorieten: markeer op Nextcloud een bestand of map met de ster om die hier terug te vinden.
+	Quatrelle couldn't ask Nextcloud for this search.	Quatrelle kon deze zoekopdracht niet aan Nextcloud vragen.
+	Nextcloud couldn't search: {why}	Nextcloud kon niet zoeken: {why}
+	This Nextcloud server doesn't offer a search: only the files shown here are filtered.	Deze Nextcloud-server biedt geen zoekfunctie: alleen de hier getoonde bestanden worden gefilterd.
+	Type one more letter to look in every folder.	Typ nog een letter om in alle mappen te zoeken.
+	No file has this name on Nextcloud.	Geen bestand met deze naam op Nextcloud.
+	No other file has this name on Nextcloud.	Geen ander bestand met deze naam op Nextcloud.
+	Only the first {n} files found are shown: type more of the name.	Alleen de eerste {n} gevonden bestanden worden getoond: typ meer van de naam.
+	This Nextcloud server doesn't offer its list of favorites.	Deze Nextcloud-server biedt zijn lijst met favorieten niet aan.
+	This Nextcloud server doesn't offer its recent files.	Deze Nextcloud-server biedt de recente bestanden niet aan.
+	Nextcloud couldn't list these files: {why}	Nextcloud kon deze bestanden niet weergeven: {why}
+	Files on Nextcloud	Bestanden op Nextcloud
+	Show its folder	Map ervan tonen
+	Modified	Gewijzigd
+	Ascending	Oplopend
+	Descending	Aflopend
 	How do you want to attach these {n} files?	Hoe wilt u deze {n} bestanden bijvoegen?
 	How do you want to attach {name}?	Hoe wilt u {name} bijvoegen?
 	KB	kB
@@ -3642,7 +3677,6 @@ kind	Home	Privé
 	Nextcloud couldn't list this folder: {why}	Nextcloud kon deze map niet weergeven: {why}
 	Note	Notitie
 	Only the first {n} items of this folder are shown.	Alleen de eerste {n} items van deze map worden getoond.
-	Parent folder	Bovenliggende map
 	Protect with a password	Beveiligen met een wachtwoord
 	Send it to them apart from the message.	Stuur het apart, los van het bericht.
 	Sent attachments	Verzonden bijlagen
@@ -3663,7 +3697,6 @@ kind	Home	Privé
 	link ends on {date}	link eindigt op {date}
 	protected by a password	beveiligd met een wachtwoord
 	{day}/{month}/{year}	{day}-{month}-{year}
-	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle kon deze map niet bij Nextcloud opvragen.
 	uploading the file…	bestand wordt geüpload…
 	making the link…	koppeling wordt gemaakt…
 	link not checked	koppeling niet gecontroleerd
@@ -4027,6 +4060,11 @@ kind	Home	Privé
 	Read the Inbox's hidden rule items (experimental)	De verborgen regelitems van het postvak in lezen (experimenteel)
 	Read the permissions again	De machtigingen opnieuw lezen
 	Remember the folder	Onthoud de map
+	Find files on Nextcloud	Bestanden vinden op Nextcloud
+	Remember the view	Onthoud de weergave
+	Keep the files chosen	Bewaar de gekozen bestanden
+	The search stopped on an error; try again	Het zoeken is door een fout gestopt; probeer het opnieuw
+	Too many searches are going: wait for one to end	Er lopen te veel zoekopdrachten: wacht tot er een klaar is
 	Remove a link	Een koppeling verwijderen
 	Remove a server rule	Een serverregel verwijderen
 	Remove a word from the dictionary	Een woord uit het woordenboek verwijderen

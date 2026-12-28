@@ -2,23 +2,23 @@
 // Copyright (c) 2026 Didier Gaudin
 //! UI tests: files of the user's own Nextcloud attached from Attach File: the menu offers
 //! Nextcloud only once an account is signed in to one; the window lists a folder and enters
-//! another; files picked go as links (one command for the selection), as copies when the server
+//! another (how a file is found in it: `cloud_browsing.rs`); files picked go as links (one command for the selection), as copies when the server
 //! allows no link, through the link's rights first when the server requires a password; a
 //! hostile file name is drawn on one line, without its bidi controls.
 
 use quatrelle_engine::model::NextcloudCaps;
-use quatrelle_engine::model::cloud::{self, CloudEntry, LinkPolicy, Listing};
+use quatrelle_engine::model::cloud::{self, CloudEntry, LinkPolicy, Listing, Place};
 
 use super::*;
 use crate::dialogs::CloudStep;
 use crate::tests::writing::markdown::writing;
 
 const SERVER: &str = "https://cloud.example.org";
-const ACCOUNT: &str = quatrelle_engine::sample::SAMPLE_ACCOUNT;
+pub(super) const ACCOUNT: &str = quatrelle_engine::sample::SAMPLE_ACCOUNT;
 const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
 
 /// The sample account signed in to its Nextcloud, whose links follow `policy`.
-fn connected(a: &mut MailApp, policy: LinkPolicy) {
+pub(super) fn connected(a: &mut MailApp, policy: LinkPolicy) {
     a.session.run("nextcloud.settings", &json!({"account": ACCOUNT, "server": SERVER})).unwrap();
     let server = a.session.account(ACCOUNT).unwrap().config.nextcloud.clone().unwrap();
     a.session.apply(MailEvent::NextcloudSignedIn { account: ACCOUNT.into(), server, user: Some("ana".into()), error: None });
@@ -31,24 +31,25 @@ fn connected(a: &mut MailApp, policy: LinkPolicy) {
     a.session.take_jobs();
 }
 
-fn allowed() -> LinkPolicy {
+pub(super) fn allowed() -> LinkPolicy {
     LinkPolicy { allowed: true, ..LinkPolicy::default() }
 }
 
-fn file(folder: &str, name: &str, size: u64) -> CloudEntry {
+pub(super) fn file(folder: &str, name: &str, size: u64) -> CloudEntry {
     let path = if folder == "/" { format!("/{name}") } else { format!("{folder}/{name}") };
     CloudEntry { path, name: name.into(), size: Some(size), modified: Some(NOW - 86_400), shareable: true, writable: true, ..CloudEntry::default() }
 }
 
-fn folder_entry(path: &str, name: &str) -> CloudEntry {
+pub(super) fn folder_entry(path: &str, name: &str) -> CloudEntry {
     CloudEntry { path: path.into(), name: name.into(), folder: true, shareable: true, writable: true, ..CloudEntry::default() }
 }
 
 /// The ask the window waits on: the newest listing of its folder.
 fn waited(a: &MailApp) -> (u64, String) {
-    let Some(Dialog::CloudFiles(f)) = &a.ui.dialog else { panic!("the Nextcloud window is open") };
-    let ask = a.session.cloud.listings.iter().rev().find(|(_, l)| l.account == f.account && l.path == f.path).map(|(k, _)| *k);
-    (ask.expect("its folder is asked for"), f.path.clone())
+    let f = form(a);
+    let ask = a.session.cloud.listings.iter().rev().find(|(_, l)| l.account == f.account && l.of == f.here.of).map(|(k, _)| *k);
+    let Place::Folder(path) = &f.here.of else { panic!("on a folder: {:?}", f.here.of) };
+    (ask.expect("its folder is asked for"), path.clone())
 }
 
 /// The server's answer to the window's ask: `entries` in its folder.
@@ -62,6 +63,7 @@ fn answer(a: &mut MailApp, entries: Vec<CloudEntry>) {
 fn browsing(name: &str, policy: LinkPolicy, entries: Vec<CloudEntry>) -> (MailApp, std::path::PathBuf, egui::Context) {
     let (mut a, dir, ctx) = writing(name);
     connected(&mut a, policy);
+    a.run("cloud.view", json!({"view": "files"}));
     a.act(crate::Action::CloudBrowse);
     assert!(matches!(&a.ui.dialog, Some(Dialog::CloudFiles(_))), "the Nextcloud window opens");
     answer(&mut a, entries);
@@ -69,7 +71,7 @@ fn browsing(name: &str, policy: LinkPolicy, entries: Vec<CloudEntry>) -> (MailAp
 }
 
 /// A click at `at` with `mods` held.
-fn click_with(ctx: &egui::Context, a: &mut MailApp, at: egui::Pos2, mods: Modifiers) {
+pub(super) fn click_with(ctx: &egui::Context, a: &mut MailApp, at: egui::Pos2, mods: Modifiers) {
     let press = |pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: mods };
     for _ in 0..20 {
         frame(ctx, a, vec![]);
@@ -91,14 +93,19 @@ fn form(a: &MailApp) -> &crate::dialogs::CloudForm {
     }
 }
 
-/// Two files picked (the second with Ctrl), then Attach.
+/// The paths of the files picked.
+fn picks(a: &MailApp) -> Vec<&str> {
+    form(a).picked.iter().map(|e| e.path.as_str()).collect()
+}
+
+/// Two files picked (the second with Ctrl, as elsewhere), then Attach.
 fn pick_two_and_attach(ctx: &egui::Context, a: &mut MailApp) {
     let first = at(ctx, a, "Plan.pdf");
     click_at(ctx, a, first, 1, SIZE);
     let second = at(ctx, a, "Budget.xlsx");
     click_with(ctx, a, second, Modifiers::COMMAND);
-    assert_eq!(form(a).picked, ["/Plan.pdf", "/Budget.xlsx"], "both picked");
-    let attach = at(ctx, a, "Attach");
+    assert_eq!(picks(a), ["/Plan.pdf", "/Budget.xlsx"], "both picked");
+    let attach = at(ctx, a, "Attach 2 files");
     click_at(ctx, a, attach, 1, SIZE);
 }
 
@@ -125,8 +132,8 @@ fn attach_file_offers_nextcloud_only_when_connected() {
     let nextcloud = settled_text_at(&ctx, &mut a, "Browse Nextcloud…", WIDE).expect("Nextcloud offered");
     click_at(&ctx, &mut a, nextcloud, 1, WIDE);
     let f = form(&a);
-    assert_eq!((f.account.as_str(), f.path.as_str()), (ACCOUNT, "/"), "open at the root");
-    assert!(a.session.cloud.listings.values().any(|l| l.path == "/" && l.listing.is_none()), "the root is asked for");
+    assert_eq!((f.account.as_str(), &f.here.of), (ACCOUNT, &Place::Recent), "open on the recent files");
+    assert!(a.session.cloud.listings.values().any(|l| l.of == Place::Recent && l.listing.is_none()), "they are asked for");
     // Asked from a message's own window, the window opens there.
     a.ui.dialog = None;
     let id = a.session.compose.as_ref().map(|c| c.id).unwrap();
@@ -135,8 +142,8 @@ fn attach_file_offers_nextcloud_only_when_connected() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// The window lists a folder, folders first; a double-click enters one, asks for it and keeps it
-/// as the folder to open next time.
+/// The window lists a folder, folders first; a double-click enters one as a click does, asks for
+/// it and keeps it as the folder to open next time.
 #[test]
 fn the_window_lists_a_folder_and_enters_another() {
     let entries = vec![folder_entry("/Projects", "Projects"), file("/", "Plan.pdf", 212_000)];
@@ -145,7 +152,7 @@ fn the_window_lists_a_folder_and_enters_another() {
     assert!(text_at(&shapes, "Plan.pdf").is_some(), "the file is listed");
     let projects = at(&ctx, &mut a, "Projects");
     click_at(&ctx, &mut a, projects, 2, SIZE);
-    assert_eq!(form(&a).path, "/Projects", "entered");
+    assert_eq!(form(&a).here.of, Place::Folder("/Projects".into()), "entered");
     let (_, path) = waited(&a);
     assert_eq!(path, "/Projects", "asked for");
     assert_eq!(a.session.prefs.cloud_folders.get(ACCOUNT).map(String::as_str), Some("/Projects"), "kept for next time");
@@ -155,7 +162,8 @@ fn the_window_lists_a_folder_and_enters_another() {
     let shapes = frame_shapes(&ctx, &mut a, vec![], SIZE);
     assert!(text_at(&shapes, "Brief.odt").is_some(), "the folder entered is listed");
     assert!(text_at(&shapes, "Plan.pdf").is_none(), "not the one left");
-    assert!(text_at(&shapes, "Parent folder").is_some(), "the way back");
+    let (root, here) = (at(&ctx, &mut a, "All files"), at(&ctx, &mut a, "Projects"));
+    assert!((root.y - here.y).abs() < 6.0 && root.x < here.x, "the way back, on the path");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -242,6 +250,7 @@ fn a_hostile_name_is_drawn_on_one_line() {
 fn a_folder_refused_is_said_in_words() {
     let (mut a, dir, ctx) = writing("cloud-refused");
     connected(&mut a, allowed());
+    a.run("cloud.view", json!({"view": "files"}));
     a.act(crate::Action::CloudBrowse);
     let (ask, _) = waited(&a);
     let refused = Err(quatrelle_engine::model::NextcloudError::SignIn);
@@ -291,7 +300,7 @@ fn texts(shapes: &[egui::Shape]) -> Vec<String> {
 }
 
 /// A right-click at `at`.
-fn right_click(ctx: &egui::Context, a: &mut MailApp, at: egui::Pos2) {
+pub(super) fn right_click(ctx: &egui::Context, a: &mut MailApp, at: egui::Pos2) {
     let press = |pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed, modifiers: Modifiers::NONE };
     for _ in 0..20 {
         frame_sized(ctx, a, vec![], SIZE);
@@ -507,7 +516,7 @@ fn click_copies(ctx: &egui::Context, a: &mut MailApp, at: egui::Pos2) -> Vec<Str
 }
 
 /// Where a screen reader is told the control named `label` is.
-fn named_at(ctx: &egui::Context, a: &mut MailApp, label: &str) -> Option<egui::Pos2> {
+pub(super) fn named_at(ctx: &egui::Context, a: &mut MailApp, label: &str) -> Option<egui::Pos2> {
     ctx.enable_accesskit();
     let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE)), ..Default::default() };
     let mut out = ctx.run_ui(input, |ui| a.ui(ui));
@@ -574,13 +583,13 @@ fn the_bar_never_draws_the_password() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// The folders asked for (by `cloud.list`) beyond the `before` first, as their paths: the
-/// window's backend takes the jobs, but the engine keeps each listing asked.
-fn listed_again(a: &MailApp, before: &mut usize) -> Vec<String> {
-    let all: Vec<String> = a.session.cloud.listings.values().map(|l| l.path.clone()).collect();
-    let new = all.iter().skip(*before).cloned().collect();
-    *before = all.len();
-    new
+/// The folders asked for (by `cloud.list`) after the ask `before`: the window's backend takes the
+/// jobs, but the engine keeps each listing asked.
+fn listed_again(a: &MailApp, before: &mut u64) -> Vec<Place> {
+    let after = before.saturating_add(1);
+    let new: Vec<(u64, Place)> = a.session.cloud.listings.range(after..).map(|(k, l)| (*k, l.of.clone())).collect();
+    *before = new.last().map_or(*before, |(k, _)| *k);
+    new.into_iter().map(|(_, of)| of).collect()
 }
 
 /// The server says files changed: the folder shown is read again, once, with what is picked kept;
@@ -594,16 +603,16 @@ fn cloud_dialog_lists_again_on_files_changed_keeping_picks() {
     frame(&ctx, &mut a, vec![]);
     let first = at(&ctx, &mut a, "Plan.pdf");
     click_at(&ctx, &mut a, first, 1, SIZE);
-    assert_eq!(form(&a).picked, ["/Plan.pdf"]);
-    let mut seen = a.session.cloud.listings.len();
+    assert_eq!(picks(&a), ["/Plan.pdf"]);
+    let mut seen = a.session.cloud.listings.keys().next_back().copied().unwrap_or_default();
     let changed = |a: &mut MailApp| {
         a.session.apply(MailEvent::Talk { event: quatrelle_engine::model::pim::talk::Event::FilesChanged { account: ACCOUNT.into() } })
     };
     changed(&mut a);
     assert_eq!(a.session.cloud_changes(ACCOUNT), 1);
     frame(&ctx, &mut a, vec![]);
-    assert_eq!(listed_again(&a, &mut seen), ["/"], "one reading");
-    assert_eq!(form(&a).picked, ["/Plan.pdf"], "the pick stays");
+    assert_eq!(listed_again(&a, &mut seen), [Place::Folder("/".into())], "one reading");
+    assert_eq!(picks(&a), ["/Plan.pdf"], "the pick stays");
     // Changes said while it is waited for: nothing more, however many frames.
     changed(&mut a);
     changed(&mut a);
@@ -615,8 +624,8 @@ fn cloud_dialog_lists_again_on_files_changed_keeping_picks() {
     let _ = at(&ctx, &mut a, "Plan.pdf");
     answer(&mut a, two_files());
     frame(&ctx, &mut a, vec![]);
-    assert_eq!(listed_again(&a, &mut seen), ["/"], "one more for what was said meanwhile");
-    assert_eq!(form(&a).picked, ["/Plan.pdf"], "the pick stays");
+    assert_eq!(listed_again(&a, &mut seen), [Place::Folder("/".into())], "one more for what was said meanwhile");
+    assert_eq!(picks(&a), ["/Plan.pdf"], "the pick stays");
     answer(&mut a, two_files());
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);

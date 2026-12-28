@@ -242,7 +242,11 @@ pub(crate) fn plain_button_w(ui: &Ui, label: &str) -> f32 {
 
 /// A dialog's main button (OK, Connect, Remove…): filled in the app colour, words only.
 pub fn primary_button(ui: &mut Ui, label: &str, t: &Tokens, enabled: bool) -> Response {
-    let label = tl!(label);
+    primary_button_as(ui, tl!(label), t, enabled)
+}
+
+/// [`primary_button`] whose words are translated already ("Attach 3 files").
+pub(crate) fn primary_button_as(ui: &mut Ui, label: &str, t: &Tokens, enabled: bool) -> Response {
     let galley = ui.painter().layout_no_wrap(label.to_string(), theme::bold(13.0), t.on_accent);
     let size = vec2((galley.size().x + 28.0).max(76.0), 30.0);
     let (rect, resp) = ui.allocate_exact_size(size, if enabled { Sense::click() } else { Sense::hover() });

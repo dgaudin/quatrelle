@@ -3632,6 +3632,41 @@ kind	Home	自宅
 	Ends on	終了日
 	Files shared as links:	リンクで共有したファイル:
 	For those who open the link	リンクを開く人へ
+	Search for a file by its name, in every folder	ファイル名で検索 (すべてのフォルダー)
+	Recent files	最近のファイル
+	Folders in between	途中のフォルダー
+	Click a file to choose it, a folder to open it.	ファイルをクリックすると選択され、フォルダーをクリックすると開きます。
+	Keep them	そのまま残す
+	Change account	アカウントを切り替える
+	The files chosen are of this account: changing lets them go.	選択したファイルはこのアカウントのものです。切り替えると選択は解除されます。
+	Attach 1 file	1 個のファイルを添付
+	Attach {n} files	{n} 個のファイルを添付
+	1 file, {size}	1 個のファイル、{size}
+	{n} files, {size}	{n} 個のファイル、{size}
+	At most {n} files are attached at once.	一度に添付できるファイルは {n} 個までです。
+	A message holds at most {n} links.	1 通のメッセージに入れられるリンクは {n} 個までです。
+	Elsewhere on Nextcloud	Nextcloud の他の場所
+	Among the recent files	最近のファイルの中
+	Among the favorites	お気に入りの中
+	In this folder	このフォルダー内
+	Quatrelle couldn't ask Nextcloud for these files.	Quatrelle はこれらのファイルを Nextcloud に要求できませんでした。
+	No recent files.	最近のファイルはありません。
+	No favorites yet: on Nextcloud, mark a file or a folder with the star to find it here.	お気に入りはまだありません。Nextcloud でファイルやフォルダーに星を付けると、ここに表示されます。
+	Quatrelle couldn't ask Nextcloud for this search.	Quatrelle はこの検索を Nextcloud に要求できませんでした。
+	Nextcloud couldn't search: {why}	Nextcloud で検索できませんでした: {why}
+	This Nextcloud server doesn't offer a search: only the files shown here are filtered.	この Nextcloud サーバーは検索に対応していません。ここに表示されているファイルだけを絞り込みます。
+	Type one more letter to look in every folder.	すべてのフォルダーを検索するには、もう 1 文字入力してください。
+	No file has this name on Nextcloud.	この名前のファイルは Nextcloud にありません。
+	No other file has this name on Nextcloud.	この名前のファイルは Nextcloud に他にありません。
+	Only the first {n} files found are shown: type more of the name.	見つかったファイルのうち最初の {n} 個だけを表示しています。名前をもう少し入力してください。
+	This Nextcloud server doesn't offer its list of favorites.	この Nextcloud サーバーはお気に入りの一覧に対応していません。
+	This Nextcloud server doesn't offer its recent files.	この Nextcloud サーバーは最近のファイルに対応していません。
+	Nextcloud couldn't list these files: {why}	Nextcloud がこれらのファイルを一覧表示できませんでした: {why}
+	Files on Nextcloud	Nextcloud のファイル
+	Show its folder	保存先のフォルダーを表示
+	Modified	更新日時
+	Ascending	昇順
+	Descending	降順
 	How do you want to attach these {n} files?	これらの {n} 個のファイルをどのように添付しますか?
 	How do you want to attach {name}?	{name} をどのように添付しますか?
 	KB	KB
@@ -3641,7 +3676,6 @@ kind	Home	自宅
 	Nextcloud couldn't list this folder: {why}	Nextcloud がこのフォルダーを一覧表示できませんでした: {why}
 	Note	メモ
 	Only the first {n} items of this folder are shown.	このフォルダーの最初の {n} 項目だけを表示しています。
-	Parent folder	親フォルダー
 	Protect with a password	パスワードで保護
 	Send it to them apart from the message.	メッセージとは別に送ってください。
 	Sent attachments	送信した添付ファイル
@@ -3662,7 +3696,6 @@ kind	Home	自宅
 	link ends on {date}	リンクの終了日: {date}
 	protected by a password	パスワードで保護
 	{day}/{month}/{year}	{year}/{month}/{day}
-	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle はこのフォルダーを Nextcloud に要求できませんでした。
 	uploading the file…	ファイルをアップロード中…
 	making the link…	リンクを作成中…
 	link not checked	リンク未確認
@@ -4026,6 +4059,11 @@ kind	Home	自宅
 	Read the Inbox's hidden rule items (experimental)	受信トレイの非表示ルール項目を読む（実験的）
 	Read the permissions again	権限をもう一度読む
 	Remember the folder	フォルダーを記憶する
+	Find files on Nextcloud	Nextcloud のファイルを探す
+	Remember the view	表示を記憶する
+	Keep the files chosen	選択したファイルを保持する
+	The search stopped on an error; try again	エラーのため検索が停止しました。もう一度お試しください
+	Too many searches are going: wait for one to end	実行中の検索が多すぎます。1 つ終わるまでお待ちください
 	Remove a link	リンクを削除する
 	Remove a server rule	サーバーのルールを削除する
 	Remove a word from the dictionary	辞書から単語を削除する

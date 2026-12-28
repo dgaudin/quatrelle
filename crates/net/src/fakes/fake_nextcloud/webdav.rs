@@ -6,8 +6,9 @@
 //! share of a file in
 //! a Talk conversation (`shareType=10`, which makes its message: a voice message when
 //! `talkMetaData` says so and the name ends as one Talk keeps) or a public link (`shareType=3`,
-//! `cloud.rs`), or in the folder of the conversation itself (`webdav/attachment.rs`). Contents are
-//! text, or bytes for those that aren't ([`Files::raw`]). Every request is in the log like any other.
+//! `cloud.rs`), or in the folder of the conversation itself (`webdav/attachment.rs`); and what is
+//! found across all the folders (`webdav/finding.rs`). Contents are text, or bytes for those that
+//! aren't ([`Files::raw`]). Every request is in the log like any other.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Condvar;
@@ -15,6 +16,7 @@ use std::sync::Condvar;
 use super::*;
 
 mod attachment;
+mod finding;
 
 pub use attachment::Attachments;
 
@@ -56,6 +58,19 @@ pub struct Files {
     pub previews: BTreeMap<String, FakePreview>,
     /// The files put in a conversation's own folder.
     pub attachments: Attachments,
+    /// When a file or folder was last changed, by path, in seconds since 1970 (11 December 2026
+    /// when not set).
+    pub changed: BTreeMap<String, i64>,
+    /// The files and folders with a star.
+    pub starred: BTreeSet<String>,
+    /// The queries across all the folders, as they came (`webdav/finding.rs`).
+    pub queries: Vec<String>,
+    /// Every one of them is answered with this status.
+    pub refuse_queries: Option<u16>,
+    /// They don't know `\\` as an escape: it is a letter like any other.
+    pub no_escape: bool,
+    /// They wait here once come, until the test lets them go.
+    pub hold_queries: Option<Arc<Hold>>,
 }
 
 /// Where a request waits for the test: it says it has come, and goes on once let go. The server

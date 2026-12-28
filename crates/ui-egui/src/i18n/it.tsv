@@ -3634,6 +3634,41 @@ kind	Home	Casa
 	Ends on	Termina il
 	Files shared as links:	File condivisi come link:
 	For those who open the link	Per chi apre il link
+	Search for a file by its name, in every folder	Cerca un file per nome, in tutte le cartelle
+	Recent files	File recenti
+	Folders in between	Cartelle intermedie
+	Click a file to choose it, a folder to open it.	Fai clic su un file per sceglierlo, su una cartella per aprirla.
+	Keep them	Mantienili
+	Change account	Cambia account
+	The files chosen are of this account: changing lets them go.	I file scelti sono di questo account: cambiandolo la scelta viene annullata.
+	Attach 1 file	Allega 1 file
+	Attach {n} files	Allega {n} file
+	1 file, {size}	1 file, {size}
+	{n} files, {size}	{n} file, {size}
+	At most {n} files are attached at once.	Si allegano al massimo {n} file alla volta.
+	A message holds at most {n} links.	Un messaggio contiene al massimo {n} link.
+	Elsewhere on Nextcloud	Altrove su Nextcloud
+	Among the recent files	Tra i file recenti
+	Among the favorites	Tra i preferiti
+	In this folder	In questa cartella
+	Quatrelle couldn't ask Nextcloud for these files.	Quatrelle non è riuscito a chiedere questi file a Nextcloud.
+	No recent files.	Nessun file recente.
+	No favorites yet: on Nextcloud, mark a file or a folder with the star to find it here.	Ancora nessun preferito: su Nextcloud, contrassegna un file o una cartella con la stella per ritrovarli qui.
+	Quatrelle couldn't ask Nextcloud for this search.	Quatrelle non è riuscito a chiedere questa ricerca a Nextcloud.
+	Nextcloud couldn't search: {why}	Nextcloud non è riuscito a cercare: {why}
+	This Nextcloud server doesn't offer a search: only the files shown here are filtered.	Questo server Nextcloud non offre la ricerca: vengono filtrati solo i file mostrati qui.
+	Type one more letter to look in every folder.	Digita un’altra lettera per cercare in tutte le cartelle.
+	No file has this name on Nextcloud.	Nessun file con questo nome su Nextcloud.
+	No other file has this name on Nextcloud.	Nessun altro file con questo nome su Nextcloud.
+	Only the first {n} files found are shown: type more of the name.	Sono mostrati solo i primi {n} file trovati: digita una parte più lunga del nome.
+	This Nextcloud server doesn't offer its list of favorites.	Questo server Nextcloud non offre l’elenco dei preferiti.
+	This Nextcloud server doesn't offer its recent files.	Questo server Nextcloud non offre i file recenti.
+	Nextcloud couldn't list these files: {why}	Nextcloud non è riuscito a elencare questi file: {why}
+	Files on Nextcloud	File su Nextcloud
+	Show its folder	Mostra la sua cartella
+	Modified	Modificato
+	Ascending	Crescente
+	Descending	Decrescente
 	How do you want to attach these {n} files?	Come vuoi allegare questi {n} file?
 	How do you want to attach {name}?	Come vuoi allegare {name}?
 	KB	KB
@@ -3643,7 +3678,6 @@ kind	Home	Casa
 	Nextcloud couldn't list this folder: {why}	Nextcloud non è riuscito a elencare questa cartella: {why}
 	Note	Nota
 	Only the first {n} items of this folder are shown.	Sono mostrati solo i primi {n} elementi di questa cartella.
-	Parent folder	Cartella superiore
 	Protect with a password	Proteggi con una password
 	Send it to them apart from the message.	Inviala a parte, fuori dal messaggio.
 	Sent attachments	Allegati inviati
@@ -3664,7 +3698,6 @@ kind	Home	Casa
 	link ends on {date}	il link termina il {date}
 	protected by a password	protetto da password
 	{day}/{month}/{year}	{day}/{month}/{year}
-	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle non è riuscito a chiedere questa cartella a Nextcloud.
 	uploading the file…	caricamento del file…
 	making the link…	creazione del link…
 	link not checked	link non verificato
@@ -4028,6 +4061,11 @@ kind	Home	Casa
 	Read the Inbox's hidden rule items (experimental)	Leggere gli elementi nascosti delle regole della posta in arrivo (sperimentale)
 	Read the permissions again	Rileggere le autorizzazioni
 	Remember the folder	Ricorda la cartella
+	Find files on Nextcloud	Trovare file su Nextcloud
+	Remember the view	Ricorda la vista
+	Keep the files chosen	Mantieni i file scelti
+	The search stopped on an error; try again	La ricerca si è fermata per un errore; riprova
+	Too many searches are going: wait for one to end	Troppe ricerche in corso: aspetta che una finisca
 	Remove a link	Rimuovere un collegamento
 	Remove a server rule	Rimuovere una regola del server
 	Remove a word from the dictionary	Rimuovere una parola dal dizionario

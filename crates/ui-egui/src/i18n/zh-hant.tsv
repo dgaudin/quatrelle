@@ -3646,6 +3646,41 @@ kind	Home	住家
 	Ends on	結束日期
 	Files shared as links:	以連結共用的檔案：
 	For those who open the link	給開啟連結的人
+	Search for a file by its name, in every folder	依名稱在所有資料夾中搜尋檔案
+	Recent files	最近的檔案
+	Folders in between	中間的資料夾
+	Click a file to choose it, a folder to open it.	按一下檔案可選取，按一下資料夾可開啟。
+	Keep them	保留
+	Change account	切換帳戶
+	The files chosen are of this account: changing lets them go.	選取的檔案屬於此帳戶：切換後會取消選取。
+	Attach 1 file	附加 1 個檔案
+	Attach {n} files	附加 {n} 個檔案
+	1 file, {size}	1 個檔案，{size}
+	{n} files, {size}	{n} 個檔案，{size}
+	At most {n} files are attached at once.	一次最多附加 {n} 個檔案。
+	A message holds at most {n} links.	一封郵件最多包含 {n} 個連結。
+	Elsewhere on Nextcloud	Nextcloud 的其他位置
+	Among the recent files	在最近的檔案中
+	Among the favorites	在我的最愛中
+	In this folder	在此資料夾中
+	Quatrelle couldn't ask Nextcloud for these files.	Quatrelle 無法向 Nextcloud 要求這些檔案。
+	No recent files.	沒有最近的檔案。
+	No favorites yet: on Nextcloud, mark a file or a folder with the star to find it here.	尚無我的最愛：在 Nextcloud 上以星號標示檔案或資料夾，即可在這裡找到。
+	Quatrelle couldn't ask Nextcloud for this search.	Quatrelle 無法向 Nextcloud 要求此搜尋。
+	Nextcloud couldn't search: {why}	Nextcloud 無法搜尋：{why}
+	This Nextcloud server doesn't offer a search: only the files shown here are filtered.	此 Nextcloud 伺服器不提供搜尋：僅篩選這裡顯示的檔案。
+	Type one more letter to look in every folder.	再輸入一個字元即可在所有資料夾中搜尋。
+	No file has this name on Nextcloud.	Nextcloud 上沒有此名稱的檔案。
+	No other file has this name on Nextcloud.	Nextcloud 上沒有其他此名稱的檔案。
+	Only the first {n} files found are shown: type more of the name.	僅顯示找到的前 {n} 個檔案：請輸入更多名稱內容。
+	This Nextcloud server doesn't offer its list of favorites.	此 Nextcloud 伺服器不提供我的最愛清單。
+	This Nextcloud server doesn't offer its recent files.	此 Nextcloud 伺服器不提供最近的檔案。
+	Nextcloud couldn't list these files: {why}	Nextcloud 無法列出這些檔案：{why}
+	Files on Nextcloud	Nextcloud 上的檔案
+	Show its folder	顯示所在資料夾
+	Modified	修改時間
+	Ascending	遞增
+	Descending	遞減
 	How do you want to attach these {n} files?	要如何附加這 {n} 個檔案？
 	How do you want to attach {name}?	要如何附加 {name}？
 	KB	KB
@@ -3655,7 +3690,6 @@ kind	Home	住家
 	Nextcloud couldn't list this folder: {why}	Nextcloud 無法列出此資料夾：{why}
 	Note	備註
 	Only the first {n} items of this folder are shown.	僅顯示此資料夾的前 {n} 項。
-	Parent folder	上層資料夾
 	Protect with a password	以密碼保護
 	Send it to them apart from the message.	請在郵件之外另行傳送。
 	Sent attachments	已傳送的附件
@@ -3676,7 +3710,6 @@ kind	Home	住家
 	link ends on {date}	連結於 {date} 結束
 	protected by a password	受密碼保護
 	{day}/{month}/{year}	{year}/{month}/{day}
-	Quatrelle couldn't ask Nextcloud for this folder.	Quatrelle 無法向 Nextcloud 要求此資料夾。
 	uploading the file…	正在上傳檔案…
 	making the link…	正在建立連結…
 	link not checked	連結未驗證
@@ -4040,6 +4073,11 @@ kind	Home	住家
 	Read the Inbox's hidden rule items (experimental)	讀取收件匣的隱藏規則項目（實驗性）
 	Read the permissions again	再次讀取權限
 	Remember the folder	記住資料夾
+	Find files on Nextcloud	在 Nextcloud 上尋找檔案
+	Remember the view	記住檢視
+	Keep the files chosen	保留選取的檔案
+	The search stopped on an error; try again	搜尋因錯誤而停止；請重試
+	Too many searches are going: wait for one to end	正在進行的搜尋過多：請等待其中一個結束
 	Remove a link	移除連結
 	Remove a server rule	移除伺服器規則
 	Remove a word from the dictionary	從字典移除單字
