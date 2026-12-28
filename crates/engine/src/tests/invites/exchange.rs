@@ -9,6 +9,7 @@ use quatrelle_model::pim::same_meeting;
 
 use super::*;
 
+mod for_someone;
 mod services;
 
 /// The sample account on Exchange: EWS, or Microsoft 365 through Graph; its main calendar read,
@@ -45,9 +46,22 @@ fn grade_review() -> CalEvent {
     }
 }
 
+/// Ana's invitation to `event` comes into the sample Inbox ([`arrives_unasked`]), and its server says
+/// it was received for the user.
+fn arrives(s: &mut Session, n: u32, event: &CalEvent) -> quatrelle_model::MessageKey {
+    let key = arrives_unasked(s, n, event);
+    settle_whose(s);
+    key
+}
+
+/// The server says that all it's being asked about came for the user.
+fn settle_whose(s: &mut Session) {
+    s.settle_whose();
+}
+
 /// Ana's invitation to `event` comes into the sample Inbox as message `n`, named a meeting request
 /// as Exchange names it.
-fn arrives(s: &mut Session, n: u32, event: &CalEvent) -> quatrelle_model::MessageKey {
+fn arrives_unasked(s: &mut Session, n: u32, event: &CalEvent) -> quatrelle_model::MessageKey {
     let ics = quatrelle_model::ical::write(std::slice::from_ref(event), Some("REQUEST"), NOW);
     let d = quatrelle_mime::Draft {
         to: vec![quatrelle_model::EmailAddress::new("Riley", "riley@studio.example")],

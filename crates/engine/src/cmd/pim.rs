@@ -362,6 +362,16 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
             .params(r#"{"answer": "accepted"|"tentative"|"declined", "send"?: bool (the organizer is sent the answer; default true, false keeps it in the calendar), "note"?: string (a few words to the organizer, sent with the answer: 8000 characters at most)}"#)
             .when(has_reading).asks(),
+        // A request received for someone else, answered in their name on the meeting in their
+        // calendar. They're named by the address the user was shown: never whoever it turns out to be.
+        CommandSpec::new("invite.respondFor", "Answer in someone else's name", "Reading pane › Invitation", |s, v| {
+            s.respond_for(p::req_str(v, "for")?, p::req_str(v, "answer")?, &Telling::from_params(v)?)
+        })
+            .params(r#"{"for": string (whom the request was received for: their address, as its card shows it), "answer": "accepted"|"tentative"|"declined", "send"?: bool (the organizer is sent the answer; default true, false keeps it in their calendar), "note"?: string (a few words to the organizer, sent with the answer: 8000 characters at most)} (Exchange and grommunio; what came of it comes in after)"#)
+            .when(has_reading).asks(),
+        CommandSpec::new("invite.lookAgain", "Look again at their calendar", "Reading pane › Invitation", |s, _| s.look_again())
+            .params("(a request received for someone else: how the meeting is in their calendar now)")
+            .when(has_reading).asks(),
         CommandSpec::new("invite.apply", "Update the calendar", "Reading pane › Invitation", |s, _| s.apply_invite())
             .params("(an answer from a guest, or a cancellation)")
             .when(has_reading).asks(),

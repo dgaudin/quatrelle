@@ -53,7 +53,10 @@ pub use session::{
     TOLD_HAS_NO_TRASH, TOLD_IN_TRASH, TOLD_IS_GONE, Told, UnfinishedImport, UpdateCheck, VIEW_NAME_MAX, VIEW_ROWS, VIEWS_MAX, VacationState, View,
     ViewItem, ViewModule, ViewRef, WEBEX_ROOM_LINE_MAX, WEBEX_ROOM_LINES_MAX, WEBEX_ROOM_NAME_MAX, WEBEX_ROOMS_MAX, WORK_HOURS, WORK_STEP, WebexRoom,
     WindowScope, WorkKind, WorkLine, Written, attached_key, column_bounds, column_width, directory_people, fill_name, find_text_problem, group_entry,
-    invite::{Invite, InviteProblem, MAX_FORWARD, MONTH_NAMES, MailWords, PRINT_WORDS, PrintWords, Proposal, forwarding_allowed, proposals_allowed},
+    invite::{
+        ForSomeone, Invite, InviteProblem, MAX_FORWARD, MONTH_NAMES, MailWords, PRINT_WORDS, PrintWords, Proposal, Received, forwarding_allowed,
+        proposals_allowed,
+    },
     is_profile_dir,
     junk::{JunkLevel, JunkList, junk_entry},
     list_answers, mail_tips_recipients, newer_release, parse_key, parse_time_of_day,

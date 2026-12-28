@@ -30,17 +30,35 @@ mod telling;
 const WEEK: i64 = 7 * 86_400;
 const ANA: (&str, &str) = ("Ana Exemple", "ana@soundlab.example");
 
-/// Put a message carrying a calendar in the sample Inbox and open it.
+/// Put a message carrying a calendar in the sample Inbox and open it, received for the user.
 pub(super) fn deliver(s: &mut Session, n: u32, from: (&str, &str), method: &str, events: &[CalEvent], stamp: i64) {
     let key = put(s, "INBOX", n, from, &format!("{method} {n}"), method, events, stamp);
     s.run("folder.open", &json!({"account": "sample", "folder": "INBOX"})).unwrap();
     s.run("list.open", &json!({"key": key.to_id()})).unwrap();
 }
 
+/// Put a message carrying a calendar in a folder of the sample account ([`put_unasked`]), received for
+/// the user, as its server says on Exchange.
+#[allow(clippy::too_many_arguments)]
+fn put(
+    s: &mut Session,
+    folder: &str,
+    n: u32,
+    from: (&str, &str),
+    subject: &str,
+    method: &str,
+    events: &[CalEvent],
+    stamp: i64,
+) -> quatrelle_model::MessageKey {
+    let key = put_unasked(s, folder, n, from, subject, method, events, stamp);
+    s.came_for_the_user(&key);
+    key
+}
+
 /// Put a message carrying a calendar in a folder of the sample account (Message-ID `<i{n}@x>`),
 /// without opening it.
 #[allow(clippy::too_many_arguments)]
-fn put(
+fn put_unasked(
     s: &mut Session,
     folder: &str,
     n: u32,

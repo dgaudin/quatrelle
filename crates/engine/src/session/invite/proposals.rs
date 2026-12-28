@@ -135,6 +135,9 @@ impl Session {
         let key = self.reading.as_ref().map(|r| r.key.clone()).ok_or_else(no_proposal)?;
         let (cal, sender) = self.message_invitation(&key).filter(|(c, _)| c.method.as_deref() == Some("COUNTER")).ok_or_else(no_proposal)?;
         let part = answers::answered_part(&cal).ok_or_else(no_proposal)?;
+        if let Some(refused) = self.others_refusal(&key, &part.uid) {
+            return Err(refused);
+        }
         let account = key.account.clone();
         let look = self.look_at(&account, part, &sender);
         let Some(kept) = look.kept.clone() else {

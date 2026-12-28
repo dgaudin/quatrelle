@@ -36,6 +36,8 @@ mod words;
 pub(crate) use arrival::ArrivalBounds;
 pub use card::{Invite, InviteProblem, Proposal};
 pub use counter::proposals_allowed;
+pub(crate) use exchange::ForOthers;
+pub use exchange::{ForSomeone, Received};
 pub use forward::MAX_FORWARD;
 pub(crate) use forward::forward_list;
 pub use forward::forwarding_allowed;
@@ -308,7 +310,11 @@ impl Session {
         let organizer = event.organizer.as_ref().map(|o| without_mailto(&o.email)).filter(|o| addr::is_valid_email(o));
         let passed_on = method == "REQUEST" && problem.is_none() && !organized && organizer.is_some_and(|o| !same_address(o, &sender));
         let sent_by = Some(sender.trim().to_string()).filter(|x| passed_on && !x.is_empty());
-        let card = Invite { method, event, answer, in_calendar, replier, recorded, problem, sent_by, proposal: None, organized };
+        let received = self.received(&r.key, &event.uid);
+        let card = Invite { method, event, answer, in_calendar, replier, recorded, problem, sent_by, proposal: None, organized, received };
+        if !card.received.own() {
+            return Some(card.of_someone_else());
+        }
         Some(self.with_proposal(card, &r.key.account, &sender))
     }
 
@@ -343,6 +349,10 @@ impl Session {
         let (cal, sender) = self.message_invitation(key).ok_or_else(|| CmdError::Disabled("this message has no invitation".into()))?;
         if cal.method.as_deref() != Some("REQUEST") {
             return Err(CmdError::Disabled("this message isn't an invitation".into()));
+        }
+        let named = cal.events.first().map(|e| e.uid.clone()).unwrap_or_default();
+        if let Some(refused) = self.others_refusal(key, &named) {
+            return Err(refused);
         }
         if let Some(p) = self.invite_problem(&cal, &sender, &key.account) {
             return Err(CmdError::Disabled(p.reason().into()));

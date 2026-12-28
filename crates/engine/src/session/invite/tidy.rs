@@ -40,9 +40,26 @@ impl Session {
         upto: &[CalEvent],
         acted_on: Option<&MessageKey>,
     ) -> usize {
+        self.tidy_meeting_mail_of(account, uid, methods, only, upto, acted_on, None)
+    }
+
+    /// [`Session::tidy_meeting_mail`], the mail received for `whose` (`None`: the user themself):
+    /// the same meeting's request to someone else, whose delegate the user is, stays.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn tidy_meeting_mail_of(
+        &mut self,
+        account: &str,
+        uid: &str,
+        methods: &[&str],
+        only: Option<&[i64]>,
+        upto: &[CalEvent],
+        acted_on: Option<&MessageKey>,
+        whose: Option<&quatrelle_model::job::Principal>,
+    ) -> usize {
         if !self.prefs.tidy_answered_invites {
             return 0;
         }
+        self.received_kept(account);
         let mut going: Vec<Arc<Summary>> = Vec::new();
         if let Some(k) = acted_on
             && self.tidied_from(k)
@@ -57,7 +74,7 @@ impl Session {
             let mut read = 0usize;
             for m in self.meeting_candidates(account, &inbox, upto) {
                 let size = usize::try_from(m.size).unwrap_or(usize::MAX);
-                if going.iter().any(|g| g.key == m.key) || size > MAX_MESSAGE {
+                if going.iter().any(|g| g.key == m.key) || size > MAX_MESSAGE || self.others_message(&m.key, whose) {
                     continue;
                 }
                 // The budget is checked before reading, by the size the summary gives (used up,

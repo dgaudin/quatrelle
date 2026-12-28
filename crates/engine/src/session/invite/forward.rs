@@ -131,6 +131,12 @@ impl Session {
         }
         // The meeting: the one named, else the open invitation's.
         let open = self.invite().filter(|i| i.method == "REQUEST");
+        if let (None, Some(i), Some(r)) = (uid, &open, &self.reading)
+            && let Some(refused) = self.others_refusal(&r.key, &i.event.uid)
+        {
+            return Err(refused);
+        }
+        let open = open.filter(|i| i.received.own());
         let uid = match uid {
             Some(u) => u.trim().to_string(),
             None => open.as_ref().map(|i| i.event.uid.clone()).ok_or_else(|| CmdError::Disabled("open the invitation first".into()))?,

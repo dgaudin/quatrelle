@@ -14,6 +14,11 @@ use quatrelle_model::pim::DavSync;
 
 use super::*;
 
+mod for_someone;
+
+pub(crate) use for_someone::ForOthers;
+pub use for_someone::{ForSomeone, Received};
+
 /// Whether the server's copy of a meeting (`stored`) is what an invitation to it (`msg`) says:
 /// its organizer's, at its times, and of its version, unless the copy says none (Exchange's has
 /// neither `SEQUENCE` nor `DTSTAMP`). An appointment of its own (`lone`, EWS's `UID#start`) whose
@@ -62,7 +67,11 @@ impl Session {
     /// changed or took out shows soon, as Outlook's calendar has it. Nothing is made here.
     pub(crate) fn meeting_mail_arrived(&mut self, account: &str, arrived: &[Summary]) {
         let meeting = |m: &Summary| matches!(m.kind, MessageKind::MeetingRequest | MessageKind::MeetingCanceled);
-        if self.exchange_places_invites(account) && arrived.iter().any(meeting) {
+        if !self.exchange_places_invites(account) {
+            return;
+        }
+        self.ask_whose_arrived(account, arrived);
+        if arrived.iter().any(meeting) {
             log::info!("{account}: a meeting's mail came in: the calendar is read again");
             self.ask_pim_sync(account);
         }

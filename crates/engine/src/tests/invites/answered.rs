@@ -380,6 +380,7 @@ fn on_exchange(name: &str) -> Session {
     }
     let k = s.list.iter().find(|m| m.subject == "Sound mix, version 3").map(|m| m.key.clone()).unwrap();
     s.run("list.open", &json!({"key": k.to_id()})).unwrap();
+    s.settle_whose();
     s
 }
 

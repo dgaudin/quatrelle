@@ -255,6 +255,10 @@ impl Session {
         if id.starts_with("delegates.") {
             return Err("who acts for the user in their mailbox is theirs alone to read and change, in File › Info › Delegates".into());
         }
+        // An answer in someone else's name is given by the person they chose, who sees whose it is.
+        if id == "invite.respondFor" {
+            return Err("an answer in the name of someone whose delegate the user is, is theirs alone to give, from the request's card".into());
+        }
         if id == "talk.listen" {
             return Err("a shared sound is played for the user, who asks for it in the conversation".into());
         }

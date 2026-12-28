@@ -299,8 +299,8 @@ impl Session {
             Event::Subscriptions { account, ask, folders, done, only, error } => self.subscriptions_read(&account, ask, folders, done, only, error),
             Event::FolderPermissions { account, ask, read, wrote, error } => self.permissions_read(&account, ask, read, wrote, error),
             Event::Delegates { account, ask, answer } => self.delegates_answered(&account, ask, *answer),
-            // Asked by nothing yet.
-            Event::ReceivedFor { .. } | Event::AnsweredFor { .. } => {}
+            Event::ReceivedFor { account, ask, told } => self.received_for_told(&account, ask, told),
+            Event::AnsweredFor { account, ask, key, outcome, now } => self.answered_for(&account, ask, &key, outcome, now),
             Event::FolderCopied { account, ask, copied, last, validity, made, more, error, lost, mark, .. } => {
                 self.folder_copied(&account, ask, copied, last, validity, made, more, error, lost, mark)
             }

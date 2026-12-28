@@ -93,6 +93,7 @@ fn answer_of(s: &Session, id: &str, uid: &str, at: Option<i64>, email: &str) -> 
 fn card(s: &mut Session, key: &MessageKey) -> Invite {
     s.run("folder.open", &json!({"account": key.account, "folder": "INBOX"})).unwrap();
     s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+    s.settle_whose();
     s.invite().expect("the answer's card")
 }
 

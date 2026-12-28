@@ -93,6 +93,7 @@ fn comes(s: &mut Session, id: &str, n: u32, raw: Vec<u8>) -> (MessageKey, Invite
     let key = arrive(s, id, n, raw);
     s.run("folder.open", &json!({"account": id, "folder": "INBOX"})).unwrap();
     s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+    s.settle_whose();
     let inv = s.invite().expect("its card");
     (key, inv)
 }

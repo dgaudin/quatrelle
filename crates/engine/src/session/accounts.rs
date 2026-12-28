@@ -330,6 +330,7 @@ impl Session {
         self.files_account_gone(id);
         self.forget_echoes(id);
         self.subjects_account_gone(id);
+        self.received_account_gone(id);
         self.pim.remove(id);
         self.rules_unsent.remove(id);
         self.lists_forget(id, None, None);

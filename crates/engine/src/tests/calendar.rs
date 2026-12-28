@@ -438,6 +438,7 @@ fn an_exchange_invitation_is_answered_on_the_servers_meeting() {
     let before = count(&s);
     let k = s.list.iter().find(|m| m.subject == "Sound mix, version 3").map(|m| m.key.clone()).unwrap();
     s.run("list.open", &json!({"key": k.to_id()})).unwrap();
+    s.settle_whose();
     s.take_jobs();
     let r = s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
     assert_eq!(r["byServer"], true);

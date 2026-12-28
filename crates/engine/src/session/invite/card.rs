@@ -39,6 +39,24 @@ pub struct Invite {
     /// in (an invitation they sent). Nothing to answer, forward or propose: they change it in its
     /// form.
     pub organized: bool,
+    /// Whom it was received for, when that isn't surely the user ([`Received`]): then nothing of
+    /// the user's calendar is said here, and nothing of theirs is done with it.
+    pub received: Received,
+}
+
+impl Invite {
+    /// One received for someone else: what was worked out from the user's own calendar and their
+    /// addresses says nothing of it.
+    pub(super) fn of_someone_else(self) -> Invite {
+        let answer = match &self.received {
+            Received::For(f) => match &f.meeting {
+                Some(quatrelle_model::job::TheirMeeting::There { answer, .. }) => answer.clone(),
+                _ => "NEEDS-ACTION".into(),
+            },
+            _ => "NEEDS-ACTION".into(),
+        };
+        Invite { answer, in_calendar: false, recorded: false, problem: None, organized: false, ..self }
+    }
 }
 
 /// A guest's proposal of a new time, as its card shows it.

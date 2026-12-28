@@ -16,6 +16,10 @@ impl Session {
         let (cal, sender) = self.message_invitation(&key).ok_or_else(|| CmdError::Disabled("this message has no invitation".into()))?;
         let inv = self.invite().ok_or_else(|| CmdError::Disabled("this message has no invitation".into()))?;
         let uid = inv.event.uid.clone();
+        // Received for someone else: their calendar is their server's and theirs to change.
+        if let Some(refused) = self.others_refusal(&key, &uid) {
+            return Err(refused);
+        }
         // The UID it's kept under here: Exchange keeps a single appointment as `UID#start`, which
         // then stands alone for whatever of the meeting the message names.
         let found = self

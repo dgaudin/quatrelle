@@ -264,6 +264,7 @@ impl Session {
                 w.security = security;
                 self.look_for_reported(key, &shown);
                 self.look_for_tracking(key, &shown);
+                self.look_whose(key, &shown, w.parsed.as_deref());
             }
             None => self.jobs.push(self.fetch_job(key)),
         }
@@ -467,6 +468,8 @@ impl Session {
         self.look_for_reported(key, raw);
         if self.tracking_shown(key) {
             self.look_for_tracking(key, raw);
+            let parsed = self.reading.iter().chain(&self.windows).find(|r| &r.key == key).and_then(|r| r.parsed.clone());
+            self.look_whose(key, raw, parsed.as_deref());
         }
         // Its subject changed here, waiting for the server or over the one protected inside.
         self.show_subject_waiting(key);

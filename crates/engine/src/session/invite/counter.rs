@@ -135,6 +135,12 @@ impl Session {
         };
         // The meeting: the one named, else the open invitation's.
         let open = self.invite().filter(|i| i.method == "REQUEST");
+        if let (None, Some(i), Some(r)) = (uid, &open, &self.reading)
+            && let Some(refused) = self.others_refusal(&r.key, &i.event.uid)
+        {
+            return Err(refused);
+        }
+        let open = open.filter(|i| i.received.own());
         let named = uid.is_some();
         let uid = match uid {
             Some(u) => u.trim().to_string(),

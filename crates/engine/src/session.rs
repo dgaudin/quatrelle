@@ -607,6 +607,8 @@ pub struct Session {
     pub permissions: Option<PermissionsView>,
     /// An Exchange mailbox's delegates, as last read (`shared_mailboxes/delegates.rs`).
     pub delegates: Option<DelegatesView>,
+    /// Meeting messages received for someone else (`invite/exchange/for_someone.rs`).
+    pub(crate) for_others: invite::ForOthers,
     /// The servers that said they don't share, since the program started: the account, the host,
     /// and whether it's of address books.
     pub(crate) unshared: std::collections::HashSet<(String, String, bool)>,
