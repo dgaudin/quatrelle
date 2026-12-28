@@ -179,19 +179,21 @@ pub enum Action {
     SavePrinted,
     /// The open message as a PDF, saved where asked.
     ExportPdf,
+    /// The open message as an email (`.eml`), or as an Outlook message file (`.msg`).
     SaveMessage,
+    SaveMessageAsMsg,
     /// Open an attachment in a Craft app (its command name).
     OpenInCraft(usize, &'static str),
     /// Save every attachment of the open message into a folder.
     SaveAll,
     /// Save some attachments of the open message (by index) into a folder.
     SaveAttachments(Vec<usize>),
-    /// The messages selected in the list, as files: one where asked, of the type said there;
-    /// several in a folder, as `.eml` files, or as Outlook message files (`.msg`).
+    /// The messages selected in the list, as `.eml` files (one where asked; several in a folder),
+    /// or as Outlook message files (`.msg`).
     SaveSelected,
-    SaveSelectedMsg,
-    /// These messages as files (Save As on those selected, once the place is said): several as
-    /// `.msg` files when true.
+    SaveSelectedAsMsg,
+    /// These messages as files (Save As on those selected, once the place is said): `.msg` files
+    /// when true.
     SaveMessages(Vec<MessageKey>, bool),
     /// A yes to what a rules command asked first (whom mail would leave to).
     AgreeRules(Box<crate::dialogs::RuleAsk>),

@@ -403,8 +403,13 @@ fn action_row(
             acts.push(Action::ExportPdf);
             ui.close();
         }
-        if item(ui, Icon::Inbox, "Save as…") {
+        if item(ui, Icon::Inbox, "Save as email (.eml)…") {
             acts.push(Action::SaveMessage);
+            ui.close();
+        }
+        // (The browser saves emails alone.)
+        if !s.jmap_only && item(ui, Icon::Inbox, "Save as Outlook message (.msg)…") {
+            acts.push(Action::SaveMessageAsMsg);
             ui.close();
         }
         ui.separator();

@@ -99,44 +99,7 @@ pub(super) async fn ask(bus: &zbus::Connection, parent: &str, req: &FileRequest)
     if req.kind != FileKind::OpenMany {
         paths.truncate(1);
     }
-    if req.kind == FileKind::Save {
-        paths = paths.into_iter().map(|p| typed(p, req, type_chosen(&results))).collect();
-    }
     Ok(paths)
-}
-
-/// The type of file chosen in the dialog, by the name it was offered under (`current_filter`,
-/// one of the filters sent).
-fn type_chosen(results: &HashMap<String, OwnedVariant>) -> Option<&str> {
-    let Some(Variant::Structure(filter)) = results.get("current_filter").map(|v| &**v) else { return None };
-    match filter.fields().first() {
-        Some(Variant::Str(name)) => Some(name.as_str()),
-        _ => None,
-    }
-}
-
-/// `path` as the type `chosen` names it, where `req` offers several to save as: GTK's dialog
-/// leaves the name as it is when the type changes, and the file would be of the type suggested.
-/// Another of the types offered that the user wrote themselves stays. The dialog asked about the
-/// name it had, not this one: where a file has it, it gets a number.
-fn typed(path: PathBuf, req: &FileRequest, chosen: Option<&str>) -> PathBuf {
-    let offered: Vec<&str> = req.filters.iter().flat_map(|(_, e)| e).map(String::as_str).filter(|e| *e != "*").collect();
-    let extensions = chosen.and_then(|c| req.filters.iter().find(|(name, _)| name == c)).map(|(_, e)| e.as_slice());
-    let Some(wanted) = extensions.and_then(|e| e.first()).filter(|e| offered.len() > 1 && *e != "*") else { return path };
-    let of = |p: &Path| p.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-    let (has, suggested) = (of(&path), req.file_name.as_deref().map(|n| of(Path::new(n))).unwrap_or_default());
-    if has == *wanted || (has != suggested && offered.contains(&has.as_str())) {
-        return path;
-    }
-    // `Plans 12.5`: no type at its end, a name.
-    let stem = if offered.contains(&has.as_str()) { path.file_stem() } else { path.file_name() };
-    let stem = stem.unwrap_or_default().to_os_string();
-    let named = |number: String| {
-        let mut name = stem.clone();
-        name.push(format!("{number}.{wanted}"));
-        path.with_file_name(name)
-    };
-    std::iter::once(named(String::new())).chain((2..1000).map(|n| named(format!(" ({n})")))).find(|p| !p.exists()).unwrap_or(path.clone())
 }
 
 /// The method that shows the dialog for `kind`.
@@ -289,40 +252,6 @@ mod tests {
         let paths = paths_of(0, &many);
         assert_eq!(paths.len(), 4096);
         assert_eq!(paths.last(), Some(&PathBuf::from("/tmp/4095")));
-    }
-
-    /// Saving a message, the type chosen decides: the name suggested stays an `.eml` when the type
-    /// changes, and a name without one gets it; a type the user wrote stays. A file that has the
-    /// name it comes to is never written over: the dialog didn't ask about it.
-    #[test]
-    fn the_type_chosen_names_the_file() {
-        let req = FileRequest::new("Save as", FileKind::Save).named("Plans.eml");
-        let req = req.filter("Email message", &["eml"]).filter("Outlook message", &["msg"]).filter("All files", &["*"]);
-        let dir = std::env::temp_dir().join(format!("quatrelle-typed-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let named = |name: &str, chosen: Option<&str>| typed(dir.join(name), &req, chosen).file_name().unwrap().to_string_lossy().into_owned();
-        let (email, outlook, all) = (Some("Email message"), Some("Outlook message"), Some("All files"));
-        assert_eq!(named("Plans.eml", outlook), "Plans.msg");
-        assert_eq!(named("Plans", outlook), "Plans.msg");
-        assert_eq!(named("Plans", email), "Plans.eml");
-        assert_eq!(named("Plans 12.5", outlook), "Plans 12.5.msg");
-        assert_eq!((named("Plans.msg", email), named("Plans.MSG", outlook)), ("Plans.msg".into(), "Plans.MSG".into()), "written by the user");
-        assert_eq!(
-            (named("Plans.eml", all), named("Plans.eml", None), named("Plans", None)),
-            ("Plans.eml".into(), "Plans.eml".into(), "Plans".into())
-        );
-        std::fs::write(dir.join("Plans.msg"), b"another").unwrap();
-        assert_eq!(named("Plans.eml", outlook), "Plans (2).msg");
-        assert_eq!(named("Plans.msg", outlook), "Plans.msg", "asked about by the dialog");
-        // One type only (any other save): the name is the user's.
-        let pdf = FileRequest::new("Save as", FileKind::Save).named("a.pdf").filter("PDF document", &["pdf"]).filter("All files", &["*"]);
-        assert_eq!(typed("/x/a".into(), &pdf, Some("PDF document")), PathBuf::from("/x/a"));
-        std::fs::remove_dir_all(&dir).unwrap();
-
-        let filter = |v: Variant<'_>| HashMap::from([("current_filter".to_string(), owned(v))]);
-        let chosen = filter(Variant::from(("Outlook message", vec![(0_u32, "*.msg")])));
-        assert_eq!(type_chosen(&chosen), outlook);
-        assert_eq!((type_chosen(&filter(Variant::from("Outlook message"))), type_chosen(&HashMap::new())), (None, None));
     }
 
     /// Under native Wayland, the portal (a fake one here) is sent `wayland:` and the export's

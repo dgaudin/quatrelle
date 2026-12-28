@@ -136,9 +136,6 @@ pub enum FileAsk {
     Pictures,
     /// Where to save a file, under the name suggested.
     Save(String),
-    /// Where to save a message, under the name suggested (`.eml`), or as an Outlook message file
-    /// (`.msg`): the type chosen says which.
-    SaveMessage(String),
     /// A folder to save into (attachments, messages; where the data files move).
     Folder,
     /// A certificate file (`.p12`, `.pfx`) to import.

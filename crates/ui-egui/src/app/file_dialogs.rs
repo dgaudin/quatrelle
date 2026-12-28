@@ -67,6 +67,7 @@ impl MailApp {
             | Action::SaveAttachments(_)
             | Action::SaveAll
             | Action::SaveMessage
+            | Action::SaveMessageAsMsg
             | Action::ExportPdf
             | Action::Print
             | Action::QuickPrint => match &self.session.reading {

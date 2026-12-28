@@ -192,10 +192,15 @@ fn groups(ui: &mut Ui, s: &Session, tokens: &Tokens, w: &quatrelle_engine::Readi
             (Icon::Print, tl!("Print"), Action::Print),
             (Icon::Print, tl!("Quick print"), Action::QuickPrint),
             (Icon::File, tl!("Save as PDF…"), Action::ExportPdf),
-            (Icon::Inbox, tl!("Save as…"), Action::SaveMessage),
+            (Icon::Inbox, tl!("Save as email (.eml)…"), Action::SaveMessage),
+            (Icon::Inbox, tl!("Save as Outlook message (.msg)…"), Action::SaveMessageAsMsg),
             (Icon::Info, tl!("Message headers"), Action::Run("message.headers", json!({}))),
             (Icon::Bcc, tl!("View message source"), Action::Run("message.source", json!({"key": key.to_id()}))),
         ] {
+            // (The browser saves emails alone.)
+            if s.jmap_only && matches!(act, Action::SaveMessageAsMsg) {
+                continue;
+            }
             if item(ui, icon, label) {
                 acts.push(act);
                 ui.close();

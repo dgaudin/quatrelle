@@ -247,7 +247,8 @@
 	Save	שמור
 	Save all…	שמור הכול…
 	Save as PDF…	שמור כ-PDF…
-	Save as Outlook messages (.msg)…	שמור כהודעות Outlook (.msg)…
+	Save as email (.eml)…	שמור כהודעה (.eml)…
+	Save as Outlook message (.msg)…	שמור כהודעת Outlook (.msg)…
 	Save as…	שמור בשם…
 	Save draft	שמור טיוטה
 	Save draft (Ctrl+S)	שמור טיוטה (Ctrl+S)
@@ -1298,7 +1299,8 @@ month	May	מאי
 	Saved {n} messages in {folder}	{n} הודעות נשמרו ב-{folder}
 	{n} not saved: not on this computer yet	{n} לא נשמרו: עדיין לא במחשב הזה
 	{n} messages weren't saved: {error}	{n} הודעות לא נשמרו: {error}
-	an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead	קובץ הודעה של Outlook (.msg) לא יכול להכיל את כל ההודעה הזאת: שמור אותה כהודעת דואר (.eml) במקום
+	this message has more recipients or files than an Outlook message file (.msg) takes: save it as an email (.eml) instead	בהודעה הזאת יש יותר נמענים או קבצים ממה שקובץ הודעה של Outlook (.msg) יכול להכיל: שמור אותה כהודעת דואר (.eml) במקום
+	this message is too big, or has too many parts, for an Outlook message file (.msg): save it as an email (.eml) instead	ההודעה הזאת גדולה מדי, או שיש בה יותר מדי חלקים, לקובץ הודעה של Outlook (.msg): שמור אותה כהודעת דואר (.eml) במקום
 	this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead	לא ניתן היה להפוך את ההודעה הזאת לקובץ הודעה של Outlook (.msg): שמור אותה כהודעת דואר (.eml) במקום
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	העדכון הזה לא נשלח על ידי מארגן הפגישה, ולכן אינו יכול לשנות את לוח השנה שלך.
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	התשובה הזו לא נשלחה על ידי המוזמן שבשמו היא נכתבה, ולכן לא ניתן לרשום אותה.

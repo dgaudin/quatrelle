@@ -40,7 +40,7 @@ pub(super) fn report_type(original: &str, files: &mut [File]) -> Option<String> 
 }
 
 /// The original header's `Content-Type`, its folded lines joined.
-fn content_type(original: &str) -> Option<String> {
+pub(super) fn content_type(original: &str) -> Option<String> {
     let mut value: Option<String> = None;
     for line in original.lines().map(|l| l.trim_end_matches('\r')) {
         if line.starts_with([' ', '\t']) {

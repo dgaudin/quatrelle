@@ -54,7 +54,7 @@ pub(super) struct Owned {
     pub(super) date: i64,
     /// Its files and attached messages ([`super::files`]).
     pub(super) files: Vec<File>,
-    /// Its class when what it is says so: signed or encrypted mail, a report ([`super::kinds`]).
+    /// Its class when what it is says so: signed or encrypted mail ([`super::kinds`]).
     pub(super) kind: Option<&'static str>,
     /// Its header block, as it came (`PidTagTransportMessageHeaders`).
     pub(super) headers: String,
@@ -199,12 +199,11 @@ pub(super) fn owned_in(
     let (body, html, files, kind, meeting) = match super::kinds::protected(raw, &p) {
         Some(s) => (s.body, s.html, vec![s.file], Some(s.class), None),
         None => {
-            let kind = super::kinds::report(&headers, raw, &p);
             let meeting = if path.is_empty() { super::meeting::of(raw, &p, owner) } else { None };
             let mut files = super::files::of(raw, &p, path, spill, left);
             let mut html = mime::html_body(raw);
             super::files::fit_cids(&mut files, &mut html);
-            (p.text.clone(), html, files, kind, meeting)
+            (p.text.clone(), html, files, None, meeting)
         }
     };
     let field = |name: &str| header_value(&headers, name).unwrap_or_default();

@@ -6,6 +6,7 @@
 use std::io::{Cursor, Read};
 
 use proptest::prelude::*;
+use quatrelle_mime::pgp;
 use quatrelle_mime::smime::{self, Protection};
 
 use super::*;
@@ -142,10 +143,12 @@ fn a_file_stays_a_file() {
     let mut d = draft("Linked", "See Q3.", vec![file("q3.csv", "text/csv", b"Q3,42\n")]);
     d.attachments[0].content_id = "figures@studio.example".into();
     d.html = Some("<p>See <a href=\"cid:figures@studio.example\">Q3</a>.</p>".into());
-    let (mut m, _) = written(&build(&d));
+    let raw = build(&d);
+    let (mut m, back) = written(&raw);
     let csv = attachment(0);
     assert_eq!((m.text(&csv, 0x3712).as_deref(), m.bin(&csv, 0x3701).as_deref()), (Some("figures@studio.example"), Some(&b"Q3,42\n"[..])));
     assert_eq!((m.int(&csv, 0x3714), m.entry(&csv, 8, 0x7FFE_000B)), (None, None));
+    assert_eq!(files(&back), files(&raw));
 
     let odd = build(&draft("Odd", "x", vec![file("odd.eml", "message/rfc822", b"\xFF\xFE no header here")]));
     let (mut m, back_odd) = written(&odd);
@@ -209,39 +212,130 @@ fn what_the_reading_pane_leaves_out_is_kept() {
     assert_eq!((who(&list[second + 4..]).1.as_str(), second + 4 + word(second)), ("x@studio.example", list.len()));
 }
 
-/// Signed and encrypted mail keeps the bytes its signature is over and what is sealed, and no
-/// copy of the message beside what Outlook shows.
-#[test]
-fn signed_mail_keeps_its_signed_bytes() {
+fn rng() -> rand_core::UnwrapErr<getrandom::SysRng> {
+    rand_core::UnwrapErr(getrandom::SysRng)
+}
+
+fn riley() -> quatrelle_smime::Identity {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../smime/testdata/riley-aes.p12");
-    let id = quatrelle_smime::read_p12(&std::fs::read(path).unwrap(), "secret").unwrap();
-    let mut sign =
-        |entity: &[u8]| quatrelle_smime::sign(entity, &id, 1_792_900_000, &mut rand_core::UnwrapErr(getrandom::SysRng)).map_err(|e| format!("{e:?}"));
+    quatrelle_smime::read_p12(&std::fs::read(path).unwrap(), "secret").unwrap()
+}
+
+/// Signed mail, with S/MIME and with OpenPGP, keeps the bytes that were signed: its signature
+/// verifies once it's read back, and Outlook shows its text.
+#[test]
+fn signed_mail_verifies_once_read_back() {
     let plain = build(&draft("Signed", "Approved.", vec![file("terms.txt", "text/plain", b"the terms")]));
-    let signed = smime::protect(&plain, Some(&mut sign), None, false, false, "=_sig").unwrap();
-    let (mut m, back) = written(&signed);
-    assert_eq!(m.text("", 0x001A).as_deref(), Some("IPM.Note.SMIME.MultipartSigned"));
-    assert_eq!((m.storages("__attach"), m.bin(&attachment(0), 0x3701)), (1, Some(smime::entity_of(&signed).1)));
-    let Protection::Signed { content, signature } = smime::protection(&back) else { panic!("not signed any more") };
+    let (id, now) = (riley(), 1_792_900_000);
+    let me = quatrelle_pgp::generate("Riley", "riley@studio.example", now - 60, &mut rng()).unwrap();
+    let mut cms = |e: &[u8]| quatrelle_smime::sign(e, &id, now, &mut rng()).map_err(|e| format!("{e:?}"));
+    let mut pgp_sign = |e: &[u8]| quatrelle_pgp::sign(e, &me.secret, now, &mut rng()).map(String::into_bytes).map_err(|e| format!("{e:?}"));
+    let smime = smime::protect(&plain, Some(&mut cms), None, false, false, "=_sig").unwrap();
+    let openpgp = pgp::protect(&plain, Some(&mut pgp_sign), None, false, "=_pgp").unwrap();
+    for signed in [&smime, &openpgp] {
+        let (mut m, back) = written(signed);
+        assert_eq!(m.text("", 0x001A).as_deref(), Some("IPM.Note.SMIME.MultipartSigned"));
+        assert_eq!(m.text("", 0x1000).as_deref().map(str::trim), Some("Approved."));
+        assert_eq!((m.storages("__attach"), m.bin(&attachment(0), 0x3701)), (1, Some(smime::entity_of(signed).1)));
+        assert_eq!(smime::entity_of(&back).1, smime::entity_of(signed).1);
+        assert!(files(&back).iter().any(|(n, _)| n == "terms.txt"));
+    }
+    let Protection::Signed { content, signature } = smime::protection(&written(&smime).1) else { panic!("not signed any more") };
     assert!(quatrelle_smime::verify(&signature, Some(&content)).is_ok());
+    let pgp::Protection::Signed { content, signature } = pgp::protection(&written(&openpgp).1) else { panic!("not signed any more") };
+    let check = quatrelle_pgp::verify(&content, &signature, &[&me.public]).unwrap();
+    assert!(matches!(check, quatrelle_pgp::Check::Good { .. }), "{check:?}");
+}
 
-    let pgp = b"From: Ana <ana@studio.example>\r\nTo: ben@studio.example\r\nSubject: PGP\r\nMIME-Version: 1.0\r\n\
-        Content-Type: multipart/signed; micalg=pgp-sha256;\r\n protocol=\"application/pgp-signature\"; boundary=s\r\n\r\n\
-        --s\r\nContent-Type: text/plain\r\n\r\nApproved. \r\n--s\r\nContent-Type: application/pgp-signature; name=signature.asc\r\n\r\n\
-        -----BEGIN PGP SIGNATURE-----\r\n\r\nAAAA\r\n-----END PGP SIGNATURE-----\r\n--s--\r\n";
-    let (mut m, _) = written(pgp);
-    assert_eq!(m.text("", 0x001A).as_deref(), Some("IPM.Note.SMIME.MultipartSigned"));
-    assert_eq!(m.text("", 0x1000).as_deref().map(str::trim), Some("Approved."));
-    assert_eq!((m.storages("__attach"), m.bin(&attachment(0), 0x3701)), (1, Some(smime::entity_of(pgp).1)));
+/// Encrypted mail, with S/MIME and with OpenPGP, opens once it's read back; nothing it says is in
+/// clear in the file.
+#[test]
+fn encrypted_mail_opens_once_read_back() {
+    let plain = build(&draft("Sealed", "The secret plans.", vec![file("plans.txt", "text/plain", b"where")]));
+    let (id, now) = (riley(), 1_792_900_000);
+    let me = quatrelle_pgp::generate("Riley", "riley@studio.example", now - 60, &mut rng()).unwrap();
+    let cert = id.certificate().to_vec();
+    let mut cms = |e: &[u8]| {
+        let to = std::slice::from_ref(&cert);
+        quatrelle_smime::encrypt(e, to, quatrelle_smime::Cipher::Aes256Cbc, &mut rng()).map_err(|e| format!("{e:?}"))
+    };
+    let mut armored =
+        |e: &[u8]| quatrelle_pgp::encrypt(e, &[&me.public], None, now, &mut rng()).map(String::into_bytes).map_err(|e| format!("{e:?}"));
+    let smime = smime::protect(&plain, None, Some(&mut cms), false, false, "=_e").unwrap();
+    let openpgp = pgp::protect(&plain, None, Some(&mut armored), false, "=_pgp").unwrap();
 
-    // Encrypted with OpenPGP: its two parts, as they came.
-    let sealed = b"From: Ana <ana@studio.example>\r\nTo: ben@studio.example\r\nSubject: Sealed\r\nMIME-Version: 1.0\r\n\
-        Content-Type: multipart/encrypted; protocol=\"application/pgp-encrypted\"; boundary=e\r\n\r\n\
-        --e\r\nContent-Type: application/pgp-encrypted\r\n\r\nVersion: 1\r\n--e\r\nContent-Type: application/octet-stream; name=encrypted.asc\r\n\r\n\
-        -----BEGIN PGP MESSAGE-----\r\n\r\nAAAA\r\n-----END PGP MESSAGE-----\r\n--e--\r\n";
-    let (m, back) = written(sealed);
-    assert_eq!(m.storages("__attach"), 2);
-    assert!(files(&back).iter().any(|(n, d)| n == "encrypted.asc" && d.starts_with(b"-----BEGIN PGP MESSAGE-----")), "{:?}", files(&back));
+    let (mut m, back) = written(&smime);
+    assert_eq!((m.text("", 0x001A).as_deref(), m.text("", 0x1000), m.storages("__attach")), (Some("IPM.Note.SMIME"), None, 1));
+    let Protection::Encrypted(sealed) = smime::protection(&back) else { panic!("not encrypted any more") };
+    let opened = quatrelle_smime::decrypt(&sealed, &id, &mut rng()).unwrap().0;
+    assert!(String::from_utf8_lossy(&opened).contains("The secret plans."));
+
+    let (mut m, back) = written(&openpgp);
+    assert_eq!((m.text("", 0x001A).as_deref(), m.storages("__attach")), (Some("IPM.Note"), 2));
+    let pgp::Protection::Encrypted(sealed) = pgp::protection(&back) else { panic!("not encrypted any more: {}", String::from_utf8_lossy(&back)) };
+    let opened = quatrelle_pgp::decrypt(&sealed, &[&me.secret], &[]).unwrap().data;
+    assert!(String::from_utf8_lossy(&opened).contains("The secret plans."));
+    let (was, is) = (mime::parse(&openpgp).unwrap(), mime::parse(&back).unwrap());
+    assert_eq!((is.subject, is.from, is.to, is.date), (was.subject, was.from, was.to, was.date));
+}
+
+/// Only what is made as an OpenPGP message is made one again: a header that says so over other
+/// files, or a message that holds the mark between its parts, stays the files it is.
+#[test]
+fn what_only_says_it_is_encrypted_stays_its_files() {
+    let armored = "-----BEGIN PGP MESSAGE-----\r\n\r\nAAAA\r\n-----END PGP MESSAGE-----\r\n";
+    let with = |version: &str, sealed: &str, more: &str| {
+        format!(
+            "From: ana@studio.example\r\nSubject: Sealed\r\nMIME-Version: 1.0\r\n\
+             Content-Type: multipart/encrypted; protocol=\"application/pgp-encrypted\"; boundary=e\r\n\r\n\
+             --e\r\nContent-Type: {version}\r\n\r\nVersion: 1\r\n--e\r\nContent-Type: application/octet-stream; name=encrypted.asc\r\n\r\n\
+             {sealed}\r\n{more}--e--\r\n"
+        )
+    };
+    let read = |raw: &str| written(raw.as_bytes()).1;
+    let third = "--e\r\nContent-Type: application/pdf; name=a.pdf\r\n\r\n%PDF\r\n";
+    assert!(matches!(pgp::protection(&read(&with("application/pgp-encrypted", armored, ""))), pgp::Protection::Encrypted(_)));
+    for (raw, n) in [
+        (with("application/zip", armored, ""), 2),
+        (with("application/pgp-encrypted", "MZ a program", ""), 2),
+        (with("application/pgp-encrypted", armored, third), 3),
+        (with("application/pgp-encrypted", &armored.replace("AAAA", "AAAA\r\n--=_sealed\r\nContent-Type: text/plain\r\n\r\nHi"), ""), 2),
+    ] {
+        let back = read(&raw);
+        assert!(matches!(pgp::protection(&back), pgp::Protection::None), "{}", String::from_utf8_lossy(&back));
+        assert_eq!(files(&back).len(), n);
+    }
+}
+
+/// A report is a note, whose text says what happened, and is a report again once it's read back.
+#[test]
+fn a_report_is_a_note_that_says_it() {
+    let raw = b"From: Mail Delivery <postmaster@studio.example>\r\nTo: ana@studio.example\r\nSubject: Undelivered\r\nMIME-Version: 1.0\r\n\
+        Content-Type: multipart/report; report-type=delivery-status; boundary=r\r\n\r\n--r\r\nContent-Type: text/plain\r\n\r\nNo such user: nobody.\r\n\
+        --r\r\nContent-Type: message/delivery-status\r\n\r\nReporting-MTA: dns; mx.studio.example\r\n\r\n\
+        Final-Recipient: rfc822; nobody@studio.example\r\nAction: failed\r\nStatus: 5.1.1\r\n--r--\r\n";
+    let (mut m, back) = written(raw);
+    assert_eq!((m.text("", 0x001A).as_deref(), m.text("", 0x1000).as_deref()), (Some("IPM.Note"), Some("No such user: nobody.")));
+    assert_eq!(mime::message_kind(&back), quatrelle_model::MessageKind::NotDelivered);
+}
+
+/// The sender's own copy keeps who was in blind copy, as Outlook's does; what Quatrelle notes for
+/// itself in its header stays out, of a message attached to it too.
+#[test]
+fn quatrelle_s_own_fields_stay_out() {
+    let own = "X-Quatrelle-Source: reply sample:1:2:INBOX\r\nX-Quatrelle-Options: {\"copy\":\r\n \"Private\"}\r\n";
+    let inner = format!("{own}From: ana@studio.example\r\nSubject: Inner\r\n\r\nx");
+    let raw = format!(
+        "{own}From: ana@studio.example\r\nTo: ben@studio.example\r\nBcc: Kai <kai@studio.example>\r\nSubject: Plans\r\nMIME-Version: 1.0\r\n\
+         Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nHi\r\n\
+         --b\r\nContent-Type: message/rfc822\r\n\r\n{inner}\r\n--b--\r\n"
+    );
+    let bytes = write_as(raw.as_bytes(), &Summary::default(), &ExportMarks::default()).unwrap();
+    let word: Vec<u8> = "Quatrelle-".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    assert!(!bytes.windows(word.len()).any(|w| w == word));
+    let mut m = Stored(cfb::CompoundFile::open(Cursor::new(bytes)).unwrap());
+    assert_eq!((m.text("", 0x0E02).as_deref(), m.storages("__recip")), (Some("Kai"), 2));
+    assert!(m.text("", 0x007D).unwrap().contains("Bcc: Kai <kai@studio.example>"));
 }
 
 /// Attached messages are messages in the file, each with its own file, as deep as the reader
@@ -269,7 +363,7 @@ fn attached_messages_are_messages_down_to_what_is_read() {
 }
 
 /// What a stranger writes doesn't stop the save: line breaks and tabs in names, a name too long
-/// for a file, a header block a data file has no room for, 40 messages attached, 3,000 people.
+/// for a file, a header block a data file has no room for, 40 messages attached.
 #[test]
 fn odd_mail_is_cleaned_not_refused() {
     let long = "名".repeat(300);
@@ -289,22 +383,34 @@ fn odd_mail_is_cleaned_not_refused() {
     assert_eq!(m.text("", 0x007D).unwrap().len(), head.len() + "MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n".len());
 
     let inner = build(&draft("Inner", "x", Vec::new()));
-    let mut d = draft("Many", "x", (0..40).map(|i| file(&format!("{i}.eml"), "message/rfc822", &inner)).collect());
-    d.to = (0..3_000).map(|i| EmailAddress::new("", format!("p{i}@studio.example"))).collect();
-    let (mut m, back) = written(&build(&d));
-    let p = mime::parse(&back).unwrap();
-    assert_eq!((p.to.len(), p.attachments.len()), (3_000, 40));
-    // The people a file holds, and the names of all.
-    assert_eq!((m.storages("__recip"), m.text("", 0x0E04).unwrap().split("; ").count()), (MAX_PARTS, 3_000));
+    let d = draft("Many", "x", (0..40).map(|i| file(&format!("{i}.eml"), "message/rfc822", &inner)).collect());
+    let (m, back) = written(&build(&d));
+    assert_eq!((m.storages("__attach"), files(&back).len()), (40, 40));
 }
 
-/// What can't go in whole is refused, and says what to do instead; so is what isn't a message.
+/// A message with as many people and files as a file takes goes in whole, and comes back whole.
+/// With one more, or more parts than are read, or too big, it is refused, and why is said: never
+/// cut. So is what isn't a message.
 #[test]
 fn too_much_is_refused_never_cut() {
-    let d = draft("Many", "x", (0..=MAX_PARTS).map(|i| file(&format!("{i}.txt"), "text/plain", b"x")).collect());
-    let made = |raw: &[u8]| write_as(raw, &Summary::default(), &ExportMarks::default());
-    assert_eq!(made(&build(&d)), Err(TOO_MUCH.into()));
-    assert_eq!(made(&vec![b'x'; MAX_SOURCE + 1]), Err(TOO_MUCH.into()));
+    let made = |raw: &[u8]| write_as(raw, &Summary::default(), &ExportMarks::default()).map(|_| ());
+    let with = |people: usize, n: usize| {
+        let mut d = draft("Many", "x", (0..n).map(|i| file(&format!("{i}.bin"), "application/octet-stream", b"x")).collect());
+        d.to = (0..people).map(|i| EmailAddress::new("", format!("p{i}@studio.example"))).collect();
+        build(&d)
+    };
+    let (m, back) = written(&with(MAX_RECIPIENTS, crate::msg::MAX_ATTACHMENTS));
+    assert_eq!((m.storages("__recip"), m.storages("__attach")), (2_048, 1_000));
+    let p = mime::parse(&back).unwrap();
+    assert_eq!((p.to.len(), p.attachments.len()), (2_048, 1_000));
+    assert_eq!(made(&with(MAX_RECIPIENTS + 1, 0)), Err(TOO_MANY.into()));
+    assert_eq!(made(&with(1, crate::msg::MAX_ATTACHMENTS + 1)), Err(TOO_MANY.into()));
+    // Fifty messages attached, of two hundred and fifty parts each.
+    let inner = format!("Content-Type: multipart/mixed; boundary=i\r\n\r\n{}--i--", "--i\r\n\r\nx\r\n".repeat(250));
+    let part = format!("--b\r\nContent-Type: message/rfc822\r\n\r\n{inner}\r\n");
+    let parts = format!("Subject: Deep\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n{}--b--\r\n", part.repeat(50));
+    assert_eq!(made(parts.as_bytes()), Err(TOO_BIG.into()));
+    assert_eq!(made(&vec![b'x'; MAX_SOURCE + 1]), Err(TOO_BIG.into()));
     assert_eq!(made(b""), Err(NOT_MADE.into()));
 }
 
@@ -349,9 +455,9 @@ proptest! {
     /// Any subject, text, names and file come back as they went.
     #[test]
     fn any_message_comes_back(
-        subject in "[A-Za-zÀ-ÿΑ-ω0-9 :,.!?'-]{1,60}",
-        body in "[A-Za-zÀ-ÿ0-9 ,.\n-]{0,300}",
-        name in "[A-Za-zÀ-ÿ ]{0,20}",
+        subject in "[A-Za-zÀ-ÿΑ-ωא-תب-ي一-龥ぁ-ん가-힣😀-🙏0-9 :,.!?'-]{1,60}",
+        body in "[A-Za-zÀ-ÿא-תب-ي一-龥ぁ-ん가-힣😀-🙏0-9 ,.\n-]{0,300}",
+        name in "[A-Za-zÀ-ÿא-תب-ي一-龥가-힣😀-🙏 ]{0,20}",
         data in proptest::collection::vec(any::<u8>(), 1..6_000),
     ) {
         let mut d = draft(subject.trim(), &body, vec![file("data.bin", "application/octet-stream", &data)]);

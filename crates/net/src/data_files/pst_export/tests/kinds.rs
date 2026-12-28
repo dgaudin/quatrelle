@@ -231,10 +231,10 @@ fn report(id: &str, kind: &str, status: &str, returned: (&str, &[u8])) -> Vec<u8
     raw
 }
 
-/// A meeting request is meeting mail with its calendar; a delivery report and a read receipt keep
-/// a report's class, and come back as reports, the returned message attached as a message.
+/// A meeting request is meeting mail with its calendar; a delivery report and a read receipt are
+/// notes, their text to read, and come back as reports, the returned message attached as a message.
 #[test]
-fn meeting_mail_and_reports_keep_their_classes() {
+fn meeting_mail_keeps_its_class_and_reports_come_back() {
     let dir = scratch("reports");
     let ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:review@studio.example\r\nDTSTAMP:20261101T100000Z\r\n\
                DTSTART:20261110T100000Z\r\nDTEND:20261110T110000Z\r\nSUMMARY:Review\r\nORGANIZER:mailto:riley@studio.example\r\n\
@@ -251,8 +251,9 @@ fn meeting_mail_and_reports_keep_their_classes() {
 
     let class = |subject: &str| text(in_file(&path, subject).properties().get(0x001A));
     assert_eq!(class("Review").as_deref(), Some("IPM.Schedule.Meeting.Request"));
-    assert_eq!(class("Report ndr").as_deref(), Some("REPORT.IPM.Note.NDR"));
-    assert_eq!(class("Report read").as_deref(), Some("REPORT.IPM.Note.IPNRN"));
+    assert_eq!(class("Report ndr").as_deref(), Some("IPM.Note"));
+    assert_eq!(class("Report read").as_deref(), Some("IPM.Note"));
+    assert_eq!(text(in_file(&path, "Report ndr").properties().get(0x1000)).as_deref().map(str::trim), Some("About your message."));
     // The bounce's returned message is an attached message in the file.
     let files = attachments_of(&in_file(&path, "Report ndr"));
     let attached = files.iter().find_map(|a| a.embedded_message()).unwrap();
@@ -268,6 +269,8 @@ fn meeting_mail_and_reports_keep_their_classes() {
         let raw = imported(&back, subject);
         let text = String::from_utf8_lossy(&raw);
         assert!(text.contains(&format!("multipart/report; report-type={kind}")), "{text}");
+        let is = if subject == "Report ndr" { quatrelle_model::MessageKind::NotDelivered } else { quatrelle_model::MessageKind::ReadReceipt };
+        assert_eq!(mime::message_kind(&raw), is);
         let p = mime::parse(&raw).unwrap();
         assert!(p.attachments.iter().any(|a| a.mime == returned), "{subject}: {:?}", p.attachments);
     }

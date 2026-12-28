@@ -5,8 +5,12 @@
 //! (`IPM.Note.SMIME.MultipartSigned`), or an opaque-signed or encrypted one's CMS
 //! (`IPM.Note.SMIME`). Rebuilt with that as a file, its signature couldn't be checked nor its
 //! content decrypted; put back as the message's content, Quatrelle's S/MIME reader does both.
+//!
+//! So is a message protected with OpenPGP (RFC 3156). One signed is kept as any clear-signed one
+//! is. One encrypted is an ordinary item with the two parts it came in as its files, its header
+//! block saying what they were ([`sealed`]).
 
-use quatrelle_mime::smime;
+use quatrelle_mime::{pgp, smime};
 
 use super::item::File;
 
@@ -20,6 +24,8 @@ pub(super) enum Kind {
     Signed,
     /// A CMS `ContentInfo` (DER): signed data with its content inside, or encrypted data.
     Opaque,
+    /// An armored OpenPGP message.
+    Sealed,
 }
 
 /// What an item of class `class` keeps as its attachment, when it's S/MIME.
@@ -38,6 +44,23 @@ pub(super) fn kind(class: &str) -> Option<Kind> {
 pub(super) fn content(files: &[File]) -> Option<&[u8]> {
     match files {
         [File::Data { data, .. }] if !data.is_empty() => Some(data),
+        _ => None,
+    }
+}
+
+/// What a message encrypted with OpenPGP holds, when `headers`, the item's own, say it is one and
+/// its files are what one is made of and nothing else: its version part, then the message.
+pub(super) fn sealed<'a>(headers: &str, files: &'a [File]) -> Option<&'a [u8]> {
+    let said = super::report::content_type(headers).filter(|_| super::rebuild::usable_headers(headers))?.to_ascii_lowercase();
+    match files {
+        [File::Data { mime: version, .. }, File::Data { data, .. }]
+            if said.starts_with("multipart/encrypted")
+                && said.contains("application/pgp-encrypted")
+                && version.trim().eq_ignore_ascii_case("application/pgp-encrypted")
+                && data.trim_ascii_start().starts_with(b"-----BEGIN PGP MESSAGE-----") =>
+        {
+            Some(data)
+        }
         _ => None,
     }
 }
@@ -65,7 +88,15 @@ pub(super) fn message(built: &[u8], kind: Kind, content: &[u8]) -> Option<Vec<u8
                 out.extend_from_slice(b"MIME-Version: 1.0\r\n");
             }
             out.extend_from_slice(content);
-            matches!(smime::protection(&out), smime::Protection::Signed { .. }).then_some(out)
+            let signed = matches!(smime::protection(&out), smime::Protection::Signed { .. })
+                || matches!(pgp::protection(&out), pgp::Protection::Signed { .. });
+            signed.then_some(out)
+        }
+        Kind::Sealed => {
+            let out = pgp::encrypted_message(&out, content, "=_sealed");
+            // (Content that held the boundary itself would come back cut.)
+            let lines = |b: &[u8]| -> Vec<u8> { b.trim_ascii().iter().copied().filter(|b| *b != b'\r').collect() };
+            matches!(pgp::protection(&out), pgp::Protection::Encrypted(back) if lines(&back) == lines(content)).then_some(out)
         }
         Kind::Opaque => Some(smime::pkcs7_message(&out, content, smime::smime_type_of(content)?)),
     }

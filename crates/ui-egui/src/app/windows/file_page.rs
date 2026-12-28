@@ -73,10 +73,15 @@ pub(super) fn page(
             let attachments = p.is_some_and(|p| !p.attachments.is_empty());
             for (icon, label, on, action) in [
                 (Icon::File, "Save As", p.is_some(), Action::SaveMessage),
+                (Icon::File, "Save as Outlook message (.msg)…", p.is_some(), Action::SaveMessageAsMsg),
                 (Icon::Attach, "Save Attachments", attachments, Action::SaveAll),
                 (Icon::Print, "Print", p.is_some(), Action::Print),
                 (Icon::Info, "Message headers", p.is_some(), Action::Run("message.headers", json!({}))),
             ] {
+                // (The browser saves emails alone.)
+                if s.jmap_only && matches!(action, Action::SaveMessageAsMsg) {
+                    continue;
+                }
                 let here = print && matches!(action, Action::Print);
                 let r = ui.add_enabled_ui(on, |ui| backstage::rail_item(ui, t, icon, label, here)).inner;
                 if on && !here && r.clicked() {

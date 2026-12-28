@@ -247,7 +247,8 @@
 	Save	Salvar
 	Save all…	Salvar tudo…
 	Save as PDF…	Salvar como PDF…
-	Save as Outlook messages (.msg)…	Salvar como mensagens do Outlook (.msg)…
+	Save as email (.eml)…	Salvar como email (.eml)…
+	Save as Outlook message (.msg)…	Salvar como mensagem do Outlook (.msg)…
 	Save as…	Salvar como…
 	Save draft	Salvar rascunho
 	Save draft (Ctrl+S)	Salvar rascunho (Ctrl+S)
@@ -1300,7 +1301,8 @@ month	May	maio
 	Saved {n} messages in {folder}	{n} mensagens salvas em {folder}
 	{n} not saved: not on this computer yet	{n} não salvas: ainda não estão neste computador
 	{n} messages weren't saved: {error}	{n} mensagens não foram salvas: {error}
-	an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead	um arquivo de mensagem do Outlook (.msg) não comporta toda esta mensagem: salve-a como email (.eml)
+	this message has more recipients or files than an Outlook message file (.msg) takes: save it as an email (.eml) instead	esta mensagem tem mais destinatários ou arquivos do que um arquivo de mensagem do Outlook (.msg) aceita: salve-a como email (.eml)
+	this message is too big, or has too many parts, for an Outlook message file (.msg): save it as an email (.eml) instead	esta mensagem é grande demais, ou tem partes demais, para um arquivo de mensagem do Outlook (.msg): salve-a como email (.eml)
 	this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead	não foi possível converter esta mensagem em um arquivo de mensagem do Outlook (.msg): salve-a como email (.eml)
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	Esta atualização não foi enviada pelo organizador da reunião, então não pode alterar seu calendário.
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	Esta resposta não foi enviada pelo convidado a quem pertence, então não pode ser registrada.

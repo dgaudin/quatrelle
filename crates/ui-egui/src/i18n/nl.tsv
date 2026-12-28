@@ -247,7 +247,8 @@
 	Save	Opslaan
 	Save all…	Alles opslaan…
 	Save as PDF…	Opslaan als pdf…
-	Save as Outlook messages (.msg)…	Opslaan als Outlook-berichten (.msg)…
+	Save as email (.eml)…	Opslaan als e-mail (.eml)…
+	Save as Outlook message (.msg)…	Opslaan als Outlook-bericht (.msg)…
 	Save as…	Opslaan als…
 	Save draft	Concept opslaan
 	Save draft (Ctrl+S)	Concept opslaan (Ctrl+S)
@@ -1298,7 +1299,8 @@ month	May	mei
 	Saved {n} messages in {folder}	{n} berichten opgeslagen in {folder}
 	{n} not saved: not on this computer yet	{n} niet opgeslagen: nog niet op deze computer
 	{n} messages weren't saved: {error}	{n} berichten zijn niet opgeslagen: {error}
-	an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead	een Outlook-berichtbestand (.msg) kan dit bericht niet helemaal bevatten: sla het in plaats daarvan op als e-mail (.eml)
+	this message has more recipients or files than an Outlook message file (.msg) takes: save it as an email (.eml) instead	dit bericht heeft meer geadresseerden of bestanden dan een Outlook-berichtbestand (.msg) aankan: sla het in plaats daarvan op als e-mail (.eml)
+	this message is too big, or has too many parts, for an Outlook message file (.msg): save it as an email (.eml) instead	dit bericht is te groot, of heeft te veel delen, voor een Outlook-berichtbestand (.msg): sla het in plaats daarvan op als e-mail (.eml)
 	this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead	van dit bericht kon geen Outlook-berichtbestand (.msg) worden gemaakt: sla het in plaats daarvan op als e-mail (.eml)
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	Deze update is niet door de organisator van de vergadering verstuurd en kan je agenda daarom niet wijzigen.
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	Dit antwoord is niet verstuurd door de gast van wie het afkomstig zou zijn en kan daarom niet worden vastgelegd.

@@ -645,11 +645,15 @@ fn row_input(
                 ui.close();
             }
         }
-        item(ui, acts, Icon::File, tl!("Save as…"), Action::SaveSelected);
-        // For one, the system's window asks which type; for several it asks for a folder only.
-        // (The browser saves emails alone.)
-        if several && !s.jmap_only {
-            item(ui, acts, Icon::File, tl!("Save as Outlook messages (.msg)…"), Action::SaveSelectedMsg);
+        // Both under one line: the menu is as long as a small window already. (The browser saves
+        // emails alone.)
+        if s.jmap_only {
+            item(ui, acts, Icon::File, tl!("Save as email (.eml)…"), Action::SaveSelected);
+        } else {
+            ui.menu_button((widgets::menu_icon(Some(Icon::File)), tl!("Save As")), |ui| {
+                item(ui, acts, Icon::Inbox, tl!("Save as email (.eml)…"), Action::SaveSelected);
+                item(ui, acts, Icon::Inbox, tl!("Save as Outlook message (.msg)…"), Action::SaveSelectedAsMsg);
+            });
         }
         ui.separator();
         item(

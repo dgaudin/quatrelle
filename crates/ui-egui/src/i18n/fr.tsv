@@ -247,7 +247,8 @@
 	Save	Enregistrer
 	Save all…	Tout enregistrer…
 	Save as PDF…	Enregistrer en PDF…
-	Save as Outlook messages (.msg)…	Enregistrer comme messages Outlook (.msg)…
+	Save as email (.eml)…	Enregistrer comme e-mail (.eml)…
+	Save as Outlook message (.msg)…	Enregistrer comme message Outlook (.msg)…
 	Save as…	Enregistrer sous…
 	Save draft	Enregistrer le brouillon
 	Save draft (Ctrl+S)	Enregistrer le brouillon (Ctrl+S)
@@ -1300,7 +1301,8 @@ month	May	mai
 	Saved {n} messages in {folder}	{n} messages enregistrés dans {folder}
 	{n} not saved: not on this computer yet	{n} non enregistrés : pas encore sur cet ordinateur
 	{n} messages weren't saved: {error}	{n} messages n’ont pas été enregistrés : {error}
-	an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead	un fichier de message Outlook (.msg) ne peut pas contenir tout ce message : enregistrez-le plutôt comme e-mail (.eml)
+	this message has more recipients or files than an Outlook message file (.msg) takes: save it as an email (.eml) instead	ce message a plus de destinataires ou de fichiers qu’un fichier de message Outlook (.msg) n’en accepte : enregistrez-le plutôt comme e-mail (.eml)
+	this message is too big, or has too many parts, for an Outlook message file (.msg): save it as an email (.eml) instead	ce message est trop gros, ou a trop de parties, pour un fichier de message Outlook (.msg) : enregistrez-le plutôt comme e-mail (.eml)
 	this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead	ce message n’a pas pu être converti en fichier de message Outlook (.msg) : enregistrez-le plutôt comme e-mail (.eml)
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	Cette mise à jour n'a pas été envoyée par l'organisateur de la réunion : elle ne peut pas modifier votre calendrier.
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	Cette réponse n'a pas été envoyée par l'invité concerné : elle ne peut pas être enregistrée.

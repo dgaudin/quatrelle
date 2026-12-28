@@ -6,8 +6,10 @@
 //! What goes in besides, for the file has to hold the whole message: `Sender` and `Reply-To`,
 //! every `To` and `Cc` field, the texts after the body's as files (`ATT00001.txt`, as Exchange
 //! makes them), and a message signed with OpenPGP as the signed entity it is, as a message
-//! signed with S/MIME already goes. What can't go in whole is an error, never a file with
-//! something missing.
+//! signed with S/MIME already goes; one encrypted with OpenPGP is the two files it came in, which
+//! the reader puts together again. What Quatrelle notes for itself in a message's header stays
+//! out ([`mime::without_own_fields`]). What can't go in whole, or wouldn't be read back whole, is
+//! an error, never a file with something missing.
 
 use outlook_pst::UnicodePstValue;
 use quatrelle_model::{EmailAddress, Summary};
@@ -22,18 +24,21 @@ use compound::{Compound, Header};
 
 /// The biggest message made a `.msg`: it is held a few times over while it is.
 const MAX_SOURCE: usize = 256 << 20;
-/// How many recipients, and how many attachments, a file holds (MS-OXMSG 2.2.1, 2.2.2).
-const MAX_PARTS: usize = 2_048;
-/// Said when a message can't go whole into a `.msg`; the interface's catalogs know it.
-pub const TOO_MUCH: &str = "an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead";
-/// Said when it couldn't be read, or the file made; the interface's catalogs know it.
+/// How many recipients a file holds (MS-OXMSG 2.2.1).
+const MAX_RECIPIENTS: usize = 2_048;
+/// Said when a message has more of them, or more files than the reader takes; the interface's
+/// catalogs know it, as the two below.
+pub const TOO_MANY: &str = "this message has more recipients or files than an Outlook message file (.msg) takes: save it as an email (.eml) instead";
+/// Said when it is bigger, or has more parts, than what is read whole.
+pub const TOO_BIG: &str = "this message is too big, or has too many parts, for an Outlook message file (.msg): save it as an email (.eml) instead";
+/// Said when it couldn't be read, or the file made.
 pub const NOT_MADE: &str = "this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead";
 
 /// The message in `raw`, `s` in its folder's list (a folder of role `role`), as an Outlook message
 /// file. `marks`: what only this computer keeps of it, as for [`super::export`].
 pub fn message_file(store: &Store, s: &Summary, role: FolderRole, marks: &ExportMarks, raw: &[u8]) -> Result<Vec<u8>, String> {
     if raw.len() > MAX_SOURCE {
-        return Err(TOO_MUCH.into());
+        return Err(TOO_BIG.into());
     }
     let state = item::state(s, role, marks);
     let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -43,7 +48,7 @@ pub fn message_file(store: &Store, s: &Summary, role: FolderRole, marks: &Export
     }));
     match made {
         Ok(Ok(file)) => Ok(file),
-        Ok(Err(e)) if e == TOO_MUCH => Err(e),
+        Ok(Err(e)) if [TOO_MANY, TOO_BIG].contains(&e.as_str()) => Err(e),
         Ok(Err(e)) => {
             log::warn!("a message couldn't be made a .msg: {e}");
             Err(NOT_MADE.into())
@@ -75,8 +80,13 @@ fn shown(a: &EmailAddress) -> &str {
 
 /// Write the message in `raw` in the storage `dir` (`""`: the file's own), `depth` messages down.
 fn message(file: &mut Compound, raw: &[u8], (received, state): (i64, State), owner: &Owner, dir: &str, depth: usize) -> Result<(), String> {
+    let raw = mime::without_own_fields(raw);
+    let raw = raw.as_ref();
     let p = mime::parse(raw).ok_or(NOT_MADE)?;
     let rest = mime::left_out(raw).ok_or(NOT_MADE)?;
+    if rest.cut {
+        return Err(TOO_BIG.into());
+    }
     // Its attached messages come as files with their source (none may be held: `left` 0).
     let mut m = item::owned_in(raw, received, state, owner, &vec![0; depth], None, 0).ok_or(NOT_MADE)?;
     if m.kind.is_none()
@@ -90,23 +100,23 @@ fn message(file: &mut Compound, raw: &[u8], (received, state): (i64, State), own
         m.headers = item::header_block(raw);
     }
     let mut locations = Vec::new();
-    if !m.kind.is_some_and(|k| k.starts_with("IPM.Note.SMIME")) {
+    // (One signed or encrypted is its one file.)
+    if m.kind.is_none() {
         if m.files.len() != p.attachments.len() {
             return Err(NOT_MADE.into());
         }
         locations = p.attachments.iter().map(|a| a.content_location.clone().unwrap_or_default()).collect();
         m.files.extend(rest.texts.into_iter().map(|t| File::Data { name: t.name, mime: t.mime, cid: None, data: t.data }));
     }
-    if m.files.len() > MAX_PARTS {
-        return Err(TOO_MUCH.into());
+    let lists = [(1, &rest.to), (2, &rest.cc), (3, &rest.bcc)];
+    let people: Vec<(i32, &EmailAddress)> = lists.iter().flat_map(|(kind, l)| l.iter().map(|a| (*kind, a))).collect();
+    if people.len() > MAX_RECIPIENTS || m.files.len() > crate::msg::MAX_ATTACHMENTS {
+        return Err(TOO_MANY.into());
     }
     let html = m.html.as_deref().map(in_utf8);
     let from = p.from;
     let sender = rest.sender.unwrap_or_else(|| from.clone());
-    let lists = [(1, &rest.to), (2, &rest.cc), (3, &rest.bcc)];
     let names = lists.map(|(_, l)| l.iter().map(shown).collect::<Vec<_>>().join("; "));
-    // Past what a file holds, they're still in those names and in the header.
-    let people: Vec<(i32, &EmailAddress)> = lists.iter().flat_map(|(kind, l)| l.iter().map(|a| (*kind, a))).take(MAX_PARTS).collect();
     // As many names as people, in the same order (MS-OXOMSG 2.2.1.43).
     let answers = (p.reply_to.iter().map(|a| shown(a).replace(';', ",")).collect::<Vec<_>>().join("; "), entry_ids(&p.reply_to)?);
     let (sender_id, from_id) = (entry_id(&sender), entry_id(&from));
@@ -225,7 +235,7 @@ fn entry_id(a: &EmailAddress) -> Vec<u8> {
 
 /// [`entry_id`] of each of `list`, one after the other, each on four bytes (MS-OXCDATA 2.3.3).
 fn entry_ids(list: &[EmailAddress]) -> Result<Vec<u8>, String> {
-    let size = |n: usize| u32::try_from(n).map(u32::to_le_bytes).map_err(|_| TOO_MUCH);
+    let size = |n: usize| u32::try_from(n).map(u32::to_le_bytes).map_err(|_| TOO_BIG);
     let mut ids = Vec::new();
     for id in list.iter().map(entry_id) {
         ids.resize(ids.len().next_multiple_of(4), 0);

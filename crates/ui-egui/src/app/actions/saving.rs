@@ -10,57 +10,67 @@ use crate::*;
 const MOST_KEPT: usize = 20;
 
 impl MailApp {
-    /// The message read, as a file of the type the system's window says.
-    pub(crate) fn save_message(&mut self) {
-        let ask = FileAsk::SaveMessage(format!("{}.eml", self.message_file_name()));
-        if let Some(path) = self.file_answer_one(ask, Action::SaveMessage) {
-            match self.session.run("message.saveAs", &json!({"path": path.to_string_lossy()})) {
-                Ok(v) if is_pending(&v) => {}
-                Ok(_) => self.session.notice(tf!("Saved {path}", path = path.display()), false),
-                Err(e) => self.session.notice(e.to_string(), true),
+    /// The message read as a file where the system's window says: an email, or (`msg`) an Outlook
+    /// message file.
+    pub(crate) fn save_message(&mut self, msg: bool) {
+        let again = if msg { Action::SaveMessageAsMsg } else { Action::SaveMessage };
+        let ask = FileAsk::Save(format!("{}.{}", self.message_file_name(), extension(msg)));
+        let Some(path) = self.file_answer_one(ask, again) else { return };
+        self.save_at(path, msg, "message.saveAs", json!({}));
+    }
+
+    /// Messages (those selected, else the open one) as files, emails or (`msg`) Outlook message
+    /// files: one where the user says, several in a folder chosen, each under its subject; in the
+    /// browser, each downloaded, as an email.
+    pub(crate) fn save_messages(&mut self, keys: Vec<MessageKey>, msg: bool) {
+        let ids: Vec<String> = keys.iter().map(MessageKey::to_id).collect();
+        if self.services.downloads() {
+            let mut missing = 0;
+            for k in &keys {
+                match self.session.source_of(k) {
+                    Some(raw) => {
+                        let raw = quatrelle_engine::mime::without_own_fields(&raw);
+                        self.services.download(&self.session.message_file(k, "eml"), &raw);
+                    }
+                    None => missing += 1,
+                }
             }
+            return self.not_here(missing);
+        }
+        let again = Action::SaveMessages(keys.clone(), msg);
+        if let [k] = keys.as_slice() {
+            let ask = FileAsk::Save(self.session.message_file(k, extension(msg)));
+            let Some(path) = self.file_answer_one(ask, again) else { return };
+            return self.save_at(path, msg, "messages.saveAs", json!({"keys": ids}));
+        }
+        if keys.is_empty() {
+            return;
+        }
+        let Some(dir) = self.file_answer_one(FileAsk::Folder, again) else { return };
+        match self.session.run("messages.saveAs", &json!({"keys": ids, "dir": dir.to_string_lossy(), "format": extension(msg)})) {
+            // Said with the rest, once it's over.
+            Ok(v) if is_pending(&v) => {}
+            Ok(v) => {
+                let n = v.get("saved").and_then(Value::as_array).map_or(0, Vec::len);
+                self.session.notice(tf!("Saved {n} messages in {folder}", n = n, folder = dir.display()), false);
+                self.not_here(v.get("missing").and_then(Value::as_u64).unwrap_or(0));
+            }
+            Err(e) => self.session.notice(e.to_string(), true),
         }
     }
 
-    /// Messages (those selected, else the open one) as files: one where the user says, of the type
-    /// they say; several in a folder chosen, each under its subject, as `.msg` files or `.eml`
-    /// ones; in the browser, each downloaded as an `.eml`.
-    pub(crate) fn save_messages(&mut self, keys: Vec<MessageKey>, msg: bool) {
-        let ids: Vec<String> = keys.iter().map(MessageKey::to_id).collect();
-        let saved = if self.services.downloads() {
-            let mut n = 0usize;
-            for k in &keys {
-                if let Some(raw) = self.session.source_of(k) {
-                    self.services.download(&self.session.message_file(k, "eml"), &raw);
-                    n += 1;
-                }
+    /// One message saved at `path` by `command` (`params`: which one).
+    fn save_at(&mut self, path: std::path::PathBuf, msg: bool, command: &str, mut params: Value) {
+        if let Some(p) = params.as_object_mut() {
+            p.insert("path".into(), json!(path.to_string_lossy()));
+            // (An email goes by its name: one the user ends in `.msg` is what it says.)
+            if msg {
+                p.insert("format".into(), json!("msg"));
             }
-            Ok(json!({"saved": vec![Value::Null; n], "missing": keys.len() - n}))
-        } else if let [k] = keys.as_slice() {
-            let ask = FileAsk::SaveMessage(self.session.message_file(k, "eml"));
-            let Some(path) = self.file_answer_one(ask, Action::SaveMessages(keys.clone(), msg)) else { return };
-            self.session.run("messages.saveAs", &json!({"keys": ids, "path": path.to_string_lossy()})).inspect(|v| {
-                if !is_pending(v) {
-                    self.session.notice(tf!("Saved {path}", path = path.display()), false);
-                }
-            })
-        } else {
-            if keys.is_empty() {
-                return;
-            }
-            let Some(dir) = self.file_answer_one(FileAsk::Folder, Action::SaveMessages(keys.clone(), msg)) else { return };
-            let format = if msg { "msg" } else { "eml" };
-            self.session.run("messages.saveAs", &json!({"keys": ids, "dir": dir.to_string_lossy(), "format": format})).inspect(|v| {
-                if !is_pending(v) {
-                    let n = v.get("saved").and_then(Value::as_array).map_or(0, Vec::len);
-                    self.session.notice(tf!("Saved {n} messages in {folder}", n = n, folder = dir.display()), false);
-                }
-            })
-        };
-        match saved {
-            // Said with the rest, once it's over.
+        }
+        match self.session.run(command, &params) {
             Ok(v) if is_pending(&v) => {}
-            Ok(v) => self.not_here(v.get("missing").and_then(Value::as_u64).unwrap_or(0)),
+            Ok(_) => self.session.notice(tf!("Saved {path}", path = path.display()), false),
             Err(e) => self.session.notice(e.to_string(), true),
         }
     }
@@ -113,6 +123,10 @@ impl MailApp {
         self.pump();
         !self.session.msgs.pending.is_empty()
     }
+}
+
+fn extension(msg: bool) -> &'static str {
+    if msg { "msg" } else { "eml" }
 }
 
 /// Whether a command's answer says that the files come later.

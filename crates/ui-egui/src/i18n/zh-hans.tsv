@@ -247,7 +247,8 @@
 	Save	保存
 	Save all…	全部保存…
 	Save as PDF…	另存为 PDF…
-	Save as Outlook messages (.msg)…	另存为 Outlook 邮件 (.msg)…
+	Save as email (.eml)…	另存为邮件 (.eml)…
+	Save as Outlook message (.msg)…	另存为 Outlook 邮件 (.msg)…
 	Save as…	另存为…
 	Save draft	保存草稿
 	Save draft (Ctrl+S)	保存草稿 (Ctrl+S)
@@ -1298,7 +1299,8 @@ month	May	5月
 	Saved {n} messages in {folder}	已将 {n} 封邮件保存到 {folder}
 	{n} not saved: not on this computer yet	{n} 封未保存：尚未下载到这台电脑
 	{n} messages weren't saved: {error}	{n} 封邮件未保存：{error}
-	an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead	Outlook 邮件文件 (.msg) 无法容纳此邮件的全部内容：请改为另存为邮件 (.eml)
+	this message has more recipients or files than an Outlook message file (.msg) takes: save it as an email (.eml) instead	此邮件的收件人或文件数量超过 Outlook 邮件文件 (.msg) 所能容纳的数量：请改为另存为邮件 (.eml)
+	this message is too big, or has too many parts, for an Outlook message file (.msg): save it as an email (.eml) instead	此邮件太大或部分太多，无法放入 Outlook 邮件文件 (.msg)：请改为另存为邮件 (.eml)
 	this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead	无法将此邮件制作成 Outlook 邮件文件 (.msg)：请改为另存为邮件 (.eml)
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	此更新并非会议组织者发送，因此不能更改你的日历。
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	此答复并非由对应的来宾发送，因此无法记录。

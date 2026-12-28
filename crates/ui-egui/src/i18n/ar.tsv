@@ -247,7 +247,8 @@
 	Save	حفظ
 	Save all…	حفظ الكل…
 	Save as PDF…	حفظ كملف PDF…
-	Save as Outlook messages (.msg)…	حفظ كرسائل Outlook (.msg)…
+	Save as email (.eml)…	حفظ كرسالة (.eml)…
+	Save as Outlook message (.msg)…	حفظ كرسالة Outlook (.msg)…
 	Save as…	حفظ باسم…
 	Save draft	حفظ المسودة
 	Save draft (Ctrl+S)	حفظ المسودة (Ctrl+S)
@@ -1298,7 +1299,8 @@ month	May	مايو
 	Saved {n} messages in {folder}	تم حفظ {n} رسائل في {folder}
 	{n} not saved: not on this computer yet	لم يُحفظ {n}: غير موجود على هذا الحاسوب بعد
 	{n} messages weren't saved: {error}	لم تُحفظ {n} رسائل: {error}
-	an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead	لا يتسع ملف رسالة Outlook (.msg) لهذه الرسالة كاملة: احفظها كرسالة بريد (.eml) بدلًا من ذلك
+	this message has more recipients or files than an Outlook message file (.msg) takes: save it as an email (.eml) instead	في هذه الرسالة مستلمون أو ملفات أكثر مما يتسع له ملف رسالة Outlook (.msg): احفظها كرسالة بريد (.eml) بدلًا من ذلك
+	this message is too big, or has too many parts, for an Outlook message file (.msg): save it as an email (.eml) instead	هذه الرسالة أكبر من أن يتسع لها ملف رسالة Outlook (.msg)، أو أجزاؤها كثيرة جدًا: احفظها كرسالة بريد (.eml) بدلًا من ذلك
 	this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead	تعذّر تحويل هذه الرسالة إلى ملف رسالة Outlook (.msg): احفظها كرسالة بريد (.eml) بدلًا من ذلك
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	لم يُرسل هذا التحديث منظّم الاجتماع، لذا لا يمكنه تغيير تقويمك.
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	لم يُرسل هذا الرد الضيف الذي يُنسب إليه، لذا لا يمكن تسجيله.

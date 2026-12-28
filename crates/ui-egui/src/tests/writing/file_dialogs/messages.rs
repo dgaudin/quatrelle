@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Save as, for messages: the type said in the system's window, and what's said of the Outlook
-//! message files (`.msg`) the network layer makes, once they're there or not.
+//! Save as, for messages: an email or an Outlook message file (`.msg`), each asked for by its own
+//! entry, and what's said of those the network layer makes, once they're there or not.
 
 use quatrelle_engine::model::Job;
 
@@ -68,22 +68,26 @@ impl Asked {
     }
 }
 
-/// The message read: an `.eml` is there at once, as before; a `.msg` is said saved once it is,
-/// never before, and why it isn't.
+/// The message read: an `.eml` is there at once, as before; a `.msg`, whose window is asked for
+/// that type alone, is said saved once it is, never before, and why it isn't.
 #[test]
 fn a_msg_is_said_saved_once_it_is() {
     let mut x = asked("save-as-type");
     let eml = x.dir.join("m.eml");
     assert!(x.save(Action::SaveMessage, eml.clone()).is_none());
-    assert!(matches!(x.desk.borrow().asked.last(), Some(FileAsk::SaveMessage(n)) if n.ends_with(".eml")));
+    assert!(matches!(x.desk.borrow().asked.last(), Some(FileAsk::Save(n)) if n.ends_with(".eml")));
     assert_eq!((std::fs::read(&eml).ok(), x.said()), (x.a.session.message_source().ok(), vec![(format!("Saved {}", eml.display()), false)]));
 
     let msg = x.dir.join("m.msg");
-    let (ask, files) = x.save(Action::SaveMessage, msg.clone()).unwrap();
+    let (ask, files) = x.save(Action::SaveMessageAsMsg, msg.clone()).unwrap();
+    assert!(matches!(x.desk.borrow().asked.last(), Some(FileAsk::Save(n)) if n.ends_with(".msg")));
     assert_eq!((files.len(), x.said().len(), msg.exists()), (1, 0, false), "nothing said yet");
     let there = msg.to_string_lossy().into_owned();
     assert_eq!(x.told(ask, vec![there.clone()], Vec::new()), [(format!("Saved {there}"), false)]);
-    let (ask, _) = x.save(Action::SaveSelected, msg.clone()).unwrap();
+    // One selected in the list, whatever name the user gives it.
+    let (ask, files) = x.save(Action::SaveSelectedAsMsg, x.dir.join("plans")).unwrap();
+    assert!(matches!(x.desk.borrow().asked.last(), Some(FileAsk::Save(n)) if n.ends_with(".msg")));
+    assert!(files[0].path.ends_with("plans"));
     assert_eq!(x.told(ask, Vec::new(), vec![format!("{there}: no room")]), [(format!("{there}: no room"), true)]);
     let _ = std::fs::remove_dir_all(x.dir);
 }
@@ -94,12 +98,12 @@ fn a_msg_is_said_saved_once_it_is() {
 fn several_are_said_and_closing_waits() {
     let mut x = asked("save-as-several");
     x.a.session.selection = x.a.session.list[..3].iter().map(|m| m.key.clone()).collect();
-    let (ask, files) = x.save(Action::SaveSelectedMsg, x.dir.clone()).unwrap();
+    let (ask, files) = x.save(Action::SaveSelectedAsMsg, x.dir.clone()).unwrap();
     assert_eq!((x.desk.borrow().asked.last(), files.len()), (Some(&FileAsk::Folder), 3));
     let said = x.told(ask, vec!["a".into(), "b".into()], vec!["the message isn't downloaded".into()]);
     assert_eq!(said, [(format!("Saved 2 messages in {}", x.dir.display()), false), ("the message isn't downloaded".into(), true)]);
 
-    let (ask, _) = x.save(Action::SaveSelectedMsg, x.dir.clone()).unwrap();
+    let (ask, _) = x.save(Action::SaveSelectedAsMsg, x.dir.clone()).unwrap();
     assert!(x.a.printing_closing());
     assert_eq!(x.a.unsaved_pdfs(), [x.dir.to_string_lossy()]);
     x.net.borrow_mut().events.push(MailEvent::MsgSaved { ask, saved: vec!["a".into()], failed: Vec::new() });

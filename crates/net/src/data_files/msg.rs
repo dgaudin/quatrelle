@@ -24,7 +24,7 @@ pub const MAX_FILE: usize = 64 << 20;
 const MAX_STREAM: u64 = 64 << 20;
 const MAX_PROPS: usize = 4_000;
 const MAX_RECIPIENTS: usize = 5_000;
-const MAX_ATTACHMENTS: usize = 1_000;
+pub(crate) const MAX_ATTACHMENTS: usize = 1_000;
 const MAX_VALUES: usize = 1_000;
 const MAX_NAMES: usize = 50_000;
 /// Attached messages inside attached messages… stop here.

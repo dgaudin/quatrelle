@@ -58,8 +58,11 @@ fn take_text(it: &mut Item) -> String {
 /// files are not copied, and are let go of once the message is written. With it, whether the
 /// message carries a file.
 fn build(mut it: Item, text: String, fallback_id: &str) -> Result<(Vec<u8>, bool), String> {
-    // An S/MIME item's content, kept aside to go back in once its header fields are made.
-    let protected = super::protected::kind(&it.class).and_then(|kind| Some((kind, super::protected::content(&it.files)?.to_vec())));
+    // A signed or encrypted item's content, kept aside to go back in once its header fields are made.
+    let protected = match super::protected::kind(&it.class) {
+        Some(kind) => super::protected::content(&it.files).map(|content| (kind, content.to_vec())),
+        None => super::protected::sealed(&it.headers, &it.files).map(|content| (super::protected::Kind::Sealed, content.to_vec())),
+    };
     // A meeting request's, cancellation's or answer's calendar, unless it carries one already.
     let has_calendar = it.files.iter().any(|f| {
         matches!(f, File::Data { name, mime, .. } if mime.to_ascii_lowercase().starts_with("text/calendar") || name.to_ascii_lowercase().ends_with(".ics"))

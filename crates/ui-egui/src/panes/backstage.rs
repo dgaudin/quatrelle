@@ -170,10 +170,15 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             let printing = b.page == Page::Print;
             for (icon, label, on, action) in [
                 (Icon::File, "Save As", open.is_some(), Action::SaveMessage),
+                (Icon::File, "Save as Outlook message (.msg)…", open.is_some(), Action::SaveMessageAsMsg),
                 (Icon::Attach, "Save Attachments", attachments, Action::SaveAll),
                 (Icon::Print, "Print", printed, Action::Print),
                 (Icon::Info, "Message headers", open.is_some(), Action::Run("message.headers", json!({}))),
             ] {
+                // (The browser saves emails alone.)
+                if s.jmap_only && matches!(action, Action::SaveMessageAsMsg) {
+                    continue;
+                }
                 let here = printing && matches!(action, Action::Print);
                 let r = ui.add_enabled_ui(on || here, |ui| rail_item(ui, &t, icon, label, here)).inner;
                 if on && !here && r.clicked() {

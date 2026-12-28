@@ -23,6 +23,8 @@ pub struct LeftOut {
     /// The texts after the body's (a list's footer, what Apple Mail writes after a picture), as
     /// the files Exchange makes of them (`ATT00001.txt`), in UTF-8.
     pub texts: Vec<OutAttachment>,
+    /// It has more parts, one in another, than are read: what comes after isn't in any of them.
+    pub cut: bool,
 }
 
 /// What [`crate::parse`] leaves out of the message in `raw`.
@@ -38,6 +40,7 @@ pub fn left_out(raw: &[u8]) -> Option<LeftOut> {
         thread_index: encodify::base64::LENIENT.decode(&index).unwrap_or_default(),
         thread_topic: field("Thread-Topic"),
         texts: later_texts(&m),
+        cut: m.parts().any(|p| p.flags().contains(mail_parser::PartFlags::LIMIT_REACHED)),
     })
 }
 
@@ -85,6 +88,16 @@ mod tests {
         assert_eq!(texts, [("ATT00001.txt", "text/plain", "\u{feff}Réponse".to_string()), ("ATT00002.htm", "text/html", "<p>Last</p>".to_string())]);
         // An ordinary message leaves nothing out.
         let plain = left_out(b"From: a@studio.example\r\nTo: b@studio.example\r\n\r\nHello\r\n").unwrap();
-        assert_eq!((plain.texts.len(), plain.sender, plain.to.len()), (0, None, 1));
+        assert_eq!((plain.texts.len(), plain.sender, plain.to.len(), plain.cut), (0, None, 1, false));
+    }
+
+    #[test]
+    fn a_message_with_more_parts_than_are_read_says_so() {
+        let with = |parts: usize| {
+            let part = "--b\r\nContent-Type: message/rfc822\r\n\r\nSubject: x\r\n\r\nHi\r\n";
+            format!("Content-Type: multipart/mixed; boundary=b\r\n\r\n{}--b--\r\n", part.repeat(parts))
+        };
+        assert!(!left_out(with(1_000).as_bytes()).unwrap().cut);
+        assert!(left_out(with(6_000).as_bytes()).unwrap().cut);
     }
 }

@@ -124,6 +124,7 @@ impl Desktop {
                 "pst" => tl!("Outlook data file").to_string(),
                 "quatrelle" => tl!("Quatrelle data file").to_string(),
                 "eml" => tl!("Email message").to_string(),
+                "msg" => tl!("Outlook message").to_string(),
                 "pdf" => tl!("PDF document").to_string(),
                 "ics" => tl!("Calendar").to_string(),
                 "vcf" => tl!("Contact card").to_string(),
@@ -224,12 +225,6 @@ impl Services for Desktop {
                 (self.dialog(tl!("Insert pictures"), OpenMany).filter(tl!("Pictures"), &["png", "jpg", "jpeg", "gif", "webp", "bmp"]), Some(false))
             }
             FileAsk::Save(suggested) => (self.save_dialog(&suggested), Some(false)),
-            FileAsk::SaveMessage(suggested) => {
-                // The type chosen decides (on Linux, `typed` in `file_dialogs/portal.rs`).
-                let d = self.dialog(tl!("Save as"), file_dialogs::FileKind::Save).named(&suggested);
-                let d = d.filter(tl!("Email message"), &["eml"]).filter(tl!("Outlook message"), &["msg"]);
-                (d.filter(tl!("All files"), &["*"]), Some(false))
-            }
             FileAsk::Folder => (self.dialog(tl!("Save attachments to"), Folder), Some(true)),
             FileAsk::Certificate => (
                 self.dialog(tl!("Import certificate"), Open)

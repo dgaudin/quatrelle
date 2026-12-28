@@ -152,6 +152,7 @@ impl MailApp {
                 | Action::SaveAttachments(_)
                 | Action::SaveAll
                 | Action::SaveMessage
+                | Action::SaveMessageAsMsg
                 | Action::ExportPdf
                 | Action::Print
                 | Action::QuickPrint
@@ -615,7 +616,7 @@ impl MailApp {
             Action::SaveMessage if self.services.downloads() => {
                 let name = format!("{}.eml", self.message_file_name());
                 match self.session.message_source() {
-                    Ok(b) => self.services.download(&name, &b),
+                    Ok(b) => self.services.download(&name, &quatrelle_engine::mime::without_own_fields(&b)),
                     Err(e) => self.session.notice(e.to_string(), true),
                 }
             }
@@ -634,14 +635,14 @@ impl MailApp {
                     self.save_as_pdf(path);
                 }
             }
-            Action::SaveMessage => self.save_message(),
-            Action::SaveSelected | Action::SaveSelectedMsg => {
+            Action::SaveMessage | Action::SaveMessageAsMsg => self.save_message(matches!(a, Action::SaveMessageAsMsg)),
+            Action::SaveSelected | Action::SaveSelectedAsMsg => {
                 let keys = if self.session.selection.is_empty() {
                     self.session.reading.iter().map(|r| r.key.clone()).collect()
                 } else {
                     self.session.own_messages()
                 };
-                self.save_messages(keys, matches!(a, Action::SaveSelectedMsg));
+                self.save_messages(keys, matches!(a, Action::SaveSelectedAsMsg));
             }
             Action::SaveMessages(keys, msg) => self.save_messages(keys, msg),
             Action::EditSignature { account, insert } => {

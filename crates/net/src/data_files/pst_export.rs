@@ -94,7 +94,7 @@ mod writing;
 
 use format::Format;
 use item::{Owned, owned};
-pub use msg::{NOT_MADE, TOO_MUCH, message_file};
+pub use msg::{NOT_MADE, TOO_BIG, TOO_MANY, message_file};
 use writing::write;
 
 /// The `Message-ID`s in an existing data file's folders (a file the writer can add to: the Unicode
@@ -261,7 +261,7 @@ pub fn export(
     }
 }
 
-/// The class an export gives the message in `raw` (signed, encrypted, a report or a note), its
+/// The class an export gives the message in `raw` (signed, encrypted, a meeting's or a note), its
 /// files and attached messages read as it reads them. For the fuzz target.
 #[doc(hidden)]
 pub fn message_class(raw: &[u8]) -> Option<&'static str> {
