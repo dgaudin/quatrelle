@@ -36,7 +36,8 @@ const HELD_BYTES: usize = 32 << 20;
 const WORDS_A_MESSAGE: usize = 3_000;
 const WORDS_A_FOLDER: usize = 1_000_000;
 
-/// A folder's words, and when its newest message is from.
+/// A folder's words, and when its newest message is from (once gone through; before, when they were
+/// written: it's being read, and the folders read first are those looked for most).
 pub(in super::super) struct KeptWords {
     pub(in super::super) index: FolderIndex,
     pub(in super::super) newest: i64,
@@ -147,7 +148,8 @@ pub(in super::super) fn kept_words(store: &Store, account: &str, folder: &str) -
             words.add(&key, &k.files);
         }
     }
-    (!words.index.keys.is_empty()).then(|| KeptWords { index: words.index, newest: pass.map_or(0, |p| p.newest) })
+    let newest = pass.map_or_else(|| words.when(), |p| p.newest);
+    (!words.index.keys.is_empty()).then_some(KeptWords { index: words.index, newest })
 }
 
 #[cfg(test)]

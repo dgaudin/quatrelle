@@ -339,7 +339,9 @@ impl Session {
             self.files.moved.remove(&k);
             self.files.counted.insert(k, c);
         }
-        let (words, excerpts) = (self.files.shared.take_words(), self.files.shared.take_excerpts());
+        let (mut words, excerpts) = (self.files.shared.take_words(), self.files.shared.take_excerpts());
+        // An account taken off as its files were read: the lane gave what it had all the same.
+        words.retain(|((account, _), _)| self.account(account).is_some());
         if !self.prefs.search_in_files {
             return;
         }

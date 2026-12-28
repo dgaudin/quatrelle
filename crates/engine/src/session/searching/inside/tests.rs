@@ -105,6 +105,53 @@ fn the_folders_with_the_oldest_mail_are_left_out() {
     assert_eq!(ix.inside.len(), 2);
 }
 
+/// The Inbox half read when Quatrelle was closed isn't the first to go for want of memory: it isn't
+/// known as a folder with old mail, it hasn't been gone through yet.
+#[test]
+fn a_folder_being_read_isnt_taken_for_the_oldest() {
+    let (store, mut s) = window();
+    let words = |folder: &str, now: i64| {
+        let mut kept = FolderIndex::new(0);
+        let doc = kept.push(MessageKey { account: "a1".into(), folder: folder.into(), validity: 1, uid: 7 }, mime::FILES_RULE);
+        kept.index.add(doc, "one two three");
+        kept.stamp = now as u64;
+        store.save_files_index("a1", folder, &kept.to_bytes()).unwrap();
+        load(&store, "a1", folder).unwrap()
+    };
+    store.save_files_pass("a1", "Old", &quatrelle_store::FilesPass { rule: mime::FILES_RULE, newest: 1_500_000_000, ..Default::default() }).unwrap();
+    let (old, inbox) = (words("Old", s.clock.now - 5), words("INBOX", s.clock.now - 5));
+    assert_eq!((old.newest, inbox.newest), (1_500_000_000, s.clock.now - 5));
+    s.run("search.run", &serde_json::json!({"query": "word"})).unwrap();
+    let mut ix = s.index.take().unwrap();
+    let k = |n: &str| ("a1".to_string(), n.to_string());
+    let most = old.memory;
+    ix.hold_inside(k("INBOX"), inbox, most);
+    assert_eq!(ix.hold_inside(k("Old"), old, most), [k("Old")]);
+}
+
+/// An account taken off as its files are read: the words given after it went aren't held.
+#[test]
+fn words_given_after_the_account_went_arent_held() {
+    let (_, mut s) = window();
+    s.run("search.run", &serde_json::json!({"query": "word"})).unwrap();
+    let give = |s: &Session| {
+        let mut kept = FolderIndex::new(0);
+        let doc = kept.push(MessageKey::default(), 1);
+        kept.index.add(doc, "one two three");
+        s.files.shared.give(("a1".into(), "INBOX".into()), Inside::new(KeptWords { index: kept, newest: 5 }), false);
+    };
+    give(&s);
+    s.take_files_read();
+    assert_eq!(s.index.as_ref().unwrap().inside.len(), 1);
+    let ix = s.index.take();
+    s.remove_account("a1").unwrap();
+    s.index = ix;
+    s.index.as_mut().unwrap().inside.clear();
+    give(&s);
+    s.take_files_read();
+    assert!(s.index.as_ref().unwrap().inside.is_empty());
+}
+
 /// The search's own lane didn't look for a folder's words: they're asked of the files' lane, never
 /// read on the window's thread.
 #[test]

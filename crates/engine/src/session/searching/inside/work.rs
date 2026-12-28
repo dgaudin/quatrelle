@@ -172,7 +172,7 @@ impl Shared {
     }
 
     /// A folder's words for the search, in place of those it wasn't given yet.
-    fn give(&self, place: Folder, inside: Inside, less: bool) {
+    pub(super) fn give(&self, place: Folder, inside: Inside, less: bool) {
         let mut s = self.state();
         let before = s.words.iter().position(|(k, _)| *k == place).map(|i| s.words.swap_remove(i));
         let less = less || before.as_ref().is_some_and(|(_, g)| g.less);
