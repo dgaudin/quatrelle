@@ -7,7 +7,9 @@
 //! longer shown, its last hits kept while typing. With `QUATRELLE_FRAME_PNG` set to a folder, the
 //! pane is painted there, light and dark.
 
-use quatrelle_engine::model::pim::teams::{Attachment, Block, BlockKind, ChatMessage, ChatText, Member, Mention, MessageKind, Reaction, Run, Sender};
+use quatrelle_engine::model::pim::teams::{
+    Attachment, Block, BlockKind, ChatMessage, ChatText, Member, Mention, MessageKind, Reaction, Run, Sender, WINDOW_MAX,
+};
 
 use super::*;
 use crate::Action;
@@ -443,23 +445,37 @@ fn the_unreadable_chat_pane() {
 /// was, and the next page is asked for only at the top again.
 #[test]
 fn scrolling_up_asks_for_the_older_page_once() {
+    older_page_at_the_top("teams-chat-older", 180, 40);
+}
+
+/// The same once the window is full: the page before comes in at the top as the newest messages go
+/// at the bottom, so the chat is no taller, and what was on screen stays there all the same (it
+/// stayed at the top: a page after the other was asked for, back to the chat's beginning).
+#[test]
+fn a_full_window_keeps_its_place_as_the_older_page_comes_in() {
+    older_page_at_the_top("teams-chat-older-full", 100 + WINDOW_MAX as i64, 0);
+}
+
+/// A chat holding its lines from 100 to `end`, scrolled to the top: the page asked for, from
+/// `older` to 100, comes in above.
+fn older_page_at_the_top(name: &str, end: i64, older: i64) {
     let page = |from: i64, to: i64| -> Vec<ChatMessage> {
         (from..to)
             .map(|i| {
                 said(
                     &format!("m{i:03}"),
                     user(if i % 2 == 0 { "u-ana" } else { ME }, "Ana Exemple"),
-                    NOW - 7200 + i * 30,
+                    NOW - 20_000 + i * 30,
                     para(vec![words(&format!("Line {i}"))]),
                 )
             })
             .collect()
     };
-    let (mut a, dir, jobs) = chat_app("teams-chat-older", group_row(), TEAMS_LINK, page(100, 180));
+    let (mut a, dir, jobs) = chat_app(name, group_row(), TEAMS_LINK, page(100, end));
     let ctx = egui::Context::default();
     let size = egui::vec2(1280.0, 800.0);
     let texts = settled_at(&ctx, &mut a, (1280, 800));
-    assert!(rect_of(&texts, |t| t == "Line 179").is_some_and(|r| r.bottom() < 800.0 && r.top() > 0.0), "the newest shown first");
+    assert!(rect_of(&texts, |t| *t == format!("Line {}", end - 1)).is_some_and(|r| r.bottom() < 800.0 && r.top() > 0.0), "the newest shown first");
     let pages = |jobs: &Shared<Job>| jobs.borrow().iter().filter(|j| matches!(j, Job::Teams { job: teams::Job::Page { .. } })).count();
     assert_eq!(pages(&jobs), 0, "not at opening");
     let over = egui::pos2(900.0, 400.0);
@@ -473,7 +489,7 @@ fn scrolling_up_asks_for_the_older_page_once() {
             modifiers: Modifiers::NONE,
         };
         frame_sized(&ctx, a, vec![Event::PointerMoved(over)], size);
-        for _ in 0..12 {
+        for _ in 0..24 {
             frame_sized(&ctx, a, vec![Event::PointerMoved(over), notch.clone()], size);
         }
         for _ in 0..20 {
@@ -489,8 +505,7 @@ fn scrolling_up_asks_for_the_older_page_once() {
     assert_eq!(pages(&jobs), 1, "still once at the top");
     // It comes in above: what was on screen stays there, and nothing more is asked.
     let first = on_screen(&texts, "Line 101").expect("on screen");
-    let older = page(40, 100);
-    for part in older.chunks(teams::EVENT_ITEMS) {
+    for part in page(older, 100).chunks(teams::EVENT_ITEMS) {
         a.session.teams_apply(teams::Event::Messages { chat: CHAT.into(), messages: part.to_vec(), fresh: false, older: true });
     }
     for _ in 0..4 {
@@ -501,7 +516,7 @@ fn scrolling_up_asks_for_the_older_page_once() {
     assert!((still.top() - first.top()).abs() < 4.0, "the view stays: {first:?} → {still:?}");
     assert_eq!(pages(&jobs), 1, "not again until the top");
     let texts = to_the_top(&mut a);
-    assert!(on_screen(&texts, "Line 40").is_some(), "at the new top");
+    assert!(on_screen(&texts, &format!("Line {older}")).is_some(), "at the new top");
     assert_eq!(pages(&jobs), 2, "the next page, at the top again");
     let _ = std::fs::remove_dir_all(dir);
 }

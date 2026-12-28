@@ -55,8 +55,13 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
     if let Some(y) = c.reading.chat_scroll_to.take().filter(|_| scroll.is_none()) {
         area = area.vertical_scroll_offset(y);
     }
+    // The first message at the last frame, when others came in above it, and where it ends now; and
+    // where the window's first ends, for the next frame.
+    let was_first = c.reading.chat_view.as_ref().filter(|_| above).map(|v| v.1.clone());
+    let (mut was_first_ends, mut first_ends) = (None, None);
     let first_pass = ui.ctx().current_pass_index() == 0;
     let out = area.show(ui, |ui| {
+        let start = ui.cursor().top();
         egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 8)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             c.reading.heights.begin(ui.available_width(), first_pass);
@@ -91,6 +96,11 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
                 } else {
                     // The message gone to is laid out wherever it is: it's scrolled to.
                     placed(p, c, ui, m, first, tint == Some(m.id.as_str()), view_top, acts);
+                }
+                let ends = ui.cursor().top() - start;
+                first_ends.get_or_insert(ends);
+                if was_first.as_ref() == Some(&m.id) {
+                    was_first_ends = Some(ends);
                 }
                 if let Some((at, top)) = behind {
                     let r = egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.min_rect().bottom()).expand2(vec2(8.0, 3.0));
@@ -129,8 +139,12 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
     let (height, offset, view) = (out.content_size.y, out.state.clamped_offset().y, out.inner_rect.height());
     let grew = c.reading.heights.above();
     c.reading.heights.end(window.iter());
-    if above && let Some((_, _, was_height, was_offset)) = c.reading.chat_view.clone() {
-        c.reading.chat_scroll_to = Some(was_offset + (height - was_height).max(0.0));
+    if let Some(ends) = was_first_ends
+        && let Some((_, _, ended, was_offset)) = c.reading.chat_view
+    {
+        // By how far what was there went down, not by how much taller the chat is: once the window
+        // is full, as many of the newest messages go at the bottom.
+        c.reading.chat_scroll_to = Some(was_offset + (ends - ended).max(0.0));
         ui.ctx().request_discard("older messages came in above");
     } else if grew != 0.0 && scroll.is_none() {
         // Heights above the view became known: what's on screen stays where it is (at the
@@ -155,7 +169,7 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
         c.reading.scrolled_up = below.then(|| chat.to_string());
         ui.ctx().request_repaint();
     }
-    c.reading.chat_view = front.map(|f| (chat.to_string(), f, height, offset));
+    c.reading.chat_view = front.zip(first_ends).map(|(f, ends)| (chat.to_string(), f, ends, offset));
     // Messages out of view still guessed at: a next frame measures more of them.
     if c.reading.heights.guessed() {
         ui.ctx().request_repaint();

@@ -30,7 +30,8 @@ pub struct Reading {
     pub drawn: bool,
     pub hosted_asked: HashSet<String>,
     pub older_asked: Option<i64>,
-    /// The chat's scroll at the last frame: (chat, its first message, how tall, where scrolled).
+    /// The chat's scroll at the last frame: (chat, its first message, where that one ended, where
+    /// scrolled).
     pub chat_view: Option<(String, String, f32, f32)>,
     /// The chat whose last message was under the view at the last frame. The engine leaves it unread, and
     /// announces what comes in it. One just opened, or whose messages can't be had, isn't.

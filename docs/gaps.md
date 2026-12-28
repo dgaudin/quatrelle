@@ -1132,6 +1132,9 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   Linux too. The line beside an original in a reply is
   written the way Outlook writes its own, which shows it (tried), beside an original that came in
   plain text too, which had a sign before each line instead.
+- **A long conversation keeps its place (1.16):** scrolled to the top with 500 messages held, the page
+  before comes in above what is being read, which stays where it is, in Teams, Talk and Webex; the view
+  stayed at the top and a turn of the wheel went through thousands of messages.
 - **The keyboard (1.15):** the ribbon by its letters (Alt or F10), F6 from pane to pane, Ctrl+Y to a
   folder by its name, and Outlook's keys that make a new item from any module
   ([keyboard.md](keyboard.md)).
