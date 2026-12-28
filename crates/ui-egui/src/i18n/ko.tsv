@@ -1964,6 +1964,7 @@ month	May	5월
 	{event}: {error}; the server's copy is kept	{event}: {error}. 서버의 사본이 유지됩니다
 	{event}: the series on the server no longer has that occurrence; the server's copy is kept	{event}: 서버의 반복 일정에 그 회차가 더 이상 없습니다. 서버의 사본이 유지됩니다
 	{event}: the server refused the change ({error})	{event}: 서버가 변경을 거부했습니다 ({error})
+	{event}: deleted here, but changed on the server since: it's kept there, and is back here	{event}: 여기서 삭제했지만 그 뒤 서버에서 변경되었습니다. 서버에 그대로 두고 여기에도 되돌렸습니다
 	{event}: the organizer takes no new time; your answer wasn't sent	{event}: 주최자가 새 시간을 받지 않습니다. 응답을 보내지 않았습니다
 	{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again	{event}: 서버가 응답을 받았는지 알리지 않았습니다. 이미 전송되었을 수 있어 다시 보내지 않습니다
 	changed on the server meanwhile	그 사이 서버에서 변경되었습니다
@@ -4823,6 +4824,7 @@ signature	New	새로 만들기
 	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	이 식별자를 가진 연락처가 여러 개 있습니다. contact.list가 알려 주는 ref로 원하는 연락처를 지정하세요: {error}
 	this contact group's members are being asked of its server: try again in a moment	이 연락처 그룹의 구성원을 서버에 요청하는 중입니다: 잠시 후 다시 시도하세요
 	Contact group: “{name}”	연락처 그룹: “{name}”
+	Contact: “{name}”	연락처: “{name}”
 
 # Going about by the keyboard: a folder by its name, the window's panes, the ribbon's letters.
 	Go to the Inbox	받은 편지함으로 이동

@@ -257,31 +257,42 @@ fn a_uid_in_two_address_books_is_read_in_both() {
     assert_eq!(stored, ["Ana Lima", "Ana of the clients"]);
 }
 
-/// A contact deleted here, changed on the server since it was read (412): deleted all the same,
-/// asked once more with the version it has now. It was refused at every sync, for good. One gone
-/// from there already is done; an appointment changed there still waits, said.
+/// A contact deleted here, the server refusing it for another version (412). The same card under
+/// that version is deleted, asked once more. One someone changed there since stays, said by its
+/// name, and is read again though its address book's tag didn't change; so does one it isn't known
+/// what it was. Neither is asked about again. One gone already is done; an appointment waits.
 #[test]
-fn a_contact_changed_on_the_server_since_is_deleted_all_the_same() {
+fn a_contact_deleted_here_and_changed_there_stays_and_is_said() {
+    use quatrelle_model::pim::Tombstone;
     let server = serve();
-    let (zoe, gone, meeting) = (format!("{BOOK}zoe.vcf"), format!("{BOOK}gone.vcf"), format!("{CAL}m.ics"));
+    let card = |name: &str, note: &str| Card { uid: name.into(), name: name.into(), note: note.into(), ..Default::default() };
+    let path = |name: &str| format!("{BOOK}{name}.vcf");
+    let meeting = format!("{CAL}m.ics");
     {
         let mut d = server.data.lock().unwrap();
-        d.put(&zoe, &vcard::write(&Card { uid: "zoe".into(), name: "Zoe Park".into(), ..Default::default() }));
+        d.put(&path("Same"), &vcard::write(&card("Same", "as it was")));
+        d.put(&path("Changed"), &vcard::write(&card("Changed", "by someone else")));
+        d.put(&path("Unknown"), &vcard::write(&card("Unknown", "as it was")));
         d.put(&meeting, &event("Review"));
     }
     let dav = session(&server, PASSWORD);
     let mut pim = pim(&server);
-    let dead =
-        |path: &str| quatrelle_model::pim::Tombstone { href: format!("{}{path}", server.base), etag: "\"older\"".into(), ..Default::default() };
-    pim.deleted = vec![dead(&zoe), dead(&gone), dead(&meeting)];
-    let out = sync(&dav, USER, "imap.example", &pim, 100, Zone::UTC).unwrap();
-    assert_eq!(out.deleted, [pim.deleted[0].href.clone(), pim.deleted[1].href.clone()]);
-    assert!(out.errors.len() == 1 && out.errors[0].contains("412"), "{:?}", out.errors);
+    let first = sync(&dav, USER, "imap.example", &pim, 100, Zone::UTC).unwrap();
+    pim.books = first.books.unwrap();
+    pim.cards_read_as = quatrelle_model::pim::CARDS_READ_AS;
+    let at = |path: &str| format!("{}{path}", server.base);
+    pim.deleted = ["Same", "Changed", "Gone"].map(|n| Tombstone::of_card(&at(&path(n)), "\"older\"", &card(n, "as it was"))).to_vec();
+    pim.deleted.extend([at(&path("Unknown")), at(&meeting)].map(|href| Tombstone { href, etag: "\"older\"".into(), ..Default::default() }));
+    let out = sync(&dav, USER, "imap.example", &pim, 200, Zone::UTC).unwrap();
+    assert_eq!(out.deleted, ["Same", "Changed", "Gone", "Unknown"].map(|n| at(&path(n))), "the appointment's still to do");
+    let said = |name: &str| format!("{name}: deleted here, but changed on the server since: it's kept there, and is back here");
+    assert_eq!(out.errors[..2], [said("Changed"), said("Unknown")]);
+    assert!(out.errors.len() == 3 && out.errors[2].contains("412"), "{:?}", out.errors);
+    let back: Vec<(&str, &str)> = out.cards.iter().map(|c| (c.card.name.as_str(), c.card.note.as_str())).collect();
+    assert_eq!(back, [("Changed", "by someone else"), ("Unknown", "as it was")]);
     let d = server.data.lock().unwrap();
-    assert!(!d.items.contains_key(&zoe) && d.items.contains_key(&meeting));
-    let read = d.log.iter().position(|l| l.starts_with("REPORT") && l.ends_with(BOOK)).expect("its version read");
-    let again: Vec<&str> = d.log.iter().skip(read + 1).filter(|l| l.starts_with("DELETE")).map(String::as_str).collect();
-    assert_eq!(again, [format!("DELETE {zoe}"), format!("DELETE {gone}"), format!("DELETE {meeting}")], "once more, and no other: {:?}", d.log);
+    let there: Vec<&String> = d.items.keys().collect();
+    assert_eq!(there, [&meeting, &path("Changed"), &path("Unknown")]);
 }
 
 /// What a sync says of the contacts it stored: the item each was sent from, when it has another

@@ -1962,6 +1962,7 @@ month	May	مايو
 	{event}: {error}; the server's copy is kept	{event}: {error}؛ وأُبقي على نسخة الخادم
 	{event}: the series on the server no longer has that occurrence; the server's copy is kept	{event}: لم يعد هذا التكرار في السلسلة على الخادم؛ وأُبقي على نسخة الخادم
 	{event}: the server refused the change ({error})	{event}: رفض الخادم التغيير ({error})
+	{event}: deleted here, but changed on the server since: it's kept there, and is back here	{event}: حُذفت هنا، لكنها عُدّلت بعد ذلك على الخادم: بقيت هناك وعادت إلى هنا
 	{event}: the organizer takes no new time; your answer wasn't sent	{event}: لا يقبل المنظّم وقتًا جديدًا؛ ولم يُرسل ردّك
 	{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again	{event}: لم يذكر الخادم هل تلقّى ردّك، وربما أُرسل؛ ولن يُرسل مرة أخرى
 	changed on the server meanwhile	تغيّر على الخادم في هذه الأثناء
@@ -4829,6 +4830,7 @@ signature	New	جديد
 	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	تحمل عدة جهات اتصال هذا المعرّف، حدِّد المقصودة بقيمة ref الخاصة بها التي يعطيها contact.list: {error}
 	this contact group's members are being asked of its server: try again in a moment	يُطلب أعضاء مجموعة جهات الاتصال هذه من خادمها: أعد المحاولة بعد لحظات
 	Contact group: “{name}”	مجموعة جهات الاتصال: «{name}»
+	Contact: “{name}”	جهة الاتصال: «{name}»
 
 # Going about by the keyboard: a folder by its name, the window's panes, the ribbon's letters.
 	Go to the Inbox	الانتقال إلى علبة الوارد

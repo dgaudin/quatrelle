@@ -1964,6 +1964,7 @@ month	May	maggio
 	{event}: {error}; the server's copy is kept	{event}: {error}; la copia del server viene mantenuta
 	{event}: the series on the server no longer has that occurrence; the server's copy is kept	{event}: la serie sul server non ha più quell'occorrenza; la copia del server viene mantenuta
 	{event}: the server refused the change ({error})	{event}: il server ha rifiutato la modifica ({error})
+	{event}: deleted here, but changed on the server since: it's kept there, and is back here	{event}: eliminato qui, ma modificato nel frattempo sul server: resta lì ed è di nuovo qui
 	{event}: the organizer takes no new time; your answer wasn't sent	{event}: l'organizzatore non accetta un nuovo orario; la tua risposta non è stata inviata
 	{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again	{event}: il server non ha detto se ha preso la tua risposta, che potrebbe essere partita; non viene inviata di nuovo
 	changed on the server meanwhile	modificato sul server nel frattempo
@@ -4823,6 +4824,7 @@ signature	New	Nuova
 	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	più contatti hanno questo identificatore, indica quello che vuoi con la sua «ref», data da contact.list: {error}
 	this contact group's members are being asked of its server: try again in a moment	i membri di questo gruppo di contatti sono in arrivo dal server: riprova tra un momento
 	Contact group: “{name}”	Gruppo di contatti: “{name}”
+	Contact: “{name}”	Contatto: “{name}”
 
 # Going about by the keyboard: a folder by its name, the window's panes, the ribbon's letters.
 	Go to the Inbox	Vai alla posta in arrivo

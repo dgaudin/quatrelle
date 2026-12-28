@@ -224,7 +224,7 @@ impl Session {
             // Its server kept only its first instant-messaging address: the card holds what it
             // kept, not to send again (unless they were changed here since).
             let from = sync.cards_from.get(&x.href).map_or(x.href.as_str(), String::as_str);
-            let Some(sent) = sent_from(p, x, from) else {
+            let Some(sent) = sent_from(p, sync, x, from) else {
                 deleting::sent_and_gone(p, x, from);
                 continue;
             };
@@ -234,6 +234,11 @@ impl Session {
                 c.card.ims.clone_from(&x.card.ims);
             }
             pushed_card(p, sent, x);
+        }
+        // An item a contact here has isn't one to delete: it was left once, and made again there.
+        if !sync.pushed_cards.is_empty() && !p.deleted.is_empty() {
+            let here: HashSet<&str> = p.cards.iter().map(|c| c.href.as_str()).filter(|h| !h.is_empty()).collect();
+            p.deleted.retain(|t| !here.contains(t.href.as_str()));
         }
         let mut refiled = 0;
         if let Some(server) = &sync.calendars {
@@ -434,17 +439,26 @@ impl Session {
     }
 }
 
-/// Where the card that `x` was sent from is among those kept here: the one of the item it was sent
-/// from (`from`), wherever it's moved since; a new one (`from` empty), the one of its uid with no
-/// item yet, in the book it was made in or moved from it since. `None`: it's no longer here. Never
-/// another of its uid: that one has an item of its own, or is still to be made.
-fn sent_from(p: &Pim, x: &StoredCard, from: &str) -> Option<usize> {
+/// Where the card that `x`, of the answer `sync`, was sent from is among those kept here: the one
+/// that has the item it's stored as already (a second sync left before this one's answer was taken
+/// in, and stored it again), or that of the item it was sent from (`from`), wherever it's moved
+/// since; a new one (`from` empty), the one of its uid with no item yet, in the book it was made in
+/// or moved from it since to another its server keeps. By its uid first: two that trade books each
+/// have, for a moment, the item the other had. `None`: it's no longer here. Never another of its
+/// uid: that one has an item of its own, or is still to be made.
+fn sent_from(p: &Pim, sync: &quatrelle_model::pim::DavSync, x: &StoredCard, from: &str) -> Option<usize> {
     let at = |of: &dyn Fn(&StoredCard) -> bool| p.cards.iter().position(of);
-    if !from.is_empty() {
-        return at(&|c| c.href == from);
+    let uid = |c: &StoredCard| c.card.uid == x.card.uid;
+    let has = |c: &StoredCard, href: &str| !href.is_empty() && c.href == href;
+    // (A contact moved beside another of its uid has had one of its own since.)
+    let known = at(&|c| uid(c) && has(c, &x.href))
+        .or_else(|| at(&|c| uid(c) && has(c, from)))
+        .or_else(|| at(&|c| has(c, from)))
+        .or_else(|| at(&|c| has(c, &x.href)));
+    if known.is_some() || !from.is_empty() {
+        return known;
     }
-    let new = |c: &StoredCard| c.card.uid == x.card.uid && c.href.is_empty();
-    at(&|c| new(c) && c.book == x.book).or_else(|| at(&|c| new(c)))
+    at(&|c| uid(c) && deleting::unmade(c) && c.book == x.book).or_else(|| at(&|c| uid(c) && deleting::unmade(c) && !deleting::made_by(sync, c)))
 }
 
 /// A card stored on the server (`x`, as it was sent, from the one at `sent` here): its item there
@@ -453,9 +467,16 @@ fn sent_from(p: &Pim, x: &StoredCard, from: &str) -> Option<usize> {
 /// time (a sync answering late never takes a move back). On CardDAV, a card moved is made in its
 /// new book first: the copy in the old one is deleted now that it's there.
 fn pushed_card(p: &mut Pim, sent: usize, x: &StoredCard) {
+    // (Its book taken by another meanwhile, its item is that one's, with how the server had it.)
+    let another = p.cards.get(sent).is_some_and(|c| !c.href.is_empty() && p.cards.iter().filter(|o| o.href == c.href).nth(1).is_some());
     let Some(c) = p.cards.get_mut(sent) else { return };
     let (was, etag) = (std::mem::replace(&mut c.href, x.href.clone()), std::mem::replace(&mut c.etag, x.etag.clone()));
-    let base = p.card_bases.remove(&was);
+    // As the server had it, where it was (what's here, when nothing waited to be sent).
+    let base = match p.card_bases.get(&was) {
+        Some(_) if !another => p.card_bases.remove(&was),
+        Some(_) => None,
+        None => (!c.dirty).then(|| quatrelle_model::pim::CardBase { book: c.book.clone(), card: c.card.clone() }),
+    };
     let moved_since = c.book != x.book && p.books.iter().any(|b| b.id == c.book);
     if !moved_since {
         c.book.clone_from(&x.book);
@@ -473,9 +494,11 @@ fn pushed_card(p: &mut Pim, sent: usize, x: &StoredCard) {
     if !c.dirty && c.href.starts_with("contact:") && c.card.is_group() {
         c.card.remove_members(|_| true);
     }
-    let left = base.is_some_and(|b| b.book != x.book) && !was.is_empty() && was != x.href && !was.starts_with("contact:");
-    if left && !p.deleted.iter().any(|t| t.href == was) {
-        p.deleted.push(Tombstone { href: was, etag, ..Default::default() });
+    let left = !was.is_empty() && was != x.href && !was.starts_with("contact:");
+    if let Some(base) = base.filter(|b| left && b.book != x.book)
+        && !p.deleted.iter().any(|t| t.href == was)
+    {
+        p.deleted.push(Tombstone::of_card(&was, &etag, &base.card));
     }
 }
 

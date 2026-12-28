@@ -1962,6 +1962,7 @@ month	May	מאי
 	{event}: {error}; the server's copy is kept	{event}: {error}; העותק שבשרת נשמר
 	{event}: the series on the server no longer has that occurrence; the server's copy is kept	{event}: המופע הזה כבר לא בסדרה שבשרת; העותק שבשרת נשמר
 	{event}: the server refused the change ({error})	{event}: השרת סירב לשינוי ({error})
+	{event}: deleted here, but changed on the server since: it's kept there, and is back here	{event}: נמחק כאן, אך השתנה מאז בשרת: הוא נשמר שם וחזר לכאן
 	{event}: the organizer takes no new time; your answer wasn't sent	{event}: המארגן לא מקבל מועד חדש; התשובה שלך לא נשלחה
 	{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again	{event}: השרת לא אמר אם קיבל את התשובה שלך, וייתכן שנשלחה; היא לא נשלחת שוב
 	changed on the server meanwhile	שונה בשרת בינתיים
@@ -4821,6 +4822,7 @@ signature	New	חדשה
 	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	לכמה אנשי קשר יש המזהה הזה, יש לציין את המבוקש לפי ה-ref שלו, כפי ש-contact.list נותן: {error}
 	this contact group's members are being asked of its server: try again in a moment	חברי קבוצת אנשי הקשר הזו מתבקשים מהשרת: יש לנסות שוב בעוד רגע
 	Contact group: “{name}”	קבוצת אנשי קשר: “{name}”
+	Contact: “{name}”	איש קשר: “{name}”
 
 # Going about by the keyboard: a folder by its name, the window's panes, the ribbon's letters.
 	Go to the Inbox	מעבר לדואר הנכנס

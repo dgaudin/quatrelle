@@ -15,7 +15,7 @@
 //! nothing is sent on its own, and what Quatrelle keeps beside the card (a flag kept on this
 //! computer, the files a `.pst` import kept with it) stays out.
 
-use quatrelle_model::pim::{CardMoveOut, MAX_MOVES_OUT, is_local_book, plain_name};
+use quatrelle_model::pim::{CardMoveOut, HeldKind, MAX_MOVES_OUT, is_local_book, plain_name};
 use quatrelle_model::vcard;
 
 use super::*;
@@ -121,9 +121,17 @@ impl Session {
         if let Some(why) = self.contact_move_refused(who, &account, book) {
             return Err(CmdError::Disabled(why.into()));
         }
-        // Another contact of that uid is in the book already: under one of its own there, or it
-        // would be stored over that one.
-        let taken = self.pim.get(&account).is_some_and(|p| p.cards.iter().any(|c| c.card.uid == uid && c.book == book));
+        // Another contact of that uid is in the book already, or its item still is, moved out of it
+        // here, or a sync may be making it there, deleted here meanwhile: under one of its own
+        // there, or it would be stored over that one, or taken for it.
+        let this = self.card_place(who);
+        let taken = self.pim.get(&account).is_some_and(|p| {
+            let there = |book_of: &str, c: &Card| book_of == book && c.uid == uid;
+            let was_there = |c: &StoredCard| p.card_bases.get(&c.href).is_some_and(|b| there(&b.book, &b.card));
+            let another = |i: usize| !this.as_ref().is_some_and(|(a, at)| *a == account && *at == i);
+            p.cards.iter().enumerate().any(|(i, c)| another(i) && (there(&c.book, &c.card) || was_there(c)))
+                || p.held.iter().any(|h| h.kind == HeldKind::Card && h.uid == uid && h.book == book)
+        });
         // Between two of the account's server's books: moved where it is.
         if from.account == account && !is_local_book(&from.book) && !is_local_book(book) {
             let new_uid = if taken { self.new_uid() } else { uid.to_string() };
@@ -147,7 +155,7 @@ impl Session {
         // making it says where.
         let src_remote = !first.href.is_empty();
         if src_remote {
-            let was = Tombstone { href: first.href.clone(), etag: first.etag.clone(), ..Default::default() };
+            let was = deleting::card_to_delete(src, &first);
             // To another account's server, made there by another sync: the original goes only
             // once the copy is made (deleted first, a copy refused there was the contact lost).
             if from.account != account && remote {
@@ -155,7 +163,7 @@ impl Session {
             } else {
                 src.deleted.push(was);
             }
-        } else if !is_local_book(&first.book) && from.account != account {
+        } else if !is_local_book(&first.book) {
             deleting::hold_card(&mut src.held, &first.book, uid);
         }
         let mut card = first.card;

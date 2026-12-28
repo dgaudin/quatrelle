@@ -264,8 +264,9 @@ impl Session {
         let c = p.cards.remove(at);
         let remote = !c.href.is_empty();
         if remote {
+            let there = deleting::card_to_delete(p, &c);
+            p.deleted.push(there);
             p.card_bases.remove(&c.href);
-            p.deleted.push(Tombstone { href: c.href, etag: c.etag, ..Default::default() });
         } else if !quatrelle_model::pim::is_local_book(&c.book) {
             // Held until a sync that may be making it says where (see `Pim::held`).
             deleting::hold_card(&mut p.held, &c.book, &uid);

@@ -372,7 +372,7 @@ fn changes_refused(pim: &Pim, out: &DavSync) -> Vec<Tombstone> {
     pim.events
         .iter()
         .filter(|e| e.dirty && !e.href.is_empty() && refused(e))
-        .map(|e| Tombstone { href: e.href.clone(), etag: String::new(), calendar: e.calendar.clone(), notify: false, quiet: false })
+        .map(|e| Tombstone { href: e.href.clone(), calendar: e.calendar.clone(), ..Default::default() })
         .collect()
 }
 

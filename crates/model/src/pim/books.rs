@@ -11,6 +11,10 @@ use serde::{Deserialize, Serialize};
 use super::{BookInfo, LOCAL, StoredCard, Tombstone};
 use crate::vcard::{Card, ContactFlag};
 
+mod sent;
+
+pub use sent::{SentCards, card_print};
+
 /// What's put before the id of an address book made on this computer, besides the account's
 /// first one ([`LOCAL`]).
 pub const LOCAL_BOOK: &str = "local:";

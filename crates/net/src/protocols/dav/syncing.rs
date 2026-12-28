@@ -7,6 +7,7 @@
 use std::collections::{HashMap, HashSet};
 
 use quatrelle_model::ical;
+use quatrelle_model::pim::notices::warnings::Said;
 use quatrelle_model::pim::{
     BookChange, BookInfo, CalendarInfo, DavSync, LOCAL, Pim, StoredCard, StoredEvent, is_local_book, is_local_task_list, is_web_calendar,
 };
@@ -448,8 +449,10 @@ pub(super) fn sync_from(
         tasks::list_changes(dav, &home, pim, &mut out)?;
     }
 
-    // 1. Deletions made here. The task lists to read again for one the server kept.
+    // 1. Deletions made here. The task lists, and the address books, to read again for one the
+    // server kept.
     let mut kept_there: Vec<String> = Vec::new();
+    let mut books_kept: Vec<String> = Vec::new();
     for t in &pim.deleted {
         // Saved with an address that can't be read safely: it can never be sent, and would
         // stay for good.
@@ -466,7 +469,14 @@ pub(super) fn sync_from(
                 log::warn!("calendars and contacts: a deletion is dropped: {why}");
                 out.deleted.push(t.href.clone());
             }
-            Err(NetError::No(why)) if storing::deleted_since_changed(dav, out.carddav_home.as_deref(), t, &why)? => out.deleted.push(t.href.clone()),
+            Err(NetError::No(why)) if let Some(done) = storing::changed_since(dav, out.carddav_home.as_deref(), t, &why)? => {
+                if let storing::Changed::Stays { name, book } = done {
+                    log::info!("contacts: a deletion is given up, the contact changed on the server meanwhile: {why}");
+                    out.warn(Said::KeptThere, &name, "", "");
+                    books_kept.push(book);
+                }
+                out.deleted.push(t.href.clone());
+            }
             Err(NetError::No(why)) if tasks::kept_there(dav, t, &why, local)? => {
                 log::info!("tasks: a deletion is given up, the task changed on the server meanwhile: {why}");
                 out.errors.push("a task deleted here was changed on the server meanwhile: it's kept there".into());
@@ -599,7 +609,9 @@ pub(super) fn sync_from(
             };
             // A card whose server's copy won over the change made here: read again whatever its
             // book's and its own versions say, to take the place of the version set aside.
-            let pushed_here = out.pushed_cards.iter().any(|x| x.book == c.href) || reread_cards.iter().any(|(book, _)| *book == c.href);
+            let pushed_here = out.pushed_cards.iter().any(|x| x.book == c.href)
+                || reread_cards.iter().any(|(book, _)| *book == c.href)
+                || books_kept.contains(&c.href);
             // Kept by a version that read less of them: listed again, what's missing here read.
             let read_less = pim.cards_read_as < quatrelle_model::pim::CARDS_READ_AS;
             if !ctag.is_empty() && known.is_some_and(|k| k.ctag == ctag) && !pushed_here && !read_less {

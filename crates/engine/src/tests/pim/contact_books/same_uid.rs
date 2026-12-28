@@ -9,6 +9,7 @@ use quatrelle_model::vcard::Typed;
 
 use super::*;
 
+mod every_order;
 mod groups;
 mod on_its_way;
 mod sync;
@@ -374,6 +375,7 @@ fn a_ref_is_a_reference_and_agrees_with_the_uid() {
     for bad in [json!({"ref": "bo-1"}), json!({"ref": who, "uid": "bo-1"}), json!({"ref": "", "uid": "bo-1"}), json!({}), json!({"uid": 5})] {
         assert!(matches!(s.run("contact.delete", &bad), Err(crate::CmdError::Params(_))), "{bad}");
     }
+    assert!(s.printout("people.exportPdf", &json!({"refs": [who, "bo-1"]})).is_err(), "nor is one left out of a list without a word");
     assert_eq!(cards(&s, &ids[0]).len(), 2);
     s.run("contact.delete", &json!({"ref": who, "uid": UID})).unwrap();
     assert_eq!((cards(&s, &ids[0]).len(), cards(&s, &ids[1]).len()), (1, 1));

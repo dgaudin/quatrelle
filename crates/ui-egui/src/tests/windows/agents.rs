@@ -464,8 +464,11 @@ fn an_ask_says_who_and_what_and_hides_secrets() {
     a.agent_withdraw(ticket);
     // A file write says where; a share says with whom; a key backup says what leaves.
     let team = a.session.run("group.create", &json!({"name": "Mix team", "members": "ana@studio.example"})).unwrap()["uid"].clone();
+    let zoe = a.session.people("zoe park").remove(0).who;
     for (command, params, want) in [
         ("group.update", json!({"uid": team, "add": "bob@elsewhere.example"}), "Contact group: “Mix team”"),
+        ("contact.delete", json!({"ref": zoe}), "Contact: “Zoe Park”"),
+        ("contact.delete", json!({"ref": zoe}), "In the address book of riley@studio.example"),
         ("messages.saveAs", json!({"path": "/tmp/report.eml"}), "Save to /tmp/report.eml"),
         ("calendar.share", json!({"email": "a@b.c", "level": "editor"}), "Share with a@b.c as editor"),
         ("pgp.backup", json!({"fingerprint": "AB12", "passphrase": "made-up", "path": "/tmp/key.asc"}), "Back up the private key to /tmp/key.asc"),
@@ -477,6 +480,7 @@ fn an_ask_says_who_and_what_and_hides_secrets() {
         frame(&ctx, &mut a, vec![]);
         let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 900.0));
         assert!(texts.iter().any(|t| t == want), "{command}: {want} not in {texts:?}");
+        assert!(!texts.iter().any(|t| t.contains("quatrelle-card:")), "{command}: said in words: {texts:?}");
         a.agent_withdraw(ticket);
     }
     // Secrets in the params are masked in the details.

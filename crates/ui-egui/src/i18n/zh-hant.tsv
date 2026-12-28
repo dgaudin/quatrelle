@@ -1964,6 +1964,7 @@ month	May	5月
 	{event}: {error}; the server's copy is kept	{event}: {error}；保留伺服器上的副本
 	{event}: the series on the server no longer has that occurrence; the server's copy is kept	{event}: 伺服器上的系列已沒有該次事件；保留伺服器上的副本
 	{event}: the server refused the change ({error})	{event}: 伺服器拒絕了變更 ({error})
+	{event}: deleted here, but changed on the server since: it's kept there, and is back here	{event}: 已在此刪除，但之後在伺服器上被變更：保留在伺服器上，並已恢復到此處
 	{event}: the organizer takes no new time; your answer wasn't sent	{event}: 召集人不接受新時間；你的回覆未傳送
 	{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again	{event}: 伺服器未說明是否收到你的回覆，它可能已送出；不會再次傳送
 	changed on the server meanwhile	期間已在伺服器上變更
@@ -4835,6 +4836,7 @@ signature	New	新增
 	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	有多個連絡人使用此識別碼，請用 contact.list 提供的 ref 指定您要的連絡人：{error}
 	this contact group's members are being asked of its server: try again in a moment	正在向伺服器要求此連絡人群組的成員：請稍後重試
 	Contact group: “{name}”	連絡人群組：「{name}」
+	Contact: “{name}”	連絡人：「{name}」
 
 # Going about by the keyboard: a folder by its name, the window's panes, the ribbon's letters.
 	Go to the Inbox	移至收件匣

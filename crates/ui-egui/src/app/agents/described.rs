@@ -8,6 +8,14 @@
 
 use super::*;
 
+/// A contact, or a contact group, and whose address book it's in: two accounts can have the same.
+fn contact(s: &quatrelle_engine::Session, p: quatrelle_engine::PersonRef<'_>) -> [String; 2] {
+    let name = p.card.display();
+    let what = if p.card.is_group() { tf!("Contact group: “{name}”", name = name) } else { tf!("Contact: “{name}”", name = name) };
+    let whose = s.account(p.account).map_or(p.account, |a| a.config.email.as_str());
+    [what, tf!("In the address book of {account}", account = whose)]
+}
+
 impl MailApp {
     /// What a row's own button takes, for one that takes the whole row.
     fn row_named(&self, command: &str, params: &Value) -> Vec<quatrelle_engine::model::MessageKey> {
@@ -106,12 +114,13 @@ impl MailApp {
             } else if let Some(t) = s.task_ref(uid) {
                 out.push(tf!("Task: “{name}”", name = t.task.subject));
                 said.push("uid");
-            } else if let Some(p) = s.contact_by_uid(uid).filter(|p| p.card.is_group()) {
-                out.push(tf!("Contact group: “{name}”", name = p.card.display()));
+            } else if let Some(p) = s.agents_contact(params) {
+                out.extend(contact(s, p));
                 said.push("uid");
             }
-        } else if let Some(p) = text("ref").and_then(|who| s.person_ref(who)).filter(|p| p.card.is_group()) {
-            out.push(tf!("Contact group: “{name}”", name = p.card.display()));
+        } else if let Some(p) = s.agents_contact(params) {
+            // (A reference is long, and says nothing to read.)
+            out.extend(contact(s, p));
             said.push("ref");
         } else if command.starts_with("invite.")
             && let Some(i) = s.invite()

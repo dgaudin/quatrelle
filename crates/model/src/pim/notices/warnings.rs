@@ -35,12 +35,14 @@ pub enum Said {
     /// A new time proposed to an organizer who takes none.
     NoNewTimes,
     AnswerUnsure,
+    /// A contact deleted here that someone changed on the server since: not deleted there.
+    KeptThere,
     /// Any other error, tried again at the next sync.
     Failed,
 }
 
 impl Said {
-    pub const ALL: [Said; 13] = [
+    pub const ALL: [Said; 14] = [
         Said::GuestsNotTold,
         Said::GuestsChangedThere,
         Said::GuestsWaiting,
@@ -53,6 +55,7 @@ impl Said {
         Said::Refused,
         Said::NoNewTimes,
         Said::AnswerUnsure,
+        Said::KeptThere,
         Said::Failed,
     ];
 
@@ -76,6 +79,7 @@ impl Said {
             Said::Refused => "{event}: the server refused the change ({error})",
             Said::NoNewTimes => "{event}: the organizer takes no new time; your answer wasn't sent",
             Said::AnswerUnsure => "{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again",
+            Said::KeptThere => "{event}: deleted here, but changed on the server since: it's kept there, and is back here",
             Said::Failed => "calendars, contacts and tasks: {event}: {error}",
         }
     }
@@ -103,7 +107,7 @@ pub const REASONS_BEFORE: [&str; 2] = [CHANGED_THERE_UNREAD, ADDRESS_TAKEN_UNREA
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EventWarning {
     pub said: Said,
-    /// The appointment's title.
+    /// The appointment's title, or the contact's name.
     pub event: String,
     /// Guests' names, for [`Said::GuestsNotTold`].
     #[serde(default, skip_serializing_if = "String::is_empty")]

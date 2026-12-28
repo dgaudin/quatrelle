@@ -147,3 +147,26 @@ fn a_book_put_back_leaves_the_other_books_contact() {
     assert!(s.contact_flag(&who).is_some() && s.contact_flag(&theirs).is_none());
     done(s);
 }
+
+/// Deleted here, changed on the server since: it's kept there, comes back here as it is there, and
+/// that is said by its name. The other of its uid isn't touched.
+#[test]
+fn one_deleted_here_and_changed_there_is_back_and_said() {
+    use quatrelle_model::pim::notices::warnings::Said;
+    let (mut s, id) = both_books("kept-there");
+    let who = named(&mut s, "Ana of the contacts");
+    s.run("contact.delete", &json!({"ref": who})).unwrap();
+    assert_eq!(cards(&s, &id), [there("b")]);
+    let waits = s.pim[&id].deleted[0].clone();
+    assert_eq!((waits.href.as_str(), waits.card), (there("a").href.as_str(), Some(quatrelle_model::pim::books::card_print(&there("a").card))));
+    let mut newer = there("a");
+    (newer.etag, newer.card.note) = ("e2".into(), "Theirs".into());
+    let mut sync = DavSync { deleted: vec![waits.href], ..read(&s, &id, &[newer.clone(), there("b")]) };
+    sync.warn(Said::KeptThere, "Ana of the contacts", "", "");
+    s.apply_dav(&id, &sync);
+    assert_eq!((kept(&s, &id, "a"), kept(&s, &id, "b")), (&newer, &there("b")));
+    assert!(s.pim[&id].deleted.is_empty(), "not asked again");
+    let said: Vec<String> = s.notices.iter().map(|n| n.text.clone()).collect();
+    assert!(said.iter().any(|t| t.starts_with("Ana of the contacts: deleted here, but changed on the server since")), "{said:?}");
+    done(s);
+}

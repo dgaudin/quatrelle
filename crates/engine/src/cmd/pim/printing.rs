@@ -680,7 +680,10 @@ impl Session {
             "contact.exportPdf" => self.contact_doc(v),
             "people.exportPdf" => {
                 let list = |k: &str| v.get(k).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).take(MAX_ROWS);
-                let refs = list("refs").filter(|r| crate::is_contact_ref(r)).map(str::to_string);
+                if list("refs").any(|r| !crate::is_contact_ref(r)) {
+                    return Err(CmdError::Params("`refs` are contacts', as contact.list gives them".into()));
+                }
+                let refs = list("refs").map(str::to_string);
                 let whos: Vec<String> = refs.chain(list("uids").map(|uid| crate::session::pim::by_uid(uid).into_owned())).take(MAX_ROWS).collect();
                 if let Some(several) = self.several_named(&whos) {
                     return Err(self.no_contact(several));

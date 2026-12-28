@@ -10,6 +10,7 @@
 
 use std::collections::HashMap;
 
+use quatrelle_model::pim::books::card_print;
 use quatrelle_model::pim::notices::warnings;
 use quatrelle_model::pim::{DavSync, Pim, StoredCard, Tombstone, is_local_book};
 use quatrelle_model::vcard;
@@ -183,24 +184,43 @@ fn changed_there(dav: &Dav, c: &StoredCard, url: &str, data: &str, stored_before
     }
 }
 
-/// Whether the contact of a deletion the server didn't do (`why`), as it changed there since it was
-/// read (412), is deleted now: asked once more, with the version it has now. The user deleted it,
-/// and it isn't read again while it waits: it would be refused at every sync, for good. Changed
-/// again meanwhile, it waits for the next sync. A contact alone, by its address under the address
-/// books' `home`: a task changed there is kept (`tasks::kept_there`), an appointment waits.
-pub(in super::super) fn deleted_since_changed(dav: &Dav, home: Option<&str>, t: &Tombstone, why: &str) -> Result<bool> {
+/// What became of the contact of a deletion the server didn't do (`why`), as it changed there since
+/// it was read (412): its card read again, and its book when it stays. The same card under another
+/// version (a server that says none as it stores, or writes its cards anew) is deleted, asked once
+/// more. Changed by someone else, it stays there, and comes back here: a deletion wouldn't have
+/// been of what the user saw. (Refused, it waited at every sync, for good, and wasn't read again.)
+/// `None`: not that, or it can't be told this time; the deletion waits, said as any refusal. A
+/// contact alone, by its address under the address books' `home`: a task changed there is kept
+/// (`tasks::kept_there`), an appointment waits.
+pub(in super::super) fn changed_since(dav: &Dav, home: Option<&str>, t: &Tombstone, why: &str) -> Result<Option<Changed>> {
     let contact = home.is_some_and(|h| !h.is_empty() && t.href.starts_with(h));
-    let Some((book, _)) = t.href.rsplit_once('/').filter(|_| contact && why.contains("HTTP 412")) else { return Ok(false) };
-    let now = match dav.multiget(Kind::Contacts, &format!("{book}/"), std::slice::from_ref(&t.href)) {
-        Ok(got) => got.into_iter().find(|(h, _, _)| *h == t.href).map(|(_, etag, _)| etag),
+    let Some((book, _)) = t.href.rsplit_once('/').filter(|_| contact && why.contains("HTTP 412")) else { return Ok(None) };
+    let book = format!("{book}/");
+    let there = match dav.multiget(Kind::Contacts, &book, std::slice::from_ref(&t.href)) {
+        Ok(got) => got.into_iter().find(|(h, _, _)| *h == t.href),
         Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
         Err(_) => None,
     };
-    // (Not said, or as it was sent: nothing better to ask with.)
-    let Some(etag) = now.filter(|etag| !etag.is_empty() && *etag != t.etag) else { return Ok(false) };
-    match dav.delete_as(&t.href, &etag, t.quiet) {
-        Ok(()) => Ok(true),
-        Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => Err(e),
-        Err(_) => Ok(false),
+    let Some((_, etag, data)) = there else { return Ok(None) };
+    let cards = vcard::parse(&data);
+    // (Kept by a version that didn't note what the card was: it can't be told, and it stays.)
+    if t.card.is_none() || cards.len() != 1 || cards.first().map(card_print) != t.card {
+        return Ok(Some(Changed::Stays { name: cards.first().map(vcard::Card::display).unwrap_or_default(), book }));
     }
+    match dav.delete_as(&t.href, &etag, t.quiet) {
+        Ok(()) => Ok(Some(Changed::Deleted)),
+        Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => Err(e),
+        // Changed again at once: at the next sync.
+        Err(_) => Ok(None),
+    }
+}
+
+/// What became of a contact to delete that changed on the server ([`changed_since`]).
+pub(in super::super) enum Changed {
+    Deleted,
+    /// It stays, in this address book.
+    Stays {
+        name: String,
+        book: String,
+    },
 }

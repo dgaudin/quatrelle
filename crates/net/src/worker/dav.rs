@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! An account's worker: calendars and address books over CalDAV and CardDAV, and the sites they ask about.
 
-use quatrelle_model::pim::{DavSync, Pim, StoredCard, StoredEvent, StoredNote, StoredTask};
+use quatrelle_model::pim::{DavSync, Pim, SentCards, StoredEvent, StoredNote, StoredTask};
 
 use super::*;
 
@@ -23,7 +23,7 @@ const STORED_MAX: usize = 500;
 #[derive(Default)]
 pub(super) struct Stored {
     events: VecDeque<StoredEvent>,
-    cards: VecDeque<StoredCard>,
+    cards: SentCards,
     notes: VecDeque<StoredNote>,
     tasks: VecDeque<StoredTask>,
 }
@@ -66,31 +66,6 @@ impl Pushed for StoredEvent {
     }
     fn id(&self) -> &str {
         &self.event.uid
-    }
-}
-
-impl Pushed for StoredCard {
-    /// Its uid in its address book: another book can have a contact of the same one. An Exchange
-    /// contact's is its item's own, whichever book it's in.
-    fn same(&self, other: &Self) -> bool {
-        self.card.uid == other.card.uid && (self.book == other.book || self.made_again() || other.made_again())
-    }
-    fn href(&self) -> &str {
-        &self.href
-    }
-    fn dirty(&self) -> bool {
-        self.dirty
-    }
-    fn made_again(&self) -> bool {
-        self.href.starts_with("contact:")
-    }
-    fn take_item(&mut self, made: &Self) {
-        self.href.clone_from(&made.href);
-        self.etag.clone_from(&made.etag);
-        self.book.clone_from(&made.book);
-    }
-    fn id(&self) -> &str {
-        &self.card.uid
     }
 }
 
@@ -165,7 +140,7 @@ impl Stored {
     /// What a sync put on the server, each in place of what an earlier sync put there.
     fn record(&mut self, sync: &DavSync) {
         record(&mut self.events, &sync.pushed_events);
-        record(&mut self.cards, &sync.pushed_cards);
+        self.cards.record(sync);
         record(&mut self.notes, &sync.pushed_notes);
         record(&mut self.tasks, &sync.pushed_tasks);
     }
@@ -173,20 +148,25 @@ impl Stored {
     /// What was saved, with what the syncs made since and the window hasn't taken in yet.
     fn carry(&mut self, pim: &mut Pim) {
         carry(&mut self.events, &mut pim.events);
-        carry(&mut self.cards, &mut pim.cards);
+        let given = self.cards.carry(pim);
+        if given > 0 {
+            log::info!("{given} contacts put on the server by the sync before, not taken in yet: changed there, not made again");
+        }
         carry(&mut self.notes, &mut pim.notes);
         carry(&mut self.tasks, &mut pim.tasks);
     }
 }
 
 impl Sink {
-    /// A sync's result on its way to the window: what it put on the server is remembered.
+    /// A sync's result on its way to the window: what it put on the server is remembered, and what
+    /// it says of the contacts put there before (deleted, read again) is taken in.
     pub(super) fn note_stored(&self, e: &Event) {
-        if let Event::DavSynced { account, sync } = e
-            && !(sync.pushed_events.is_empty() && sync.pushed_cards.is_empty() && sync.pushed_notes.is_empty() && sync.pushed_tasks.is_empty())
-            && let Ok(mut stored) = self.stored.lock()
-        {
+        let Event::DavSynced { account, sync } = e else { return };
+        let Ok(mut stored) = self.stored.lock() else { return };
+        if !(sync.pushed_events.is_empty() && sync.pushed_cards.is_empty() && sync.pushed_notes.is_empty() && sync.pushed_tasks.is_empty()) {
             stored.entry(account.clone()).or_default().record(sync);
+        } else if let Some(s) = stored.get_mut(account) {
+            s.cards.record(sync);
         }
     }
 
@@ -426,6 +406,8 @@ fn system_zone() -> quatrelle_model::zone::Zone {
 
 #[cfg(test)]
 mod tests {
+    use quatrelle_model::pim::StoredCard;
+
     use super::*;
 
     /// The session keeps the password sealed and lets the clear copy go as soon as it is made: the
@@ -465,30 +447,27 @@ mod tests {
         assert!(!looks_for_calendars(&AccountConfig { ews: Some("https://mail.example/EWS/Exchange.asmx".into()), ..at("mail.example") }));
     }
 
-    /// A contact made by the sync before, not taken in by the window yet, gives its item to that
-    /// contact alone: not to one of the same uid still to be made in another book, which would then
-    /// be written over it. On Exchange, whose uid is the item's own, a contact moved meanwhile is
-    /// still the same.
+    /// A contact a sync made is no longer remembered once another deleted it, though that one sent
+    /// nothing: the one made here again under its name since is still to be made, not one the
+    /// server has.
     #[test]
-    fn a_contact_made_gives_its_item_to_no_other() {
+    fn a_contact_deleted_by_a_sync_that_sends_nothing_is_forgotten() {
         use quatrelle_model::vcard::Card;
-        let card = |book: &str, href: &str| StoredCard {
-            book: book.into(),
-            href: href.into(),
-            card: Card { uid: "ana-1".into(), ..Default::default() },
-            dirty: true,
-            ..Default::default()
+        let sink = Sink { tx: std::sync::mpsc::channel().0, wake: Arc::default(), stored: Arc::default() };
+        let new = StoredCard { book: "/a/".into(), card: Card { uid: "ana-1".into(), ..Default::default() }, dirty: true, ..Default::default() };
+        let saved = Pim { cards: vec![new.clone()], ..Default::default() };
+        let carried = || {
+            let mut pim = saved.clone();
+            sink.carry_stored("one", &mut pim);
+            pim.cards.remove(0)
         };
-        let hrefs = |saved: &[StoredCard]| saved.iter().map(|c| c.href.clone()).collect::<Vec<_>>();
-        let mut list = VecDeque::new();
-        record(&mut list, &[card("/a/", "/a/ana-1.vcf")]);
-        let mut saved = [card("/b/", ""), card("/a/", "")];
-        carry(&mut list, &mut saved);
-        assert_eq!(hrefs(&saved), ["", "/a/ana-1.vcf"]);
-        let mut list = VecDeque::new();
-        record(&mut list, &[card("ews:book:F1", "contact:C9")]);
-        let mut saved = [card("ews:contacts", "contact:C1")];
-        carry(&mut list, &mut saved);
-        assert_eq!(hrefs(&saved), ["contact:C9"]);
+        let made = StoredCard { href: "/a/ana-1.vcf".into(), etag: "e1".into(), dirty: false, ..new.clone() };
+        let mut sync = DavSync::default();
+        sync.card_stored(&new, made.clone());
+        sink.emit(Event::DavSynced { account: "one".into(), sync: Box::new(sync) });
+        assert_eq!(carried(), made);
+        let sync = DavSync { deleted: vec![made.href.clone()], ..Default::default() };
+        sink.emit(Event::DavSynced { account: "one".into(), sync: Box::new(sync) });
+        assert_eq!(carried(), new, "to be made again");
     }
 }

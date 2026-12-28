@@ -1962,6 +1962,7 @@ month	May	5月
 	{event}: {error}; the server's copy is kept	{event}: {error}。サーバーのコピーが残ります
 	{event}: the series on the server no longer has that occurrence; the server's copy is kept	{event}: サーバーの定期的な予定にその回はもうありません。サーバーのコピーが残ります
 	{event}: the server refused the change ({error})	{event}: サーバーが変更を拒否しました ({error})
+	{event}: deleted here, but changed on the server since: it's kept there, and is back here	{event}: ここで削除しましたが、その後サーバーで変更されていました。サーバーに残し、ここにも戻しました
 	{event}: the organizer takes no new time; your answer wasn't sent	{event}: 開催者は新しい時刻を受け付けません。返答は送信されませんでした
 	{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again	{event}: 返答を受け取ったかどうかサーバーから応答がありません。送信された可能性があるため、再送しません
 	changed on the server meanwhile	その間にサーバーで変更されました
@@ -4821,6 +4822,7 @@ signature	New	新規作成
 	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	この識別子を持つ連絡先が複数あります。contact.list が示す ref で対象を指定してください: {error}
 	this contact group's members are being asked of its server: try again in a moment	この連絡先グループのメンバーをサーバーに問い合わせています: 少し後でもう一度お試しください
 	Contact group: “{name}”	連絡先グループ: “{name}”
+	Contact: “{name}”	連絡先: “{name}”
 
 # Going about by the keyboard: a folder by its name, the window's panes, the ribbon's letters.
 	Go to the Inbox	受信トレイへ移動

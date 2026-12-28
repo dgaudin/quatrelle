@@ -1020,6 +1020,20 @@ the sync before replaced, is given the item made before anything is sent. Withou
 appointment made then moved during the first sync was made a second time (02/11: Outlook showed
 it on Monday and on Tuesday), and so was a contact, note or task changed during it.
 
+A contact has more to remember (`model/src/pim/books/sent.rs`, `SentCards`): two address books can
+each have one of the same uid, and on CardDAV its address is its book's. What it was sent from is
+kept beside what it was stored as (`DavSync::cards_from` says it in each answer), so that one moved
+isn't moved again by the next sync, one changed is sent under the version stored, and a deletion is
+of that version; what a later sync deleted, or no longer finds, is forgotten. Two answers can so say
+the same contact stored. The rule the engine keeps after each: an item a contact here has is never
+one to delete. `tests/pim/contact_books/same_uid/every_order.rs` walks every order of three gestures
+(changed, deleted, moved), two syncs and their answers, over a server kept in the test, CardDAV's
+and Exchange's.
+
+On CardDAV, a contact deleted here and changed there since it was read (412) is read again: the same card under
+another version is deleted, asked once more; one someone changed stays there, comes back here, and
+that is said (`Said::KeptThere`). `Tombstone::card` is what the server had, as a number (`card_print`).
+
 A request goes only to the sites the account trusts (its servers' and address's registrable
 domains, the domains the user allowed, and the homes found and saved before, unless the user
 removed their site): a request whose address, redirect or href (principal, home, collection,

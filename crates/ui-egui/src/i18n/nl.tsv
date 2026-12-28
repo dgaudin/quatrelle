@@ -1962,6 +1962,7 @@ month	May	mei
 	{event}: {error}; the server's copy is kept	{event}: {error}; de kopie van de server blijft behouden
 	{event}: the series on the server no longer has that occurrence; the server's copy is kept	{event}: de reeks op de server heeft dat exemplaar niet meer; de kopie van de server blijft behouden
 	{event}: the server refused the change ({error})	{event}: de server heeft de wijziging geweigerd ({error})
+	{event}: deleted here, but changed on the server since: it's kept there, and is back here	{event}: hier verwijderd, maar sindsdien op de server gewijzigd: het blijft daar en is hier weer terug
 	{event}: the organizer takes no new time; your answer wasn't sent	{event}: de organisator neemt geen nieuwe tijd aan; je antwoord is niet verzonden
 	{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again	{event}: de server zei niet of je antwoord is aangenomen; het is misschien verzonden en wordt niet opnieuw verzonden
 	changed on the server meanwhile	intussen op de server gewijzigd
@@ -4822,6 +4823,7 @@ signature	New	Nieuw
 	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	meerdere contactpersonen hebben deze id, noem de bedoelde met zijn ‘ref’, die contact.list geeft: {error}
 	this contact group's members are being asked of its server: try again in a moment	de leden van deze contactgroep worden bij de server opgevraagd: probeer het zo meteen opnieuw
 	Contact group: “{name}”	Contactgroep: “{name}”
+	Contact: “{name}”	Contactpersoon: “{name}”
 
 # Going about by the keyboard: a folder by its name, the window's panes, the ribbon's letters.
 	Go to the Inbox	Naar Postvak IN

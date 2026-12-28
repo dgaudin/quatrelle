@@ -30,7 +30,9 @@ pub mod work_hours;
 
 /// Webex's spaces and messages.
 pub use crate::job::webex::chat as webex;
-pub use books::{BOOK_NAME_CHARS, BookChange, BookDeleting, CardBase, CardMoveOut, LOCAL_BOOK, MAX_BOOK_CHANGES, MAX_MOVES_OUT, is_local_book};
+pub use books::{
+    BOOK_NAME_CHARS, BookChange, BookDeleting, CardBase, CardMoveOut, LOCAL_BOOK, MAX_BOOK_CHANGES, MAX_MOVES_OUT, SentCards, is_local_book,
+};
 pub use groups::FoundGroup;
 pub use notes::{NOTE_COLORS, NOTE_MAX_SIDE, NOTE_MIN_HEIGHT, NOTE_MIN_WIDTH, NOTE_YELLOW, Note, StoredNote, note_side};
 pub use notices::{AnswerStamp, EarlyCancel, MAX_ANSWER_STAMPS, MAX_EARLY_CANCELS, MAX_NOTICES, Notice};
@@ -289,6 +291,17 @@ pub struct Tombstone {
     /// deletes the copy (RFC 6638 §8.1).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub quiet: bool,
+    /// What the server's card of a contact was, as last read or sent from here
+    /// ([`books::card_print`]): one changed there since isn't deleted without a word.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card: Option<u64>,
+}
+
+impl Tombstone {
+    /// The contact of the item `href`, as its server has it (`card`), to delete there.
+    pub fn of_card(href: &str, etag: &str, card: &crate::vcard::Card) -> Tombstone {
+        Tombstone { href: href.into(), etag: etag.into(), card: Some(books::card_print(card)), ..Default::default() }
+    }
 }
 
 /// What a deletion held ([`Pim::held`]) was: an appointment (the one the field's name says), a

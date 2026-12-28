@@ -216,9 +216,12 @@ impl Session {
         self.stored_card(who).map(|(account, c)| PersonRef { account, book: &c.book, card: &c.card })
     }
 
-    /// The contact a command's `uid` names ([`by_uid`]), where they are.
-    pub fn contact_by_uid(&self, uid: &str) -> Option<PersonRef<'_>> {
-        self.person_ref(&by_uid(uid))
+    /// The contact an agent's command names (its `ref`, its `uid`), as it will find them: of the
+    /// accounts it isn't kept from.
+    pub fn agents_contact(&self, params: &serde_json::Value) -> Option<PersonRef<'_>> {
+        let who = named_in(params).ok()??;
+        let (account, c) = self.stored_card_of(&who, |a, _| self.agent_sees(a))?;
+        Some(PersonRef { account, book: &c.book, card: &c.card })
     }
 
     /// A copy of someone in the address books, by their card's uid or their reference, to change or

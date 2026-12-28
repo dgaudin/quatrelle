@@ -4,7 +4,7 @@
 //! Deleting appointments, in the calendar they're in, and the occurrences changed here whose
 //! series is gone.
 
-use quatrelle_model::pim::{DavSync, HeldDeletion, HeldKind, MAX_HELD, StoredCard};
+use quatrelle_model::pim::{DavSync, HeldDeletion, HeldKind, MAX_HELD, StoredCard, is_local_book};
 
 use super::*;
 
@@ -54,7 +54,14 @@ impl Session {
                     .collect();
                 for g in &own {
                     if !p.deleted.iter().any(|t| t.href == g.href) {
-                        p.deleted.push(Tombstone { href: g.href.clone(), etag: g.etag.clone(), calendar: g.calendar.clone(), notify: tell, quiet });
+                        p.deleted.push(Tombstone {
+                            href: g.href.clone(),
+                            etag: g.etag.clone(),
+                            calendar: g.calendar.clone(),
+                            notify: tell,
+                            quiet,
+                            card: None,
+                        });
                     }
                     remote = true;
                 }
@@ -96,6 +103,7 @@ impl Session {
                                 calendar: g.calendar.clone(),
                                 notify: tell,
                                 quiet,
+                                card: None,
                             });
                         }
                     } else if synced {
@@ -276,7 +284,7 @@ pub(super) fn settle_held(p: &mut Pim, made: &[StoredEvent]) -> Vec<usize> {
             continue;
         }
         if !p.deleted.iter().any(|t| t.href == x.href) {
-            p.deleted.push(Tombstone { href: x.href.clone(), etag: x.etag.clone(), calendar: x.calendar.clone(), notify, quiet });
+            p.deleted.push(Tombstone { href: x.href.clone(), etag: x.etag.clone(), calendar: x.calendar.clone(), notify, quiet, card: None });
         }
         deleted.push(at);
     }
@@ -309,6 +317,16 @@ pub(super) fn settle_held_other<'a>(p: &mut Pim, kind: HeldKind, made: impl Iter
     deleted
 }
 
+/// The contact `c`, deleted here, to delete on its server: as the server last had it, when that's
+/// known.
+pub(super) fn card_to_delete(p: &Pim, c: &StoredCard) -> Tombstone {
+    let theirs = if c.dirty { p.card_bases.get(&c.href).map(|b| &b.card) } else { Some(&c.card) };
+    match theirs {
+        Some(card) => Tombstone::of_card(&c.href, &c.etag, card),
+        None => Tombstone { href: c.href.clone(), etag: c.etag.clone(), ..Default::default() },
+    }
+}
+
 /// [`settle_held_other`] for the new contacts a sync made (`sync`'s, those it changed aside): the
 /// one deleted is that of the address book it was made in, or, moved before it was deleted, the
 /// only one of its uid there was to make. Another of that uid still to be made in another book
@@ -322,54 +340,80 @@ pub(super) fn settle_held_cards(p: &mut Pim, sync: &DavSync) -> Vec<usize> {
             continue;
         }
         let uid = x.card.uid.as_str();
-        let held = |here: bool| p.held.iter().position(|h| h.kind == HeldKind::Card && h.uid == uid && (!here || h.book == x.book));
-        // (One of that uid here still to be made is what the sync made, or will be made next.)
-        let unmade = p.cards.iter().any(|c| c.card.uid == uid && c.href.is_empty());
-        let Some(h) = held(true).or_else(|| held(false).filter(|_| !unmade)) else { continue };
-        p.held.remove(h);
+        let held = |of: &dyn Fn(&HeldDeletion) -> bool| p.held.iter().position(|h| h.kind == HeldKind::Card && h.uid == uid && of(h));
+        let new_here = |c: &StoredCard| c.card.uid == uid && unmade(c);
+        // The one deleted in that book; or one moved before it was deleted, when nobody of that uid
+        // is still to be made that this can be, nor did this sync make the one deleted.
+        let mine = p.cards.iter().any(|c| new_here(c) && (c.book == x.book || !made_by(sync, c)));
+        let elsewhere = |h: &HeldDeletion| !mine && !made_in(sync, uid, &h.book);
+        let Some(h) = held(&|h| h.book == x.book).or_else(|| held(&elsewhere)) else { continue };
         // Made here again since under the same name, in its place: it's what the server made.
-        if p.cards.iter().any(|c| c.card.uid == uid && (c.href == x.href || c.href.is_empty() && c.book == x.book)) {
-            continue;
+        let again = p.cards.iter().any(|c| c.href == x.href || new_here(c) && c.book == x.book);
+        p.held.remove(h);
+        if !again {
+            bury(p, x);
+            deleted.push(at);
         }
-        bury(p, x);
-        deleted.push(at);
     }
     deleted
 }
 
+/// Whether `c` is still to be made on its server.
+pub(super) fn unmade(c: &StoredCard) -> bool {
+    c.href.is_empty() && !is_local_book(&c.book)
+}
+
+/// Whether `sync` made the new contact `c`, where it is.
+pub(super) fn made_by(sync: &DavSync, c: &StoredCard) -> bool {
+    made_in(sync, &c.card.uid, &c.book)
+}
+
+/// Whether `sync` made a new contact `uid` in `book`.
+fn made_in(sync: &DavSync, uid: &str, book: &str) -> bool {
+    let new = |x: &StoredCard| sync.cards_from.get(&x.href).is_some_and(String::is_empty);
+    sync.pushed_cards.iter().any(|x| x.card.uid == uid && x.book == book && new(x))
+}
+
 /// The contact `x`, as a sync just stored it, was deleted here, or moved to another account, while
 /// it was sent from the item `from`: what waits to be deleted is what the sync left on the server,
-/// in the version it left it in. (A new one deleted: [`settle_held_cards`].)
+/// as it left it. (A new one deleted: [`settle_held_cards`].)
 pub(super) fn sent_and_gone(p: &mut Pim, x: &StoredCard, from: &str) {
-    let version = |t: &mut Tombstone| {
-        if !x.etag.is_empty() {
-            t.etag.clone_from(&x.etag);
-        }
-    };
-    if from.is_empty() {
-        return;
-    }
-    if from == x.href {
-        p.deleted.iter_mut().filter(|t| t.href == x.href).for_each(version);
-        p.moves_out.iter_mut().filter(|m| m.was.href == x.href).for_each(|m| version(&mut m.was));
-        return;
-    }
-    if p.deleted.iter().any(|t| t.href == from) {
+    // Known by the item it's stored as: where it was, or said already by another sync's answer.
+    let mut known = p.deleted.iter().any(|t| t.href == x.href);
+    if known {
         bury(p, x);
     }
-    // Its original is where the sync put it; the one it left (CardDAV makes a contact moved anew,
-    // Exchange moves its item) needn't wait for the copy.
+    for m in p.moves_out.iter_mut().filter(|m| m.was.href == x.href) {
+        stored_as(&mut m.was, x);
+        known = true;
+    }
+    if known || from.is_empty() || from == x.href {
+        return;
+    }
+    // Moved to another account: its original is where the sync put it; the one it left (CardDAV
+    // makes a contact moved anew, Exchange moves its item) needn't wait for the copy.
     if let Some(m) = p.moves_out.iter_mut().find(|m| m.was.href == from) {
-        let now = Tombstone { href: x.href.clone(), etag: x.etag.clone(), ..Default::default() };
-        let left = std::mem::replace(&mut m.was, now);
+        let left = std::mem::replace(&mut m.was, Tombstone::of_card(&x.href, &x.etag, &x.card));
         if !from.starts_with("contact:") && !p.deleted.iter().any(|t| t.href == left.href) {
             p.deleted.push(left);
         }
+    } else if p.deleted.iter().any(|t| t.href == from) {
+        bury(p, x);
     }
 }
 
+/// `x`, as the server has it now, to delete there.
 fn bury(p: &mut Pim, x: &StoredCard) {
-    if !p.deleted.iter().any(|t| t.href == x.href) {
-        p.deleted.push(Tombstone { href: x.href.clone(), etag: x.etag.clone(), ..Default::default() });
+    match p.deleted.iter_mut().find(|t| t.href == x.href) {
+        Some(t) => stored_as(t, x),
+        None => p.deleted.push(Tombstone::of_card(&x.href, &x.etag, &x.card)),
     }
+}
+
+/// `t` as the server has it since it stored `x`.
+fn stored_as(t: &mut Tombstone, x: &StoredCard) {
+    if !x.etag.is_empty() {
+        t.etag.clone_from(&x.etag);
+    }
+    t.card = Some(quatrelle_model::pim::books::card_print(&x.card));
 }
