@@ -227,6 +227,7 @@ impl Session {
             pdfs_asked: Vec::new(),
             pdf_number: 0,
             pdf_asked: None,
+            msgs: Default::default(),
             print_paper: quatrelle_print::Paper::A4,
             open_urls: Vec::new(),
             event_account: None,

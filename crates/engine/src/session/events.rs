@@ -289,6 +289,7 @@ impl Session {
                     self.filed.push(Filed { account, folder, added, failed });
                 }
             }
+            Event::MsgSaved { ask, saved, failed } => self.msg_saved(ask, saved, failed),
             Event::MessageFileRead { path, raw } => self.message_file_read(&path, raw),
             Event::Imported { account, messages, skipped, total, folder, stopped, done, error } => {
                 self.imported(accounts::ImportReport { account, messages, skipped, total, folder, stopped, done, error })

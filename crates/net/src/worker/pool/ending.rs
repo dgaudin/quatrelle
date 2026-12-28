@@ -9,18 +9,22 @@ use super::*;
 
 /// The end of the accounts' threads, for whoever outlives the pool to wait for.
 #[derive(Clone, Default)]
-pub struct Ending(Arc<Mutex<Vec<JoinHandle<()>>>>);
+pub struct Ending {
+    threads: Arc<Mutex<Vec<JoinHandle<()>>>>,
+    /// The pool is shut down: what has several things to do stops at the next.
+    pub(in crate::worker) begun: Arc<AtomicBool>,
+}
 
 impl Ending {
-    fn add(&self, t: JoinHandle<()>) {
-        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(t);
+    pub(in crate::worker) fn add(&self, t: JoinHandle<()>) {
+        self.threads.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(t);
     }
 
     /// Wait for the threads of a pool shut down to end, `within` at most: one in a slow network call may outlast
     /// it. Whether they all ended.
     pub fn wait(&self, within: Duration) -> bool {
         let until = Instant::now() + within;
-        let over = || self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().all(JoinHandle::is_finished);
+        let over = || self.threads.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().all(JoinHandle::is_finished);
         while !over() {
             if Instant::now() >= until {
                 return false;
@@ -53,6 +57,7 @@ impl Pool {
     }
 
     pub fn shutdown(&mut self) {
+        self.ending.begun.store(true, Ordering::SeqCst);
         // Every edit made is written before the app goes (closing must not drop one).
         self.workers.keys().for_each(|id| self.leave_pop_edits(id));
         drop(self.edits.take());

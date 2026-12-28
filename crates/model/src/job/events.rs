@@ -390,6 +390,13 @@ pub enum Event {
         path: String,
         raw: Result<Vec<u8>, String>,
     },
+    /// Messages written as Outlook message files ([`Job::SaveMsg`](super::Job::SaveMsg)): the files
+    /// there are, and what isn't and why (each a path, unless none could be tried).
+    MsgSaved {
+        ask: u64,
+        saved: Vec<String>,
+        failed: Vec<String>,
+    },
     /// How a data file import is going (`done`: finished, stopped or failed with `error`). The
     /// folders come as [`Event::Folders`] first. `messages` of `total` (`None`: the file's counts
     /// couldn't be read) are in, the folder being read is `folder` (its path; empty before the

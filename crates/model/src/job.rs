@@ -162,6 +162,20 @@ pub struct Release {
     pub pre: bool,
 }
 
+/// A message to write as an Outlook message file ([`Job::SaveMsg`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MsgFile {
+    /// The message as its folder's list has it, and its folder's role: read, flagged, a draft…
+    pub summary: crate::Summary,
+    pub role: crate::FolderRole,
+    /// Its source, when the cache doesn't keep it (one open that isn't kept here, one of the Outbox).
+    pub raw: Option<Vec<u8>>,
+    pub path: String,
+    /// The name is Quatrelle's own: a file that has it stays, and this one gets a number. Else
+    /// the user chose it, and said so if a file has it.
+    pub numbered: bool,
+}
+
 /// Work for the network layer.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "job", rename_all = "camelCase")]
@@ -494,6 +508,14 @@ pub enum Job {
         whole: bool,
         messages: bool,
     },
+    /// Write messages as Outlook message files (`.msg`), wherever they come from; `marks`: as for
+    /// [`Job::ExportPst`]. Answered once, for all of them, by [`Event::MsgSaved`].
+    SaveMsg {
+        ask: u64,
+        files: Vec<MsgFile>,
+        #[serde(default)]
+        marks: crate::organize::ExportMarks,
+    },
     /// Write the account's mail to an Outlook data file, which opens as `name`; `marks`: what only
     /// this computer keeps of it (when flagged messages are due, the categories' names).
     ExportPst {
@@ -755,6 +777,7 @@ impl Job {
             | Job::SetSync { .. }
             | Job::CheckUpdates
             | Job::ReadMessageFile { .. }
+            | Job::SaveMsg { .. }
             | Job::AskLlm { .. }
             | Job::ListLlmModels { .. }
             | Job::SetLlmKey { .. }

@@ -184,7 +184,7 @@ pub use compose::ATTACH_MAX;
 pub(crate) use compose::{compose_size, write_file};
 mod files;
 pub use crate::session::pim::{MAX_FILE_CARDS, MAX_FILE_EVENTS};
-pub use compose::save_pdf;
+pub use compose::{MsgSave, MsgSaves, save_pdf};
 pub use files::is_message_file;
 pub(crate) use files::message_preview;
 pub use pim::{CalStyle, FilesWork, MemosWork, PdfAsked, PdfMaker, PrintFile, PrintFileIs, PrintPicture, PrintTypeface, all_there};

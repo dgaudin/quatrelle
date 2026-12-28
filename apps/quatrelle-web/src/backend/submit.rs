@@ -63,6 +63,7 @@ impl Backend for WebBackend {
                     emit(sh, Event::Transfer { event });
                 }
             }
+            Job::SaveMsg { ask, .. } => emit(sh, Event::MsgSaved { ask, saved: Vec::new(), failed: vec![DESKTOP_FILES.into()] }),
             Job::ReadMessageFile { path } => emit(sh, Event::MessageFileRead { path, raw: Err(DESKTOP_FILES.into()) }),
             // The browser keeps no data files: nothing to compact.
             Job::CompactDataFile { account } => emit(

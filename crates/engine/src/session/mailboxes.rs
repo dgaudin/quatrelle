@@ -215,7 +215,7 @@ impl Session {
 
     /// A message as its folder's list has it: in memory, or read from the page of the list it's
     /// in (not the whole list read for it, nor kept), its folder not in memory.
-    pub(super) fn summary_where(&mut self, key: &MessageKey) -> Option<Arc<Summary>> {
+    pub(crate) fn summary_where(&mut self, key: &MessageKey) -> Option<Arc<Summary>> {
         let local = self.account(&key.account).is_none_or(AccountState::is_local);
         if local || self.cache.contains_key(&(key.account.clone(), key.folder.clone())) {
             return self.folder_state(&key.account, &key.folder).messages.iter().find(|m| m.key.uid == key.uid).cloned();

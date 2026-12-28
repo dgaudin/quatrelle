@@ -314,6 +314,7 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::Archive { .. }
         | Job::PutBack { .. }
         | Job::ReadMessageFile { .. }
+        | Job::SaveMsg { .. }
         | Job::CompactDataFile { .. }
         | Job::LocalFolderSizes { .. }
         | Job::ServerFolderSizes { .. }

@@ -4,6 +4,8 @@
 
 use super::*;
 
+mod msg;
+
 /// Upstream #77ad7279f: a file of the message being written is saved, to be opened in another
 /// app as one in a message read is: one the original carried into a forward, and one attached
 /// to new mail. Never one that could run a program, opened from here.

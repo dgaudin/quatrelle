@@ -156,6 +156,16 @@ impl Session {
         Ok(serde_json::json!({ "account": id, "importing": true }))
     }
 
+    /// When flagged messages are due and completed ones were done, and what each category is
+    /// called, kept only here: they go into Outlook's files with the messages.
+    pub(crate) fn export_marks(&self) -> quatrelle_model::organize::ExportMarks {
+        quatrelle_model::organize::ExportMarks {
+            due: self.prefs.follow_up.clone(),
+            done: self.prefs.follow_up_done.clone(),
+            categories: self.prefs.categories.clone(),
+        }
+    }
+
     /// Write an account's mail to an Outlook data file at `path`.
     pub fn export_pst(&mut self, account: &str, path: &str) -> CmdResult {
         let path = path.trim();
@@ -164,13 +174,7 @@ impl Session {
         }
         let a = self.account(account).ok_or_else(|| CmdError::Params(format!("no account `{account}`")))?;
         let name = if a.config.name.trim().is_empty() { a.config.email.clone() } else { a.config.name.clone() };
-        // When flagged messages are due and completed ones were done, and what each category is
-        // called, kept only here, go into the file too.
-        let marks = quatrelle_model::organize::ExportMarks {
-            due: self.prefs.follow_up.clone(),
-            done: self.prefs.follow_up_done.clone(),
-            categories: self.prefs.categories.clone(),
-        };
+        let marks = self.export_marks();
         // A local account's marks still waiting for their thread are in the cache first: the
         // export reads it on a thread of its own (the pool waits there for its own writer).
         self.finish_local_marks();

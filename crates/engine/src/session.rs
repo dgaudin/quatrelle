@@ -649,6 +649,8 @@ pub struct Session {
     pub pdfs_asked: Vec<crate::PdfAsked>,
     pub(crate) pdf_number: u64,
     pub pdf_asked: Option<u64>,
+    /// Messages asked to be saved as Outlook message files.
+    pub msgs: crate::MsgSaves,
     /// The paper PDFs are laid out on: the system's default, else its region's (set by the
     /// window as it makes its first PDF; A4 until then, and in the CLI).
     pub print_paper: quatrelle_print::Paper,

@@ -411,6 +411,7 @@ impl Worker {
             | Job::StopImport { .. }
             | Job::ResumeImport { .. }
             | Job::ReadMessageFile { .. }
+            | Job::SaveMsg { .. }
             | Job::CompactDataFile { .. }
             | Job::AskLlm { .. }
             | Job::ListLlmModels { .. }

@@ -340,7 +340,7 @@ impl Session {
     /// of a conversation) stays the user's.
     pub fn run_for_agent(&mut self, id: &str, params: &Value) -> crate::CmdResult {
         self.talk_chats.groups.by_agent = true;
-        self.pdf_asked = None;
+        (self.pdf_asked, self.msgs.asked) = (None, None);
         let ran = self.run(id, params);
         self.talk_chats.groups.by_agent = false;
         ran

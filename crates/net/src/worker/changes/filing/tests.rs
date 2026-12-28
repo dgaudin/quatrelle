@@ -11,6 +11,8 @@ use quatrelle_model::{AccountConfig, Security, ServerConfig, SyncStatus};
 use super::*;
 use crate::fake::{State, serve_tcp};
 
+mod saving;
+
 fn until(pool: &Pool, what: &str, mut f: impl FnMut(&Event) -> bool) -> Vec<Event> {
     let end = Instant::now() + Duration::from_secs(20);
     let mut seen = Vec::new();

@@ -93,7 +93,10 @@ fn run_all(
             // What the server keeps needs the account online first: said how.
             if hint && e.contains("connect first") { format!("{e} (`run --online ACCOUNT {id} …` starts it first)") } else { e }
         })?;
-        print(&ran);
+        // Messages saved as `.msg` files: said once they're there (`applied`).
+        if s.msgs.asked.take().is_none() {
+            print(&ran);
+        }
         undone.extend(after_command(s, store, net, within)?);
     }
     Ok(())
@@ -237,6 +240,7 @@ fn work_of(j: &Job) -> Work {
         Job::AskLlm { .. } | Job::ListLlmModels { .. } => Pool("the language model"),
         Job::CheckRevocation { .. } => Pool("a certificate's revocation"),
         Job::LocalFolderSizes { .. } => Pool("this computer's folder sizes"),
+        Job::SaveMsg { .. } => Pool("saving as Outlook message files"),
         // Kept on this computer, saved to Drafts at the next sync (never lost with the run).
         Job::KeepDraft { .. } | Job::SaveDraft { .. } => Pool("a draft kept on this computer"),
         Job::ImportPst { .. } | Job::StopImport { .. } | Job::ResumeImport { .. } | Job::ReadMessageFile { .. } => App("imports"),
@@ -413,6 +417,9 @@ fn answer(j: &Job, e: &Event) -> Option<Result<(), String>> {
         (Job::AskLlm { id, .. }, Event::LlmAnswered { id: i, error, .. }) if i == id => Some(said(error)),
         (Job::ListLlmModels { url }, Event::LlmModels { url: u, error, .. }) if u == url => Some(said(error)),
         (Job::CheckRevocation { .. }, Event::Revocation { .. }) => Some(Ok(())),
+        (Job::SaveMsg { ask, .. }, Event::MsgSaved { ask: a, failed, .. }) if a == ask => {
+            Some(if failed.is_empty() { Ok(()) } else { Err(failed.join("; ")) })
+        }
         (Job::SaveDraft { account, .. }, Event::Notice { account: a, .. }) if a == account => Some(Ok(())),
         (Job::SaveDraft { account, .. }, Event::DraftReturned { account: a, error, .. }) if a == account => Some(Err(error.clone())),
         _ => None,
@@ -673,6 +680,9 @@ fn applied(s: &mut Session, store: &Store, pool: &mut Pool, started: &[String], 
         errln!("{p}");
     }
     s.apply(e);
+    for save in std::mem::take(&mut s.msgs.done) {
+        print(&json!({"saved": save.saved, "missing": save.missing, "failed": save.failed}));
+    }
     let mut asked = Vec::new();
     for j in s.take_jobs() {
         match (&j, work_of(&j)) {
@@ -844,6 +854,31 @@ mod tests {
         settle(&mut waiting, &listed("a1", Some(2), Some(why)), None, &mut undone);
         assert!(waiting.is_empty());
         assert_eq!(undone, vec![("a1".to_string(), "the server's rules", why.to_string())], "not done, with why");
+    }
+
+    /// A message saved as a `.msg` file is there when its command is over; one that couldn't be
+    /// written is work not done, with why.
+    #[test]
+    fn a_msg_is_written_before_the_run_goes_on() {
+        let dir = std::env::temp_dir().join(format!("quatrelle-cli-msg-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = Store::open(&dir).unwrap();
+        let key = MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 1, uid: 7 };
+        store.write_body(&key, b"From: ana@studio.example\r\nSubject: Plans\r\n\r\nHello\r\n").unwrap();
+        let mut s = Session::open(Some(store.clone()), quatrelle_engine::model::dates::Clock::new(1_790_000_000, 0));
+        let mut net = Accounts::new(&store);
+        let mut save = |path: &std::path::Path| {
+            let command = ("messages.saveAs".to_string(), json!({"keys": [key.to_id()], "path": path.to_string_lossy()}));
+            let mut undone = Vec::new();
+            run_all(&mut s, &store, &mut net, None, &[command], Duration::from_secs(60), &mut undone).unwrap();
+            undone
+        };
+        assert_eq!(save(&dir.join("plans.msg")), []);
+        assert!(std::fs::read(dir.join("plans.msg")).unwrap().starts_with(&[0xD0, 0xCF, 0x11, 0xE0]));
+        let undone = save(&dir.join("no folder").join("plans.msg"));
+        assert!(undone.len() == 1 && undone[0].2.contains("no folder"), "{undone:?}");
+        net.finish();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A change made with `run` waits for `sync` instead of being dropped.

@@ -262,12 +262,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"sources": s.sources.len()}))
         })
         .params(r#"{"key": string}"#),
-        CommandSpec::new("message.saveAs", "Save as", "File › Save As", save_message).params(r#"{"path": string}"#).when(has_reading).asks(),
+        CommandSpec::new("message.saveAs", "Save as", "File › Save As", save_message).params(r#"{"path": string (named `.msg`: an Outlook message file), "format"?: "eml"|"msg"}"#).when(has_reading).asks(),
         CommandSpec::new("message.exportPdf", "Save as PDF", "File › Save As", export_pdf)
             .params(r#"{"path": string, "handed"?: bool (handed to a viewer, not saved: written read-only, marked as from the internet; beside the last one when the viewer still has it, answered in `saved`)}"#)
             .when(has_reading).asks(),
         CommandSpec::new("message.headers", "Message headers", "File › Info", message_headers).when(has_reading),
-        CommandSpec::new("messages.saveAs", "Save as", "Message list", save_messages).params(r#"{"keys"?: [string], "path"?: string, "dir"?: string}"#).asks(),
+        CommandSpec::new("messages.saveAs", "Save as", "Message list", save_messages).params(r#"{"keys"?: [string], "path"?: string (named `.msg`: an Outlook message file), "dir"?: string, "format"?: "eml"|"msg"}"#).asks(),
         CommandSpec::new("message.showPictures", "Show pictures", "Reading pane", |s, v| s.show_pictures(p::bool(v, "always").unwrap_or(false)))
             .params(r#"{"always"?: bool}"#)
             .when(has_reading).asks(),

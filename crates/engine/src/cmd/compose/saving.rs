@@ -9,6 +9,9 @@ use quatrelle_model::MessageKey;
 
 use super::*;
 
+mod msg;
+pub use msg::{MsgSave, MsgSaves};
+
 impl Session {
     /// The open message's attachment `index`, as bytes.
     pub fn attachment_bytes(&self, index: usize) -> Result<Vec<u8>, CmdError> {
@@ -246,10 +249,15 @@ pub(crate) fn preview_attachment(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({"kind": "text", "name": a.name, "text": text, "truncated": truncated}))
 }
 
-/// The open message's source, as an `.eml` file.
+/// The open message's source, as an `.eml` file; or, named so, an Outlook message file ([`msg`]).
 pub(crate) fn save_message(s: &mut Session, v: &Value) -> CmdResult {
     let path = p::req_str(v, "path")?;
     let raw = s.message_source()?;
+    if msg::wanted(v, Some(path))?
+        && let Some(key) = s.reading.as_ref().map(|r| r.key.clone())
+    {
+        return msg::save_one(s, &key, raw, path);
+    }
     std::fs::write(path, &raw).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
     Ok(json!({"saved": path, "bytes": raw.len()}))
 }
@@ -269,7 +277,7 @@ pub(crate) fn message_headers(s: &mut Session, _: &Value) -> CmdResult {
 
 /// The messages selected, as `.eml` files, as Outlook's Save As from the list: one to `path`, or
 /// each in `dir` under its subject (a name taken already gets a number). Those not on this
-/// computer are counted, not saved.
+/// computer are counted, not saved. Or as Outlook message files ([`msg`]).
 pub(crate) fn save_messages(s: &mut Session, v: &Value) -> CmdResult {
     let keys: Vec<MessageKey> = match v.get("keys").and_then(Value::as_array) {
         Some(list) => list.iter().filter_map(|k| k.as_str().and_then(MessageKey::from_id)).collect(),
@@ -282,8 +290,14 @@ pub(crate) fn save_messages(s: &mut Session, v: &Value) -> CmdResult {
     if let Some(path) = p::str(v, "path") {
         let [key] = keys.as_slice() else { return Err(CmdError::Params("`path` is for one message; `dir` for several".into())) };
         let raw = s.source_of(key).ok_or_else(|| CmdError::Failed(crate::NOT_DOWNLOADED.into()))?;
+        if msg::wanted(v, Some(path))? {
+            return msg::save_one(s, key, raw, path);
+        }
         write(std::path::Path::new(path), &raw)?;
         return Ok(json!({"saved": [path], "missing": 0}));
+    }
+    if msg::wanted(v, None)? {
+        return msg::save_many(s, &keys, p::req_str(v, "dir")?);
     }
     let dir = std::path::PathBuf::from(p::req_str(v, "dir")?);
     let (mut saved, mut missing) = (Vec::new(), 0usize);

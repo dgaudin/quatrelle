@@ -363,6 +363,7 @@ impl Pool {
             Job::ResumeImport { account, path, allow_changed } => self.import_pst(account, path, Some(allow_changed)),
             Job::StopImport { account } => self.stop_import(&account),
             Job::ReadMessageFile { path } => self.read_message_file(path),
+            Job::SaveMsg { ask, files, marks } => self.save_msg(ask, files, marks),
             // Into an account on this computer: with the other changes to its mail. An account
             // with a server that isn't connected can't take them now.
             Job::FileMessages { account, folder, paths } if !self.workers.contains_key(&account) => {
