@@ -153,7 +153,7 @@ impl Win {
     }
 
     fn press(&mut self, k: Key) {
-        self.frame(vec![key(k, Modifiers::NONE)]);
+        self.frame(tap(k, Modifiers::NONE));
         self.frame(vec![]);
     }
 

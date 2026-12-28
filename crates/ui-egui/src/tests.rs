@@ -213,6 +213,12 @@ fn key(k: Key, modifiers: Modifiers) -> Event {
     Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers }
 }
 
+/// `k` pressed and let go in one frame: never let go, it would be kept down, and its next press a
+/// repeat.
+fn tap(k: Key, modifiers: Modifiers) -> Vec<Event> {
+    vec![key(k, modifiers), Event::Key { key: k, physical_key: None, pressed: false, repeat: false, modifiers }]
+}
+
 /// The browser's services: a popped-out message goes to a browser window of its own.
 struct PageServices(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
 

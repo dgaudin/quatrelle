@@ -131,11 +131,11 @@ fn enter_adds_who_is_typed_before_it_goes_on() {
     form(&mut a).list.people.clear();
     form(&mut a).adding = ANNE.into();
     texts(&ctx, &mut a);
-    frame_sized(&ctx, &mut a, vec![key(Key::Enter, Modifiers::NONE)], SIZE);
+    frame_sized(&ctx, &mut a, tap(Key::Enter, Modifiers::NONE), SIZE);
     let f = form(&mut a);
     assert!(f.list.people == [Delegate::new(ANNE)] && f.adding.is_empty() && !f.reviewing);
     texts(&ctx, &mut a);
-    frame_sized(&ctx, &mut a, vec![key(Key::Enter, Modifiers::NONE)], SIZE);
+    frame_sized(&ctx, &mut a, tap(Key::Enter, Modifiers::NONE), SIZE);
     assert!(form(&mut a).reviewing && asked(&a).1.is_none(), "the summary, nothing written");
     let _ = std::fs::remove_dir_all(dir);
 }

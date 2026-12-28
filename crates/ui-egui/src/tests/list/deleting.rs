@@ -34,7 +34,7 @@ fn opened(name: &str) -> (MailApp, std::path::PathBuf, egui::Context) {
 }
 
 fn press(ctx: &egui::Context, a: &mut MailApp, k: Key, m: Modifiers) {
-    frame(ctx, a, vec![key(k, m)]);
+    frame(ctx, a, tap(k, m));
     for _ in 0..2 {
         frame(ctx, a, vec![]);
     }

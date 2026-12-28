@@ -40,7 +40,7 @@ fn enter_presses_the_default_button_but_in_a_field_of_lines() {
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
     replies(&mut a);
-    into(&ctx, &mut a, "Je suis absent cette semaine.", vec![key(Key::Enter, Modifiers::NONE)]);
+    into(&ctx, &mut a, "Je suis absent cette semaine.", tap(Key::Enter, Modifiers::NONE));
     let f = form(&a).expect("still open");
     assert!(f.text.contains('\n'), "a new line in the text: {:?}", f.text);
     assert!(f.error.is_none(), "nothing saved");

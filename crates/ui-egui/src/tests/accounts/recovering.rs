@@ -23,7 +23,7 @@ fn exchange(a: &mut MailApp) -> String {
 }
 
 fn press(ctx: &egui::Context, a: &mut MailApp, k: Key) {
-    frame(ctx, a, vec![key(k, Modifiers::NONE)]);
+    frame(ctx, a, tap(k, Modifiers::NONE));
 }
 
 #[test]

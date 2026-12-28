@@ -27,7 +27,7 @@ fn frames(ctx: &egui::Context, a: &mut MailApp, n: usize) {
 }
 
 fn press(ctx: &egui::Context, a: &mut MailApp, k: Key, m: Modifiers) {
-    frame(ctx, a, vec![key(k, m)]);
+    frame(ctx, a, tap(k, m));
     frames(ctx, a, 3);
 }
 
