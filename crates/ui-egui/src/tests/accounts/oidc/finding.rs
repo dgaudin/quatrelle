@@ -195,6 +195,8 @@ fn a_page_off_the_addresss_domain_is_said_to_be() {
         assert!(seen.contains(&format!("You are going to sign in on {host}")), "whole: {seen}");
         assert!(seen.contains("This page isn't on example.org, your address's domain."), "{seen}");
         assert_eq!(seen.contains("Its name looks like example.org"), imitates, "{host}: {seen}");
+        assert!(seen.contains("The mail server of example.org announces a sign-in page"), "{seen}");
+        assert!(!seen.contains("Your organisation has its own sign-in page"), "nothing says whose it is: {seen}");
         let cut = frame_shapes(&ctx, &mut a, vec![], SIZE)
             .iter()
             .any(|s| matches!(s, egui::Shape::Text(t) if t.galley.elided && t.galley.text().contains(host)));

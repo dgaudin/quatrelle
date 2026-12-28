@@ -3615,6 +3615,7 @@ kind	Home	Домашний
 	Looking for your organisation's sign-in page…	Поиск страницы входа вашей организации…
 	Use a password	Использовать пароль
 	Your organisation has its own sign-in page	У вашей организации есть своя страница входа
+	The mail server of {domain} announces a sign-in page	Почтовый сервер {domain} указывает страницу входа
 	You are going to sign in on {host}	Вы будете входить на {host}
 	This page isn't on {domain}, your address's domain. Many organisations have theirs elsewhere: if you don't know this name, ask your administrator before you go on.	Эта страница находится не на {domain}, домене вашего адреса. Так бывает во многих организациях: если это имя вам незнакомо, спросите администратора, прежде чем продолжить.
 	Its name looks like {domain}, and isn't: check it letter by letter.	Имя похоже на {domain}, но это не он: проверьте его по буквам.

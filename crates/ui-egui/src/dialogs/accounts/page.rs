@@ -235,7 +235,12 @@ impl AccountForm {
         egui::Frame::new().fill(t.chrome).corner_radius(8).inner_margin(Margin::same(10)).show(ui, |ui| {
             let w = ui.available_width();
             ui.set_width(w);
-            ui.label(RichText::new(tl!("Your organisation has its own sign-in page")).strong());
+            // Off the address's domain, whose page it is isn't known: only who announced it.
+            let whose = match &shown.off {
+                None => tl!("Your organisation has its own sign-in page").to_string(),
+                Some(domain) => tf!("The mail server of {domain} announces a sign-in page", domain = domain),
+            };
+            ui.add(egui::Label::new(RichText::new(whose).strong()).wrap());
             ui.add_space(2.0);
             page_said(ui, t, shown);
             ui.label(RichText::new(tl!("in your browser: no password stored")).color(t.faint).small());
@@ -245,7 +250,13 @@ impl AccountForm {
             let ready = valid_oidc_client_id(self.oidc_client_id.trim()) && !self.check.running(s);
             // (On two lines where the words are long: the window stays as wide as it was.)
             ui.horizontal_wrapped(|ui| {
-                if widgets::accent_button(ui, crate::icons::Icon::Person, "Sign in on this page", t, ready).clicked() {
+                // One whose name imitates the domain isn't put forward.
+                let go = if shown.imitates {
+                    ui.add_enabled(ready, egui::Button::new(tl!("Sign in on this page")))
+                } else {
+                    widgets::accent_button(ui, crate::icons::Icon::Person, "Sign in on this page", t, ready)
+                };
+                if go.clicked() {
                     (self.oidc, self.error) = (true, None);
                     self.oidc_issuer = issuer.to_string();
                     self.page.filled = Some(issuer.to_string());

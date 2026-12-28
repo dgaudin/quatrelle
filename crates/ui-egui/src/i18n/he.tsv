@@ -3611,6 +3611,7 @@ kind	Home	בית
 	Looking for your organisation's sign-in page…	מחפש את דף ההתחברות של הארגון…
 	Use a password	שימוש בסיסמה
 	Your organisation has its own sign-in page	לארגון יש דף התחברות משלו
+	The mail server of {domain} announces a sign-in page	שרת הדואר של {domain} מודיע על דף התחברות
 	You are going to sign in on {host}	אתם עומדים להתחבר ב־{host}
 	This page isn't on {domain}, your address's domain. Many organisations have theirs elsewhere: if you don't know this name, ask your administrator before you go on.	הדף הזה אינו נמצא ב־{domain}, הדומיין של הכתובת שלכם. כך זה בארגונים רבים: אם השם אינו מוכר לכם, שאלו את מנהל המערכת לפני שתמשיכו.
 	Its name looks like {domain}, and isn't: check it letter by letter.	השם דומה ל־{domain} אך אינו זהה לו: בדקו אותו אות אחר אות.

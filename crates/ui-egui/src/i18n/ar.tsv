@@ -3619,6 +3619,7 @@ kind	Home	المنزل
 	Looking for your organisation's sign-in page…	جارٍ البحث عن صفحة تسجيل دخول مؤسستك…
 	Use a password	استخدام كلمة مرور
 	Your organisation has its own sign-in page	لدى مؤسستك صفحة تسجيل دخول خاصة بها
+	The mail server of {domain} announces a sign-in page	يعلن خادم البريد لنطاق {domain} عن صفحة تسجيل دخول
 	You are going to sign in on {host}	ستسجّل الدخول على {host}
 	This page isn't on {domain}, your address's domain. Many organisations have theirs elsewhere: if you don't know this name, ask your administrator before you go on.	هذه الصفحة ليست على {domain}، نطاق عنوانك. هذا شائع في مؤسسات كثيرة: إذا كنت لا تعرف هذا الاسم، فاسأل المسؤول قبل المتابعة.
 	Its name looks like {domain}, and isn't: check it letter by letter.	يشبه اسمها {domain} وليس هو: تحقق منه حرفًا حرفًا.

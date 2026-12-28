@@ -3614,6 +3614,7 @@ kind	Home	Particular
 	Looking for your organisation's sign-in page…	Buscando la página de inicio de sesión de su organización…
 	Use a password	Usar una contraseña
 	Your organisation has its own sign-in page	Su organización tiene su propia página de inicio de sesión
+	The mail server of {domain} announces a sign-in page	El servidor de correo de {domain} anuncia una página de inicio de sesión
 	You are going to sign in on {host}	Va a iniciar sesión en {host}
 	This page isn't on {domain}, your address's domain. Many organisations have theirs elsewhere: if you don't know this name, ask your administrator before you go on.	Esta página no está en {domain}, el dominio de su dirección. Ocurre en muchas organizaciones: si no conoce este nombre, pregunte a su administrador antes de continuar.
 	Its name looks like {domain}, and isn't: check it letter by letter.	Su nombre se parece a {domain}, pero no lo es: compruébelo letra por letra.

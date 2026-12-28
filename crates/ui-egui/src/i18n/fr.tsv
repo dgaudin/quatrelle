@@ -3614,6 +3614,7 @@ kind	Home	Domicile
 	Looking for your organisation's sign-in page…	Recherche de la page de connexion de votre organisation…
 	Use a password	Utiliser un mot de passe
 	Your organisation has its own sign-in page	Votre organisation a sa propre page de connexion
+	The mail server of {domain} announces a sign-in page	Le serveur de courrier du domaine {domain} annonce une page de connexion
 	You are going to sign in on {host}	Vous allez vous connecter sur {host}
 	This page isn't on {domain}, your address's domain. Many organisations have theirs elsewhere: if you don't know this name, ask your administrator before you go on.	Cette page n’est pas sur {domain}, le domaine de votre adresse. C’est le cas dans beaucoup d’organisations : si ce nom ne vous dit rien, demandez à votre administrateur avant de continuer.
 	Its name looks like {domain}, and isn't: check it letter by letter.	Son nom ressemble à {domain} sans l’être : vérifiez-le lettre par lettre.

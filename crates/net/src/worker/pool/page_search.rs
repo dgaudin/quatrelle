@@ -42,7 +42,13 @@ impl Pool {
             return self.sink.emit(none);
         }
         let spawned = self.own_thread("mail-find-page", move || {
-            let issuer = crate::oauth::oidc::finding::find_page(&email, &|| last.load(Ordering::Relaxed) == find);
+            // What answers is a stranger's: a parser that gives up on it finds nothing, and the
+            // window doesn't wait for ever.
+            let looked = std::panic::AssertUnwindSafe(|| crate::oauth::oidc::finding::find_page(&email, &|| last.load(Ordering::Relaxed) == find));
+            let issuer = std::panic::catch_unwind(looked).unwrap_or_else(|_| {
+                log::warn!("sign-in page: looking for it stopped on an answer that couldn't be read");
+                None
+            });
             sink.emit(Event::SignInPageFound { find, email, issuer });
         });
         if let Err(e) = spawned {

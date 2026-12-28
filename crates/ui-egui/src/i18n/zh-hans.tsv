@@ -3622,6 +3622,7 @@ kind	Home	住宅
 	Looking for your organisation's sign-in page…	正在查找组织的登录页面…
 	Use a password	使用密码
 	Your organisation has its own sign-in page	您的组织有自己的登录页面
+	The mail server of {domain} announces a sign-in page	{domain} 的邮件服务器公布了一个登录页面
 	You are going to sign in on {host}	您将在 {host} 上登录
 	This page isn't on {domain}, your address's domain. Many organisations have theirs elsewhere: if you don't know this name, ask your administrator before you go on.	此页面不在您地址的域 {domain} 上。许多组织都是如此：如果您不认识这个名称，请先询问管理员再继续。
 	Its name looks like {domain}, and isn't: check it letter by letter.	此名称看起来像 {domain}，但并不是：请逐个字母核对。

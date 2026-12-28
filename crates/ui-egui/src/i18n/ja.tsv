@@ -3611,6 +3611,7 @@ kind	Home	自宅
 	Looking for your organisation's sign-in page…	組織のサインインページを探しています…
 	Use a password	パスワードを使う
 	Your organisation has its own sign-in page	組織に独自のサインインページがあります
+	The mail server of {domain} announces a sign-in page	{domain} のメールサーバーがサインインページを案内しています
 	You are going to sign in on {host}	{host} でサインインします
 	This page isn't on {domain}, your address's domain. Many organisations have theirs elsewhere: if you don't know this name, ask your administrator before you go on.	このページは、お使いのアドレスのドメイン {domain} にはありません。多くの組織でよくあることですが、この名前に心当たりがない場合は、続ける前に管理者に確認してください。
 	Its name looks like {domain}, and isn't: check it letter by letter.	名前は {domain} に似ていますが、別のものです。1 文字ずつ確認してください。

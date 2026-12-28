@@ -3612,6 +3612,7 @@ kind	Home	Privé
 	Looking for your organisation's sign-in page…	De inlogpagina van uw organisatie wordt gezocht…
 	Use a password	Een wachtwoord gebruiken
 	Your organisation has its own sign-in page	Uw organisatie heeft een eigen inlogpagina
+	The mail server of {domain} announces a sign-in page	De mailserver van {domain} noemt een inlogpagina
 	You are going to sign in on {host}	U gaat inloggen op {host}
 	This page isn't on {domain}, your address's domain. Many organisations have theirs elsewhere: if you don't know this name, ask your administrator before you go on.	Deze pagina staat niet op {domain}, het domein van uw adres. Dat is bij veel organisaties zo: als deze naam u niets zegt, vraag het dan aan uw beheerder voordat u verdergaat.
 	Its name looks like {domain}, and isn't: check it letter by letter.	De naam lijkt op {domain}, maar is het niet: controleer hem letter voor letter.

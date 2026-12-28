@@ -3613,6 +3613,7 @@ kind	Home	Residencial
 	Looking for your organisation's sign-in page…	Procurando a página de entrada da sua organização…
 	Use a password	Usar uma senha
 	Your organisation has its own sign-in page	Sua organização tem a própria página de entrada
+	The mail server of {domain} announces a sign-in page	O servidor de e-mail de {domain} indica uma página de entrada
 	You are going to sign in on {host}	Você vai entrar em {host}
 	This page isn't on {domain}, your address's domain. Many organisations have theirs elsewhere: if you don't know this name, ask your administrator before you go on.	Esta página não está em {domain}, o domínio do seu endereço. Isso acontece em muitas organizações: se você não conhece este nome, pergunte ao administrador antes de continuar.
 	Its name looks like {domain}, and isn't: check it letter by letter.	O nome se parece com {domain}, mas não é: confira letra por letra.

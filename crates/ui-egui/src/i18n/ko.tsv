@@ -3613,6 +3613,7 @@ kind	Home	집
 	Looking for your organisation's sign-in page…	조직의 로그인 페이지를 찾는 중…
 	Use a password	암호 사용
 	Your organisation has its own sign-in page	조직에 자체 로그인 페이지가 있습니다
+	The mail server of {domain} announces a sign-in page	{domain}의 메일 서버가 로그인 페이지를 알려 줍니다
 	You are going to sign in on {host}	{host}에서 로그인하게 됩니다
 	This page isn't on {domain}, your address's domain. Many organisations have theirs elsewhere: if you don't know this name, ask your administrator before you go on.	이 페이지는 내 주소의 도메인인 {domain}에 있지 않습니다. 많은 조직에서 흔한 일이지만, 모르는 이름이라면 계속하기 전에 관리자에게 문의하세요.
 	Its name looks like {domain}, and isn't: check it letter by letter.	이름이 {domain}와(과) 비슷하지만 다릅니다. 한 글자씩 확인하세요.
