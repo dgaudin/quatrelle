@@ -34,8 +34,9 @@ pub(crate) fn prepare(people: &mut PeopleFields, s: &mut Session, d: &mut Dialog
                 f.with.settle(s, f.what.folders(), people.first_address(field).as_deref());
             }
             let account = f.with.id();
-            if people.asked_of(s, field, &f.with.account, f.with.chosen) && s.own_directory(&f.with.account).is_some() {
-                f.search.follow(&f.with.account);
+            if people.asked_of(s, field, &f.with.account, f.with.chosen) {
+                let directory = s.own_directory(&f.with.account).is_some();
+                f.search.follow(&f.with.account, directory, f.with.chosen);
             }
             f.search.refresh(s);
             people.prepare(s, field, account.as_deref(), accepts_of("calendar"), &f.text);

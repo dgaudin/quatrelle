@@ -82,10 +82,14 @@ impl AddressSearch {
         self.source.strip_prefix("directory:").or_else(|| self.source.strip_prefix("book:")?.split_once(':').map(|(a, _)| a))
     }
 
-    /// `account`'s directory in place of another account's.
-    pub fn follow(&mut self, account: &str) {
-        if self.source.strip_prefix("directory:").is_some_and(|a| a != account) {
-            self.source = format!("directory:{account}");
+    /// `account`'s `directory` in place of another account's; in place of any list, everyone's too,
+    /// when the user `chose` the account. One without a directory to read: everyone's in place of
+    /// another account's.
+    pub fn follow(&mut self, account: &str, directory: bool, chose: bool) {
+        let anothers = self.source.starts_with("directory:");
+        let its = if directory { format!("directory:{account}") } else { "all".to_string() };
+        if (anothers || chose && directory) && self.source != its {
+            self.source = its;
             self.stale = true;
             self.selected = None;
         }

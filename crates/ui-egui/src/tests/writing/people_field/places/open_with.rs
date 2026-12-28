@@ -103,6 +103,46 @@ fn an_account_chosen_isnt_changed_by_an_address() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The list of people shown is that of the account chosen, in place of everyone's; one only
+/// proposed leaves everyone's there, and another account's directory gives way to its own.
+#[test]
+fn the_people_listed_are_those_of_the_account_chosen() {
+    let (mut a, dir) = app("open-with-list");
+    let (first, second) = (with_exchange(&mut a), another(&mut a));
+    let ctx = egui::Context::default();
+    let listed = |a: &MailApp| match &a.ui.dialog {
+        Some(Dialog::OpenSharedCalendar(f)) => f.search.source.clone(),
+        _ => panic!("the window is open"),
+    };
+    open_dialog(&ctx, &mut a, Dialog::open_calendars());
+    assert_eq!(listed(&a), "all");
+    type_in(&ctx, &mut a, dialog_field(0, "calendar"), "ana@example.org");
+    assert_eq!((with(&a), listed(&a).as_str()), ((second.as_str(), false), "all"), "only proposed");
+    choose(&ctx, &mut a, "riley@example.org", "riley@contoso.example");
+    assert_eq!(listed(&a), format!("directory:{first}"));
+    a.ui.dialog = None;
+    a.session.prefs.address_book = format!("directory:{first}");
+    frames(&ctx, &mut a, 2);
+    open_dialog(&ctx, &mut a, Dialog::open_calendars());
+    assert_eq!(listed(&a), format!("directory:{first}"));
+    type_in(&ctx, &mut a, dialog_field(0, "calendar"), "ana@example.org");
+    assert_eq!(listed(&a), format!("directory:{second}"), "never another's than the account shown");
+    // A Microsoft 365 account: no directory of its own to read, so everyone's.
+    for x in a.session.accounts.iter_mut().filter(|x| x.config.id == second) {
+        (x.config.graph, x.config.ews) = (Some(quatrelle_engine::model::GRAPH_URL.into()), None);
+    }
+    for (preferred, before) in [("all".to_string(), "all".to_string()), (format!("directory:{first}"), format!("directory:{first}"))] {
+        a.ui.dialog = None;
+        a.session.prefs.address_book = preferred;
+        frames(&ctx, &mut a, 2);
+        open_dialog(&ctx, &mut a, Dialog::open_calendars());
+        assert_eq!(listed(&a), before);
+        choose(&ctx, &mut a, "riley@contoso.example", "riley@example.org");
+        assert_eq!(listed(&a), "all", "from {before}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// One account alone can: the window is as it was, with nothing to choose. (The sample's own
 /// account isn't an Exchange one.)
 #[test]
