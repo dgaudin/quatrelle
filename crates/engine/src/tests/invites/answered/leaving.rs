@@ -188,3 +188,22 @@ fn an_occurrence_received_alone_is_answered_from_the_calendar() {
         done(s);
     }
 }
+
+/// One occurrence received alone, answered from the calendar: the invitation to it goes to Deleted
+/// Items; one to another occurrence of the same meeting, not in the calendar, stays to be answered.
+#[test]
+fn an_occurrence_answered_leaves_the_invitation_to_another() {
+    let mut s = sample_session("leaving-other-occurrence");
+    let one = |days: i64| {
+        let at = NOW + days * 86_400;
+        CalEvent { recurrence_id: Some(at), start: at, end: at + 3600, ..meeting("Mix review", 1) }
+    };
+    in_calendar(&mut s, WORK, &format!("{WORK}review.ics"), one(2));
+    put(&mut s, "INBOX", 1, ANA, "Mix review", "REQUEST", &[one(2)], NOW);
+    put(&mut s, "INBOX", 2, ANA, "Mix review", "REQUEST", &[one(3)], NOW);
+    s.run("folder.open", &json!({"account": "sample", "folder": "INBOX"})).unwrap();
+    let r = s.run("event.respond", &json!({"uid": one(2).uid, "answer": "accepted"})).unwrap();
+    assert_eq!(r["moved"], 1, "{r}");
+    assert!(!listed(&s, 1) && listed(&s, 2));
+    done(s);
+}

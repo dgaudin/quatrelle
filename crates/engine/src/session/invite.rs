@@ -538,7 +538,9 @@ impl Session {
         };
         let moved = if theirs {
             let upto = Some(self.answered_copy(&account, uid)).filter(|now| !now.is_empty()).unwrap_or(was);
-            self.tidy_meeting_mail(&account, uid, &["REQUEST"], None, &upto, None)
+            // One occurrence answered takes the invitations to it alone.
+            let only = tidy::occurrences_only(&upto);
+            self.tidy_meeting_mail(&account, uid, &["REQUEST"], only.as_deref(), &upto, None)
         } else {
             0
         };
