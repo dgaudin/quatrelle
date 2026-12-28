@@ -59,6 +59,7 @@ unchanged into `vendor/outlook-pst-rw/` (`vendor/README.md` says from which comm
 | `assets/app-icon/hicolor/64x64/apps/ai.storyteller.quatrelle.png` | Quatrelle contributors | Rendered by `cargo xtask icons` (`xtask/src/icons.rs`) | MIT OR Apache-2.0 |
 | `assets/app-icon/hicolor/scalable/apps/ai.storyteller.quatrelle.svg` | Quatrelle contributors | Rendered by `cargo xtask icons` (`xtask/src/icons.rs`) | MIT OR Apache-2.0 |
 | `assets/app-icon/quatrelle-1024.png` | Quatrelle contributors | Rendered by `cargo xtask icons` (`xtask/src/icons.rs`) | MIT OR Apache-2.0 |
+| `fuzz/seeds/msg_write/whole.eml` | Quatrelle contributors | Written as a fuzzing seed (a made-up message with a picture, a message attached, an invitation and a footer) | MIT OR Apache-2.0 |
 | `fuzz/seeds/files_text/locked_aes128.pdf` | Quatrelle contributors | Written as a fuzzing seed (a page of made-up words and a picture, protected without a password: AES, 128 bits) | MIT OR Apache-2.0 |
 | `fuzz/seeds/files_text/locked_aes256.pdf` | Quatrelle contributors | Written as a fuzzing seed (a page of made-up words and a picture, protected without a password: AES, 256 bits) | MIT OR Apache-2.0 |
 | `fuzz/seeds/files_text/locked_rc4_128.pdf` | Quatrelle contributors | Written as a fuzzing seed (a page of made-up words and a picture, protected without a password: RC4, 128 bits) | MIT OR Apache-2.0 |

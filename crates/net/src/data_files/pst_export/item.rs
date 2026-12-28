@@ -247,7 +247,7 @@ pub(super) fn owned_in(
 }
 
 /// A message's header block (up to its first blank line, whichever its line ends), as text.
-fn header_block(raw: &[u8]) -> String {
+pub(super) fn header_block(raw: &[u8]) -> String {
     // A bare-LF blank line counts only before the first CRLF one: not a second search through
     // the whole body, attachments and all, of a CRLF message, which has none.
     let crlf = raw.windows(4).position(|w| w == b"\r\n\r\n").unwrap_or(raw.len());

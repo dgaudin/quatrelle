@@ -58,6 +58,7 @@ pub use attachments::{FILES_RULE, FileText, FilesText, MAX_FILES_SOURCE, files_t
 pub use attachments::{FileSizes, Files, file_sizes, files_by};
 #[doc(hidden)]
 pub use attachments::{IndexStats, index_doc_stats};
+pub use attachments::{LeftOut, left_out};
 pub use attachments::{MAX_KIND_PART, MeetingMail, Report, meeting_mail, message_kind, report_of_status};
 pub use attachments::{SentSays, note_delivery_receipt, read_receipt, sender_unconfirmed, sent_says};
 use attachments::{attached, body_html, body_text, dmarc_failed, files_of, has_real_attachments, header_raw, html_is_real};

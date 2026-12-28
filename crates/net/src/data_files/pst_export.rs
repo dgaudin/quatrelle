@@ -83,6 +83,7 @@ mod format;
 mod item;
 mod kinds;
 mod meeting;
+mod msg;
 mod pattern;
 mod pim;
 mod place;
@@ -93,6 +94,7 @@ mod writing;
 
 use format::Format;
 use item::{Owned, owned};
+pub use msg::{NOT_MADE, TOO_MUCH, message_file};
 use writing::write;
 
 /// The `Message-ID`s in an existing data file's folders (a file the writer can add to: the Unicode

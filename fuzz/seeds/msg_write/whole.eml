@@ -1,0 +1,55 @@
+From: Ana <ana@studio.example>
+Reply-To: Team <team@studio.example>
+To: Ben <ben@studio.example>, "Carol, Ink" <carol@studio.example>
+Cc: dan@studio.example
+Subject: =?utf-8?Q?Re:_R=C3=A4der?=
+Date: Mon, 2 Nov 2026 10:00:00 +0000
+Message-ID: <m1@studio.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=b
+
+--b
+Content-Type: multipart/alternative; boundary=c
+
+--c
+Content-Type: text/plain
+
+Hello
+--c
+Content-Type: text/html; charset=iso-8859-1
+
+<meta charset=iso-8859-1><p>Hello</p><img src="cid:p@studio.example">
+--c--
+--b
+Content-Type: image/png; name=p.png
+Content-ID: <p@studio.example>
+Content-Transfer-Encoding: base64
+
+iVBORw0K
+--b
+Content-Type: message/rfc822
+
+From: ben@studio.example
+Subject: Inner
+
+x
+--b
+Content-Type: text/calendar; method=REQUEST; name=invite.ics
+
+BEGIN:VCALENDAR
+VERSION:2.0
+METHOD:REQUEST
+BEGIN:VEVENT
+UID:r@studio.example
+DTSTART:20261110T100000Z
+DTEND:20261110T110000Z
+RRULE:FREQ=WEEKLY;COUNT=3
+SUMMARY:Review
+END:VEVENT
+END:VCALENDAR
+
+--b
+Content-Type: text/plain
+
+The footer
+--b--

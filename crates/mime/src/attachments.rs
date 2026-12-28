@@ -19,6 +19,7 @@ mod index_text;
 pub(crate) mod inside;
 mod kept;
 mod kind;
+mod left_out;
 mod out;
 mod parts;
 pub mod pdf;
@@ -35,6 +36,7 @@ pub use inside::{FILES_RULE, FileText, FilesText, MAX_FILES_SOURCE, files_text};
 pub use kept::{FileSizes, Files, file_sizes, files_by};
 pub use kind::{MAX_KIND_PART, MeetingMail, Report, meeting_mail, message_kind, report_of_status};
 pub(crate) use kind::{from_header, is_report};
+pub use left_out::{LeftOut, left_out};
 pub use out::{attachment_out, attachments_out};
 #[cfg(test)]
 pub(crate) use parts::base64_before_footer;

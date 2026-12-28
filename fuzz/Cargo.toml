@@ -56,6 +56,7 @@ bin = [
     { name = "sign_in_page", bench = false, test = false, doc = false, path = "fuzz_targets/auth/sign_in_page.rs" }, # an organisation's sign-in page found from a 401's challenges and its authority's document
     { name = "www_authenticate", bench = false, test = false, doc = false, path = "fuzz_targets/auth/www_authenticate.rs" }, # a server's WWW-Authenticate headers, read whole: challenges, parameters, quoted values, within the caps
     { name = "msg", bench = false, test = false, doc = false, path = "fuzz_targets/pst/msg.rs" }, # Outlook message files (.msg)
+    { name = "msg_write", bench = false, test = false, doc = false, path = "fuzz_targets/pst/msg_write.rs" }, # messages written as .msg files
     { name = "pst", bench = false, test = false, doc = false, path = "fuzz_targets/pst/import.rs" }, # Outlook data file import
     { name = "pst_append", bench = false, test = false, doc = false, path = "fuzz_targets/pst/append.rs" }, # mail added to a damaged data file, and taken out again
     { name = "pst_item", bench = false, test = false, doc = false, path = "fuzz_targets/pst/item.rs" }, # a .pst item rebuilt from its properties
