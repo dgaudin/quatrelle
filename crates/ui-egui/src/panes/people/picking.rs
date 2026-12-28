@@ -156,7 +156,7 @@ fn menu(ui: &mut Ui, s: &Session, st: &UiState, rows: &[&str], p: &Person, acts:
 /// A mail merge to these contacts (`shown`: everyone shown, which is said), written where new mail
 /// is.
 fn merge_to(s: &Session, uids: &[String], shown: bool) -> Vec<Action> {
-    let mut acts = vec![Action::Run("compose.merge", json!({"contacts": uids, "shown": shown}))];
+    let mut acts = vec![Action::Run("compose.merge", json!({"refs": uids, "shown": shown}))];
     if !s.prefs.new_mail_window {
         acts.push(Action::Run("view.module", json!({"name": "mail"})));
     }
@@ -172,7 +172,7 @@ pub(crate) fn mail_merge(s: &Session, st: &UiState) -> Vec<Action> {
     if uids.len() > 1 || uids.first().is_some_and(group) {
         return merge_to(s, &uids, false);
     }
-    merge_to(s, &shown.iter().map(|p| p.card.uid.clone()).collect::<Vec<_>>(), true)
+    merge_to(s, &shown.iter().map(|p| p.who.clone()).collect::<Vec<_>>(), true)
 }
 
 /// The window of a new contact group: of the contacts picked when there are several.

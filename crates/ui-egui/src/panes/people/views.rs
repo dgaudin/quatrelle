@@ -170,7 +170,7 @@ pub(super) fn phone_list(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut 
                         let r = ui.add(egui::Label::new(text).sense(Sense::click())).on_hover_text(tl!("Click to pick everyone under it together"));
                         let under = || -> Vec<String> {
                             let people = rows.iter().skip(i.saturating_add(1)).take(*n);
-                            people.filter_map(|r| if let Row::Person(p) = r { Some(p.card.uid.clone()) } else { None }).collect()
+                            people.filter_map(|r| if let Row::Person(p) = r { Some(p.who.clone()) } else { None }).collect()
                         };
                         super::picking::heading(s, st, &r, under, acts);
                         ui.add_space(2.0);

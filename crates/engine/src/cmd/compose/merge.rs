@@ -20,13 +20,21 @@ fn can_merge(s: &Session) -> Option<&'static str> {
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
-        CommandSpec::new("compose.merge", "Mail merge", "Message › Options", |s, v| match v.get("contacts") {
-            None if s.compose.is_none() => Err(CmdError::Disabled("no message is being written".into())),
-            None => s.start_merge(),
-            Some(list) => {
-                let list = list.as_array().ok_or_else(|| CmdError::Params("`contacts` is a list of contacts' uids".into()))?;
-                let uids: Vec<String> = list.iter().filter_map(Value::as_str).take(CONTACTS_MAX).map(str::to_string).collect();
-                let begun = s.merge_to_contacts(&uids)?;
+        CommandSpec::new("compose.merge", "Mail merge", "Message › Options", |s, v| match (v.get("refs"), v.get("contacts")) {
+            (None, None) if s.compose.is_none() => Err(CmdError::Disabled("no message is being written".into())),
+            (None, None) => s.start_merge(),
+            (refs, uids) => {
+                let words = |list: Option<&Value>, what: &str| -> Result<Vec<String>, CmdError> {
+                    let Some(list) = list else { return Ok(Vec::new()) };
+                    let list = list.as_array().ok_or_else(|| CmdError::Params(what.into()))?;
+                    Ok(list.iter().filter_map(Value::as_str).take(CONTACTS_MAX).map(str::to_string).collect())
+                };
+                let mut whos = words(refs, "`refs` is a list of contacts' refs")?;
+                if whos.iter().any(|r| !crate::is_contact_ref(r)) {
+                    return Err(CmdError::Params("`refs` are contacts', as contact.list gives them".into()));
+                }
+                whos.extend(words(uids, "`contacts` is a list of contacts' uids")?.iter().map(|uid| crate::session::pim::by_uid(uid).into_owned()));
+                let begun = s.merge_to_contacts(&whos)?;
                 if p::bool(v, "shown").unwrap_or(false) {
                     let count = begun["people"].as_u64().unwrap_or(0).to_string();
                     s.notice_with("You didn't pick several contacts: the mail merge is to everyone shown ({count})", &[("count", &count)], false);
@@ -34,7 +42,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 Ok(begun)
             }
         })
-        .params(r#"{"contacts"?: [string] (contacts and contact groups, by their uids: a new message, to each of them; without it, the message being written, to each person in its To), "shown"?: bool (they're everyone shown, none having been picked: said)} → {"compose", "people"}"#)
+        .params(r#"{"refs"?: [string] (contacts and contact groups, by their `ref` as contact.list gives it: a new message, to each of them), "contacts"?: [string] (by their uids, that they alone have; without it, the message being written, to each person in its To), "shown"?: bool (they're everyone shown, none having been picked: said)} → {"compose", "people"}"#)
         .when(can_merge),
         CommandSpec::new("compose.mergeFile", "Take a list from a file", "Message › Mail merge", |s, v| {
             let (name, data) = file_param(v)?;

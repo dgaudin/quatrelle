@@ -302,3 +302,36 @@ fn a_contact_gone_meanwhile_is_said() {
     assert_eq!(said, ["2 of the contacts picked aren't there any more: nobody writes to them"]);
     done_with(s);
 }
+
+/// Two contacts with one address, the user's own and a colleague's in a shared book: the message
+/// says what the one picked says, whichever comes first by name. Picked by its reference among two
+/// of one uid, it's that one; by the uid they share, which is meant isn't known.
+#[test]
+fn the_contact_picked_is_the_one_the_message_speaks_of() {
+    use quatrelle_model::pim::StoredCard;
+    let (mut s, _) = session("merge-picked", "imap");
+    let shared = |name: &str, given: &str| quatrelle_model::vcard::Card {
+        uid: "zoe-1".into(),
+        name: name.into(),
+        given: given.into(),
+        emails: vec![quatrelle_model::vcard::Typed { value: "zoe@studio.example".into(), kind: String::new() }],
+        ..Default::default()
+    };
+    let account = s.people("claire")[0].account.clone();
+    for (book, name, given) in [("shared-book:ana@studio.example", "Alien Park", "Alien"), ("https://dav.example.org/card/own/", "Zoe Park", "Zoe")] {
+        s.pim_mut(&account).cards.push(StoredCard { book: book.into(), href: format!("{book}z"), card: shared(name, given), ..Default::default() });
+    }
+    s.pim_revision += 1;
+    for (name, given) in [("Zoe Park", "Zoe"), ("Alien Park", "Alien")] {
+        let who = s.people("zoe@studio.example").into_iter().find(|p| p.card.name == name).unwrap().who;
+        assert_eq!(s.run("compose.merge", &json!({"refs": [who]})).unwrap()["people"], 1);
+        s.run("compose.update", &json!({"subject": "Hello", "body": "Hello "})).unwrap();
+        s.run("compose.mergeField", &json!({"field": "First name"})).unwrap();
+        let shown = s.run("compose.mergePreview", &json!({"person": 0})).unwrap();
+        assert!(shown["to"].as_str().unwrap().contains(name) && shown["body"].as_str().unwrap().contains(&format!("Hello {given}")), "{shown}");
+        s.run("compose.discard", &json!({})).unwrap();
+    }
+    assert!(s.run("compose.merge", &json!({"contacts": ["zoe-1"]})).is_err());
+    assert!(s.run("compose.merge", &json!({"refs": ["zoe-1"]})).is_err(), "a uid isn't a reference");
+    done_with(s);
+}

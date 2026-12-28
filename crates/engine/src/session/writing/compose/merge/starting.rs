@@ -78,9 +78,13 @@ impl Session {
         Ok(serde_json::json!({ "compose": id, "people": self.merge_now().map_or(0, |n| n.list.people.len()) }))
     }
 
-    /// A new message, a mail merge to the contacts `uids`, each once: a group's people, those kept
-    /// here where it stands, else as it's sent (its server says who they are).
-    pub fn merge_to_contacts(&mut self, uids: &[String]) -> CmdResult {
+    /// A new message, a mail merge to the contacts `whos` name (their references, or uids they
+    /// alone have), each once: a group's people, those kept here where it stands, else as it's
+    /// sent (its server says who they are).
+    pub fn merge_to_contacts(&mut self, whos: &[String]) -> CmdResult {
+        if let Some(several) = self.several_named(whos) {
+            return Err(self.no_contact(several));
+        }
         let (mut to, mut without) = (Vec::new(), Vec::new());
         let mut gone = 0usize;
         let mut there: HashSet<String> = HashSet::new();
@@ -89,7 +93,8 @@ impl Session {
                 to.push(addr::Addressee::new(name, email.trim(), quatrelle_model::AddresseeKind::Unknown).text());
             }
         };
-        for uid in uids {
+        let mut picked = std::collections::BTreeMap::new();
+        for uid in whos {
             // Deleted since it was picked.
             let Some(p) = self.person_ref(uid) else {
                 gone = gone.saturating_add(1);
@@ -98,7 +103,10 @@ impl Session {
             if !p.card.is_group() {
                 let called = p.card.display();
                 match p.card.emails.iter().map(|e| e.value.trim()).find(|e| quatrelle_model::vcard::plain_address(e)) {
-                    Some(email) => add(&mut to, &quatrelle_model::vcard::member_name(&called, email), email),
+                    Some(email) => {
+                        add(&mut to, &quatrelle_model::vcard::member_name(&called, email), email);
+                        picked.entry(email.to_lowercase()).or_insert_with(|| p.who());
+                    }
                     None => without.push(called),
                 }
                 continue;
@@ -121,7 +129,7 @@ impl Session {
         let names = self.merge_names();
         let c = self.new_compose(None)?;
         c.to = format!("{}; ", to.join("; "));
-        c.merge = Some(Merge { names, without, ..Default::default() });
+        c.merge = Some(Merge { names, without, picked, ..Default::default() });
         let id = c.id;
         if gone > 0 {
             self.notice_with("{count} of the contacts picked aren't there any more: nobody writes to them", &[("count", &gone.to_string())], true);

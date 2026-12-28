@@ -40,6 +40,11 @@ pub struct Merge {
     pub file: Option<Arc<Rows>>,
     /// The file the message's draft was written for, to be taken again: a draft doesn't keep it.
     pub file_gone: Option<String>,
+    /// The contact each address it was begun with was picked from, by it in lower case: another
+    /// contact with that address (a colleague's shared book has one too) says nothing in this
+    /// message. Known here alone: a draft opened again goes by the addresses.
+    #[serde(skip)]
+    pub picked: BTreeMap<String, String>,
     /// The contacts it was begun with that have no address: nobody writes to them.
     pub without: Vec<String>,
     /// Who was in To before the file took their place: back there once the merge is turned off.
@@ -149,7 +154,7 @@ impl Session {
     fn people_of(&self, c: &Compose, m: &Merge) -> (Arc<List>, usize, bool) {
         if let Some(rows) = &m.file {
             let wanted = rows.rows.iter().filter_map(|row| row.get(rows.address)).flat_map(|cell| addr::parse_valid(cell)).map(|a| a.email);
-            let cards = self.cards_of(wanted);
+            let cards = self.cards_of(wanted, &m.picked);
             let list = List::of_rows(rows, &m.names, |email| cards.get(&email.to_lowercase()).copied());
             return (Arc::new(list), 0, false);
         }
@@ -162,7 +167,7 @@ impl Session {
                 None => groups = groups.saturating_add(usize::from(group_entry(entry).is_some())),
             }
         }
-        let cards = self.cards_of(people.iter().map(|p| p.email.clone()));
+        let cards = self.cards_of(people.iter().map(|p| p.email.clone()), &m.picked);
         let with_cards = people.into_iter().map(|who| {
             let card = cards.get(&who.email.trim().to_lowercase()).copied();
             (who, card)
@@ -172,9 +177,10 @@ impl Session {
         (Arc::new(list), groups, too_many)
     }
 
-    /// The contacts' cards with one of the addresses `wanted`, by it in lower case: the first by
-    /// name when several have it, as [`Session::person_by_email`]. The books are gone through once.
-    fn cards_of(&self, wanted: impl Iterator<Item = String>) -> HashMap<String, &quatrelle_model::vcard::Card> {
+    /// The contacts' cards with one of the addresses `wanted`, by it in lower case: the contact
+    /// `picked` for it, else the first by name when several have it, as
+    /// [`Session::person_by_email`]. The books are gone through once.
+    fn cards_of(&self, wanted: impl Iterator<Item = String>, picked: &BTreeMap<String, String>) -> HashMap<String, &quatrelle_model::vcard::Card> {
         let wanted: HashSet<String> = wanted.map(|e| e.trim().to_lowercase()).collect();
         let mut out: HashMap<String, &quatrelle_model::vcard::Card> = HashMap::new();
         for card in self.pim.values().flat_map(|p| p.cards.iter().map(|c| &c.card)).filter(|c| !c.is_group()) {
@@ -185,6 +191,14 @@ impl Session {
                         out.insert(email, card);
                     }
                 }
+            }
+        }
+        for (email, who) in picked.iter().filter(|(email, _)| wanted.contains(*email)) {
+            // (Its address changed since: it isn't theirs any more.)
+            if let Some(p) = self.person_ref(who)
+                && p.card.emails.iter().any(|e| e.value.trim().to_lowercase() == *email)
+            {
+                out.insert(email.clone(), p.card);
             }
         }
         out

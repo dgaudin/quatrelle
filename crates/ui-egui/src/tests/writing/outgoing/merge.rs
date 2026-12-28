@@ -173,7 +173,8 @@ fn from_people_it_writes_to_those_picked_or_everyone_shown() {
     assert!(everyone > 2, "{everyone}");
     assert!(a.session.notices.iter().any(|n| n.text.contains("everyone shown")), "{:?}", a.session.notices);
     a.session.notices.clear();
-    crate::people::picking::pick_all(&mut a.ui, &uids);
+    let picked = uids.map(|uid| a.session.contact_ref(&uid).unwrap());
+    crate::people::picking::pick_all(&mut a.ui, &picked);
     assert_eq!(run(&mut a), 2);
     assert!(!a.session.notices.iter().any(|n| n.text.contains("everyone shown")), "{:?}", a.session.notices);
     let _ = std::fs::remove_dir_all(dir);
