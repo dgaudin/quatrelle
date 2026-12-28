@@ -19,13 +19,33 @@ const LONGEST_STEM: usize = 240;
 /// read-only is refused), keeping who may read it. `numbered`: the name is Quatrelle's own, and a
 /// file that has it stays: this one is `name (2).eml`, `name (3).eml`… Where it went.
 ///
-/// It is written beside, down to the disk, and put in its place at once: a full disk, or
-/// Quatrelle stopped halfway, leaves what was there.
+/// It is written beside, and put in its place at once: a full disk, or Quatrelle stopped halfway,
+/// leaves what was there. Where that is refused (a folder that takes no other name, a file another
+/// program holds open), it's written where it goes, as any program would. Down to the disk, but
+/// for one of Quatrelle's own naming: nothing is replaced, and hundreds may be saved at once.
 pub fn save_file(path: &Path, numbered: bool, bytes: &[u8]) -> io::Result<PathBuf> {
     save_with(path, numbered, |file| file.write_all(bytes))
 }
 
-fn save_with(path: &Path, numbered: bool, fill: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<PathBuf> {
+/// Whether the system said no, rather than that there's no room or that the disk fails: writing a
+/// file where it is, which cuts what was there first, is for that alone.
+fn refused(e: &io::Error) -> bool {
+    // (Windows: held open by another program, or a part of it locked.)
+    e.kind() == io::ErrorKind::PermissionDenied || cfg!(windows) && matches!(e.raw_os_error(), Some(32 | 33))
+}
+
+fn save_with(path: &Path, numbered: bool, fill: impl Fn(&mut File) -> io::Result<()>) -> io::Result<PathBuf> {
+    save_by(path, numbered, fill, beside, rename)
+}
+
+/// [`save_with`], given how a file is made beside another and how it's put in its place.
+fn save_by(
+    path: &Path,
+    numbered: bool,
+    fill: impl Fn(&mut File) -> io::Result<()>,
+    beside: impl Fn(&Path) -> io::Result<(PathBuf, File)>,
+    replace: impl Fn(&Path, &Path) -> io::Result<()>,
+) -> io::Result<PathBuf> {
     let before = if numbered { None } else { fs::metadata(path).ok() };
     // What a link leads to is replaced, not the link.
     let target = if before.is_some() { fs::canonicalize(path)? } else { path.to_path_buf() };
@@ -38,11 +58,9 @@ fn save_with(path: &Path, numbered: bool, fill: impl FnOnce(&mut File) -> io::Re
         }
     }
     let (scratch, mut file) = match beside(&target) {
-        // A file of the user's in a folder that takes no other: written where it is.
-        Err(e) if e.kind() == io::ErrorKind::PermissionDenied && before.is_some() => {
-            let mut there = OpenOptions::new().write(true).truncate(true).open(&target)?;
-            return fill(&mut there).and_then(|()| there.sync_all()).map(|()| path.to_path_buf());
-        }
+        // A folder that takes no other name.
+        Err(e) if refused(&e) && before.is_some() => return in_place(&target, &fill).map(|()| path.to_path_buf()),
+        Err(e) if refused(&e) && !numbered => return made_there(&target, &fill).map(|()| path.to_path_buf()),
         made => made?,
     };
     if let Some(before) = &before {
@@ -50,16 +68,39 @@ fn save_with(path: &Path, numbered: bool, fill: impl FnOnce(&mut File) -> io::Re
         let _ = fs::set_permissions(&scratch, before.permissions());
     }
     // (Down to the disk: a full one, or a server's, may say so only then.)
-    let written = fill(&mut file).and_then(|()| file.sync_all());
+    let written = fill(&mut file).and_then(|()| if numbered { Ok(()) } else { file.sync_all() });
     drop(file);
     let placed = written.and_then(|()| match before {
-        Some(_) => rename(&scratch, &target).map(|()| path.to_path_buf()),
+        Some(_) => match replace(&scratch, &target) {
+            // Held open by another program, which on Windows keeps it from being replaced. The one
+            // beside goes first: it leaves its room, and no copy of the message stays there.
+            Err(e) if refused(&e) => fs::remove_file(&scratch).and_then(|()| in_place(&target, &fill)),
+            done => done,
+        }
+        .map(|()| path.to_path_buf()),
         None => place_new(&scratch, &target, numbered),
     });
     if placed.is_err() {
         let _ = fs::remove_file(&scratch);
     }
     placed
+}
+
+/// The file at `target` written again where it is.
+fn in_place(target: &Path, fill: impl Fn(&mut File) -> io::Result<()>) -> io::Result<()> {
+    let mut there = OpenOptions::new().write(true).truncate(true).open(target)?;
+    fill(&mut there).and_then(|()| there.sync_all())
+}
+
+/// A file made at `target`, where there's none: not there at all if it can't be whole.
+fn made_there(target: &Path, fill: impl Fn(&mut File) -> io::Result<()>) -> io::Result<()> {
+    let mut new = OpenOptions::new().write(true).create_new(true).open(target)?;
+    let written = fill(&mut new).and_then(|()| new.sync_all());
+    drop(new);
+    if written.is_err() {
+        let _ = fs::remove_file(target);
+    }
+    written
 }
 
 /// `scratch` put at `target`, or with a number when `numbered` and that's taken. The name is
@@ -206,6 +247,64 @@ mod tests {
             fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
             assert_eq!((saved.ok(), fs::read(&shared).unwrap()), (Some(shared.clone()), b"again".to_vec()));
         }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A folder that takes the name asked for and no other (a sandbox's portal): the file is made
+    /// there, and nothing of it stays when it can't be whole.
+    #[test]
+    fn a_file_is_made_where_no_other_can_be() {
+        let dir = scratch_folder("there");
+        let new = dir.join("new.eml");
+        made_there(&new, |file| file.write_all(b"mail")).unwrap();
+        assert_eq!(fs::read(&new).unwrap(), b"mail");
+        assert_eq!(made_there(&new, |_| Ok(())).unwrap_err().kind(), io::ErrorKind::AlreadyExists, "another's stays");
+        assert_eq!(fs::read(&new).unwrap(), b"mail");
+        let full = dir.join("full.eml");
+        assert!(made_there(&full, |file| file.write_all(b"half").and_then(|()| Err(io::ErrorKind::StorageFull.into()))).is_err());
+        assert!(!full.exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The folder, or the file there before, refused: written where it is, and nothing left beside.
+    /// No room, or a disk that fails: said, and what was there is whole.
+    #[test]
+    fn only_a_refusal_has_it_written_where_it_is() {
+        let dir = scratch_folder("refusal");
+        let at = dir.join("old.eml");
+        let mail = |file: &mut File| file.write_all(b"after");
+        for (why, there) in [(io::ErrorKind::PermissionDenied, true), (io::ErrorKind::StorageFull, false), (io::ErrorKind::Other, false)] {
+            fs::write(&at, b"before").unwrap();
+            let left: &[u8] = if there { b"after" } else { b"before" };
+            let saved = save_by(&at, false, mail, |_| Err(why.into()), rename);
+            assert_eq!((saved.is_ok(), fs::read(&at).unwrap().as_slice()), (there, left), "nothing made beside: {why}");
+            fs::write(&at, b"before").unwrap();
+            let saved = save_by(&at, false, mail, beside, |_, _| Err(why.into()));
+            assert_eq!((saved.is_ok(), fs::read(&at).unwrap().as_slice()), (there, left), "not replaced: {why}");
+            assert_eq!(names(&dir), ["old.eml"], "{why}");
+            // A new one: made there when the folder takes no other, not at all when there's no room.
+            let new = dir.join("new.eml");
+            assert_eq!(save_by(&new, false, mail, |_| Err(why.into()), rename).is_ok(), there, "{why}");
+            assert_eq!(new.exists(), there, "{why}");
+            let _ = fs::remove_file(&new);
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Held open by another program that lets it be written, and not replaced (the Explorer's
+    /// preview): written where it is.
+    #[test]
+    #[cfg(windows)]
+    fn a_file_held_open_is_written_where_it_is() {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        let dir = scratch_folder("held");
+        let at = dir.join("held.eml");
+        fs::write(&at, b"before").unwrap();
+        // Read and written by others (1 | 2), not deleted (4).
+        let held = OpenOptions::new().read(true).share_mode(3).open(&at).unwrap();
+        assert_eq!(save_file(&at, false, b"after").unwrap(), at);
+        drop(held);
+        assert_eq!((fs::read(&at).unwrap(), names(&dir)), (b"after".to_vec(), vec!["held.eml".to_string()]));
         fs::remove_dir_all(&dir).unwrap();
     }
 
