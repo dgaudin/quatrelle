@@ -1120,7 +1120,10 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
 - **Put right after 1.15 was used every day (1.16):** the copy of a message goes in the folder chosen for
   it on Exchange and Microsoft 365; Quatrelle closes at once after Deleted Items was emptied of
   thousands of messages; the account, address book or calendar a file goes to is chosen; and a question
-  about a message being written is asked in its window alone. The line beside an original in a reply is
+  about a message being written is asked in its window alone. Deleted Items is emptied on Exchange with
+  the appointments and tasks in it; a new message's notification stays up on Linux (it went as it
+  showed, its sound alone heard); and the program a file or a link opens in comes to the front, on
+  Linux too. The line beside an original in a reply is
   written the way Outlook writes its own. *Supposed:* that Outlook shows it.
 - **The keyboard (1.15):** the ribbon by its letters (Alt or F10), F6 from pane to pane, Ctrl+Y to a
   folder by its name, and Outlook's keys that make a new item from any module

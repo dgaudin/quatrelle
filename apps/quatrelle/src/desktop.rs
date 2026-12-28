@@ -397,6 +397,8 @@ impl Services for Desktop {
             c.arg(file);
             c
         };
+        #[cfg(all(unix, not(target_os = "macos")))]
+        browsers::forward::allow(&mut cmd);
         cmd.spawn().map(|_| ()).map_err(|e| e.to_string())
     }
     fn cjk_font(&mut self, lang: &str) -> Option<(Vec<u8>, u32)> {
@@ -755,9 +757,13 @@ fn shell_open(target: &std::ffi::OsStr) -> Result<(), String> {
             .map(drop)
             .map_err(|e| e.to_string())
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
     {
         open::that_detached(target).map_err(|e| e.to_string())
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        browsers::forward::open_default(target)
     }
 }
 

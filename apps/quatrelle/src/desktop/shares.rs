@@ -32,7 +32,7 @@ pub(super) fn show_share(uri: String) -> Result<(), String> {
                 // A file is never handed to the system's handler, which might run it: its folder is.
                 let uri = if file { folder_of(&uri) } else { uri.as_str() };
                 log::info!("no file manager answered for {uri} ({e}): the system's handler opens it");
-                if let Err(e) = open::that_detached(uri) {
+                if let Err(e) = super::shell_open(std::ffi::OsStr::new(uri)) {
                     log::warn!("{uri} couldn't be opened: {e}");
                 }
             }

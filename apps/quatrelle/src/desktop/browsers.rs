@@ -12,6 +12,8 @@
 //! Finding is a pure function over what the platform offers, so each platform's is tested on
 //! every platform.
 
+#[cfg(all(unix, not(target_os = "macos")))]
+pub(crate) mod forward;
 pub(crate) mod profiles;
 
 use std::ffi::OsStr;
@@ -142,6 +144,8 @@ pub(crate) fn launch(program: &Path, profile: Option<&str>, url: &str) -> Result
         // started from, or a kill of its group, leaves the meeting open.
         cmd.process_group(0);
     }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    forward::allow(&mut cmd);
     let mut child = cmd.spawn().map_err(|e| e.to_string())?;
     // A browser already running takes the link and this process ends at once; reaped here, so it
     // isn't left a zombie. A thread the OS refuses only leaves that zombie until Quatrelle exits.
