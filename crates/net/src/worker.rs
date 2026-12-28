@@ -184,6 +184,8 @@ pub struct Pool {
     /// The server search still wanted ([`Job::SearchServer`]'s `search`; 0: none), shared with
     /// every worker so a search running stops when it's no longer wanted.
     search: Arc<AtomicU64>,
+    /// The search for a sign-in page still wanted, and the checks left (`pool/page_search.rs`).
+    wanted: pool::Wanted,
     /// The data file imports that are running, by account: set, the flag stops the import at its
     /// next item ([`Job::StopImport`]).
     imports: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,

@@ -6,6 +6,8 @@
 
 use super::*;
 
+mod finding;
+
 fn session(name: &str) -> Session {
     Session::open(Some(temp(name)), quatrelle_model::dates::Clock::new(NOW, 0))
 }

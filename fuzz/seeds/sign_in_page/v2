@@ -1,0 +1,1 @@
+Basic realm="mail", Bearer authorization_uri="https://autodiscover.example.org:8443/oauth2/v2.0/authorize/"{"issuer":"https://login.example.net:8443"}

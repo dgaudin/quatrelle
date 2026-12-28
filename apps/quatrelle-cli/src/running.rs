@@ -232,6 +232,7 @@ fn work_of(j: &Job) -> Work {
         Job::FetchUrl { .. } => Pool("a picture"),
         Job::Discover { .. } => Pool("finding an address's servers"),
         Job::CheckAccount { .. } => Pool("checking an account's settings"),
+        Job::FindSignInPage { .. } => Pool("finding an address's sign-in page"),
         Job::CheckUpdates => Pool("the update check"),
         Job::AskLlm { .. } | Job::ListLlmModels { .. } => Pool("the language model"),
         Job::CheckRevocation { .. } => Pool("a certificate's revocation"),
@@ -281,7 +282,9 @@ fn work_of(j: &Job) -> Work {
         | Job::WorkOffline { .. }
         | Job::SetSync { .. }
         | Job::StopSearch
-        | Job::FindKdcs { .. } => Nothing,
+        | Job::FindKdcs { .. }
+        | Job::StopFindingSignInPage
+        | Job::StopCheck { .. } => Nothing,
     }
 }
 
@@ -405,6 +408,7 @@ fn answer(j: &Job, e: &Event) -> Option<Result<(), String>> {
                 .collect();
             Some(if failed.is_empty() { Ok(()) } else { Err(failed.join("; ")) })
         }
+        (Job::FindSignInPage { find, .. }, Event::SignInPageFound { find: f, .. }) if f == find => Some(Ok(())),
         (Job::CheckUpdates, Event::Releases { error, .. }) => Some(said(error)),
         (Job::AskLlm { id, .. }, Event::LlmAnswered { id: i, error, .. }) if i == id => Some(said(error)),
         (Job::ListLlmModels { url }, Event::LlmModels { url: u, error, .. }) if u == url => Some(said(error)),

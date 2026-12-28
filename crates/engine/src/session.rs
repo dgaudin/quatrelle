@@ -581,6 +581,8 @@ pub struct Session {
     /// oldest first; and how many lookups were asked, each one's number.
     pub kdcs_proposals: std::collections::VecDeque<(String, Option<quatrelle_model::addr::kerberos::KerberosProposal>)>,
     kdcs_asked: u64,
+    /// The sign-in pages looked for as an account is set up (`account.findSignInPage`).
+    pages: accounts::Pages,
     /// The latest check of an account's settings (Connect and Save in its windows), and the
     /// number the last one was asked with.
     account_check: Option<accounts::AccountCheck>,

@@ -243,6 +243,16 @@ pub enum Job {
     /// what the trust is built from (it needn't be saved yet). Answered by
     /// [`Event::KdcsProposed`].
     FindKdcs { email: String, user: String, account: Box<AccountConfig> },
+    /// Look for the page an address's organisation signs its accounts in on (OpenID Connect), as
+    /// its Exchange server announces it: asked of the hosts Autodiscover asks, with no credential
+    /// and without the address. A search still under way for another address is left. Answered by
+    /// [`Event::SignInPageFound`] with the same `find`.
+    FindSignInPage { find: u64, email: String },
+    /// Leave the search for a sign-in page under way: its address changed.
+    StopFindingSignInPage,
+    /// Leave the check `check` and those before it: a browser sign-in waited for isn't any more,
+    /// and nothing it would open does.
+    StopCheck { check: u64 },
     /// Check an account's settings before it's added or its servers change: its incoming server
     /// and its outgoing one each signed in to once, nothing read or written, then left. `password`
     /// is what was typed; `None` takes the one kept for `account.id` (its servers changed, the
@@ -737,6 +747,9 @@ impl Job {
             | Job::Discover { .. }
             // Not an account's yet (or not as it is): asked on a thread of its own.
             | Job::FindKdcs { .. }
+            | Job::FindSignInPage { .. }
+            | Job::StopFindingSignInPage
+            | Job::StopCheck { .. }
             | Job::CheckAccount { .. }
             | Job::WorkOffline { .. }
             | Job::SetSync { .. }

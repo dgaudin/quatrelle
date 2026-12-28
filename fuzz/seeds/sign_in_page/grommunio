@@ -1,0 +1,2 @@
+Bearer client_id="00000002-0000-0ff1-ce00-000000000000", authorization_uri="https://mail.example.org/adfs/oauth2/authorize", issuer_kind="ADFS"
+Basic realm="mail"{"issuer":"https://auth.example.org/realms/exemple","authorization_endpoint":"https://mail.example.org/adfs/oauth2/authorize","token_endpoint":"https://mail.example.org/adfs/oauth2/token"}

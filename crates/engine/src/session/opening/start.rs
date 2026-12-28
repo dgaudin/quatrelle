@@ -36,6 +36,7 @@ impl Session {
             accounts: Vec::new(),
             kdcs_proposals: Default::default(),
             kdcs_asked: 0,
+            pages: Default::default(),
             view: View::Empty,
             list_place: None,
             filter: ListFilter::All,

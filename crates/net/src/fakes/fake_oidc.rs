@@ -4,6 +4,9 @@
 //! page (answered with a redirect carrying a code), the token endpoint with PKCE S256 and
 //! refresh tokens, and a revocation endpoint (RFC 7009) when asked for.
 
+#[cfg(test)]
+pub(crate) mod announcing;
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};

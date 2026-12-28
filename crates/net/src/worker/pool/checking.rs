@@ -37,13 +37,13 @@ impl Pool {
         // asked for, as `Client::connect` does for a password. Nothing is kept by the check, and
         // the token is never logged.
         if account.oauth.as_deref() == Some("oidc") {
-            let sink = self.sink.clone();
+            let (sink, wanted) = (self.sink.clone(), self.wanted.wants_check(check));
             let spawned = std::thread::Builder::new().name("account-check-oidc".into()).spawn(move || {
                 let mut open = |url: &str| -> std::result::Result<(), String> {
                     sink.emit(Event::OpenUrl { url: url.to_string() });
                     Ok(())
                 };
-                let done = crate::oauth::oidc::oidc_sign_in(&account, &mut open, Duration::from_secs(5 * 60));
+                let done = crate::oauth::oidc::oidc_sign_in_while(&account, &mut open, &wanted, Duration::from_secs(5 * 60));
                 let incoming = match done {
                     Ok(s) => {
                         let probed = (|| {

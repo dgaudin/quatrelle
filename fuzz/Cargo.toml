@@ -53,6 +53,7 @@ bin = [
     { name = "webex_text", bench = false, test = false, doc = false, path = "fuzz_targets/net/webex/text.rs" }, # a Webex message's text, read and written
     { name = "webex_store", bench = false, test = false, doc = false, path = "fuzz_targets/net/webex/store.rs" }, # the local copy of the Webex spaces, read back as a hostile file
     { name = "nextcloud", bench = false, test = false, doc = false, path = "fuzz_targets/net/nextcloud.rs" }, # Nextcloud's status, capabilities, Login Flow and Talk answers
+    { name = "sign_in_page", bench = false, test = false, doc = false, path = "fuzz_targets/auth/sign_in_page.rs" }, # an organisation's sign-in page found from a 401's challenges and its authority's document
     { name = "www_authenticate", bench = false, test = false, doc = false, path = "fuzz_targets/auth/www_authenticate.rs" }, # a server's WWW-Authenticate headers, read whole: challenges, parameters, quoted values, within the caps
     { name = "msg", bench = false, test = false, doc = false, path = "fuzz_targets/pst/msg.rs" }, # Outlook message files (.msg)
     { name = "pst", bench = false, test = false, doc = false, path = "fuzz_targets/pst/import.rs" }, # Outlook data file import

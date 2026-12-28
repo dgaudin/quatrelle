@@ -11,6 +11,7 @@ pub mod entries;
 pub mod kerberos;
 pub mod private_network;
 pub(crate) mod providers;
+pub mod sign_in_page;
 pub mod subscriptions;
 pub mod trust;
 

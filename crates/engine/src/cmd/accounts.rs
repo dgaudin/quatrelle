@@ -14,6 +14,7 @@ mod oidc;
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = checking::commands();
     all.extend(kerberos::commands());
+    all.extend(oidc::commands());
     all.extend(delegates::commands());
     all.extend(nextcloud::commands());
     all.extend(vec![

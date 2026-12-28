@@ -815,13 +815,13 @@ pub use directory::{certificates_listed, group_listed, members_listed, people_li
 pub use mailbox::{changes_listed, items_listed, mailboxes_listed, summary_listed};
 
 pub use super::ews_pim::mailtips::mail_tips_read;
+#[cfg(test)]
+pub(crate) use autodiscover::TEST_BASES;
 pub(crate) use autodiscover::autodiscover_legacy_dn;
 pub(crate) use autodiscover::owned as autodiscover_may_name;
-#[cfg(test)]
-pub(crate) use autodiscover::{FIRST_ANSWER, TEST_BASES};
+pub(crate) use autodiscover::{FIRST_ANSWER, address_domain, asked_without_credentials, log_try, on_the_tests_computer};
 use autodiscover::{
-    address_domain, alternative_mailboxes, any_address, archive_mailbox, autodiscover_public, autodiscover_smtp, autodiscover_urls, clean_name,
-    patience,
+    alternative_mailboxes, any_address, archive_mailbox, autodiscover_public, autodiscover_smtp, autodiscover_urls, clean_name, patience,
 };
 pub use autodiscover::{archive_named, autodiscover, autodiscover_as, autodiscover_bearer, autodiscover_kerberos, kerberos_proposal};
 pub use changes::{

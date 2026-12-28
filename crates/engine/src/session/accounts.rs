@@ -14,6 +14,8 @@ mod graph;
 pub(crate) use graph::OUTBOX_MOVES;
 mod importing;
 mod naming;
+mod pages;
+pub(crate) use pages::Pages;
 mod unread;
 mod work;
 pub(in crate::session) use importing::ImportReport;

@@ -96,7 +96,7 @@ pub(super) const MAX_NAME: usize = 120;
 
 /// The domain of an address, when it can name a host (letters, digits, dots and hyphens), in
 /// lower case.
-pub(super) fn address_domain(email: &str) -> Option<String> {
+pub(crate) fn address_domain(email: &str) -> Option<String> {
     let domain = email.rsplit_once('@').map(|(_, d)| d.trim().to_ascii_lowercase()).unwrap_or_default();
     let ok = !domain.is_empty() && domain.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
     ok.then_some(domain)
@@ -122,7 +122,7 @@ pub(super) fn any_address(_: &str) -> bool {
 
 /// A discovery's address asked, for the log: which one of how many, what came of it and the time
 /// it took. Neither the address nor an error's words, which name the account's domain.
-pub(super) fn log_try(which: usize, of: usize, began: Instant, came: &Result<Response>) {
+pub(crate) fn log_try(which: usize, of: usize, began: Instant, came: &Result<Response>) {
     let what = match came {
         Ok(resp) => format!("HTTP {}", resp.status),
         Err(NetError::Io(e)) if e.kind() == std::io::ErrorKind::TimedOut => "no answer in time".into(),
@@ -158,6 +158,19 @@ impl Client {
 pub(super) fn autodiscover_urls(email: &str) -> Vec<String> {
     let Some(domain) = address_domain(email) else { return Vec::new() };
     vec![format!("https://autodiscover.{domain}/autodiscover/autodiscover.xml"), format!("https://{domain}/autodiscover/autodiscover.xml")]
+}
+
+/// The addresses a search asks with no credential about `email`: [`autodiscover_urls`], or those a
+/// test set for it ([`TEST_BASES`]).
+pub(crate) fn asked_without_credentials(email: &str) -> Vec<String> {
+    #[cfg(test)]
+    {
+        let bases = TEST_BASES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((_, urls)) = bases.iter().find(|(a, _)| a == email) {
+            return urls.clone();
+        }
+    }
+    autodiscover_urls(email)
 }
 
 /// `base` with its host replaced by `domain`, its port and path kept: where a test asks about an
@@ -202,13 +215,13 @@ pub(crate) static TEST_BASES: std::sync::Mutex<Vec<(String, Vec<String>)>> = std
 
 /// Tests: the fakes answer in plain HTTP, on this computer or under a name that reaches it.
 #[cfg(test)]
-fn on_the_tests_computer(url: &str) -> bool {
+pub(crate) fn on_the_tests_computer(url: &str) -> bool {
     url.starts_with("http://127.0.0.1")
         || url.starts_with("http://localhost")
         || url.starts_with("http://") && url_host(url).is_some_and(|h| crate::stream::in_test_loopback(&h))
 }
 #[cfg(not(test))]
-fn on_the_tests_computer(_: &str) -> bool {
+pub(crate) fn on_the_tests_computer(_: &str) -> bool {
     false
 }
 
@@ -447,18 +460,7 @@ pub fn kerberos_proposal(email: &str, user: &str, base: Option<&str>, trust: &Tr
     let realm = proposed_realm(user, email)?;
     let urls: Vec<String> = match base {
         Some(b) => vec![b.to_string()],
-        None => {
-            // Where a test asks about an address instead of its domain's servers.
-            #[cfg(test)]
-            {
-                let bases = TEST_BASES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-                if let Some((_, b)) = bases.iter().find(|(a, _)| a == email) { b.clone() } else { autodiscover_urls(email) }
-            }
-            #[cfg(not(test))]
-            {
-                autodiscover_urls(email)
-            }
-        }
+        None => asked_without_credentials(email),
     };
     let body = format!(
         "<?xml version=\"1.0\" encoding=\"utf-8\"?><Autodiscover xmlns=\"http://schemas.microsoft.com/exchange/autodiscover/outlook/requestschema/2006\">\

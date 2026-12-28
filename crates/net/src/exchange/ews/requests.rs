@@ -314,7 +314,9 @@ impl Client {
                 let cs = Client::challenges_of(&resp);
                 for c in &cs {
                     if c.scheme.eq_ignore_ascii_case("bearer") && c.param("authorization_uri").is_some() {
-                        // Never followed; said without its parameters.
+                        // Never followed from here: an account keeps the page it was given, whatever
+                        // its server announces later. Only the search made as an account is set up
+                        // reads one (`oauth/oidc/finding.rs`). Said without its parameters.
                         log::info!("ews: the server's Bearer challenge carries an authorization_uri; it is never followed");
                     }
                 }

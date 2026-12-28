@@ -397,6 +397,9 @@ impl Worker {
             | Job::FetchCalendar { .. }
             | Job::Discover { .. }
             | Job::FindKdcs { .. }
+            | Job::FindSignInPage { .. }
+            | Job::StopFindingSignInPage
+            | Job::StopCheck { .. }
             | Job::CheckAccount { .. }
             | Job::SignIn { .. }
             | Job::ForgetSignIn { .. }

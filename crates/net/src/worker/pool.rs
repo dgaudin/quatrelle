@@ -23,6 +23,8 @@ mod importing;
 #[cfg(test)]
 pub(super) use importing::{kept, said_copied};
 mod llm;
+mod page_search;
+pub(super) use page_search::Wanted;
 mod signing_in;
 mod signing_out;
 pub(super) mod talk;
@@ -190,6 +192,7 @@ impl Pool {
             nextcloud_jobs: meetings::NextcloudJobs::new(tokens),
             offline: false,
             search: Arc::new(AtomicU64::new(0)),
+            wanted: page_search::Wanted::default(),
             imports: Arc::default(),
             teams: None,
             talk: HashMap::new(),
@@ -352,6 +355,9 @@ impl Pool {
                     log::warn!("kerberos proposal: {e}");
                 }
             }
+            Job::FindSignInPage { find, email } => self.find_sign_in_page(find, email),
+            Job::StopFindingSignInPage => self.wanted.leave_search(),
+            Job::StopCheck { check } => self.wanted.leave_checks(check),
             Job::CheckAccount { check, account, password, smtp_password } => self.check_account(check, account, password, smtp_password),
             Job::ImportPst { account, path } => self.import_pst(account, path, None),
             Job::ResumeImport { account, path, allow_changed } => self.import_pst(account, path, Some(allow_changed)),

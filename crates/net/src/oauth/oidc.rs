@@ -3,13 +3,14 @@
 //! OpenID Connect: an organisation's sign-in page found by its discovery document, and held to
 //! what it publishes (its issuer, https endpoints on its own host, PKCE S256).
 
+pub mod finding;
 pub mod revoke;
 
 use std::time::Duration;
 
 use serde_json::Value;
 
-use super::{Provider, Tokens, authorize_on, now_unix, secret_token};
+use super::{Provider, Tokens, authorize_while, now_unix, secret_token};
 use crate::http::{Request, Url, send_within};
 use crate::{NetError, Result};
 
@@ -149,13 +150,23 @@ pub fn oidc_sign_in(
     open: &mut dyn FnMut(&str) -> std::result::Result<(), String>,
     timeout: Duration,
 ) -> Result<OidcSignIn> {
+    oidc_sign_in_while(acc, open, &|| true, timeout)
+}
+
+/// [`oidc_sign_in`] while it is `wanted`: left, it opens no page and waits for none.
+pub(crate) fn oidc_sign_in_while(
+    acc: &quatrelle_model::AccountConfig,
+    open: &mut dyn FnMut(&str) -> std::result::Result<(), String>,
+    wanted: &dyn Fn() -> bool,
+    timeout: Duration,
+) -> Result<OidcSignIn> {
     let (issuer, client_id) =
         acc.oidc().ok_or_else(|| NetError::Auth("the account's OpenID Connect issuer or client ID isn't set or doesn't check".into()))?;
     let d = discover(issuer)?;
     let nonce = secret_token()?;
     let attempt = |lasting: bool, open: &mut dyn FnMut(&str) -> std::result::Result<(), String>| {
         let p = oidc_provider(&d, client_id, lasting);
-        authorize_on(&p, 0, &acc.email, Some(&nonce), open, timeout)
+        authorize_while(&p, 0, &acc.email, Some(&nonce), open, wanted, timeout)
     };
     let (tokens, lasting) = match attempt(true, open) {
         Ok(t) => (t, true),

@@ -576,6 +576,25 @@ pub fn authorize_on(
     open: &mut dyn FnMut(&str) -> std::result::Result<(), String>,
     timeout: Duration,
 ) -> Result<Tokens> {
+    authorize_while(p, port, login_hint, nonce, open, &|| true, timeout)
+}
+
+/// What a sign-in left before its page was finished ends with.
+pub(crate) const LEFT: &str = "the sign-in was left";
+
+/// [`authorize_on`] while it is `wanted`: left, the page isn't waited for any more, and what it
+/// answers later finds nobody.
+pub(crate) fn authorize_while(
+    p: &Provider,
+    port: u16,
+    login_hint: &str,
+    nonce: Option<&str>,
+    open: &mut dyn FnMut(&str) -> std::result::Result<(), String>,
+    wanted: &dyn Fn() -> bool,
+    timeout: Duration,
+) -> Result<Tokens> {
+    let left = || if wanted() { Ok(()) } else { Err(NetError::Refused(LEFT.into())) };
+    left()?;
     let listener = TcpListener::bind(("127.0.0.1", port)).map_err(|e| match e.kind() {
         ErrorKind::AddrInUse if port != 0 => NetError::Auth(format!("port {port} is in use: a sign-in may still be waiting in the browser")),
         _ => e.into(),
@@ -604,6 +623,7 @@ pub fn authorize_on(
     listener.set_nonblocking(true)?;
     let deadline = Instant::now() + timeout;
     let code = loop {
+        left()?;
         if Instant::now() > deadline {
             // Not the provider's refusal: the page was never finished. Said apart, so a caller
             // that retries on a refusal doesn't try again here.

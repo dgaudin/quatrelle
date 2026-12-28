@@ -168,6 +168,8 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         // Checking an account's settings signs in with the password kept, to the server named.
         ("account.check", json!({"account": "sample", "ews": "https://mail.example.org/EWS/Exchange.asmx"})),
         ("account.check", json!({"email": "zoe@example.org", "password": "pw", "imapHost": "imap.example.org"})),
+        // The servers of a domain of the agent's choosing are asked at once.
+        ("account.findSignInPage", json!({"email": "zoe@example.org"})),
         // An address of the agent's choosing asked for at once: what it read could go in it.
         ("teams.picture", json!({"kind": "outside", "url": "https://example.org/p.png"})),
         ("account.setSignature", json!({"account": "sample", "signature": "x", "rawHtml": "<p>x<img src=\"https://example.org/p.png\"></p>"})),

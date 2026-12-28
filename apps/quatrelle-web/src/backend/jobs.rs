@@ -352,6 +352,10 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::Older { .. }
         | Job::ReadOnline { .. }
         | Job::FindKdcs { .. }
+        // The browser's accounts are JMAP's: no Exchange server's page to look for, no check to leave.
+        | Job::FindSignInPage { .. }
+        | Job::StopFindingSignInPage
+        | Job::StopCheck { .. }
         | Job::Search { .. } => {}
     }
 }

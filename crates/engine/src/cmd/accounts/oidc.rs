@@ -2,9 +2,44 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The organisation's own sign-in page (OpenID Connect): the `oidcIssuer` / `oidcClientId`
 //! pair as `account.add` and `account.update` take it — both or neither, on an Exchange
-//! server's account.
+//! server's account; and `account.findSignInPage`, which looks for the page an address's Exchange
+//! server announces.
 
 use super::*;
+use quatrelle_model::addr::sign_in_page::{OIDC_CLIENT_ID, page_shown};
+
+pub(super) fn commands() -> Vec<CommandSpec> {
+    vec![CommandSpec::new("account.findSignInPage", "Find the organisation's sign-in page", "File › Accounts", find_sign_in_page).params(
+        r#"{"email": string, "again"?: bool} or {"stop": true}: asks the address's Exchange server which page its organisation signs in on (OpenID Connect), with no credential and without the address, and the page itself nothing; asks once, or anew with "again"; call again for the answer: {"pending": true}, {"found": false}, or {"found": true, "issuer", "clientId" (the one usually registered), "host", "off"?: the address's domain when the page isn't on it, "imitates": bool}. Nothing is set: account.add or account.update takes the pair. "stop" leaves the search under way"#,
+    ).asks()]
+}
+
+/// `account.findSignInPage`: the answer when it's known, else the search begun.
+fn find_sign_in_page(s: &mut Session, v: &Value) -> CmdResult {
+    if p::bool(v, "stop") == Some(true) {
+        s.stop_finding_sign_in_page();
+        return Ok(json!({}));
+    }
+    let email = p::req_str(v, "email")?.trim().to_ascii_lowercase();
+    if !quatrelle_model::addr::is_valid_email(&email) {
+        return Err(CmdError::Params(format!("`{email}` is not an email address")));
+    }
+    let again = p::bool(v, "again") == Some(true);
+    if s.sign_in_page_sought() == Some(email.as_str()) {
+        return Ok(json!({"pending": true}));
+    }
+    match s.sign_in_page(&email).filter(|_| !again) {
+        Some(Some(issuer)) => {
+            let Some(shown) = page_shown(&email, issuer) else { return Ok(json!({"found": false})) };
+            Ok(json!({"found": true, "issuer": issuer, "clientId": OIDC_CLIENT_ID, "host": shown.host, "off": shown.off, "imitates": shown.imitates}))
+        }
+        Some(None) => Ok(json!({"found": false})),
+        None => {
+            s.find_sign_in_page(&email);
+            Ok(json!({"pending": true}))
+        }
+    }
+}
 
 /// `oidcIssuer` / `oidcClientId`: the organisation's OpenID Connect sign-in page and the public
 /// client id, each checked by `valid` (which returns the value to keep). `None` when not given;

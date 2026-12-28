@@ -495,5 +495,5 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
         &["teams.forward", "teams.replyPrivately"],
     ),
     ("lets go of a copy of what Teams' servers keep", &["teams.deleteSetAside", "teams.fileGone"]),
-    ("stops waiting for a sign-in in the browser: nothing is sent, nothing is kept", &["nextcloud.cancelSignIn"]),
+    ("stops waiting for a sign-in in the browser: nothing is sent, nothing is kept", &["nextcloud.cancelSignIn", "account.stopCheck"]),
 ];

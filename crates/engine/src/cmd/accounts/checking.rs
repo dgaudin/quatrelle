@@ -11,7 +11,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         r#"{…account.add's params} or {"account": string, …account.update's params, "password"?: string (a new one; else the one kept)}: each server signed in to once, nothing sent or kept; returns {"check": number}, and the session's account check says how it went"#,
     )
     // It signs in with the password kept, to the servers the params name.
-    .asks()]
+    .asks(),
+    CommandSpec::new("account.stopCheck", "Stop checking account settings", "File › Accounts", |s, _| {
+        s.stop_account_check();
+        Ok(json!({}))
+    })
+    .params("{}: leaves the check under way: its sign-in page isn't waited for any more")]
 }
 
 fn check_account(s: &mut Session, v: &Value) -> CmdResult {
@@ -23,6 +28,8 @@ fn check_account(s: &mut Session, v: &Value) -> CmdResult {
         let NewAccount { config, password, smtp_password, .. } = new_account(s, v)?;
         (config, password, smtp_password)
     };
+    // A page signs in: a password typed before it was chosen goes no further.
+    let password = password.filter(|_| config.oauth.as_deref() != Some("oidc"));
     let check = s.check_settings(config, password, smtp_password);
     Ok(json!({"check": check}))
 }

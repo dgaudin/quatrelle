@@ -236,6 +236,14 @@ pub enum Event {
         email: String,
         proposal: Option<crate::addr::kerberos::KerberosProposal>,
     },
+    /// The page an address's organisation signs its accounts in on ([`Job::FindSignInPage`] with
+    /// this `find`): the issuer its Exchange server announces, or `None` when it announces none
+    /// that can be proposed. Nothing was sent to the issuer yet: the user confirms it first.
+    SignInPageFound {
+        find: u64,
+        email: String,
+        issuer: Option<String>,
+    },
     /// Show this page in the browser (an OAuth sign-in page).
     OpenUrl {
         url: String,
