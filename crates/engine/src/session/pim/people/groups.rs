@@ -84,7 +84,7 @@ fn hexed(text: &str) -> Option<String> {
 /// [`placed_ref`]): its uid, or its reference.
 pub(crate) fn local_card(item_id: &str) -> Option<String> {
     let named = local_text(item_id)?;
-    let Some(placed) = named.strip_prefix(PART) else { return Some(named) };
+    let Some(placed) = named.strip_prefix(PART) else { return Some(named::by_uid(&named).into_owned()) };
     let mut parts = placed.splitn(3, PART);
     Some(card_ref(parts.next()?, parts.next()?, parts.next()?))
 }

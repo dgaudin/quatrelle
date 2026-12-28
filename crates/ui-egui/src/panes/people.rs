@@ -298,7 +298,7 @@ fn picture<'a>(
     if on_screen && p.card.photo.is_none() {
         let who = p.who();
         if !s.card_photo_known(&who) {
-            acts.push(Action::Run("contact.photo", json!({ "uid": who })));
+            acts.push(Action::Run("contact.photo", picking::about(&who, json!({}))));
         }
     }
     s.card_photo(p)

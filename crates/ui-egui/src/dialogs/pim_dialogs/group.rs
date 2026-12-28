@@ -161,7 +161,7 @@ impl GroupForm {
         let name = quatrelle_engine::model::pim::plain_name(&c.display());
         let theirs = |typed: &str, was: &str, now: &str| typed != was && was != now && typed != now;
         let changed = theirs(&self.name, &self.name_was, &name) || theirs(&self.note, &self.note_was, &c.note);
-        let mut p = json!({"uid": uid, "add": people, "remove": self.removed.iter().collect::<Vec<_>>()});
+        let mut p = crate::people::picking::about(uid, json!({"add": people, "remove": self.removed.iter().collect::<Vec<_>>()}));
         if self.name != name && self.name != self.name_was {
             p["name"] = json!(self.name);
         }

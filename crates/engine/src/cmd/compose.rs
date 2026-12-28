@@ -121,7 +121,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"html": string (as another program puts it on the clipboard: its tables stay tables, sent as they are), "at"?: number (the character it goes in at; default the end)} (answers {"at": where the cursor goes, "tables": the message's tables})"#)
         .when(has_compose),
         CommandSpec::new("compose.attachItem", "Attach item", "Message › Insert", attach_item)
-            .params(r#"{"kind": "message" | "contact" | "event", "id": string (a contact's uid, or its `ref`)}"#)
+            .params(r#"{"kind": "message" | "contact" | "event", "id": string (a contact's uid; or, for a contact, "ref": string, as contact.list gives it)}"#)
             .when(has_compose),
         // Messages dragged from the list onto the message (issue #270).
         CommandSpec::new("compose.attachMessages", "Attach messages", "Message › Insert", attach_messages)
@@ -372,8 +372,12 @@ pub(super) fn attach(s: &mut Session, v: &Value) -> CmdResult {
 pub(super) fn attach_item(s: &mut Session, v: &Value) -> CmdResult {
     let kind =
         p::str(v, "kind").and_then(crate::ItemKind::from_code).ok_or_else(|| CmdError::Params("`kind` is message, contact or event".into()))?;
-    let id = p::req_str(v, "id")?;
-    let a = s.item_attachment(kind, id)?;
+    let id = match crate::session::pim::named_in(&json!({"ref": v.get("ref"), "uid": v.get("id")}))? {
+        // A contact, as every command about one takes it; anything else by its id as it is.
+        Some(who) if kind == crate::ItemKind::Contact => who,
+        _ => p::req_str(v, "id")?.to_string(),
+    };
+    let a = s.item_attachment(kind, &id)?;
     let c = s.compose.as_mut().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
     if compose_size(c) + a.data.len() > ATTACH_MAX {
         return Err(CmdError::Failed("attachments are limited to 25 MB in total".into()));

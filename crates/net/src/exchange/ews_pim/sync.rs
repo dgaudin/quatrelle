@@ -80,6 +80,7 @@ pub(crate) fn salvage(out: DavSync, refused: &[Tombstone], e: NetError) -> Resul
         deleted,
         pushed_events: out.pushed_events,
         pushed_cards: out.pushed_cards,
+        cards_from: out.cards_from,
         book_changes_done: out.book_changes_done,
         book_changes_refused: out.book_changes_refused,
         gone_events: out.gone_events,

@@ -512,7 +512,7 @@ impl MailApp {
         self.sync_quote_words();
         let result = self.session.run(id, &params);
         let kept = dialogs::RuleAsk::may_ask(id).then(|| params.clone());
-        let moved = params.get("uid").and_then(Value::as_str).filter(|_| id == "contact.move").map(str::to_string);
+        let moved = params.get("ref").or(params.get("uid")).and_then(Value::as_str).filter(|_| id == "contact.move").map(str::to_string);
         // The params may carry what was typed (a password): wiped once the command has read them.
         wipe_strings(&mut params);
         match result {

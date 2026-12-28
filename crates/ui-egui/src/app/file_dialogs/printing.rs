@@ -485,7 +485,7 @@ impl MailApp {
             }
             What::Mail { .. } => return Err("open a message first".into()),
             What::Calendar { from, to, style } => printed("calendar.exportPdf", json!({"from": from, "to": to, "style": style.code()}))?,
-            What::People { picked: Some(uid), only_picked: true, .. } => printed("contact.exportPdf", json!({"uid": uid}))?,
+            What::People { picked: Some(uid), only_picked: true, .. } => printed("contact.exportPdf", crate::people::picking::about(uid, json!({})))?,
             What::People { listed, .. } => here(s.people_doc(listed)),
             What::Tasks { picked: Some(uid), only_picked: true, .. } => printed("task.exportPdf", json!({"uid": uid}))?,
             What::Tasks { list: (list, query, completed), .. } => here(s.tasks_doc(list, query, *completed)),

@@ -404,7 +404,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!(s.people(q).iter().map(|x| json!({"uid": x.card.uid, "name": x.card.display(), "emails": x.card.emails, "phones": x.card.phones, "org": x.card.org, "title": x.card.title, "account": x.account, "book": x.book, "ref": x.who})).collect::<Vec<_>>()))
         })
         .key("F11")
-        .params(r#"{"query"?: string} → [{"uid", "ref", "name", "emails", "phones", "org", "title", "account", "book"}] (`ref` is that contact's alone and goes wherever its `uid` does: a uid that another account or address book has too is refused)"#),
+        .params(r#"{"query"?: string} → [{"uid", "ref", "name", "emails", "phones", "org", "title", "account", "book"}] (`ref` is that contact's alone, and the commands that take its `uid` take it instead: a uid that another account or address book has too is refused)"#),
         CommandSpec::new("contact.addressBook", "Address book", "Message › Names", |s, v| {
             let source = p::str(v, "source").map_or_else(|| s.prefs.address_book.clone(), str::to_string);
             if s.for_agent() && source.starts_with("directory:") {
@@ -436,19 +436,18 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         // A contact's address is one the sender check knows.
         .asks_when(gives_addresses),
         CommandSpec::new("contact.update", "Edit contact", "People › Contact", |s, v| {
-            let uid = p::req_str(v, "uid")?.to_string();
-            picture_kept(s, None, Some(&uid), v)?;
-            let current = s.find_person(&uid).map(|x| x.card).ok_or_else(|| s.no_contact(&uid))?;
+            let who = p::contact(v)?;
+            picture_kept(s, None, Some(&who), v)?;
+            let current = s.find_person(&who).map(|x| x.card).ok_or_else(|| s.no_contact(&who))?;
             let c = card_from(v, current)?;
-            s.update_card_picture(&uid, p::str(v, "photo").is_some(), |x| *x = c)
+            s.update_card_picture(&who, p::str(v, "photo").is_some(), |x| *x = c)
         })
-        .params(r#"{"uid": string (or its `ref`), … the fields of contact.create to change}"#)
+        .params(r#"{"uid": string (or "ref": string, as contact.list gives it), … the fields of contact.create to change}"#)
         .asks_when(gives_addresses),
         CommandSpec::new("contact.delete", "Delete contact", "People › Contact", |s, v| {
-            let uid = p::req_str(v, "uid")?.to_string();
-            s.delete_card(&uid)
+            s.delete_card(&p::contact(v)?)
         })
-        .params(r#"{"uid": string (or its `ref`)}"#)
+        .params(r#"{"uid": string (or "ref": string, as contact.list gives it)}"#)
         // Gone for good, from its server too: nothing brings it back.
         .asks(),
         CommandSpec::new("contact.favorite", "Add to Favorites", "People › Contact", |s, v| {
@@ -456,12 +455,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"email": string, "on"?: bool (else the opposite of how they stand)}"#),
         CommandSpec::new("contact.photo", "Contact picture", "People › Contact", |s, v| {
-            match p::str(v, "uid") {
-                Some(uid) => s.fetch_card_photo(uid),
+            match crate::session::pim::named_in(v)? {
+                Some(who) => s.fetch_card_photo(&who),
                 None => s.fetch_person_photo(p::str(v, "account"), p::str(v, "email").unwrap_or_default()),
             }
         })
-        .params(r#"{"uid": string (or its `ref`: a contact's own picture, else the directory's)} or {"email": string, "account"?: string} (that of the contact at that address, else the one Exchange's directory keeps for it)"#),
+        .params(r#"{"uid": string (or "ref": string, as contact.list gives it: a contact's own picture, else the directory's)} or {"email": string, "account"?: string} (that of the contact at that address, else the one Exchange's directory keeps for it)"#),
         CommandSpec::new("contact.fromMessage", "Add sender to contacts", "Reading pane", |s, _| {
             let from = s.reading.as_ref().and_then(|r| r.parsed.as_ref()).map(|p| p.from.clone()).ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
             if from.email.trim().is_empty() {

@@ -70,8 +70,10 @@ impl Pushed for StoredEvent {
 }
 
 impl Pushed for StoredCard {
+    /// Its uid in its address book: another book can have a contact of the same one. An Exchange
+    /// contact's is its item's own, whichever book it's in.
     fn same(&self, other: &Self) -> bool {
-        self.card.uid == other.card.uid
+        self.card.uid == other.card.uid && (self.book == other.book || self.made_again() || other.made_again())
     }
     fn href(&self) -> &str {
         &self.href
@@ -461,5 +463,32 @@ mod tests {
         assert!(!looks_for_calendars(&at("imap.gmail.com")));
         assert!(!looks_for_calendars(&AccountConfig { oauth: Some("microsoft".into()), ..at("imap.fastmail.com") }));
         assert!(!looks_for_calendars(&AccountConfig { ews: Some("https://mail.example/EWS/Exchange.asmx".into()), ..at("mail.example") }));
+    }
+
+    /// A contact made by the sync before, not taken in by the window yet, gives its item to that
+    /// contact alone: not to one of the same uid still to be made in another book, which would then
+    /// be written over it. On Exchange, whose uid is the item's own, a contact moved meanwhile is
+    /// still the same.
+    #[test]
+    fn a_contact_made_gives_its_item_to_no_other() {
+        use quatrelle_model::vcard::Card;
+        let card = |book: &str, href: &str| StoredCard {
+            book: book.into(),
+            href: href.into(),
+            card: Card { uid: "ana-1".into(), ..Default::default() },
+            dirty: true,
+            ..Default::default()
+        };
+        let hrefs = |saved: &[StoredCard]| saved.iter().map(|c| c.href.clone()).collect::<Vec<_>>();
+        let mut list = VecDeque::new();
+        record(&mut list, &[card("/a/", "/a/ana-1.vcf")]);
+        let mut saved = [card("/b/", ""), card("/a/", "")];
+        carry(&mut list, &mut saved);
+        assert_eq!(hrefs(&saved), ["", "/a/ana-1.vcf"]);
+        let mut list = VecDeque::new();
+        record(&mut list, &[card("ews:book:F1", "contact:C9")]);
+        let mut saved = [card("ews:contacts", "contact:C1")];
+        carry(&mut list, &mut saved);
+        assert_eq!(hrefs(&saved), ["contact:C9"]);
     }
 }

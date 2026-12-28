@@ -122,7 +122,8 @@ fn a_contact_moved_on_exchange_keeps_its_item() {
     assert_eq!(s.pim[&id].card_bases["contact:C1"].book, "ews:contacts");
     // The next one moved it: under the item Exchange gave it there.
     let moved = StoredCard { href: "contact:C9".into(), dirty: false, ..card(&s, &id, "C1").clone() };
-    s.apply_dav(&id, &DavSync { carddav_home: Some("ews".into()), pushed_cards: vec![moved], ..Default::default() });
+    let from = [("contact:C9".to_string(), "contact:C1".to_string())].into();
+    s.apply_dav(&id, &DavSync { carddav_home: Some("ews".into()), pushed_cards: vec![moved], cards_from: from, ..Default::default() });
     let done_move = card(&s, &id, "C1");
     assert_eq!((done_move.href.as_str(), done_move.book.as_str(), done_move.dirty), ("contact:C9", "ews:book:F1", false));
     assert!(s.pim[&id].card_bases.is_empty() && s.pim[&id].deleted.is_empty());
@@ -182,7 +183,9 @@ fn a_card_moved_on_carddav_is_deleted_where_it_was_only_once_made() {
     assert!(s.pim[&id].deleted.is_empty() && card(&s, &id, "ana").dirty);
     // Made in B: the copy in A goes at the next sync.
     let made = StoredCard { href: format!("{b}ana.vcf"), etag: "e2".into(), dirty: false, ..card(&s, &id, "ana").clone() };
-    s.apply_dav(&id, &DavSync { carddav_home: Some("https://dav.studio.example/card/zoe/".into()), pushed_cards: vec![made], ..Default::default() });
+    let from = [(made.href.clone(), format!("{a}ana.vcf"))].into();
+    let home = Some("https://dav.studio.example/card/zoe/".into());
+    s.apply_dav(&id, &DavSync { carddav_home: home, pushed_cards: vec![made], cards_from: from, ..Default::default() });
     let p = &s.pim[&id];
     assert_eq!(p.deleted.iter().map(|t| (t.href.as_str(), t.etag.as_str())).collect::<Vec<_>>(), [(format!("{a}ana.vcf").as_str(), "e1")]);
     assert_eq!(card(&s, &id, "ana").href, format!("{b}ana.vcf"));
@@ -345,7 +348,8 @@ fn a_card_moved_to_another_account_is_deleted_where_it_was_only_once_made_there(
     s.take_jobs();
     let copy = s.pim[&ana].cards.iter().find(|c| c.card.uid == new_uid).cloned().unwrap();
     let made = StoredCard { href: format!("{book_a}{new_uid}.vcf"), etag: "e9".into(), dirty: false, ..copy };
-    s.apply_dav(&ana, &DavSync { carddav_home: Some(home_a.into()), pushed_cards: vec![made], ..Default::default() });
+    let from = [(made.href.clone(), String::new())].into();
+    s.apply_dav(&ana, &DavSync { carddav_home: Some(home_a.into()), pushed_cards: vec![made], cards_from: from, ..Default::default() });
     let p = &s.pim[&zoe];
     assert_eq!(p.deleted.iter().map(|t| t.href.as_str()).collect::<Vec<_>>(), [format!("{book_z}bo.vcf").as_str()]);
     assert!(p.moves_out.is_empty());

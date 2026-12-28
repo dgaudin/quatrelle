@@ -566,13 +566,16 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
             None => c.post("/me/contacts", &body),
         };
         match r {
-            Ok(v) => out.pushed_cards.push(StoredCard {
-                book: CONTACTS.into(),
-                href: format!("contact:{}", s(&v, "id")),
-                etag: s(&v, "changeKey"),
-                card: k.card.clone(),
-                dirty: false,
-            }),
+            Ok(v) => {
+                let now = StoredCard {
+                    book: CONTACTS.into(),
+                    href: format!("contact:{}", s(&v, "id")),
+                    etag: s(&v, "changeKey"),
+                    card: k.card.clone(),
+                    dirty: false,
+                };
+                out.card_stored(k, now);
+            }
             Err(x) => out.errors.push(format!("{}: {x}", k.card.display())),
         }
     }

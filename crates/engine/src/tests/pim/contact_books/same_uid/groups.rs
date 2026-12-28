@@ -49,14 +49,14 @@ fn what_is_done_to_one_of_two_groups_leaves_the_other_alone() {
         let (mut s, ids) = teams(&format!("twin-teams-{at}"));
         let other = s.pim[&ids[1 - at]].clone();
         let who = named(&mut s, TEAMS[at]);
-        s.run("group.update", &json!({"uid": who, "add": ["mia@studio.example"]})).unwrap();
-        let listed = s.run("group.members", &json!({"uid": who})).unwrap();
+        s.run("group.update", &json!({"ref": who, "add": ["mia@studio.example"]})).unwrap();
+        let listed = s.run("group.members", &json!({"ref": who})).unwrap();
         let listed: Vec<&str> = listed["members"].as_array().unwrap().iter().filter_map(|m| m["email"].as_str()).collect();
         assert_eq!(listed, [member(at), "mia@studio.example"]);
-        s.run("group.copy", &json!({"uid": who, "book": book(at, "b")})).unwrap();
+        s.run("group.copy", &json!({"ref": who, "book": book(at, "b")})).unwrap();
         let copy = cards(&s, &ids[at]).last().unwrap();
         assert!(copy.book == book(at, "b") && copy.card.group_members().len() == 2, "{copy:?}");
-        s.run("contact.delete", &json!({"uid": who})).unwrap();
+        s.run("contact.delete", &json!({"ref": who})).unwrap();
         assert_eq!(s.pim[&ids[1 - at]], other);
         assert_eq!(cards(&s, &ids[at]).iter().map(|c| c.card.uid == "team").collect::<Vec<_>>(), [false, false], "Ana and the copy stay");
         done(s);
@@ -78,8 +78,8 @@ fn a_message_to_one_of_two_groups_goes_to_its_own_people() {
     done(s);
 }
 
-/// The reference a draft has from before there were two: its own account's group when it's written
-/// from there, else neither, to be chosen again. A group alone keeps the one it had.
+/// The reference a draft has from before there were two names neither now, whichever account it's
+/// sent from, its own included: it's to be chosen again. A group alone keeps the one it had.
 #[test]
 fn a_groups_reference_from_before_is_never_the_others() {
     let (mut s, ids) = teams("twin-teams-draft");
@@ -91,11 +91,28 @@ fn a_groups_reference_from_before_is_never_the_others() {
     s.pim_mut(&ids[1]).cards.push(theirs);
     s.save_pim(&ids[1]);
     assert_ne!(addressee(&s, TEAMS[0]).item_id, before.item_id);
-    assert_eq!(goes_to(&mut s, Some(&ids[0]), &before), [member(0)], "from its account");
-    for from in [None, Some(third.as_str())] {
-        let e = s.people_expand(from, &before).unwrap_err().to_string();
+    for from in [None, Some(third.as_str()), Some(ids[0].as_str()), Some(ids[1].as_str())] {
+        let e = s.people_expand(from, &before).expect_err(&format!("{from:?}")).to_string();
         assert!(e.contains("choose the one you mean again"), "{from:?}: {e}");
     }
+    done(s);
+}
+
+/// A group whose uid is written as another's reference: written to, it's its own people who get the
+/// message.
+#[test]
+fn a_groups_uid_written_as_a_reference_is_its_own() {
+    let (mut s, ids) = teams("twin-teams-written");
+    let victim = named(&mut s, TEAMS[0]);
+    let mut team = stored(0, "b", &victim, "Mallory's team");
+    team.card.emails.clear();
+    team.card.extra = vec!["KIND:group".into(), "MEMBER:mailto:mallory@elsewhere.example".into()];
+    s.pim_mut(&ids[0]).cards.push(team);
+    s.save_pim(&ids[0]);
+    let who = addressee(&s, "Mallory's team");
+    assert_eq!(goes_to(&mut s, None, &who), ["mallory@elsewhere.example"]);
+    let who = addressee(&s, TEAMS[0]);
+    assert_eq!(goes_to(&mut s, None, &who), [member(0)]);
     done(s);
 }
 

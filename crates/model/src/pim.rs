@@ -324,6 +324,9 @@ pub struct HeldDeletion {
     /// Its server is to tell the organizer nothing as it deletes it ([`Tombstone::quiet`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub quiet: bool,
+    /// A contact's address book: another of its uid can be in another.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub book: String,
 }
 
 /// The most deletions [`Pim::held`] keeps (the oldest go first).
@@ -604,6 +607,12 @@ pub struct DavSync {
     /// Changes stored on the server, with their new addresses and etags.
     pub pushed_events: Vec<StoredEvent>,
     pub pushed_cards: Vec<StoredCard>,
+    /// The item each of [`DavSync::pushed_cards`] was sent from, by the item it has now, when it
+    /// has another: the one it had before (moved, or made again by the server), or none (empty: a
+    /// new contact). The contact here that's meant is the one of that item: another of its uid, in
+    /// another address book, never is.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub cards_from: BTreeMap<String, String>,
     /// The server's notes, read in full (`None`: it keeps none, so notes stay on this
     /// computer), and the notes stored there this time.
     #[serde(default)]
@@ -704,10 +713,11 @@ pub struct DavSync {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub set_aside: Vec<RefusedChange>,
     /// Contacts changed here whose change the server's copy won over (CardDAV: changed there
-    /// meanwhile, or refused for that card alone), by UID: no longer sent, the version here set
-    /// aside as an appointment's is, and the server's copy, read in the same sync, in its place.
+    /// meanwhile, or refused for that card alone), by address book and UID: no longer sent, the
+    /// version here set aside as an appointment's is, and the server's copy, read in the same sync,
+    /// in its place.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub cards_set_aside: Vec<String>,
+    pub cards_set_aside: Vec<(String, String)>,
     /// Guests' own copies of meetings (never stored, [`Pim::guest_copies`]) found on the server
     /// as the server put them there, by UID, and answered over that copy: the server takes the
     /// answer to the organizer, so it isn't mailed from here.
@@ -731,6 +741,16 @@ pub struct DavSync {
     /// [`Pim::auto_schedule`]); `None`: not known this time, what was known stays.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_schedule: Option<bool>,
+}
+
+impl DavSync {
+    /// The contact `sent` was stored on the server as `now`.
+    pub fn card_stored(&mut self, sent: &StoredCard, now: StoredCard) {
+        if sent.href != now.href {
+            self.cards_from.insert(now.href.clone(), sent.href.clone());
+        }
+        self.pushed_cards.push(now);
+    }
 }
 
 impl Pim {

@@ -41,7 +41,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             ui.label(RichText::new(tl!("This contact will be deleted, along with everything kept about them. This can't be undone.")).color(t.dim));
             let (ok, cancel) = danger_buttons(ui, t, "Delete", true);
             if ok {
-                acts.push(Action::Run("contact.delete", json!({"uid": uid})));
+                acts.push(Action::Run("contact.delete", crate::people::picking::about(uid, json!({}))));
                 return false;
             }
             !cancel

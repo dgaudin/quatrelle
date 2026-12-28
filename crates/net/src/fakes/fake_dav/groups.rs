@@ -105,7 +105,7 @@ fn a_group_changed_here_keeps_what_isnt_read() {
         // Changed there meanwhile: the server's stays, the change here set aside.
         server.data.lock().unwrap().put(&format!("{BOOK}g.vcf"), &text.replace("FN:Amis", "FN:Atelier"));
         let out = sync(&dav, USER, "imap.example", &pim, 300, Zone::UTC).unwrap();
-        assert_eq!(out.cards_set_aside, ["g"]);
+        assert_eq!(out.cards_set_aside.iter().map(|(_, uid)| uid.as_str()).collect::<Vec<_>>(), ["g"]);
         assert!(there(&server, "g").contains("FN:Atelier"));
     }
 }

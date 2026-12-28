@@ -14,6 +14,8 @@ mod view;
 pub(super) use folder::folder;
 pub(super) use view::view;
 
+use crate::people::picking::about;
+
 /// Home: New, Delete, Communicate, Current view, Actions, Share, Tags and Find.
 pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widgets::Groups, acts: &mut Vec<Action>) {
     let t = st.tokens;
@@ -102,7 +104,7 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
         if r.on_hover_text(tl!("Their card as a file on a new message, to address and send")).clicked()
             && let Some(p) = picked
         {
-            acts.push(Action::Run("contact.forward", json!({"uid": p.who()})));
+            acts.push(Action::Run("contact.forward", about(&p.who(), json!({}))));
         }
         let (items, why) = permission_books(s);
         sharing::button(ui, &t, Icon::People, "Share contacts", &items, why, true, false, acts);
@@ -210,7 +212,7 @@ fn move_button(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<quatr
                 if ui.button(crate::people::book_label(b, email, accounts)).clicked()
                     && let Some(p) = picked
                 {
-                    acts.push(Action::Run("contact.move", json!({"uid": p.who(), "account": account, "book": b.id})));
+                    acts.push(Action::Run("contact.move", about(&p.who(), json!({"account": account, "book": b.id}))));
                     ui.close();
                 }
             }
@@ -244,14 +246,14 @@ fn tags(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<quatrelle_en
                 })
                 .inner;
             if clicked {
-                acts.push(Action::Run("contact.categorize", json!({"uid": p.who(), "category": c.name, "on": !on})));
+                acts.push(Action::Run("contact.categorize", about(&p.who(), json!({"category": c.name, "on": !on}))));
                 ui.close();
             }
         }
         // A category on the card the list doesn't have (put there elsewhere): it can go.
         for name in p.card.categories.iter().filter(|n| !s.prefs.categories.iter().any(|c| c.name.eq_ignore_ascii_case(n))) {
             if ui.selectable_label(true, name.as_str()).clicked() {
-                acts.push(Action::Run("contact.categorize", json!({"uid": p.who(), "category": name, "on": false})));
+                acts.push(Action::Run("contact.categorize", about(&p.who(), json!({"category": name, "on": false}))));
                 ui.close();
             }
         }
@@ -284,22 +286,22 @@ fn tags(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<quatrelle_en
                 })
                 .inner;
             if clicked {
-                acts.push(Action::Run("contact.flag", json!({"uid": uid, "due": f.code()})));
+                acts.push(Action::Run("contact.flag", about(uid, json!({"due": f.code()}))));
                 ui.close();
             }
         }
         if ui.selectable_label(false, tl!("No date")).clicked() {
-            acts.push(Action::Run("contact.flag", json!({"uid": uid, "due": "none"})));
+            acts.push(Action::Run("contact.flag", about(uid, json!({"due": "none"}))));
             ui.close();
         }
         ui.separator();
         let flagged = flag.as_ref().is_some_and(|f| !f.done);
         if ui.add_enabled(flagged, egui::Button::new(tl!("Mark complete"))).clicked() {
-            acts.push(Action::Run("contact.flag", json!({"uid": uid, "complete": true})));
+            acts.push(Action::Run("contact.flag", about(uid, json!({"complete": true}))));
             ui.close();
         }
         if ui.add_enabled(flag.is_some(), egui::Button::new(tl!("Clear flag"))).clicked() {
-            acts.push(Action::Run("contact.flag", json!({"uid": uid, "on": false})));
+            acts.push(Action::Run("contact.flag", about(uid, json!({"on": false}))));
             ui.close();
         }
     });
@@ -314,6 +316,6 @@ fn tags(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<quatrelle_en
         && refused.is_none()
         && let Some(uid) = &uid
     {
-        acts.push(Action::Run("contact.private", json!({"uid": uid, "on": !private})));
+        acts.push(Action::Run("contact.private", about(uid, json!({"on": !private}))));
     }
 }

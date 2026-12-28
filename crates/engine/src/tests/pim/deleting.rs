@@ -69,6 +69,8 @@ fn result(kind: Kind, state: &str, read: Items, made: Items, deleted: Vec<String
             let book = kind.book();
             sync.books = Some(vec![BookInfo { id: book.into(), name: "Contacts".into(), ..Default::default() }]);
             sync.synced_books = vec![book.into()];
+            // (Each new: it had no item.)
+            sync.cards_from = made.cards.iter().map(|c| (c.href.clone(), String::new())).collect();
             (sync.cards, sync.pushed_cards) = (read.cards, made.cards);
             if kind == Kind::CardDavContact {
                 sync.carddav_home = Some("https://dav.example.org/".into());

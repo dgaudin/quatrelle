@@ -80,7 +80,7 @@ pub use session::{
         TeamsCreating, TeamsCreation, TeamsFileState, TeamsFound, TeamsMeetingAsk, TeamsMeetingPath, TeamsMeetingsState, TeamsOpen, TeamsOutsider,
         TeamsOutsiders, TeamsPage, TeamsPeople, TeamsSaved, TeamsSettling, TeamsState, TodoRef, WEBEX_MAY_BE_THERE, WEBEX_MODERATORS,
         WEBEX_NEEDS_NETWORK, WEBEX_TEN_EDITS, WEBEX_TOO_LONG, WebexAsk, WebexChats, WebexFound, WebexNewSend, WebexStarting, WebexState,
-        bounded_status, chat_change_in, contacts_file_refusals, due_by_day, parse_local, side_by_side, teams_could_run, teams_open,
+        bounded_status, chat_change_in, contacts_file_refusals, due_by_day, is_contact_ref, parse_local, side_by_side, teams_could_run, teams_open,
     },
     quatrelle_views,
     quick_steps::{QuickStep, StepWrite},
@@ -260,6 +260,10 @@ pub mod p {
     }
     pub fn req_str<'a>(v: &'a Value, k: &str) -> Result<&'a str, CmdError> {
         str(v, k).ok_or_else(|| CmdError::Params(format!("`{k}` (string) is required")))
+    }
+    /// The contact a command is about: by its `ref`, which names it alone, or by its `uid`.
+    pub(crate) fn contact(v: &Value) -> Result<String, CmdError> {
+        crate::session::pim::named_in(v)?.ok_or_else(|| CmdError::Params("`uid` (string), or `ref`, is required".into()))
     }
     pub fn u64(v: &Value, k: &str) -> Option<u64> {
         v.get(k).and_then(|x| x.as_u64().or_else(|| x.as_f64().filter(|f| *f >= 0.0 && f.is_finite()).map(|f| f as u64)))

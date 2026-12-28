@@ -122,7 +122,9 @@ fn a_group_shown_is_known_once_on_its_server() {
     let uid = s.run("group.create", &json!({"name": "New", "members": ["ana@contoso.example"]})).unwrap()["uid"].as_str().unwrap().to_string();
     s.group_shown_with(&uid, &["ana@contoso.example".into()]);
     let sent = StoredCard { href: "contact:G7".into(), etag: "k".into(), dirty: false, ..card(&s, &id, &uid).clone() };
-    s.apply_dav(&id, &DavSync { carddav_home: Some("ews".into()), pushed_cards: vec![sent], ..Default::default() });
+    let mut sync = DavSync { carddav_home: Some("ews".into()), ..Default::default() };
+    sync.card_stored(card(&s, &id, &uid), sent);
+    s.apply_dav(&id, &sync);
     let who = s.kept_group(&uid).unwrap().who;
     assert_eq!(who.item_id, "G7");
     assert_eq!(s.group_news(&id, &who, &people(&["ana@contoso.example"])), None);

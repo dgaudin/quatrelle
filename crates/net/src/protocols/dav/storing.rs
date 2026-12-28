@@ -20,7 +20,7 @@ use super::scheduling::{Me, Role, given_answer, kept_quiet, unanswered};
 use super::syncing::{in_home, resource_name};
 use super::{CALDAV, DAV, Dav, Stored, multistatus, xml_escape};
 use crate::{NetError, Result};
-pub(super) use cards::store_cards;
+pub(super) use cards::{deleted_since_changed, store_cards};
 
 /// The most items of a search by UID looked at.
 const FOUND_MAX: usize = 16;

@@ -106,10 +106,13 @@ impl MailApp {
             } else if let Some(t) = s.task_ref(uid) {
                 out.push(tf!("Task: “{name}”", name = t.task.subject));
                 said.push("uid");
-            } else if let Some(p) = s.person_ref(uid).filter(|p| p.card.is_group()) {
+            } else if let Some(p) = s.contact_by_uid(uid).filter(|p| p.card.is_group()) {
                 out.push(tf!("Contact group: “{name}”", name = p.card.display()));
                 said.push("uid");
             }
+        } else if let Some(p) = text("ref").and_then(|who| s.person_ref(who)).filter(|p| p.card.is_group()) {
+            out.push(tf!("Contact group: “{name}”", name = p.card.display()));
+            said.push("ref");
         } else if command.starts_with("invite.")
             && let Some(i) = s.invite()
         {

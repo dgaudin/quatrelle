@@ -91,8 +91,8 @@ fn items_attach_as_files() {
     let mail = &found[0];
     let contact = s.item_choices(ItemKind::Contact, "", "", "").into_iter().next().expect("the sample has contacts");
     let event = s.item_choices(ItemKind::Event, "", "", "").into_iter().find(|e| !e.title.is_empty()).expect("the sample has appointments");
-    for (kind, id) in [("message", &mail.id), ("contact", &contact.id), ("event", &event.id)] {
-        s.run("compose.attachItem", &json!({"kind": kind, "id": id})).unwrap();
+    for (kind, key, id) in [("message", "id", &mail.id), ("contact", "ref", &contact.id), ("event", "id", &event.id)] {
+        s.run("compose.attachItem", &json!({"kind": kind, key: id})).unwrap();
     }
     let att = s.compose.as_ref().unwrap().attachments.clone();
     assert_eq!(att.iter().map(|a| a.mime.as_str()).collect::<Vec<_>>(), ["message/rfc822", "text/vcard", "text/calendar"]);

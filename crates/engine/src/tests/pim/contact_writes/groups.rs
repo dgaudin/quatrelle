@@ -218,7 +218,9 @@ fn a_group_not_sent_to_exchange_yet_is_expanded_here() {
     let who = s.kept_group(&uid).unwrap().who;
     assert_eq!(expanded(&mut s, &who).0, ["ana@contoso.example"]);
     let sent = StoredCard { href: "contact:G7".into(), etag: "k".into(), dirty: false, ..card(&s, &id, &uid).clone() };
-    s.apply_dav(&id, &DavSync { carddav_home: Some("ews".into()), pushed_cards: vec![sent], ..Default::default() });
+    let mut sync = DavSync { carddav_home: Some("ews".into()), ..Default::default() };
+    sync.card_stored(card(&s, &id, &uid), sent);
+    s.apply_dav(&id, &sync);
     assert_eq!(s.kept_group(&uid).unwrap().who.item_id, "G7");
     s.people_expand(Some(&id), &who).unwrap();
     assert!(matches!(s.expansion_now(&id, &who), Some(Fetched::Failed(_))));
@@ -245,7 +247,8 @@ fn members_a_new_group_was_made_without_stay_to_send() {
         synced_books: vec!["ews:contacts".into()],
         ..Default::default()
     };
-    let sync = DavSync { pushed_cards: vec![there], cards: vec![listed], ..read.clone() };
+    let mut sync = DavSync { cards: vec![listed], ..read.clone() };
+    sync.card_stored(card(&s, &id, &uid), there);
     s.apply_dav(&id, &sync);
     let left: Vec<&StoredCard> = s.pim[&id].cards.iter().filter(|c| c.href == "contact:G7").collect();
     assert!(left.len() == 1 && left[0].dirty, "{left:?}");
@@ -254,7 +257,7 @@ fn members_a_new_group_was_made_without_stay_to_send() {
     // Sent again and not kept: the server's group is back, a copy of this one kept.
     let uid = left[0].card.uid.clone();
     let theirs = StoredCard { card: Card { extra: vec!["KIND:group".into()], ..left[0].card.clone() }, dirty: false, ..left[0].clone() };
-    let sync = DavSync { cards: vec![theirs], cards_set_aside: vec![uid], ..read };
+    let sync = DavSync { cards: vec![theirs], cards_set_aside: vec![("ews:contacts".into(), uid)], ..read };
     s.apply_dav(&id, &sync);
     let left: Vec<&StoredCard> = s.pim[&id].cards.iter().filter(|c| c.href == "contact:G7").collect();
     assert!(left.len() == 1 && !left[0].dirty && left[0].card.group_members().is_empty(), "{left:?}");

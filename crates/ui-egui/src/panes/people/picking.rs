@@ -7,11 +7,19 @@ use std::collections::BTreeSet;
 
 use egui::{Response, Ui};
 use quatrelle_engine::model::pim::is_local_book;
-use quatrelle_engine::{BookServer, GROUPS_BOOK, Person, Session};
-use serde_json::json;
+use quatrelle_engine::{BookServer, GROUPS_BOOK, Person, Session, is_contact_ref};
+use serde_json::{Value, json};
 
 use super::{all_books, book_label, favorite_menu};
 use crate::{Action, Dialog, UiState};
+
+/// A contact command's parameters: `more`, and the contact `who` names ([`Person::who`]).
+pub(crate) fn about(who: &str, mut more: Value) -> Value {
+    if let Some(more) = more.as_object_mut() {
+        more.insert(if is_contact_ref(who) { "ref" } else { "uid" }.into(), json!(who));
+    }
+    more
+}
 
 /// The contacts picked beside [`UiState::person`], each by what names it alone ([`Person::who`]).
 #[derive(Clone, Debug, Default)]
@@ -141,7 +149,7 @@ pub(crate) fn copy_targets(s: &Session, uid: &str) -> Vec<(String, String, Strin
 pub(crate) fn copy_items(ui: &mut Ui, uid: &str, targets: &[(String, String, String)], acts: &mut Vec<Action>) {
     for (account, book, name) in targets {
         if ui.button(name.as_str()).clicked() {
-            acts.push(Action::Run("group.copy", json!({"uid": uid, "account": account, "book": book})));
+            acts.push(Action::Run("group.copy", about(uid, json!({"account": account, "book": book}))));
             ui.close();
         }
     }

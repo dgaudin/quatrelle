@@ -10,6 +10,7 @@ use quatrelle_model::vcard::Typed;
 use super::*;
 
 mod groups;
+mod on_its_way;
 mod sync;
 
 /// The uid the contacts share.
@@ -80,7 +81,7 @@ fn what_is_done_to_one_of_two_contacts_leaves_the_other_alone() {
             let (mut s, ids) = twins(&format!("twins-{at}-{n}"));
             let other = s.pim[&ids[1 - at]].clone();
             let before = cards(&s, &ids[at])[0].clone();
-            params["uid"] = json!(named(&mut s, NAMES[at]));
+            params["ref"] = json!(named(&mut s, NAMES[at]));
             s.run(command, &params).unwrap_or_else(|e| panic!("{command} {params}: {e}"));
             assert_eq!(s.pim[&ids[1 - at]], other, "{command} on {}'s: the other account's is as it was", NAMES[at]);
             let mine = &s.pim[&ids[at]];
@@ -109,13 +110,13 @@ fn each_of_two_contacts_is_forwarded_and_printed() {
     let (mut s, _) = twins("twins-print");
     let [first, second] = NAMES.map(|n| named(&mut s, n));
     for (name, who) in NAMES.iter().zip([&first, &second]) {
-        assert_eq!(s.run("contact.forward", &json!({"uid": who})).unwrap()["attached"], format!("{name}.vcf"));
-        let doc = format!("{:?}", s.printout("contact.exportPdf", &json!({"uid": who})).unwrap());
+        assert_eq!(s.run("contact.forward", &json!({"ref": who})).unwrap()["attached"], format!("{name}.vcf"));
+        let doc = format!("{:?}", s.printout("contact.exportPdf", &json!({"ref": who})).unwrap());
         assert!(doc.contains(name), "{name}: {doc}");
         let file = s.item_attachment(crate::ItemKind::Contact, who).unwrap();
         assert!(String::from_utf8_lossy(&file.data).contains(&format!("FN:{name}")), "{name}");
     }
-    let doc = format!("{:?}", s.printout("people.exportPdf", &json!({"uids": [second, first]})).unwrap());
+    let doc = format!("{:?}", s.printout("people.exportPdf", &json!({"refs": [second, first]})).unwrap());
     let at = NAMES.map(|n| doc.find(n).unwrap_or_else(|| panic!("{n} in the list: {doc}")));
     assert!(at[1] < at[0], "both, in the order given");
     done(s);
@@ -168,12 +169,13 @@ fn a_reference_is_never_anothers() {
     assert_eq!(rows, want);
     // Deleted, then again: the other's isn't.
     let first = named(&mut s, NAMES[0]);
-    s.run("contact.delete", &json!({"uid": first})).unwrap();
-    assert!(s.run("contact.delete", &json!({"uid": first})).is_err());
+    s.run("contact.delete", &json!({"ref": first})).unwrap();
+    assert!(s.run("contact.delete", &json!({"ref": first})).is_err());
     assert_eq!(cards(&s, &ids[1]).len(), 1, "the other's stays");
     // One left: its uid alone is enough again, and it answers to nothing else.
     assert_eq!(s.contact_ref(UID).as_deref(), Some(named(&mut s, NAMES[1]).as_str()));
-    // A card whose uid reads as the reference of one gone isn't taken for it, nor for one here.
+    // A card whose uid reads as the reference of one gone isn't taken for it, nor for one here, by
+    // the look-ups (a command's `uid` is a uid: `a_uid_written_as_a_reference_names_its_own_contact`).
     for (n, uid) in [first.clone(), s.contact_ref(UID).unwrap()].into_iter().enumerate() {
         s.pim_mut(&ids[0]).cards.push(stored(0, "b", &uid, &format!("Mallory {n}")));
         let named = s.person_ref(&uid).map(|p| p.card.display());
@@ -185,7 +187,7 @@ fn a_reference_is_never_anothers() {
     s.pim_mut(&ids[1]).cards.push(stored(1, "a", UID, NAMES[1]));
     for left in [1, 0] {
         let who = named(&mut s, NAMES[1]);
-        s.run("contact.delete", &json!({"uid": who})).unwrap();
+        s.run("contact.delete", &json!({"ref": who})).unwrap();
         assert_eq!(cards(&s, &ids[1]).len(), left);
     }
     done(s);
@@ -215,18 +217,18 @@ fn flags_kept_before_are_read_and_part_with_their_contacts() {
     let who = [NAMES[0], "Ana of the clients", NAMES[1]].map(|n| named(&mut s, n));
     let flagged = |s: &Session| who.clone().map(|w| s.contact_flag(&w).is_some());
     assert_eq!(flagged(&s), [true, true, false], "the account's, whichever it was");
-    s.run("contact.flag", &json!({"uid": who[1], "on": false})).unwrap();
+    s.run("contact.flag", &json!({"ref": who[1], "on": false})).unwrap();
     assert_eq!(flagged(&s), [true, false, false]);
     // Kept with the preferences, and with the contact when it's alone again, or moves.
     s.prefs = serde_json::from_value(serde_json::to_value(&s.prefs).unwrap()).unwrap();
     assert_eq!(flagged(&s), [true, false, false]);
-    s.run("contact.delete", &json!({"uid": who[1]})).unwrap();
+    s.run("contact.delete", &json!({"ref": who[1]})).unwrap();
     assert_eq!(flagged(&s), [true, false, false]);
-    let moved = s.run("contact.move", &json!({"uid": who[0], "book": book(0, "b")})).unwrap();
+    let moved = s.run("contact.move", &json!({"ref": who[0], "book": book(0, "b")})).unwrap();
     assert_eq!(moved["uid"], UID, "nobody of that uid there");
     assert_eq!(moved["ref"].as_str(), Some(named(&mut s, NAMES[0]).as_str()));
     assert!(s.contact_flag(moved["ref"].as_str().unwrap()).is_some());
-    s.run("contact.flag", &json!({"uid": moved["ref"], "on": false})).unwrap();
+    s.run("contact.flag", &json!({"ref": moved["ref"], "on": false})).unwrap();
     assert!(s.prefs.contact_flags.is_empty(), "{:?}", s.prefs.contact_flags);
     done(s);
 }
@@ -258,7 +260,7 @@ fn a_picture_is_the_contacts_it_was_asked_for() {
     };
     for at in [0, 1] {
         s.take_jobs();
-        s.run("contact.photo", &json!({"uid": who[at]})).unwrap();
+        s.run("contact.photo", &json!({"ref": who[at]})).unwrap();
         let asked = s.take_jobs();
         if at == 0 {
             assert!(asked.iter().any(|j| matches!(j, Job::FetchPhoto { account, .. } if *account == ids[0])), "of its account: {asked:?}");
@@ -267,7 +269,7 @@ fn a_picture_is_the_contacts_it_was_asked_for() {
         assert_eq!(shown(&s, at), Some(vec![0xFF, 0xD8, 0xFF, 1]), "{at}: not left waiting");
     }
     let own = format!("data:image/jpeg;base64,{}", quatrelle_model::vcard::base64_encode(&[0xFF, 0xD8, 0xFF, 2]));
-    s.run("contact.update", &json!({"uid": who[1], "photo": own})).unwrap();
+    s.run("contact.update", &json!({"ref": who[1], "photo": own})).unwrap();
     assert_eq!((shown(&s, 0), shown(&s, 1)), (Some(vec![0xFF, 0xD8, 0xFF, 1]), Some(vec![0xFF, 0xD8, 0xFF, 2])));
     done(s);
 }
@@ -281,16 +283,99 @@ fn an_agent_never_reaches_the_contact_of_an_account_kept_from_it() {
     let hidden = named(&mut s, NAMES[1]);
     s.prefs.agents_run = true;
     s.prefs.agents_hidden = vec![ids[1].clone()];
-    let e = s.agent_may_run("contact.categorize", &json!({"uid": hidden, "category": "Golf"})).unwrap_err();
+    let e = s.agent_may_run("contact.categorize", &json!({"ref": hidden, "category": "Golf"})).unwrap_err();
     assert!(e.contains("kept from AI agents"), "{e}");
     let before = s.pim[&ids[1]].clone();
-    for uid in [hidden.as_str(), "bo-1"] {
-        let e = s.run_for_agent("contact.categorize", &json!({"uid": uid, "category": "Golf"})).unwrap_err().to_string();
+    for (key, who) in [("ref", hidden.as_str()), ("uid", "bo-1")] {
+        let e = s.run_for_agent("contact.categorize", &json!({key: who, "category": "Golf"})).unwrap_err().to_string();
         assert!(e.contains("no contact") && !e.contains("lab.example"), "{e}");
-        assert!(s.run_for_agent("contact.photo", &json!({"uid": uid})).is_err());
+        assert!(s.run_for_agent("contact.photo", &json!({key: who})).is_err());
     }
     s.run_for_agent("contact.categorize", &json!({"uid": UID, "category": "Golf"})).unwrap();
     assert_eq!(s.pim[&ids[1]], before);
     assert_eq!(cards(&s, &ids[0])[0].card.categories, ["Golf"]);
+    done(s);
+}
+
+/// A card whose uid is written as another contact's reference: its uid names itself, never the
+/// other, whatever it comes by, a server or a file, and it isn't changed for it.
+#[test]
+fn a_uid_written_as_a_reference_names_its_own_contact() {
+    for by in ["sync", "file"] {
+        let (mut s, ids) = twins(&format!("twins-written-{by}"));
+        let victim = named(&mut s, NAMES[0]);
+        let forged = stored(0, "b", &victim, "Mallory");
+        if by == "sync" {
+            let sync = DavSync {
+                carddav_home: Some(HOMES[0].into()),
+                books: Some(s.pim[&ids[0]].books.clone()),
+                synced_books: vec![book(0, "b")],
+                cards: vec![forged],
+                ..Default::default()
+            };
+            s.apply_dav(&ids[0], &sync);
+        } else {
+            let path = std::env::temp_dir().join(format!("quatrelle-twins-written-{}.vcf", std::process::id()));
+            std::fs::write(&path, quatrelle_model::vcard::write(&forged.card)).unwrap();
+            let added = s.run("file.add", &json!({"path": path.display().to_string(), "account": ids[0], "place": book(0, "b")}));
+            let _ = std::fs::remove_file(&path);
+            added.unwrap();
+        }
+        let before = s.pim[&ids[0]].cards.iter().find(|c| c.card.name == NAMES[0]).unwrap().clone();
+        let there = |s: &Session| s.pim[&ids[0]].cards.iter().find(|c| c.card.name == "Mallory").cloned();
+        assert_eq!(there(&s).unwrap().card.uid, victim, "{by}: its uid as it came");
+        s.run("contact.categorize", &json!({"uid": victim, "category": "Golf"})).unwrap();
+        assert_eq!(there(&s).unwrap().card.categories, ["Golf"], "{by}");
+        s.run("contact.delete", &json!({"uid": victim})).unwrap();
+        assert!(there(&s).is_none(), "{by}");
+        assert_eq!(s.pim[&ids[0]].cards, [before], "{by}: the other as it was");
+        done(s);
+    }
+}
+
+/// On a CardDAV server a picture is in its card: one set on a contact is never shown, nor written
+/// to a file, as that of the other its account has under its uid.
+#[test]
+fn a_picture_set_on_one_isnt_the_others() {
+    let (mut s, ids) = twins("twins-picture");
+    s.pim_mut(&ids[0]).cards.push(stored(0, "b", UID, "Ana of the clients"));
+    let jpeg = [0xFF, 0xD8, 0xFF, 7];
+    let who = named(&mut s, NAMES[0]);
+    s.update_card_picture(&who, true, |c| c.set_photo(Some(("jpeg", &jpeg)))).unwrap();
+    let other = named(&mut s, "Ana of the clients");
+    let shown = |s: &Session, who: &str| s.card_photo(s.person_ref(who).unwrap()).and_then(|p| p.bytes(1024));
+    assert_eq!((shown(&s, &who), shown(&s, &other)), (Some(jpeg.to_vec()), None));
+    let mut file = Vec::new();
+    s.write_contacts_vcf("Ana of the clients", Some(&ids[0]), Some(&book(0, "b")), &mut file).unwrap();
+    let text = String::from_utf8(file).unwrap();
+    assert!(text.contains("FN:Ana of the clients") && !text.contains("PHOTO"), "{text}");
+    done(s);
+}
+
+/// A list of people an agent prints, a uid of it being that of a contact it's kept from too: the
+/// one it may see is printed.
+#[test]
+fn an_agent_prints_the_one_it_may_see() {
+    let (mut s, ids) = twins("twins-agent-print");
+    s.prefs.agents_hidden = vec![ids[1].clone()];
+    let path = std::env::temp_dir().join(format!("quatrelle-twins-{}.pdf", std::process::id()));
+    let printed = s.run_for_agent("people.exportPdf", &json!({"uids": [UID], "path": path.display().to_string()}));
+    let _ = std::fs::remove_file(&path);
+    printed.unwrap();
+    done(s);
+}
+
+/// What a command takes: a `ref` is a reference alone, and one that isn't its `uid`'s is refused.
+#[test]
+fn a_ref_is_a_reference_and_agrees_with_the_uid() {
+    let (mut s, ids) = twins("twins-params");
+    s.pim_mut(&ids[0]).cards.push(stored(0, "a", "bo-1", "Bo Berg"));
+    let who = named(&mut s, NAMES[0]);
+    for bad in [json!({"ref": "bo-1"}), json!({"ref": who, "uid": "bo-1"}), json!({"ref": "", "uid": "bo-1"}), json!({}), json!({"uid": 5})] {
+        assert!(matches!(s.run("contact.delete", &bad), Err(crate::CmdError::Params(_))), "{bad}");
+    }
+    assert_eq!(cards(&s, &ids[0]).len(), 2);
+    s.run("contact.delete", &json!({"ref": who, "uid": UID})).unwrap();
+    assert_eq!((cards(&s, &ids[0]).len(), cards(&s, &ids[1]).len()), (1, 1));
     done(s);
 }

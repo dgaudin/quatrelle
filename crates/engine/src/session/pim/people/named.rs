@@ -6,13 +6,16 @@
 //! contact, and no other, is its reference ([`card_ref`]): its account, its book and its uid in
 //! one text. The window names contacts so, and `contact.list` gives it as `ref`.
 //!
-//! Every command and look-up that takes a contact's uid takes its reference as well. A uid alone
-//! is enough while one contact has it; two having it, nothing is guessed: nothing is found, and
-//! what's refused says where they are ([`Session::no_contact`]).
+//! Every command that takes a contact's `uid` takes its `ref` in its place ([`named_in`]), and the
+//! look-ups here take either. A uid alone is enough while one contact has it; two having it, nothing
+//! is guessed: nothing is found, and what's refused says where they are ([`Session::no_contact`]).
 //!
-//! What is hostile here: a uid, which whoever wrote the card chose. One made to read as another
-//! contact's reference is never taken for it: what begins as a reference is one, and names what is
-//! at that place or nobody; that card itself goes by its own reference.
+//! What is hostile here: a uid, which whoever wrote the card chose, a server's or a file's. One
+//! written as another contact's reference is never taken for it: a command's `uid` is a uid,
+//! whatever it says ([`by_uid`]), and its `ref` a reference alone. The card keeps the uid it came
+//! with, here and on its server.
+
+use std::borrow::Cow;
 
 use quatrelle_model::mailto::percent_decode_bytes;
 use quatrelle_model::pim::plain_name;
@@ -21,6 +24,8 @@ use super::*;
 
 /// What a contact's reference begins with.
 const REF: &str = "quatrelle-card:";
+/// What's before a uid that would read as a reference ([`by_uid`]).
+const UID: &str = "quatrelle-uid:";
 /// What's said of a uid that several contacts have, before where they are.
 pub const SEVERAL_CONTACTS: &str = "several contacts go by this identifier, name the one meant by its ref, as contact.list gives it";
 /// The most places said of a uid several contacts have.
@@ -46,7 +51,31 @@ pub(crate) fn card_ref(account: &str, book: &str, uid: &str) -> String {
     out
 }
 
-/// A contact as a command names it.
+/// What names the contact of this uid, whatever the uid says: the look-ups take what begins as a
+/// reference for one.
+pub(crate) fn by_uid(uid: &str) -> Cow<'_, str> {
+    if uid.starts_with(REF) || uid.starts_with(UID) { Cow::Owned(format!("{UID}{uid}")) } else { Cow::Borrowed(uid) }
+}
+
+/// Whether this is a contact's reference.
+pub fn is_contact_ref(who: &str) -> bool {
+    matches!(Name::of(who), Name::Place(..))
+}
+
+/// The contact a command's parameters name: by its `ref`, or by its `uid` alone. `None`: neither.
+pub(crate) fn named_in(v: &serde_json::Value) -> Result<Option<String>, CmdError> {
+    let (who, uid) = (crate::p::str(v, "ref"), crate::p::str(v, "uid"));
+    let Some(who) = who else { return Ok(uid.map(|uid| by_uid(uid).into_owned())) };
+    if !is_contact_ref(who) {
+        return Err(CmdError::Params("`ref` is a contact's, as contact.list gives it".into()));
+    }
+    if uid.is_some_and(|uid| uid != uid_of(who)) {
+        return Err(CmdError::Params("`uid` and `ref` name two contacts: give one".into()));
+    }
+    Ok(Some(who.to_string()))
+}
+
+/// A contact as a look-up names it.
 enum Name<'a> {
     /// By its uid alone.
     Uid(&'a str),
@@ -58,6 +87,9 @@ enum Name<'a> {
 
 impl<'a> Name<'a> {
     fn of(who: &'a str) -> Name<'a> {
+        if let Some(uid) = who.strip_prefix(UID) {
+            return Name::Uid(uid);
+        }
         let Some(rest) = who.strip_prefix(REF) else { return Name::Uid(who) };
         let mut parts = rest.splitn(3, '/');
         let mut decoded = || String::from_utf8(percent_decode_bytes(parts.next()?)).ok();
@@ -109,9 +141,12 @@ pub(super) fn nobody(who: &str) -> CmdError {
     CmdError::Params(format!("no contact `{}`", said(who)))
 }
 
-/// `who` as it's said: a reference by its uid.
+/// `who` as it's said: by its uid.
 pub(super) fn said(who: &str) -> &str {
-    if let Name::Place(_, _, uid) = Name::of(who) { uid } else { who }
+    match Name::of(who) {
+        Name::Uid(uid) | Name::Place(_, _, uid) => uid,
+        Name::Nothing => who,
+    }
 }
 
 impl PersonRef<'_> {
@@ -181,6 +216,11 @@ impl Session {
         self.stored_card(who).map(|(account, c)| PersonRef { account, book: &c.book, card: &c.card })
     }
 
+    /// The contact a command's `uid` names ([`by_uid`]), where they are.
+    pub fn contact_by_uid(&self, uid: &str) -> Option<PersonRef<'_>> {
+        self.person_ref(&by_uid(uid))
+    }
+
     /// A copy of someone in the address books, by their card's uid or their reference, to change or
     /// to keep ([`Session::person_ref`] to look at them).
     pub fn find_person(&self, who: &str) -> Option<Person> {
@@ -201,15 +241,18 @@ impl Session {
 
     /// The first of `whos` that is a uid several contacts have.
     pub(crate) fn several_named<'a>(&self, whos: &'a [String]) -> Option<&'a str> {
-        let uids: HashSet<&str> = whos.iter().map(String::as_str).filter(|w| matches!(Name::of(w), Name::Uid(_))).collect();
+        let uid = |who: &'a str| if let Name::Uid(uid) = Name::of(who) { Some(uid) } else { None };
+        let uids: HashSet<&str> = whos.iter().filter_map(|w| uid(w)).collect();
         let mut once = HashSet::new();
         let mut several = HashSet::new();
-        for uid in self.pim.values().flat_map(|p| &p.cards).map(|c| c.card.uid.as_str()).filter(|uid| uids.contains(uid)) {
+        // (As `named`: an agent isn't told of the accounts kept from it.)
+        let seen = self.pim.iter().filter(|(a, _)| !self.for_agent() || self.agent_sees(a));
+        for uid in seen.flat_map(|(_, p)| &p.cards).map(|c| c.card.uid.as_str()).filter(|uid| uids.contains(uid)) {
             if !once.insert(uid) {
                 several.insert(uid);
             }
         }
-        whos.iter().map(String::as_str).find(|w| several.contains(w))
+        whos.iter().map(String::as_str).find(|w| uid(w).is_some_and(|uid| several.contains(uid)))
     }
 
     /// Why nobody was found by `who`: no contact has it, or several do, each said where it is.
@@ -253,7 +296,12 @@ mod tests {
             assert_eq!((a.as_str(), b.as_str(), u), (account, book, uid), "{who}");
             assert_eq!((account_of_ref(&who).as_deref(), uid_of(&who)), (Some(account), uid));
         }
-        assert!(matches!(Name::of("ana-1"), Name::Uid("ana-1")));
+        assert!(matches!(Name::of("ana-1"), Name::Uid("ana-1")) && by_uid("ana-1") == "ana-1");
+        // A uid is one, whatever it says.
+        for uid in [card_ref("work", "local", "ana-1").as_str(), "quatrelle-card:", "quatrelle-uid:ana-1", "quatrelle-uid:quatrelle-card:x/y/z"] {
+            assert!(matches!(Name::of(&by_uid(uid)), Name::Uid(u) if u == uid), "{uid}");
+            assert!(!is_contact_ref(&by_uid(uid)) && said(&by_uid(uid)) == uid, "{uid}");
+        }
         for odd in ["quatrelle-card:", "quatrelle-card:work", "quatrelle-card:work/local", "quatrelle-card:%FF/local/ana-1"] {
             assert!(matches!(Name::of(odd), Name::Nothing), "{odd}");
         }

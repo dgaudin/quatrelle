@@ -466,6 +466,7 @@ pub(super) fn sync_from(
                 log::warn!("calendars and contacts: a deletion is dropped: {why}");
                 out.deleted.push(t.href.clone());
             }
+            Err(NetError::No(why)) if storing::deleted_since_changed(dav, out.carddav_home.as_deref(), t, &why)? => out.deleted.push(t.href.clone()),
             Err(NetError::No(why)) if tasks::kept_there(dav, t, &why, local)? => {
                 log::info!("tasks: a deletion is given up, the task changed on the server meanwhile: {why}");
                 out.errors.push("a task deleted here was changed on the server meanwhile: it's kept there".into());

@@ -204,6 +204,7 @@ impl ContactForm {
         let mut said = self.params();
         if let Some(said) = said.as_object_mut() {
             said.remove("uid");
+            said.remove("ref");
         }
         said.to_string().hash(&mut h);
         self.photo.as_deref().hash(&mut h);
@@ -268,7 +269,7 @@ impl ContactForm {
             "note": self.note,
         });
         if let Some(u) = &self.uid {
-            p["uid"] = json!(u);
+            p = crate::people::picking::about(u, p);
         }
         if self.photo_changed {
             p["photo"] = json!(self.photo.as_deref().map_or_else(String::new, picture::data_uri));

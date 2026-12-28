@@ -3,7 +3,6 @@
 // Copyright (c) 2026 Didier Gaudin
 //! People: each account's address books, and the pictures the directory keeps of people.
 
-use quatrelle_model::pim::HeldKind;
 use quatrelle_model::search::fold_word;
 
 use super::*;
@@ -269,7 +268,7 @@ impl Session {
             p.deleted.push(Tombstone { href: c.href, etag: c.etag, ..Default::default() });
         } else if !quatrelle_model::pim::is_local_book(&c.book) {
             // Held until a sync that may be making it says where (see `Pim::held`).
-            deleting::hold_other(&mut p.held, HeldKind::Card, &uid);
+            deleting::hold_card(&mut p.held, &c.book, &uid);
         }
         self.forget_gone_photos();
         self.after_pim_change(&account, remote);

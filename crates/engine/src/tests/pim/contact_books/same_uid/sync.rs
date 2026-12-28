@@ -7,7 +7,7 @@
 use super::*;
 
 /// The first account of [`twins`] alone, its server having Ana in both its books: read.
-fn both_books(name: &str) -> (Session, String) {
+pub(super) fn both_books(name: &str) -> (Session, String) {
     let (mut s, [id, other]) = twins(name);
     s.pim_mut(&other).cards.clear();
     s.apply_dav(&id, &read(&s, &id, &[there("a"), there("b")]));
@@ -16,12 +16,12 @@ fn both_books(name: &str) -> (Session, String) {
 }
 
 /// Ana as the server has her in the book `n`.
-fn there(n: &str) -> StoredCard {
+pub(super) fn there(n: &str) -> StoredCard {
     stored(0, n, UID, if n == "a" { "Ana of the contacts" } else { "Ana of the clients" })
 }
 
 /// Both books read, with these cards.
-fn read(s: &Session, id: &str, cards: &[StoredCard]) -> DavSync {
+pub(super) fn read(s: &Session, id: &str, cards: &[StoredCard]) -> DavSync {
     DavSync {
         carddav_home: Some(HOMES[0].into()),
         books: Some(s.pim[id].books.clone()),
@@ -31,7 +31,7 @@ fn read(s: &Session, id: &str, cards: &[StoredCard]) -> DavSync {
     }
 }
 
-fn kept<'a>(s: &'a Session, id: &str, n: &str) -> &'a StoredCard {
+pub(super) fn kept<'a>(s: &'a Session, id: &str, n: &str) -> &'a StoredCard {
     let all: Vec<&StoredCard> = cards(s, id).iter().filter(|c| c.book == book(0, n)).collect();
     assert_eq!(all.len(), 1, "in {n}: {:?}", cards(s, id));
     all[0]
@@ -65,8 +65,8 @@ fn one_of_two_books_contacts_is_sent_and_deleted_alone() {
         let other = if n == "a" { "b" } else { "a" };
         let (mut s, id) = both_books(&format!("two-books-sent-{n}"));
         let who = named(&mut s, &there(n).card.name);
-        s.run("contact.flag", &json!({"uid": who, "due": "today"})).unwrap();
-        s.run("contact.update", &json!({"uid": who, "note": "Mine"})).unwrap();
+        s.run("contact.flag", &json!({"ref": who, "due": "today"})).unwrap();
+        s.run("contact.update", &json!({"ref": who, "note": "Mine"})).unwrap();
         assert!(kept(&s, &id, n).dirty && kept(&s, &id, other) == &there(other));
         let mut sent = kept(&s, &id, n).clone();
         (sent.etag, sent.dirty) = ("e2".into(), false);
@@ -75,7 +75,7 @@ fn one_of_two_books_contacts_is_sent_and_deleted_alone() {
         let who = named(&mut s, &there(n).card.name);
         let theirs = named(&mut s, &there(other).card.name);
         assert!(s.contact_flag(&who).is_some() && s.contact_flag(&theirs).is_none(), "flagged alone");
-        s.run("contact.delete", &json!({"uid": who})).unwrap();
+        s.run("contact.delete", &json!({"ref": who})).unwrap();
         assert_eq!(cards(&s, &id), [there(other)]);
         assert_eq!(s.pim[&id].deleted.iter().map(|t| t.href.as_str()).collect::<Vec<_>>(), [sent.href.as_str()]);
         assert!(s.contact_flag(&theirs).is_none());
@@ -89,7 +89,7 @@ fn one_of_two_books_contacts_is_sent_and_deleted_alone() {
 fn a_contact_moved_beside_the_other_doesnt_take_its_place() {
     let (mut s, id) = both_books("two-books-moved");
     let who = named(&mut s, "Ana of the contacts");
-    let moved = s.run("contact.move", &json!({"uid": who, "book": book(0, "b")})).unwrap();
+    let moved = s.run("contact.move", &json!({"ref": who, "book": book(0, "b")})).unwrap();
     assert_ne!(moved["uid"], UID);
     let all = cards(&s, &id);
     assert!(all.len() == 2 && all.iter().all(|c| c.book == book(0, "b")) && all.contains(&there("b")), "{all:?}");
@@ -97,7 +97,8 @@ fn a_contact_moved_beside_the_other_doesnt_take_its_place() {
     assert_eq!((mine.href.as_str(), mine.card.uid.as_str()), (there("a").href.as_str(), moved["uid"].as_str().unwrap()));
     // Made there by the sync, which read the old one before it went: it goes, the other stays.
     let made = StoredCard { href: format!("{}{}.vcf", book(0, "b"), mine.card.uid), etag: "e9".into(), dirty: false, ..mine };
-    let sync = DavSync { pushed_cards: vec![made.clone()], ..read(&s, &id, &[there("a"), there("b"), made.clone()]) };
+    let from = [(made.href.clone(), there("a").href)].into();
+    let sync = DavSync { pushed_cards: vec![made.clone()], cards_from: from, ..read(&s, &id, &[there("a"), there("b"), made.clone()]) };
     s.apply_dav(&id, &sync);
     let mut all = cards(&s, &id).to_vec();
     all.sort_by_key(|c| c.href != made.href);
@@ -112,12 +113,12 @@ fn a_change_the_server_won_over_leaves_the_others_to_send() {
     let (mut s, id) = both_books("two-books-aside");
     for n in ["a", "b"] {
         let who = named(&mut s, &there(n).card.name);
-        s.run("contact.update", &json!({"uid": who, "note": "Mine"})).unwrap();
+        s.run("contact.update", &json!({"ref": who, "note": "Mine"})).unwrap();
     }
     let mut theirs = there("a");
     (theirs.etag, theirs.card.note) = ("e2".into(), "Theirs".into());
     let sync = DavSync {
-        cards_set_aside: vec![UID.into()],
+        cards_set_aside: vec![(book(0, "a"), UID.into())],
         kept: vec![there("b").href],
         errors: vec!["Ana of the clients: 503".into()],
         ..read(&s, &id, std::slice::from_ref(&theirs))
@@ -134,8 +135,8 @@ fn a_change_the_server_won_over_leaves_the_others_to_send() {
 fn a_book_put_back_leaves_the_other_books_contact() {
     let (mut s, id) = both_books("two-books-back");
     let who = named(&mut s, "Ana of the clients");
-    s.run("contact.update", &json!({"uid": who, "note": "Mine"})).unwrap();
-    s.run("contact.flag", &json!({"uid": who, "due": "today"})).unwrap();
+    s.run("contact.update", &json!({"ref": who, "note": "Mine"})).unwrap();
+    s.run("contact.flag", &json!({"ref": who, "due": "today"})).unwrap();
     s.run("book.delete", &json!({"account": id, "book": book(0, "b")})).unwrap();
     assert_eq!(cards(&s, &id), [there("a")]);
     let refused = BookChange::Delete { book: book(0, "b") };

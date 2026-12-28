@@ -216,15 +216,18 @@ impl Session {
             }
         }
         let buried_tasks = tasks::merge_tasks(p, sync);
-        let buried_cards =
-            deleting::settle_held_other(p, HeldKind::Card, sync.pushed_cards.iter().map(|x| (x.card.uid.as_str(), x.href.as_str(), x.etag.as_str())));
+        let buried_cards = deleting::settle_held_cards(p, sync);
         for (at, x) in sync.pushed_cards.iter().enumerate() {
             if buried_cards.contains(&at) {
                 continue;
             }
             // Its server kept only its first instant-messaging address: the card holds what it
             // kept, not to send again (unless they were changed here since).
-            let Some(sent) = sent_from(p, x) else { continue };
+            let from = sync.cards_from.get(&x.href).map_or(x.href.as_str(), String::as_str);
+            let Some(sent) = sent_from(p, x, from) else {
+                deleting::sent_and_gone(p, x, from);
+                continue;
+            };
             if sync.ims_kept_first.contains(&x.card.uid)
                 && let Some(c) = p.cards.get_mut(sent).filter(|c| c.card.ims.starts_with(&x.card.ims))
             {
@@ -431,18 +434,17 @@ impl Session {
     }
 }
 
-/// Where the card that `x` was sent from is among those kept here: the one of that item, or of its
-/// uid in its book; else, moved again here meanwhile, one of its uid still to send, those that left
-/// their book first. Never the contact of that uid that another book has and nothing was changed
-/// in.
-fn sent_from(p: &Pim, x: &StoredCard) -> Option<usize> {
-    let uid = |c: &StoredCard| c.card.uid == x.card.uid;
-    let moved = |c: &StoredCard| c.href.is_empty() || c.dirty && p.card_bases.get(&c.href).is_some_and(|b| b.book != c.book);
+/// Where the card that `x` was sent from is among those kept here: the one of the item it was sent
+/// from (`from`), wherever it's moved since; a new one (`from` empty), the one of its uid with no
+/// item yet, in the book it was made in or moved from it since. `None`: it's no longer here. Never
+/// another of its uid: that one has an item of its own, or is still to be made.
+fn sent_from(p: &Pim, x: &StoredCard, from: &str) -> Option<usize> {
     let at = |of: &dyn Fn(&StoredCard) -> bool| p.cards.iter().position(of);
-    at(&|c| !x.href.is_empty() && c.href == x.href)
-        .or_else(|| at(&|c| uid(c) && c.book == x.book))
-        .or_else(|| at(&|c| uid(c) && moved(c)))
-        .or_else(|| at(&|c| uid(c) && c.dirty))
+    if !from.is_empty() {
+        return at(&|c| c.href == from);
+    }
+    let new = |c: &StoredCard| c.card.uid == x.card.uid && c.href.is_empty();
+    at(&|c| new(c) && c.book == x.book).or_else(|| at(&|c| new(c)))
 }
 
 /// A card stored on the server (`x`, as it was sent, from the one at `sent` here): its item there

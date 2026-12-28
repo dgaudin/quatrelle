@@ -167,13 +167,10 @@ impl Session {
         if who.kind != AddresseeKind::ContactGroup {
             return self.directory_account(account);
         }
-        // One expanded here: the account's own, else the one there is. A reference from before a
-        // second group had its uid names neither: it's to be chosen again.
+        // One expanded here. A reference from before a second group had its uid names neither, the
+        // account's own no more than the other: it's to be chosen again.
         if let Some(named) = local_card(&who.item_id) {
-            return account
-                .filter(|a| self.group_here(Some(a), &named).is_some())
-                .or_else(|| Some(self.group_here(None, &named)?.0))
-                .map(str::to_string);
+            return self.group_here(None, &named).map(|(a, _)| a.to_string());
         }
         let has = |p: &quatrelle_model::pim::Pim| p.cards.iter().any(|c| c.href.strip_prefix("contact:") == Some(who.item_id.as_str()));
         if let Some(a) = account.filter(|a| self.pim.get(*a).is_some_and(has)) {

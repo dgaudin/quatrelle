@@ -162,7 +162,7 @@ fn a_contact_changed_on_both_sides_takes_the_servers_copy() {
     pim.cards = vec![mine(&server, &first, &href)];
     let out = sync(&dav, USER, "imap.example", &pim, 200, Zone::UTC).unwrap();
     assert_eq!((out.errors.clone(), out.pushed_cards.len()), (Vec::<String>::new(), 0));
-    assert_eq!(out.cards_set_aside, ["zoe"], "the change here set aside");
+    assert_eq!(out.cards_set_aside, [(format!("{}{BOOK}", server.base), "zoe".to_string())], "the change here set aside");
     assert_eq!(out.cards.iter().map(|c| c.card.emails[0].value.as_str()).collect::<Vec<_>>(), ["zoe@new.example"]);
     assert!(server.data.lock().unwrap().items[&path].1.contains("zoe@new.example"), "the server's copy stays");
 }
@@ -179,7 +179,7 @@ fn a_contact_refused_for_itself_takes_the_servers_copy() {
     pim.cards = vec![mine(&server, &tag, &href)];
     let out = sync(&dav, USER, "imap.example", &pim, 200, Zone::UTC).unwrap();
     assert!(out.errors.len() == 1 && out.errors[0].contains("the server refused the change"), "{:?}", out.errors);
-    assert_eq!(out.cards_set_aside, ["zoe"]);
+    assert_eq!(out.cards_set_aside, [(format!("{}{BOOK}", server.base), "zoe".to_string())]);
     assert_eq!(out.cards.iter().map(|c| (c.card.name.as_str(), c.etag.as_str())).collect::<Vec<_>>(), [("Zoe Park", tag.as_str())]);
 }
 
@@ -195,7 +195,7 @@ fn a_contact_deleted_on_the_server_isnt_brought_back() {
     let out = sync(&dav, USER, "imap.example", &pim, 200, Zone::UTC).unwrap();
     assert_eq!((out.errors.clone(), out.pushed_cards.len()), (Vec::<String>::new(), 0));
     assert!(server.data.lock().unwrap().items.is_empty(), "not brought back");
-    assert_eq!((out.gone_cards, out.cards_set_aside), (vec![href], Vec::<String>::new()), "gone here too");
+    assert_eq!((out.gone_cards, out.cards_set_aside), (vec![href], Vec::new()), "gone here too");
 }
 
 /// A contact new here, there already under its name (stored by a sync whose answer never came):
@@ -255,4 +255,58 @@ fn a_uid_in_two_address_books_is_read_in_both() {
     let d = server.data.lock().unwrap();
     let stored = paths.each_ref().map(|p| vcard::parse(&d.items[p].1).remove(0).name);
     assert_eq!(stored, ["Ana Lima", "Ana of the clients"]);
+}
+
+/// A contact deleted here, changed on the server since it was read (412): deleted all the same,
+/// asked once more with the version it has now. It was refused at every sync, for good. One gone
+/// from there already is done; an appointment changed there still waits, said.
+#[test]
+fn a_contact_changed_on_the_server_since_is_deleted_all_the_same() {
+    let server = serve();
+    let (zoe, gone, meeting) = (format!("{BOOK}zoe.vcf"), format!("{BOOK}gone.vcf"), format!("{CAL}m.ics"));
+    {
+        let mut d = server.data.lock().unwrap();
+        d.put(&zoe, &vcard::write(&Card { uid: "zoe".into(), name: "Zoe Park".into(), ..Default::default() }));
+        d.put(&meeting, &event("Review"));
+    }
+    let dav = session(&server, PASSWORD);
+    let mut pim = pim(&server);
+    let dead =
+        |path: &str| quatrelle_model::pim::Tombstone { href: format!("{}{path}", server.base), etag: "\"older\"".into(), ..Default::default() };
+    pim.deleted = vec![dead(&zoe), dead(&gone), dead(&meeting)];
+    let out = sync(&dav, USER, "imap.example", &pim, 100, Zone::UTC).unwrap();
+    assert_eq!(out.deleted, [pim.deleted[0].href.clone(), pim.deleted[1].href.clone()]);
+    assert!(out.errors.len() == 1 && out.errors[0].contains("412"), "{:?}", out.errors);
+    let d = server.data.lock().unwrap();
+    assert!(!d.items.contains_key(&zoe) && d.items.contains_key(&meeting));
+    let read = d.log.iter().position(|l| l.starts_with("REPORT") && l.ends_with(BOOK)).expect("its version read");
+    let again: Vec<&str> = d.log.iter().skip(read + 1).filter(|l| l.starts_with("DELETE")).map(String::as_str).collect();
+    assert_eq!(again, [format!("DELETE {zoe}"), format!("DELETE {gone}"), format!("DELETE {meeting}")], "once more, and no other: {:?}", d.log);
+}
+
+/// What a sync says of the contacts it stored: the item each was sent from, when it has another
+/// now, so that the window finds the one meant, whatever became of it meanwhile.
+#[test]
+fn a_contact_stored_says_the_item_it_was_sent_from() {
+    let server = serve();
+    let dav = session(&server, PASSWORD);
+    let mut pim = pim(&server);
+    let book = format!("{}{BOOK}", server.base);
+    let old = format!("{}/dav/card/old/", server.base);
+    let card = |uid: &str, href: &str| StoredCard {
+        book: book.clone(),
+        href: href.into(),
+        etag: if href.is_empty() { String::new() } else { "\"e1\"".into() },
+        card: Card { uid: uid.into(), name: uid.into(), ..Default::default() },
+        dirty: true,
+    };
+    let (here, moved) = (format!("{book}here.vcf"), format!("{old}moved.vcf"));
+    server.data.lock().unwrap().items.insert(format!("{BOOK}here.vcf"), ("\"e1\"".into(), vcard::write(&card("here", &here).card)));
+    pim.cards = vec![card("here", &here), card("moved", &moved), card("new", "")];
+    let base = quatrelle_model::pim::CardBase { book: old, card: card("moved", &moved).card };
+    pim.card_bases.insert(moved.clone(), base);
+    let out = sync(&dav, USER, "imap.example", &pim, 100, Zone::UTC).unwrap();
+    assert_eq!((out.errors.len(), out.pushed_cards.len()), (0, 3), "{:?}", out.errors);
+    let from: Vec<(&str, &str)> = out.cards_from.iter().map(|(now, was)| (now.as_str(), was.as_str())).collect();
+    assert_eq!(from, [(format!("{book}moved.vcf").as_str(), moved.as_str()), (format!("{book}new.vcf").as_str(), "")]);
 }

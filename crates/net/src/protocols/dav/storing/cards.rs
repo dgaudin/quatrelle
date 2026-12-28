@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 
 use quatrelle_model::pim::notices::warnings;
-use quatrelle_model::pim::{DavSync, Pim, StoredCard, is_local_book};
+use quatrelle_model::pim::{DavSync, Pim, StoredCard, Tombstone, is_local_book};
 use quatrelle_model::vcard;
 
 use super::super::{CARDDAV, Kind};
@@ -78,10 +78,10 @@ pub(in super::super) fn store_cards(dav: &Dav, pim: &Pim, out: &mut DavSync) -> 
         }
         let data = vcard::write(&card);
         match dav.store(&url, CARD_DATA, &data, etag) {
-            Ok(Stored::Yes(new)) => out.pushed_cards.push(StoredCard { href: url, etag: new, dirty: false, ..c.clone() }),
+            Ok(Stored::Yes(new)) => out.card_stored(c, StoredCard { href: url, etag: new, dirty: false, ..c.clone() }),
             // Changed on the server since it was read, or there already when stored as new.
             Ok(Stored::Changed) => match changed_there(dav, c, &url, &data, etag.is_some())? {
-                Again::There(new) => out.pushed_cards.push(StoredCard { href: url, etag: new, dirty: false, ..c.clone() }),
+                Again::There(new) => out.card_stored(c, StoredCard { href: url, etag: new, dirty: false, ..c.clone() }),
                 Again::Gone => out.gone_cards.push(c.href.clone()),
                 Again::ServerWins => set_aside(c, url, out, &mut reread),
                 Again::Later(why) => out.errors.push(format!("{}: {why}", c.card.display())),
@@ -147,7 +147,7 @@ impl Dav {
 /// A card whose server's copy won: no longer sent (a copy of the version here kept by the
 /// engine), and its item at `url` read again whatever its version says.
 fn set_aside(c: &StoredCard, url: String, out: &mut DavSync, reread: &mut Vec<(String, String)>) {
-    out.cards_set_aside.push(c.card.uid.clone());
+    out.cards_set_aside.push((c.book.clone(), c.card.uid.clone()));
     reread.push((c.book.clone(), url));
 }
 
@@ -180,5 +180,27 @@ fn changed_there(dav: &Dav, c: &StoredCard, url: &str, data: &str, stored_before
         Ok(Stored::Changed | Stored::Refused(_)) => Ok(Again::ServerWins),
         Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => Err(e),
         Err(e) => Ok(Again::Later(e.to_string())),
+    }
+}
+
+/// Whether the contact of a deletion the server didn't do (`why`), as it changed there since it was
+/// read (412), is deleted now: asked once more, with the version it has now. The user deleted it,
+/// and it isn't read again while it waits: it would be refused at every sync, for good. Changed
+/// again meanwhile, it waits for the next sync. A contact alone, by its address under the address
+/// books' `home`: a task changed there is kept (`tasks::kept_there`), an appointment waits.
+pub(in super::super) fn deleted_since_changed(dav: &Dav, home: Option<&str>, t: &Tombstone, why: &str) -> Result<bool> {
+    let contact = home.is_some_and(|h| !h.is_empty() && t.href.starts_with(h));
+    let Some((book, _)) = t.href.rsplit_once('/').filter(|_| contact && why.contains("HTTP 412")) else { return Ok(false) };
+    let now = match dav.multiget(Kind::Contacts, &format!("{book}/"), std::slice::from_ref(&t.href)) {
+        Ok(got) => got.into_iter().find(|(h, _, _)| *h == t.href).map(|(_, etag, _)| etag),
+        Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
+        Err(_) => None,
+    };
+    // (Not said, or as it was sent: nothing better to ask with.)
+    let Some(etag) = now.filter(|etag| !etag.is_empty() && *etag != t.etag) else { return Ok(false) };
+    match dav.delete_as(&t.href, &etag, t.quiet) {
+        Ok(()) => Ok(true),
+        Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => Err(e),
+        Err(_) => Ok(false),
     }
 }

@@ -65,7 +65,8 @@ pub use find::{EVENT_HITS_MAX, EventHit, EventWhen};
 pub use notes::NoteRef;
 pub(crate) use opened::FromFile;
 pub use opened::{ContactsCsv, ContactsVcf, FileInto, MAX_CONTACTS_FILE, MAX_FILE_CARDS, MAX_FILE_EVENTS, contacts_file_refusals};
-pub(crate) use people::named::{account_of_ref, card_ref};
+pub use people::named::is_contact_ref;
+pub(crate) use people::named::{account_of_ref, by_uid, card_ref, named_in};
 use people::photos::own_key;
 pub use people::{
     BookRefusal, BookServer, FlagChange, GROUPS_BOOK, GroupChange, GroupNews, GroupPeople, GroupRow, KeptGroup, MAX_CONTACT_FLAGS, MAX_GROUP_NAME,

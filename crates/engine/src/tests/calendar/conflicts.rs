@@ -197,7 +197,7 @@ fn a_contact_the_server_won_over_is_kept_in_sync_issues_conflicts() {
         books: Some(books.clone()),
         synced_books: vec![book.into()],
         cards: vec![theirs.clone()],
-        cards_set_aside: vec!["zoe".into()],
+        cards_set_aside: vec![(book.into(), "zoe".into())],
         gone_cards: vec![format!("{book}max.vcf")],
         ..Default::default()
     };

@@ -300,11 +300,11 @@ impl Session {
 
     /// A contact's details as printed: their name; company and job title, their addresses,
     /// numbers, postal addresses and birthday; then the notes. `v`, contact.update's params:
-    /// the contact `uid` with the fields given changed (unsaved); none, a new one of these
-    /// fields.
+    /// the contact `uid` (or `ref`) with the fields given changed (unsaved); none, a new one of
+    /// these fields.
     pub fn contact_doc(&self, v: &Value) -> Result<print::Doc, CmdError> {
-        let base = match p::str(v, "uid") {
-            Some(who) => self.find_person(who).ok_or_else(|| self.no_contact(who))?.card,
+        let base = match crate::session::pim::named_in(v)? {
+            Some(who) => self.find_person(&who).ok_or_else(|| self.no_contact(&who))?.card,
             None => Card::default(),
         };
         let c = &super::card_from(v, base)?;
@@ -338,19 +338,19 @@ impl Session {
     }
 
     /// People as a list, as printed: each one's name, company, first address and first number;
-    /// `uids` (their uids or references) in their order, everyone when it's empty. A uid several
-    /// have names none of them ([`Session::printout`] refuses it).
-    pub fn people_doc(&self, uids: &[String]) -> print::Doc {
+    /// those `whos` name in their order (by what the look-ups take), everyone when it's empty. A uid
+    /// several have names none of them ([`Session::printout`] refuses it).
+    pub fn people_doc(&self, whos: &[String]) -> print::Doc {
         let everyone = self.people("");
-        let people: Vec<&Card> = if uids.is_empty() {
+        let people: Vec<&Card> = if whos.is_empty() {
             everyone.iter().map(|p| &p.card).collect()
         } else {
-            let mut named: std::collections::HashMap<&str, Option<&Card>> = std::collections::HashMap::new();
+            let mut named: std::collections::HashMap<std::borrow::Cow<str>, Option<&Card>> = std::collections::HashMap::new();
             for p in &everyone {
-                named.insert(p.who.as_str(), Some(&p.card));
-                named.entry(p.card.uid.as_str()).and_modify(|c| *c = None).or_insert(Some(&p.card));
+                named.insert(p.who.as_str().into(), Some(&p.card));
+                named.entry(crate::session::pim::by_uid(&p.card.uid)).and_modify(|c| *c = None).or_insert(Some(&p.card));
             }
-            uids.iter().filter_map(|u| named.get(u.as_str()).copied().flatten()).collect()
+            whos.iter().filter_map(|w| named.get(w.as_str()).copied().flatten()).collect()
         };
         let first = |v: &[quatrelle_model::vcard::Typed]| v.first().map(|x| short(&x.value)).unwrap_or_default();
         let rows = people
@@ -679,15 +679,13 @@ impl Session {
             "event.exportPdf" => self.event_doc(v),
             "contact.exportPdf" => self.contact_doc(v),
             "people.exportPdf" => {
-                let uids: Vec<String> = v
-                    .get("uids")
-                    .and_then(Value::as_array)
-                    .map(|a| a.iter().filter_map(Value::as_str).take(MAX_ROWS).map(str::to_string).collect())
-                    .unwrap_or_default();
-                if let Some(several) = self.several_named(&uids) {
+                let list = |k: &str| v.get(k).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).take(MAX_ROWS);
+                let refs = list("refs").filter(|r| crate::is_contact_ref(r)).map(str::to_string);
+                let whos: Vec<String> = refs.chain(list("uids").map(|uid| crate::session::pim::by_uid(uid).into_owned())).take(MAX_ROWS).collect();
+                if let Some(several) = self.several_named(&whos) {
                     return Err(self.no_contact(several));
                 }
-                Ok(self.people_doc(&uids))
+                Ok(self.people_doc(&whos))
             }
             "task.exportPdf" => self.task_doc(v),
             "tasks.exportPdf" => Ok(self.tasks_doc(
@@ -737,8 +735,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         saving!("event.exportPdf", "Save event as PDF", "Calendar › Event › Print").params(
             r#"{"uid"?: string, "occurrence"?: number (an occurrence's start, Unix seconds), "path": string, … the fields of event.update, as its form has them, not saved}"#,
         ),
-        saving!("contact.exportPdf", "Save contact as PDF", "People › Print").params(r#"{"uid"?: string (or its `ref`), "path": string, … the fields of contact.update, not saved}"#),
-        saving!("people.exportPdf", "Save people as PDF", "People › Print").params(r#"{"uids"?: [string] (or their `ref`s; in this order; none: everyone), "path": string}"#),
+        saving!("contact.exportPdf", "Save contact as PDF", "People › Print").params(r#"{"uid"?: string (or "ref": string, as contact.list gives it), "path": string, … the fields of contact.update, not saved}"#),
+        saving!("people.exportPdf", "Save people as PDF", "People › Print").params(r#"{"uids"?: [string] (or "refs": [string]; in this order; none: everyone), "path": string}"#),
         saving!("task.exportPdf", "Save task as PDF", "Tasks › Task › Print")
             .params(r#"{"uid"?: string, "path": string, … the fields of task.update, as its form has them, not saved}"#),
         saving!("tasks.exportPdf", "Save tasks as PDF", "Tasks › Print").params(

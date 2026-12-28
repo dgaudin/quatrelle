@@ -51,7 +51,9 @@ impl ItemFile {
             FilesOf::Event { copy, uid, occurrence } => {
                 ("event.saveFile", copy.named(json!({"uid": uid, "occurrence": occurrence, "index": self.index, "path": path, "open": open})))
             }
-            FilesOf::Contact { uid } => ("contact.saveFile", json!({"uid": uid, "index": self.index, "path": path, "open": open})),
+            FilesOf::Contact { uid } => {
+                ("contact.saveFile", crate::people::picking::about(uid, json!({"index": self.index, "path": path, "open": open})))
+            }
         }
     }
 

@@ -481,6 +481,10 @@ pub fn serve() -> Server {
                     }
                 }
                 ("DELETE", p) if d.forbidden.iter().any(|f| f == p) => respond(&mut s, "403 Forbidden", &[], ""),
+                // Another version than the one named: changed since (RFC 9110 §13.1.1).
+                ("DELETE", p) if if_match.is_some() && d.items.get(p).is_some_and(|(etag, _)| if_match.as_ref() != Some(etag)) => {
+                    respond(&mut s, "412 Precondition Failed", &[], "");
+                }
                 ("DELETE", p) => {
                     if let Some((_, old)) = d.items.remove(p) {
                         if d.schedules {

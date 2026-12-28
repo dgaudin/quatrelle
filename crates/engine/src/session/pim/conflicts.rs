@@ -177,22 +177,15 @@ pub(super) fn drop_gone_cards(p: &mut Pim, gone: &[String]) -> Vec<Dropped> {
     out
 }
 
-/// The contacts whose change the server's copy won over ([`DavSync::cards_set_aside`], by UID),
-/// each as it was here, to keep a copy and say so: no longer to send, the server's copy, read in the
-/// same sync, comes back in its place. Two changed here under that UID, in two books: the one whose
-/// book gave the server's copy, not the one that was stored or still waits.
+/// The contacts whose change the server's copy won over ([`DavSync::cards_set_aside`]), each as it
+/// was here, to keep a copy and say so: no longer to send, the server's copy, read in the same
+/// sync, comes back in its place. Never the one of the same uid that another book has.
 pub(super) fn set_aside_cards(p: &mut Pim, sync: &DavSync) -> Vec<Dropped> {
     let mut out = Vec::new();
-    for uid in &sync.cards_set_aside {
-        let several = p.cards.iter().filter(|c| c.dirty && c.card.uid == *uid).nth(1).is_some();
-        let has = |cards: &[StoredCard], c: &StoredCard| cards.iter().any(|x| x.card.uid == *uid && x.book == c.book);
-        for c in p.cards.iter_mut().filter(|c| c.dirty && c.card.uid == *uid) {
-            if several && (!has(&sync.cards, c) || has(&sync.pushed_cards, c)) {
-                continue;
-            }
-            out.push(card_dropped(&p.books, c, true));
-            c.dirty = false;
-        }
+    let theirs = |c: &StoredCard| sync.cards_set_aside.iter().any(|(book, uid)| c.card.uid == *uid && c.book == *book);
+    for c in p.cards.iter_mut().filter(|c| c.dirty && theirs(c)) {
+        out.push(card_dropped(&p.books, c, true));
+        c.dirty = false;
     }
     out
 }

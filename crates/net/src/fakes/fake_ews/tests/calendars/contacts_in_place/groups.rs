@@ -159,7 +159,12 @@ fn members_a_new_group_was_made_without_are_sent_again() {
         pim.card_bases.insert(there.href.clone(), CardBase { book: there.book, card: there.card });
         let again = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
         if drops {
-            assert_eq!((again.errors.len(), again.cards_set_aside.as_slice()), (1, &["new".to_string()][..]), "{:?}", again.errors);
+            assert_eq!(
+                (again.errors.len(), again.cards_set_aside.as_slice()),
+                (1, &[("ews:contacts".to_string(), "new".to_string())][..]),
+                "{:?}",
+                again.errors
+            );
         } else {
             assert!(again.errors.is_empty() && again.cards_set_aside.is_empty(), "{:?}", again.errors);
             assert_eq!(names(&server), ["li@contoso.example", "bo@contoso.example"]);
@@ -195,7 +200,12 @@ fn what_the_server_doesnt_take_is_said() {
         let c = client(&server.url);
         let first = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
         let second = crate::ews_pim::sync(&c, &changed(&first, "Autre", "", &["li@contoso.example"], &[]), 1_792_000_100).unwrap();
-        assert_eq!((second.errors.len(), second.cards_set_aside.as_slice()), (1, &["G1".to_string()][..]), "{:?}", second.errors);
+        assert_eq!(
+            (second.errors.len(), second.cards_set_aside.as_slice()),
+            (1, &[("ews:contacts".to_string(), "G1".to_string())][..]),
+            "{:?}",
+            second.errors
+        );
         assert!(second.cards.iter().any(|k| k.href == "contact:G1" && k.card.name == "Équipe"), "the server's back");
         assert!(second.pushed_cards.is_empty());
         // Nothing says who is in it: no one is taken out.

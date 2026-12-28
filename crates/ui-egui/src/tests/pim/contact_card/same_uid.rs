@@ -117,7 +117,7 @@ fn the_ribbon_acts_on_the_contact_picked() {
         assert!(theirs(&a, &ids[at]).unwrap().private);
         let uid = a.ui.person.clone().unwrap();
         a.act(crate::Action::Dialog(Dialog::edit_contact(&uid, &theirs(&a, &ids[at]).unwrap())));
-        a.act(crate::Action::Run("contact.move", json!({"uid": uid, "account": ids[at], "book": book})));
+        a.act(crate::Action::Run("contact.move", crate::people::picking::about(&uid, json!({"account": ids[at], "book": book}))));
         assert!(a.session.pim[&ids[at]].cards.iter().any(|c| c.card.uid == "aaron-1" && c.book == book));
         assert_eq!(picked(&a), [NAMES[at]], "still the one picked");
         let Some(Dialog::Contact(f)) = a.ui.dialog.as_ref() else { panic!("their form") };

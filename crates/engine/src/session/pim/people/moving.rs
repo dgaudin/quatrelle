@@ -15,7 +15,7 @@
 //! nothing is sent on its own, and what Quatrelle keeps beside the card (a flag kept on this
 //! computer, the files a `.pst` import kept with it) stays out.
 
-use quatrelle_model::pim::{CardMoveOut, HeldKind, MAX_MOVES_OUT, is_local_book, plain_name};
+use quatrelle_model::pim::{CardMoveOut, MAX_MOVES_OUT, is_local_book, plain_name};
 use quatrelle_model::vcard;
 
 use super::*;
@@ -156,7 +156,7 @@ impl Session {
                 src.deleted.push(was);
             }
         } else if !is_local_book(&first.book) && from.account != account {
-            deleting::hold_other(&mut src.held, HeldKind::Card, uid);
+            deleting::hold_card(&mut src.held, &first.book, uid);
         }
         let mut card = first.card;
         // The cards a group names as its members stay in the account it leaves.
@@ -190,6 +190,10 @@ impl Session {
         // (One changed by a version that didn't keep where the server has it was refused.)
         if !c.href.is_empty() && !c.dirty && !p.card_bases.contains_key(&c.href) {
             p.card_bases.insert(c.href.clone(), quatrelle_model::pim::CardBase { book: c.book.clone(), card: c.card.clone() });
+        }
+        // Never stored yet, a sync may be making it there under the uid it had: that one goes.
+        if c.href.is_empty() && c.card.uid != new_uid {
+            deleting::hold_card(&mut p.held, &c.book, &c.card.uid);
         }
         c.book = book.to_string();
         c.card.uid.clone_from(&new_uid);

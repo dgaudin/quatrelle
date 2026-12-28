@@ -387,7 +387,9 @@ fn attach_item(ui: &mut Ui, f: &mut ItemForm, s: &Session, t: &Tokens, acts: &mu
         None => Vec::new(),
     };
     for id in &chosen {
-        acts.push(Action::Run("compose.attachItem", json!({"kind": f.kind.code(), "id": id})));
+        // (A contact is named as every command about one names it.)
+        let key = if quatrelle_engine::is_contact_ref(id) { "ref" } else { "id" };
+        acts.push(Action::Run("compose.attachItem", json!({"kind": f.kind.code(), key: id})));
     }
     chosen.is_empty() && !cancel
 }
