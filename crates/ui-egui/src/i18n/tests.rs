@@ -92,6 +92,22 @@ fn literals_after(sources: &[String], prefixes: &[(&str, &[usize])]) -> BTreeSet
     out
 }
 
+/// The source with each call rustfmt spread over several lines written on one: `tile(`, `ui,`,
+/// `t,` and `Icon::Storage,` below each other read as `tile(ui, t, Icon::Storage, `. Comments and
+/// indentation are left out.
+fn calls_on_one_line(src: &str) -> String {
+    let mut out = String::with_capacity(src.len());
+    for line in src.lines().map(str::trim_start).filter(|l| !l.starts_with("//")) {
+        match out.chars().next_back() {
+            None | Some('(') => {}
+            Some(',') => out.push(' '),
+            Some(_) => out.push('\n'),
+        }
+        out.push_str(line);
+    }
+    out
+}
+
 /// Whether a template has words of its own, outside its `{name}` placeholders (`{who}: {error}`
 /// has none to translate).
 fn has_words(template: &str) -> bool {
@@ -322,6 +338,11 @@ pub(crate) fn interface_strings() -> BTreeSet<String> {
         ("item(ui, ", &[0]),
     ];
     let mut out = literals_after(&sources, &prefixes);
+    // The helpers' calls written over several lines too: "Make a data file" was in no catalog.
+    // (`tl!` is read on its own lines above; a table's `(Icon::` would take in what follows it.)
+    let wrapped: Vec<String> = sources.iter().map(|s| calls_on_one_line(s)).collect();
+    let helpers: Vec<(&str, &[usize])> = prefixes.iter().copied().filter(|(p, _)| !p.starts_with('(') && !p.contains("!(")).collect();
+    out.extend(literals_after(&wrapped, &helpers));
     // The text the desktop app draws itself (its file dialogs' titles and filters), by its own
     // `tl!` and `tf!` over these catalogs.
     let app = rust_sources(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/quatrelle/src"));

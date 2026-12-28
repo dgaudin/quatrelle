@@ -3910,6 +3910,9 @@ kind	Home	住宅
 	Larger text	放大文字
 	Last message	最后一封邮件
 	New data file	新建数据文件
+	Make a data file	创建数据文件
+	New data file…	新建数据文件…
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	此计算机上的空数据文件:一个没有服务器的独立邮箱。您移动或复制到其中的邮件保存在此处,而不在服务器上。
 	Open a mail file	打开邮件文件
 	Select a page down	向下选择一页
 	Select a page up	向上选择一页

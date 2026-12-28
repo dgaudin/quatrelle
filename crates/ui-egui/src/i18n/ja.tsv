@@ -3899,6 +3899,9 @@ kind	Home	自宅
 	Larger text	文字を大きく
 	Last message	最後のメッセージ
 	New data file	新しいデータ ファイル
+	Make a data file	データ ファイルを作成
+	New data file…	新しいデータ ファイル…
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	このコンピューター上の空のデータ ファイルです。サーバーのない独立したメールボックスとして使えます。移動またはコピーしたメールは、サーバーではなくここに保存されます。
 	Open a mail file	メール ファイルを開く
 	Select a page down	1 ページ下まで選択
 	Select a page up	1 ページ上まで選択

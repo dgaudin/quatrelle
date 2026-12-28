@@ -3835,6 +3835,9 @@ kind	Home	Privat
 	Move to Focused	In „Relevant“ verschieben
 	Move to Other	In „Sonstige“ verschieben
 	New data file	Neue Datendatei
+	Make a data file	Datendatei anlegen
+	New data file…	Neue Datendatei…
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Eine leere Datendatei auf diesem Computer: ein eigenes Postfach ohne Server. E-Mails, die Sie dorthin verschieben oder kopieren, werden hier aufbewahrt, nicht auf dem Server.
 	New messages in their own window	Neue Nachrichten in einem eigenen Fenster
 	Next folder	Nächster Ordner
 	Next unread message	Nächste ungelesene Nachricht

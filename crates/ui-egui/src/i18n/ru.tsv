@@ -3903,6 +3903,9 @@ kind	Home	Домашний
 	Larger text	Текст крупнее
 	Last message	Последнее сообщение
 	New data file	Новый файл данных
+	Make a data file	Создать файл данных
+	New data file…	Новый файл данных…
+	An empty data file on this computer: a mailbox of its own, with no server. Mail you move or copy into it is kept here, off the server.	Пустой файл данных на этом компьютере: отдельный почтовый ящик без сервера. Почта, которую вы в него переместите или скопируете, хранится здесь, а не на сервере.
 	Open a mail file	Открыть файл письма
 	Select a page down	Выделить страницу вниз
 	Select a page up	Выделить страницу вверх
