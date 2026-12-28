@@ -89,6 +89,7 @@ impl Session {
             compose: None,
             composes: Vec::new(),
             sent_away: Vec::new(),
+            held_sends: Vec::new(),
             no_receipts: HashSet::new(),
             reported: Vec::new(),
             tracks: Default::default(),

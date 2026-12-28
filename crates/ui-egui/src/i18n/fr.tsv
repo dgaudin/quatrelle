@@ -5748,3 +5748,10 @@ Junk level	High	Élevé
 	{field}: empty for 1 person, nothing is written there	{field} : vide pour 1 personne, rien n’est écrit à la place
 	{field}: empty for 1 person, “{text}” is written there	{field} : vide pour 1 personne, « {text} » est écrit à la place
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Publipostage : {sent} messages partis sur {of}, et le serveur peut encore en envoyer {count} ; regardez la Boîte d’envoi et les Éléments envoyés du compte
+	Sending in {n} s	Envoi dans {n} s
+	{n} s	{n} s
+	Let me undo a send	Me laisser annuler un envoi
+	A message sent waits this long before it goes: Undo opens it again as it was.	Un message envoyé attend ce temps avant de partir : Annuler le rouvre tel qu’il était.
+	A message hadn't gone yet: it's in Drafts	Un message n’était pas encore parti : il est dans Brouillons
+	{count} messages hadn't gone yet: they're in Drafts	{count} messages n’étaient pas encore partis : ils sont dans Brouillons
+	Undo send	Annuler l’envoi

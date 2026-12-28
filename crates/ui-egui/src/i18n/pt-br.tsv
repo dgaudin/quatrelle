@@ -5748,3 +5748,10 @@ Outlook folder	Journal	Diário
 	{field}: empty for 1 person, nothing is written there	{field}: vazio para 1 pessoa, nada é escrito ali
 	{field}: empty for 1 person, “{text}” is written there	{field}: vazio para 1 pessoa, ali é escrito “{text}”
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Mala direta: {sent} de {of} mensagens foram enviadas, e o servidor ainda pode enviar mais {count}; veja a Caixa de saída e os Itens enviados da conta
+	Sending in {n} s	Envio em {n} s
+	{n} s	{n} s
+	Let me undo a send	Permitir desfazer um envio
+	A message sent waits this long before it goes: Undo opens it again as it was.	Uma mensagem enviada espera esse tempo antes de sair: Desfazer a abre de novo como estava.
+	A message hadn't gone yet: it's in Drafts	Uma mensagem ainda não tinha saído: está em Rascunhos
+	{count} messages hadn't gone yet: they're in Drafts	{count} mensagens ainda não tinham saído: estão em Rascunhos
+	Undo send	Desfazer o envio

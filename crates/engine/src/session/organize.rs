@@ -280,6 +280,8 @@ impl Session {
     /// headings on a new day). Called often (each frame, each CLI run): cheap when nothing is due.
     pub fn tick(&mut self) {
         self.flush_due_outbox();
+        // A message sent and kept back a few seconds goes.
+        self.held_sends_due();
         // The mail merges: what the lane made, and those going from the Outbox.
         self.merges_done();
         self.mailings_due();

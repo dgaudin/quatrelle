@@ -149,11 +149,16 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             if s.compose.as_ref().is_some_and(|c| c.merge.is_some()) {
                 return s.send_merge(p::bool(v, "allowEmptySubject").unwrap_or(false), p::str(v, "merge"));
             }
-            s.send_compose(p::bool(v, "allowEmptySubject").unwrap_or(false), p::bool(v, "checked").unwrap_or(false))
+            let set = |name: &str| p::bool(v, name).unwrap_or(false);
+            s.send_compose(set("allowEmptySubject"), set("checked"), set("undoable"))
         })
         .key("Mod+Enter / Alt+S")
-        .params(r#"{"allowEmptySubject"?: bool, "checked"?: bool (without it, a message to a lookalike address, showing many people each other's addresses, or saying something is attached with nothing attached is held, and the answer is {"check": [...]}; the user's to say, refused from an AI agent), "merge"?: string (a mail merge: what its summary, the answer without it, gives as `accept`: nothing goes before it was read)}"#)
+        .params(r#"{"allowEmptySubject"?: bool, "checked"?: bool (without it, a message to a lookalike address, showing many people each other's addresses, or saying something is attached with nothing attached is held, and the answer is {"check": [...]}; the user's to say, refused from an AI agent), "undoable"?: bool (what the window's own Send says: the message waits the seconds options.undoSend gives, for compose.undoSend; without it, it goes at once), "merge"?: string (a mail merge: what its summary, the answer without it, gives as `accept`: nothing goes before it was read)}"#)
         .when(can_send_compose).asks(),
+        CommandSpec::new("compose.undoSend", "Undo send", "Message", |s, v| s.undo_send(p::u64(v, "id")))
+            .params(r#"{"id"?: number (a message sent a moment ago and kept back; the last one, without)} (it's written again as it was)"#)
+            .when(|s| if s.held_sends().is_empty() { Some("no message is waiting to go") } else { None })
+            .asks(),
         CommandSpec::new("compose.hideRecipients", "Put everyone in Bcc", "Message", |s, _| s.hide_recipients()).when(has_compose),
         CommandSpec::new("compose.saveDraft", "Save draft", "Message", |s, _| s.save_draft()).key("Mod+S").when(has_compose),
         CommandSpec::new("compose.discard", "Discard", "Message", discard)

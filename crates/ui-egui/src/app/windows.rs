@@ -492,8 +492,9 @@ impl MailApp {
                         }
                         // Ctrl+Z (Cmd+Z) undoes here as in the main window (a subject changed
                         // here, issue #392); in a text box it's the box's.
-                        if !session.undo.is_empty() && ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::Z)) {
-                            mine.push(Action::Run("edit.undo", json!({})));
+                        let held = !session.held_sends().is_empty();
+                        if (held || !session.undo.is_empty()) && ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::Z)) {
+                            mine.push(Action::Run(if held { "compose.undoSend" } else { "edit.undo" }, json!({})));
                         }
                         // Reply, Reply all and Forward by their keys, as in the main window.
                         let answer = ui.input_mut(|i| {

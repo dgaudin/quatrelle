@@ -73,6 +73,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"minutes": s.prefs.save_drafts_minutes}))
         })
         .params(r#"{"minutes"?: 0-99 (a message being written is saved this often while it changes; 0: never)}"#),
+        CommandSpec::new("options.undoSend", "Let me undo a send", "File › Options › Mail", |s, v| {
+            if let Some(n) = v.get("seconds") {
+                let n = n.as_u64().and_then(|n| u32::try_from(n).ok()).filter(|n| crate::UNDO_SEND.contains(n));
+                s.prefs.undo_send = n.ok_or_else(|| CmdError::Params(format!("`seconds` is one of {:?}", crate::UNDO_SEND)))?;
+            }
+            Ok(json!({"seconds": s.prefs.undo_send}))
+        })
+        .params(r#"{"seconds"?: 0 | 5 | 10 (a message sent from the window waits this long before it goes, for its Send to be undone; 0: it goes at once)}"#),
         CommandSpec::new("options.updateAutomatically", "Update Quatrelle automatically", "File › Options › General", |s, v| {
             s.prefs.update_automatically = p::bool(v, "on").unwrap_or(!s.prefs.update_automatically);
             Ok(json!({"on": s.prefs.update_automatically}))

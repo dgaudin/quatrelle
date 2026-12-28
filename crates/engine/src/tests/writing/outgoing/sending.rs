@@ -9,6 +9,8 @@ use crate::SendBlock;
 
 use super::*;
 
+mod held;
+
 /// A session with an Outlook data file open, its Inbox and Sent Items in, and no other account.
 fn data_file_session(name: &str) -> (Session, String) {
     let mut s = Session::open(Some(temp(name)), quatrelle_model::dates::Clock::new(NOW, 0));
@@ -84,7 +86,7 @@ fn mail_isnt_sent_from_a_data_file() {
         assert!(matches!(s.run("compose.send", &params), Err(CmdError::Disabled(m)) if m.contains("data file")));
     }
     // Called directly, past the command's switch.
-    assert!(matches!(s.send_compose(true, true), Err(CmdError::Disabled(_))));
+    assert!(matches!(s.send_compose(true, true, false), Err(CmdError::Disabled(_))));
     assert_eq!(s.compose.as_ref(), Some(&written), "open and unchanged");
     nothing_sent(&mut s, &id);
     // Sent later (Delay Delivery): not put in the Outbox either.
@@ -148,7 +150,7 @@ fn mail_isnt_sent_with_no_account() {
     let written = s.compose.clone().unwrap();
     assert_eq!(send_off(&s), Some(SendBlock::NoAccount.reason()));
     assert!(matches!(s.run("compose.send", &json!({"allowEmptySubject": true})), Err(CmdError::Disabled(m)) if m == "add an account to send mail"));
-    assert!(matches!(s.send_compose(true, true), Err(CmdError::Disabled(_))));
+    assert!(matches!(s.send_compose(true, true, false), Err(CmdError::Disabled(_))));
     assert_eq!(s.compose.as_ref(), Some(&written));
     nothing_sent(&mut s, &id);
     done(s);

@@ -5750,3 +5750,10 @@ Outlook folder	Journal	Дневник
 	{field}: empty for 1 person, nothing is written there	{field}: пусто у 1 человека; там ничего не будет написано
 	{field}: empty for 1 person, “{text}” is written there	{field}: пусто у 1 человека; вместо этого будет «{text}»
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Рассылка: отправлено {sent} из {of}, и сервер ещё может отправить {count}; проверьте «Исходящие» и «Отправленные» учётной записи
+	Sending in {n} s	Отправка через {n} с
+	{n} s	{n} с
+	Let me undo a send	Позволить отменить отправку
+	A message sent waits this long before it goes: Undo opens it again as it was.	Отправленное сообщение ждёт столько времени, прежде чем уйти: «Отменить» снова откроет его таким, каким оно было.
+	A message hadn't gone yet: it's in Drafts	Одно сообщение ещё не ушло: оно в папке «Черновики»
+	{count} messages hadn't gone yet: they're in Drafts	Ещё не ушло сообщений: {count}. Они в папке «Черновики»
+	Undo send	Отменить отправку

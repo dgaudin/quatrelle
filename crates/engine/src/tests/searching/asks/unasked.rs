@@ -175,6 +175,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "options.composeHtml",
             "options.attachmentReminder",
             "options.saveDrafts",
+            "options.undoSend",
             "view.textSize",
             "view.textBigger",
             "view.textSmaller",

@@ -294,7 +294,7 @@ impl Session {
 
     /// The piece whose job `ask` is, among the messages being written and set aside.
     pub(super) fn cloud_piece(&mut self, ask: u64) -> Option<&mut LinkAttachment> {
-        let mut all = self.compose.iter_mut().chain(self.composes.iter_mut()).chain(self.set_aside.iter_mut());
+        let mut all = self.compose.iter_mut().chain(self.composes.iter_mut()).chain(&mut self.held_sends).chain(self.set_aside.iter_mut());
         all.find_map(|c| c.links.iter_mut().find(|l| l.ask == Some(ask)))
     }
 

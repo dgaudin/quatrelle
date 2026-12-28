@@ -5760,3 +5760,10 @@ Outlook folder	Notes	記事
 	{field}: empty for 1 person, nothing is written there	{field}：1 人為空白，該處不填任何內容
 	{field}: empty for 1 person, “{text}” is written there	{field}：1 人為空白，該處填入「{text}」
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	合併郵件：已寄出 {sent}/{of} 封，伺服器仍可能再寄出 {count} 封；請查看該帳戶的寄件匣和寄件備份
+	Sending in {n} s	{n} 秒後傳送
+	{n} s	{n} 秒
+	Let me undo a send	允許復原傳送
+	A message sent waits this long before it goes: Undo opens it again as it was.	傳送的郵件會等待這段時間再寄出：「復原」會依原樣重新開啟它。
+	A message hadn't gone yet: it's in Drafts	有一封郵件當時尚未寄出：它在草稿中
+	{count} messages hadn't gone yet: they're in Drafts	有 {count} 封郵件當時尚未寄出：它們在草稿中
+	Undo send	復原傳送

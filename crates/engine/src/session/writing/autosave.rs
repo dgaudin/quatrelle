@@ -180,7 +180,7 @@ impl Session {
         if !self.account(account).and_then(|a| a.folder(FolderRole::Drafts)).is_some_and(|f| f.path == folder) {
             return;
         }
-        for c in self.all_composes_mut().filter(|c| c.account == account) {
+        for c in self.compose.iter_mut().chain(&mut self.composes).chain(&mut self.held_sends).filter(|c| c.account == account) {
             c.autosave.on_way = None;
             c.autosave.failed = false;
             if whole {
@@ -192,7 +192,7 @@ impl Session {
     /// Where `account`'s last draft went said by the network: its saves are back, `kept` on this
     /// computer ([`Event::DraftNotice`]) or not ([`Event::DraftReturned`]).
     pub(crate) fn draft_word(&mut self, account: &str, kept: bool) {
-        for c in self.all_composes_mut().filter(|c| c.account == account) {
+        for c in self.compose.iter_mut().chain(&mut self.composes).chain(&mut self.held_sends).filter(|c| c.account == account) {
             c.autosave.on_way = None;
             if kept {
                 c.autosave.failed = false;

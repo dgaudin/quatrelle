@@ -22,6 +22,7 @@ impl MailApp {
     /// quit crate found this: a close from the taskbar lost the messages being written).
     pub(super) fn decide_close(&mut self, ctx: &egui::Context) {
         self.forget_cancelled_close();
+        self.go_on_once_sent();
         // Closed while Compact Now had a data file to itself: done now, it closes (as any close,
         // with its questions).
         if self.ui.close_after_compact && self.session.compacting_in_place().is_none() {
@@ -54,8 +55,13 @@ impl MailApp {
             // refused it): it's open again, and the window stays for it.
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         } else if ctx.input(|i| i.viewport().close_requested()) {
+            // Messages kept back for their Send to be undone go now, before anything is asked. (A
+            // close nobody is asked about leaves them in Drafts, which the next start says.)
+            if !self.ui.closing_anyway && self.session.send_held_now() > 0 {
+                self.ui.held_went = true;
+            }
             // Messages being written: kept as drafts if wanted, as Outlook asks; never lost.
-            let written = self.session.all_composes().filter(|c| self.session.written(c) && !c.sending).count();
+            let written = self.being_written();
             let asked = if self.ui.closing_anyway {
                 false
             } else if written > 0 {
@@ -91,6 +97,28 @@ impl MailApp {
         }
     }
 
+    /// How many messages are being written, with something in them.
+    fn being_written(&self) -> usize {
+        self.session.all_composes().filter(|c| self.session.written(c) && !c.sending).count()
+    }
+
+    /// The messages kept back that went as the window was asked to close ([`UiState::held_went`])
+    /// have gone, or came back: the question that waited for them goes, and the close with it,
+    /// after what's left to ask.
+    fn go_on_once_sent(&mut self) {
+        if !self.ui.held_went || self.session.still_sending() > 0 || !matches!(self.ui.dialog, Some(Dialog::LostOnClose { .. })) {
+            return;
+        }
+        self.ui.held_went = false;
+        self.ui.dialog = None;
+        let written = self.being_written();
+        if written > 0 {
+            self.ui.dialog = Some(Dialog::SaveOnClose(written));
+        } else if !self.ask_about_lost(false) {
+            self.act(Action::CloseAnyway);
+        }
+    }
+
     /// The close is certain: every window goes now. What was asked last is still to be written, a
     /// document sent to the printer, and until then a window left there doesn't answer (the desktop
     /// offers to end Quatrelle in the middle of it).
@@ -115,6 +143,7 @@ impl MailApp {
             return false;
         }
         self.ui.voices_told = voices.any();
+        self.ui.sends_told = sending > 0;
         self.ui.dialog = Some(Dialog::LostOnClose { unsent, changes, sending, voices });
         self.ui.dialog_for = None;
         self.ui.close_asked = true;
@@ -127,6 +156,10 @@ impl MailApp {
     /// Whether it asked: its answer comes back to [`Action::CloseAnyway`].
     pub(crate) fn ask_before_closing(&mut self) -> bool {
         if !self.ui.voices_told && self.ask_about_lost(true) {
+            return true;
+        }
+        // Those that went as it closed, while the messages being written were asked about.
+        if self.ui.held_went && !self.ui.sends_told && self.session.still_sending() > 0 && self.ask_about_lost(false) {
             return true;
         }
         let asked = self.ask_about_update();

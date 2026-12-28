@@ -92,7 +92,7 @@ impl MailApp {
                 t.shown = None;
             }
         }
-        if self.ui.toasts.is_empty() {
+        if self.ui.toasts.is_empty() && self.session.held_sends().is_empty() {
             return;
         }
         let t = self.ui.tokens;
@@ -101,7 +101,7 @@ impl MailApp {
         let undo_on_offer = !self.session.undo.is_empty();
         let moving = motion::enabled(ctx);
         let (mut animating, mut next) = (false, f64::INFINITY);
-        let mut undone = false;
+        let (mut undone, mut unsent) = (false, None);
         // The refused answer to give again, once nothing else is being written.
         let (mut again, free) = (None, self.ui.dialog.is_none());
         egui::Area::new(egui::Id::unique("toast"))
@@ -112,6 +112,7 @@ impl MailApp {
                 // As wide as the widest notice (a layout aligned right took the window's width, and
                 // its clicks).
                 ui.vertical(|ui| {
+                    unsent = super::held::banners(ui, &self.session, &t, &mut self.ui.held_all);
                     for toast in &shown {
                         let at = toast.shown.unwrap_or(now);
                         let ttl = shows_for(toast);
@@ -145,11 +146,7 @@ impl MailApp {
                                         let said = ui.label(RichText::new(&toast.text).color(ink));
                                         let id = egui::Id::unique(("notice", &toast.text, at.to_bits()));
                                         crate::a11y::announce(ui, id, &said, &toast.text, toast.critical || toast.error);
-                                        let link = |ui: &mut Ui, label: &str| {
-                                            let r = ui.add(egui::Label::new(RichText::new(label).color(ink).underline()).sense(Sense::click()));
-                                            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, label));
-                                            r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
-                                        };
+                                        let link = |ui: &mut Ui, label: &str| super::held::link(ui, label, ink);
                                         // The move it tells of, taken back (Ctrl+Z does the same).
                                         if toast.undo && undo_on_offer && link(ui, tl!("Undo (Ctrl+Z)")) {
                                             undone = true;
@@ -190,6 +187,9 @@ impl MailApp {
         if undone {
             self.ui.toasts.retain(|t| !t.undo);
             self.act(Action::Run("edit.undo", json!({})));
+        }
+        if let Some(id) = unsent {
+            self.act(Action::Run("compose.undoSend", json!({"id": id})));
         }
     }
 }

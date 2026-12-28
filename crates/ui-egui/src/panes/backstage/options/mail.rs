@@ -186,6 +186,22 @@ pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action
                 }
             },
         );
+        // A message sent waits a few seconds, for its Send to be undone: off at first.
+        o.setting(
+            ui,
+            false,
+            tl!("Let me undo a send"),
+            Some(tl!("A message sent waits this long before it goes: Undo opens it again as it was.")),
+            &mut |ui| {
+                let labels = quatrelle_engine::UNDO_SEND.map(|n| if n == 0 { tl!("Off").to_string() } else { tf!("{n} s", n = n) });
+                let at = quatrelle_engine::UNDO_SEND.iter().position(|n| *n == s.prefs.undo_send).unwrap_or(0);
+                if let Some(i) = widgets::segmented(ui, &t, "undo-send", &labels.each_ref().map(String::as_str), at)
+                    && let Some(n) = quatrelle_engine::UNDO_SEND.get(i)
+                {
+                    acts.push(Action::Run("options.undoSend", json!({"seconds": n})));
+                }
+            },
+        );
         // The named signatures, and which each account adds by itself.
         let first = s.accounts.iter().map(|a| &a.config.id).find(|id| s.send_block(id).is_none());
         if let Some(account) = first {

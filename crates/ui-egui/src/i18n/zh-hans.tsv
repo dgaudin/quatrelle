@@ -5758,3 +5758,10 @@ Outlook folder	Notes	便笺
 	{field}: empty for 1 person, nothing is written there	{field}：1 人为空，该处不填写任何内容
 	{field}: empty for 1 person, “{text}” is written there	{field}：1 人为空，该处填写“{text}”
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	邮件合并：已发送 {sent}/{of} 封，服务器仍可能再发送 {count} 封；请查看该帐户的发件箱和已发送邮件
+	Sending in {n} s	{n} 秒后发送
+	{n} s	{n} 秒
+	Let me undo a send	允许撤消发送
+	A message sent waits this long before it goes: Undo opens it again as it was.	发送的邮件会等待这段时间再发出：“撤消”会按原样重新打开它。
+	A message hadn't gone yet: it's in Drafts	有一封邮件当时尚未发出：它在草稿中
+	{count} messages hadn't gone yet: they're in Drafts	有 {count} 封邮件当时尚未发出：它们在草稿中
+	Undo send	撤消发送

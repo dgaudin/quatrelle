@@ -5754,3 +5754,10 @@ Outlook folder	Journal	دفتر اليومية
 	{field}: empty for 1 person, nothing is written there	{field}: فارغ لدى شخص واحد، ولا يُكتب شيء مكانه
 	{field}: empty for 1 person, “{text}” is written there	{field}: فارغ لدى شخص واحد، ويُكتب «{text}» مكانه
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	دمج المراسلات: أُرسل {sent} من {of}، وقد يرسل الخادم {count} أخرى بعد؛ راجع علبة الصادر والعناصر المرسلة في الحساب
+	Sending in {n} s	الإرسال خلال {n} ث
+	{n} s	{n} ث
+	Let me undo a send	السماح بالتراجع عن الإرسال
+	A message sent waits this long before it goes: Undo opens it again as it was.	تنتظر الرسالة المرسلة هذه المدة قبل أن تغادر: يعيد «تراجع» فتحها كما كانت.
+	A message hadn't gone yet: it's in Drafts	لم تكن رسالة قد أُرسلت بعد: هي في المسودات
+	{count} messages hadn't gone yet: they're in Drafts	لم تكن {count} من الرسائل قد أُرسلت بعد: هي في المسودات
+	Undo send	التراجع عن الإرسال

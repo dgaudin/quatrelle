@@ -5745,3 +5745,10 @@ Outlook folder	Journal	Journal
 	{field}: empty for 1 person, nothing is written there	{field}: leer bei 1 Person, dort steht dann nichts
 	{field}: empty for 1 person, “{text}” is written there	{field}: leer bei 1 Person, dort steht dann „{text}“
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Serienmail: {sent} von {of} Nachrichten wurden gesendet, und der Server kann noch {count} senden; sehen Sie im Postausgang und in den gesendeten Elementen des Kontos nach
+	Sending in {n} s	Wird in {n} s gesendet
+	{n} s	{n} s
+	Let me undo a send	Senden rückgängig machen können
+	A message sent waits this long before it goes: Undo opens it again as it was.	Eine gesendete Nachricht wartet so lange, bevor sie abgeht: Rückgängig öffnet sie wieder, wie sie war.
+	A message hadn't gone yet: it's in Drafts	Eine Nachricht war noch nicht abgegangen: Sie ist in Entwürfe
+	{count} messages hadn't gone yet: they're in Drafts	{count} Nachrichten waren noch nicht abgegangen: Sie sind in Entwürfe
+	Undo send	Senden rückgängig machen

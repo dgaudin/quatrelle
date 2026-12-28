@@ -125,8 +125,9 @@ impl MailApp {
         self.flush_jobs();
         self.sample_answered(ctx);
         // Woken by the workers when they have news; this is for the clock (reminders, snoozed
-        // mail coming back) when nothing else happens.
-        ctx.request_repaint_after(std::time::Duration::from_secs(15));
+        // mail coming back) when nothing else happens; each second while a message just sent waits
+        // to go.
+        ctx.request_repaint_after(std::time::Duration::from_secs(if self.session.held_sends().is_empty() { 15 } else { 1 }));
     }
 
     /// What the sample's chats answered is drawn at once: no worker wakes the window for it.

@@ -366,6 +366,12 @@ impl MailApp {
                     self.send_by_key(ctx, &combo);
                     continue;
                 }
+                // A message just sent waits to go: its Send is what's undone, in every module (it's
+                // said over them all).
+                if id == "edit.undo" && !self.session.held_sends().is_empty() {
+                    self.run("compose.undoSend", json!({}));
+                    continue;
+                }
                 // Another module shown (Calendar, People, Tasks, Notes): the keys that act on the
                 // messages still selected in Mail don't (Delete in the Calendar is the grid's).
                 if self.session.module != Module::Mail && acts_on_mail(id) {

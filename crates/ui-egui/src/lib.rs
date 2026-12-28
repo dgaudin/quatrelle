@@ -205,6 +205,9 @@ impl MailApp {
                 tokens: Tokens::light(),
                 closing_anyway: false,
                 voices_told: false,
+                held_went: false,
+                sends_told: false,
+                held_all: false,
                 returned_at_close: None,
                 graphics_lost: false,
                 caught: Default::default(),
@@ -512,6 +515,13 @@ impl MailApp {
     pub(crate) fn run_now(&mut self, id: &str, mut params: Value) {
         use quatrelle_engine::CmdError;
         self.sync_quote_words();
+        // Sent from the window: for as long as chosen, its Send can be undone.
+        if id == "compose.send"
+            && self.session.prefs.undo_send > 0
+            && let Some(p) = params.as_object_mut()
+        {
+            p.entry("undoable").or_insert_with(|| json!(true));
+        }
         let result = self.session.run(id, &params);
         let kept = dialogs::RuleAsk::may_ask(id).then(|| params.clone());
         let moved = params.get("ref").or(params.get("uid")).and_then(Value::as_str).filter(|_| id == "contact.move").map(str::to_string);
@@ -543,6 +553,13 @@ impl MailApp {
                 self.ask_about_rules(id, &p, &v);
             }
             Ok(v) if let Some(was) = moved => self.contact_went(&was, &v),
+            // Written again where it was: in the reading pane, it's brought in sight.
+            Ok(_) if id == "compose.undoSend" => {
+                if self.session.compose.as_ref().is_some_and(|c| !c.window) {
+                    self.ui.backstage = None;
+                    self.ui.focus_main = true;
+                }
+            }
             Ok(_) => {}
             // Not from an account that can send: said over the message, as why it didn't go.
             Err(CmdError::Disabled(_))
@@ -782,6 +799,8 @@ impl MailApp {
         if let Some(keys) = saved_key(v, "envelope") {
             self.session.restore_envelope(keys);
         }
+        // Messages sent that hadn't gone yet as Quatrelle was ended.
+        self.session.tell_held_at_start();
         // PDFs asked for that weren't written as Quatrelle closed.
         self.tell_unsaved_pdfs(saved_key(v, "unsavedPdfs").unwrap_or_default());
         self.ui.dark = v.get("dark").and_then(Value::as_bool);

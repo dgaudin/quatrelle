@@ -141,8 +141,12 @@ impl Session {
         if !self.account(account).and_then(|a| a.folder(FolderRole::Drafts)).is_some_and(|f| f.path == folder) {
             return;
         }
-        let done: HashSet<String> =
-            self.drafts_done.iter().filter(|(a, m)| a == account && !self.all_composes().any(|c| c.saved_id == *m)).map(|(_, m)| m.clone()).collect();
+        let done: HashSet<String> = self
+            .drafts_done
+            .iter()
+            .filter(|(a, m)| a == account && !self.all_composes().chain(&self.held_sends).any(|c| c.saved_id == *m))
+            .map(|(_, m)| m.clone())
+            .collect();
         let mut keys: Vec<MessageKey> =
             self.folder_state(account, folder).messages.iter().filter(|m| done.contains(&m.message_id)).map(|m| m.key.clone()).collect();
         keys.retain(|k| !self.drafts_kept_there.contains(k));
@@ -284,7 +288,7 @@ impl Session {
 
     /// Act on `c` again as it was left (its signing and encryption as chosen): the message being
     /// written, if anything's in it, is set aside in a window of its own.
-    fn bring_back(&mut self, c: Compose) {
+    pub(super) fn bring_back(&mut self, c: Compose) {
         if let Some(mut old) = self.compose.take()
             && (self.written(&old) || old.sending)
         {
@@ -300,6 +304,10 @@ impl Session {
     pub fn edit_draft(&mut self, key: &MessageKey) -> CmdResult {
         if self.take_up(key) {
             return Ok(serde_json::json!({ "compose": self.compose.as_ref().map(|c| c.id) }));
+        }
+        // Sent a moment ago and kept back: its Send is undone, never written in two places.
+        if let Some(id) = self.held_draft(key) {
+            return self.undo_send(Some(id));
         }
         // Being written already (in a window of its own): that one.
         let open = self.all_composes().find(|c| c.draft.as_ref() == Some(key)).map(|c| c.id);

@@ -508,7 +508,8 @@ impl Session {
             follow(k);
         }
         self.read_on_leave.iter_mut().for_each(follow);
-        let writing = self.compose.iter_mut().chain(&mut self.composes).chain(&mut self.sent_away).chain(&mut self.set_aside);
+        let writing =
+            self.compose.iter_mut().chain(&mut self.composes).chain(&mut self.sent_away).chain(&mut self.held_sends).chain(&mut self.set_aside);
         writing.for_each(|c| c.source.iter_mut().for_each(follow));
         let owed = self.pending_marks.values().any(|(k, _, _)| k == from);
         self.pending_marks.values_mut().for_each(|(k, _, _)| follow(k));

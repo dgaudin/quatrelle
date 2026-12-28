@@ -506,7 +506,7 @@ impl Session {
     /// The file of the piece `ask` put up in `folder` (`at` on the server): the folder kept for
     /// the account, and the link asked; or the piece failed.
     pub(super) fn cloud_uploaded(&mut self, ask: u64, account: &str, folder: &str, result: Result<String, NextcloudError>) {
-        let all = self.compose.iter().chain(self.composes.iter()).chain(self.set_aside.iter());
+        let all = self.compose.iter().chain(self.composes.iter()).chain(&self.held_sends).chain(self.set_aside.iter());
         let subject = all.filter(|c| c.links.iter().any(|l| l.ask == Some(ask))).map(|c| c.subject.trim().to_string()).next();
         // The window went while the file went up: it stays in the user's files, unlinked.
         let Some(subject) = subject else { return };

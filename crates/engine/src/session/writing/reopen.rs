@@ -28,6 +28,14 @@ impl Session {
     pub(in crate::session) fn draft_returned(&mut self, account: &str, raw: &[u8], error: &str, encrypt: bool) {
         self.drafts_returned = self.drafts_returned.wrapping_add(1);
         let mid = written_message_id(raw);
+        // One kept back before it goes: it isn't in Drafts after all, and nothing will say it is.
+        if let Some(c) = self.held_sends.iter_mut().find(|c| !mid.is_empty() && norm_id(&c.saved_id) == mid) {
+            c.autosave.saved_fp = None;
+            self.save_held_sends();
+            let e = CmdError::Failed(error.to_string());
+            self.notice(format!("The message being written couldn't be saved in Drafts: {e}"), true);
+            return;
+        }
         let writing = self.all_composes().find(|c| !mid.is_empty() && norm_id(&c.saved_id) == mid).map(|c| c.id);
         if let Some(id) = writing {
             if let Some(c) = self.compose_mut(id) {

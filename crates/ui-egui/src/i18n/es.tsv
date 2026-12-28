@@ -5749,3 +5749,10 @@ Outlook folder	Journal	Diario
 	{field}: empty for 1 person, nothing is written there	{field}: vacío para 1 persona, no se escribe nada ahí
 	{field}: empty for 1 person, “{text}” is written there	{field}: vacío para 1 persona, ahí se escribe «{text}»
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Combinar correspondencia: se enviaron {sent} de {of} mensajes, y el servidor aún puede enviar {count} más; mire la Bandeja de salida y los Elementos enviados de la cuenta
+	Sending in {n} s	Se envía en {n} s
+	{n} s	{n} s
+	Let me undo a send	Permitirme deshacer un envío
+	A message sent waits this long before it goes: Undo opens it again as it was.	Un mensaje enviado espera este tiempo antes de salir: Deshacer lo abre de nuevo tal como estaba.
+	A message hadn't gone yet: it's in Drafts	Un mensaje aún no había salido: está en Borradores
+	{count} messages hadn't gone yet: they're in Drafts	{count} mensajes aún no habían salido: están en Borradores
+	Undo send	Deshacer el envío

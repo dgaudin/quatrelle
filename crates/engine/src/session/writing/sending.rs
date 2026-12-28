@@ -9,6 +9,9 @@
 
 use super::*;
 
+mod held;
+pub use held::UNDO_SEND;
+
 /// Why mail can't be sent from an account.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SendBlock {

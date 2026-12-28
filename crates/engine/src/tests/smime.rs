@@ -12,6 +12,7 @@ use quatrelle_smime as smime;
 mod again;
 mod drafts;
 mod forged;
+mod held;
 mod pgp;
 mod post_quantum;
 mod sender;

@@ -5746,3 +5746,10 @@ Outlook folder	Journal	履歴
 	{field}: empty for 1 person, nothing is written there	{field}: 1 人分が空です。そこには何も入りません
 	{field}: empty for 1 person, “{text}” is written there	{field}: 1 人分が空です。代わりに「{text}」が入ります
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	差し込みメール: {of} 件中 {sent} 件を送信しました。サーバーがあと {count} 件を送信する可能性があります。アカウントの送信トレイと送信済みアイテムを確認してください
+	Sending in {n} s	{n} 秒後に送信
+	{n} s	{n} 秒
+	Let me undo a send	送信を取り消せるようにする
+	A message sent waits this long before it goes: Undo opens it again as it was.	送信したメッセージは、この時間だけ待ってから送られます。「取り消す」で元のまま開き直せます。
+	A message hadn't gone yet: it's in Drafts	まだ送信されていなかったメッセージが 1 件あります。下書きにあります
+	{count} messages hadn't gone yet: they're in Drafts	まだ送信されていなかったメッセージが {count} 件あります。下書きにあります
+	Undo send	送信を取り消す

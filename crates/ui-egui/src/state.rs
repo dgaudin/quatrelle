@@ -18,6 +18,14 @@ pub struct UiState {
     /// The question about closing named the voice messages that would be lost: confirmed, they
     /// aren't asked about again.
     pub(crate) voices_told: bool,
+    /// Messages kept back for their Send to be undone went as the window was asked to close: the
+    /// close goes on by itself once they have ([`MailApp::go_on_once_sent`]).
+    pub(crate) held_went: bool,
+    /// The question about closing said that messages are still being sent: confirmed, it isn't
+    /// asked again.
+    pub(crate) sends_told: bool,
+    /// Every message kept back for its Send to be undone is shown, not only the last ones.
+    pub(crate) held_all: bool,
     /// How many drafts had come back unsaved when the close was confirmed: one more since stops
     /// it ([`quatrelle_engine::Session::drafts_returned`]).
     pub(crate) returned_at_close: Option<u64>,

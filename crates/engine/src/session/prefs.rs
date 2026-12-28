@@ -161,6 +161,9 @@ pub struct Prefs {
     /// Minutes between saves of a message being written while it changes (issue #327), as
     /// Outlook's 3 by default; 0: never.
     pub save_drafts_minutes: u32,
+    /// Seconds a message sent waits before it goes, for its Send to be undone
+    /// ([`crate::UNDO_SEND`]); 0, as at first: it goes at once.
+    pub undo_send: u32,
     /// A build that updates itself looks for a newer version, and downloads it, by itself (File
     /// › Options › General); off, it does so only when File › About's Download asks. On at first.
     pub update_automatically: bool,
@@ -588,6 +591,7 @@ impl Default for Prefs {
             keep_days: KEEP_DAYS,
             read_after_secs: 0,
             save_drafts_minutes: 3,
+            undo_send: 0,
             update_automatically: true,
             show_preview: true,
             compact: false,

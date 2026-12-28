@@ -109,7 +109,7 @@ pub use writing::{AGAIN_FILES_MAX, AGAIN_PEOPLE_MAX, AGAIN_REFUSALS, AgainAsk};
 pub use writing::{
     AssistKind, Assistant, Compose, FIND_MAX, Filing, FindIn, Finding, Found, ItemChoice, ItemKind, LlmModels, MailTipsState, NAMES_NOT_FOUND,
     NameChoice, Outcome, Quote, QuotePoint, REPLACE_ALL_MAX, Resolved, Rewrite, RewriteProblem, SAVE_DRAFTS_MAX, SendBlock, SendCheck, Sender,
-    Written, find_text_problem, group_entry, mail_tips_recipients,
+    UNDO_SEND, Written, find_text_problem, group_entry, mail_tips_recipients,
 };
 pub use writing::{
     CLOUD_UNSHARES, CloudState, LISTINGS_MAX, LinkAttachment, LinkState, Listed, PATHS_MAX, PasswordReminder, PendingUnshare, new_link_password,
@@ -335,6 +335,9 @@ pub struct Session {
     /// the send comes: one that isn't sent after all opens again, being in neither Drafts nor
     /// the Outbox, and each counts as still being sent when Quatrelle closes (64 at most).
     pub(crate) sent_away: Vec<Compose>,
+    /// Messages sent and kept back a few seconds, for their Send to be undone: still being
+    /// written, only out of sight (`writing/sending/held.rs`).
+    pub(crate) held_sends: Vec<Compose>,
     /// The accounts whose outgoing server said, since Quatrelle opened, that it offers no
     /// delivery receipts ([`Event::NoReceipts`]).
     pub(crate) no_receipts: HashSet<String>,
@@ -877,7 +880,7 @@ impl Session {
         // hand keep theirs.
         self.mail_tips.retain(|id, _| {
             self.compose.as_ref().is_some_and(|c| c.id == *id)
-                || self.composes.iter().any(|c| c.id == *id)
+                || self.composes.iter().chain(&self.held_sends).any(|c| c.id == *id)
                 || self.set_aside.iter().any(|c| c.id == *id)
         });
         let jobs = std::mem::take(&mut self.jobs);

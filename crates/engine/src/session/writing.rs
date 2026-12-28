@@ -45,7 +45,7 @@ pub(super) use quote::attached;
 pub use quote::{Quote, QuotePoint, Written};
 pub use reopen::{AGAIN_FILES_MAX, AGAIN_PEOPLE_MAX, AGAIN_REFUSALS, AgainAsk};
 pub use senders::Sender;
-pub use sending::SendBlock;
+pub use sending::{SendBlock, UNDO_SEND};
 pub(crate) use signatures::{Eyes, Spot};
 pub use signatures::{
     NamedSignature, SIGNATURE_HTML_EMPTY, SIGNATURE_HTML_LONG, SIGNATURE_NAME_MAX, SIGNATURE_NAME_TAKEN, SIGNATURE_NEEDS_WORDS,
@@ -167,9 +167,10 @@ impl Session {
     }
 
     /// Message `id`: the one on screen, one set aside, or one closed as it went
-    /// ([`Session::sent_away`]): news of a send may come for any of them.
+    /// ([`Session::sent_away`]) or kept back ([`Session::held_sends`]): news of a send may come for any
+    /// of them.
     pub(super) fn compose_by_id(&self, id: u64) -> Option<Compose> {
-        self.all_composes().chain(self.sent_away.iter()).find(|c| c.id == id).cloned()
+        self.all_composes().chain(&self.sent_away).chain(&self.held_sends).find(|c| c.id == id).cloned()
     }
 
     /// The message being written leaves the screen (closed or discarded). One being sent is kept
@@ -488,8 +489,9 @@ impl Session {
     }
 
     /// Send the message being written. Unless `checked`, it's held when [`Session::send_checks`]
-    /// finds anything, and the answer says what (`{"check": [...]}`).
-    pub fn send_compose(&mut self, allow_empty_subject: bool, checked: bool) -> CmdResult {
+    /// finds anything, and the answer says what (`{"check": [...]}`). `undoable`: then kept back
+    /// for as long as the settings say, for its Send to be undone ([`Session::hold_send`]).
+    pub fn send_compose(&mut self, allow_empty_subject: bool, checked: bool, undoable: bool) -> CmdResult {
         // One of a mail merge never goes as it stands, to everyone at once.
         if self.compose.as_ref().is_some_and(|c| c.merge.is_some()) {
             return self.send_merge(allow_empty_subject, None);
@@ -528,6 +530,14 @@ impl Session {
         // A bank account number never seen in sent mail is warned about (not held).
         let html = d.html.clone().unwrap_or_default();
         self.iban_outgoing(&c.account, &d.body, &html);
+        if undoable && let Some(secs) = self.undo_delay(&c) {
+            // What would stop it (no certificate to encrypt to someone) is said now, not once
+            // its time is over.
+            if self.protect_job(&c, &[], &d.recipients(), "")?.is_some() {
+                self.protecting.remove(&c.id);
+            }
+            return self.hold_send(secs);
+        }
         // Signed or encrypted (S/MIME or OpenPGP): its parts must reach the reader byte for byte.
         if c.sign || c.encrypt {
             d.seven_bit = true;
@@ -656,6 +666,7 @@ impl Session {
         }
         self.composes.retain(|x| x.id != c.id);
         self.sent_away.retain(|x| x.id != c.id);
+        self.take_held(c.id);
         self.set_aside.retain(|x| x.id != c.id);
         self.mail_tips.remove(&c.id);
     }

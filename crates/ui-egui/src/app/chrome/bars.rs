@@ -8,6 +8,7 @@ use crate::*;
 
 use super::caption;
 
+mod held;
 pub(crate) mod importing;
 pub(crate) mod merging;
 mod passwords;

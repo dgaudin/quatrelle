@@ -152,7 +152,7 @@ impl Session {
         written.iter_mut().for_each(now_its);
         let mut current = current;
         current.iter_mut().for_each(now_its);
-        self.sent_away.iter_mut().filter(|w| w.account == id).for_each(now_its);
+        self.sent_away.iter_mut().chain(&mut self.held_sends).filter(|w| w.account == id).for_each(now_its);
         self.composes.extend(written);
         if current.is_some() {
             self.compose = current;

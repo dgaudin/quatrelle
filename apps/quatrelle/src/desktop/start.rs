@@ -119,8 +119,16 @@ pub(crate) fn run_start_commands(app: &mut MailApp, args: &[String]) {
                 let p: serde_json::Value = serde_json::from_str(params).unwrap_or_default();
                 app.find_in_message(p.get("query").and_then(|v| v.as_str()));
             }
-            _ => match serde_json::from_str(params) {
-                Ok(p) => app.run(id, p),
+            _ => match serde_json::from_str::<serde_json::Value>(params) {
+                Ok(mut p) => {
+                    // Sent as Quatrelle starts: nobody is there to undo it.
+                    if id == "compose.send"
+                        && let Some(p) = p.as_object_mut()
+                    {
+                        p.insert("undoable".into(), false.into());
+                    }
+                    app.run(id, p);
+                }
                 Err(e) => say(&format!("--cmd {id}: bad JSON: {e}")),
             },
         }
