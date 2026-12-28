@@ -189,6 +189,7 @@ fn shortcuts(ui: &Ui, f: &mut CloudForm, s: &Session, acts: &mut Vec<Action>) {
         if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::ArrowDown)) {
             f.to_list = true;
         }
+        // (One kept down is dropped before the dialog is drawn: `dialogs/keys.rs`.)
         if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter)) {
             f.typed_at = f64::NEG_INFINITY;
             f.to_list = f.lines.as_ref().is_some_and(|l| l.files().next().is_some());

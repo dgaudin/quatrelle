@@ -49,6 +49,52 @@ fn enter_presses_the_default_button_but_in_a_field_of_lines() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The Enter that opened a dialog, still held down, isn't its answer, nor does it take the
+/// keyboard from the dialog's field: an Enter pressed anew is, and goes on starting lines in a field of
+/// several while it is held.
+#[test]
+fn an_enter_held_down_answers_nothing() {
+    let (mut a, dir) = app("dialog-enter-held");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let enter = |pressed| Event::Key { key: Key::Enter, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+    let empty = |a: &mut MailApp| {
+        a.ui.dialog =
+            Some(Dialog::ConfirmEmpty { account: "sample".into(), folder: "INBOX".into(), name: "Inbox".into(), for_good: false, exchange: false });
+    };
+    // Down before the dialog is there.
+    frame(&ctx, &mut a, vec![enter(true)]);
+    empty(&mut a);
+    for _ in 0..5 {
+        frame(&ctx, &mut a, vec![enter(true)]);
+    }
+    assert!(a.ui.dialog.is_some(), "not answered");
+    frame(&ctx, &mut a, vec![enter(false)]);
+    frame(&ctx, &mut a, vec![enter(true)]);
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.dialog.is_none(), "answered");
+    // A field of one line keeps the keyboard, what is typed after goes in it.
+    let projects = a.session.folder("sample", "Projects").cloned().unwrap();
+    frame(&ctx, &mut a, vec![enter(true)]);
+    a.ui.dialog = Some(Dialog::rename_folder(&projects));
+    for _ in 0..5 {
+        frame(&ctx, &mut a, vec![enter(true)]);
+    }
+    frame(&ctx, &mut a, vec![enter(false)]);
+    frame(&ctx, &mut a, vec![Event::Text("Plans".into())]);
+    match &a.ui.dialog {
+        Some(Dialog::FolderName { name, error, .. }) => assert!(name.contains("Plans") && error.is_none(), "{name:?} {error:?}"),
+        _ => panic!("still open"),
+    }
+    a.ui.dialog = None;
+    frame(&ctx, &mut a, vec![]);
+    // Held in a field of several, a line each time.
+    replies(&mut a);
+    into(&ctx, &mut a, "Je suis absent cette semaine.", vec![enter(true), enter(true), enter(true), enter(false)]);
+    assert_eq!(form(&a).map(|f| f.text.matches('\n').count()), Some(3));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Escape closes the dialog and does nothing, what was typed in it left.
 #[test]
 fn escape_closes_a_dialog_doing_nothing() {

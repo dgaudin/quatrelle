@@ -231,6 +231,11 @@ fn keys(ui: &mut Ui, r: Rect, f: &mut CloudForm, lines: &Lines, s: &Session, act
     let page = i64::from(((r.height() / each).floor() as i32).saturating_sub(1).max(1));
     let last = i64::try_from(files.len()).unwrap_or(i64::MAX).saturating_sub(1);
     let key = |ui: &mut Ui, k: Key| ui.input_mut(|i| i.count_and_consume_key(Modifiers::NONE, k) > 0);
+    // What picks, opens or attaches takes a press of its own: kept down, a key says nothing more.
+    let pressed = |ui: &mut Ui, k: Key| {
+        let anew = |e: &egui::Event| matches!(e, egui::Event::Key { key, pressed: true, repeat: false, .. } if *key == k);
+        ui.input(|i| i.events.iter().any(anew)) && key(ui, k)
+    };
     let now = on.and_then(|n| i64::try_from(n).ok());
     let mut to = None;
     if key(ui, Key::ArrowDown) {
@@ -261,13 +266,13 @@ fn keys(ui: &mut Ui, r: Rect, f: &mut CloudForm, lines: &Lines, s: &Session, act
         return None;
     }
     let e = on.and_then(|n| files.get(n)).and_then(|at| lines.entry(s, *at)).cloned();
-    if key(ui, Key::Space)
+    if pressed(ui, Key::Space)
         && let Some(e) = e.as_ref().filter(|e| !e.folder)
     {
         f.toggle(e);
         f.keep_picked(acts);
     }
-    if key(ui, Key::Enter) {
+    if pressed(ui, Key::Enter) {
         let e = e?;
         if e.folder {
             f.to_list = true;
@@ -280,7 +285,7 @@ fn keys(ui: &mut Ui, r: Rect, f: &mut CloudForm, lines: &Lines, s: &Session, act
         }
         return Some(Asked::Attach);
     }
-    if key(ui, Key::Backspace) {
+    if pressed(ui, Key::Backspace) {
         return Some(Asked::Up);
     }
     // Letters are for the search.

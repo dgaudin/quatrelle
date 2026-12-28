@@ -7,6 +7,9 @@
 //! whose yes can't be taken back (delete, remove, empty) has its safe answer for default button
 //! ([`super::danger_buttons`]).
 //!
+//! An Enter kept down repeats, and answers nothing: each dialog takes a press of its own. The one
+//! that opened a dialog went on to press its button, then the next one's ([`drop_held_enter`]).
+//!
 //! The rule is here alone: [`enter`], asked by a dialog's row of buttons (under its fields, drawn
 //! before it), tells whether the Enter pressed is the dialog's; the dialog's fields of several
 //! lines say they are ([`lines`]), as each is drawn.
@@ -43,8 +46,22 @@ pub(crate) fn lines(ui: &Ui, id: egui::Id) {
     });
 }
 
-/// Whether Enter, pressed now, is for the dialog's default button: then it's taken, and the
-/// caller presses that button. Not when Ctrl or ⌘ is held (Ctrl+Enter sends a message), when
+/// Whether `e` is Enter pressed: anew, or (`held`) again because it is kept down.
+fn is_enter(e: &egui::Event, held: bool) -> bool {
+    matches!(e, egui::Event::Key { key: egui::Key::Enter, pressed: true, repeat, .. } if *repeat == held)
+}
+
+/// Forget that Enter is kept down, before a dialog is drawn: its fields would give the keyboard
+/// up, and its buttons be pressed. But in a field of several lines, where it starts one each time.
+pub(super) fn drop_held_enter(ctx: &egui::Context) {
+    let lines = ctx.data(|d| d.get_temp::<Lines>(lines_id())).unwrap_or_default();
+    if !ctx.memory(|m| m.focused()).is_some_and(|id| lines.ids.contains(&id)) {
+        ctx.input_mut(|i| i.events.retain(|e| !is_enter(e, true)));
+    }
+}
+
+/// Whether Enter, pressed now (not kept down since before), is for the dialog's default button:
+/// then it's taken, and the caller presses that button. Not when Ctrl or ⌘ is held (Ctrl+Enter sends a message), when
 /// another dialog is over this one or a list is open, nor when the widget that has the keyboard
 /// took the key: a field of several lines ([`lines`]: a new line in it), a button or a box
 /// reached by Tab (egui pressed it). A field of one line gives the keyboard up on Enter (egui
@@ -52,7 +69,7 @@ pub(crate) fn lines(ui: &Ui, id: egui::Id) {
 /// back at once.
 pub(crate) fn enter(ui: &Ui) -> bool {
     let ctx = ui.ctx();
-    if !ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.command && !i.modifiers.ctrl)
+    if !ui.input(|i| i.events.iter().any(|e| is_enter(e, false)) && !i.modifiers.command && !i.modifiers.ctrl)
         || ctx.memory(|m| m.top_modal_layer()).is_some_and(|top| top != ui.layer_id())
         || egui::Popup::is_any_open(ctx)
     {

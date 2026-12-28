@@ -169,13 +169,14 @@ pub(super) fn rights_fields(ui: &mut Ui, f: &mut RightsForm, t: &Tokens) {
         });
         ui.end_row();
         ui.label(tl!("Note"));
-        ui.add(
+        let note = ui.add(
             egui::TextEdit::multiline(&mut f.note)
                 .desired_rows(2)
                 .desired_width(320.0)
                 .char_limit(MAX_LINK_NOTE)
                 .hint_text(tl!("For those who open the link")),
         );
+        lines(ui, note.id);
         ui.end_row();
     });
     if let Some(p) = f.problem() {

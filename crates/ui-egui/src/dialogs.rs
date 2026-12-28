@@ -659,6 +659,7 @@ pub(crate) fn show(
     let foot_id = id.with("footer").with(ctx.viewport_id());
     let foot_was: Option<Rect> = ctx.data(|data| data.get_temp(foot_id));
     ctx.data_mut(|data| data.insert_temp(footer_id(), Footer { at: foot_was, ..Default::default() }));
+    keys::drop_held_enter(ctx);
     // Laid out each time it opens as it was the first time. Its area keeps the size it was last drawn
     // at, and a dialog that closes by itself, its answer come, is drawn empty a last time: it opened
     // again as narrow as its frame (or as the app's window had been).
