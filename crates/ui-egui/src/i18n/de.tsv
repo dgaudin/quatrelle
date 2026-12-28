@@ -5635,7 +5635,6 @@ Outlook folder	Journal	Journal
 	Take a list from a file	Liste aus einer Datei übernehmen
 	Take a list from a file…	Liste aus einer Datei übernehmen…
 	Lists (.csv)	Listen (.csv)
-	No contacts were picked together: the mail merge is to everyone shown ({count})	Es waren keine Kontakte zusammen ausgewählt: Die Serienmail geht an alle angezeigten ({count})
 	Mail merge: all {count} messages were sent	Serienmail: Alle {count} Nachrichten wurden gesendet
 	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	Serienmail: {sent} von {of} Nachrichten wurden gesendet, die übrigen aus dem Postausgang genommen
 	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	Serienmail: {sent} von {of} Nachrichten wurden gesendet, die übrigen liegen mit dem jeweiligen Grund im Postausgang
@@ -5666,7 +5665,6 @@ Outlook folder	Journal	Journal
 	Put in the text or the subject, where the cursor is, what each person's message says there	An der Cursorposition in Text oder Betreff einfügen, was in der Nachricht jeder Person dort steht
 	The message as each person gets it, one after the other	Die Nachricht, wie jede Person sie erhält, eine nach der anderen
 	A CSV file, as a spreadsheet saves one: a row a person, each column a field	Eine CSV-Datei, wie eine Tabellenkalkulation sie speichert: eine Zeile pro Person, jede Spalte ein Feld
-	The message is an ordinary one again; what's written stays	Die Nachricht ist wieder eine gewöhnliche; das Geschriebene bleibt
 	None has gone yet	Noch ist keine gesendet
 	Reading the list…	Liste wird gelesen…
 	Their addresses are in the column	Die Adressen stehen in der Spalte
@@ -5688,7 +5686,6 @@ Outlook folder	Journal	Journal
 	A field in a link's address isn't filled in: {names}	Ein Feld in der Adresse eines Links wird nicht ausgefüllt: {names}
 	{names} and {n} more	{names} und {n} weitere
 	Insert a field	Feld einfügen
-	Stop the mail merge	Serienmail beenden
 	The person before	Vorige Person
 	The next person	Nächste Person
 	Back to the text	Zurück zum Text
@@ -5707,7 +5704,6 @@ Outlook folder	Journal	Journal
 	too many messages sent are being followed up already: take the follow-up flag off the mail merge	es werden bereits zu viele gesendete Nachrichten nachverfolgt: Nehmen Sie die Nachverfolgung von der Serienmail
 	what's written in place of the empty fields is too long	der Ersatztext für die leeren Felder ist zu lang
 	this file is too big for a list of people	diese Datei ist zu groß für eine Personenliste
-	this is a spreadsheet's own file: save it as CSV there, then take that one	das ist das eigene Dateiformat einer Tabellenkalkulation: Speichern Sie sie dort als CSV und nehmen Sie dann diese Datei
 	this file has no one in it	in dieser Datei steht niemand
 	no column of this file has email addresses	keine Spalte dieser Datei enthält E-Mail-Adressen
 	the mail merge was cancelled	die Serienmail wurde abgebrochen
@@ -5723,12 +5719,21 @@ Outlook folder	Journal	Journal
 	The column of the addresses	Die Spalte mit den Adressen
 	Write in place of an empty field	Anstelle eines leeren Felds schreiben
 	leave it empty	leer lassen
+	You didn't pick several contacts: the mail merge is to everyone shown ({count})	Sie haben nicht mehrere Kontakte ausgewählt: Die Serienmail geht an alle angezeigten ({count})
+	this is a spreadsheet's workbook: save it as CSV, then take that file	das ist eine Arbeitsmappe einer Tabellenkalkulation: Speichern Sie sie als CSV und nehmen Sie dann diese Datei
+	Back to an ordinary message	Zurück zur normalen Nachricht
+	No mail merge any more: what's written stays, and goes to everyone in To together	Keine Serienmail mehr: Das Geschriebene bleibt und geht als eine Nachricht an alle in „An“
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Gesendetes bleibt gesendet; der Rest wird aus dem Postausgang genommen und vom Server zurückgeholt, der ihn bis zu seiner Zeit aufbewahrt
 	Mail merge: {n} of {of} to go {when}	Serienmail: {n} von {of} gehen ab: {when}
 	Mail merge: {n} of {of} still to be taken back from the server	Serienmail: {n} von {of} noch vom Server zurückzuholen
 	not tried again by itself	wird nicht von selbst wiederholt
+	Mail merge: its message was sent	Serienmail: Ihre Nachricht wurde gesendet
+	Mail merge: its message will be sent {when}	Serienmail: Ihre Nachricht wird gesendet: {when}
 	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	Serienmail wartet, {count} ihrer Nachrichten im Postausgang; sie geht nicht von selbst weiter: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Serienmail: Der Server hat {count} ihrer Nachrichten noch nicht zurückgegeben, die noch gesendet werden können; er wird erneut gefragt, sobald er antwortet
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} der ausgewählten Kontakte gibt es nicht mehr: Ihnen wird nicht geschrieben
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	was der Postausgang von seiner Serienmail aufbewahrte, ist verloren: Senden Sie sie erneut, falls die Person sie nicht hat
+	{field}: empty for 1 person. Write instead:	{field}: leer bei 1 Person. Stattdessen schreiben:
+	{field}: empty for 1 person, nothing is written there	{field}: leer bei 1 Person, dort steht dann nichts
+	{field}: empty for 1 person, “{text}” is written there	{field}: leer bei 1 Person, dort steht dann „{text}“
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Serienmail: {sent} von {of} Nachrichten wurden gesendet, und der Server kann noch {count} senden; sehen Sie im Postausgang und in den gesendeten Elementen des Kontos nach

@@ -5636,7 +5636,6 @@ Outlook folder	Notes	פתקים
 	Take a list from a file	שימוש ברשימה מקובץ
 	Take a list from a file…	שימוש ברשימה מקובץ…
 	Lists (.csv)	רשימות (‎.csv)
-	No contacts were picked together: the mail merge is to everyone shown ({count})	לא נבחרו כמה אנשי קשר יחד: מיזוג הדואר הוא לכל מי שמוצג ({count})
 	Mail merge: all {count} messages were sent	מיזוג דואר: כל {count} ההודעות נשלחו
 	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	מיזוג דואר: נשלחו {sent} מתוך {of} הודעות, והשאר הוצאו מהדואר היוצא
 	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	מיזוג דואר: נשלחו {sent} מתוך {of} הודעות, והשאר בדואר היוצא, כל אחת עם הסיבה
@@ -5667,7 +5666,6 @@ Outlook folder	Notes	פתקים
 	Put in the text or the subject, where the cursor is, what each person's message says there	הוספה בטקסט או בנושא, במקום הסמן, של מה שההודעה של כל אדם תאמר שם
 	The message as each person gets it, one after the other	ההודעה כפי שכל אדם מקבל אותה, בזה אחר זה
 	A CSV file, as a spreadsheet saves one: a row a person, each column a field	קובץ CSV כפי שגיליון אלקטרוני שומר: שורה לכל אדם, וכל עמודה היא שדה
-	The message is an ordinary one again; what's written stays	ההודעה חוזרת להיות רגילה; מה שנכתב נשאר
 	None has gone yet	אף אחת לא יצאה עדיין
 	Reading the list…	הרשימה נקראת…
 	Their addresses are in the column	הכתובות שלהם נמצאות בעמודה
@@ -5689,7 +5687,6 @@ Outlook folder	Notes	פתקים
 	A field in a link's address isn't filled in: {names}	שדה בתוך כתובת של קישור אינו מתמלא: {names}
 	{names} and {n} more	{names} ועוד {n}
 	Insert a field	הוספת שדה
-	Stop the mail merge	ביטול מיזוג הדואר
 	The person before	האדם הקודם
 	The next person	האדם הבא
 	Back to the text	חזרה לטקסט
@@ -5708,7 +5705,6 @@ Outlook folder	Notes	פתקים
 	too many messages sent are being followed up already: take the follow-up flag off the mail merge	יותר מדי הודעות שנשלחו כבר במעקב: יש להסיר את דגל המעקב ממיזוג הדואר
 	what's written in place of the empty fields is too long	מה שנכתב במקום השדות הריקים ארוך מדי
 	this file is too big for a list of people	הקובץ הזה גדול מדי לרשימת אנשים
-	this is a spreadsheet's own file: save it as CSV there, then take that one	זהו קובץ של גיליון אלקטרוני עצמו: יש לשמור אותו שם כ-CSV ואז לבחור בו
 	this file has no one in it	אין איש בקובץ הזה
 	no column of this file has email addresses	אין בקובץ הזה עמודה עם כתובות דואר אלקטרוני
 	the mail merge was cancelled	מיזוג הדואר בוטל
@@ -5724,12 +5720,21 @@ Outlook folder	Notes	פתקים
 	The column of the addresses	עמודת הכתובות
 	Write in place of an empty field	כתיבה במקום שדה ריק
 	leave it empty	להשאיר ריק
+	You didn't pick several contacts: the mail merge is to everyone shown ({count})	לא בחרת כמה אנשי קשר: מיזוג הדואר הוא לכל מי שמוצג ({count})
+	this is a spreadsheet's workbook: save it as CSV, then take that file	זוהי חוברת עבודה של גיליון אלקטרוני: יש לשמור אותה כ-CSV ואז לבחור בקובץ הזה
+	Back to an ordinary message	חזרה להודעה רגילה
+	No mail merge any more: what's written stays, and goes to everyone in To together	בלי מיזוג: מה שנכתב נשאר, ונשלח בהודעה אחת לכל מי שבשדה „אל”
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	מה שנשלח נשאר שלוח; השאר יוצא מהדואר היוצא, ונלקח בחזרה מהשרת ששומר אותו עד השעה שלו
 	Mail merge: {n} of {of} to go {when}	מיזוג דואר: {n} מתוך {of} יישלחו ב-{when}
 	Mail merge: {n} of {of} still to be taken back from the server	מיזוג דואר: נותרו {n} מתוך {of} לקחת בחזרה מהשרת
 	not tried again by itself	לא ינוסה שוב מעצמו
+	Mail merge: its message was sent	מיזוג דואר: ההודעה נשלחה
+	Mail merge: its message will be sent {when}	מיזוג דואר: ההודעה תישלח ב-{when}
 	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	מיזוג הדואר ממתין, {count} מההודעות בדואר היוצא; הוא לא ימשיך מעצמו: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	מיזוג דואר: השרת עוד לא החזיר {count} מההודעות, והן עדיין עלולות להישלח; הן יתבקשו שוב ברגע שיענה
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} מאנשי הקשר שנבחרו כבר לא קיימים: לא כותבים אליהם
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	מה שהדואר היוצא שמר על מיזוג הדואר שלה אבד: יש לשלוח אותה שוב אם היא לא הגיעה
+	{field}: empty for 1 person. Write instead:	{field}: ריק אצל אדם אחד. מה לכתוב במקום:
+	{field}: empty for 1 person, nothing is written there	{field}: ריק אצל אדם אחד, ולא נכתב שם דבר
+	{field}: empty for 1 person, “{text}” is written there	{field}: ריק אצל אדם אחד, ונכתב שם „{text}”
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	מיזוג דואר: נשלחו {sent} מתוך {of} הודעות, והשרת עדיין עשוי לשלוח עוד {count}; כדאי לבדוק את הדואר היוצא ואת הפריטים שנשלחו של החשבון

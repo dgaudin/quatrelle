@@ -5640,7 +5640,6 @@ Outlook folder	Journal	Дневник
 	Take a list from a file	Взять список из файла
 	Take a list from a file…	Взять список из файла…
 	Lists (.csv)	Списки (.csv)
-	No contacts were picked together: the mail merge is to everyone shown ({count})	Несколько контактов не выбрано: рассылка для всех показанных ({count})
 	Mail merge: all {count} messages were sent	Рассылка: отправлены все сообщения ({count})
 	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	Рассылка: отправлено {sent} из {of}, остальные убраны из «Исходящих»
 	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	Рассылка: отправлено {sent} из {of}, остальные в «Исходящих», у каждого указана причина
@@ -5671,7 +5670,6 @@ Outlook folder	Journal	Дневник
 	Put in the text or the subject, where the cursor is, what each person's message says there	Вставить в текст или тему, где стоит курсор, то, что будет в письме каждого
 	The message as each person gets it, one after the other	Письмо таким, каким его получит каждый, по очереди
 	A CSV file, as a spreadsheet saves one: a row a person, each column a field	Файл CSV, какой сохраняет электронная таблица: строка на человека, каждый столбец — поле
-	The message is an ordinary one again; what's written stays	Письмо снова станет обычным; написанное останется
 	None has gone yet	Пока ничего не отправлено
 	Reading the list…	Чтение списка…
 	Their addresses are in the column	Адреса находятся в столбце
@@ -5693,7 +5691,6 @@ Outlook folder	Journal	Дневник
 	A field in a link's address isn't filled in: {names}	Поле в адресе ссылки не заполняется: {names}
 	{names} and {n} more	{names} и ещё {n}
 	Insert a field	Вставить поле
-	Stop the mail merge	Отменить рассылку
 	The person before	Предыдущий человек
 	The next person	Следующий человек
 	Back to the text	Вернуться к тексту
@@ -5712,7 +5709,6 @@ Outlook folder	Journal	Дневник
 	too many messages sent are being followed up already: take the follow-up flag off the mail merge	уже отслеживается слишком много отправленных писем: снимите флаг «К исполнению» с рассылки
 	what's written in place of the empty fields is too long	текст вместо пустых полей слишком длинный
 	this file is too big for a list of people	этот файл слишком велик для списка людей
-	this is a spreadsheet's own file: save it as CSV there, then take that one	это собственный файл электронной таблицы: сохраните его там в CSV и возьмите тот файл
 	this file has no one in it	в этом файле никого нет
 	no column of this file has email addresses	ни в одном столбце этого файла нет адресов электронной почты
 	the mail merge was cancelled	рассылка отменена
@@ -5728,12 +5724,21 @@ Outlook folder	Journal	Дневник
 	The column of the addresses	Столбец с адресами
 	Write in place of an empty field	Написать вместо пустого поля
 	leave it empty	оставить пустым
+	You didn't pick several contacts: the mail merge is to everyone shown ({count})	Вы не выбрали несколько контактов: рассылка для всех показанных ({count})
+	this is a spreadsheet's workbook: save it as CSV, then take that file	это книга электронной таблицы: сохраните её в CSV и возьмите тот файл
+	Back to an ordinary message	Вернуться к обычному сообщению
+	No mail merge any more: what's written stays, and goes to everyone in To together	Без рассылки: написанное остаётся и уходит одним сообщением всем в поле «Кому»
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Отправленное остаётся отправленным; остальное убирается из «Исходящих» и забирается с сервера, который хранит его до срока
 	Mail merge: {n} of {of} to go {when}	Рассылка: {n} из {of} уйдут {when}
 	Mail merge: {n} of {of} still to be taken back from the server	Рассылка: осталось забрать с сервера {n} из {of}
 	not tried again by itself	сам не повторит попытку
+	Mail merge: its message was sent	Рассылка: её сообщение отправлено
+	Mail merge: its message will be sent {when}	Рассылка: её сообщение будет отправлено {when}
 	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	Рассылка ждёт, {count} из её сообщений в «Исходящих»; сама она не продолжится: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Рассылка: сервер ещё не вернул {count} из её сообщений, они ещё могут уйти; запрос повторится, как только он ответит
 	{count} of the contacts picked aren't there any more: nobody writes to them	Выбранных контактов больше нет: {count}; им ничего не будет написано
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	сведения «Исходящих» о его рассылке утрачены: отправьте его снова, если адресат его не получил
+	{field}: empty for 1 person. Write instead:	{field}: пусто у 1 человека. Написать вместо этого:
+	{field}: empty for 1 person, nothing is written there	{field}: пусто у 1 человека; там ничего не будет написано
+	{field}: empty for 1 person, “{text}” is written there	{field}: пусто у 1 человека; вместо этого будет «{text}»
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Рассылка: отправлено {sent} из {of}, и сервер ещё может отправить {count}; проверьте «Исходящие» и «Отправленные» учётной записи

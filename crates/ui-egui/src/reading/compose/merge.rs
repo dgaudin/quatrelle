@@ -161,8 +161,8 @@ pub(super) fn band(
             {
                 acts.push(Action::PickMergeFile);
             }
-            if widgets::pill_button(ui, Icon::Close, "Stop the mail merge", &t)
-                .on_hover_text(tl!("The message is an ordinary one again; what's written stays"))
+            if widgets::pill_button(ui, Icon::Close, "Back to an ordinary message", &t)
+                .on_hover_text(tl!("No mail merge any more: what's written stays, and goes to everyone in To together"))
                 .clicked()
             {
                 acts.push(Action::Run("compose.mergeOff", json!({})));
@@ -269,7 +269,11 @@ fn empty_fields(ui: &mut Ui, t: &Tokens, c: &mut quatrelle_engine::Compose, now:
     let Some(m) = c.merge.as_mut() else { return };
     for f in now.used.iter().filter(|f| f.missing > 0) {
         ui.horizontal_wrapped(|ui| {
-            let l = ui.label(RichText::new(tf!("{field}: empty for {n} people. Write instead:", field = f.name, n = f.missing)).color(t.text));
+            let text = match f.missing {
+                1 => tf!("{field}: empty for 1 person. Write instead:", field = f.name),
+                n => tf!("{field}: empty for {n} people. Write instead:", field = f.name, n = n),
+            };
+            let l = ui.label(RichText::new(text).color(t.text));
             let mut text = m.instead.get(&f.name).cloned().unwrap_or_default();
             let edit = egui::TextEdit::singleline(&mut text).id_salt(("merge-instead", id, &f.name)).desired_width(180.0).char_limit(200);
             if ui.add(edit.hint_text(tl!("leave it empty"))).labelled_by(l.id).changed() {

@@ -25,7 +25,7 @@ refusals! {
     FOLLOW_UPS = "too many messages sent are being followed up already: take the follow-up flag off the mail merge";
     INSTEAD_LONG = "what's written in place of the empty fields is too long";
     FILE_BIG = "this file is too big for a list of people";
-    SPREADSHEET = "this is a spreadsheet's own file: save it as CSV there, then take that one";
+    SPREADSHEET = "this is a spreadsheet's workbook: save it as CSV, then take that file";
     FILE_EMPTY = "this file has no one in it";
     FILE_NO_ADDRESS = "no column of this file has email addresses";
     // How many it has.

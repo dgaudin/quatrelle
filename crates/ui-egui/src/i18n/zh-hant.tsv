@@ -5650,7 +5650,6 @@ Outlook folder	Notes	記事
 	Take a list from a file	從檔案取得名單
 	Take a list from a file…	從檔案取得名單…
 	Lists (.csv)	名單（.csv）
-	No contacts were picked together: the mail merge is to everyone shown ({count})	沒有同時選取多個連絡人：合併郵件會寄給顯示的所有人（{count}）
 	Mail merge: all {count} messages were sent	合併郵件：{count} 封郵件已全部寄出
 	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	合併郵件：{of} 封中已寄出 {sent} 封，其餘已從寄件匣移除
 	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	合併郵件：{of} 封中已寄出 {sent} 封，其餘在寄件匣中，各附原因
@@ -5681,7 +5680,6 @@ Outlook folder	Notes	記事
 	Put in the text or the subject, where the cursor is, what each person's message says there	在內文或主旨的游標處插入每個人的郵件中要顯示的內容
 	The message as each person gets it, one after the other	逐一檢視每個人收到的郵件
 	A CSV file, as a spreadsheet saves one: a row a person, each column a field	試算表儲存的 CSV 檔案：每人一列，每欄一個欄位
-	The message is an ordinary one again; what's written stays	郵件恢復為一般郵件；已寫的內容保留
 	None has gone yet	尚未寄出任何郵件
 	Reading the list…	正在讀取名單…
 	Their addresses are in the column	地址所在的欄
@@ -5703,7 +5701,6 @@ Outlook folder	Notes	記事
 	A field in a link's address isn't filled in: {names}	連結位址中的欄位不會填入：{names}
 	{names} and {n} more	{names} 及另外 {n} 個
 	Insert a field	插入欄位
-	Stop the mail merge	取消合併郵件
 	The person before	上一個人
 	The next person	下一個人
 	Back to the text	返回內文
@@ -5722,7 +5719,6 @@ Outlook folder	Notes	記事
 	too many messages sent are being followed up already: take the follow-up flag off the mail merge	待處理的已寄出郵件過多：請取消合併郵件的待處理標記
 	what's written in place of the empty fields is too long	用於取代空白欄位的內容過長
 	this file is too big for a list of people	此檔案過大，不能作為名單
-	this is a spreadsheet's own file: save it as CSV there, then take that one	這是試算表自身格式的檔案：請在其中另存為 CSV，再選擇該檔案
 	this file has no one in it	此檔案中沒有任何人
 	no column of this file has email addresses	此檔案沒有包含電子郵件地址的欄
 	the mail merge was cancelled	合併郵件已取消
@@ -5738,12 +5734,21 @@ Outlook folder	Notes	記事
 	The column of the addresses	地址欄
 	Write in place of an empty field	填入以取代空白欄位
 	leave it empty	留空
+	You didn't pick several contacts: the mail merge is to everyone shown ({count})	您沒有選取多個連絡人：合併郵件會寄給顯示的所有人（{count}）
+	this is a spreadsheet's workbook: save it as CSV, then take that file	這是試算表活頁簿：請另存為 CSV，再選擇該檔案
+	Back to an ordinary message	還原為一般郵件
+	No mail merge any more: what's written stays, and goes to everyone in To together	不再合併：已寫內容保留，並以一封郵件寄給「收件者」中的所有人
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	已寄出的保持不變；其餘的從寄件匣移除，並從代為保管到時間的伺服器取回
 	Mail merge: {n} of {of} to go {when}	合併郵件：{n}/{of} 將於 {when} 寄出
 	Mail merge: {n} of {of} still to be taken back from the server	合併郵件：尚需從伺服器取回 {n}/{of}
 	not tried again by itself	不會自動重試
+	Mail merge: its message was sent	合併郵件：郵件已寄出
+	Mail merge: its message will be sent {when}	合併郵件：郵件將於 {when} 寄出
 	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	合併郵件等候中，其中 {count} 封郵件在寄件匣；不會自動繼續：{error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	合併郵件：伺服器尚未退回其中 {count} 封郵件，它們仍可能寄出；伺服器一有回應就會再次要求
 	{count} of the contacts picked aren't there any more: nobody writes to them	所選連絡人中有 {count} 個已不存在：不會寫信給他們
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	寄件匣中有關其合併郵件的記錄已遺失：如果對方沒有收到，請重新寄出
+	{field}: empty for 1 person. Write instead:	{field}：1 人為空白。改為填入：
+	{field}: empty for 1 person, nothing is written there	{field}：1 人為空白，該處不填任何內容
+	{field}: empty for 1 person, “{text}” is written there	{field}：1 人為空白，該處填入「{text}」
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	合併郵件：已寄出 {sent}/{of} 封，伺服器仍可能再寄出 {count} 封；請查看該帳戶的寄件匣和寄件備份

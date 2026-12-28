@@ -5638,7 +5638,6 @@ Outlook folder	Journal	Diário
 	Take a list from a file	Usar uma lista de um arquivo
 	Take a list from a file…	Usar uma lista de um arquivo…
 	Lists (.csv)	Listas (.csv)
-	No contacts were picked together: the mail merge is to everyone shown ({count})	Nenhum conjunto de contatos estava selecionado: a mala direta é para todos os exibidos ({count})
 	Mail merge: all {count} messages were sent	Mala direta: todas as {count} mensagens foram enviadas
 	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	Mala direta: {sent} de {of} mensagens foram enviadas; as outras foram retiradas da Caixa de saída
 	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	Mala direta: {sent} de {of} mensagens foram enviadas; as outras estão na Caixa de saída, cada uma com o motivo
@@ -5669,7 +5668,6 @@ Outlook folder	Journal	Diário
 	Put in the text or the subject, where the cursor is, what each person's message says there	Colocar no texto ou no assunto, onde está o cursor, o que a mensagem de cada pessoa dirá ali
 	The message as each person gets it, one after the other	A mensagem como cada pessoa a recebe, uma após a outra
 	A CSV file, as a spreadsheet saves one: a row a person, each column a field	Um arquivo CSV, como uma planilha o salva: uma linha por pessoa, cada coluna um campo
-	The message is an ordinary one again; what's written stays	A mensagem volta a ser comum; o que está escrito fica
 	None has gone yet	Nenhuma saiu ainda
 	Reading the list…	Lendo a lista…
 	Their addresses are in the column	Os endereços estão na coluna
@@ -5691,7 +5689,6 @@ Outlook folder	Journal	Diário
 	A field in a link's address isn't filled in: {names}	Um campo no endereço de um link não é preenchido: {names}
 	{names} and {n} more	{names} e mais {n}
 	Insert a field	Inserir um campo
-	Stop the mail merge	Encerrar a mala direta
 	The person before	A pessoa anterior
 	The next person	A próxima pessoa
 	Back to the text	Voltar ao texto
@@ -5710,7 +5707,6 @@ Outlook folder	Journal	Diário
 	too many messages sent are being followed up already: take the follow-up flag off the mail merge	já há mensagens enviadas demais em acompanhamento: tire o sinalizador da mala direta
 	what's written in place of the empty fields is too long	o que é escrito no lugar dos campos vazios é longo demais
 	this file is too big for a list of people	este arquivo é grande demais para uma lista de pessoas
-	this is a spreadsheet's own file: save it as CSV there, then take that one	este é o arquivo próprio de uma planilha: salve-o lá como CSV e use esse
 	this file has no one in it	este arquivo não tem ninguém
 	no column of this file has email addresses	nenhuma coluna deste arquivo tem endereços de e-mail
 	the mail merge was cancelled	a mala direta foi cancelada
@@ -5726,12 +5722,21 @@ Outlook folder	Journal	Diário
 	The column of the addresses	A coluna dos endereços
 	Write in place of an empty field	Escrever no lugar de um campo vazio
 	leave it empty	deixar vazio
+	You didn't pick several contacts: the mail merge is to everyone shown ({count})	Você não selecionou vários contatos: a mala direta é para todos os exibidos ({count})
+	this is a spreadsheet's workbook: save it as CSV, then take that file	esta é uma pasta de trabalho de planilha: salve-a como CSV e use esse arquivo
+	Back to an ordinary message	Voltar a uma mensagem comum
+	No mail merge any more: what's written stays, and goes to everyone in To together	Sem mala direta: o que está escrito fica e vai numa só mensagem para todos em “Para”
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	O que saiu continua enviado; o resto é retirado da Caixa de saída e recuperado do servidor que o guarda até a hora
 	Mail merge: {n} of {of} to go {when}	Mala direta: {n} de {of} sairão {when}
 	Mail merge: {n} of {of} still to be taken back from the server	Mala direta: {n} de {of} ainda a recuperar do servidor
 	not tried again by itself	não tenta de novo sozinho
+	Mail merge: its message was sent	Mala direta: a mensagem foi enviada
+	Mail merge: its message will be sent {when}	Mala direta: a mensagem será enviada {when}
 	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	Mala direta em espera, {count} das mensagens na Caixa de saída; não continua sozinha: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Mala direta: o servidor ainda não devolveu {count} das mensagens, que ainda podem ser enviadas; são pedidas de novo assim que ele responder
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} dos contatos selecionados não existem mais: nada é escrito a eles
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	o que a Caixa de saída guardava da mala direta se perdeu: envie de novo se a pessoa não a tiver
+	{field}: empty for 1 person. Write instead:	{field}: vazio para 1 pessoa. Escrever no lugar:
+	{field}: empty for 1 person, nothing is written there	{field}: vazio para 1 pessoa, nada é escrito ali
+	{field}: empty for 1 person, “{text}” is written there	{field}: vazio para 1 pessoa, ali é escrito “{text}”
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Mala direta: {sent} de {of} mensagens foram enviadas, e o servidor ainda pode enviar mais {count}; veja a Caixa de saída e os Itens enviados da conta

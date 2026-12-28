@@ -86,6 +86,9 @@ people are kept in the draft's Bcc, so that sent from another program as it stan
 others; they're looked up in your contacts again when it's opened. A file's list isn't kept: the band
 asks for it again.
 
+**Back to an ordinary message**, in the band, ends the merge before anything is sent: what's written
+stays, and goes to everyone in To together.
+
 ## What's hostile, and what's done about it
 
 A contact's card or a file's cell can come from a stranger. Each value is cut at 2,000 characters

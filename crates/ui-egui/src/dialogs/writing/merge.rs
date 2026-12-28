@@ -35,10 +35,11 @@ fn warnings(m: &MergeSummary) -> Vec<String> {
         out.push(merge_words::left_out(&m.left_out));
     }
     for f in &m.empty {
-        out.push(if f.instead.is_empty() {
-            tf!("{field}: empty for {n} people, nothing is written there", field = f.name, n = f.missing)
-        } else {
-            tf!("{field}: empty for {n} people, “{text}” is written there", field = f.name, n = f.missing, text = f.instead)
+        out.push(match (f.instead.as_str(), f.missing) {
+            ("", 1) => tf!("{field}: empty for 1 person, nothing is written there", field = f.name),
+            ("", n) => tf!("{field}: empty for {n} people, nothing is written there", field = f.name, n = n),
+            (text, 1) => tf!("{field}: empty for 1 person, “{text}” is written there", field = f.name, text = text),
+            (text, n) => tf!("{field}: empty for {n} people, “{text}” is written there", field = f.name, n = n, text = text),
         });
     }
     if !m.twice.is_empty() {

@@ -5639,7 +5639,6 @@ Outlook folder	Journal	Diario
 	Take a list from a file	Tomar una lista de un archivo
 	Take a list from a file…	Tomar una lista de un archivo…
 	Lists (.csv)	Listas (.csv)
-	No contacts were picked together: the mail merge is to everyone shown ({count})	No había varios contactos seleccionados: la combinación de correspondencia es para todos los que se muestran ({count})
 	Mail merge: all {count} messages were sent	Combinar correspondencia: se enviaron los {count} mensajes
 	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	Combinar correspondencia: se enviaron {sent} de {of} mensajes; los demás se quitaron de la Bandeja de salida
 	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	Combinar correspondencia: se enviaron {sent} de {of} mensajes; los demás están en la Bandeja de salida, cada uno con su motivo
@@ -5670,7 +5669,6 @@ Outlook folder	Journal	Diario
 	Put in the text or the subject, where the cursor is, what each person's message says there	Poner en el texto o el asunto, donde está el cursor, lo que dirá ahí el mensaje de cada persona
 	The message as each person gets it, one after the other	El mensaje tal como lo recibe cada persona, uno tras otro
 	A CSV file, as a spreadsheet saves one: a row a person, each column a field	Un archivo CSV, como los guarda una hoja de cálculo: una fila por persona, cada columna un campo
-	The message is an ordinary one again; what's written stays	El mensaje vuelve a ser normal; lo escrito se queda
 	None has gone yet	Todavía no ha salido ninguno
 	Reading the list…	Leyendo la lista…
 	Their addresses are in the column	Sus direcciones están en la columna
@@ -5692,7 +5690,6 @@ Outlook folder	Journal	Diario
 	A field in a link's address isn't filled in: {names}	Un campo en la dirección de un vínculo no se rellena: {names}
 	{names} and {n} more	{names} y {n} más
 	Insert a field	Insertar un campo
-	Stop the mail merge	Dejar de combinar correspondencia
 	The person before	La persona anterior
 	The next person	La persona siguiente
 	Back to the text	Volver al texto
@@ -5711,7 +5708,6 @@ Outlook folder	Journal	Diario
 	too many messages sent are being followed up already: take the follow-up flag off the mail merge	ya hay demasiados mensajes enviados en seguimiento: quite la marca de seguimiento de la combinación
 	what's written in place of the empty fields is too long	lo que se escribe en lugar de los campos vacíos es demasiado largo
 	this file is too big for a list of people	este archivo es demasiado grande para una lista de personas
-	this is a spreadsheet's own file: save it as CSV there, then take that one	es el archivo propio de una hoja de cálculo: guárdelo allí como CSV y tome ese
 	this file has no one in it	este archivo no contiene a nadie
 	no column of this file has email addresses	ninguna columna de este archivo tiene direcciones de correo
 	the mail merge was cancelled	se canceló la combinación de correspondencia
@@ -5727,12 +5723,21 @@ Outlook folder	Journal	Diario
 	The column of the addresses	La columna de las direcciones
 	Write in place of an empty field	Escribir en lugar de un campo vacío
 	leave it empty	dejar vacío
+	You didn't pick several contacts: the mail merge is to everyone shown ({count})	No ha seleccionado varios contactos: la combinación de correspondencia es para todos los que se muestran ({count})
+	this is a spreadsheet's workbook: save it as CSV, then take that file	es un libro de hoja de cálculo: guárdelo como CSV y tome ese archivo
+	Back to an ordinary message	Volver a un mensaje normal
+	No mail merge any more: what's written stays, and goes to everyone in To together	Sin combinación: lo escrito se conserva y va en un solo mensaje a todos los de «Para»
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Lo que salió queda enviado; el resto se quita de la Bandeja de salida y se recupera del servidor que lo guarda hasta su hora
 	Mail merge: {n} of {of} to go {when}	Combinar correspondencia: {n} de {of} saldrán {when}
 	Mail merge: {n} of {of} still to be taken back from the server	Combinar correspondencia: {n} de {of} por recuperar aún del servidor
 	not tried again by itself	no se reintenta solo
+	Mail merge: its message was sent	Combinar correspondencia: se envió su mensaje
+	Mail merge: its message will be sent {when}	Combinar correspondencia: su mensaje se enviará {when}
 	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	Combinación en espera, {count} de sus mensajes en la Bandeja de salida; no sigue sola: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Combinar correspondencia: el servidor aún no ha devuelto {count} de sus mensajes, que todavía pueden enviarse; se le vuelve a pedir en cuanto responda
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} de los contactos seleccionados ya no existen: no se les escribe
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	se perdió lo que la Bandeja de salida guardaba de su combinación: vuelva a enviarlo si la persona no lo tiene
+	{field}: empty for 1 person. Write instead:	{field}: vacío para 1 persona. Escribir en su lugar:
+	{field}: empty for 1 person, nothing is written there	{field}: vacío para 1 persona, no se escribe nada ahí
+	{field}: empty for 1 person, “{text}” is written there	{field}: vacío para 1 persona, ahí se escribe «{text}»
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Combinar correspondencia: se enviaron {sent} de {of} mensajes, y el servidor aún puede enviar {count} más; mire la Bandeja de salida y los Elementos enviados de la cuenta

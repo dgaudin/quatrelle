@@ -5638,7 +5638,6 @@ Junk level	High	Élevé
 	Take a list from a file	Prendre une liste dans un fichier
 	Take a list from a file…	Prendre une liste dans un fichier…
 	Lists (.csv)	Listes (.csv)
-	No contacts were picked together: the mail merge is to everyone shown ({count})	Aucun contact n’était sélectionné avec un autre : le publipostage s’adresse à tous ceux qui sont affichés ({count})
 	Mail merge: all {count} messages were sent	Publipostage : les {count} messages sont partis
 	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	Publipostage : {sent} messages partis sur {of}, les autres ont été retirés de la Boîte d’envoi
 	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	Publipostage : {sent} messages partis sur {of}, les autres sont dans la Boîte d’envoi, chacun avec sa raison
@@ -5669,7 +5668,6 @@ Junk level	High	Élevé
 	Put in the text or the subject, where the cursor is, what each person's message says there	Mettre dans le texte ou l’objet, là où est le curseur, ce que dira le message de chacun
 	The message as each person gets it, one after the other	Le message tel que chacun le reçoit, l’un après l’autre
 	A CSV file, as a spreadsheet saves one: a row a person, each column a field	Un fichier CSV, comme un tableur en enregistre : une ligne par personne, chaque colonne est un champ
-	The message is an ordinary one again; what's written stays	Le message redevient ordinaire ; ce qui est écrit reste
 	None has gone yet	Aucun n’est encore parti
 	Reading the list…	Lecture de la liste…
 	Their addresses are in the column	Leurs adresses sont dans la colonne
@@ -5691,7 +5689,6 @@ Junk level	High	Élevé
 	A field in a link's address isn't filled in: {names}	Un champ dans l’adresse d’un lien n’est pas rempli : {names}
 	{names} and {n} more	{names} et {n} de plus
 	Insert a field	Insérer un champ
-	Stop the mail merge	Arrêter le publipostage
 	The person before	La personne précédente
 	The next person	La personne suivante
 	Back to the text	Revenir au texte
@@ -5710,7 +5707,6 @@ Junk level	High	Élevé
 	too many messages sent are being followed up already: take the follow-up flag off the mail merge	trop de messages envoyés sont déjà suivis : retirez l’indicateur de suivi du publipostage
 	what's written in place of the empty fields is too long	ce qui est écrit à la place des champs vides est trop long
 	this file is too big for a list of people	ce fichier est trop gros pour une liste de personnes
-	this is a spreadsheet's own file: save it as CSV there, then take that one	c’est le fichier propre d’un tableur : enregistrez-le en CSV dans celui-ci, puis prenez ce fichier-là
 	this file has no one in it	ce fichier ne contient personne
 	no column of this file has email addresses	aucune colonne de ce fichier ne contient d’adresses e-mail
 	the mail merge was cancelled	le publipostage a été annulé
@@ -5726,12 +5722,21 @@ Junk level	High	Élevé
 	The column of the addresses	La colonne des adresses
 	Write in place of an empty field	Écrire à la place d’un champ vide
 	leave it empty	laisser vide
+	You didn't pick several contacts: the mail merge is to everyone shown ({count})	Vous n’avez pas sélectionné plusieurs contacts : le publipostage s’adresse à tous ceux qui sont affichés ({count})
+	this is a spreadsheet's workbook: save it as CSV, then take that file	c’est un classeur de tableur : enregistrez-le au format CSV, puis prenez ce fichier
+	Back to an ordinary message	Revenir à un message ordinaire
+	No mail merge any more: what's written stays, and goes to everyone in To together	Plus de publipostage : ce qui est écrit reste, et part en un seul message à toutes les personnes de « À »
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Ce qui est parti reste envoyé ; le reste est retiré de la Boîte d’envoi, et repris au serveur qui le garde jusqu’à son heure
 	Mail merge: {n} of {of} to go {when}	Publipostage : {n} sur {of} partiront {when}
 	Mail merge: {n} of {of} still to be taken back from the server	Publipostage : {n} sur {of} à reprendre encore au serveur
 	not tried again by itself	ne reprend pas tout seul
+	Mail merge: its message was sent	Publipostage : son message est parti
+	Mail merge: its message will be sent {when}	Publipostage : son message partira {when}
 	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	Publipostage en attente, {count} de ses messages dans la Boîte d’envoi ; il ne reprend pas tout seul : {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Publipostage : le serveur n’a pas encore rendu {count} de ses messages, qui peuvent encore partir ; ils lui sont redemandés dès qu’il répond
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} des contacts sélectionnés n’existent plus : rien ne leur est écrit
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	ce que la Boîte d’envoi gardait de son publipostage est perdu : renvoyez-le si la personne ne l’a pas
+	{field}: empty for 1 person. Write instead:	{field} : manque pour 1 personne. Écrire à la place :
+	{field}: empty for 1 person, nothing is written there	{field} : vide pour 1 personne, rien n’est écrit à la place
+	{field}: empty for 1 person, “{text}” is written there	{field} : vide pour 1 personne, « {text} » est écrit à la place
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Publipostage : {sent} messages partis sur {of}, et le serveur peut encore en envoyer {count} ; regardez la Boîte d’envoi et les Éléments envoyés du compte

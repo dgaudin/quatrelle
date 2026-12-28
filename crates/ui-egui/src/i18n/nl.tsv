@@ -5636,7 +5636,6 @@ Junk level	High	Hoog
 	Take a list from a file	Een lijst uit een bestand nemen
 	Take a list from a file…	Een lijst uit een bestand nemen…
 	Lists (.csv)	Lijsten (.csv)
-	No contacts were picked together: the mail merge is to everyone shown ({count})	Er waren geen contactpersonen samen geselecteerd: het samenvoegen is voor iedereen die wordt weergegeven ({count})
 	Mail merge: all {count} messages were sent	Afdruk samenvoegen: alle {count} berichten zijn verzonden
 	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	Afdruk samenvoegen: {sent} van {of} berichten zijn verzonden, de andere zijn uit Postvak UIT gehaald
 	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	Afdruk samenvoegen: {sent} van {of} berichten zijn verzonden, de andere staan in Postvak UIT, elk met de reden
@@ -5667,7 +5666,6 @@ Junk level	High	Hoog
 	Put in the text or the subject, where the cursor is, what each person's message says there	In de tekst of het onderwerp zetten, waar de cursor staat, wat er in het bericht van elke persoon komt
 	The message as each person gets it, one after the other	Het bericht zoals elke persoon het krijgt, een voor een
 	A CSV file, as a spreadsheet saves one: a row a person, each column a field	Een CSV-bestand, zoals een rekenblad het opslaat: een rij per persoon, elke kolom een veld
-	The message is an ordinary one again; what's written stays	Het bericht is weer een gewoon bericht; wat er staat, blijft
 	None has gone yet	Er is er nog geen weg
 	Reading the list…	De lijst wordt gelezen…
 	Their addresses are in the column	Hun adressen staan in de kolom
@@ -5689,7 +5687,6 @@ Junk level	High	Hoog
 	A field in a link's address isn't filled in: {names}	Een veld in het adres van een koppeling wordt niet ingevuld: {names}
 	{names} and {n} more	{names} en nog {n}
 	Insert a field	Een veld invoegen
-	Stop the mail merge	Samenvoegen beëindigen
 	The person before	De vorige persoon
 	The next person	De volgende persoon
 	Back to the text	Terug naar de tekst
@@ -5708,7 +5705,6 @@ Junk level	High	Hoog
 	too many messages sent are being followed up already: take the follow-up flag off the mail merge	er worden al te veel verzonden berichten opgevolgd: haal de opvolgmarkering weg
 	what's written in place of the empty fields is too long	wat in plaats van de lege velden komt, is te lang
 	this file is too big for a list of people	dit bestand is te groot voor een lijst met personen
-	this is a spreadsheet's own file: save it as CSV there, then take that one	dit is het eigen bestand van een rekenblad: sla het daar op als CSV en neem dat bestand
 	this file has no one in it	er staat niemand in dit bestand
 	no column of this file has email addresses	geen enkele kolom van dit bestand bevat e-mailadressen
 	the mail merge was cancelled	het samenvoegen is geannuleerd
@@ -5724,12 +5720,21 @@ Junk level	High	Hoog
 	The column of the addresses	De kolom met de adressen
 	Write in place of an empty field	Schrijven in plaats van een leeg veld
 	leave it empty	leeg laten
+	You didn't pick several contacts: the mail merge is to everyone shown ({count})	U hebt niet meerdere contactpersonen geselecteerd: het samenvoegen is voor iedereen die wordt weergegeven ({count})
+	this is a spreadsheet's workbook: save it as CSV, then take that file	dit is een werkmap van een rekenblad: sla die op als CSV en neem dat bestand
+	Back to an ordinary message	Terug naar een gewoon bericht
+	No mail merge any more: what's written stays, and goes to everyone in To together	Geen samenvoeging meer: wat er staat blijft en gaat als één bericht naar iedereen in “Aan”
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Wat weg is, blijft verzonden; de rest wordt uit Postvak UIT gehaald en teruggenomen van de server die het tot zijn tijd bewaart
 	Mail merge: {n} of {of} to go {when}	Afdruk samenvoegen: {n} van {of} vertrekken {when}
 	Mail merge: {n} of {of} still to be taken back from the server	Afdruk samenvoegen: {n} van {of} nog terug te nemen van de server
 	not tried again by itself	wordt niet vanzelf opnieuw geprobeerd
+	Mail merge: its message was sent	Afdruk samenvoegen: het bericht is verzonden
+	Mail merge: its message will be sent {when}	Afdruk samenvoegen: het bericht wordt verzonden: {when}
 	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	Samenvoeging wacht, {count} van de berichten in Postvak UIT; het gaat niet vanzelf verder: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Afdruk samenvoegen: de server gaf {count} van de berichten nog niet terug, die nog verzonden kunnen worden; er wordt opnieuw om gevraagd zodra hij antwoordt
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} van de geselecteerde contactpersonen bestaan niet meer: hun wordt niet geschreven
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	wat Postvak UIT van de samenvoeging bewaarde, is verloren: verzend het opnieuw als de persoon het niet heeft
+	{field}: empty for 1 person. Write instead:	{field}: leeg voor 1 persoon. In plaats daarvan schrijven:
+	{field}: empty for 1 person, nothing is written there	{field}: leeg voor 1 persoon, daar komt niets te staan
+	{field}: empty for 1 person, “{text}” is written there	{field}: leeg voor 1 persoon, daar komt “{text}” te staan
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Afdruk samenvoegen: {sent} van {of} berichten zijn verzonden, en de server kan er nog {count} verzenden; kijk in Postvak UIT en Verzonden items van het account

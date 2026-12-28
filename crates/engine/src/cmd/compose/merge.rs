@@ -29,7 +29,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 let begun = s.merge_to_contacts(&uids)?;
                 if p::bool(v, "shown").unwrap_or(false) {
                     let count = begun["people"].as_u64().unwrap_or(0).to_string();
-                    s.notice_with("No contacts were picked together: the mail merge is to everyone shown ({count})", &[("count", &count)], false);
+                    s.notice_with("You didn't pick several contacts: the mail merge is to everyone shown ({count})", &[("count", &count)], false);
                 }
                 Ok(begun)
             }
@@ -67,7 +67,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"person"?: number (from 0; without it, the text being written again)} → {"person", "of", "to", "subject", "body"}"#)
         .when(merging),
-        CommandSpec::new("compose.mergeOff", "Stop the mail merge", "Message › Mail merge", |s, _| s.stop_merge()).when(merging),
+        CommandSpec::new("compose.mergeOff", "Back to an ordinary message", "Message › Mail merge", |s, _| s.stop_merge()).when(merging),
         CommandSpec::new("compose.mergeCancel", "Cancel the mail merge being made", "Message › Mail merge", |s, _| {
             let id = s.compose.as_ref().map(|c| c.id).unwrap_or_default();
             Ok(json!({ "cancelled": s.cancel_merge(id) }))

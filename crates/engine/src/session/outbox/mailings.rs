@@ -171,6 +171,9 @@ impl Session {
     fn mailing_ended(&mut self, m: &OutboxMerge) {
         let (sent, of) = (m.sent.to_string(), m.of.to_string());
         log::info!("{}: mail merge over: {sent} of {of} sent, {} refused, {} may have gone, {} may go", m.account, m.refused, m.unsure, m.may_go);
+        if m.sent == m.of && m.of == 1 {
+            return self.notice("Mail merge: its message was sent", false);
+        }
         if m.sent == m.of {
             return self.notice_with("Mail merge: all {count} messages were sent", &[("count", &of)], false);
         }
@@ -201,7 +204,12 @@ impl Session {
         }
         if not_before > self.clock.now {
             let when = quatrelle_model::dates::full_time(not_before, &self.clock);
-            self.notice_with("Mail merge: its {count} messages will be sent {when}", &[("count", &count.to_string()), ("when", &when)], false);
+            match count {
+                1 => self.notice_with("Mail merge: its message will be sent {when}", &[("when", &when)], false),
+                _ => {
+                    self.notice_with("Mail merge: its {count} messages will be sent {when}", &[("count", &count.to_string()), ("when", &when)], false)
+                }
+            }
         }
     }
 

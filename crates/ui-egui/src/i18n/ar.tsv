@@ -5644,7 +5644,6 @@ Outlook folder	Journal	دفتر اليومية
 	Take a list from a file	أخذ قائمة من ملف
 	Take a list from a file…	أخذ قائمة من ملف…
 	Lists (.csv)	قوائم (‎.csv)
-	No contacts were picked together: the mail merge is to everyone shown ({count})	لم تُحدَّد جهات اتصال معًا: دمج المراسلات موجّه إلى كل من يظهر ({count})
 	Mail merge: all {count} messages were sent	دمج المراسلات: أُرسلت كل الرسائل ({count})
 	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	دمج المراسلات: أُرسلت {sent} من {of} رسالة، وأُزيلت البقية من علبة الصادر
 	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	دمج المراسلات: أُرسلت {sent} من {of} رسالة، والبقية في علبة الصادر، مع سبب كل منها
@@ -5675,7 +5674,6 @@ Outlook folder	Journal	دفتر اليومية
 	Put in the text or the subject, where the cursor is, what each person's message says there	ضع في النص أو الموضوع، حيث المؤشر، ما ستقوله رسالة كل شخص هناك
 	The message as each person gets it, one after the other	الرسالة كما يتلقاها كل شخص، واحدًا تلو الآخر
 	A CSV file, as a spreadsheet saves one: a row a person, each column a field	ملف CSV كما يحفظه برنامج جداول: صف لكل شخص، وكل عمود حقل
-	The message is an ordinary one again; what's written stays	تعود الرسالة عادية، ويبقى ما كُتب
 	None has gone yet	لم يُرسل شيء بعد
 	Reading the list…	تجري قراءة القائمة…
 	Their addresses are in the column	عناوينهم في العمود
@@ -5697,7 +5695,6 @@ Outlook folder	Journal	دفتر اليومية
 	A field in a link's address isn't filled in: {names}	لا يُملأ الحقل الموجود في عنوان رابط: {names}
 	{names} and {n} more	{names} و{n} غيرها
 	Insert a field	إدراج حقل
-	Stop the mail merge	إنهاء دمج المراسلات
 	The person before	الشخص السابق
 	The next person	الشخص التالي
 	Back to the text	العودة إلى النص
@@ -5716,7 +5713,6 @@ Outlook folder	Journal	دفتر اليومية
 	too many messages sent are being followed up already: take the follow-up flag off the mail merge	عدد الرسائل المرسلة قيد المتابعة كبير جدًا: أزل علامة المتابعة عن الدمج
 	what's written in place of the empty fields is too long	ما يُكتب مكان الحقول الفارغة طويل جدًا
 	this file is too big for a list of people	هذا الملف كبير جدًا على قائمة أشخاص
-	this is a spreadsheet's own file: save it as CSV there, then take that one	هذا ملف خاص ببرنامج جداول: احفظه هناك بصيغة CSV ثم خذ ذلك الملف
 	this file has no one in it	لا أحد في هذا الملف
 	no column of this file has email addresses	لا يحتوي أي عمود في هذا الملف على عناوين بريد
 	the mail merge was cancelled	أُلغي دمج المراسلات
@@ -5732,12 +5728,21 @@ Outlook folder	Journal	دفتر اليومية
 	The column of the addresses	عمود العناوين
 	Write in place of an empty field	الكتابة مكان حقل فارغ
 	leave it empty	اتركه فارغًا
+	You didn't pick several contacts: the mail merge is to everyone shown ({count})	لم تحدد عدة جهات اتصال: دمج المراسلات موجّه إلى كل من يظهر ({count})
+	this is a spreadsheet's workbook: save it as CSV, then take that file	هذا مصنّف جداول: احفظه بصيغة CSV ثم اختر ذلك الملف
+	Back to an ordinary message	العودة إلى رسالة عادية
+	No mail merge any more: what's written stays, and goes to everyone in To together	لا دمج بعد الآن: يبقى ما كُتب ويُرسل في رسالة واحدة إلى كل من في «إلى»
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	ما أُرسل يبقى مرسلًا، وتُزال البقية من علبة الصادر وتُسترجع من الخادم الذي يحتفظ بها حتى موعدها
 	Mail merge: {n} of {of} to go {when}	دمج المراسلات: {n} من {of} ستُرسل في {when}
 	Mail merge: {n} of {of} still to be taken back from the server	دمج المراسلات: بقي {n} من {of} لاسترجاعها من الخادم
 	not tried again by itself	لا يُعاد تلقائيًا
+	Mail merge: its message was sent	دمج المراسلات: أُرسلت رسالته
+	Mail merge: its message will be sent {when}	دمج المراسلات: ستُرسل رسالته في {when}
 	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	دمج المراسلات بانتظار، {count} من رسائله في علبة الصادر؛ ولن يستأنف تلقائيًا: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	دمج المراسلات: لم يُعِد الخادم بعد {count} من رسائله، وقد تُرسل؛ تُطلب منه مجددًا فور استجابته
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} من جهات الاتصال المحددة لم تعد موجودة: لا يُكتب إليها
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	فُقد ما كانت علبة الصادر تحفظه عن دمج مراسلاتها: أعد إرسالها إن لم تصل
+	{field}: empty for 1 person. Write instead:	{field}: فارغ لدى شخص واحد. اكتب بدلًا منه:
+	{field}: empty for 1 person, nothing is written there	{field}: فارغ لدى شخص واحد، ولا يُكتب شيء مكانه
+	{field}: empty for 1 person, “{text}” is written there	{field}: فارغ لدى شخص واحد، ويُكتب «{text}» مكانه
 	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	دمج المراسلات: أُرسل {sent} من {of}، وقد يرسل الخادم {count} أخرى بعد؛ راجع علبة الصادر والعناصر المرسلة في الحساب
