@@ -115,6 +115,10 @@ impl Worker {
                 continue;
             }
             if held {
+                // (In its server's hands, nothing here would stop it any more.)
+                if self.merge_lost(&mut item) {
+                    continue;
+                }
                 if !self.hand_over(&mut item, &raw) {
                     return;
                 }

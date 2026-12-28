@@ -258,3 +258,34 @@ fn not_given_back_they_may_still_go() {
     assert_eq!((left(&store), told(&pool)), ([0, 0, 0, 7], (0, vec![])));
     assert!(w.held_there.is_empty(), "not asked for without end");
 }
+
+/// What the Outbox kept of the merge is lost (damaged, taken off by another program): its messages
+/// aren't handed to the server, where nothing here would show nor stop them. Each says why, and
+/// waits for the user's word.
+#[test]
+fn whose_file_is_lost_none_is_handed_over() {
+    for (what, rig) in rigs() {
+        let store = Store::failing();
+        let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+        let at = now() + 2 * HOUR;
+        for id in 1..=2 {
+            let item = OutboxItem {
+                id,
+                from: rig.acc.email.clone(),
+                recipients: vec![format!("p{id}@studio.example")],
+                queued: now(),
+                not_before: at,
+                batch: Some(Batch { id: MERGE, row: None }),
+                ..Default::default()
+            };
+            store.outbox_add("a1", &item, &message(&rig.acc, id)).unwrap();
+        }
+        let mut w = connected(&rig, &store, &pool);
+        w.flush_outbox();
+        w.merge_round();
+        assert_eq!((rig.held().len(), rig.sent()), (0, 0), "{what}");
+        let left = store.outbox("a1");
+        assert_eq!(left.len(), 2, "{what}");
+        assert!(left.iter().all(|i| i.error.as_deref().is_some_and(|e| e.contains("mail merge is lost"))), "{what}: {left:?}");
+    }
+}

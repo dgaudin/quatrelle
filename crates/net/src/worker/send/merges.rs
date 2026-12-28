@@ -116,10 +116,7 @@ impl Worker {
         match self.store.outbox_mailing_go(&self.acc.id, item.id) {
             Ok(true) => Some(true),
             Ok(false) => {
-                // Nothing says it wasn't stopped, nor that the others are there: the user's word.
-                if merge_of(item).is_some_and(|m| self.store.outbox_mailing(&self.acc.id, m).is_none()) {
-                    self.not_sent(item, NetError::Refused(MERGE_LOST.into()));
-                }
+                self.merge_lost(item);
                 Some(false)
             }
             Err(e) => {
@@ -128,6 +125,16 @@ impl Worker {
                 None
             }
         }
+    }
+
+    /// Whether `item` is of a merge whose file is lost, then refused: nothing says it wasn't
+    /// stopped, nor that the others are there, and it takes the user's word.
+    pub(super) fn merge_lost(&mut self, item: &mut OutboxItem) -> bool {
+        let lost = merge_of(item).is_some_and(|m| self.store.outbox_mailing(&self.acc.id, m).is_none());
+        if lost {
+            self.not_sent(item, NetError::Refused(MERGE_LOST.into()));
+        }
+        lost
     }
 
     /// `item`, a merge's, didn't go, for a reason the others share: they wait. Stopped by the user

@@ -406,7 +406,7 @@ impl Client {
             pf_hierarchy: self.pf_hierarchy.clone(),
             pf_replicas: self.pf_replicas.clone(),
             anchor: self.anchor.clone(),
-            version: self.version.clone(),
+            version: Cell::new(None),
             shared_added: self.shared_added.clone(),
             shared_open: self.shared_open.clone(),
             shared_refused: self.shared_refused.clone(),
