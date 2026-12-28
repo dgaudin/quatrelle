@@ -55,11 +55,15 @@ File › Options › Search counts the messages and the folders this leaves out.
 **When:** once nobody has touched Quatrelle's window for a minute, one message at a time with a rest
 after each: the Inbox first, then the folders with the newest mail, and in each the newest first. It
 stops as soon as someone is back, and goes on from there the next time, after Quatrelle was closed
-too. **What was read is found at once**, whether its folder was read to the end or not. **Only the
-messages kept on this computer are read:** nothing is ever downloaded for it (File › Options › Data
-says how much mail is kept).
+too. **What was read is found as soon as it stops**, whether its folder was read to the end or not,
+and by steps as it goes on. **Only the messages kept on this computer are read:** nothing is ever
+downloaded for it (File › Options › Data says how much mail is kept).
 
-File › Options › Search says the room it takes.
+**How far it is:** File › Options › Search says whether the reading waits for the window to be left
+alone, is going on or is finished, how many messages were read of those with files on this computer,
+and the room it takes. While some of the folders a search looks in aren't all read, it says of how many
+messages: in the bar above the results of a search with `infile:`, on a line under those of another.
+Nothing is said of a search the files have no part in (`from:`, `is:unread`…).
 
 ### Where it's kept
 

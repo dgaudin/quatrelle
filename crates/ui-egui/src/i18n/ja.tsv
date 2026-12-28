@@ -5417,5 +5417,9 @@ Junk level	High	高
 	Folders left out of the search: the words of their attachments would take too much memory	検索から除外されたフォルダー: 添付ファイルの単語がメモリを使いすぎるため
 	Messages whose attachments have more words than are kept: some aren't found	添付ファイルの単語が保存できる数より多いメッセージ: 見つからない単語があります
 	An attachment took too long to read. The others are read once Quatrelle is started again.	添付ファイルの読み取りに時間がかかりすぎました。残りは、次に Quatrelle を起動したときに読み取られます。
-	Being read now	読み取り中
+	Waiting for the window to be left alone for a minute	ウィンドウが 1 分間操作されなくなるのを待っています
+	Reading the attachments	添付ファイルを読み取っています
+	Finished reading the attachments on this computer	このコンピューターにある添付ファイルの読み取りが完了しました
+	Messages with attachments read: {read} of {total}	読み取り済みの添付ファイル付きメッセージ: {read} / {total}
+	Messages whose attachments aren't read yet: {n}	添付ファイルがまだ読み取られていないメッセージ: {n}
 	Room it takes on this computer	このコンピューターでの使用容量

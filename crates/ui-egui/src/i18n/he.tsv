@@ -5417,5 +5417,9 @@ Junk level	High	גבוהה
 	Folders left out of the search: the words of their attachments would take too much memory	תיקיות שאינן נכללות בחיפוש: המילים של הקבצים המצורפים שלהן יתפסו יותר מדי זיכרון
 	Messages whose attachments have more words than are kept: some aren't found	הודעות שבקבצים המצורפים שלהן יש יותר מילים מכפי שנשמר: חלקן אינן נמצאות
 	An attachment took too long to read. The others are read once Quatrelle is started again.	קריאת קובץ מצורף נמשכה זמן רב מדי. האחרים ייקראו לאחר הפעלה מחדש של Quatrelle.
-	Being read now	בקריאה כעת
+	Waiting for the window to be left alone for a minute	ממתין לכך שהחלון לא יהיה בשימוש במשך דקה
+	Reading the attachments	הקבצים המצורפים נקראים כעת
+	Finished reading the attachments on this computer	קריאת הקבצים המצורפים שבמחשב הזה הסתיימה
+	Messages with attachments read: {read} of {total}	הודעות עם קבצים מצורפים שנקראו: {read} מתוך {total}
+	Messages whose attachments aren't read yet: {n}	הודעות שהקבצים המצורפים שלהן עדיין לא נקראו: {n}
 	Room it takes on this computer	המקום שהוא תופס במחשב זה

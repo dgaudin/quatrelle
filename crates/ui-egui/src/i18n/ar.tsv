@@ -5425,5 +5425,9 @@ Junk level	High	مرتفع
 	Folders left out of the search: the words of their attachments would take too much memory	مجلدات مستبعدة من البحث: ستشغل كلمات مرفقاتها ذاكرة أكثر من اللازم
 	Messages whose attachments have more words than are kept: some aren't found	رسائل تحتوي مرفقاتها على كلمات أكثر مما يُحفظ: لا يُعثر على بعضها
 	An attachment took too long to read. The others are read once Quatrelle is started again.	استغرقت قراءة أحد المرفقات وقتًا أطول من اللازم. ستُقرأ البقية بعد إعادة تشغيل Quatrelle.
-	Being read now	تجري القراءة الآن
+	Waiting for the window to be left alone for a minute	في انتظار ترك النافذة دون استخدام لمدة دقيقة
+	Reading the attachments	جارٍ قراءة المرفقات
+	Finished reading the attachments on this computer	اكتملت قراءة المرفقات الموجودة على هذا الكمبيوتر
+	Messages with attachments read: {read} of {total}	الرسائل ذات المرفقات المقروءة: {read} من {total}
+	Messages whose attachments aren't read yet: {n}	الرسائل التي لم تُقرأ مرفقاتها بعد: {n}
 	Room it takes on this computer	المساحة المستخدمة على هذا الكمبيوتر

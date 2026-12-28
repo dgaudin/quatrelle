@@ -5428,5 +5428,9 @@ Junk level	High	高
 	Folders left out of the search: the words of their attachments would take too much memory	未纳入搜索的文件夹：其附件的字词会占用过多内存
 	Messages whose attachments have more words than are kept: some aren't found	附件字词超过保存数量的邮件：部分字词无法找到
 	An attachment took too long to read. The others are read once Quatrelle is started again.	有一个附件读取时间过长。其余附件将在下次启动 Quatrelle 后读取。
-	Being read now	正在读取
+	Waiting for the window to be left alone for a minute	正在等待窗口闲置一分钟
+	Reading the attachments	正在读取附件
+	Finished reading the attachments on this computer	此计算机上的附件已全部读取
+	Messages with attachments read: {read} of {total}	已读取的带附件邮件：{read}/{total}
+	Messages whose attachments aren't read yet: {n}	附件尚未读取的邮件：{n}
 	Room it takes on this computer	在此电脑上占用的空间

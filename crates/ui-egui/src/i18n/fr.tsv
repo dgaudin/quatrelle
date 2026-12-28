@@ -5420,5 +5420,9 @@ Junk level	High	Élevé
 	Folders left out of the search: the words of their attachments would take too much memory	Dossiers laissés hors de la recherche : les mots de leurs pièces jointes prendraient trop de mémoire
 	Messages whose attachments have more words than are kept: some aren't found	Messages dont les pièces jointes ont plus de mots qu’il n’en est gardé : certains ne sont pas trouvés
 	An attachment took too long to read. The others are read once Quatrelle is started again.	Une pièce jointe a mis trop de temps à être lue. Les autres le seront au prochain démarrage de Quatrelle.
-	Being read now	Lecture en cours
+	Waiting for the window to be left alone for a minute	En attente : la lecture commence quand la fenêtre reste une minute sans être utilisée
+	Reading the attachments	Lecture des pièces jointes en cours
+	Finished reading the attachments on this computer	Lecture terminée : les pièces jointes présentes sur cet ordinateur ont été lues
+	Messages with attachments read: {read} of {total}	Messages avec pièces jointes lus : {read} sur {total}
+	Messages whose attachments aren't read yet: {n}	Messages dont les pièces jointes ne sont pas encore lues : {n}
 	Room it takes on this computer	Place prise sur cet ordinateur

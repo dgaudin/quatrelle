@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! UI tests: a message found by what a file attached says shows it where its preview is, and
-//! Options › Search turns that on and off.
+//! Options › Search turns that on and off; and how far the reading is, said there and in the
+//! searches it leaves incomplete.
 
 use std::sync::{Arc, Mutex};
 
@@ -175,6 +176,64 @@ fn the_options_say_what_it_does_before_its_on() {
     let t = drawn(&ctx, &mut a).join(" ");
     for said in ["never in Junk Email", "about 5 MB for 1,000 files", "infile:"] {
         assert!(t.contains(said), "{said}: {t}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The options say what the reading is at, from the first: it waits, it's going, it's finished;
+/// and how many messages were read, of how many.
+#[test]
+fn the_options_say_how_far_the_reading_is() {
+    let held = Arc::new(Mutex::new(Vec::new()));
+    let (mut a, dir) = lease_app("in-files-far", FilesLane::Held(held.clone()));
+    let ctx = egui::Context::default();
+    let has = |t: &[String], words: &str| t.iter().any(|t| t == words);
+    let lane = || std::mem::take(&mut *held.lock().unwrap()).into_iter().for_each(|w| (w.run)());
+    frame(&ctx, &mut a, vec![]);
+    open_at(&mut a, Page::Options, "search");
+    drawn(&ctx, &mut a);
+    // (Counted on the lane, someone being there.)
+    lane();
+    let t = drawn(&ctx, &mut a);
+    assert!(has(&t, "Waiting for the window to be left alone for a minute") && has(&t, "Messages with attachments read: 0 of 1"), "{t:?}");
+    // Nobody any more: seen without the pointer moving.
+    a.ui.talk_active_at = 0.001;
+    let input = |time: f64| RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE)), time: Some(time), ..Default::default() };
+    let mut out = ctx.run_ui(input(FILES_AFTER_IDLE as f64 + 10.0), |ui| {
+        a.logic(ui.ctx());
+        a.ui(ui);
+    });
+    out.textures_delta.clear();
+    let again = out.viewport_output.get(&egui::ViewportId::ROOT).map(|v| v.repaint_delay).unwrap();
+    assert!(again <= std::time::Duration::from_secs(1), "{again:?}");
+    assert!(a.session.files_being_read() && held.lock().unwrap().len() == 1);
+    let t: Vec<String> = frame_texts(&ctx, &mut a);
+    assert!(has(&t, "Reading the attachments"), "{t:?}");
+    lane();
+    let t = drawn(&ctx, &mut a);
+    assert!(has(&t, "Finished reading the attachments on this computer") && has(&t, "Messages with attachments read: 1 of 1"), "{t:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A search for a word says under what it found that some files aren't read yet, for as long as
+/// it's so; one that asks nothing of the files doesn't.
+#[test]
+fn a_search_for_a_word_says_that_files_are_still_to_be_read() {
+    let (mut a, dir) = lease_app("in-files-line", FilesLane::AtOnce);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let line = "Messages whose attachments aren't read yet: 1";
+    let said = |a: &mut MailApp, q: &str| {
+        a.act(Action::Run("search.run", json!({"query": q})));
+        settle(&ctx, a);
+        drawn(&ctx, a).iter().filter(|t| *t == line).count()
+    };
+    for (q, n) in [("deposit", 1), ("papers", 1), ("from:ann", 0)] {
+        assert_eq!(said(&mut a, q), n, "{q}");
+    }
+    away(&mut a);
+    for q in ["deposit", "papers"] {
+        assert_eq!(said(&mut a, q), 0, "{q}: all read");
     }
     let _ = std::fs::remove_dir_all(dir);
 }

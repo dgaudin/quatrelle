@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The File page: Options › Search: whether the files attached are searched too, and what that
-//! takes on this computer.
+//! takes on this computer, with what the reading of them is at.
+
+use quatrelle_engine::FilesStep;
 
 use super::*;
 
@@ -30,18 +32,34 @@ pub(in crate::panes::backstage) fn search(s: &Session, st: &UiState, ui: &mut Ui
                 )),
                 &mut |ui| o.switch(ui, on, tl!("Search inside attachments"), "search.files", acts),
             );
-            let bytes = s.files_kept_size();
-            if bytes.is_none() {
-                // Measured off the window's thread; the answer is here in a frame or two.
+            if s.files_to_measure() {
+                // Measured and counted off the window's thread; the answer is here in a frame or two.
                 acts.push(Action::Run("search.files", json!({})));
-                ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
             }
             if !on {
                 return;
             }
-            let room = bytes.map_or_else(|| "…".to_string(), widgets::size_text);
-            let about = if s.files_being_read() { Some(tl!("Being read now")) } else { None };
-            o.setting(ui, false, tl!("Room it takes on this computer"), about, &mut |ui| {
+            let (step, messages) = s.files_progress();
+            let said = match step {
+                FilesStep::Waiting => tl!("Waiting for the window to be left alone for a minute"),
+                FilesStep::Reading => tl!("Reading the attachments"),
+                FilesStep::Done => tl!("Finished reading the attachments on this computer"),
+                FilesStep::Stopped => tl!("An attachment took too long to read. The others are read once Quatrelle is started again."),
+            };
+            let far = messages.map_or_else(
+                || "…".to_string(),
+                |(read, of)| {
+                    let n = |n: usize| widgets::count_text(n as u64);
+                    tf!("Messages with attachments read: {read} of {total}", read = n(read), total = n(of))
+                },
+            );
+            o.setting(ui, false, said, Some(&far), &mut |_| {});
+            if matches!(step, FilesStep::Waiting | FilesStep::Reading) {
+                // Seen to begin and to go on, with nobody to move the pointer.
+                ui.ctx().request_repaint_after(std::time::Duration::from_secs(1));
+            }
+            let room = s.files_kept_size().map_or_else(|| "…".to_string(), widgets::size_text);
+            o.setting(ui, false, tl!("Room it takes on this computer"), None, &mut |ui| {
                 ui.label(RichText::new(&room).color(t.dim));
             });
             // What isn't found is said.
@@ -55,9 +73,6 @@ pub(in crate::panes::backstage) fn search(s: &Session, st: &UiState, ui: &mut Ui
                         ui.label(RichText::new(n.to_string()).color(t.dim));
                     });
                 }
-            }
-            if s.files_progress().0 == quatrelle_engine::FilesStep::Stopped {
-                o.setting(ui, false, tl!("An attachment took too long to read. The others are read once Quatrelle is started again."), None, &mut |_| {});
             }
         },
     );

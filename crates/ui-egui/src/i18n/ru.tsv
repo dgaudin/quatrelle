@@ -5421,5 +5421,9 @@ Junk level	High	Высокий
 	Folders left out of the search: the words of their attachments would take too much memory	Папки, исключённые из поиска: слова их вложений заняли бы слишком много памяти
 	Messages whose attachments have more words than are kept: some aren't found	Сообщения, во вложениях которых больше слов, чем хранится: некоторые не находятся
 	An attachment took too long to read. The others are read once Quatrelle is started again.	Чтение одного вложения заняло слишком много времени. Остальные будут прочитаны после следующего запуска Quatrelle.
-	Being read now	Идёт чтение
+	Waiting for the window to be left alone for a minute	Ожидание: чтение начнётся, когда окном не будут пользоваться минуту
+	Reading the attachments	Вложения читаются
+	Finished reading the attachments on this computer	Чтение вложений на этом компьютере завершено
+	Messages with attachments read: {read} of {total}	Прочитано сообщений с вложениями: {read} из {total}
+	Messages whose attachments aren't read yet: {n}	Сообщения, вложения которых ещё не прочитаны: {n}
 	Room it takes on this computer	Занимаемое место на этом компьютере

@@ -5419,5 +5419,9 @@ Junk level	High	높음
 	Folders left out of the search: the words of their attachments would take too much memory	검색에서 제외된 폴더: 첨부 파일의 단어가 메모리를 너무 많이 차지합니다
 	Messages whose attachments have more words than are kept: some aren't found	첨부 파일의 단어가 보관하는 수보다 많은 메시지: 일부 단어는 찾을 수 없습니다
 	An attachment took too long to read. The others are read once Quatrelle is started again.	첨부 파일 하나를 읽는 데 너무 오래 걸렸습니다. 나머지는 Quatrelle을 다시 시작하면 읽습니다.
-	Being read now	읽는 중
+	Waiting for the window to be left alone for a minute	창을 1분 동안 사용하지 않을 때까지 기다리는 중
+	Reading the attachments	첨부 파일을 읽는 중
+	Finished reading the attachments on this computer	이 컴퓨터에 있는 첨부 파일을 모두 읽었습니다
+	Messages with attachments read: {read} of {total}	읽은 첨부 파일 포함 메시지: {total}개 중 {read}개
+	Messages whose attachments aren't read yet: {n}	첨부 파일을 아직 읽지 않은 메시지: {n}개
 	Room it takes on this computer	이 컴퓨터에서 차지하는 공간

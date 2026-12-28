@@ -5416,5 +5416,9 @@ Junk level	High	Hoch
 	Folders left out of the search: the words of their attachments would take too much memory	Von der Suche ausgenommene Ordner: Die Wörter ihrer Anlagen würden zu viel Speicher belegen
 	Messages whose attachments have more words than are kept: some aren't found	Nachrichten, deren Anlagen mehr Wörter haben, als aufbewahrt werden: Einige werden nicht gefunden
 	An attachment took too long to read. The others are read once Quatrelle is started again.	Das Lesen einer Anlage hat zu lange gedauert. Die übrigen werden nach dem nächsten Start von Quatrelle gelesen.
-	Being read now	Wird gerade gelesen
+	Waiting for the window to be left alone for a minute	Es wird gewartet, bis das Fenster eine Minute lang nicht benutzt wird
+	Reading the attachments	Anlagen werden gelesen
+	Finished reading the attachments on this computer	Die Anlagen auf diesem Computer sind fertig gelesen
+	Messages with attachments read: {read} of {total}	Gelesene Nachrichten mit Anlagen: {read} von {total}
+	Messages whose attachments aren't read yet: {n}	Nachrichten, deren Anlagen noch nicht gelesen sind: {n}
 	Room it takes on this computer	Platzbedarf auf diesem Computer

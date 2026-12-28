@@ -5419,5 +5419,9 @@ Junk level	High	Alto
 	Folders left out of the search: the words of their attachments would take too much memory	Cartelle escluse dalla ricerca: le parole dei loro allegati occuperebbero troppa memoria
 	Messages whose attachments have more words than are kept: some aren't found	Messaggi i cui allegati hanno più parole di quelle conservate: alcune non vengono trovate
 	An attachment took too long to read. The others are read once Quatrelle is started again.	La lettura di un allegato ha richiesto troppo tempo. Gli altri verranno letti al prossimo avvio di Quatrelle.
-	Being read now	Lettura in corso
+	Waiting for the window to be left alone for a minute	In attesa che la finestra resti inutilizzata per un minuto
+	Reading the attachments	Lettura degli allegati in corso
+	Finished reading the attachments on this computer	Lettura degli allegati presenti su questo computer terminata
+	Messages with attachments read: {read} of {total}	Messaggi con allegati letti: {read} su {total}
+	Messages whose attachments aren't read yet: {n}	Messaggi i cui allegati non sono ancora stati letti: {n}
 	Room it takes on this computer	Spazio occupato su questo computer

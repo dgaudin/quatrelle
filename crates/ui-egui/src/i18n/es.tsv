@@ -5420,5 +5420,9 @@ Junk level	High	Alto
 	Folders left out of the search: the words of their attachments would take too much memory	Carpetas excluidas de la búsqueda: las palabras de sus adjuntos ocuparían demasiada memoria
 	Messages whose attachments have more words than are kept: some aren't found	Mensajes cuyos adjuntos tienen más palabras de las que se guardan: algunas no se encuentran
 	An attachment took too long to read. The others are read once Quatrelle is started again.	Un adjunto tardó demasiado en leerse. Los demás se leerán cuando Quatrelle se inicie de nuevo.
-	Being read now	Leyendo ahora
+	Waiting for the window to be left alone for a minute	A la espera de que la ventana quede un minuto sin usarse
+	Reading the attachments	Leyendo los adjuntos
+	Finished reading the attachments on this computer	Se terminaron de leer los adjuntos que están en este equipo
+	Messages with attachments read: {read} of {total}	Mensajes con adjuntos leídos: {read} de {total}
+	Messages whose attachments aren't read yet: {n}	Mensajes cuyos adjuntos aún no se han leído: {n}
 	Room it takes on this computer	Espacio que ocupa en este equipo

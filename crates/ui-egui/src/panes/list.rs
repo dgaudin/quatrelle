@@ -230,6 +230,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     // heights), so the row cache is keyed on it too.
     let mh = if table { table_row_height(s) } else { row_height(s) };
     let hh = if table { TABLE_HEADING_H } else { HEADER_H };
+    let unread = in_files::unread(s);
     let rows = s.rows();
     let key = (s.nav_structure(), mh.to_bits());
     if st.list_rows.as_ref().is_none_or(|c| c.key != key || c.tops.len() != rows.len()) {
@@ -269,7 +270,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             };
             ui.label(RichText::new(msg).color(t.dim));
             ui.add_space(10.0);
-            footer(s, &t, ui, acts);
+            footer(s, &t, ui, unread, acts);
         });
         st.list_rows = Some(cached);
         return;
@@ -288,7 +289,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     st.list_page = ((ui.available_height() / mh.max(1.0)).floor() as u64).saturating_sub(1).max(1);
     crate::widgets::solid_scroll_bars(ui);
     egui::ScrollArea::vertical().auto_shrink(false).id_salt("list").show_viewport(ui, |ui, viewport| {
-        let footer_h = FOOTER_H + if s.search_is_cut() { CUT_H } else { 0.0 };
+        let footer_h = FOOTER_H + if s.search_is_cut() { CUT_H } else { 0.0 } + in_files::line_height(unread);
         ui.set_height(total + if has_footer { footer_h } else { 0.0 });
         let origin = ui.min_rect().min;
         let width = ui.available_width();
@@ -352,7 +353,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
         if has_footer && total < viewport.max.y {
             let r = Rect::from_min_size(origin + vec2(0.0, total), vec2(width, footer_h));
             ui.scope_builder(egui::UiBuilder::new().max_rect(r.shrink2(vec2(14.0, 8.0))), |ui| {
-                ui.vertical_centered(|ui| footer(s, &t, ui, acts));
+                ui.vertical_centered(|ui| footer(s, &t, ui, unread, acts));
             });
         }
     });
@@ -365,8 +366,9 @@ const FOOTER_H: f32 = 76.0;
 const CUT_H: f32 = 52.0;
 
 /// What's past the list (issue #4): a folder's older mail on its server, to show more of; a
-/// search's, to ask the servers for.
-fn footer(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
+/// search's, to ask the servers for; and the messages whose files (`unread`) it can't tell of yet.
+fn footer(s: &Session, t: &theme::Tokens, ui: &mut Ui, unread: Option<usize>, acts: &mut Vec<Action>) {
+    in_files::line(s, t, ui, unread);
     if let Some((account, folder, n)) = s.more_on_server() {
         ui.label(RichText::new(tf!("{n} more on the server", n = n)).color(t.dim).small());
         let on_its_way = s.showing_more.as_ref().is_some_and(|(a, f)| *a == account && *f == folder);

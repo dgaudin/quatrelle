@@ -5418,5 +5418,9 @@ Junk level	High	Hoog
 	Folders left out of the search: the words of their attachments would take too much memory	Mappen die niet worden doorzocht: de woorden van hun bijlagen zouden te veel geheugen innemen
 	Messages whose attachments have more words than are kept: some aren't found	Berichten waarvan de bijlagen meer woorden hebben dan er worden bewaard: sommige worden niet gevonden
 	An attachment took too long to read. The others are read once Quatrelle is started again.	Het lezen van een bijlage duurde te lang. De andere worden gelezen zodra Quatrelle opnieuw is gestart.
-	Being read now	Wordt nu gelezen
+	Waiting for the window to be left alone for a minute	Wachten tot het venster een minuut niet wordt gebruikt
+	Reading the attachments	Bijlagen worden gelezen
+	Finished reading the attachments on this computer	De bijlagen op deze computer zijn gelezen
+	Messages with attachments read: {read} of {total}	Gelezen berichten met bijlagen: {read} van {total}
+	Messages whose attachments aren't read yet: {n}	Berichten waarvan de bijlagen nog niet zijn gelezen: {n}
 	Room it takes on this computer	Ruimte op deze computer
