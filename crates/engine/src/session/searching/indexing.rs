@@ -305,6 +305,8 @@ impl Session {
             inside: HashMap::new(),
             looked_inside: HashSet::new(),
         });
+        // What is read of the files from now on is given to it.
+        self.files.searched();
     }
 
     /// Index what the call's allowance lets ([`Pace`]: messages at most, and the window's share

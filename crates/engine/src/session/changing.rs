@@ -149,6 +149,9 @@ impl Session {
                 }
             }
         }
+        if words_change {
+            touched.iter().for_each(|f| self.files_folder_moved(account, f));
+        }
         // A flag or category is changed in the list as it stands, where that gives the same list.
         if !patched {
             self.refresh_list();

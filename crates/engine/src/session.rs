@@ -92,8 +92,8 @@ pub use prefs::{
 };
 use searching::SearchIndex;
 pub use searching::{
-    FILES_AFTER_IDLE, IndexWork, InsideWork, PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread, RereadWork,
-    SearchClock, SearchScope, ServerSearch,
+    FILES_AFTER_IDLE, FilesStep, FilesUnsearched, IndexWork, InsideWork, PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer,
+    PersonThread, RereadWork, SearchClock, SearchScope, ServerSearch,
 };
 pub(crate) use security::Readable;
 pub use security::{

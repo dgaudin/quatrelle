@@ -56,7 +56,7 @@ pub(in crate::panes::backstage) fn search(s: &Session, st: &UiState, ui: &mut Ui
                     });
                 }
             }
-            if s.files_reading_stopped() {
+            if s.files_progress().0 == quatrelle_engine::FilesStep::Stopped {
                 o.setting(ui, false, tl!("An attachment took too long to read. The others are read once Quatrelle is started again."), None, &mut |_| {});
             }
         },

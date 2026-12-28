@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! The files attached to mail read for search, on a lane of their own: folder after folder, the
-//! newest message first, one at a time with a rest as long as it took. What a message's files say
-//! is kept as soon as it's read, the folder's words now and then and at its end: stopped anywhere
-//! (someone is back at the window, Quatrelle closes), it goes on from there the next time.
+//! The files attached to mail read for search, on a lane of their own: folder after folder (the
+//! Inbox, then those with the newest mail: `count.rs`), the newest message first, one at a time
+//! with a rest as long as it took. What a message's files say is kept as soon as it's read, the
+//! folder's words now and then and at its end (`words.rs`), when the search is given them too:
+//! stopped anywhere (someone is back at the window, Quatrelle closes), what was read is found, and
+//! it goes on from there the next time.
 //!
 //! Nobody opened these files, so what one can cost is bounded: the size of a message, the time
 //! given to one ([`BUDGET`]), what its files give ([`mime::files_text`]). A reader that breaks
@@ -11,10 +13,6 @@
 //! the note left on the disk before the message was begun ([`Note`]): those of the note are read
 //! one by one at the next start, and one that does it again, alone, isn't read any more. Nothing is
 //! fetched: only a message whose source is here is read.
-//!
-//! A folder's words are one file, written again whole: only once enough changed or an hour after
-//! ([`WORTH_WRITING`], [`WRITTEN_EVERY`]). What came since is in the texts, message by message, and
-//! joins the words as they're read back ([`kept_words`]).
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -22,35 +20,34 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use quatrelle_mime as mime;
-use quatrelle_model::MessageKey;
 use quatrelle_model::search::{Excerpt, FileText, FolderIndex, Term, file_excerpt};
-use quatrelle_store::{FilesPass, KeptFiles, Store};
+use quatrelle_model::{MessageKey, Summary};
+use quatrelle_store::{FilesPass, FolderState, KeptFiles, Store};
 use serde::{Deserialize, Serialize};
+
+use super::Inside;
+
+mod count;
+pub(super) use count::Counted;
+use count::{in_order, newest, readable};
+mod words;
+use words::{AS_READ, STOPPED, WORTH_WRITING, WRITTEN_EVERY, Words};
+pub(super) use words::{KeptWords, kept_words};
 
 /// The time given to one message's files: past it, what was read of them is what's kept.
 const BUDGET: Duration = Duration::from_secs(20);
 /// The rest after a message, at least; as long as the message took when that was longer.
 const REST: Duration = Duration::from_millis(5);
 const LONGEST_REST: Duration = Duration::from_secs(2);
-/// A folder's words are written once so many bytes of text more are in, or at its end.
-const HELD_BYTES: usize = 32 << 20;
-/// They're written when at least so many messages came or went, or when that long after the last
-/// time (seconds) any did.
-const WORTH_WRITING: usize = 50;
-const WRITTEN_EVERY: i64 = 3600;
-/// Messages not in the words kept whose texts are read for a search.
-const TOPPED_UP: usize = 4 * WORTH_WRITING;
+/// What a folder's texts and words take is measured again as it's read, at most so often, and for a
+/// fiftieth of the time at most.
+const MEASURED_EVERY: Duration = Duration::from_secs(5);
+const MEASURED_SHARE: u32 = 50;
 /// Messages a note names: written once for as many.
 const NOTED: usize = 50;
 /// How many times a message read alone may be found in the note before it's given up: with the time
 /// it was among others, the app stops twice at most.
 const TRIES: u8 = 1;
-/// Different words indexed of one message's files, and of a folder's: past the second, only the
-/// words the folder has already are added. Without them, some hundred files of words found
-/// nowhere else fill the memory at each search. What's left out is counted, and said in the
-/// options.
-const WORDS_A_MESSAGE: usize = 3_000;
-const WORDS_A_FOLDER: usize = 1_000_000;
 /// The note's name among an account's documents.
 const NOTE: &str = "files-reading.json";
 
@@ -86,10 +83,12 @@ struct State {
     read: u64,
     /// Folders gone through, and what is left to know of each.
     passed: Vec<(Folder, Passed)>,
+    /// Folders counted; the one being read, as it goes.
+    counted: HashMap<Folder, Counted>,
     /// Bytes what's kept of a folder takes.
     sizes: Vec<(Folder, u64)>,
-    /// Folders' words, for the search.
-    words: Vec<(Folder, KeptWords)>,
+    /// Folders' words, for the search: the last of each.
+    words: Vec<(Folder, Given)>,
     /// Where the files of the messages asked about answer the search named.
     excerpts: Vec<(String, MessageKey, Option<Excerpt>)>,
 }
@@ -105,10 +104,11 @@ pub(super) struct Working {
     pub(super) seen: u64,
 }
 
-/// A folder's words, and when its newest message is from.
-pub(super) struct KeptWords {
-    pub(super) index: FolderIndex,
-    pub(super) newest: i64,
+/// A folder's words as they were read, for the search.
+pub(super) struct Given {
+    pub(super) inside: Inside,
+    /// Some of its messages went or were read again: what the search told of them may not stand.
+    pub(super) less: bool,
 }
 
 /// A folder gone through.
@@ -163,8 +163,23 @@ impl Shared {
         std::mem::take(&mut self.state().sizes)
     }
 
-    pub(super) fn take_words(&self) -> Vec<(Folder, KeptWords)> {
+    pub(super) fn take_counted(&self) -> HashMap<Folder, Counted> {
+        std::mem::take(&mut self.state().counted)
+    }
+
+    pub(super) fn take_words(&self) -> Vec<(Folder, Given)> {
         std::mem::take(&mut self.state().words)
+    }
+
+    /// A folder's words for the search, in place of those it wasn't given yet.
+    fn give(&self, place: Folder, inside: Inside, less: bool) {
+        let mut s = self.state();
+        let before = s.words.iter().position(|(k, _)| *k == place).map(|i| s.words.swap_remove(i));
+        let less = less || before.as_ref().is_some_and(|(_, g)| g.less);
+        s.words.push((place, Given { inside, less }));
+        drop(s);
+        // (Their memory is given back with the lock free.)
+        drop(before);
     }
 
     pub(super) fn take_excerpts(&self) -> Vec<(String, MessageKey, Option<Excerpt>)> {
@@ -178,7 +193,7 @@ pub(super) enum Task {
     Read,
     /// The option is off: what was read is let go of.
     Forget,
-    /// What was read is measured.
+    /// What was read is measured, and what there is to read counted.
     Measure,
     /// Its words are read back, for the search on screen.
     Words,
@@ -193,6 +208,9 @@ pub(super) struct Item {
     /// Its account's removals counted when it was given out ([`Store::while_kept`]).
     pub(super) seen: u64,
     pub(super) task: Task,
+    pub(super) inbox: bool,
+    /// How it was counted last.
+    pub(super) counted: Option<Counted>,
 }
 
 /// What a search on screen asks of messages' files.
@@ -208,6 +226,8 @@ pub struct InsideWork {
     pub(super) shared: Arc<Shared>,
     pub(super) folders: VecDeque<Item>,
     pub(super) excerpts: Asked,
+    /// Whether what there is to read is counted (not once the option is off).
+    pub(super) counts: bool,
     /// The window's clock.
     pub(super) now: i64,
 }
@@ -236,42 +256,58 @@ impl InsideWork {
             let found = kept.and_then(|k| file_excerpt(terms, &k.files));
             self.shared.state().excerpts.push((self.excerpts.query.clone(), key.clone(), found));
         }
-        let mut notes: HashMap<&str, Note> = HashMap::new();
-        let mut folders: Vec<&Item> = self.folders.iter().collect();
-        for one in folders.iter().filter(|i| i.task == Task::Read).map(|i| self.one(i)) {
-            if !notes.contains_key(one.account) {
-                notes.insert(one.account, one.left_behind());
-            }
-        }
-        // First where an earlier run stopped: its note is there until those are read.
-        folders.sort_by_key(|i| notes.get(i.account.as_str()).is_none_or(|n| n.messages.is_empty() || n.folder != i.folder));
-        for item in folders {
+        for one in self.folders.iter().map(|i| self.one(i)) {
             if self.stopped() {
                 return;
             }
-            let one = self.one(item);
-            match item.task {
+            match one.item.task {
                 Task::Forget => {
                     one.write(|s| s.forget_files(one.account, one.folder));
                     one.measure();
                 }
-                Task::Measure => one.measure(),
-                Task::Words => {
-                    if let Some(words) = kept_words(&self.store, one.account, one.folder) {
-                        self.shared.state().words.push((one.place(), words));
+                Task::Measure => {
+                    one.measure();
+                    if self.counts {
+                        one.counted(one.count());
                     }
                 }
-                Task::Read => {
-                    let left = notes.get(one.account).filter(|n| n.folder == one.folder).cloned().unwrap_or_default();
-                    one.pass(&left);
+                Task::Words => {
+                    if let Some(words) = kept_words(&self.store, one.account, one.folder) {
+                        self.shared.give(one.place(), Inside::new(words), false);
+                    }
                 }
-                Task::Excerpts => {}
+                Task::Read | Task::Excerpts => {}
             }
+        }
+        self.read();
+    }
+
+    /// The files of the folders given for it read, those of the first ones first.
+    fn read(&self) {
+        let mut notes: HashMap<&str, Note> = HashMap::new();
+        let mut folders = Vec::new();
+        for one in self.folders.iter().filter(|i| i.task == Task::Read).map(|i| self.one(i)) {
+            if self.stopped() {
+                return;
+            }
+            if !notes.contains_key(one.account) {
+                notes.insert(one.account, one.left_behind());
+            }
+            let counted = one.count();
+            one.counted(counted);
+            folders.push((one.item, counted));
+        }
+        let note = |i: &Item| notes.get(i.account.as_str()).filter(|n| !n.messages.is_empty() && n.folder == i.folder);
+        for item in in_order(folders, |i| note(i).is_some()) {
+            if self.stopped() {
+                return;
+            }
+            self.one(item).pass(&note(item).cloned().unwrap_or_default());
         }
     }
 
     fn one<'a>(&'a self, i: &'a Item) -> One<'a> {
-        One { work: self, account: &i.account, folder: &i.folder, seen: i.seen }
+        One { work: self, item: i, account: &i.account, folder: &i.folder, seen: i.seen }
     }
 
     fn stopped(&self) -> bool {
@@ -282,75 +318,10 @@ impl InsideWork {
 /// One folder gone through.
 struct One<'a> {
     work: &'a InsideWork,
+    item: &'a Item,
     account: &'a str,
     folder: &'a str,
     seen: u64,
-}
-
-/// A folder's words being put together.
-struct Words {
-    index: FolderIndex,
-    /// Messages and bytes in since it was written.
-    new: usize,
-    held: usize,
-}
-
-impl Words {
-    fn of(index: FolderIndex) -> Words {
-        Words { index, new: 0, held: 0 }
-    }
-
-    fn add(&mut self, key: &MessageKey, files: &[FileText]) {
-        let doc = self.index.push(key.clone(), mime::FILES_RULE);
-        // Said apart: a message whose files say nothing has no text to read again.
-        self.index.index.add(doc, "");
-        let (mut left, mut whole) = (WORDS_A_MESSAGE, true);
-        for f in files {
-            let all;
-            (left, all) = self.index.index.add_within(doc, &f.text, left, WORDS_A_FOLDER);
-            whole &= all;
-            self.held = self.held.saturating_add(f.text.len());
-        }
-        // (A sum isn't needed of files: it says that some of their words were left out.)
-        self.index.sums.resize(doc as usize, 0);
-        self.index.sums.push(u64::from(!whole));
-        self.new += 1;
-    }
-
-    /// When they were written (0: never).
-    fn written(&self) -> i64 {
-        i64::try_from(self.index.stamp).unwrap_or(0)
-    }
-
-    fn cut(&self) -> usize {
-        self.index.sums.iter().filter(|s| **s != 0).count()
-    }
-}
-
-/// A folder's words as they were kept, and those of the messages read since; `None` when nothing
-/// was read there.
-pub(super) fn kept_words(store: &Store, account: &str, folder: &str) -> Option<KeptWords> {
-    let bytes = store.load_files_index(account, folder);
-    let kept = bytes.as_deref().and_then(|b| FolderIndex::from_bytes(account, folder, b));
-    if bytes.is_some() && kept.is_none() {
-        log::warn!("the words of the files of {account}/{folder} can't be read: they're put together again");
-        store.forget_files_pass(account, folder);
-    }
-    let pass = store.load_files_pass(account, folder);
-    let mut words = Words::of(kept.unwrap_or_else(|| FolderIndex::new(0)));
-    let have: HashSet<(u32, u32)> = words.index.keys.iter().map(|k| (k.validity, k.uid)).collect();
-    let mut since: Vec<(u32, u32)> = store.files_read(account, folder).into_iter().filter(|k| !have.contains(k)).collect();
-    since.sort_unstable_by(|a, b| b.cmp(a));
-    for (validity, uid) in since.into_iter().take(TOPPED_UP) {
-        if words.held >= HELD_BYTES {
-            break;
-        }
-        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity, uid };
-        if let Some(k) = store.load_files_text(&key).filter(|k| k.rule == mime::FILES_RULE) {
-            words.add(&key, &k.files);
-        }
-    }
-    (!words.index.keys.is_empty()).then(|| KeptWords { index: words.index, newest: pass.map_or(0, |p| p.newest) })
 }
 
 impl One<'_> {
@@ -396,13 +367,17 @@ impl One<'_> {
         (self.account.to_string(), self.folder.to_string())
     }
 
+    fn counted(&self, c: Counted) {
+        self.work.shared.state().counted.insert(self.place(), c);
+    }
+
     fn measure(&self) {
         let size = self.store().files_index_size(self.account, self.folder);
         self.work.shared.state().sizes.push((self.place(), size));
     }
 
     /// The folder's words as they were left, less the messages gone or read otherwise.
-    fn kept(&self, wanted: &HashSet<(u32, u32)>, read: &HashSet<(u32, u32)>) -> (Words, usize) {
+    fn kept(&self, wanted: &HashSet<(u32, u32)>, read: &HashSet<(u32, u32)>) -> Words {
         let kept = self.store().load_files_index(self.account, self.folder).and_then(|b| FolderIndex::from_bytes(self.account, self.folder, &b));
         let mut index = kept.unwrap_or_else(|| FolderIndex::new(0));
         let mut once = HashSet::new();
@@ -416,7 +391,7 @@ impl One<'_> {
             })
             .collect();
         let gone = index.retain(&keep);
-        (Words::of(index), gone)
+        Words::of(index, gone)
     }
 
     /// The folder gone through: what went is let go of, what came is read. `left`: the messages
@@ -437,13 +412,13 @@ impl One<'_> {
                 return;
             }
         };
-        let here: HashSet<u32> = self.store().cached_bodies(self.account, self.folder, list.validity).into_iter().collect();
+        let here = self.sources(list.validity);
         let mut waiting = false;
         // The newest first, as they're listed.
         let mut order: Vec<((u32, u32), u32)> = Vec::new();
-        let newest = list.messages.iter().map(|m| m.date).max().unwrap_or(0);
+        let newest = newest(&list);
         for m in list.messages.iter().filter(|m| m.has_attachments) {
-            if m.key.validity == list.validity && here.contains(&m.key.uid) {
+            if readable(m, list.validity, &here) {
                 order.push(((m.key.validity, m.key.uid), m.size));
             } else {
                 waiting = true;
@@ -452,7 +427,10 @@ impl One<'_> {
         drop(list);
         let wanted: HashSet<(u32, u32)> = order.iter().map(|(k, _)| *k).collect();
         let read = self.store().files_read(self.account, self.folder);
-        let (mut words, gone) = self.kept(&wanted, &read);
+        let known = wanted.iter().filter(|k| read.contains(k)).count();
+        let mut counted = Counted { version, read: known, of: wanted.len(), newest };
+        self.counted(counted);
+        let mut words = self.kept(&wanted, &read);
         for gone in read.difference(&wanted) {
             let key = self.key(*gone);
             if !self.write(|s| {
@@ -464,37 +442,39 @@ impl One<'_> {
         }
         let have: HashSet<(u32, u32)> = words.index.keys.iter().map(|k| (k.validity, k.uid)).collect();
         let todo: Vec<((u32, u32), u32)> = order.into_iter().filter(|(k, _)| !have.contains(k)).collect();
-        let whole = self.read_all(&todo, &read, left, &mut words);
+        drop((have, wanted));
+        let whole = self.read_all(&todo, &read, left, &mut words, &mut counted);
         let Some(whole) = whole else { return };
         let mut pass = FilesPass { rule: mime::FILES_RULE, version, newest, waiting, cut: words.cut(), ..Default::default() };
-        let changed = words.new.saturating_add(gone);
-        if changed > 0 {
-            // Written when it's worth it; at once the first time, so the next run has them.
-            let due = whole && !lately(words.written());
+        if words.new > 0 {
+            // Written when it's worth it: at once the first time, so the next run has them, and
+            // sooner when it was stopped.
+            let due = if whole { words.new >= WORTH_WRITING || !lately(words.when()) } else { words.due(STOPPED) };
             if words.index.keys.is_empty() {
                 if !self.write(|s| s.forget_files(self.account, self.folder)) {
                     return;
                 }
-            } else if changed >= WORTH_WRITING || due {
+            } else if due {
                 if !self.save(&mut words) {
                     return;
                 }
             } else {
-                pass.unwritten = changed;
+                pass.unwritten = words.new;
             }
         }
-        pass.written = words.written();
+        pass.written = words.when();
         if whole && !self.write(|s| s.save_files_pass(self.account, self.folder, &pass)) {
             return;
         }
-        let grew = words.index.keys.len() > have.len();
-        {
-            let mut s = self.work.shared.state();
-            if s.searched && (gone > 0 || grew) {
-                s.words.push((self.place(), KeptWords { index: words.index, newest }));
-            }
+        // (Asked once they're written: a search begun before has them given, one after reads them.)
+        let read = words.index.keys.len();
+        if self.work.shared.state().searched && words.has_more() {
+            let less = words.given();
+            self.work.shared.give(self.place(), Inside::new(KeptWords { index: words.index, newest }), less);
         }
         if whole {
+            // (Those whose source couldn't be read after all aren't waited for.)
+            self.counted(Counted { version, read, of: read, newest });
             self.passed(&pass);
         } else {
             self.measure();
@@ -508,15 +488,35 @@ impl One<'_> {
     }
 
     fn save(&self, words: &mut Words) -> bool {
-        (words.new, words.held) = (0, 0);
-        words.index.stamp = u64::try_from(self.work.now).unwrap_or(0);
-        let bytes = words.index.to_bytes();
+        let bytes = words.file(self.work.now);
         self.write(|s| s.save_files_index(self.account, self.folder, &bytes))
+    }
+
+    /// The words of a folder still being read, written, and given to the search there is.
+    fn hand_over(&self, words: &mut Words, newest: i64) -> bool {
+        if !self.save(words) {
+            return false;
+        }
+        self.measure();
+        if self.work.shared.state().searched {
+            let index = words.index.clone();
+            let less = words.given();
+            self.work.shared.give(self.place(), Inside::new(KeptWords { index, newest }), less);
+        }
+        true
     }
 
     /// The messages read, one after the other. Whether to the end; `None` when nothing more can be
     /// kept (the account is gone, the disk full).
-    fn read_all(&self, todo: &[((u32, u32), u32)], read: &HashSet<(u32, u32)>, left: &Note, words: &mut Words) -> Option<bool> {
+    fn read_all(
+        &self,
+        todo: &[((u32, u32), u32)],
+        read: &HashSet<(u32, u32)>,
+        left: &Note,
+        words: &mut Words,
+        counted: &mut Counted,
+    ) -> Option<bool> {
+        let (mut measured, mut every) = (Instant::now(), MEASURED_EVERY);
         let mut noted: HashSet<(u32, u32)> = HashSet::new();
         let suspects: HashSet<(u32, u32)> = left.messages.iter().copied().collect();
         let mut whole = true;
@@ -531,6 +531,9 @@ impl One<'_> {
                 && kept.rule == mime::FILES_RULE
             {
                 words.add(&key, &kept.files);
+                if words.due(AS_READ) && !self.hand_over(words, counted.newest) {
+                    return None;
+                }
                 continue;
             }
             let files = if *size as usize > mime::MAX_FILES_SOURCE {
@@ -559,8 +562,15 @@ impl One<'_> {
                 return None;
             }
             words.add(&key, &kept.files);
-            if words.held >= HELD_BYTES && !self.save(words) {
+            counted.read = counted.read.saturating_add(1);
+            self.counted(*counted);
+            if words.due(AS_READ) && !self.hand_over(words, counted.newest) {
                 return None;
+            }
+            if measured.elapsed() >= every {
+                let began = Instant::now();
+                self.measure();
+                (measured, every) = (Instant::now(), MEASURED_EVERY.max(began.elapsed().saturating_mul(MEASURED_SHARE)));
             }
         }
         if !noted.is_empty() || !suspects.is_empty() {

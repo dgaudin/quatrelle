@@ -338,10 +338,19 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 s.set_search_in_files(on);
             }
             let (read, folders) = s.measure_files();
-            Ok(json!({"on": s.prefs.search_in_files, "bytes": s.files_kept_size(), "foldersRead": read, "folders": folders}))
+            let (step, messages) = s.files_progress();
+            Ok(json!({
+                "on": s.prefs.search_in_files,
+                "bytes": s.files_kept_size(),
+                "foldersRead": read,
+                "folders": folders,
+                "reading": (s.prefs.search_in_files && s.files_lane()).then(|| step.code()),
+                "messagesRead": messages.map(|(read, _)| read),
+                "messages": messages.map(|(_, of)| of),
+            }))
         })
         .params(
-            r#"{"on"?: bool} (off by default. On, the files attached to the mail kept here are read while nobody is at the window, those in Junk Email never, and nothing is downloaded for it; off, what was read of them is removed; without `on`, the current value; `bytes`: what it takes on the disk, null until it's measured)"#,
+            r#"{"on"?: bool} (off by default. On, the files attached to the mail kept here are read while nobody is at the window, those in Junk Email never, and nothing is downloaded for it; off, what was read of them is removed; without `on`, the current value; `bytes`: what it takes on the disk, null until it's measured; `reading`: `waiting` for nobody to be at the window, `reading`, `done`, or `stopped` on a file for this run; `messagesRead` of `messages`: those with files attached and kept here, null until they're counted)"#,
         )
         .asks_when(|_, v| p::bool(v, "on").is_some()),
         // Home › Quick Steps

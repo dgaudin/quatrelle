@@ -7,7 +7,8 @@
 //! messages kept on this computer; a folder's words are kept beside its mail
 //! ([`Store::save_files_index`]), apart from the search's own index, which an older version still
 //! reads. A search looks a word up in both: here each folder's words stay as they were kept
-//! ([`Inside`]), with where each of their messages is in the search's index.
+//! ([`Inside`]), with where each of their messages is in the search's index. How far the reading is:
+//! `progress.rs`.
 
 use std::collections::VecDeque;
 use std::ops::Range;
@@ -19,11 +20,13 @@ use quatrelle_store::Store;
 
 use super::*;
 
+mod progress;
+pub use progress::{FilesStep, FilesUnsearched};
 #[cfg(test)]
 mod tests;
 mod work;
 pub use work::InsideWork;
-use work::{Asked, Item, KeptWords, Passed, Shared, Task};
+use work::{Asked, Counted, Item, KeptWords, Passed, Shared, Task};
 
 /// Seconds with nobody at the window before files are read.
 pub const FILES_AFTER_IDLE: u64 = 60;
@@ -141,8 +144,15 @@ pub(crate) struct FilesReading {
     passed: HashMap<(String, String), (Passed, i64)>,
     /// Bytes what's kept of each folder takes, as far as it was measured.
     sizes: HashMap<(String, String), u64>,
-    /// The options ask what it all takes.
+    /// How many messages each folder has with files to read, as far as they were counted, and the
+    /// folders whose messages changed since.
+    counted: HashMap<(String, String), Counted>,
+    moved: HashSet<(String, String)>,
+    /// The options ask what it all takes and how far it is; when that was last looked at, and when
+    /// folders that changed were last counted again.
     measure: bool,
+    asked_told: i64,
+    told: i64,
     looked: i64,
     /// What the work out does.
     task: Option<Task>,
@@ -173,6 +183,13 @@ pub(crate) struct FilesReading {
     excerpts: (String, HashMap<MessageKey, Option<Excerpt>>),
 }
 
+impl FilesReading {
+    /// A search has an index from now on: what is read is given to it.
+    pub(super) fn searched(&self) {
+        self.shared.set_searched(true);
+    }
+}
+
 impl Session {
     /// Work reading the files attached, when nobody has been at the window for
     /// [`FILES_AFTER_IDLE`] seconds and there's some to read: the window sends it to a lane of
@@ -183,8 +200,14 @@ impl Session {
         let on = self.prefs.search_in_files;
         let asked = on && !(self.files.asked.messages.is_empty() && self.files.wanted.is_empty());
         if self.files.shared.is_out() {
-            // Someone back, or a search on screen waiting for the lane, stops the reading.
-            if self.files.task == Some(Task::Read) && (busy || asked || !on) {
+            // Someone back, or a search on screen waiting for the lane, stops the reading; that
+            // search, the counting too (it goes on after).
+            let stops = match self.files.task {
+                Some(Task::Read) => busy || asked || !on,
+                Some(Task::Measure) => asked || self.compacting_in_place().is_some(),
+                _ => false,
+            };
+            if stops {
                 self.files.shared.stop.store(true, Ordering::Relaxed);
             }
             self.files.shared.set_searched(self.index.is_some());
@@ -192,24 +215,23 @@ impl Session {
             return None;
         }
         self.files.seen = None;
-        // (What the search waits for, letting go of what was read, and measuring it, wait for
-        // nobody.)
-        let task = if !on && !self.files.cleared {
-            Task::Forget
-        } else if asked {
-            Task::Excerpts
-        } else if self.files.measure {
-            Task::Measure
-        } else if on && !busy && !self.files.stuck {
-            Task::Read
-        } else {
-            return None;
-        };
         if !self.files_lane() || self.compacting_in_place().is_some() {
             return None;
         }
         let now = self.clock.now;
-        if task == Task::Read && now.saturating_sub(self.files.looked).abs() < LOOK_EVERY {
+        // (What the search waits for, letting go of what was read, measuring and counting it, wait
+        // for nobody.)
+        let task = if !on && !self.files.cleared {
+            Task::Forget
+        } else if asked {
+            Task::Excerpts
+        } else if on && !busy && !self.files.stuck && now.saturating_sub(self.files.looked).abs() >= LOOK_EVERY {
+            Task::Read
+        } else {
+            Task::Measure
+        };
+        let told = if matches!(task, Task::Read | Task::Measure) { self.files_told() } else { Vec::new() };
+        if task == Task::Measure && told.is_empty() {
             return None;
         }
         let store = self.store.clone().filter(|s| !s.only_reads())?;
@@ -219,18 +241,18 @@ impl Session {
                 self.files.cleared = true;
                 self.every_folder().into_iter().map(|k| (k, task)).collect()
             }
-            Task::Measure => {
-                self.files.measure = false;
-                self.files_folders().into_iter().map(|k| (k, task)).collect()
-            }
+            Task::Measure => told.into_iter().map(|k| (k, task)).collect(),
             Task::Read => {
                 self.files.looked = now;
                 let read = self.files_folders();
                 let others = self.every_folder().into_iter().filter(|k| !read.contains(k) && !self.files.let_go.contains(k));
                 let others: Vec<_> = others.collect();
                 self.files.let_go.extend(others.iter().cloned());
-                let due = read.into_iter().filter(|k| self.files_due(&store, k)).map(|k| (k, Task::Read));
-                others.into_iter().map(|k| (k, Task::Forget)).chain(due).collect()
+                let due: Vec<_> = read.into_iter().filter(|k| self.files_due(&store, k)).collect();
+                // (Those read are measured and counted as they are.)
+                let told = told.into_iter().filter(|k| !due.contains(k)).map(|k| (k, Task::Measure));
+                let due = due.iter().cloned().map(|k| (k, Task::Read));
+                others.into_iter().map(|k| (k, Task::Forget)).chain(told).chain(due).collect()
             }
             Task::Words | Task::Excerpts => {
                 excerpts = std::mem::take(&mut self.files.asked);
@@ -240,11 +262,21 @@ impl Session {
         if folders.is_empty() && excerpts.messages.is_empty() {
             return None;
         }
-        let folders: VecDeque<Item> =
-            folders.into_iter().map(|((account, folder), task)| Item { seen: store.removals(&account), account, folder, task }).collect();
-        self.files.task = Some(task);
+        let folders: VecDeque<Item> = folders
+            .into_iter()
+            .map(|(k, task)| {
+                // (Sources may have come to one that waits for them, its list the same.)
+                let waits = self.files.passed.get(&k).is_some_and(|(p, _)| p.waiting);
+                let counted = self.files.counted.get(&k).filter(|_| !waits).copied();
+                let inbox = self.folder(&k.0, &k.1).is_some_and(|f| f.role == FolderRole::Inbox);
+                Item { seen: store.removals(&k.0), account: k.0, folder: k.1, task, inbox, counted }
+            })
+            .collect();
+        // (Nothing to read: it's not reading.)
+        let reads = task != Task::Read || folders.iter().any(|i| i.task == Task::Read);
+        self.files.task = Some(if reads { task } else { Task::Measure });
         self.files.shared.begin(self.index.is_some());
-        Some(InsideWork { store, shared: self.files.shared.clone(), folders, excerpts, now })
+        Some(InsideWork { store, shared: self.files.shared.clone(), folders, excerpts, counts: on, now })
     }
 
     /// The folders whose files are read: those every search looks in, less Junk Email and what is
@@ -303,6 +335,10 @@ impl Session {
             self.files.passed.insert(k, (p, now));
         }
         self.files.sizes.extend(self.files.shared.take_sizes());
+        for (k, c) in self.files.shared.take_counted() {
+            self.files.moved.remove(&k);
+            self.files.counted.insert(k, c);
+        }
         let (words, excerpts) = (self.files.shared.take_words(), self.files.shared.take_excerpts());
         if !self.prefs.search_in_files {
             return;
@@ -315,12 +351,15 @@ impl Session {
         if words.is_empty() {
             return;
         }
-        self.files.excerpts.1.clear();
-        self.files.texts.clear();
-        self.files.texts_bytes = 0;
+        // What was worked out of a message's files stands as others are read.
+        if words.iter().any(|(_, g)| g.less) {
+            self.files.excerpts.1.clear();
+            self.files.texts.clear();
+            self.files.texts_bytes = 0;
+        }
         let Some(mut ix) = self.index.take() else { return };
-        for (k, kept) in words {
-            self.hold_inside(&mut ix, k.clone(), Inside::new(kept));
+        for (k, given) in words {
+            self.hold_inside(&mut ix, k.clone(), given.inside);
             ix.place_inside(&k);
         }
         if self.search.is_some() && ix.answer.is_some() {
@@ -377,31 +416,6 @@ impl Session {
         self.files.stuck = true;
     }
 
-    /// What the search on screen, which asks what files say by name, can't be told of them: they
-    /// aren't searched (`Some(false)`), or some aren't read yet (`Some(true)`).
-    pub fn files_unsearched(&self) -> Option<bool> {
-        let (q, _) = self.search.as_ref()?;
-        if !self.files_lane() || !Query::parse(q).asks_files() {
-            return None;
-        }
-        if !self.prefs.search_in_files {
-            return Some(false);
-        }
-        self.files_folders().iter().any(|k| !self.files.passed.contains_key(k)).then_some(true)
-    }
-
-    /// Whether the reading stopped on a message for the rest of this run.
-    pub fn files_reading_stopped(&self) -> bool {
-        self.files.stuck
-    }
-
-    /// What isn't found of the files read: the folders whose words are left out of the search for
-    /// the memory they'd take, and the messages with more words than are kept.
-    pub fn files_left_out(&self) -> (usize, usize) {
-        let cut = self.files.passed.values().map(|(p, _)| p.cut).fold(0, usize::saturating_add);
-        (self.files.left_out.len(), cut)
-    }
-
     /// An account went: nothing of its files stays in memory.
     pub(crate) fn files_account_gone(&mut self, account: &str) {
         let f = &mut self.files;
@@ -411,6 +425,8 @@ impl Session {
         f.asked = Asked::default();
         f.passed.retain(|(a, _), _| a != account);
         f.sizes.retain(|(a, _), _| a != account);
+        f.counted.retain(|(a, _), _| a != account);
+        f.moved.retain(|(a, _)| a != account);
         for set in [&mut f.wanted, &mut f.left_out] {
             set.retain(|(a, _)| a != account);
         }
@@ -428,6 +444,8 @@ impl Session {
         }
         self.prefs.search_in_files = on;
         self.files.passed.clear();
+        self.files.counted.clear();
+        self.files.moved.clear();
         self.files.looked = 0;
         self.files.texts.clear();
         self.files.texts_bytes = 0;
@@ -459,20 +477,6 @@ impl Session {
                 }
             }
         }
-    }
-
-    /// Bytes what was read of the files takes; `None` until it's measured
-    /// ([`Session::measure_files`]).
-    pub fn files_kept_size(&self) -> Option<u64> {
-        self.files_folders().iter().map(|k| self.files.sizes.get(k)).sum()
-    }
-
-    /// Have what was read of the files measured on the lane, when it isn't yet; and how many of the
-    /// folders were gone through in this run, of how many.
-    pub fn measure_files(&mut self) -> (usize, usize) {
-        let folders = self.files_folders();
-        self.files.measure = self.files_lane() && folders.iter().any(|k| !self.files.sizes.contains_key(k));
-        (folders.iter().filter(|k| self.files.passed.contains_key(k)).count(), folders.len())
     }
 
     /// A folder's kept words, for the search that is to join it: asked of the lane when the search's

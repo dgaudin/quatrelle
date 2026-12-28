@@ -278,6 +278,7 @@ impl Session {
         }
         // The address book reads the folder's new mail (a slice at a time, by the window).
         self.contacts_folder_changed(account, folder);
+        self.files_folder_moved(account, folder);
     }
 
     /// Remember what an Inbox holds; unread mail above the last high-water mark is new. The first

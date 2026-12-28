@@ -53,9 +53,11 @@ files together, the first million; a message over 96 MB isn't read.
 File › Options › Search counts the messages and the folders this leaves out.
 
 **When:** once nobody has touched Quatrelle's window for a minute, one message at a time with a rest
-after each, the newest first. It stops as soon as someone is back, and goes on from there the next
-time, after Quatrelle was closed too. **Only the messages kept on this computer are read:** nothing
-is ever downloaded for it (File › Options › Data says how much mail is kept).
+after each: the Inbox first, then the folders with the newest mail, and in each the newest first. It
+stops as soon as someone is back, and goes on from there the next time, after Quatrelle was closed
+too. **What was read is found at once**, whether its folder was read to the end or not. **Only the
+messages kept on this computer are read:** nothing is ever downloaded for it (File › Options › Data
+says how much mail is kept).
 
 File › Options › Search says the room it takes.
 
@@ -64,8 +66,13 @@ File › Options › Search says the room it takes.
 Beside the folder's mail, in the account's data file: a text a message
 (`<folder>/files/<validity>-<number>.json`) the words of all of them (`words.idx`), and how far
 the reading went (`pass.json`): a folder where nothing came isn't gone through again at the next start.
-The words are written once fifty more messages were read, or an hour after the last time; until then, a
-start takes the new ones from their texts. It is as
+The words are one file, written again whole. As a folder is read, they're written, and given to the
+search on screen, each time the messages read since are a quarter of those in it (fifty at least): what
+is written on the way comes to five times the last file at most, however big the folder. When the
+reading is stopped before the folder's end (someone is back, Quatrelle closes), a sixteenth is enough
+(fifty at least). A folder read to its end has them written once fifty more messages came or went, or an
+hour after the last time. What isn't in them yet is taken from its texts by the next start, the last
+2,000 messages at most. It is as
 readable as the mail it comes from, and no more: a message that came enciphered (S/MIME, PGP) isn't
 read, even when Quatrelle can open it. A message deleted takes its text with it at once, and its
 words the next time the folder is gone through; it isn't found meanwhile. A folder deleted takes
@@ -75,7 +82,8 @@ all of it, and an account removed what a data file doesn't keep.
 
 Measured on 10,000 made-up files (5,000 PDFs of three pages, 2,500 Word documents, 1,250 workbooks,
 1,250 texts; 45 MB of messages, 67 MB of text in them), in a release build
-(`bench::inside`, `crates/engine/src/bench/inside.rs`):
+(`bench::inside`, `crates/engine/src/bench/inside.rs`; the last two lines, `what_the_words_cost`,
+`crates/engine/src/session/searching/inside/tests.rs`):
 
 | | |
 |---|---|
@@ -85,6 +93,8 @@ Measured on 10,000 made-up files (5,000 PDFs of three pages, 2,500 Word document
 | The first search of a run | 0.2 s until it's complete, no call of the window's over 5 ms |
 | The next ones | 2 ms; a phrase 0.2 s, in calls of 6 ms |
 | Memory once a search was made | about 70 MB more (7 KB a file); 256 MB at most, however much there is |
+| A folder's words written on the way | 21 times for 10,000 messages with files (9 MB, a tenth of a second each at the end), 31 for 100,000 (90 MB, 0.8 s): four times the file and once more at its end. At every fifty messages it would be 100 and 1,000 times |
+| The first search after a reading was stopped | 0.9 s more, off the window's thread, for 2,000 messages not in the words yet |
 
 ### What is hostile in it
 

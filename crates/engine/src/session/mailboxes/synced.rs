@@ -80,6 +80,7 @@ impl Session {
             ix.changed(account, folder, true, Some(&keys));
         }
         self.contacts_folder_changed(account, folder);
+        self.files_folder_moved(account, folder);
         self.after_folder_change(account, folder, Some((validity, &upserts, &removed)));
         // Mail sent to follow up: its copy among what came into Sent, or a reply to it elsewhere.
         self.follow_up_arrived(account, folder, &upserts);

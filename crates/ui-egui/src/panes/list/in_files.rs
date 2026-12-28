@@ -3,10 +3,13 @@
 //! The bar above the results of a search that asks what the files attached say (`infile:`), while
 //! they aren't searched, with what turning it on does; or not all read yet.
 
+use quatrelle_engine::FilesUnsearched;
+
 use crate::*;
 
 pub(super) fn show(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
-    let Some(on) = s.files_unsearched() else { return };
+    let Some(unsearched) = s.files_unsearched().filter(|_| s.search_names_files()) else { return };
+    let on = unsearched != FilesUnsearched::Off;
     ui.add_space(4.0);
     egui::Frame::new()
         .fill(t.accent_soft)

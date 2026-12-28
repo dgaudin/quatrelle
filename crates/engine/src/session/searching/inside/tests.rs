@@ -60,7 +60,7 @@ fn a_message_that_never_ends_is_given_up() {
     assert_eq!(store.load_files_text(&key).unwrap().files, []);
     s.clock.now += 1000;
     assert!(s.take_files_work(FILES_AFTER_IDLE).is_none(), "one thread left behind is enough");
-    assert!(s.files_reading_stopped());
+    assert_eq!(s.files_progress().0, FilesStep::Stopped);
 }
 
 /// The thread left behind comes back: what it has to say isn't written.
@@ -123,4 +123,88 @@ fn words_are_read_back_on_the_lane() {
     s.take_files_work(0).expect("someone being there or not").run();
     s.take_files_work(0);
     assert_eq!(s.index.as_ref().unwrap().inside.len(), 1);
+}
+
+/// What a folder's words cost to write and to give to the search, for folders of so many messages
+/// (a file of 900 words each, of 30,000 a language may have and names found nowhere else), in a
+/// data file: in a release build, `-- --ignored --nocapture what_the_words_cost`.
+#[test]
+#[ignore]
+fn what_the_words_cost() {
+    let dir = std::env::temp_dir().join(format!("mc-words-{}", std::process::id()));
+    let store = Store::open_packed(dir.join("root"), dir.join("files")).unwrap();
+    let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+    let mut dice = |n: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % n
+    };
+    let letters = |mut n: u64| {
+        let mut w = String::from("w");
+        while n > 0 {
+            w.push(char::from(b'a' + u8::try_from(n % 26).unwrap()));
+            n /= 26;
+        }
+        w
+    };
+    let mut kept = FolderIndex::new(0);
+    let ms = |t: std::time::Instant| t.elapsed().as_secs_f64() * 1000.0;
+    for (n, uid) in (1..=100_000u32).enumerate() {
+        let doc = kept.push(MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 1, uid }, mime::FILES_RULE);
+        // (Some words come often: the square of a draw.)
+        let text: String = (0..900).map(|_| letters(dice(30_000) * dice(30_000) / 30_000) + " ").collect();
+        kept.index.add_within(doc, &(text + &letters(1_000_000 + n as u64 * 7)), 3_000, 1_000_000);
+        kept.sums.push(0);
+        if ![1_000, 10_000, 50_000, 100_000].contains(&uid) {
+            continue;
+        }
+        let t = std::time::Instant::now();
+        let bytes = kept.to_bytes();
+        let made = ms(t);
+        let t = std::time::Instant::now();
+        store.save_files_index("a1", "INBOX", &bytes).unwrap();
+        let wrote = ms(t);
+        let t = std::time::Instant::now();
+        let copy = kept.clone();
+        let copied = ms(t);
+        let t = std::time::Instant::now();
+        let mut inside = Inside::new(KeptWords { index: copy, newest: 0 });
+        let built = ms(t);
+        // As the window places them: each message looked up.
+        let keys = kept.keys.clone();
+        let t = std::time::Instant::now();
+        for (d, k) in keys.iter().enumerate() {
+            if let Some(place) = inside.at.get(&(k.validity, k.uid)).and_then(|i| inside.docs.get_mut(*i)) {
+                *place = Some(d as u32);
+            }
+        }
+        let placed = ms(t);
+        let memory = inside.memory >> 20;
+        let t = std::time::Instant::now();
+        drop(inside);
+        let dropped = ms(t);
+        let t = std::time::Instant::now();
+        let back = FolderIndex::from_bytes("a1", "INBOX", &bytes).unwrap();
+        println!(
+            "{uid} messages, {} words: {:.1} MB, made in {made:.0} ms, written in {wrote:.0}; copied in {copied:.0}, numbered in {built:.0} \
+             ({memory} MB); the window: placed in {placed:.1}, the last ones dropped in {dropped:.0}; read back in {:.0}",
+            back.index.words(),
+            bytes.len() as f64 / 1_048_576.0,
+            ms(t)
+        );
+    }
+    // What a search reads back of a reading stopped, its last messages not written.
+    let folder = quatrelle_model::Folder { account: "a1".into(), path: "Stopped".into(), selectable: true, ..Default::default() };
+    store.save_folders("a1", &[folder]).unwrap();
+    for uid in 1..=2_000 {
+        let k = MessageKey { account: "a1".into(), folder: "Stopped".into(), validity: 1, uid };
+        let text: String = (0..900).map(|_| letters(dice(30_000)) + " ").collect();
+        store.save_files_text(&k, &quatrelle_store::KeptFiles { rule: mime::FILES_RULE, files: vec![FileText { name: "a".into(), text }] }).unwrap();
+    }
+    let t = std::time::Instant::now();
+    let back = work::kept_words(&store, "a1", "Stopped").unwrap().index.keys.len();
+    println!("{back} messages not in the words written, from their texts: {:.0} ms", ms(t));
+    drop(store);
+    let _ = std::fs::remove_dir_all(dir);
 }

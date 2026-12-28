@@ -3,7 +3,8 @@
 //! What searching inside attachments costs: 10,000 made-up files (half of them PDFs of three
 //! pages, a quarter Word documents, the others workbooks and texts), one a message in ten folders,
 //! in a data file as the app keeps it. The words are drawn from 30,000, a few of them often as in
-//! any language, with numbers of their own in each. `MC_FILES` for another count.
+//! any language, with numbers of their own in each. `MC_FILES` for another count, `MC_FOLDERS` for
+//! fewer folders (one: a big Inbox).
 //!
 //! Printed: the time the files' text takes alone, the whole reading with its rests, what it keeps
 //! on the disk, what a search holds in memory, and its calls as the window makes them. Run it in a
@@ -22,7 +23,6 @@ use crate::{FILES_AFTER_IDLE, SearchClock, SearchScope, Session};
 use super::*;
 
 const NOW: i64 = 1_800_000_000;
-const FOLDERS: usize = 10;
 
 /// Numbers with no pattern, the same at each run (xorshift).
 struct Dice(u64);
@@ -189,12 +189,13 @@ fn message(n: usize, d: &mut Dice) -> Vec<u8> {
 #[ignore]
 fn ten_thousand_files() {
     let count: usize = std::env::var("MC_FILES").ok().and_then(|v| v.parse().ok()).unwrap_or(10_000);
+    let in_folders: usize = std::env::var("MC_FOLDERS").ok().and_then(|v| v.parse().ok()).unwrap_or(10).max(1);
     let dir = std::env::temp_dir().join(format!("mc-inside-{}", std::process::id()));
     let store = Store::open_packed(dir.join("root"), dir.join("files")).unwrap();
     let account = crate::model::AccountConfig { id: "a1".into(), email: "me@studio.example".into(), ..Default::default() };
     store.save_accounts(&[account]).unwrap();
     let path = |f: usize| if f == 0 { "INBOX".to_string() } else { format!("Folder{f}") };
-    let folders: Vec<Folder> = (0..FOLDERS)
+    let folders: Vec<Folder> = (0..in_folders)
         .map(|f| Folder {
             account: "a1".into(),
             path: path(f),
@@ -206,14 +207,14 @@ fn ten_thousand_files() {
     store.save_folders("a1", &folders).unwrap();
     let (mut d, mut sources, mut alone) = (Dice(0x9E37_79B9_7F4A_7C15), 0usize, [Duration::ZERO; 4]);
     let mut text = 0usize;
-    for f in 0..FOLDERS {
+    for f in 0..in_folders {
         let (mut messages, mut bodies) = (Vec::new(), Vec::new());
-        for n in (f..count).step_by(FOLDERS) {
-            let raw = message(n / FOLDERS + f, &mut d);
+        for n in (f..count).step_by(in_folders) {
+            let raw = message(n / in_folders + f, &mut d);
             sources += raw.len();
             let t = Instant::now();
             let got = quatrelle_mime::files_text(&raw, &mut || true);
-            alone[[0, 0, 0, 0, 1, 1, 2, 3][(n / FOLDERS + f) % 8]] += t.elapsed();
+            alone[[0, 0, 0, 0, 1, 1, 2, 3][(n / in_folders + f) % 8]] += t.elapsed();
             assert_eq!(got.files.len(), 1, "{n}");
             text += got.files[0].text.len();
             let key = MessageKey { account: "a1".into(), folder: path(f), validity: 1, uid: u32::try_from(n).unwrap() + 1 };

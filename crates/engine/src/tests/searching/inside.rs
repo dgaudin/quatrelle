@@ -9,6 +9,8 @@ use crate::FILES_AFTER_IDLE;
 
 use super::*;
 
+mod as_read;
+
 /// A message with these text files.
 fn mail(subject: &str, files: &[(&str, &str)]) -> String {
     let mut raw = format!(
@@ -111,7 +113,9 @@ fn what_the_files_say_is_found_once_nobody_is_at_the_window() {
     let mut s = window(&store);
     // The search first: the files join the one on screen as they're read.
     assert_eq!(find(&mut s, "deposit"), NONE);
-    assert!(s.take_files_work(FILES_AFTER_IDLE - 1).is_none(), "someone is there");
+    // Someone is there: what there is to read is counted, for the search to say so.
+    s.take_files_work(FILES_AFTER_IDLE - 1).unwrap().run();
+    assert!(s.take_files_work(FILES_AFTER_IDLE - 1).is_none() && store.files_read("a1", "INBOX").is_empty());
     assert!(away(&mut s));
     assert!(s.search_pending);
     assert_eq!(settle(&mut s), ["Lease"]);

@@ -607,8 +607,11 @@ is, as mail not downloaded is by the index: its files aren't known).
 first, whose format an older version still reads. `mime::files_text` gives a message's files' text
 (`attachments/inside.rs`; hayro for PDF, behind `mime::pdf`, which counts what a file unpacks to and is
 the one door for the thumbnail, the preview and the printing of a PDF attached too), `InsideWork` (`engine/src/session/searching/inside/work.rs`) reads the
-messages kept here on a lane of its own while the window is quiet, and the store keeps a text a
-message and the folder's words (`store/src/bodies/inside.rs`). A search looks its words up in both:
+messages kept here on a lane of its own while the window is quiet (the Inbox, then the folders with the
+newest mail: `work/count.rs`), and the store keeps a text a
+message and the folder's words (`store/src/bodies/inside.rs`), written and given to the search as the
+folder is read, by shares of it (`work/words.rs`). The same lane counts what there is to read, for the
+options and the searches it leaves incomplete (`inside/progress.rs`). A search looks its words up in both:
 `Index::candidates_in` takes the second as `Beside`, each folder's words staying as they were kept
 with where its messages are in the search's index (`searching/inside.rs`), so nothing is merged and
 turning it off drops them. `infile:` (`Field::Files`) is looked for in the second alone. A phrase, a
