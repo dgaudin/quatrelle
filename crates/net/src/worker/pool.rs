@@ -587,6 +587,14 @@ impl Pool {
                 let answer = quatrelle_model::job::DelegatesAnswer { error: Some("the account is offline".to_string()), ..Default::default() };
                 self.sink.emit(Event::Delegates { account, ask, answer: Box::new(answer) });
             }
+            Job::ReceivedFor { account, ask, messages, .. } if !self.workers.contains_key(&account) => {
+                let told = messages.into_iter().map(|(key, _)| (key, Err("the account is offline".to_string()))).collect();
+                self.sink.emit(Event::ReceivedFor { account, ask, told });
+            }
+            Job::AnswerFor { account, ask, key, .. } if !self.workers.contains_key(&account) => {
+                let outcome = quatrelle_model::job::AnsweredFor::Refused("the account is offline".to_string());
+                self.sink.emit(Event::AnsweredFor { account, ask, key, outcome, now: None });
+            }
             Job::FindSharees { account, ask, .. } if !self.workers.contains_key(&account) => {
                 let error = Some("the account is offline".to_string());
                 self.sink.emit(Event::Sharees { account, ask, found: Default::default(), error });

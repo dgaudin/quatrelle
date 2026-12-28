@@ -279,7 +279,7 @@ impl Client {
     /// A mailbox the server knows by an address (an email address, or an Exchange address
     /// `/o=…`): its email address and name. `None` when the directory has no one so (or no
     /// address for them); `Err` when it didn't answer, which says nothing of the mailbox.
-    pub(super) fn resolve(&self, entry: &str) -> Result<Option<(String, String)>> {
+    pub(crate) fn resolve(&self, entry: &str) -> Result<Option<(String, String)>> {
         let doc = self.call(&format!(
             "<m:ResolveNames ReturnFullContactData=\"false\"><m:UnresolvedEntry>{}</m:UnresolvedEntry></m:ResolveNames>",
             esc(entry)

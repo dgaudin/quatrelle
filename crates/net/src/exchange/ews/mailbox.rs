@@ -690,11 +690,20 @@ impl Client {
     /// never again once it went out whole: with no answer of Exchange's, it may have gone
     /// (`Unconfirmed`).
     pub(super) fn call_sending(&self, body: &str) -> Result<El> {
+        let m = self.call_sending_unchecked(body)?;
+        check_message(&m)?;
+        Ok(m)
+    }
+
+    /// [`Client::call_sending`], the server's response message as it came: a refusal's code is the
+    /// caller's to read.
+    pub(crate) fn call_sending_unchecked(&self, body: &str) -> Result<El> {
         *self.conn.borrow_mut() = None;
         self.once.set(true);
-        let sent = self.call_one(body);
+        let sent = self.call(body);
         self.once.set(false);
-        sent.map_err(|e| if self.lost.get() { NetError::Unconfirmed(e.to_string()) } else { e })
+        let doc = sent.map_err(|e| if self.lost.get() { NetError::Unconfirmed(e.to_string()) } else { e })?;
+        messages(&doc).first().map(|m| (*m).clone()).ok_or_else(|| NetError::Protocol("an empty answer".into()))
     }
 
     /// The automatic replies.

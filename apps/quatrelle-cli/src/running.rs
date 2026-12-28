@@ -141,6 +141,15 @@ fn after_command(s: &mut Session, store: &Store, net: &mut Accounts, within: Dur
     let mut app: Vec<&'static str> = Vec::new();
     let mut work: Vec<(Job, Work)> = Vec::new();
     for j in other {
+        // Whom an invitation opened came for: a question beside the command, asked of an account
+        // online already (`--online`), never one to start an account and ask its password for.
+        if let Job::ReceivedFor { account, ask, messages, .. } = &j
+            && !net.started.contains(account)
+        {
+            let told = messages.iter().map(|(key, _)| (key.clone(), Err("the account is offline".to_string()))).collect();
+            s.apply(Event::ReceivedFor { account: account.clone(), ask: *ask, told });
+            continue;
+        }
         match work_of(&j) {
             Work::App(what) => {
                 if !app.contains(&what) {
@@ -202,6 +211,8 @@ fn work_of(j: &Job) -> Work {
         Job::AuditSignals { .. } => Account("the mailbox watch's other signals"),
         Job::FolderPermissions { .. } => Account("a folder's permissions"),
         Job::Delegates { .. } => Account("the mailbox's delegates"),
+        Job::ReceivedFor { .. } => Account("whom a meeting's message came for"),
+        Job::AnswerFor { .. } => Account("an answer in someone else's name"),
         Job::FindSharees { .. } => Account("the people to share with"),
         Job::ShareInvitations { .. } => Account("the calendars shared with it"),
         Job::Subscriptions { .. } => Account("the folders' subscriptions"),
@@ -332,6 +343,11 @@ fn answer(j: &Job, e: &Event) -> Option<Result<(), String>> {
             });
             let refused = refused.collect::<Vec<_>>().join("; ");
             Some(said(&answer.error.clone().or((!refused.is_empty()).then_some(refused))))
+        }
+        // A message that couldn't be asked about says so when it's answered: the command was done.
+        (Job::ReceivedFor { account, ask, .. }, Event::ReceivedFor { account: a, ask: k, .. }) if a == account && k == ask => Some(Ok(())),
+        (Job::AnswerFor { account, ask, .. }, Event::AnsweredFor { account: a, ask: k, outcome, .. }) if a == account && k == ask => {
+            Some(outcome.failure().map_or(Ok(()), Err))
         }
         (Job::FindSharees { account, ask, .. }, Event::Sharees { account: a, ask: k, error, .. }) if a == account && k == ask => Some(said(error)),
         (Job::ShareInvitations { account, ask, .. }, Event::ShareInvitations { account: a, ask: k, error, .. }) if a == account && k == ask => {

@@ -287,6 +287,7 @@ pub fn event_json(e: &CalEvent) -> Value {
 }
 
 mod answering;
+pub(crate) use answering::received_as_delegate;
 mod changed;
 mod contacts;
 pub use contacts::{card_json, card_of};

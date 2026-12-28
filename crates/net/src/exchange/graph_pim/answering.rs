@@ -196,3 +196,12 @@ pub(super) fn my_answer(v: &Value) -> String {
     }
     .to_string()
 }
+
+/// Whether message `id` came to its mailbox's owner as someone's delegate (`isDelegated`, a field
+/// of Graph's `eventMessage` alone, so named by its type). Graph doesn't say whose. The mailbox
+/// is the account's own, or `owner`'s opened in it.
+pub(crate) fn received_as_delegate(c: &Client, id: &str, owner: Option<&str>) -> Result<bool> {
+    let mailbox = owner.map_or_else(|| "/me".to_string(), |o| format!("/users/{}", seg(o)));
+    let v = c.get_item(&format!("{mailbox}/messages/{}?$select=id,microsoft.graph.eventMessage/isDelegated", seg(id)))?;
+    Ok(v.get("isDelegated").and_then(Value::as_bool).unwrap_or(false))
+}

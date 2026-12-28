@@ -70,6 +70,7 @@ impl Data {
             .or_else(|| self.rooms_route(op))
             .or_else(|| self.permissions_route(op))
             .or_else(|| self.delegates_route(op))
+            .or_else(|| self.answering_route(op))
             .or_else(|| self.group_route(op))
         {
             return done;
@@ -336,6 +337,10 @@ impl Data {
                     }
                     // An answer to a meeting: noted; a declined one leaves the calendar.
                     if matches!(m.name.as_str(), "AcceptItem" | "TentativelyAcceptItem" | "DeclineItem") {
+                        if let Some(theirs) = self.answers_for_someone(&m, send) {
+                            out.push(theirs);
+                            continue;
+                        }
                         let reference = m.child("ReferenceItemId").and_then(|r| r.attr("Id")).unwrap_or_default().to_string();
                         if !self.pim.iter().any(|(id, _, _)| *id == reference) {
                             out.push(err("ErrorItemNotFound"));

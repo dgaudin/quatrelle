@@ -170,6 +170,8 @@ pub struct Data {
     pub text_status: Option<u16>,
     /// Messages that are meeting invitations: Graph types them `eventMessage`, unasked.
     pub invitations: Vec<String>,
+    /// Those that came to a delegate (`isDelegated`).
+    pub delegated: Vec<String>,
     /// Per-batch concurrency cap: entries past this index get a 429 with Retry-After.
     pub at_once: Option<usize>,
     /// Number of upcoming top-level requests to refuse with 429.
@@ -413,6 +415,7 @@ impl Data {
         }
         if self.invitations.contains(&m.id) {
             v["@odata.type"] = json!("#microsoft.graph.eventMessage");
+            v["isDelegated"] = json!(self.delegated.contains(&m.id));
         }
         self.sorting_json(m, &mut v);
         let mut props = Vec::new();

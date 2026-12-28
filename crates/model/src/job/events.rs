@@ -473,6 +473,22 @@ pub enum Event {
         ask: u64,
         answer: Box<super::DelegatesAnswer>,
     },
+    /// Whom meeting messages were received for ([`Job::ReceivedFor`]), each as its server says, or
+    /// why it couldn't be asked.
+    ReceivedFor {
+        account: String,
+        ask: u64,
+        told: Vec<(MessageKey, Result<super::ReceivedFor, String>)>,
+    },
+    /// What came of an answer given in someone else's name ([`Job::AnswerFor`]), and how the
+    /// meeting is in their calendar now, when it was looked at.
+    AnsweredFor {
+        account: String,
+        ask: u64,
+        key: MessageKey,
+        outcome: super::AnsweredFor,
+        now: Option<super::ReceivedFor>,
+    },
     /// The calendars shared with the account's owner that wait for their answer
     /// ([`Job::ShareInvitations`]; `None` when they aren't known), whether an answer given was
     /// taken, and why reading or answering failed.

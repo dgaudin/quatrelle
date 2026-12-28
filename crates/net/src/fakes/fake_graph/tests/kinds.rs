@@ -174,3 +174,23 @@ fn votes_come_with_the_listing() {
     }
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// Graph says whether a request came to a delegate, never whose: known for one, and only for one.
+#[test]
+fn a_request_that_came_to_a_delegate_is_said_to_be_someone_elses() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    let request = |subject: &str| format!("From: a@x.example\r\nSubject: {subject}\r\n\r\nx\r\n").into_bytes();
+    let (theirs, own, plain) = (
+        d.deliver(&inbox, &request("theirs"), false, "2024-05-01T09:00:00Z"),
+        d.deliver(&inbox, &request("own"), false, "2024-05-02T09:00:00Z"),
+        d.deliver(&inbox, &request("plain"), false, "2024-05-03T09:00:00Z"),
+    );
+    d.invitations = vec![theirs.clone(), own.clone()];
+    d.delegated = vec![theirs.clone()];
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let said = |id: &str| crate::graph_pim::received_as_delegate(&c, id, None).unwrap();
+    assert_eq!([said(&theirs), said(&own), said(&plain)], [true, false, false]);
+    assert!(crate::graph_pim::received_as_delegate(&c, "gone", None).is_err());
+}

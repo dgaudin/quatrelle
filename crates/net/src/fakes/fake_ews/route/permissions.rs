@@ -11,6 +11,7 @@ use quatrelle_model::job::{ItemAccess, Level, Permission, ReadAccess, Rights, Wh
 
 use super::*;
 
+pub(in crate::fakes) mod answering;
 pub(in crate::fakes) mod delegates;
 
 /// What the server keeps of folders' permissions, and what a test scripts on them.

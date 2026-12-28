@@ -843,7 +843,7 @@ pub use shared::{ItemPolicy, tags_listed};
 pub(crate) use sync::bring_still_in;
 pub use sync::{
     AheadTodo, Missed, PublicMissed, download_ahead, fetch_body, files_named, find_by_message_id, find_lost, find_on_server, list_folders, marks,
-    older, read_archive_tag, read_online, search, sync_folder, sync_folder_then,
+    older, read_archive_tag, read_online, search, server_id, sync_folder, sync_folder_then,
 };
 pub use text_first::{fetch_text, text_first};
 pub(crate) use watch::rules::still_there;

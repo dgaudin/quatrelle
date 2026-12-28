@@ -382,6 +382,8 @@ impl Worker {
             Job::Subscriptions { ask, set, only, .. } => self.subscriptions(ask, set, only),
             Job::FolderPermissions { ask, folder, set, seen, .. } => self.folder_permissions(ask, folder, set, seen),
             Job::Delegates { ask, write, .. } => self.delegates(ask, write),
+            Job::ReceivedFor { ask, messages, look, .. } => self.received_for(ask, messages, look),
+            Job::AnswerFor { ask, key, mailbox, answer, .. } => self.answer_for(ask, key, mailbox, &answer),
             Job::FindSharees { ask, folder, text, .. } => self.find_sharees(ask, &folder, &text),
             Job::ShareInvitations { ask, answer, .. } => self.share_invitations(ask, answer),
             Job::CopyFolder { ask, from, to, after, validity, mark, made, retry, whole, messages, .. } => {

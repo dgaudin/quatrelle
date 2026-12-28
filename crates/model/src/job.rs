@@ -442,6 +442,16 @@ pub enum Job {
     /// made first, person by person, unless the server's list is no longer the one they were shown
     /// against ([`DELEGATES_CHANGED`]: nothing is written then). Answered by [`Event::Delegates`].
     Delegates { account: String, ask: u64, write: Option<Box<DelegatesWrite>> },
+    /// Whom these meeting messages were received for, as their server says, each with the other
+    /// mailbox it's in (a shared one's address) when it isn't in the account's own; with `look`,
+    /// the meeting the first of them shows, how it is in the calendar of the person it came for.
+    /// Answered by [`Event::ReceivedFor`].
+    ReceivedFor { account: String, ask: u64, messages: Vec<(MessageKey, Option<String>)>, look: Option<Box<crate::ical::CalEvent>> },
+    /// The meeting shown by message `key` (in another `mailbox`, when it's in a shared one)
+    /// answered in the name of the person it was received for, on the meeting in their own
+    /// calendar, never elsewhere; asked again of the server first, and nothing sent unless all is as the
+    /// user was shown it. Answered by [`Event::AnsweredFor`].
+    AnswerFor { account: String, ask: u64, key: MessageKey, mailbox: Option<String>, answer: Box<AnswerFor> },
     /// The people and groups of a CalDAV or CardDAV server that `text` finds, to share `folder`
     /// with. Answered by [`Event::Sharees`].
     FindSharees { account: String, ask: u64, folder: PermissionFolder, text: String },
@@ -707,6 +717,8 @@ impl Job {
             | Job::RestoreRecoverable { account, .. }
             | Job::FolderPermissions { account, .. }
             | Job::Delegates { account, .. }
+            | Job::ReceivedFor { account, .. }
+            | Job::AnswerFor { account, .. }
             | Job::FindSharees { account, .. }
             | Job::ShareInvitations { account, .. }
             | Job::Subscriptions { account, .. }

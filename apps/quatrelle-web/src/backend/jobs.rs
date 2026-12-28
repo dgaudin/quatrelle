@@ -49,6 +49,14 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
             let answer = quatrelle_engine::model::job::DelegatesAnswer { error: Some(BROWSER_FOLDERS.to_string()), ..Default::default() };
             emit(sh, Event::Delegates { account, ask, answer: Box::new(answer) });
         }
+        Job::ReceivedFor { account, ask, messages, .. } => {
+            let told = messages.into_iter().map(|(key, _)| (key, Err(BROWSER_FOLDERS.to_string()))).collect();
+            emit(sh, Event::ReceivedFor { account, ask, told });
+        }
+        Job::AnswerFor { account, ask, key, .. } => {
+            let outcome = quatrelle_engine::model::job::AnsweredFor::Refused(BROWSER_FOLDERS.to_string());
+            emit(sh, Event::AnsweredFor { account, ask, key, outcome, now: None });
+        }
         Job::FindSharees { account, ask, .. } => {
             emit(sh, Event::Sharees { account, ask, found: Default::default(), error: Some(BROWSER_FOLDERS.to_string()) });
         }

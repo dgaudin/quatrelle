@@ -20,7 +20,9 @@ use quatrelle_model::job::{
 use crate::ews::{Client, El, esc};
 use crate::{NetError, Result};
 
+mod answering;
 mod delegates;
+pub use answering::{identifier_of, received_by_someone_else, set_beside};
 pub use delegates::{delegate_xml, delegates_of};
 
 /// The longest id of a folder named in a request.

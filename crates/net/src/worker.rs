@@ -789,6 +789,8 @@ fn jumps_queue(j: &Job) -> bool {
             | Job::RestoreRecoverable { .. }
             | Job::FolderPermissions { .. }
             | Job::Delegates { .. }
+            | Job::ReceivedFor { .. }
+            | Job::AnswerFor { .. }
             | Job::FindSharees { .. }
             | Job::ShareInvitations { .. }
             | Job::Subscriptions { .. }

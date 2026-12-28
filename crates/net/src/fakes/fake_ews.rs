@@ -286,6 +286,8 @@ pub struct Data {
     pub refuse_rules: Option<String>,
     /// The mailbox's delegates.
     pub delegation: route::permissions::delegates::Delegation,
+    /// Meeting messages received for someone else, and the answers given in their name.
+    pub answering: route::permissions::answering::Answering,
     /// The watch's signals: hidden folders (name, class), associated rule items (ids), and
     /// operations to refuse (the Inbox's permissions are `acl`'s).
     pub hidden_folders: Vec<(String, String)>,
@@ -586,6 +588,7 @@ impl Default for Data {
             rules_raw: Vec::new(),
             refuse_rules: None,
             delegation: Default::default(),
+            answering: Default::default(),
             hidden_folders: Vec::new(),
             associated: Vec::new(),
             refuse_ops: Vec::new(),
@@ -880,6 +883,7 @@ mod occurrences;
 mod policy;
 mod reminders;
 mod route;
+pub use route::permissions::answering::{Received, Taken};
 pub use route::permissions::delegates::Delegation;
 pub(crate) use route::{GromAuth, Grommunio, mapi};
 mod server;
