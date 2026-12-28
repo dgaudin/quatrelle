@@ -245,7 +245,7 @@ impl Accepts {
     }
 }
 
-/// Most entries one field holds.
+/// Most entries one field holds (a mail merge's To: [`crate::merge::PEOPLE_MAX`]).
 pub const MAX_ENTRIES: usize = 500;
 
 /// Cut typed text into entries: on `,` and `;` outside quotes and `<…>`, trimmed, empties dropped.

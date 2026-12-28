@@ -3,6 +3,7 @@
 //! Outlook, Google Contacts and Thunderbird column names, folded to one alphabet.
 
 use super::{marks, text};
+use crate::merge::Detail;
 
 mod google;
 mod outlook;
@@ -102,6 +103,22 @@ fn binding(header: &str) -> Option<Binding> {
         .or_else(|| outlook::postal(&name))
         .or_else(|| outlook::french(&name))
         .or_else(|| google::numbered_column(&name))
+}
+
+/// What a contact's card says that the column `header` does: for a list of people to write to
+/// ([`crate::merge`]), whose address is its first column of addresses.
+pub(super) fn says(header: &str) -> Option<Detail> {
+    Some(match binding(header)? {
+        Binding::DisplayName => Detail::FullName,
+        Binding::Given => Detail::FirstName,
+        Binding::Family => Detail::LastName,
+        Binding::Org => Detail::Company,
+        Binding::Title | Binding::AnyTitle => Detail::JobTitle,
+        Binding::Email(..) => Detail::Email,
+        Binding::Phone(..) => Detail::Phone,
+        Binding::Address(_, _, Part::City) => Detail::City,
+        _ => return None,
+    })
 }
 
 /// How many headers are recognized, used to choose among comma, semicolon and tab.

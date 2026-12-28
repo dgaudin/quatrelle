@@ -14,6 +14,7 @@ libFuzzer. `.github/workflows/fuzz.yml` runs every target weekly on Linux.
 | `ical` | an iCalendar file, written back and read again (a guest's kind, `CUTYPE`, kept on its line); a WebDAV `multistatus` answer, the rooms and equipment among its principals within their caps, and a booking turned down in the server's words (SOGo's `409`); a link's shape for the log |
 | `vcard` | a vCard file, read whole and one card at a time alike; each card written back and read again |
 | `contacts_csv` | a contacts CSV in any supported encoding or delimiter; its cards written back and read again the same, none lost, and no piece of the file that a spreadsheet could cut a cell at begins a formula |
+| `merge_list` | the list of people of a mail merge, from a CSV file: everyone in it written to or said to be left out, each at one address; each column one field, found where it's written, its values going in as they are, within their bounds |
 | `http` | an HTTP answer read whole and streamed to a file (lengths, chunks, to the end), a download's `Content-Range`; GitHub's release list, `SHA256SUMS.txt`, its quota header and tags |
 | `imap` | everything an IMAP server sends through a session (greeting to MOVE, with the folders subscribed to and what's shown of them, a folder sync and a message's text first) |
 | `kdc` | a KDC's AS-REP, TGS-REP and KRB-ERROR as hostile bytes (4-byte length prefix, then the message): read within the caps, behind `catch_unwind`, and the error code taken from the answer; re-serialized within the cap |

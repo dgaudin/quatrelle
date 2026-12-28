@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod csv;
 mod groups;
+pub mod merge;
 mod reading;
 mod writing;
 mod written;

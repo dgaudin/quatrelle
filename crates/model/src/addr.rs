@@ -106,11 +106,16 @@ pub fn parse_list(input: &str) -> Result<Vec<EmailAddress>, String> {
 /// still being typed. An entry that doesn't read (a quote left open swallowing the entries
 /// after it) is read again with the quotes ignored, so that no address that reads whole is lost.
 pub fn parse_valid(input: &str) -> Vec<EmailAddress> {
+    parse_valid_of(input, MAX_ENTRIES)
+}
+
+/// [`parse_valid`] for a field that holds `most` entries (a mail merge's To).
+pub fn parse_valid_of(input: &str, most: usize) -> Vec<EmailAddress> {
     let mut out = Vec::new();
-    for entry in split_entries(input).into_iter().take(MAX_ENTRIES) {
+    for entry in split_entries(input).into_iter().take(most) {
         match parse_one(entry) {
             Some(a) => out.push(a),
-            None => out.extend(entries::split_entries_blind(entry).into_iter().take(MAX_ENTRIES).filter_map(parse_one)),
+            None => out.extend(entries::split_entries_blind(entry).into_iter().take(most).filter_map(parse_one)),
         }
     }
     out

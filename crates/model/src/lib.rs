@@ -32,6 +32,7 @@ pub use pim::scheduling;
 pub use thread::kind::{ListIcon, MessageKind, REPLIED_ALL, Smime, list_icon, list_said};
 pub use thread::sensitivity::{Sensitivity, expired, expiry};
 pub use thread::voting;
+pub use vcard::merge;
 
 use serde::{Deserialize, Serialize};
 

@@ -8,11 +8,13 @@ mod dates;
 mod decode;
 mod grid;
 mod marks;
+mod people;
 mod places;
 mod row;
 mod text;
 mod writing;
 
+pub use people::{MAX_LIST_COLUMNS, NotAList, rows};
 pub use places::whole;
 pub use writing::{line, write, write_bounded};
 
