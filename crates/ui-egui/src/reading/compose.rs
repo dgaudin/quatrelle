@@ -15,6 +15,7 @@ pub(crate) mod dragged;
 mod find;
 mod follow_up;
 mod links;
+mod merge;
 mod quote;
 pub(super) mod sender;
 mod sending;
@@ -28,6 +29,11 @@ pub(crate) use find::{Ask as FindAsk, ComposeFinds, ask as ask_find};
 #[cfg(test)]
 pub(crate) use find::{Said as FindSaid, subject_id, text_id as find_text_id, with_id as find_with_id};
 pub(crate) use follow_up::{follow_up_about, follow_up_label, follow_up_menu};
+pub(crate) use merge::MergeUi;
+/// What the summary of a mail merge says as the band does.
+pub(crate) mod merge_words {
+    pub(crate) use super::merge::{as_they_are, left_out, twice};
+}
 pub(crate) use quote::QuoteEditors;
 #[cfg(test)]
 pub(crate) use quote::cell_box;
@@ -198,6 +204,9 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     let signatures = s.signatures();
     let quote_words = s.quote_words.clone();
     let cloud = s.compose.as_ref().is_some_and(|c| !s.cloud_accounts(&c.account).is_empty());
+    let merging = merge::prepare(s, st);
+    // One person's message is shown rather than the text.
+    let previewing = merging.as_ref().is_some_and(|m| m.person.is_some());
     // Out of the session while its form is drawn, so that the original under a reply can be
     // drawn from the session as the reading pane draws a message; put back after, on every way
     // out of this.
@@ -420,6 +429,11 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                 acts.push(Action::Run("compose.checkNames", json!({})));
             }
             ui.add_space(6.0);
+            // Its messages being made: how far, and a way out, though nothing else of it can change.
+            if let Some(m) = merging.as_ref().filter(|_| c.sending) {
+                merge::band(ui, st, c, &mut ed, m, acts);
+                ui.add_space(6.0);
+            }
             ui.add_enabled_ui(!c.sending, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
                 // Send beside the address rows (From, To, Cc and Bcc when shown).
@@ -440,7 +454,10 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                         // To, Cc and Bcc are the contacts field; their buttons open the address book,
                         // as in Outlook.
                         let mut book = None;
-                        if people_row(ui, st, c, "to", "To", "Names <addresses>, separated by ; or ,", focus_to, can_expand, acts) {
+                        // (A mail merge's to a file's people: those, rather than names typed.)
+                        if !merging.as_ref().is_some_and(|m| merge::file_row(ui, &t, c, m))
+                            && people_row(ui, st, c, "to", "To", "Names <addresses>, separated by ; or ,", focus_to, can_expand, acts)
+                        {
                             book = Some("to");
                         }
                         if people_row(ui, st, c, "cc", "Cc", "", false, can_expand, acts) {
@@ -463,8 +480,16 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                         });
                     });
                 }
+                merge::follow_cursor(ui, st, c, &ed);
+                if let Some(m) = merging.as_ref().filter(|_| !c.sending) {
+                    merge::band(ui, st, c, &mut ed, m, acts);
+                }
                 ui.horizontal(|ui| {
                     ui.add_space(send_col(ui));
+                    if previewing {
+                        ui.vertical(|ui| merge::subject(ui, st));
+                        return;
+                    }
                     // `@` and a letter open the To field's people, as in the text.
                     let lit = st.compose_find.subject_lit(ui.ctx(), c.id);
                     ui.vertical(|ui| subject::row(ui, s, &t, c, &subject_check, lit));
@@ -604,6 +629,9 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                     log::info!("paste while a message is written, its text without the keyboard: left to what has it");
                 }
                 egui::ScrollArea::vertical().auto_shrink(false).id_salt("compose-body").show(ui, |ui| {
+                    if previewing {
+                        return merge::text(ui, st);
+                    }
                     // Replies start above the quoted text. The `@…` in the text opens the same
                     // list of people the To field offers.
                     let mention_account = c.account.clone();
@@ -651,15 +679,21 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     if !typing && s.mail_tips_wanted() {
         acts.push(Action::Run("compose.mailTips", json!({})));
     }
+    // One person's message shown: its signature and its tables, likewise.
+    if previewing && let Err(payload) = catch_unwind(AssertUnwindSafe(|| merge::drawn_in(s, st, ui))) {
+        st.caught.keep(payload);
+    }
     // A signature written in HTML, drawn where it stands in the text (with the whole session at
     // hand again).
-    if let Some(c) = s.compose.as_ref()
+    if !previewing
+        && let Some(c) = s.compose.as_ref()
         && let Err(payload) = catch_unwind(AssertUnwindSafe(|| rich_edit::draw_signature(s, st, ui, &mut ed, c)))
     {
         st.caught.keep(payload);
     }
     // Tables pasted in, drawn where their text stands (issue #268), as the signature is.
-    if let Some(c) = s.compose.as_ref()
+    if !previewing
+        && let Some(c) = s.compose.as_ref()
         && let Err(payload) = catch_unwind(AssertUnwindSafe(|| tables::draw(s, st, ui, &mut ed, c)))
     {
         st.caught.keep(payload);

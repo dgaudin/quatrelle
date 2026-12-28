@@ -5633,3 +5633,99 @@ Outlook folder	Journal	업무 일지
 	Tentatively accepted in their calendar.	상대방의 일정에서 미정으로 응답되었습니다.
 	Tentatively accepted in the name of {who}	{who}의 이름으로 미정으로 응답했습니다
 	this changed meanwhile, and nothing was sent: look at it again, then answer	그사이에 변경되어 아무것도 보내지 않았습니다. 다시 본 다음 응답하세요
+	Mail merge	편지 병합
+	Mail merge…	편지 병합…
+	Take a list from a file	파일에서 목록 가져오기
+	Take a list from a file…	파일에서 목록 가져오기…
+	Lists (.csv)	목록(.csv)
+	No contacts were picked together: the mail merge is to everyone shown ({count})	함께 선택한 연락처가 없어 표시된 모든 사람({count})에게 편지 병합을 보냅니다
+	Mail merge: all {count} messages were sent	편지 병합: 메시지 {count}개를 모두 보냈습니다
+	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	편지 병합: 메시지 {of}개 중 {sent}개를 보냈고, 나머지는 보낼 편지함에서 뺐습니다
+	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	편지 병합: 메시지 {of}개 중 {sent}개를 보냈고, 나머지는 각각의 이유와 함께 보낼 편지함에 있습니다
+	Mail merge: its {count} messages will be sent {when}	편지 병합: 메시지 {count}개를 {when}에 보냅니다
+	The mail merge “{subject}” was cut short before it was ready: nothing of it was sent	편지 병합 “{subject}”이(가) 준비되기 전에 중단되었습니다. 보낸 것은 없습니다
+	The mail merge was cancelled: nothing of it was sent	편지 병합을 취소했습니다. 보낸 것은 없습니다
+	{count} columns of the list past the 64th aren't fields	목록의 64번째 이후 열 {count}개는 필드가 아닙니다
+	The message is an ordinary one again: everyone in To sees who else is	다시 일반 메시지입니다. 받는 사람에 있는 모두가 서로를 봅니다
+	waiting for the server	서버를 기다리는 중
+	Stop what hasn't gone	아직 보내지 않은 것 중지
+	What went stays sent; the rest is taken out of the Outbox	보낸 것은 그대로이고, 나머지는 보낼 편지함에서 뺍니다
+	Mail merge: stopping, {sent} of {of} sent	편지 병합: 중지하는 중, {of}개 중 {sent}개 보냄
+	Mail merge: {n} messages go {when}	편지 병합: 메시지 {n}개가 {when}에 나갑니다
+	Mail merge: {sent} of {of} sent	편지 병합: {of}개 중 {sent}개 보냄
+	“{subject}” waits: {error}	“{subject}” 대기 중: {error}
+	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	선택한 연락처 각각에게 따로 메시지를 보냅니다. 여럿을 선택하지 않았으면 표시된 모두에게 보냅니다
+	They go	보내는 시간
+	Nobody sees anybody else's address. They go one after the other, and can be stopped on the way.	다른 사람의 주소는 아무도 볼 수 없습니다. 메시지는 하나씩 차례로 나가며 도중에 중지할 수 있습니다.
+	Send 1 message	메시지 1개 보내기
+	Send {n} messages	메시지 {n}개 보내기
+	Send the mail merge?	편지 병합을 보낼까요?
+	{field}: empty for {n} people, nothing is written there	{field}: {n}명이 비어 있어 그 자리에 아무것도 쓰지 않습니다
+	{field}: empty for {n} people, “{text}” is written there	{field}: {n}명이 비어 있어 그 자리에 “{text}”을(를) 씁니다
+	{n} messages would have no subject	메시지 {n}개에 제목이 없습니다
+	{n} values were too long, and are cut at 2,000 characters	너무 긴 값 {n}개를 2,000자에서 자릅니다
+	{n}, one for each person	{n}개, 한 사람에 하나씩
+	about {size} together	모두 약 {size}
+	Mail merge: a message to 1 person	편지 병합: 1명에게 메시지 하나
+	Mail merge: a message of their own to each of the {n} people	편지 병합: {n}명 각각에게 따로 메시지 하나씩
+	Put in the text or the subject, where the cursor is, what each person's message says there	본문이나 제목의 커서 위치에 각자의 메시지에 들어갈 내용을 넣습니다
+	The message as each person gets it, one after the other	각자가 받는 그대로의 메시지를 차례로 봅니다
+	A CSV file, as a spreadsheet saves one: a row a person, each column a field	스프레드시트에서 저장한 CSV 파일: 한 사람에 한 행, 각 열이 필드입니다
+	The message is an ordinary one again; what's written stays	다시 일반 메시지가 됩니다. 쓴 내용은 그대로입니다
+	None has gone yet	아직 보낸 것이 없습니다
+	Reading the list…	목록을 읽는 중…
+	Their addresses are in the column	주소가 있는 열
+	The people of the contact groups in To come in as you send	받는 사람의 연락처 그룹에 있는 사람들은 보낼 때 들어옵니다
+	no address	주소 없음
+	not an email address	이메일 주소가 아님
+	several addresses in one	한 칸에 주소 여러 개
+	a line that can't be read	읽을 수 없는 줄
+	The {n} people of {file}	{file}의 {n}명
+	Making the messages: {done} of {total}	메시지 만드는 중: {done}/{total}
+	{n} of {total}	{n}/{total}
+	The list was {file}: a draft doesn't keep it	목록은 {file}이었습니다. 임시 저장에는 보관되지 않습니다
+	{field}: empty for {n} people. Write instead:	{field}: {n}명이 비어 있습니다. 대신 쓸 내용:
+	{why} ({names})	{why}({names})
+	Left out: {n}. {why}	제외됨: {n}명. {why}
+	There more than once, a message for each time: {names}	여러 번 있어 있을 때마다 메시지를 보냅니다: {names}
+	There more than once, written to once: {names}	여러 번 있지만 한 번만 보냅니다: {names}
+	No field has this name, it goes as it is: {names}	이 이름의 필드가 없어 그대로 나갑니다: {names}
+	A field in a link's address isn't filled in: {names}	링크 주소 안의 필드는 채워지지 않습니다: {names}
+	{names} and {n} more	{names} 외 {n}개
+	Insert a field	필드 삽입
+	Stop the mail merge	편지 병합 그만두기
+	The person before	이전 사람
+	The next person	다음 사람
+	Back to the text	본문으로 돌아가기
+	Each person in To gets a message of their own, with their name and what you know of them in it	받는 사람 각자가 이름과 알고 있는 정보가 담긴 자기만의 메시지를 받습니다
+	A reply or a forward goes to the people in it, not to a list	회신이나 전달은 대화에 있는 사람에게 가며 목록으로 보낼 수 없습니다
+	a reply or a forward can't be a mail merge	회신이나 전달은 편지 병합이 될 수 없습니다
+	empty Cc and Bcc: whoever is there would get every message of the mail merge	참조와 숨은 참조를 비우세요. 거기에 있는 사람이 편지 병합의 모든 메시지를 받게 됩니다
+	a mail merge can't be signed or encrypted: turn Sign and Encrypt off	편지 병합은 서명하거나 암호화할 수 없습니다. 서명과 암호화를 끄세요
+	take the mail merge's list again: a draft doesn't keep it	편지 병합 목록을 다시 가져오세요. 임시 저장에는 보관되지 않습니다
+	empty To: the people of the mail merge are the file's	받는 사람을 비우세요. 편지 병합 대상은 파일에 있는 사람들입니다
+	the mail merge has no one to write to	편지 병합을 보낼 사람이 없습니다
+	a mail merge writes to 1,000 people at most	편지 병합은 최대 1,000명에게 보낼 수 있습니다
+	a mail merge writes to 1,000 people at most, and this file has: {error}	편지 병합은 최대 1,000명에게 보낼 수 있는데 이 파일에는: {error}
+	the messages of the mail merge come to more than 200 MB together: share the files as links instead	편지 병합의 메시지가 모두 합쳐 200MB를 넘습니다. 파일은 링크로 공유하세요
+	choose the contacts to write to	보낼 연락처를 선택하세요
+	too many messages sent are being followed up already: take the follow-up flag off the mail merge	후속 조치 중인 보낸 메시지가 이미 너무 많습니다. 편지 병합에서 후속 조치 플래그를 빼세요
+	what's written in place of the empty fields is too long	빈 필드 대신 쓰는 내용이 너무 깁니다
+	this file is too big for a list of people	이 파일은 사람 목록으로는 너무 큽니다
+	this is a spreadsheet's own file: save it as CSV there, then take that one	스프레드시트 고유 형식의 파일입니다. 거기서 CSV로 저장한 뒤 그 파일을 가져오세요
+	this file has no one in it	이 파일에는 아무도 없습니다
+	no column of this file has email addresses	이 파일에는 이메일 주소가 있는 열이 없습니다
+	the mail merge was cancelled	편지 병합이 취소되었습니다
+	an internal error stopped the mail merge: nothing of it was sent	내부 오류로 편지 병합이 중단되었습니다. 보낸 것은 없습니다
+	some messages of the mail merge aren't in the Outbox: none of them is sent	편지 병합의 일부 메시지가 보낼 편지함에 없어 아무것도 보내지 않습니다
+	the Outbox couldn't keep it: {error}	보낼 편지함에 보관할 수 없었습니다: {error}
+	nobody sees anybody else's address in a mail merge	편지 병합에서는 아무도 다른 사람의 주소를 볼 수 없습니다
+	Quatrelle stopped as it was being sent	보내는 도중 Quatrelle이 종료되었습니다
+	the Outbox couldn't be written: {error}	보낼 편지함에 쓸 수 없었습니다: {error}
+	it refused the messages before this one the same way: {error}	이전 메시지들도 같은 이유로 거부했습니다: {error}
+	Click to pick everyone under it together	클릭하면 아래에 있는 모두를 함께 선택합니다
+	Cancel the mail merge being made	준비 중인 편지 병합 취소
+	Mail merges going	진행 중인 편지 병합
+	The column of the addresses	주소 열
+	Write in place of an empty field	빈 필드 대신 쓰기
+	leave it empty	비워 두기

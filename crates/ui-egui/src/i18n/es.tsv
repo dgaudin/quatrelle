@@ -5634,3 +5634,99 @@ Outlook folder	Journal	Diario
 	Tentatively accepted in their calendar.	Aceptada provisionalmente en su calendario.
 	Tentatively accepted in the name of {who}	Aceptada provisionalmente en nombre de {who}
 	this changed meanwhile, and nothing was sent: look at it again, then answer	esto cambió entretanto, y no se envió nada: mírelo de nuevo y luego responda
+	Mail merge	Combinar correspondencia
+	Mail merge…	Combinar correspondencia…
+	Take a list from a file	Tomar una lista de un archivo
+	Take a list from a file…	Tomar una lista de un archivo…
+	Lists (.csv)	Listas (.csv)
+	No contacts were picked together: the mail merge is to everyone shown ({count})	No había varios contactos seleccionados: la combinación de correspondencia es para todos los que se muestran ({count})
+	Mail merge: all {count} messages were sent	Combinar correspondencia: se enviaron los {count} mensajes
+	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	Combinar correspondencia: se enviaron {sent} de {of} mensajes; los demás se quitaron de la Bandeja de salida
+	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	Combinar correspondencia: se enviaron {sent} de {of} mensajes; los demás están en la Bandeja de salida, cada uno con su motivo
+	Mail merge: its {count} messages will be sent {when}	Combinar correspondencia: sus {count} mensajes se enviarán {when}
+	The mail merge “{subject}” was cut short before it was ready: nothing of it was sent	La combinación de correspondencia «{subject}» se interrumpió antes de estar lista: no se envió nada de ella
+	The mail merge was cancelled: nothing of it was sent	Se canceló la combinación de correspondencia: no se envió nada de ella
+	{count} columns of the list past the 64th aren't fields	{count} columnas de la lista después de la 64 no son campos
+	The message is an ordinary one again: everyone in To sees who else is	El mensaje vuelve a ser normal: cada persona en Para ve a las demás
+	waiting for the server	a la espera del servidor
+	Stop what hasn't gone	Detener lo que no ha salido
+	What went stays sent; the rest is taken out of the Outbox	Lo que salió queda enviado; el resto se quita de la Bandeja de salida
+	Mail merge: stopping, {sent} of {of} sent	Combinar correspondencia: deteniendo, {sent} de {of} enviados
+	Mail merge: {n} messages go {when}	Combinar correspondencia: {n} mensajes salen {when}
+	Mail merge: {sent} of {of} sent	Combinar correspondencia: {sent} de {of} enviados
+	“{subject}” waits: {error}	«{subject}» espera: {error}
+	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	Un mensaje propio a cada contacto seleccionado, o a todos los que se muestran si no hay varios seleccionados
+	They go	Salida
+	Nobody sees anybody else's address. They go one after the other, and can be stopped on the way.	Nadie ve la dirección de los demás. Los mensajes salen uno tras otro y se pueden detener por el camino.
+	Send 1 message	Enviar 1 mensaje
+	Send {n} messages	Enviar {n} mensajes
+	Send the mail merge?	¿Enviar la combinación de correspondencia?
+	{field}: empty for {n} people, nothing is written there	{field}: vacío para {n} personas, no se escribe nada ahí
+	{field}: empty for {n} people, “{text}” is written there	{field}: vacío para {n} personas, ahí se escribe «{text}»
+	{n} messages would have no subject	{n} mensajes no tendrían asunto
+	{n} values were too long, and are cut at 2,000 characters	{n} valores demasiado largos se cortan a los 2000 caracteres
+	{n}, one for each person	{n}, uno por persona
+	about {size} together	unos {size} en total
+	Mail merge: a message to 1 person	Combinar correspondencia: un mensaje a 1 persona
+	Mail merge: a message of their own to each of the {n} people	Combinar correspondencia: un mensaje propio a cada una de las {n} personas
+	Put in the text or the subject, where the cursor is, what each person's message says there	Poner en el texto o el asunto, donde está el cursor, lo que dirá ahí el mensaje de cada persona
+	The message as each person gets it, one after the other	El mensaje tal como lo recibe cada persona, uno tras otro
+	A CSV file, as a spreadsheet saves one: a row a person, each column a field	Un archivo CSV, como los guarda una hoja de cálculo: una fila por persona, cada columna un campo
+	The message is an ordinary one again; what's written stays	El mensaje vuelve a ser normal; lo escrito se queda
+	None has gone yet	Todavía no ha salido ninguno
+	Reading the list…	Leyendo la lista…
+	Their addresses are in the column	Sus direcciones están en la columna
+	The people of the contact groups in To come in as you send	Las personas de los grupos de contactos en Para se añaden al enviar
+	no address	sin dirección
+	not an email address	no es una dirección de correo
+	several addresses in one	varias direcciones en una
+	a line that can't be read	línea que no se puede leer
+	The {n} people of {file}	Las {n} personas de {file}
+	Making the messages: {done} of {total}	Preparando los mensajes: {done} de {total}
+	{n} of {total}	{n} de {total}
+	The list was {file}: a draft doesn't keep it	La lista era {file}: un borrador no la guarda
+	{field}: empty for {n} people. Write instead:	{field}: vacío para {n} personas. Escribir en su lugar:
+	{why} ({names})	{why} ({names})
+	Left out: {n}. {why}	Se dejan fuera: {n}. {why}
+	There more than once, a message for each time: {names}	Aparecen más de una vez, un mensaje por cada vez: {names}
+	There more than once, written to once: {names}	Aparecen más de una vez, un solo mensaje: {names}
+	No field has this name, it goes as it is: {names}	Ningún campo tiene ese nombre, sale tal cual: {names}
+	A field in a link's address isn't filled in: {names}	Un campo en la dirección de un vínculo no se rellena: {names}
+	{names} and {n} more	{names} y {n} más
+	Insert a field	Insertar un campo
+	Stop the mail merge	Dejar de combinar correspondencia
+	The person before	La persona anterior
+	The next person	La persona siguiente
+	Back to the text	Volver al texto
+	Each person in To gets a message of their own, with their name and what you know of them in it	Cada persona en Para recibe su propio mensaje, con su nombre y lo que usted sabe de ella
+	A reply or a forward goes to the people in it, not to a list	Una respuesta o un reenvío va a las personas de la conversación, no a una lista
+	a reply or a forward can't be a mail merge	una respuesta o un reenvío no puede ser una combinación de correspondencia
+	empty Cc and Bcc: whoever is there would get every message of the mail merge	vacíe CC y CCO: quien esté ahí recibiría todos los mensajes de la combinación
+	a mail merge can't be signed or encrypted: turn Sign and Encrypt off	una combinación de correspondencia no se puede firmar ni cifrar: desactive Firmar y Cifrar
+	take the mail merge's list again: a draft doesn't keep it	vuelva a tomar la lista de la combinación: un borrador no la guarda
+	empty To: the people of the mail merge are the file's	vacíe Para: las personas de la combinación son las del archivo
+	the mail merge has no one to write to	la combinación de correspondencia no tiene a quién escribir
+	a mail merge writes to 1,000 people at most	una combinación de correspondencia escribe a 1000 personas como máximo
+	a mail merge writes to 1,000 people at most, and this file has: {error}	una combinación de correspondencia escribe a 1000 personas como máximo, y este archivo tiene: {error}
+	the messages of the mail merge come to more than 200 MB together: share the files as links instead	los mensajes de la combinación superan los 200 MB en total: comparta los archivos como vínculos
+	choose the contacts to write to	elija los contactos a los que escribir
+	too many messages sent are being followed up already: take the follow-up flag off the mail merge	ya hay demasiados mensajes enviados en seguimiento: quite la marca de seguimiento de la combinación
+	what's written in place of the empty fields is too long	lo que se escribe en lugar de los campos vacíos es demasiado largo
+	this file is too big for a list of people	este archivo es demasiado grande para una lista de personas
+	this is a spreadsheet's own file: save it as CSV there, then take that one	es el archivo propio de una hoja de cálculo: guárdelo allí como CSV y tome ese
+	this file has no one in it	este archivo no contiene a nadie
+	no column of this file has email addresses	ninguna columna de este archivo tiene direcciones de correo
+	the mail merge was cancelled	se canceló la combinación de correspondencia
+	an internal error stopped the mail merge: nothing of it was sent	un error interno detuvo la combinación de correspondencia: no se envió nada de ella
+	some messages of the mail merge aren't in the Outbox: none of them is sent	faltan mensajes de la combinación en la Bandeja de salida: no se envía ninguno
+	the Outbox couldn't keep it: {error}	la Bandeja de salida no pudo guardarlo: {error}
+	nobody sees anybody else's address in a mail merge	en una combinación de correspondencia nadie ve la dirección de los demás
+	Quatrelle stopped as it was being sent	Quatrelle se detuvo mientras se enviaba
+	the Outbox couldn't be written: {error}	no se pudo escribir en la Bandeja de salida: {error}
+	it refused the messages before this one the same way: {error}	rechazó del mismo modo los mensajes anteriores: {error}
+	Click to pick everyone under it together	Haga clic para seleccionar juntas a todas las personas de debajo
+	Cancel the mail merge being made	Cancelar la combinación que se está preparando
+	Mail merges going	Combinaciones en curso
+	The column of the addresses	La columna de las direcciones
+	Write in place of an empty field	Escribir en lugar de un campo vacío
+	leave it empty	dejar vacío

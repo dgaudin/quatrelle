@@ -5633,3 +5633,99 @@ Junk level	High	Élevé
 	Tentatively accepted in their calendar.	Accepté provisoirement dans son calendrier.
 	Tentatively accepted in the name of {who}	Accepté provisoirement pour {who}
 	this changed meanwhile, and nothing was sent: look at it again, then answer	la situation a changé entre-temps, et rien n’a été envoyé : regardez à nouveau, puis répondez
+	Mail merge	Publipostage
+	Mail merge…	Publipostage…
+	Take a list from a file	Prendre une liste dans un fichier
+	Take a list from a file…	Prendre une liste dans un fichier…
+	Lists (.csv)	Listes (.csv)
+	No contacts were picked together: the mail merge is to everyone shown ({count})	Aucun contact n’était sélectionné avec un autre : le publipostage s’adresse à tous ceux qui sont affichés ({count})
+	Mail merge: all {count} messages were sent	Publipostage : les {count} messages sont partis
+	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	Publipostage : {sent} messages partis sur {of}, les autres ont été retirés de la Boîte d’envoi
+	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	Publipostage : {sent} messages partis sur {of}, les autres sont dans la Boîte d’envoi, chacun avec sa raison
+	Mail merge: its {count} messages will be sent {when}	Publipostage : ses {count} messages partiront {when}
+	The mail merge “{subject}” was cut short before it was ready: nothing of it was sent	Le publipostage « {subject} » a été interrompu avant d’être prêt : rien n’en est parti
+	The mail merge was cancelled: nothing of it was sent	Le publipostage a été annulé : rien n’en est parti
+	{count} columns of the list past the 64th aren't fields	{count} colonnes de la liste, après la 64e, ne sont pas des champs
+	The message is an ordinary one again: everyone in To sees who else is	Le message redevient ordinaire : chaque personne dans « À » voit les autres
+	waiting for the server	en attente du serveur
+	Stop what hasn't gone	Arrêter ce qui n’est pas parti
+	What went stays sent; the rest is taken out of the Outbox	Ce qui est parti reste envoyé ; le reste est retiré de la Boîte d’envoi
+	Mail merge: stopping, {sent} of {of} sent	Publipostage : arrêt en cours, {sent} partis sur {of}
+	Mail merge: {n} messages go {when}	Publipostage : {n} messages partent {when}
+	Mail merge: {sent} of {of} sent	Publipostage : {sent} partis sur {of}
+	“{subject}” waits: {error}	« {subject} » attend : {error}
+	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	Un message à chacun des contacts sélectionnés, ou à tous ceux qui sont affichés si aucun n’est sélectionné avec un autre
+	They go	Départ
+	Nobody sees anybody else's address. They go one after the other, and can be stopped on the way.	Personne ne voit l’adresse des autres. Les messages partent l’un après l’autre, et vous pouvez les arrêter en route.
+	Send 1 message	Envoyer 1 message
+	Send {n} messages	Envoyer {n} messages
+	Send the mail merge?	Envoyer le publipostage ?
+	{field}: empty for {n} people, nothing is written there	{field} : vide pour {n} personnes, rien n’est écrit à la place
+	{field}: empty for {n} people, “{text}” is written there	{field} : vide pour {n} personnes, « {text} » est écrit à la place
+	{n} messages would have no subject	{n} messages n’auraient pas d’objet
+	{n} values were too long, and are cut at 2,000 characters	{n} valeurs trop longues sont coupées à 2 000 caractères
+	{n}, one for each person	{n}, un par personne
+	about {size} together	environ {size} en tout
+	Mail merge: a message to 1 person	Publipostage : un message à 1 personne
+	Mail merge: a message of their own to each of the {n} people	Publipostage : un message à chacune des {n} personnes
+	Put in the text or the subject, where the cursor is, what each person's message says there	Mettre dans le texte ou l’objet, là où est le curseur, ce que dira le message de chacun
+	The message as each person gets it, one after the other	Le message tel que chacun le reçoit, l’un après l’autre
+	A CSV file, as a spreadsheet saves one: a row a person, each column a field	Un fichier CSV, comme un tableur en enregistre : une ligne par personne, chaque colonne est un champ
+	The message is an ordinary one again; what's written stays	Le message redevient ordinaire ; ce qui est écrit reste
+	None has gone yet	Aucun n’est encore parti
+	Reading the list…	Lecture de la liste…
+	Their addresses are in the column	Leurs adresses sont dans la colonne
+	The people of the contact groups in To come in as you send	Les personnes des groupes de contacts dans « À » s’ajoutent à l’envoi
+	no address	sans adresse
+	not an email address	pas une adresse e-mail
+	several addresses in one	plusieurs adresses en une
+	a line that can't be read	ligne illisible
+	The {n} people of {file}	Les {n} personnes du fichier {file}
+	Making the messages: {done} of {total}	Préparation des messages : {done} sur {total}
+	{n} of {total}	{n} sur {total}
+	The list was {file}: a draft doesn't keep it	La liste venait du fichier {file} : un brouillon ne la garde pas
+	{field}: empty for {n} people. Write instead:	{field} : manque pour {n} personnes. Écrire à la place :
+	{why} ({names})	{why} ({names})
+	Left out: {n}. {why}	Laissées de côté : {n}. {why}
+	There more than once, a message for each time: {names}	Présentes plusieurs fois, un message à chaque fois : {names}
+	There more than once, written to once: {names}	Présentes plusieurs fois, un seul message : {names}
+	No field has this name, it goes as it is: {names}	Aucun champ ne porte ce nom, il part tel quel : {names}
+	A field in a link's address isn't filled in: {names}	Un champ dans l’adresse d’un lien n’est pas rempli : {names}
+	{names} and {n} more	{names} et {n} de plus
+	Insert a field	Insérer un champ
+	Stop the mail merge	Arrêter le publipostage
+	The person before	La personne précédente
+	The next person	La personne suivante
+	Back to the text	Revenir au texte
+	Each person in To gets a message of their own, with their name and what you know of them in it	Chaque personne dans « À » reçoit son propre message, avec son nom et ce que vous savez d’elle
+	A reply or a forward goes to the people in it, not to a list	Une réponse ou un transfert s’adresse aux personnes de l’échange, pas à une liste
+	a reply or a forward can't be a mail merge	une réponse ou un transfert ne peut pas être un publipostage
+	empty Cc and Bcc: whoever is there would get every message of the mail merge	videz Cc et Cci : toute personne qui s’y trouve recevrait tous les messages du publipostage
+	a mail merge can't be signed or encrypted: turn Sign and Encrypt off	un publipostage ne peut être ni signé ni chiffré : désactivez Signer et Chiffrer
+	take the mail merge's list again: a draft doesn't keep it	reprenez la liste du publipostage : un brouillon ne la garde pas
+	empty To: the people of the mail merge are the file's	videz « À » : les personnes du publipostage sont celles du fichier
+	the mail merge has no one to write to	le publipostage n’a personne à qui écrire
+	a mail merge writes to 1,000 people at most	un publipostage s’adresse à 1 000 personnes au plus
+	a mail merge writes to 1,000 people at most, and this file has: {error}	un publipostage s’adresse à 1 000 personnes au plus, et ce fichier en a : {error}
+	the messages of the mail merge come to more than 200 MB together: share the files as links instead	les messages du publipostage dépassent 200 Mo en tout : partagez plutôt les fichiers par un lien
+	choose the contacts to write to	choisissez les contacts à qui écrire
+	too many messages sent are being followed up already: take the follow-up flag off the mail merge	trop de messages envoyés sont déjà suivis : retirez l’indicateur de suivi du publipostage
+	what's written in place of the empty fields is too long	ce qui est écrit à la place des champs vides est trop long
+	this file is too big for a list of people	ce fichier est trop gros pour une liste de personnes
+	this is a spreadsheet's own file: save it as CSV there, then take that one	c’est le fichier propre d’un tableur : enregistrez-le en CSV dans celui-ci, puis prenez ce fichier-là
+	this file has no one in it	ce fichier ne contient personne
+	no column of this file has email addresses	aucune colonne de ce fichier ne contient d’adresses e-mail
+	the mail merge was cancelled	le publipostage a été annulé
+	an internal error stopped the mail merge: nothing of it was sent	une erreur interne a arrêté le publipostage : rien n’en est parti
+	some messages of the mail merge aren't in the Outbox: none of them is sent	des messages du publipostage manquent dans la Boîte d’envoi : aucun n’est envoyé
+	the Outbox couldn't keep it: {error}	la Boîte d’envoi n’a pas pu le garder : {error}
+	nobody sees anybody else's address in a mail merge	dans un publipostage, personne ne voit l’adresse des autres
+	Quatrelle stopped as it was being sent	Quatrelle s’est arrêté pendant son envoi
+	the Outbox couldn't be written: {error}	la Boîte d’envoi n’a pas pu être écrite : {error}
+	it refused the messages before this one the same way: {error}	il a refusé de la même façon les messages précédents : {error}
+	Click to pick everyone under it together	Cliquez pour sélectionner ensemble toutes les personnes qui s’y trouvent
+	Cancel the mail merge being made	Annuler le publipostage en préparation
+	Mail merges going	Publipostages en cours
+	The column of the addresses	La colonne des adresses
+	Write in place of an empty field	Écrire à la place d’un champ vide
+	leave it empty	laisser vide

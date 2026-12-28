@@ -85,6 +85,25 @@ fn tracking(ui: &mut Ui, t: Tokens, c: &mut Compose, input: &RibbonInput<'_>) {
     }
 }
 
+/// A message of their own to each person in To: not a reply's, whose thread is between the people
+/// in it, nor in the browser, which keeps no Outbox to send them from.
+fn mail_merge(ui: &mut Ui, t: &Tokens, c: &Compose, acts: &mut Vec<Action>) {
+    if cfg!(target_arch = "wasm32") {
+        return;
+    }
+    let on = c.merge.is_some();
+    let can = c.mode.is_none() && c.quote.is_none();
+    let r = ui.add_enabled_ui(can || on, |ui| widgets::big_toggle(ui, Icon::People, "Mail merge", t, on)).inner;
+    let r = if can {
+        r.on_hover_text(tl!("Each person in To gets a message of their own, with their name and what you know of them in it"))
+    } else {
+        r.on_disabled_hover_text(tl!("A reply or a forward goes to the people in it, not to a list"))
+    };
+    if r.clicked() {
+        acts.push(Action::Run(if on { "compose.mergeOff" } else { "compose.merge" }, json!({})));
+    }
+}
+
 /// Outlook's Delay Delivery and Direct Replies To, and the message's properties.
 fn more_options(ui: &mut Ui, t: Tokens, c: &mut Compose, input: &RibbonInput<'_>, acts: &mut Vec<Action>) {
     if input.can_delay {
@@ -105,6 +124,7 @@ fn more_options(ui: &mut Ui, t: Tokens, c: &mut Compose, input: &RibbonInput<'_>
     {
         c.show_reply_to = !c.show_reply_to;
     }
+    mail_merge(ui, &t, c, acts);
     crate::dialogs::properties_button(ui, &t, c, input.clock, acts);
 }
 

@@ -9,6 +9,7 @@ use crate::*;
 use super::caption;
 
 pub(crate) mod importing;
+pub(crate) mod merging;
 mod passwords;
 pub(crate) mod peek;
 mod progress;
@@ -151,6 +152,7 @@ impl MailApp {
         let mut restart = false;
         let mut zoom_to: Option<u16> = None;
         let mut stop_imports: Vec<String> = Vec::new();
+        let mut stop_merge = None;
         ui.horizontal_centered(|ui| {
             // The items of what's shown: the list's mail, or (in People) the contacts.
             if s.module == Module::People {
@@ -173,6 +175,8 @@ impl MailApp {
             }
             // A data file coming in: where it is, how far, and a way to stop it.
             stop_imports = importing::import_lines(ui, s, &t);
+            // A mail merge on its way: how many went, and a way to stop the rest.
+            stop_merge = merging::merge_lines(ui, s, &t);
             if !s.outbox.is_empty() {
                 ui.label(RichText::new(tf!("Outbox: {n}", n = s.outbox.len())).color(t.warn).small());
             }
@@ -271,6 +275,9 @@ impl MailApp {
         }
         for account in stop_imports {
             self.act(Action::Run("account.stopImport", json!({"account": account})));
+        }
+        if let Some(id) = stop_merge {
+            self.act(Action::Run("outbox.stopMerge", json!({"id": id})));
         }
         if restart {
             self.act(Action::RestartToUpdate);

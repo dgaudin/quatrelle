@@ -118,6 +118,8 @@ pub struct UiState {
     pub(super) search_drop: SearchDrop,
     /// Why the message being written couldn't be sent or saved, shown over it until dismissed.
     pub compose_alert: Option<String>,
+    /// The mail merge being written: where its fields go, and the message looked at.
+    pub(crate) merge: crate::reading::MergeUi,
     /// Where the message being written beside the list was drawn, and in which pass: the keys
     /// that send it are its own only while the keyboard is in it (or nowhere), not in a box
     /// beside it. Set only for a message in the window (never one in a window of its own).

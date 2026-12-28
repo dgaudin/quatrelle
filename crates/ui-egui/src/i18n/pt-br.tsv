@@ -5633,3 +5633,99 @@ Outlook folder	Journal	Diário
 	Tentatively accepted in their calendar.	Aceita provisoriamente no calendário dela.
 	Tentatively accepted in the name of {who}	Aceita provisoriamente em nome de {who}
 	this changed meanwhile, and nothing was sent: look at it again, then answer	isto mudou nesse meio-tempo, e nada foi enviado: olhe de novo e depois responda
+	Mail merge	Mala direta
+	Mail merge…	Mala direta…
+	Take a list from a file	Usar uma lista de um arquivo
+	Take a list from a file…	Usar uma lista de um arquivo…
+	Lists (.csv)	Listas (.csv)
+	No contacts were picked together: the mail merge is to everyone shown ({count})	Nenhum conjunto de contatos estava selecionado: a mala direta é para todos os exibidos ({count})
+	Mail merge: all {count} messages were sent	Mala direta: todas as {count} mensagens foram enviadas
+	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	Mala direta: {sent} de {of} mensagens foram enviadas; as outras foram retiradas da Caixa de saída
+	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	Mala direta: {sent} de {of} mensagens foram enviadas; as outras estão na Caixa de saída, cada uma com o motivo
+	Mail merge: its {count} messages will be sent {when}	Mala direta: as {count} mensagens serão enviadas {when}
+	The mail merge “{subject}” was cut short before it was ready: nothing of it was sent	A mala direta “{subject}” foi interrompida antes de ficar pronta: nada dela foi enviado
+	The mail merge was cancelled: nothing of it was sent	A mala direta foi cancelada: nada dela foi enviado
+	{count} columns of the list past the 64th aren't fields	{count} colunas da lista depois da 64ª não são campos
+	The message is an ordinary one again: everyone in To sees who else is	A mensagem voltou a ser comum: cada pessoa em Para vê as outras
+	waiting for the server	aguardando o servidor
+	Stop what hasn't gone	Parar o que não saiu
+	What went stays sent; the rest is taken out of the Outbox	O que saiu continua enviado; o resto é retirado da Caixa de saída
+	Mail merge: stopping, {sent} of {of} sent	Mala direta: parando, {sent} de {of} enviadas
+	Mail merge: {n} messages go {when}	Mala direta: {n} mensagens saem {when}
+	Mail merge: {sent} of {of} sent	Mala direta: {sent} de {of} enviadas
+	“{subject}” waits: {error}	“{subject}” aguarda: {error}
+	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	Uma mensagem própria a cada contato selecionado, ou a todos os exibidos quando não há vários selecionados
+	They go	Saída
+	Nobody sees anybody else's address. They go one after the other, and can be stopped on the way.	Ninguém vê o endereço dos outros. As mensagens saem uma após a outra e podem ser paradas no caminho.
+	Send 1 message	Enviar 1 mensagem
+	Send {n} messages	Enviar {n} mensagens
+	Send the mail merge?	Enviar a mala direta?
+	{field}: empty for {n} people, nothing is written there	{field}: vazio para {n} pessoas, nada é escrito ali
+	{field}: empty for {n} people, “{text}” is written there	{field}: vazio para {n} pessoas, ali é escrito “{text}”
+	{n} messages would have no subject	{n} mensagens ficariam sem assunto
+	{n} values were too long, and are cut at 2,000 characters	{n} valores longos demais são cortados em 2.000 caracteres
+	{n}, one for each person	{n}, uma por pessoa
+	about {size} together	cerca de {size} no total
+	Mail merge: a message to 1 person	Mala direta: uma mensagem para 1 pessoa
+	Mail merge: a message of their own to each of the {n} people	Mala direta: uma mensagem própria para cada uma das {n} pessoas
+	Put in the text or the subject, where the cursor is, what each person's message says there	Colocar no texto ou no assunto, onde está o cursor, o que a mensagem de cada pessoa dirá ali
+	The message as each person gets it, one after the other	A mensagem como cada pessoa a recebe, uma após a outra
+	A CSV file, as a spreadsheet saves one: a row a person, each column a field	Um arquivo CSV, como uma planilha o salva: uma linha por pessoa, cada coluna um campo
+	The message is an ordinary one again; what's written stays	A mensagem volta a ser comum; o que está escrito fica
+	None has gone yet	Nenhuma saiu ainda
+	Reading the list…	Lendo a lista…
+	Their addresses are in the column	Os endereços estão na coluna
+	The people of the contact groups in To come in as you send	As pessoas dos grupos de contatos em Para entram ao enviar
+	no address	sem endereço
+	not an email address	não é um endereço de e-mail
+	several addresses in one	vários endereços em um
+	a line that can't be read	linha que não pode ser lida
+	The {n} people of {file}	As {n} pessoas de {file}
+	Making the messages: {done} of {total}	Preparando as mensagens: {done} de {total}
+	{n} of {total}	{n} de {total}
+	The list was {file}: a draft doesn't keep it	A lista era {file}: um rascunho não a guarda
+	{field}: empty for {n} people. Write instead:	{field}: vazio para {n} pessoas. Escrever no lugar:
+	{why} ({names})	{why} ({names})
+	Left out: {n}. {why}	Ficam de fora: {n}. {why}
+	There more than once, a message for each time: {names}	Aparecem mais de uma vez, uma mensagem para cada vez: {names}
+	There more than once, written to once: {names}	Aparecem mais de uma vez, uma só mensagem: {names}
+	No field has this name, it goes as it is: {names}	Nenhum campo tem esse nome, vai como está: {names}
+	A field in a link's address isn't filled in: {names}	Um campo no endereço de um link não é preenchido: {names}
+	{names} and {n} more	{names} e mais {n}
+	Insert a field	Inserir um campo
+	Stop the mail merge	Encerrar a mala direta
+	The person before	A pessoa anterior
+	The next person	A próxima pessoa
+	Back to the text	Voltar ao texto
+	Each person in To gets a message of their own, with their name and what you know of them in it	Cada pessoa em Para recebe sua própria mensagem, com o nome dela e o que você sabe sobre ela
+	A reply or a forward goes to the people in it, not to a list	Uma resposta ou um encaminhamento vai para as pessoas envolvidas, não para uma lista
+	a reply or a forward can't be a mail merge	uma resposta ou um encaminhamento não pode ser uma mala direta
+	empty Cc and Bcc: whoever is there would get every message of the mail merge	esvazie Cc e Cco: quem estiver ali receberia todas as mensagens da mala direta
+	a mail merge can't be signed or encrypted: turn Sign and Encrypt off	uma mala direta não pode ser assinada nem criptografada: desative Assinar e Criptografar
+	take the mail merge's list again: a draft doesn't keep it	pegue de novo a lista da mala direta: um rascunho não a guarda
+	empty To: the people of the mail merge are the file's	esvazie Para: as pessoas da mala direta são as do arquivo
+	the mail merge has no one to write to	a mala direta não tem para quem escrever
+	a mail merge writes to 1,000 people at most	uma mala direta escreve para no máximo 1.000 pessoas
+	a mail merge writes to 1,000 people at most, and this file has: {error}	uma mala direta escreve para no máximo 1.000 pessoas, e este arquivo tem: {error}
+	the messages of the mail merge come to more than 200 MB together: share the files as links instead	as mensagens da mala direta passam de 200 MB no total: compartilhe os arquivos como links
+	choose the contacts to write to	escolha os contatos para quem escrever
+	too many messages sent are being followed up already: take the follow-up flag off the mail merge	já há mensagens enviadas demais em acompanhamento: tire o sinalizador da mala direta
+	what's written in place of the empty fields is too long	o que é escrito no lugar dos campos vazios é longo demais
+	this file is too big for a list of people	este arquivo é grande demais para uma lista de pessoas
+	this is a spreadsheet's own file: save it as CSV there, then take that one	este é o arquivo próprio de uma planilha: salve-o lá como CSV e use esse
+	this file has no one in it	este arquivo não tem ninguém
+	no column of this file has email addresses	nenhuma coluna deste arquivo tem endereços de e-mail
+	the mail merge was cancelled	a mala direta foi cancelada
+	an internal error stopped the mail merge: nothing of it was sent	um erro interno parou a mala direta: nada dela foi enviado
+	some messages of the mail merge aren't in the Outbox: none of them is sent	faltam mensagens da mala direta na Caixa de saída: nenhuma é enviada
+	the Outbox couldn't keep it: {error}	a Caixa de saída não conseguiu guardá-la: {error}
+	nobody sees anybody else's address in a mail merge	em uma mala direta ninguém vê o endereço dos outros
+	Quatrelle stopped as it was being sent	o Quatrelle parou enquanto ela era enviada
+	the Outbox couldn't be written: {error}	não foi possível gravar na Caixa de saída: {error}
+	it refused the messages before this one the same way: {error}	ele recusou as mensagens anteriores do mesmo jeito: {error}
+	Click to pick everyone under it together	Clique para selecionar juntas todas as pessoas abaixo
+	Cancel the mail merge being made	Cancelar a mala direta em preparação
+	Mail merges going	Malas diretas em andamento
+	The column of the addresses	A coluna dos endereços
+	Write in place of an empty field	Escrever no lugar de um campo vazio
+	leave it empty	deixar vazio

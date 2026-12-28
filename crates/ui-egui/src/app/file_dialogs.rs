@@ -57,7 +57,7 @@ impl MailApp {
     /// the message read then, whichever is shown by the time the answer comes.
     fn where_asked(&self, a: Action) -> Action {
         match a {
-            Action::AttachFiles | Action::InsertPicture => match &self.session.compose {
+            Action::AttachFiles | Action::InsertPicture | Action::PickMergeFile => match &self.session.compose {
                 Some(c) => Action::ForCompose(c.id, Box::new(a)),
                 None => a,
             },

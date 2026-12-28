@@ -5643,3 +5643,99 @@ Outlook folder	Notes	便笺
 	Tentatively accepted in their calendar.	对方的日历中已暂定。
 	Tentatively accepted in the name of {who}	已以 {who} 的名义暂定
 	this changed meanwhile, and nothing was sent: look at it again, then answer	此内容在此期间已更改，未发送任何内容：请再看一次，然后答复
+	Mail merge	邮件合并
+	Mail merge…	邮件合并…
+	Take a list from a file	从文件获取名单
+	Take a list from a file…	从文件获取名单…
+	Lists (.csv)	名单（.csv）
+	No contacts were picked together: the mail merge is to everyone shown ({count})	没有同时选择多个联系人：邮件合并面向显示的所有人（{count}）
+	Mail merge: all {count} messages were sent	邮件合并：{count} 封邮件已全部发送
+	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	邮件合并：{of} 封中已发送 {sent} 封，其余已从发件箱移除
+	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	邮件合并：{of} 封中已发送 {sent} 封，其余在发件箱中，各附原因
+	Mail merge: its {count} messages will be sent {when}	邮件合并：{count} 封邮件将于 {when} 发送
+	The mail merge “{subject}” was cut short before it was ready: nothing of it was sent	邮件合并“{subject}”在准备好之前中断：一封也没有发送
+	The mail merge was cancelled: nothing of it was sent	邮件合并已取消：一封也没有发送
+	{count} columns of the list past the 64th aren't fields	名单中第 64 列之后的 {count} 列不作为字段
+	The message is an ordinary one again: everyone in To sees who else is	邮件恢复为普通邮件：“收件人”中的每个人都能看到其他人
+	waiting for the server	正在等待服务器
+	Stop what hasn't gone	停止未发送的
+	What went stays sent; the rest is taken out of the Outbox	已发送的保持不变；其余的从发件箱移除
+	Mail merge: stopping, {sent} of {of} sent	邮件合并：正在停止，已发送 {sent}/{of}
+	Mail merge: {n} messages go {when}	邮件合并：{n} 封邮件将于 {when} 发送
+	Mail merge: {sent} of {of} sent	邮件合并：已发送 {sent}/{of}
+	“{subject}” waits: {error}	“{subject}”正在等待：{error}
+	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	向所选的每个联系人各发一封邮件；未同时选择多个时，发给显示的所有人
+	They go	发送时间
+	Nobody sees anybody else's address. They go one after the other, and can be stopped on the way.	任何人都看不到其他人的地址。邮件逐封发送，途中可以停止。
+	Send 1 message	发送 1 封邮件
+	Send {n} messages	发送 {n} 封邮件
+	Send the mail merge?	发送邮件合并？
+	{field}: empty for {n} people, nothing is written there	{field}：{n} 人为空，该处不填写任何内容
+	{field}: empty for {n} people, “{text}” is written there	{field}：{n} 人为空，该处填写“{text}”
+	{n} messages would have no subject	{n} 封邮件将没有主题
+	{n} values were too long, and are cut at 2,000 characters	{n} 个值过长，截断为 2,000 个字符
+	{n}, one for each person	{n} 封，每人一封
+	about {size} together	合计约 {size}
+	Mail merge: a message to 1 person	邮件合并：向 1 人发送一封邮件
+	Mail merge: a message of their own to each of the {n} people	邮件合并：向 {n} 人各发一封邮件
+	Put in the text or the subject, where the cursor is, what each person's message says there	在正文或主题的光标处插入每个人的邮件中要显示的内容
+	The message as each person gets it, one after the other	逐一查看每个人收到的邮件
+	A CSV file, as a spreadsheet saves one: a row a person, each column a field	电子表格保存的 CSV 文件：每人一行，每列一个字段
+	The message is an ordinary one again; what's written stays	邮件恢复为普通邮件；已写的内容保留
+	None has gone yet	尚未发送任何邮件
+	Reading the list…	正在读取名单…
+	Their addresses are in the column	地址所在的列
+	The people of the contact groups in To come in as you send	“收件人”中联系人组的成员将在发送时加入
+	no address	没有地址
+	not an email address	不是电子邮件地址
+	several addresses in one	一处有多个地址
+	a line that can't be read	无法读取的行
+	The {n} people of {file}	{file} 中的 {n} 人
+	Making the messages: {done} of {total}	正在生成邮件：{done}/{total}
+	{n} of {total}	{n}/{total}
+	The list was {file}: a draft doesn't keep it	名单来自 {file}：草稿不保存名单
+	{field}: empty for {n} people. Write instead:	{field}：{n} 人为空。改为填写：
+	{why} ({names})	{why}（{names}）
+	Left out: {n}. {why}	已排除：{n} 人。{why}
+	There more than once, a message for each time: {names}	出现多次，每次各发一封：{names}
+	There more than once, written to once: {names}	出现多次，只发一封：{names}
+	No field has this name, it goes as it is: {names}	没有此名称的字段，将原样发送：{names}
+	A field in a link's address isn't filled in: {names}	链接地址中的字段不会被填写：{names}
+	{names} and {n} more	{names} 及另外 {n} 个
+	Insert a field	插入字段
+	Stop the mail merge	取消邮件合并
+	The person before	上一个人
+	The next person	下一个人
+	Back to the text	返回正文
+	Each person in To gets a message of their own, with their name and what you know of them in it	“收件人”中的每个人都会收到单独的邮件，其中包含其姓名和你所知的信息
+	A reply or a forward goes to the people in it, not to a list	答复或转发只发给相关人员，不能发给名单
+	a reply or a forward can't be a mail merge	答复或转发不能作为邮件合并
+	empty Cc and Bcc: whoever is there would get every message of the mail merge	请清空“抄送”和“密送”：其中的人会收到邮件合并的每一封邮件
+	a mail merge can't be signed or encrypted: turn Sign and Encrypt off	邮件合并不能签名或加密：请关闭“签名”和“加密”
+	take the mail merge's list again: a draft doesn't keep it	请重新获取邮件合并的名单：草稿不保存名单
+	empty To: the people of the mail merge are the file's	请清空“收件人”：邮件合并的对象来自文件
+	the mail merge has no one to write to	邮件合并没有收件对象
+	a mail merge writes to 1,000 people at most	邮件合并最多面向 1,000 人
+	a mail merge writes to 1,000 people at most, and this file has: {error}	邮件合并最多面向 1,000 人，而此文件有：{error}
+	the messages of the mail merge come to more than 200 MB together: share the files as links instead	邮件合并的邮件合计超过 200 MB：请改用链接共享文件
+	choose the contacts to write to	请选择要写信的联系人
+	too many messages sent are being followed up already: take the follow-up flag off the mail merge	跟进中的已发送邮件过多：请取消邮件合并的后续标志
+	what's written in place of the empty fields is too long	用于替代空字段的内容过长
+	this file is too big for a list of people	此文件过大，不能作为名单
+	this is a spreadsheet's own file: save it as CSV there, then take that one	这是电子表格自身格式的文件：请在其中另存为 CSV，再选择该文件
+	this file has no one in it	此文件中没有任何人
+	no column of this file has email addresses	此文件没有包含电子邮件地址的列
+	the mail merge was cancelled	邮件合并已取消
+	an internal error stopped the mail merge: nothing of it was sent	内部错误导致邮件合并停止：一封也没有发送
+	some messages of the mail merge aren't in the Outbox: none of them is sent	邮件合并的部分邮件不在发件箱中：一封也不发送
+	the Outbox couldn't keep it: {error}	发件箱无法保存：{error}
+	nobody sees anybody else's address in a mail merge	在邮件合并中，任何人都看不到其他人的地址
+	Quatrelle stopped as it was being sent	发送过程中 Quatrelle 停止了
+	the Outbox couldn't be written: {error}	无法写入发件箱：{error}
+	it refused the messages before this one the same way: {error}	服务器以同样的理由拒绝了之前的邮件：{error}
+	Click to pick everyone under it together	单击可同时选中其下的所有人
+	Cancel the mail merge being made	取消正在生成的邮件合并
+	Mail merges going	正在进行的邮件合并
+	The column of the addresses	地址列
+	Write in place of an empty field	填写以替代空字段
+	leave it empty	留空

@@ -5631,3 +5631,99 @@ Outlook folder	Notes	פתקים
 	Tentatively accepted in their calendar.	נענתה ב״אולי״ ביומן שלו.
 	Tentatively accepted in the name of {who}	נענתה ב״אולי״ בשם {who}
 	this changed meanwhile, and nothing was sent: look at it again, then answer	זה השתנה בינתיים, ולא נשלח דבר: יש לבדוק שוב ואז לענות
+	Mail merge	מיזוג דואר
+	Mail merge…	מיזוג דואר…
+	Take a list from a file	שימוש ברשימה מקובץ
+	Take a list from a file…	שימוש ברשימה מקובץ…
+	Lists (.csv)	רשימות (‎.csv)
+	No contacts were picked together: the mail merge is to everyone shown ({count})	לא נבחרו כמה אנשי קשר יחד: מיזוג הדואר הוא לכל מי שמוצג ({count})
+	Mail merge: all {count} messages were sent	מיזוג דואר: כל {count} ההודעות נשלחו
+	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	מיזוג דואר: נשלחו {sent} מתוך {of} הודעות, והשאר הוצאו מהדואר היוצא
+	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	מיזוג דואר: נשלחו {sent} מתוך {of} הודעות, והשאר בדואר היוצא, כל אחת עם הסיבה
+	Mail merge: its {count} messages will be sent {when}	מיזוג דואר: {count} ההודעות יישלחו ב-{when}
+	The mail merge “{subject}” was cut short before it was ready: nothing of it was sent	מיזוג הדואר „{subject}” נקטע לפני שהיה מוכן: דבר ממנו לא נשלח
+	The mail merge was cancelled: nothing of it was sent	מיזוג הדואר בוטל: דבר ממנו לא נשלח
+	{count} columns of the list past the 64th aren't fields	{count} עמודות ברשימה אחרי העמודה ה-64 אינן שדות
+	The message is an ordinary one again: everyone in To sees who else is	ההודעה שוב רגילה: כל מי שבשדה אל רואה את האחרים
+	waiting for the server	ממתין לשרת
+	Stop what hasn't gone	עצירת מה שטרם נשלח
+	What went stays sent; the rest is taken out of the Outbox	מה שנשלח נשאר שלוח; השאר יוצא מהדואר היוצא
+	Mail merge: stopping, {sent} of {of} sent	מיזוג דואר: בעצירה, נשלחו {sent} מתוך {of}
+	Mail merge: {n} messages go {when}	מיזוג דואר: {n} הודעות ייצאו ב-{when}
+	Mail merge: {sent} of {of} sent	מיזוג דואר: נשלחו {sent} מתוך {of}
+	“{subject}” waits: {error}	„{subject}” ממתין: {error}
+	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	הודעה נפרדת לכל אחד מאנשי הקשר שנבחרו, או לכל מי שמוצג כשלא נבחרו כמה יחד
+	They go	מועד השליחה
+	Nobody sees anybody else's address. They go one after the other, and can be stopped on the way.	איש אינו רואה את הכתובות של האחרים. ההודעות יוצאות בזו אחר זו, ואפשר לעצור אותן בדרך.
+	Send 1 message	שליחת הודעה אחת
+	Send {n} messages	שליחת {n} הודעות
+	Send the mail merge?	לשלוח את מיזוג הדואר?
+	{field}: empty for {n} people, nothing is written there	{field}: ריק אצל {n} אנשים, ולא נכתב שם דבר
+	{field}: empty for {n} people, “{text}” is written there	{field}: ריק אצל {n} אנשים, ונכתב שם „{text}”
+	{n} messages would have no subject	ל-{n} הודעות לא יהיה נושא
+	{n} values were too long, and are cut at 2,000 characters	{n} ערכים ארוכים מדי נחתכים ב-2,000 תווים
+	{n}, one for each person	{n}, אחת לכל אדם
+	about {size} together	כ-{size} בסך הכול
+	Mail merge: a message to 1 person	מיזוג דואר: הודעה לאדם אחד
+	Mail merge: a message of their own to each of the {n} people	מיזוג דואר: הודעה נפרדת לכל אחד מ-{n} האנשים
+	Put in the text or the subject, where the cursor is, what each person's message says there	הוספה בטקסט או בנושא, במקום הסמן, של מה שההודעה של כל אדם תאמר שם
+	The message as each person gets it, one after the other	ההודעה כפי שכל אדם מקבל אותה, בזה אחר זה
+	A CSV file, as a spreadsheet saves one: a row a person, each column a field	קובץ CSV כפי שגיליון אלקטרוני שומר: שורה לכל אדם, וכל עמודה היא שדה
+	The message is an ordinary one again; what's written stays	ההודעה חוזרת להיות רגילה; מה שנכתב נשאר
+	None has gone yet	אף אחת לא יצאה עדיין
+	Reading the list…	הרשימה נקראת…
+	Their addresses are in the column	הכתובות שלהם נמצאות בעמודה
+	The people of the contact groups in To come in as you send	האנשים בקבוצות אנשי הקשר שבשדה אל מצטרפים בעת השליחה
+	no address	אין כתובת
+	not an email address	לא כתובת דואר אלקטרוני
+	several addresses in one	כמה כתובות באחת
+	a line that can't be read	שורה שאי אפשר לקרוא
+	The {n} people of {file}	{n} האנשים מתוך {file}
+	Making the messages: {done} of {total}	ההודעות מוכנות: {done} מתוך {total}
+	{n} of {total}	{n} מתוך {total}
+	The list was {file}: a draft doesn't keep it	הרשימה הייתה {file}: טיוטה אינה שומרת אותה
+	{field}: empty for {n} people. Write instead:	{field}: ריק אצל {n} אנשים. מה לכתוב במקום:
+	{why} ({names})	{why} ({names})
+	Left out: {n}. {why}	נשארו בחוץ: {n}. {why}
+	There more than once, a message for each time: {names}	מופיעות יותר מפעם אחת, הודעה לכל פעם: {names}
+	There more than once, written to once: {names}	מופיעות יותר מפעם אחת, הודעה אחת בלבד: {names}
+	No field has this name, it goes as it is: {names}	אין שדה בשם הזה, והוא נשלח כמו שהוא: {names}
+	A field in a link's address isn't filled in: {names}	שדה בתוך כתובת של קישור אינו מתמלא: {names}
+	{names} and {n} more	{names} ועוד {n}
+	Insert a field	הוספת שדה
+	Stop the mail merge	ביטול מיזוג הדואר
+	The person before	האדם הקודם
+	The next person	האדם הבא
+	Back to the text	חזרה לטקסט
+	Each person in To gets a message of their own, with their name and what you know of them in it	כל אדם בשדה אל מקבל הודעה משלו, עם שמו ומה שידוע עליו
+	A reply or a forward goes to the people in it, not to a list	תשובה או העברה מיועדות לאנשים שבהתכתבות, לא לרשימה
+	a reply or a forward can't be a mail merge	תשובה או העברה אינן יכולות להיות מיזוג דואר
+	empty Cc and Bcc: whoever is there would get every message of the mail merge	יש לרוקן את עותק ועותק מוסתר: מי שנמצא שם יקבל את כל הודעות המיזוג
+	a mail merge can't be signed or encrypted: turn Sign and Encrypt off	אי אפשר לחתום על מיזוג דואר או להצפין אותו: יש לכבות את חתימה ואת הצפנה
+	take the mail merge's list again: a draft doesn't keep it	יש לבחור שוב את רשימת המיזוג: טיוטה אינה שומרת אותה
+	empty To: the people of the mail merge are the file's	יש לרוקן את השדה אל: האנשים של המיזוג הם אלה שבקובץ
+	the mail merge has no one to write to	אין למי לכתוב במיזוג הדואר
+	a mail merge writes to 1,000 people at most	מיזוג דואר כותב ל-1,000 אנשים לכל היותר
+	a mail merge writes to 1,000 people at most, and this file has: {error}	מיזוג דואר כותב ל-1,000 אנשים לכל היותר, ובקובץ הזה יש: {error}
+	the messages of the mail merge come to more than 200 MB together: share the files as links instead	הודעות המיזוג מגיעות יחד ליותר מ-200 MB: עדיף לשתף את הקבצים כקישורים
+	choose the contacts to write to	יש לבחור את אנשי הקשר שאליהם כותבים
+	too many messages sent are being followed up already: take the follow-up flag off the mail merge	יותר מדי הודעות שנשלחו כבר במעקב: יש להסיר את דגל המעקב ממיזוג הדואר
+	what's written in place of the empty fields is too long	מה שנכתב במקום השדות הריקים ארוך מדי
+	this file is too big for a list of people	הקובץ הזה גדול מדי לרשימת אנשים
+	this is a spreadsheet's own file: save it as CSV there, then take that one	זהו קובץ של גיליון אלקטרוני עצמו: יש לשמור אותו שם כ-CSV ואז לבחור בו
+	this file has no one in it	אין איש בקובץ הזה
+	no column of this file has email addresses	אין בקובץ הזה עמודה עם כתובות דואר אלקטרוני
+	the mail merge was cancelled	מיזוג הדואר בוטל
+	an internal error stopped the mail merge: nothing of it was sent	שגיאה פנימית עצרה את מיזוג הדואר: דבר ממנו לא נשלח
+	some messages of the mail merge aren't in the Outbox: none of them is sent	חלק מהודעות המיזוג אינן בדואר היוצא: אף אחת מהן לא נשלחת
+	the Outbox couldn't keep it: {error}	הדואר היוצא לא הצליח לשמור אותה: {error}
+	nobody sees anybody else's address in a mail merge	במיזוג דואר איש אינו רואה את הכתובות של האחרים
+	Quatrelle stopped as it was being sent	Quatrelle נעצר בזמן שהיא נשלחה
+	the Outbox couldn't be written: {error}	לא ניתן היה לכתוב לדואר היוצא: {error}
+	it refused the messages before this one the same way: {error}	הוא סירב להודעות הקודמות באותו אופן: {error}
+	Click to pick everyone under it together	לחיצה בוחרת יחד את כל מי שמתחתיה
+	Cancel the mail merge being made	ביטול מיזוג הדואר שבהכנה
+	Mail merges going	מיזוגי דואר בתהליך
+	The column of the addresses	עמודת הכתובות
+	Write in place of an empty field	כתיבה במקום שדה ריק
+	leave it empty	להשאיר ריק

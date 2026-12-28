@@ -5,6 +5,7 @@
 //! expanded in part).
 
 use quatrelle_engine::model::addr::{Accepts, MAX_ENTRIES, group_ref, parse_one, split_entries};
+use quatrelle_engine::model::merge::PEOPLE_MAX;
 use quatrelle_engine::model::{Addressee, AddresseeKind};
 use quatrelle_engine::{Fetched, FieldId, GroupNews, Outcome, Session, Suggestion, group_entry};
 
@@ -51,6 +52,8 @@ pub(super) struct Field {
     /// The rooms and equipment entered among a meeting's guests, taken out of the pieces for its
     /// Rooms to book (`PeopleFields::take_moved`).
     pub(super) moved: Vec<Addressee>,
+    /// It's a mail merge's To, or was: see [`Field::most`].
+    merging: bool,
 }
 
 /// A contact group replaced by its people in a field.
@@ -104,11 +107,11 @@ fn to_check(error: Option<&PieceError>) -> bool {
     matches!(error, None | Some(PieceError::Unreached | PieceError::RoomsFull(_)))
 }
 
-/// The pieces of a field's text, cut to [`MAX_ENTRIES`]: a chip for an address (its kind and, when
+/// The pieces of a field's text, cut to `most`: a chip for an address (its kind and, when
 /// the entry gives no name, the name known here) and for a contact group's reference, text for a
 /// name (red at once when it has an `@` and isn't an address).
-pub(crate) fn pieces_of(s: &Session, account: Option<&str>, text: &str) -> Vec<Piece> {
-    split_entries(text).into_iter().take(MAX_ENTRIES).map(|entry| piece_of(s, account, entry)).collect()
+pub(crate) fn pieces_of(s: &Session, account: Option<&str>, text: &str, most: usize) -> Vec<Piece> {
+    split_entries(text).into_iter().take(most).map(|entry| piece_of(s, account, entry)).collect()
 }
 
 fn piece_of(s: &Session, account: Option<&str>, entry: &str) -> Piece {
@@ -146,6 +149,17 @@ fn spelled_as(text: &str, pieces: &[Piece], input: &str) -> bool {
 }
 
 impl Field {
+    /// The most entries it holds: a mail merge's To, as many as one writes to.
+    pub(super) fn most(&self) -> usize {
+        if self.merging { PEOPLE_MAX } else { MAX_ENTRIES }
+    }
+
+    /// Whether it's a mail merge's To. One that isn't any more keeps everyone it has, until
+    /// they're few enough for any field.
+    pub(super) fn merging(&mut self, on: bool) {
+        self.merging = on || (self.merging && self.st.pieces.len() > MAX_ENTRIES);
+    }
+
     /// Parse the field's text into pieces, once (`contacts_step(0)` first, so that the book names
     /// the people known here). What Check Names said of a piece stays said while the piece stays;
     /// what is being typed stays typed when the text ends in it (the engine wrote the text back
@@ -167,7 +181,7 @@ impl Field {
             let keep = if !typed.is_empty() && entries.last().is_some_and(|e| *e == typed) { 2 } else { 1 };
             (entries.iter().skip(entries.len().saturating_sub(keep)).map(|e| piece_of(s, account, e)).collect(), 0)
         } else {
-            (pieces_of(s, account, text), entries.len().saturating_sub(MAX_ENTRIES))
+            (pieces_of(s, account, text, self.most()), entries.len().saturating_sub(self.most()))
         };
         if accepts.as_typed {
             for p in &mut pieces {
@@ -336,9 +350,10 @@ impl Field {
                     Piece::Chip { who, refused }
                 });
                 self.st.pieces.splice(at..=at, members);
-                let over = self.st.pieces.len().saturating_sub(MAX_ENTRIES);
+                let most = self.most();
+                let over = self.st.pieces.len().saturating_sub(most);
                 if over > 0 {
-                    self.st.pieces.truncate(MAX_ENTRIES);
+                    self.st.pieces.truncate(most);
                     self.st.left_out = Some(over);
                 }
                 self.st.selected = None;
@@ -458,7 +473,7 @@ impl Field {
                 self.st.pieces.push(Piece::Text { text: (*last).to_string(), error: None });
             }
         } else {
-            let room = MAX_ENTRIES.saturating_sub(self.st.pieces.len());
+            let room = self.most().saturating_sub(self.st.pieces.len());
             let cut = entries.len().saturating_sub(room);
             self.st.pieces.extend(entries.iter().take(room).map(|e| Piece::Text { text: (*e).to_string(), error: None }));
             if cut > 0 {
@@ -540,7 +555,7 @@ impl Field {
             self.clear_for_one();
         }
         self.opened.retain(|g| !same_list(g, &who));
-        if self.st.pieces.len() < MAX_ENTRIES {
+        if self.st.pieces.len() < self.most() {
             self.st.pieces.push(Piece::Chip { who, refused });
         } else {
             self.st.left_out = Some(self.st.left_out.unwrap_or(0).saturating_add(1));

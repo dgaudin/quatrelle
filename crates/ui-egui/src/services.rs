@@ -128,6 +128,8 @@ pub enum UpdateOutcome {
 /// A system file dialog the window asks for ([`Services::ask_file`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FileAsk {
+    /// The file a mail merge's list is from (CSV).
+    MergeList,
     /// Files to attach.
     Attach,
     /// Pictures to insert.
@@ -179,6 +181,8 @@ pub enum Lane {
     Tracking,
     /// Reading the files attached for search, while nobody is at the window.
     Inside,
+    /// Making a mail merge's messages, and reading the file its list is from.
+    Merging,
 }
 
 /// Work handed to a lane.

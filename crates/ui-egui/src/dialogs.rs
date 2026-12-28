@@ -233,6 +233,8 @@ pub enum Dialog {
     /// What `compose.send` held the message for (a lookalike recipient, many people seeing each
     /// other's addresses).
     SendCheck(Vec<quatrelle_engine::SendCheck>),
+    /// What a mail merge would send, to be agreed to (`writing/merge.rs`).
+    Merge(Box<quatrelle_engine::MergeSummary>),
     /// The message says something is attached, and nothing is: its own question (Attach a file,
     /// Send, Cancel), not the security check's, so that "Send anyway" isn't clicked for nothing
     /// at every message.
@@ -822,6 +824,7 @@ fn body(
         | Dialog::EmptySubject
         | Dialog::CtrlEnter { .. }
         | Dialog::SendCheck(_)
+        | Dialog::Merge(_)
         | Dialog::NoAttachment
         | Dialog::WordCount(..)
         | Dialog::Spelling(..)

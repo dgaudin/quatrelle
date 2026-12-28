@@ -8,6 +8,7 @@ use super::*;
 
 mod again;
 mod cloud;
+mod merge;
 mod properties;
 mod signatures;
 mod templates;
@@ -178,29 +179,14 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut people
             use quatrelle_engine::SendCheck;
             ui.set_width(440.0);
             title(ui, t, "Check before sending");
-            let mut exposed = false;
             // The file said attached has its own question, asked once these are looked at.
             let missing = found.contains(&SendCheck::MissingAttachment);
             // What was found can't be shown (see `MailApp::run_now`): that there is something.
             let unread = found.is_empty().then(|| {
                 tl!("Something about the recipients was found to look at, but it can't be shown. Look them over before sending.").to_string()
             });
-            let lines = found.iter().filter_map(|f| match f {
-                SendCheck::Lookalike { address, like } => {
-                    Some(tf!("{address} looks like an address at {like}, but isn't one. Is it the right one?", address = address, like = like))
-                }
-                SendCheck::Exposed { count } => {
-                    exposed = true;
-                    Some(tf!("{n} people who may not know each other will all see each other's addresses.", n = count))
-                }
-                SendCheck::MissingAttachment => None,
-                SendCheck::LinksFailed { names } => Some(tf!("The link to {names} couldn't be made. Send without it?", names = names.join(", "))),
-                SendCheck::NoReceipts => {
-                    Some(tl!("This account's server doesn't offer delivery receipts. The message can go without asking for one.").to_string())
-                }
-                SendCheck::Expired => Some(tl!("The message will have expired before it's sent.").to_string()),
-                SendCheck::LinksUnverified { count } => Some(tf!("{count} links couldn't be checked on Nextcloud. Send anyway?", count = count)),
-            });
+            let exposed = found.iter().any(|f| matches!(f, SendCheck::Exposed { .. }));
+            let lines = found.iter().filter_map(merge::check_text);
             for line in unread.into_iter().chain(lines) {
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), egui::Sense::hover());
@@ -231,6 +217,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut people
             }
             !cancel
         }
+        Dialog::Merge(m) => merge::merge(ui, t, m, &s.clock, acts),
         Dialog::NoAttachment => {
             ui.set_width(420.0);
             title(ui, t, "Send without a file?");

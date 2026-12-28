@@ -135,7 +135,8 @@ associated rules turned off, a retention tag); certificates, keys and how mail i
 key or certificate, from a file or a message, using one found on a card, and confirming someone's
 key are never open to agents: which keys are trusted is yours alone; nor are your mailbox's
 delegates, who read your mail and write in your name, nor an answer given in the name of someone whose
-delegate you are); reading a file from disk or writing one (`.ics`/`.vcf`/`.csv`/`.eml`/`.msg`/`.pst` imports,
+delegate you are, nor a mail merge, from its list to its stop: a message to a whole list is yours to
+decide); reading a file from disk or writing one (`.ics`/`.vcf`/`.csv`/`.eml`/`.msg`/`.pst` imports,
 exports, saving messages, attachments, event or contact files, PDFs, `saveAs`); sharing (a
 folder's permissions, a calendar, an address book); setting a rule that forwards or redirects, or
 *running* one (a rule or a Quick Step runs its actions, which can forward, move or delete);

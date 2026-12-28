@@ -113,6 +113,8 @@ pub enum Action {
     OpenItemFileNow(pim_dialogs::ItemFile),
     SaveItemFile(pim_dialogs::ItemFile),
     AttachFiles,
+    /// The file a mail merge's list is from, asked for.
+    PickMergeFile,
     /// Attach Item, open on a kind of item.
     AttachItem(quatrelle_engine::ItemKind),
     /// Attach File › Browse Nextcloud: the window over the user's own Nextcloud.

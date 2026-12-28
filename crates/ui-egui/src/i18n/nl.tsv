@@ -5631,3 +5631,99 @@ Junk level	High	Hoog
 	Tentatively accepted in their calendar.	Voorlopig geaccepteerd in de agenda van die persoon.
 	Tentatively accepted in the name of {who}	Voorlopig geaccepteerd namens {who}
 	this changed meanwhile, and nothing was sent: look at it again, then answer	dit is intussen veranderd, en er is niets verzonden: kijk opnieuw en antwoord dan
+	Mail merge	Afdruk samenvoegen
+	Mail merge…	Afdruk samenvoegen…
+	Take a list from a file	Een lijst uit een bestand nemen
+	Take a list from a file…	Een lijst uit een bestand nemen…
+	Lists (.csv)	Lijsten (.csv)
+	No contacts were picked together: the mail merge is to everyone shown ({count})	Er waren geen contactpersonen samen geselecteerd: het samenvoegen is voor iedereen die wordt weergegeven ({count})
+	Mail merge: all {count} messages were sent	Afdruk samenvoegen: alle {count} berichten zijn verzonden
+	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	Afdruk samenvoegen: {sent} van {of} berichten zijn verzonden, de andere zijn uit Postvak UIT gehaald
+	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	Afdruk samenvoegen: {sent} van {of} berichten zijn verzonden, de andere staan in Postvak UIT, elk met de reden
+	Mail merge: its {count} messages will be sent {when}	Afdruk samenvoegen: de {count} berichten worden verzonden: {when}
+	The mail merge “{subject}” was cut short before it was ready: nothing of it was sent	Het samenvoegen “{subject}” werd afgebroken voordat het klaar was: er is niets van verzonden
+	The mail merge was cancelled: nothing of it was sent	Het samenvoegen is geannuleerd: er is niets van verzonden
+	{count} columns of the list past the 64th aren't fields	{count} kolommen van de lijst na de 64e zijn geen velden
+	The message is an ordinary one again: everyone in To sees who else is	Het bericht is weer een gewoon bericht: iedereen in Aan ziet de anderen
+	waiting for the server	wacht op de server
+	Stop what hasn't gone	Stoppen wat nog niet weg is
+	What went stays sent; the rest is taken out of the Outbox	Wat weg is, blijft verzonden; de rest wordt uit Postvak UIT gehaald
+	Mail merge: stopping, {sent} of {of} sent	Afdruk samenvoegen: wordt gestopt, {sent} van {of} verzonden
+	Mail merge: {n} messages go {when}	Afdruk samenvoegen: {n} berichten gaan weg: {when}
+	Mail merge: {sent} of {of} sent	Afdruk samenvoegen: {sent} van {of} verzonden
+	“{subject}” waits: {error}	“{subject}” wacht: {error}
+	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	Een eigen bericht aan elke geselecteerde contactpersoon, of aan iedereen die wordt weergegeven als er niet meerdere zijn geselecteerd
+	They go	Verzending
+	Nobody sees anybody else's address. They go one after the other, and can be stopped on the way.	Niemand ziet het adres van een ander. De berichten gaan een voor een weg en kunnen onderweg worden gestopt.
+	Send 1 message	1 bericht verzenden
+	Send {n} messages	{n} berichten verzenden
+	Send the mail merge?	Samengevoegde berichten verzenden?
+	{field}: empty for {n} people, nothing is written there	{field}: leeg voor {n} personen, daar komt niets te staan
+	{field}: empty for {n} people, “{text}” is written there	{field}: leeg voor {n} personen, daar komt “{text}” te staan
+	{n} messages would have no subject	{n} berichten zouden geen onderwerp hebben
+	{n} values were too long, and are cut at 2,000 characters	{n} te lange waarden worden na 2.000 tekens afgekapt
+	{n}, one for each person	{n}, één per persoon
+	about {size} together	samen ongeveer {size}
+	Mail merge: a message to 1 person	Afdruk samenvoegen: een bericht aan 1 persoon
+	Mail merge: a message of their own to each of the {n} people	Afdruk samenvoegen: een eigen bericht aan elk van de {n} personen
+	Put in the text or the subject, where the cursor is, what each person's message says there	In de tekst of het onderwerp zetten, waar de cursor staat, wat er in het bericht van elke persoon komt
+	The message as each person gets it, one after the other	Het bericht zoals elke persoon het krijgt, een voor een
+	A CSV file, as a spreadsheet saves one: a row a person, each column a field	Een CSV-bestand, zoals een rekenblad het opslaat: een rij per persoon, elke kolom een veld
+	The message is an ordinary one again; what's written stays	Het bericht is weer een gewoon bericht; wat er staat, blijft
+	None has gone yet	Er is er nog geen weg
+	Reading the list…	De lijst wordt gelezen…
+	Their addresses are in the column	Hun adressen staan in de kolom
+	The people of the contact groups in To come in as you send	De personen van de contactgroepen in Aan komen erbij als u verzendt
+	no address	geen adres
+	not an email address	geen e-mailadres
+	several addresses in one	meerdere adressen in één
+	a line that can't be read	onleesbare regel
+	The {n} people of {file}	De {n} personen uit {file}
+	Making the messages: {done} of {total}	De berichten worden gemaakt: {done} van {total}
+	{n} of {total}	{n} van {total}
+	The list was {file}: a draft doesn't keep it	De lijst was {file}: een concept bewaart die niet
+	{field}: empty for {n} people. Write instead:	{field}: leeg voor {n} personen. In plaats daarvan schrijven:
+	{why} ({names})	{why} ({names})
+	Left out: {n}. {why}	Overgeslagen: {n}. {why}
+	There more than once, a message for each time: {names}	Meer dan eens aanwezig, elke keer een bericht: {names}
+	There more than once, written to once: {names}	Meer dan eens aanwezig, één bericht: {names}
+	No field has this name, it goes as it is: {names}	Geen veld heet zo, het gaat ongewijzigd weg: {names}
+	A field in a link's address isn't filled in: {names}	Een veld in het adres van een koppeling wordt niet ingevuld: {names}
+	{names} and {n} more	{names} en nog {n}
+	Insert a field	Een veld invoegen
+	Stop the mail merge	Samenvoegen beëindigen
+	The person before	De vorige persoon
+	The next person	De volgende persoon
+	Back to the text	Terug naar de tekst
+	Each person in To gets a message of their own, with their name and what you know of them in it	Elke persoon in Aan krijgt een eigen bericht, met de naam en wat u van die persoon weet
+	A reply or a forward goes to the people in it, not to a list	Een antwoord of doorgestuurd bericht gaat naar de betrokkenen, niet naar een lijst
+	a reply or a forward can't be a mail merge	een antwoord of doorgestuurd bericht kan niet worden samengevoegd
+	empty Cc and Bcc: whoever is there would get every message of the mail merge	maak Cc en Bcc leeg: wie daar staat, zou elk bericht krijgen
+	a mail merge can't be signed or encrypted: turn Sign and Encrypt off	samengevoegde berichten kunnen niet worden ondertekend of versleuteld: zet Ondertekenen en Versleutelen uit
+	take the mail merge's list again: a draft doesn't keep it	neem de lijst opnieuw: een concept bewaart die niet
+	empty To: the people of the mail merge are the file's	maak Aan leeg: de personen komen uit het bestand
+	the mail merge has no one to write to	er is niemand om naar te schrijven
+	a mail merge writes to 1,000 people at most	er kan aan hoogstens 1.000 personen worden geschreven
+	a mail merge writes to 1,000 people at most, and this file has: {error}	er kan aan hoogstens 1.000 personen worden geschreven, en dit bestand heeft er: {error}
+	the messages of the mail merge come to more than 200 MB together: share the files as links instead	de berichten zijn samen groter dan 200 MB: deel de bestanden liever als koppeling
+	choose the contacts to write to	kies de contactpersonen om naar te schrijven
+	too many messages sent are being followed up already: take the follow-up flag off the mail merge	er worden al te veel verzonden berichten opgevolgd: haal de opvolgmarkering weg
+	what's written in place of the empty fields is too long	wat in plaats van de lege velden komt, is te lang
+	this file is too big for a list of people	dit bestand is te groot voor een lijst met personen
+	this is a spreadsheet's own file: save it as CSV there, then take that one	dit is het eigen bestand van een rekenblad: sla het daar op als CSV en neem dat bestand
+	this file has no one in it	er staat niemand in dit bestand
+	no column of this file has email addresses	geen enkele kolom van dit bestand bevat e-mailadressen
+	the mail merge was cancelled	het samenvoegen is geannuleerd
+	an internal error stopped the mail merge: nothing of it was sent	een interne fout heeft het samenvoegen gestopt: er is niets van verzonden
+	some messages of the mail merge aren't in the Outbox: none of them is sent	er ontbreken berichten in Postvak UIT: er wordt er geen verzonden
+	the Outbox couldn't keep it: {error}	Postvak UIT kon het niet bewaren: {error}
+	nobody sees anybody else's address in a mail merge	bij samenvoegen ziet niemand het adres van een ander
+	Quatrelle stopped as it was being sent	Quatrelle stopte terwijl het werd verzonden
+	the Outbox couldn't be written: {error}	er kon niet naar Postvak UIT worden geschreven: {error}
+	it refused the messages before this one the same way: {error}	de server weigerde de vorige berichten op dezelfde manier: {error}
+	Click to pick everyone under it together	Klik om iedereen eronder samen te selecteren
+	Cancel the mail merge being made	Het samenvoegen dat wordt voorbereid annuleren
+	Mail merges going	Lopende samenvoegingen
+	The column of the addresses	De kolom met de adressen
+	Write in place of an empty field	Schrijven in plaats van een leeg veld
+	leave it empty	leeg laten

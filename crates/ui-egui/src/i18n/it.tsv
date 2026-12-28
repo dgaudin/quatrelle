@@ -5633,3 +5633,99 @@ Outlook folder	Journal	Diario
 	Tentatively accepted in their calendar.	Accettata provvisoriamente nel suo calendario.
 	Tentatively accepted in the name of {who}	Accettata provvisoriamente a nome di {who}
 	this changed meanwhile, and nothing was sent: look at it again, then answer	nel frattempo è cambiato, e non è stato inviato nulla: guarda di nuovo, poi rispondi
+	Mail merge	Stampa unione
+	Mail merge…	Stampa unione…
+	Take a list from a file	Prendi un elenco da un file
+	Take a list from a file…	Prendi un elenco da un file…
+	Lists (.csv)	Elenchi (.csv)
+	No contacts were picked together: the mail merge is to everyone shown ({count})	Nessun gruppo di contatti era selezionato: la stampa unione è per tutti quelli visualizzati ({count})
+	Mail merge: all {count} messages were sent	Stampa unione: tutti i {count} messaggi sono stati inviati
+	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	Stampa unione: {sent} messaggi inviati su {of}, gli altri sono stati tolti da Posta in uscita
+	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	Stampa unione: {sent} messaggi inviati su {of}, gli altri sono in Posta in uscita, ognuno con il motivo
+	Mail merge: its {count} messages will be sent {when}	Stampa unione: i suoi {count} messaggi partiranno {when}
+	The mail merge “{subject}” was cut short before it was ready: nothing of it was sent	La stampa unione “{subject}” è stata interrotta prima di essere pronta: non ne è partito nulla
+	The mail merge was cancelled: nothing of it was sent	La stampa unione è stata annullata: non ne è partito nulla
+	{count} columns of the list past the 64th aren't fields	{count} colonne dell’elenco oltre la 64ª non sono campi
+	The message is an ordinary one again: everyone in To sees who else is	Il messaggio è di nuovo normale: ognuno in A vede gli altri
+	waiting for the server	in attesa del server
+	Stop what hasn't gone	Ferma ciò che non è partito
+	What went stays sent; the rest is taken out of the Outbox	Ciò che è partito resta inviato; il resto viene tolto da Posta in uscita
+	Mail merge: stopping, {sent} of {of} sent	Stampa unione: arresto in corso, {sent} inviati su {of}
+	Mail merge: {n} messages go {when}	Stampa unione: {n} messaggi partono {when}
+	Mail merge: {sent} of {of} sent	Stampa unione: {sent} inviati su {of}
+	“{subject}” waits: {error}	“{subject}” attende: {error}
+	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	Un messaggio personale a ciascuno dei contatti selezionati, o a tutti quelli visualizzati se non ne sono selezionati più d’uno
+	They go	Partenza
+	Nobody sees anybody else's address. They go one after the other, and can be stopped on the way.	Nessuno vede l’indirizzo degli altri. I messaggi partono uno dopo l’altro e si possono fermare lungo il percorso.
+	Send 1 message	Invia 1 messaggio
+	Send {n} messages	Invia {n} messaggi
+	Send the mail merge?	Inviare la stampa unione?
+	{field}: empty for {n} people, nothing is written there	{field}: vuoto per {n} persone, lì non viene scritto nulla
+	{field}: empty for {n} people, “{text}” is written there	{field}: vuoto per {n} persone, lì viene scritto “{text}”
+	{n} messages would have no subject	{n} messaggi non avrebbero oggetto
+	{n} values were too long, and are cut at 2,000 characters	{n} valori troppo lunghi vengono tagliati a 2.000 caratteri
+	{n}, one for each person	{n}, uno per persona
+	about {size} together	circa {size} in tutto
+	Mail merge: a message to 1 person	Stampa unione: un messaggio a 1 persona
+	Mail merge: a message of their own to each of the {n} people	Stampa unione: un messaggio a ciascuna delle {n} persone
+	Put in the text or the subject, where the cursor is, what each person's message says there	Inserisci nel testo o nell’oggetto, dove si trova il cursore, ciò che il messaggio di ognuno dirà lì
+	The message as each person gets it, one after the other	Il messaggio come lo riceve ciascuno, uno dopo l’altro
+	A CSV file, as a spreadsheet saves one: a row a person, each column a field	Un file CSV, come lo salva un foglio di calcolo: una riga per persona, ogni colonna un campo
+	The message is an ordinary one again; what's written stays	Il messaggio torna normale; ciò che è scritto resta
+	None has gone yet	Nessuno è ancora partito
+	Reading the list…	Lettura dell’elenco…
+	Their addresses are in the column	I loro indirizzi sono nella colonna
+	The people of the contact groups in To come in as you send	Le persone dei gruppi di contatti in A si aggiungono all’invio
+	no address	nessun indirizzo
+	not an email address	non è un indirizzo e-mail
+	several addresses in one	più indirizzi in uno
+	a line that can't be read	riga illeggibile
+	The {n} people of {file}	Le {n} persone di {file}
+	Making the messages: {done} of {total}	Preparazione dei messaggi: {done} di {total}
+	{n} of {total}	{n} di {total}
+	The list was {file}: a draft doesn't keep it	L’elenco era {file}: una bozza non lo conserva
+	{field}: empty for {n} people. Write instead:	{field}: vuoto per {n} persone. Scrivi al suo posto:
+	{why} ({names})	{why} ({names})
+	Left out: {n}. {why}	Escluse: {n}. {why}
+	There more than once, a message for each time: {names}	Presenti più volte, un messaggio per ogni volta: {names}
+	There more than once, written to once: {names}	Presenti più volte, un solo messaggio: {names}
+	No field has this name, it goes as it is: {names}	Nessun campo ha questo nome, parte così com’è: {names}
+	A field in a link's address isn't filled in: {names}	Un campo nell’indirizzo di un collegamento non viene compilato: {names}
+	{names} and {n} more	{names} e altri {n}
+	Insert a field	Inserisci un campo
+	Stop the mail merge	Interrompi la stampa unione
+	The person before	La persona precedente
+	The next person	La persona successiva
+	Back to the text	Torna al testo
+	Each person in To gets a message of their own, with their name and what you know of them in it	Ogni persona in A riceve un messaggio tutto suo, con il suo nome e ciò che sai di lei
+	A reply or a forward goes to the people in it, not to a list	Una risposta o un inoltro va alle persone coinvolte, non a un elenco
+	a reply or a forward can't be a mail merge	una risposta o un inoltro non può essere una stampa unione
+	empty Cc and Bcc: whoever is there would get every message of the mail merge	svuota Cc e Ccn: chi si trova lì riceverebbe ogni messaggio della stampa unione
+	a mail merge can't be signed or encrypted: turn Sign and Encrypt off	una stampa unione non può essere firmata né crittografata: disattiva Firma e Crittografa
+	take the mail merge's list again: a draft doesn't keep it	riprendi l’elenco della stampa unione: una bozza non lo conserva
+	empty To: the people of the mail merge are the file's	svuota A: le persone della stampa unione sono quelle del file
+	the mail merge has no one to write to	la stampa unione non ha nessuno a cui scrivere
+	a mail merge writes to 1,000 people at most	una stampa unione scrive al massimo a 1.000 persone
+	a mail merge writes to 1,000 people at most, and this file has: {error}	una stampa unione scrive al massimo a 1.000 persone, e questo file ne ha: {error}
+	the messages of the mail merge come to more than 200 MB together: share the files as links instead	i messaggi della stampa unione superano in tutto i 200 MB: condividi i file come collegamenti
+	choose the contacts to write to	scegli i contatti a cui scrivere
+	too many messages sent are being followed up already: take the follow-up flag off the mail merge	troppi messaggi inviati sono già da seguire: togli il contrassegno di completamento dalla stampa unione
+	what's written in place of the empty fields is too long	ciò che è scritto al posto dei campi vuoti è troppo lungo
+	this file is too big for a list of people	questo file è troppo grande per un elenco di persone
+	this is a spreadsheet's own file: save it as CSV there, then take that one	è il file proprio di un foglio di calcolo: salvalo lì come CSV, poi prendi quello
+	this file has no one in it	questo file non contiene nessuno
+	no column of this file has email addresses	nessuna colonna di questo file contiene indirizzi e-mail
+	the mail merge was cancelled	la stampa unione è stata annullata
+	an internal error stopped the mail merge: nothing of it was sent	un errore interno ha fermato la stampa unione: non ne è partito nulla
+	some messages of the mail merge aren't in the Outbox: none of them is sent	alcuni messaggi della stampa unione mancano in Posta in uscita: non ne viene inviato nessuno
+	the Outbox couldn't keep it: {error}	Posta in uscita non ha potuto conservarlo: {error}
+	nobody sees anybody else's address in a mail merge	in una stampa unione nessuno vede l’indirizzo degli altri
+	Quatrelle stopped as it was being sent	Quatrelle si è fermato durante l’invio
+	the Outbox couldn't be written: {error}	non è stato possibile scrivere in Posta in uscita: {error}
+	it refused the messages before this one the same way: {error}	ha rifiutato allo stesso modo i messaggi precedenti: {error}
+	Click to pick everyone under it together	Fai clic per selezionare insieme tutte le persone sottostanti
+	Cancel the mail merge being made	Annulla la stampa unione in preparazione
+	Mail merges going	Stampe unioni in corso
+	The column of the addresses	La colonna degli indirizzi
+	Write in place of an empty field	Scrivi al posto di un campo vuoto
+	leave it empty	lasciare vuoto

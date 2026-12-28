@@ -731,6 +731,11 @@ impl MailApp {
                 let paths = self.file_answer(FileAsk::Attach, Action::AttachFiles).unwrap_or_default();
                 self.attach_or_offer(paths);
             }
+            Action::PickMergeFile => {
+                if let Some(path) = self.file_answer_one(FileAsk::MergeList, Action::PickMergeFile) {
+                    self.run("compose.mergeFile", json!({"path": path.to_string_lossy()}));
+                }
+            }
             Action::AttachPaths(paths) => self.attach_or_offer(paths),
             Action::LinkRights(link) => self.link_rights(link),
         }

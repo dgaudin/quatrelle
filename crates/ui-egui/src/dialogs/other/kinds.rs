@@ -105,6 +105,7 @@ impl Dialog {
                 | Dialog::EmptySubject
                 | Dialog::CtrlEnter { .. }
                 | Dialog::SendCheck(_)
+                | Dialog::Merge(_)
                 | Dialog::NoAttachment
                 | Dialog::Spelling(_)
                 | Dialog::WordCount(..)

@@ -192,6 +192,8 @@ impl PeopleFields {
 
     /// The message's four fields made ready, their text cloned only when it changed.
     pub(crate) fn prepare_compose(&mut self, s: &mut Session, id: u64, account: &str) {
+        let merging = s.all_composes().any(|c| c.id == id && c.merge.is_some());
+        self.fields.entry(FieldId { window: id, name: "to" }).or_default().merging(merging);
         for name in COMPOSE_FIELDS {
             let field = FieldId { window: id, name };
             let Some(text) = compose_text(s, field) else { continue };

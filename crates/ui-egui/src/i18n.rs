@@ -477,6 +477,25 @@ pub fn quote_words(lang: Lang) -> quatrelle_engine::mime::QuoteWords {
     words
 }
 
+/// The names a contact's fields have in a mail merge, in `lang`: as they're written in the message.
+pub fn merge_names(lang: Lang) -> quatrelle_engine::model::merge::Names {
+    use quatrelle_engine::model::merge::Detail;
+    let before = CURRENT.replace(lang);
+    let name = |d: Detail| match d {
+        Detail::FirstName => tl!("First name"),
+        Detail::LastName => tl!("Last name"),
+        Detail::FullName => tl!("Full name"),
+        Detail::Company => tl!("Company"),
+        Detail::JobTitle => tl!("Job title"),
+        Detail::Email => tl!("Email address"),
+        Detail::Phone => tl!("Phone"),
+        Detail::City => tl!("City"),
+    };
+    let names = Detail::ALL.into_iter().map(|d| (d, name(d).to_string())).collect();
+    CURRENT.set(before);
+    names
+}
+
 /// The words of the block of Nextcloud links in `lang`, as written (they go into the message),
 /// and the name of the folder big files are put up in.
 pub fn link_words(lang: Lang) -> quatrelle_engine::mime::LinkWords {

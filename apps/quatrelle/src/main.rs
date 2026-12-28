@@ -716,6 +716,8 @@ fn run(
             if args.iter().any(|a| a == "--high-contrast") {
                 app.ui.high_contrast = true;
             }
+            // Mail merges are made on a thread of their own from the start, those given as commands too.
+            app.defer_merges();
             desktop::start::run_start_commands(&mut app, &args);
             for h in &handed {
                 app.open_handed(h);

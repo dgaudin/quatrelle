@@ -28,7 +28,7 @@ pub(crate) use actions::cleaned_on_written_host;
 pub(crate) use actions::{PictureAsk, mail_button_words};
 pub use alt_code::alt_codes;
 pub use chrome::MIN_WINDOW_SIZE;
-pub(crate) use chrome::{ProgressWindow, SearchDrop, scope_label};
+pub(crate) use chrome::{ProgressWindow, SearchDrop, progress_line, scope_label};
 #[cfg(test)]
 pub(crate) use chrome::{close_all_items, tabs_of};
 pub(crate) use chrome::{junk_menu, quick_steps_menu, run_quick_step};

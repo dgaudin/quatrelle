@@ -244,6 +244,10 @@ impl Services for Desktop {
                 let d = self.dialog(tl!("Import contacts"), Open).filter(tl!("Contacts (.csv, .vcf)"), &["csv", "vcf"]);
                 (d.filter(tl!("All files"), &["*"]), Some(false))
             }
+            FileAsk::MergeList => {
+                let d = self.dialog(tl!("Take a list from a file"), Open).filter(tl!("Lists (.csv)"), &["csv", "tsv", "txt"]);
+                (d.filter(tl!("All files"), &["*"]), Some(false))
+            }
             FileAsk::DataFile => {
                 // Where the data files are (a removed account's stays there), as Outlook opens its own.
                 let d = file_dialogs::FileRequest::new(tl!("Open data file"), Open).at(self.data.clone().filter(|d| d.is_dir()));

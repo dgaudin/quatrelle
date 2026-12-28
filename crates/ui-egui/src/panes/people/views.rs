@@ -166,7 +166,13 @@ pub(super) fn phone_list(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut 
                 let p = match line {
                     Row::Head(name, n) => {
                         ui.add_space(6.0);
-                        ui.label(RichText::new(format!("{name} ({n})")).font(theme::bold(12.5)).color(t.accent));
+                        let text = RichText::new(format!("{name} ({n})")).font(theme::bold(12.5)).color(t.accent);
+                        let r = ui.add(egui::Label::new(text).sense(Sense::click())).on_hover_text(tl!("Click to pick everyone under it together"));
+                        let under = || -> Vec<String> {
+                            let people = rows.iter().skip(i.saturating_add(1)).take(*n);
+                            people.filter_map(|r| if let Row::Person(p) = r { Some(p.card.uid.clone()) } else { None }).collect()
+                        };
+                        super::picking::heading(s, st, &r, under, acts);
                         ui.add_space(2.0);
                         continue;
                     }

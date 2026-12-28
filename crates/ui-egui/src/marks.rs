@@ -91,6 +91,24 @@ impl MailApp {
         }
     }
 
+    /// From now on, a mail merge's messages are made on a lane of their own, where there is one:
+    /// hundreds of them, with their files, take seconds. Those of a merge cut short as Quatrelle
+    /// stopped are cleared away first: none of them went.
+    pub fn defer_merges(&mut self) {
+        self.session.drop_unfinished_merges();
+        let on = self.services.has_background();
+        self.session.defer_merges(on);
+    }
+
+    /// The mail merges' work waiting goes to its lane, or is done here when no lane takes it.
+    pub(crate) fn send_merge_work(&mut self) {
+        let Some(work) = self.session.take_merge_work() else { return };
+        let run = Box::new(move || work.run());
+        if let Err(work) = self.services.background(Lane::Merging, Work { run, cancelled: Arc::new(AtomicBool::new(false)), first: false }) {
+            (work.run)();
+        }
+    }
+
     /// The files attached are read for search on a lane of their own while nobody is at the window,
     /// and never here.
     pub(crate) fn send_files_work(&mut self) {

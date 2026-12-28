@@ -5631,3 +5631,99 @@ Outlook folder	Journal	履歴
 	Tentatively accepted in their calendar.	相手の予定表では仮承諾済みです。
 	Tentatively accepted in the name of {who}	{who} の名前で仮承諾しました
 	this changed meanwhile, and nothing was sent: look at it again, then answer	その間に変更されたため、何も送信していません。もう一度確認してから返答してください
+	Mail merge	差し込みメール
+	Mail merge…	差し込みメール…
+	Take a list from a file	ファイルから一覧を読み込む
+	Take a list from a file…	ファイルから一覧を読み込む…
+	Lists (.csv)	一覧 (.csv)
+	No contacts were picked together: the mail merge is to everyone shown ({count})	複数の連絡先が選択されていなかったため、表示中の全員 ({count}) に宛てた差し込みメールです
+	Mail merge: all {count} messages were sent	差し込みメール: {count} 件すべてを送信しました
+	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	差し込みメール: {of} 件中 {sent} 件を送信しました。残りは送信トレイから取り除きました
+	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	差し込みメール: {of} 件中 {sent} 件を送信しました。残りは理由とともに送信トレイにあります
+	Mail merge: its {count} messages will be sent {when}	差し込みメール: {count} 件を {when} に送信します
+	The mail merge “{subject}” was cut short before it was ready: nothing of it was sent	差し込みメール「{subject}」は準備が整う前に中断されました。1 件も送信されていません
+	The mail merge was cancelled: nothing of it was sent	差し込みメールを取り消しました。1 件も送信されていません
+	{count} columns of the list past the 64th aren't fields	一覧の 65 列目以降の {count} 列はフィールドになりません
+	The message is an ordinary one again: everyone in To sees who else is	通常のメッセージに戻りました。宛先の全員に、ほかの宛先が見えます
+	waiting for the server	サーバーを待っています
+	Stop what hasn't gone	未送信分を中止
+	What went stays sent; the rest is taken out of the Outbox	送信済みのものはそのままです。残りは送信トレイから取り除かれます
+	Mail merge: stopping, {sent} of {of} sent	差し込みメール: 中止しています。{of} 件中 {sent} 件を送信済み
+	Mail merge: {n} messages go {when}	差し込みメール: {n} 件を {when} に送信
+	Mail merge: {sent} of {of} sent	差し込みメール: {of} 件中 {sent} 件を送信済み
+	“{subject}” waits: {error}	「{subject}」は待機中です: {error}
+	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	選択した連絡先それぞれに 1 件ずつ送ります。複数選択していないときは、表示中の全員が対象です
+	They go	送信日時
+	Nobody sees anybody else's address. They go one after the other, and can be stopped on the way.	ほかの人のアドレスは誰にも見えません。1 件ずつ順に送信され、途中で中止できます。
+	Send 1 message	1 件を送信
+	Send {n} messages	{n} 件を送信
+	Send the mail merge?	差し込みメールを送信しますか?
+	{field}: empty for {n} people, nothing is written there	{field}: {n} 人分が空です。そこには何も入りません
+	{field}: empty for {n} people, “{text}” is written there	{field}: {n} 人分が空です。代わりに「{text}」が入ります
+	{n} messages would have no subject	{n} 件は件名がありません
+	{n} values were too long, and are cut at 2,000 characters	長すぎる値 {n} 個は 2,000 文字で切り詰められます
+	{n}, one for each person	{n} 件 (1 人 1 件)
+	about {size} together	合計で約 {size}
+	Mail merge: a message to 1 person	差し込みメール: 1 人に 1 件
+	Mail merge: a message of their own to each of the {n} people	差し込みメール: {n} 人それぞれに 1 件ずつ
+	Put in the text or the subject, where the cursor is, what each person's message says there	本文または件名のカーソル位置に、一人ひとりのメッセージに入る内容を挿入します
+	The message as each person gets it, one after the other	一人ひとりに届くメッセージを順に表示します
+	A CSV file, as a spreadsheet saves one: a row a person, each column a field	表計算ソフトで保存した CSV ファイル。1 行が 1 人、各列がフィールドになります
+	The message is an ordinary one again; what's written stays	通常のメッセージに戻ります。書いた内容は残ります
+	None has gone yet	まだ 1 件も送信されていません
+	Reading the list…	一覧を読み込んでいます…
+	Their addresses are in the column	アドレスが入っている列
+	The people of the contact groups in To come in as you send	宛先の連絡先グループのメンバーは、送信するときに加わります
+	no address	アドレスなし
+	not an email address	メールアドレスではない
+	several addresses in one	1 か所に複数のアドレス
+	a line that can't be read	読み取れない行
+	The {n} people of {file}	{file} の {n} 人
+	Making the messages: {done} of {total}	メッセージを作成中: {done}/{total}
+	{n} of {total}	{n}/{total}
+	The list was {file}: a draft doesn't keep it	一覧は {file} でした。下書きには保存されません
+	{field}: empty for {n} people. Write instead:	{field}: {n} 人分が空です。代わりに入れる内容:
+	{why} ({names})	{why} ({names})
+	Left out: {n}. {why}	除外: {n} 人。{why}
+	There more than once, a message for each time: {names}	重複しています。そのつど 1 件ずつ送信します: {names}
+	There more than once, written to once: {names}	重複しています。送信は 1 件だけです: {names}
+	No field has this name, it goes as it is: {names}	この名前のフィールドはありません。そのまま送信されます: {names}
+	A field in a link's address isn't filled in: {names}	リンク先アドレス内のフィールドには値が入りません: {names}
+	{names} and {n} more	{names} ほか {n} 件
+	Insert a field	フィールドを挿入
+	Stop the mail merge	差し込みメールをやめる
+	The person before	前の人
+	The next person	次の人
+	Back to the text	本文に戻る
+	Each person in To gets a message of their own, with their name and what you know of them in it	宛先の一人ひとりに、名前や登録済みの情報を入れた別々のメッセージを送ります
+	A reply or a forward goes to the people in it, not to a list	返信や転送は、やり取りしている人に送るもので、一覧には送れません
+	a reply or a forward can't be a mail merge	返信や転送を差し込みメールにすることはできません
+	empty Cc and Bcc: whoever is there would get every message of the mail merge	CC と BCC を空にしてください。そこにいる人に、差し込みメールがすべて届いてしまいます
+	a mail merge can't be signed or encrypted: turn Sign and Encrypt off	差し込みメールは署名も暗号化もできません。「署名」と「暗号化」をオフにしてください
+	take the mail merge's list again: a draft doesn't keep it	差し込みメールの一覧をもう一度読み込んでください。下書きには保存されません
+	empty To: the people of the mail merge are the file's	宛先を空にしてください。差し込みメールの相手はファイルの人です
+	the mail merge has no one to write to	差し込みメールの相手がいません
+	a mail merge writes to 1,000 people at most	差し込みメールの相手は最大 1,000 人です
+	a mail merge writes to 1,000 people at most, and this file has: {error}	差し込みメールの相手は最大 1,000 人ですが、このファイルの人数は: {error}
+	the messages of the mail merge come to more than 200 MB together: share the files as links instead	差し込みメールの合計が 200 MB を超えています。ファイルはリンクで共有してください
+	choose the contacts to write to	送る相手の連絡先を選んでください
+	too many messages sent are being followed up already: take the follow-up flag off the mail merge	フラグ付きの送信済みメッセージが多すぎます。差し込みメールのフラグを外してください
+	what's written in place of the empty fields is too long	空のフィールドの代わりに入れる内容が長すぎます
+	this file is too big for a list of people	このファイルは一覧として大きすぎます
+	this is a spreadsheet's own file: save it as CSV there, then take that one	表計算ソフト独自の形式です。CSV として保存し、そのファイルを選んでください
+	this file has no one in it	このファイルには誰も含まれていません
+	no column of this file has email addresses	このファイルにはメールアドレスの列がありません
+	the mail merge was cancelled	差し込みメールは取り消されました
+	an internal error stopped the mail merge: nothing of it was sent	内部エラーで差し込みメールが中断されました。1 件も送信されていません
+	some messages of the mail merge aren't in the Outbox: none of them is sent	差し込みメールの一部が送信トレイにないため、1 件も送信しません
+	the Outbox couldn't keep it: {error}	送信トレイに保存できませんでした: {error}
+	nobody sees anybody else's address in a mail merge	差し込みメールでは、ほかの人のアドレスは誰にも見えません
+	Quatrelle stopped as it was being sent	送信中に Quatrelle が終了しました
+	the Outbox couldn't be written: {error}	送信トレイに書き込めませんでした: {error}
+	it refused the messages before this one the same way: {error}	これより前のメッセージも同じ理由で拒否されました: {error}
+	Click to pick everyone under it together	クリックすると、この下の全員をまとめて選択します
+	Cancel the mail merge being made	作成中の差し込みメールを取り消す
+	Mail merges going	進行中の差し込みメール
+	The column of the addresses	アドレスの列
+	Write in place of an empty field	空のフィールドの代わりに入れる
+	leave it empty	空のままにする

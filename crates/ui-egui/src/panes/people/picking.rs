@@ -51,6 +51,30 @@ pub(crate) fn picked(st: &UiState, people: &[Person]) -> Vec<String> {
     people.iter().map(|p| &p.who).filter(|u| is_picked(st, u)).cloned().collect()
 }
 
+/// `uids` picked together, the first shown.
+pub(crate) fn pick_all(st: &mut UiState, uids: &[String]) {
+    st.person = uids.first().cloned();
+    st.people_picked = Picked { with: st.person.clone().unwrap_or_default(), also: uids.iter().skip(1).cloned().collect() };
+}
+
+/// A heading of the List view (a category, a company): a click picks everyone `under` it, as
+/// Outlook's; a right-click offers what's done with them.
+pub(super) fn heading(s: &Session, st: &mut UiState, resp: &Response, under: impl Fn() -> Vec<String>, acts: &mut Vec<Action>) {
+    if resp.clicked() || resp.secondary_clicked() {
+        pick_all(st, &under());
+    }
+    resp.context_menu(|ui| {
+        if ui.button(tl!("New contact group…")).clicked() {
+            acts.push(Action::Dialog(Dialog::new_group(s, &under())));
+            ui.close();
+        }
+        if !cfg!(target_arch = "wasm32") && ui.button(tl!("Mail merge…")).clicked() {
+            acts.extend(merge_to(s, &under(), false));
+            ui.close();
+        }
+    });
+}
+
 /// A click on `uid`, one of `rows` as they're listed: alone, with Ctrl in or out of those picked,
 /// with Shift all those up to it.
 fn pick(st: &mut UiState, rows: &[&str], uid: &str, held: egui::Modifiers) {
@@ -113,6 +137,10 @@ fn menu(ui: &mut Ui, s: &Session, st: &UiState, rows: &[&str], p: &Person, acts:
         acts.push(Action::Dialog(Dialog::new_group(s, &uids)));
         ui.close();
     }
+    if !cfg!(target_arch = "wasm32") && (uids.len() > 1 || p.card.is_group()) && ui.button(tl!("Mail merge…")).clicked() {
+        acts.extend(merge_to(s, &uids, false));
+        ui.close();
+    }
     if uids.len() > 1 {
         return;
     }
@@ -123,6 +151,28 @@ fn menu(ui: &mut Ui, s: &Session, st: &UiState, rows: &[&str], p: &Person, acts:
     if let Some(e) = p.card.emails.first() {
         favorite_menu(ui, s, &e.value, acts);
     }
+}
+
+/// A mail merge to these contacts (`shown`: everyone shown, which is said), written where new mail
+/// is.
+fn merge_to(s: &Session, uids: &[String], shown: bool) -> Vec<Action> {
+    let mut acts = vec![Action::Run("compose.merge", json!({"contacts": uids, "shown": shown}))];
+    if !s.prefs.new_mail_window {
+        acts.push(Action::Run("view.module", json!({"name": "mail"})));
+    }
+    acts
+}
+
+/// The ribbon's Mail merge: to the contacts picked, when there are several or a contact group;
+/// else to everyone shown, which is said.
+pub(crate) fn mail_merge(s: &Session, st: &UiState) -> Vec<Action> {
+    let shown = super::shown(s, st);
+    let uids = picked(st, &shown);
+    let group = |uid: &String| s.person_ref(uid).is_some_and(|p| p.card.is_group());
+    if uids.len() > 1 || uids.first().is_some_and(group) {
+        return merge_to(s, &uids, false);
+    }
+    merge_to(s, &shown.iter().map(|p| p.card.uid.clone()).collect::<Vec<_>>(), true)
 }
 
 /// The window of a new contact group: of the contacts picked when there are several.

@@ -5630,3 +5630,99 @@ Outlook folder	Journal	Journal
 	Tentatively accepted in their calendar.	Im Kalender dieser Person mit Vorbehalt zugesagt.
 	Tentatively accepted in the name of {who}	Mit Vorbehalt zugesagt im Namen von {who}
 	this changed meanwhile, and nothing was sent: look at it again, then answer	dies hat sich inzwischen geändert, und es wurde nichts gesendet: Sehen Sie erneut nach und antworten Sie dann
+	Mail merge	Serienmail
+	Mail merge…	Serienmail…
+	Take a list from a file	Liste aus einer Datei übernehmen
+	Take a list from a file…	Liste aus einer Datei übernehmen…
+	Lists (.csv)	Listen (.csv)
+	No contacts were picked together: the mail merge is to everyone shown ({count})	Es waren keine Kontakte zusammen ausgewählt: Die Serienmail geht an alle angezeigten ({count})
+	Mail merge: all {count} messages were sent	Serienmail: Alle {count} Nachrichten wurden gesendet
+	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	Serienmail: {sent} von {of} Nachrichten wurden gesendet, die übrigen aus dem Postausgang genommen
+	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	Serienmail: {sent} von {of} Nachrichten wurden gesendet, die übrigen liegen mit dem jeweiligen Grund im Postausgang
+	Mail merge: its {count} messages will be sent {when}	Serienmail: Ihre {count} Nachrichten werden gesendet: {when}
+	The mail merge “{subject}” was cut short before it was ready: nothing of it was sent	Die Serienmail „{subject}“ wurde abgebrochen, bevor sie bereit war: Nichts davon wurde gesendet
+	The mail merge was cancelled: nothing of it was sent	Die Serienmail wurde abgebrochen: Nichts davon wurde gesendet
+	{count} columns of the list past the 64th aren't fields	{count} Spalten der Liste nach der 64. sind keine Felder
+	The message is an ordinary one again: everyone in To sees who else is	Die Nachricht ist wieder eine gewöhnliche: Alle unter „An“ sehen, wer sonst noch dort steht
+	waiting for the server	wartet auf den Server
+	Stop what hasn't gone	Noch nicht Gesendetes stoppen
+	What went stays sent; the rest is taken out of the Outbox	Gesendetes bleibt gesendet; der Rest wird aus dem Postausgang genommen
+	Mail merge: stopping, {sent} of {of} sent	Serienmail: wird gestoppt, {sent} von {of} gesendet
+	Mail merge: {n} messages go {when}	Serienmail: {n} Nachrichten gehen ab: {when}
+	Mail merge: {sent} of {of} sent	Serienmail: {sent} von {of} gesendet
+	“{subject}” waits: {error}	„{subject}“ wartet: {error}
+	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	Eine eigene Nachricht an jeden ausgewählten Kontakt, oder an alle angezeigten, wenn nicht mehrere ausgewählt sind
+	They go	Versand
+	Nobody sees anybody else's address. They go one after the other, and can be stopped on the way.	Niemand sieht die Adresse der anderen. Die Nachrichten gehen eine nach der anderen ab und können unterwegs gestoppt werden.
+	Send 1 message	1 Nachricht senden
+	Send {n} messages	{n} Nachrichten senden
+	Send the mail merge?	Serienmail senden?
+	{field}: empty for {n} people, nothing is written there	{field}: leer bei {n} Personen, dort steht dann nichts
+	{field}: empty for {n} people, “{text}” is written there	{field}: leer bei {n} Personen, dort steht dann „{text}“
+	{n} messages would have no subject	{n} Nachrichten hätten keinen Betreff
+	{n} values were too long, and are cut at 2,000 characters	{n} zu lange Werte werden nach 2.000 Zeichen abgeschnitten
+	{n}, one for each person	{n}, eine pro Person
+	about {size} together	insgesamt etwa {size}
+	Mail merge: a message to 1 person	Serienmail: eine Nachricht an 1 Person
+	Mail merge: a message of their own to each of the {n} people	Serienmail: eine eigene Nachricht an jede der {n} Personen
+	Put in the text or the subject, where the cursor is, what each person's message says there	An der Cursorposition in Text oder Betreff einfügen, was in der Nachricht jeder Person dort steht
+	The message as each person gets it, one after the other	Die Nachricht, wie jede Person sie erhält, eine nach der anderen
+	A CSV file, as a spreadsheet saves one: a row a person, each column a field	Eine CSV-Datei, wie eine Tabellenkalkulation sie speichert: eine Zeile pro Person, jede Spalte ein Feld
+	The message is an ordinary one again; what's written stays	Die Nachricht ist wieder eine gewöhnliche; das Geschriebene bleibt
+	None has gone yet	Noch ist keine gesendet
+	Reading the list…	Liste wird gelesen…
+	Their addresses are in the column	Die Adressen stehen in der Spalte
+	The people of the contact groups in To come in as you send	Die Personen der Kontaktgruppen unter „An“ kommen beim Senden hinzu
+	no address	keine Adresse
+	not an email address	keine E-Mail-Adresse
+	several addresses in one	mehrere Adressen in einer
+	a line that can't be read	nicht lesbare Zeile
+	The {n} people of {file}	Die {n} Personen aus {file}
+	Making the messages: {done} of {total}	Nachrichten werden erstellt: {done} von {total}
+	{n} of {total}	{n} von {total}
+	The list was {file}: a draft doesn't keep it	Die Liste war {file}: Ein Entwurf bewahrt sie nicht auf
+	{field}: empty for {n} people. Write instead:	{field}: leer bei {n} Personen. Stattdessen schreiben:
+	{why} ({names})	{why} ({names})
+	Left out: {n}. {why}	Ausgelassen: {n}. {why}
+	There more than once, a message for each time: {names}	Mehrfach vorhanden, jedes Mal eine Nachricht: {names}
+	There more than once, written to once: {names}	Mehrfach vorhanden, nur eine Nachricht: {names}
+	No field has this name, it goes as it is: {names}	Kein Feld heißt so, es geht unverändert ab: {names}
+	A field in a link's address isn't filled in: {names}	Ein Feld in der Adresse eines Links wird nicht ausgefüllt: {names}
+	{names} and {n} more	{names} und {n} weitere
+	Insert a field	Feld einfügen
+	Stop the mail merge	Serienmail beenden
+	The person before	Vorige Person
+	The next person	Nächste Person
+	Back to the text	Zurück zum Text
+	Each person in To gets a message of their own, with their name and what you know of them in it	Jede Person unter „An“ erhält eine eigene Nachricht, mit ihrem Namen und dem, was Sie über sie wissen
+	A reply or a forward goes to the people in it, not to a list	Eine Antwort oder Weiterleitung geht an die Beteiligten, nicht an eine Liste
+	a reply or a forward can't be a mail merge	eine Antwort oder Weiterleitung kann keine Serienmail sein
+	empty Cc and Bcc: whoever is there would get every message of the mail merge	leeren Sie Cc und Bcc: Wer dort steht, würde jede Nachricht der Serienmail erhalten
+	a mail merge can't be signed or encrypted: turn Sign and Encrypt off	eine Serienmail kann weder signiert noch verschlüsselt werden: Schalten Sie Signieren und Verschlüsseln aus
+	take the mail merge's list again: a draft doesn't keep it	übernehmen Sie die Liste der Serienmail erneut: Ein Entwurf bewahrt sie nicht auf
+	empty To: the people of the mail merge are the file's	leeren Sie „An“: Die Personen der Serienmail kommen aus der Datei
+	the mail merge has no one to write to	die Serienmail hat keine Empfänger
+	a mail merge writes to 1,000 people at most	eine Serienmail geht an höchstens 1.000 Personen
+	a mail merge writes to 1,000 people at most, and this file has: {error}	eine Serienmail geht an höchstens 1.000 Personen, und diese Datei hat: {error}
+	the messages of the mail merge come to more than 200 MB together: share the files as links instead	die Nachrichten der Serienmail ergeben zusammen mehr als 200 MB: Teilen Sie die Dateien stattdessen als Links
+	choose the contacts to write to	wählen Sie die Kontakte aus, an die Sie schreiben möchten
+	too many messages sent are being followed up already: take the follow-up flag off the mail merge	es werden bereits zu viele gesendete Nachrichten nachverfolgt: Nehmen Sie die Nachverfolgung von der Serienmail
+	what's written in place of the empty fields is too long	der Ersatztext für die leeren Felder ist zu lang
+	this file is too big for a list of people	diese Datei ist zu groß für eine Personenliste
+	this is a spreadsheet's own file: save it as CSV there, then take that one	das ist das eigene Dateiformat einer Tabellenkalkulation: Speichern Sie sie dort als CSV und nehmen Sie dann diese Datei
+	this file has no one in it	in dieser Datei steht niemand
+	no column of this file has email addresses	keine Spalte dieser Datei enthält E-Mail-Adressen
+	the mail merge was cancelled	die Serienmail wurde abgebrochen
+	an internal error stopped the mail merge: nothing of it was sent	ein interner Fehler hat die Serienmail gestoppt: Nichts davon wurde gesendet
+	some messages of the mail merge aren't in the Outbox: none of them is sent	einige Nachrichten der Serienmail fehlen im Postausgang: Keine davon wird gesendet
+	the Outbox couldn't keep it: {error}	der Postausgang konnte es nicht aufbewahren: {error}
+	nobody sees anybody else's address in a mail merge	in einer Serienmail sieht niemand die Adresse der anderen
+	Quatrelle stopped as it was being sent	Quatrelle wurde beendet, während sie gesendet wurde
+	the Outbox couldn't be written: {error}	in den Postausgang konnte nicht geschrieben werden: {error}
+	it refused the messages before this one the same way: {error}	er hat die Nachrichten davor genauso abgelehnt: {error}
+	Click to pick everyone under it together	Klicken, um alle darunter zusammen auszuwählen
+	Cancel the mail merge being made	Vorbereitung der Serienmail abbrechen
+	Mail merges going	Laufende Serienmails
+	The column of the addresses	Die Spalte mit den Adressen
+	Write in place of an empty field	Anstelle eines leeren Felds schreiben
+	leave it empty	leer lassen

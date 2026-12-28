@@ -97,6 +97,14 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
         {
             acts.push(Action::Dialog(Dialog::edit_contact(&p.who(), p.card)));
         }
+        if !cfg!(target_arch = "wasm32") {
+            let r = widgets::big_button(ui, Icon::NewMail, "Mail merge", &t, any && !crate::people::shown(s, st).is_empty());
+            if r.on_hover_text(tl!("A message of their own to each of the contacts picked, or to everyone shown when none are picked together"))
+                .clicked()
+            {
+                acts.extend(crate::people::picking::mail_merge(s, st));
+            }
+        }
     });
     groups.end(ui, &t, "Actions");
     groups.fold(ui, &t, "Share", Icon::Forward, |ui| {

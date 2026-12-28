@@ -5639,3 +5639,99 @@ Outlook folder	Journal	دفتر اليومية
 	Tentatively accepted in their calendar.	مقبول مبدئيًا في تقويمه.
 	Tentatively accepted in the name of {who}	قُبل مبدئيًا باسم {who}
 	this changed meanwhile, and nothing was sent: look at it again, then answer	تغيّر هذا في الأثناء ولم يُرسل شيء: انظر مجددًا ثم قم بالرد
+	Mail merge	دمج المراسلات
+	Mail merge…	دمج المراسلات…
+	Take a list from a file	أخذ قائمة من ملف
+	Take a list from a file…	أخذ قائمة من ملف…
+	Lists (.csv)	قوائم (‎.csv)
+	No contacts were picked together: the mail merge is to everyone shown ({count})	لم تُحدَّد جهات اتصال معًا: دمج المراسلات موجّه إلى كل من يظهر ({count})
+	Mail merge: all {count} messages were sent	دمج المراسلات: أُرسلت كل الرسائل ({count})
+	Mail merge: {sent} of {of} messages were sent, the others were taken out of the Outbox	دمج المراسلات: أُرسلت {sent} من {of} رسالة، وأُزيلت البقية من علبة الصادر
+	Mail merge: {sent} of {of} messages were sent, the others are in the Outbox, each with why	دمج المراسلات: أُرسلت {sent} من {of} رسالة، والبقية في علبة الصادر، مع سبب كل منها
+	Mail merge: its {count} messages will be sent {when}	دمج المراسلات: ستُرسل رسائله ({count}) في {when}
+	The mail merge “{subject}” was cut short before it was ready: nothing of it was sent	انقطع دمج المراسلات «{subject}» قبل أن يصبح جاهزًا: لم يُرسل منه شيء
+	The mail merge was cancelled: nothing of it was sent	أُلغي دمج المراسلات: لم يُرسل منه شيء
+	{count} columns of the list past the 64th aren't fields	‏{count} من أعمدة القائمة بعد العمود 64 ليست حقولًا
+	The message is an ordinary one again: everyone in To sees who else is	عادت الرسالة عادية: كل من في «إلى» يرى الآخرين
+	waiting for the server	بانتظار الخادم
+	Stop what hasn't gone	إيقاف ما لم يُرسل
+	What went stays sent; the rest is taken out of the Outbox	ما أُرسل يبقى مرسلًا، وتُزال البقية من علبة الصادر
+	Mail merge: stopping, {sent} of {of} sent	دمج المراسلات: يجري الإيقاف، أُرسل {sent} من {of}
+	Mail merge: {n} messages go {when}	دمج المراسلات: {n} رسائل تُرسل في {when}
+	Mail merge: {sent} of {of} sent	دمج المراسلات: أُرسل {sent} من {of}
+	“{subject}” waits: {error}	«{subject}» تنتظر: {error}
+	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	رسالة خاصة لكل جهة اتصال محددة، أو لكل من يظهر إن لم تُحدَّد عدة جهات معًا
+	They go	وقت الإرسال
+	Nobody sees anybody else's address. They go one after the other, and can be stopped on the way.	لا يرى أحد عنوان غيره. تُرسل الرسائل واحدة تلو الأخرى، ويمكن إيقافها في الطريق.
+	Send 1 message	إرسال رسالة واحدة
+	Send {n} messages	إرسال {n} رسائل
+	Send the mail merge?	إرسال دمج المراسلات؟
+	{field}: empty for {n} people, nothing is written there	{field}: فارغ لدى {n} أشخاص، ولا يُكتب شيء مكانه
+	{field}: empty for {n} people, “{text}” is written there	{field}: فارغ لدى {n} أشخاص، ويُكتب «{text}» مكانه
+	{n} messages would have no subject	{n} رسائل ستكون بلا موضوع
+	{n} values were too long, and are cut at 2,000 characters	‏{n} قيم طويلة جدًا تُقطع عند 2000 حرف
+	{n}, one for each person	{n}، واحدة لكل شخص
+	about {size} together	نحو {size} إجمالًا
+	Mail merge: a message to 1 person	دمج المراسلات: رسالة إلى شخص واحد
+	Mail merge: a message of their own to each of the {n} people	دمج المراسلات: رسالة خاصة لكل من {n} أشخاص
+	Put in the text or the subject, where the cursor is, what each person's message says there	ضع في النص أو الموضوع، حيث المؤشر، ما ستقوله رسالة كل شخص هناك
+	The message as each person gets it, one after the other	الرسالة كما يتلقاها كل شخص، واحدًا تلو الآخر
+	A CSV file, as a spreadsheet saves one: a row a person, each column a field	ملف CSV كما يحفظه برنامج جداول: صف لكل شخص، وكل عمود حقل
+	The message is an ordinary one again; what's written stays	تعود الرسالة عادية، ويبقى ما كُتب
+	None has gone yet	لم يُرسل شيء بعد
+	Reading the list…	تجري قراءة القائمة…
+	Their addresses are in the column	عناوينهم في العمود
+	The people of the contact groups in To come in as you send	ينضم أفراد مجموعات جهات الاتصال في «إلى» عند الإرسال
+	no address	بلا عنوان
+	not an email address	ليس عنوان بريد
+	several addresses in one	عدة عناوين في واحد
+	a line that can't be read	سطر تتعذر قراءته
+	The {n} people of {file}	‏{n} أشخاص من {file}
+	Making the messages: {done} of {total}	تُعدّ الرسائل: {done} من {total}
+	{n} of {total}	{n} من {total}
+	The list was {file}: a draft doesn't keep it	كانت القائمة {file}: لا تحتفظ بها المسودة
+	{field}: empty for {n} people. Write instead:	{field}: فارغ لدى {n} أشخاص. اكتب بدلًا منه:
+	{why} ({names})	{why} ({names})
+	Left out: {n}. {why}	مُستبعدون: {n}. {why}
+	There more than once, a message for each time: {names}	مذكورة أكثر من مرة، رسالة لكل مرة: {names}
+	There more than once, written to once: {names}	مذكورة أكثر من مرة، رسالة واحدة: {names}
+	No field has this name, it goes as it is: {names}	لا يوجد حقل بهذا الاسم، فيُرسل كما هو: {names}
+	A field in a link's address isn't filled in: {names}	لا يُملأ الحقل الموجود في عنوان رابط: {names}
+	{names} and {n} more	{names} و{n} غيرها
+	Insert a field	إدراج حقل
+	Stop the mail merge	إنهاء دمج المراسلات
+	The person before	الشخص السابق
+	The next person	الشخص التالي
+	Back to the text	العودة إلى النص
+	Each person in To gets a message of their own, with their name and what you know of them in it	يتلقى كل شخص في «إلى» رسالة خاصة به، فيها اسمه وما تعرفه عنه
+	A reply or a forward goes to the people in it, not to a list	الرد أو إعادة التوجيه للأشخاص المعنيين، لا لقائمة
+	a reply or a forward can't be a mail merge	لا يمكن أن يكون الرد أو إعادة التوجيه دمج مراسلات
+	empty Cc and Bcc: whoever is there would get every message of the mail merge	أفرغ «نسخة» و«نسخة مخفية»: فمن فيهما سيتلقى كل رسائل الدمج
+	a mail merge can't be signed or encrypted: turn Sign and Encrypt off	لا يمكن توقيع دمج المراسلات أو تشفيره: أوقف «توقيع» و«تشفير»
+	take the mail merge's list again: a draft doesn't keep it	خذ قائمة الدمج مجددًا: لا تحتفظ بها المسودة
+	empty To: the people of the mail merge are the file's	أفرغ «إلى»: أشخاص الدمج هم من في الملف
+	the mail merge has no one to write to	لا أحد يُكتب إليه في دمج المراسلات
+	a mail merge writes to 1,000 people at most	يكتب دمج المراسلات إلى 1000 شخص كحد أقصى
+	a mail merge writes to 1,000 people at most, and this file has: {error}	يكتب دمج المراسلات إلى 1000 شخص كحد أقصى، وفي هذا الملف: {error}
+	the messages of the mail merge come to more than 200 MB together: share the files as links instead	تتجاوز رسائل الدمج مجتمعة 200 م.ب: شارك الملفات كروابط بدلًا من ذلك
+	choose the contacts to write to	اختر جهات الاتصال التي تكتب إليها
+	too many messages sent are being followed up already: take the follow-up flag off the mail merge	عدد الرسائل المرسلة قيد المتابعة كبير جدًا: أزل علامة المتابعة عن الدمج
+	what's written in place of the empty fields is too long	ما يُكتب مكان الحقول الفارغة طويل جدًا
+	this file is too big for a list of people	هذا الملف كبير جدًا على قائمة أشخاص
+	this is a spreadsheet's own file: save it as CSV there, then take that one	هذا ملف خاص ببرنامج جداول: احفظه هناك بصيغة CSV ثم خذ ذلك الملف
+	this file has no one in it	لا أحد في هذا الملف
+	no column of this file has email addresses	لا يحتوي أي عمود في هذا الملف على عناوين بريد
+	the mail merge was cancelled	أُلغي دمج المراسلات
+	an internal error stopped the mail merge: nothing of it was sent	أوقف خطأ داخلي دمج المراسلات: لم يُرسل منه شيء
+	some messages of the mail merge aren't in the Outbox: none of them is sent	بعض رسائل الدمج ليست في علبة الصادر: لا يُرسل أي منها
+	the Outbox couldn't keep it: {error}	تعذر على علبة الصادر حفظها: {error}
+	nobody sees anybody else's address in a mail merge	في دمج المراسلات لا يرى أحد عنوان غيره
+	Quatrelle stopped as it was being sent	توقف Quatrelle أثناء إرسالها
+	the Outbox couldn't be written: {error}	تعذرت الكتابة في علبة الصادر: {error}
+	it refused the messages before this one the same way: {error}	رفض الرسائل السابقة بالطريقة نفسها: {error}
+	Click to pick everyone under it together	انقر لتحديد كل من تحته معًا
+	Cancel the mail merge being made	إلغاء دمج المراسلات الجاري إعداده
+	Mail merges going	عمليات دمج المراسلات الجارية
+	The column of the addresses	عمود العناوين
+	Write in place of an empty field	الكتابة مكان حقل فارغ
+	leave it empty	اتركه فارغًا

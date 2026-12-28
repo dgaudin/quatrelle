@@ -253,6 +253,7 @@ impl MailApp {
                 search_due: None,
                 search_drop: SearchDrop::None,
                 compose_alert: None,
+                merge: Default::default(),
                 compose_area: None,
                 send_asked: None,
                 send_confirmed: None,
@@ -483,6 +484,7 @@ impl MailApp {
             self.session.quote_words = i18n::quote_words(lang);
             self.session.cloud.words = i18n::link_words(lang);
             self.session.conflict_words = i18n::conflict_words(lang);
+            self.session.set_merge_names(i18n::merge_names(lang));
             // The assistant's summaries in it too, whatever the mail's language.
             self.session.assistant_language = format!("{} ({})", lang.name(), lang.code());
         }
@@ -523,6 +525,12 @@ impl MailApp {
                 // A file said attached alone: its own question, not the security check's.
                 let alone = found.iter().all(|f| *f == quatrelle_engine::SendCheck::MissingAttachment);
                 self.ui.dialog = Some(if alone && !found.is_empty() { Dialog::NoAttachment } else { Dialog::SendCheck(found) });
+            }
+            // A mail merge: what would go is said whole, and nothing goes until it's agreed to.
+            Ok(v) if id == "compose.send" && v.get("merge").is_some() => {
+                let summary: quatrelle_engine::MergeSummary = serde_json::from_value(v["merge"].clone()).unwrap_or_default();
+                self.ui.dialog_for = self.session.compose.as_ref().map(|c| c.id);
+                self.ui.dialog = Some(Dialog::Merge(Box::new(summary)));
             }
             // Someone else's message, or one that loses its encryption: said before it opens.
             Ok(v) if let Some(ask) = dialogs::AgainForm::from_answer(id, &v) => {
@@ -698,6 +706,7 @@ impl MailApp {
         self.send_link_work();
         self.send_elsewhere_work();
         self.send_draft_work();
+        self.send_merge_work();
         for j in self.session.take_jobs() {
             self.backend.submit(j);
         }
