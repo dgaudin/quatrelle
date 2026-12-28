@@ -16,7 +16,7 @@ mod signatures;
 mod templates;
 pub use saving::{MsgSave, MsgSaves, save_pdf};
 pub(super) use saving::{export_pdf, message_headers, refuse_runnable, save_message, save_messages};
-pub(crate) use saving::{mark_from_internet, write_file};
+pub(crate) use saving::{mark_from_internet, save_eml, write_file};
 use saving::{preview_attachment, save_all_attachments, save_attachment};
 pub(super) use signatures::set_signature;
 

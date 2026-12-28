@@ -90,9 +90,9 @@ fn save_loose(s: &mut Session, v: &Value) -> CmdResult {
     let key = loose_key(v)?;
     let path = p::req_str(v, "path")?;
     let raw = s.loose(&key).map(|l| l.raw.clone()).ok_or_else(|| CmdError::Params("that message isn't open".into()))?;
-    std::fs::write(path, &raw).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
+    let (_, bytes) = super::compose::save_eml(std::path::Path::new(path), false, &raw)?;
     super::compose::mark_from_internet(std::path::Path::new(path));
-    Ok(json!({"saved": path, "bytes": raw.len()}))
+    Ok(json!({"saved": path, "bytes": bytes}))
 }
 
 /// Save a file of a message read apart (to be opened: never one that runs code).

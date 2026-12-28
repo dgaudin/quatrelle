@@ -249,6 +249,14 @@ pub(crate) fn preview_attachment(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({"kind": "text", "name": a.name, "text": text, "truncated": truncated}))
 }
 
+/// A message's source saved as an `.eml` file, less what Quatrelle notes in it for itself: where
+/// it went, and how many bytes it is.
+pub(crate) fn save_eml(path: &std::path::Path, numbered: bool, raw: &[u8]) -> Result<(std::path::PathBuf, usize), CmdError> {
+    let raw = quatrelle_mime::without_own_fields(raw);
+    let at = crate::store::save_file(path, numbered, &raw).map_err(|e| CmdError::Failed(format!("{}: {e}", path.display())))?;
+    Ok((at, raw.len()))
+}
+
 /// The open message's source, as an `.eml` file; or, named so, an Outlook message file ([`msg`]).
 pub(crate) fn save_message(s: &mut Session, v: &Value) -> CmdResult {
     let path = p::req_str(v, "path")?;
@@ -258,8 +266,8 @@ pub(crate) fn save_message(s: &mut Session, v: &Value) -> CmdResult {
     {
         return msg::save_one(s, &key, raw, path);
     }
-    std::fs::write(path, &raw).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
-    Ok(json!({"saved": path, "bytes": raw.len()}))
+    let (_, bytes) = save_eml(std::path::Path::new(path), false, &raw)?;
+    Ok(json!({"saved": path, "bytes": bytes}))
 }
 
 /// The open message's Internet headers, as its source carries them: who really sent it, the
@@ -286,14 +294,13 @@ pub(crate) fn save_messages(s: &mut Session, v: &Value) -> CmdResult {
     if keys.is_empty() {
         return Err(CmdError::Disabled("select messages first".into()));
     }
-    let write = |path: &std::path::Path, raw: &[u8]| std::fs::write(path, raw).map_err(|e| CmdError::Failed(format!("{}: {e}", path.display())));
     if let Some(path) = p::str(v, "path") {
         let [key] = keys.as_slice() else { return Err(CmdError::Params("`path` is for one message; `dir` for several".into())) };
         let raw = s.source_of(key).ok_or_else(|| CmdError::Failed(crate::NOT_DOWNLOADED.into()))?;
         if msg::wanted(v, Some(path))? {
             return msg::save_one(s, key, raw, path);
         }
-        write(std::path::Path::new(path), &raw)?;
+        save_eml(std::path::Path::new(path), false, &raw)?;
         return Ok(json!({"saved": [path], "missing": 0}));
     }
     if msg::wanted(v, None)? {
@@ -306,13 +313,7 @@ pub(crate) fn save_messages(s: &mut Session, v: &Value) -> CmdResult {
             missing += 1;
             continue;
         };
-        let name = s.message_file(key, "eml");
-        let stem = name.trim_end_matches(".eml").to_string();
-        let path = (1..1000)
-            .map(|n| dir.join(if n == 1 { name.clone() } else { format!("{stem} ({n}).eml") }))
-            .find(|p| !p.exists())
-            .unwrap_or_else(|| dir.join(&name));
-        write(&path, &raw)?;
+        let (path, _) = save_eml(&dir.join(s.message_file(key, "eml")), true, &raw)?;
         saved.push(path.to_string_lossy().to_string());
     }
     Ok(json!({"saved": saved, "missing": missing}))

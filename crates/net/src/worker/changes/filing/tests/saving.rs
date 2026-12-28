@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Messages saved as `.msg` files by the pool: where they go, and what is said of those that don't.
 
+use std::path::{Path, PathBuf};
+
 use quatrelle_model::Summary;
 
 use super::*;
@@ -76,10 +78,11 @@ fn each_goes_where_it_was_asked_or_is_said() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-/// A read-only file isn't written over, and a full disk is an error, never a file said saved.
+/// A read-only file isn't written over, and what couldn't be written is an error, never a file
+/// said saved. (What a full disk leaves: `quatrelle_store::save_file`'s own tests.)
 #[test]
 #[cfg(target_os = "linux")]
-fn a_read_only_file_and_a_full_disk_are_errors() {
+fn what_cant_be_written_is_never_said_saved() {
     let dir = scratch("refused");
     let kept = dir.join("kept.msg");
     std::fs::write(&kept, b"mine").unwrap();
@@ -94,16 +97,30 @@ fn a_read_only_file_and_a_full_disk_are_errors() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-/// Closing doesn't wait for a long save: it stops between two messages.
+/// Closing lets the message being written end, and starts no other: the first, bigger than a pipe
+/// takes at once, goes to one, which holds it until it's read, and Quatrelle closes meanwhile.
 #[test]
+#[cfg(unix)]
 fn closing_stops_between_two_messages() {
     let dir = scratch("closing");
+    let pipe = dir.join("pipe");
+    assert!(std::process::Command::new("mkfifo").arg(&pipe).status().unwrap().success());
     let store = Store::memory();
-    store.write_body(&key(1), RAW).unwrap();
+    store.write_body(&key(1), &[RAW, &b"More of it.\r\n".repeat(20_000)].concat()).unwrap();
     let mut pool = Pool::new(store, Arc::new(MemoryCredentials::default()));
+    pool.submit(Job::SaveMsg {
+        ask: 1,
+        files: vec![file(1, &pipe, false), file(1, &dir.join("a.msg"), true), file(1, &dir.join("b.msg"), true)],
+        marks: Default::default(),
+    });
+    // Open once the save has begun, and held until this is read.
+    let mut reader = std::fs::File::open(&pipe).unwrap();
     pool.shutdown();
-    pool.save_msg(1, (0..3).map(|_| file(1, &dir.join("a.msg"), true)).collect(), Default::default());
+    let mut first = Vec::new();
+    std::io::Read::read_to_end(&mut reader, &mut first).unwrap();
+    assert!(first.starts_with(&[0xD0, 0xCF, 0x11, 0xE0]));
     let Some(Event::MsgSaved { saved, failed, .. }) = pool.wait(Duration::from_secs(60)) else { panic!("no answer") };
-    assert_eq!((saved.len(), failed.len()), (0, 3));
+    assert_eq!((saved, failed.len()), (vec![pipe.to_string_lossy().into_owned()], 2));
+    assert!(!dir.join("a.msg").exists() && !dir.join("b.msg").exists());
     std::fs::remove_dir_all(&dir).unwrap();
 }

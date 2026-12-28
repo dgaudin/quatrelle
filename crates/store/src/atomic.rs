@@ -13,6 +13,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::{Result, io_err};
 
+mod saved;
+pub use saved::save_file;
+
 /// Counts the writes this process has made, so that two writes of one file at the same moment
 /// each get a scratch file of their own.
 static SCRATCH_SERIAL: AtomicUsize = AtomicUsize::new(0);

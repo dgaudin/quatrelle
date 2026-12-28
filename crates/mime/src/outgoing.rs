@@ -10,8 +10,8 @@
 mod given;
 mod photos;
 mod ruled;
-pub use given::given_on;
 pub(crate) use given::is_message;
+pub use given::{given_on, without_own_fields};
 pub use photos::without_location;
 pub use ruled::{Ruled, redirected, ruled, sent_by_rule};
 
@@ -295,14 +295,20 @@ pub fn build<'d>(d: &'d Draft, from: &EmailAddress, date: i64, message_id: &str)
             let mut related = vec![alt];
             for p in &d.inline {
                 let mime = if p.mime.is_empty() { mime_from_name(&p.name).to_string() } else { p.mime.clone() };
+                // A text (a file the HTML refers to) keeps its own line ends: encoded here, as
+                // mail-builder gives one shown inline those of a message.
+                let text = mime.to_ascii_lowercase().starts_with("text/");
+                let data: mail_builder::mime::BodyPart<'d> =
+                    if text { encodify::base64::MIME.encode(&p.data).into_bytes().into() } else { p.data.as_slice().into() };
                 // A named picture keeps its name (`filename=` and `name=`, as Outlook writes them),
                 // so a saved copy or another client's list shows it: still inline, and not a file
                 // while the HTML shows it.
                 let part = match files::picture_name(&p.name, &mime) {
-                    Some(name) => MimePart::new(ContentType::new(mime).attribute("name", name.clone()), p.data.as_slice())
+                    Some(name) => MimePart::new(ContentType::new(mime).attribute("name", name.clone()), data)
                         .header("Content-Disposition", ContentType::new("inline").attribute("filename", name)),
-                    None => MimePart::new(mime, p.data.as_slice()).inline(),
+                    None => MimePart::new(mime, data).inline(),
                 };
+                let part = if text { part.header("Content-Transfer-Encoding", mail_builder::headers::raw::Raw::new("base64")) } else { part };
                 related.push(part.cid(p.cid.clone()));
             }
             let root = if related.len() == 1 { related.remove(0) } else { multipart("multipart/related", 2, related) };

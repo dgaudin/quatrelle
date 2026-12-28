@@ -64,3 +64,24 @@ fn several_messages_are_saved_as_msg_in_a_folder() {
     assert!(s.run("messages.saveAs", &json!({"keys": [a, b], "path": "/x.msg"})).is_err(), "a path is for one");
     done(s);
 }
+
+/// An email saved is the message as it came, who was in blind copy with it, less what Quatrelle
+/// notes in it for itself; put in its place at once, whether named or in a folder.
+#[test]
+fn an_eml_leaves_quatrelle_s_own_fields_out() {
+    let mut s = sample_session("save-eml-own");
+    let store = s.store.clone().unwrap();
+    let key = MessageKey::from_id(key_of(&s, "Storyboard review on Thursday")["key"].as_str().unwrap()).unwrap();
+    let mail = "Bcc: kai@studio.example\r\nFrom: ana@studio.example\r\nSubject: Plans\r\n\r\nX-Quatrelle-Options: said in the text\r\n";
+    store.write_body(&key, format!("X-Quatrelle-Source: reply sample:1:2:INBOX\r\n{mail}").as_bytes()).unwrap();
+    let dir = store.root().join("own");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("one.eml"), b"the file before").unwrap();
+    s.run("messages.saveAs", &json!({"keys": [key.to_id()], "path": dir.join("one.eml").to_string_lossy()})).unwrap();
+    let v = s.run("messages.saveAs", &json!({"keys": [key.to_id()], "dir": dir.to_string_lossy()})).unwrap();
+    for at in [dir.join("one.eml"), v["saved"][0].as_str().unwrap().into()] {
+        assert_eq!(String::from_utf8(std::fs::read(&at).unwrap()).unwrap(), mail, "{}", at.display());
+    }
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "nothing else is left there");
+    done(s);
+}

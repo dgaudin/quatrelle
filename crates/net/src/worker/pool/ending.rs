@@ -17,7 +17,9 @@ pub struct Ending {
 
 impl Ending {
     pub(in crate::worker) fn add(&self, t: JoinHandle<()>) {
-        self.threads.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(t);
+        let mut threads = self.threads.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        threads.retain(|t| !t.is_finished());
+        threads.push(t);
     }
 
     /// Wait for the threads of a pool shut down to end, `within` at most: one in a slow network call may outlast
