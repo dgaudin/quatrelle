@@ -42,6 +42,10 @@ pub(crate) const TRANSIENT: [&str; 7] = [
     "ErrorBatchProcessingStopped",
 ];
 
+/// Errors that are the server's own trouble, not a refusal: whether it did what was asked isn't said.
+pub(crate) const SAYS_NOTHING: [&str; 4] =
+    ["ErrorInternalServerError", "ErrorInternalServerTransientError", "ErrorConnectionFailed", "ErrorTimeoutExpired"];
+
 /// Whether Exchange said it's busy (`ErrorServerBusy`, as a fault or in a response message),
 /// and for how long it asks to be left alone (its `BackOffMilliseconds`; a few seconds when it
 /// doesn't say).

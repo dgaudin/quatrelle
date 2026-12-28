@@ -6,6 +6,8 @@
 //! On Microsoft 365, Graph says only that a message came to a delegate (`isDelegated`), not whose:
 //! nothing is answered from here.
 
+use std::collections::BTreeMap;
+
 use quatrelle_model::MessageKey;
 use quatrelle_model::ical::CalEvent;
 use quatrelle_model::job::{AnswerFor, AnsweredFor, MAX_ASKED_FOR, ReceivedFor, Whose};
@@ -50,6 +52,7 @@ impl Worker {
             AnsweredFor::Already => "there already, nothing sent",
             AnsweredFor::Changed => "not as it was shown, nothing sent",
             AnsweredFor::Refused(_) => "refused",
+            AnsweredFor::Untold(_) => "in their calendar, then refused",
             AnsweredFor::Unsure(_) => "not confirmed",
         };
         log::info!("{account}: an answer in someone else's name: {said}");
@@ -78,34 +81,60 @@ impl Worker {
         Ok(out)
     }
 
+    /// Whom each was received for, in their order: on EWS, one request for those of each mailbox.
+    /// With `look`, the first is asked about by itself, with the meeting it shows.
     #[allow(clippy::type_complexity)]
     fn whose(
         &mut self,
         there: Vec<(MessageKey, Option<String>, Option<String>)>,
         look: Option<&CalEvent>,
     ) -> Vec<(MessageKey, std::result::Result<ReceivedFor, String>)> {
-        let mut lost = None;
-        let mut out = Vec::new();
-        for (n, (key, id, mailbox)) in there.into_iter().enumerate() {
-            let r = match (id, self.conn.as_ref()) {
-                // The connection went on the way: not asked once for each.
-                _ if lost.is_some() => Err(lost.clone().unwrap_or_default()),
-                (None, _) => Err(NOT_THERE.to_string()),
-                (Some(id), Some(Conn::Ews(c))) => c.received_for(&id, mailbox.as_deref(), look.filter(|_| n == 0)).map_err(|e| {
-                    let fatal = e.is_fatal() || e.is_refused_sign_in();
-                    let why = self.broken(e);
-                    lost = fatal.then(|| why.clone());
-                    why
-                }),
-                (Some(id), Some(Conn::Graph(c))) => match crate::graph_pim::received_as_delegate(c, &id, self.jstate.owner(&key.folder)) {
-                    Ok(true) => Ok(ReceivedFor { whose: Whose::Unnamed, meeting: None }),
-                    Ok(false) => Ok(ReceivedFor { whose: Whose::Own, meeting: None }),
-                    Err(e) => Err(self.broken(e)),
-                },
-                (Some(_), _) => Err("only an Exchange server says whom a meeting's message came for".to_string()),
-            };
-            out.push((key, r));
+        let mut said: Vec<Option<std::result::Result<ReceivedFor, String>>> = there.iter().map(|_| None).collect();
+        let mut asked: BTreeMap<(bool, Option<&str>), Vec<(usize, &str)>> = BTreeMap::new();
+        for (n, (_, id, mailbox)) in there.iter().enumerate() {
+            if let Some(id) = id {
+                let with_the_rest = n > 0 || look.is_none();
+                asked.entry((with_the_rest, mailbox.as_deref())).or_default().push((n, id));
+            }
         }
-        out
+        // The connection lost on the way, the others aren't asked about: for the same reason.
+        let mut lost: Option<String> = None;
+        for ((with_the_rest, mailbox), these) in &asked {
+            if lost.is_some() {
+                break;
+            }
+            let ids: Vec<&str> = these.iter().map(|(_, id)| *id).collect();
+            let of = |whose: Whose| ReceivedFor { whose, meeting: None };
+            let answers = match self.conn.as_ref() {
+                Some(Conn::Ews(c)) if !with_the_rest => Ok(ids.iter().map(|id| c.received_for(id, *mailbox, look)).collect()),
+                Some(Conn::Ews(c)) => c.whose_each(&ids, *mailbox).map(|each| each.into_iter().map(|r| r.map(of)).collect()),
+                Some(Conn::Graph(c)) => Ok(these
+                    .iter()
+                    .map(|(n, id)| {
+                        let owner = there.get(*n).and_then(|(key, ..)| self.jstate.owner(&key.folder));
+                        crate::graph_pim::received_as_delegate(c, id, owner).map(|d| of(if d { Whose::Unnamed } else { Whose::Own }))
+                    })
+                    .collect::<Vec<_>>()),
+                _ => Err(NetError::Refused("only an Exchange server says whom a meeting's message came for".into())),
+            };
+            match answers {
+                Ok(answers) => {
+                    for ((n, _), answer) in these.iter().zip(answers) {
+                        let answer = answer.map_err(|e| self.broken(e));
+                        if let Err(why) = &answer
+                            && self.conn.is_none()
+                        {
+                            lost = Some(why.clone());
+                        }
+                        if let Some(at) = said.get_mut(*n) {
+                            *at = Some(answer);
+                        }
+                    }
+                }
+                Err(e) => lost = Some(self.broken(e)),
+            }
+        }
+        let why = |id: &Option<String>| lost.clone().filter(|_| id.is_some()).unwrap_or_else(|| NOT_THERE.to_string());
+        there.iter().zip(said).map(|((key, id, _), r)| (key.clone(), r.unwrap_or_else(|| Err(why(id))))).collect()
     }
 }

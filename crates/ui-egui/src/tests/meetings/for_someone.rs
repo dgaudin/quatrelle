@@ -142,7 +142,7 @@ fn states() -> Vec<(&'static str, Result<ReceivedFor, String>, &'static str, boo
         ("to answer", hers(there("NEEDS-ACTION", Some(0))), "It overlaps nothing in their calendar.", true),
         ("overlapping", hers(there("NEEDS-ACTION", Some(3))), "It overlaps other meetings in their calendar: 3", true),
         ("accepted", hers(there("ACCEPTED", None)), "Accepted in their calendar.", true),
-        ("maybe", hers(there("TENTATIVE", None)), "Answered maybe in their calendar.", true),
+        ("maybe", hers(there("TENTATIVE", None)), "Tentatively accepted in their calendar.", true),
         ("declined", hers(there("DECLINED", None)), "Declined in their calendar.", true),
         ("called off", hers(TheirMeeting::Cancelled), "The meeting was called off by its organizer.", false),
         (
@@ -198,6 +198,44 @@ fn every_state_says_why_and_answers_only_where_it_can() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A request that isn't from its organizer says who wrote it, before the answers.
+#[test]
+fn who_sent_it_is_said_before_the_answers_when_it_isnt_the_organizer() {
+    let (mut a, dir, ctx) = her_request("for-someone-passed-on");
+    // As its card is worked out, from another sender.
+    let key = a.session.reading.as_ref().map(|r| r.key.clone()).unwrap();
+    let mut card = a.session.invite().unwrap();
+    assert_eq!(card.sent_by, None, "from its organizer");
+    let organizer = card.event.organizer.as_ref().map(|o| o.email.clone()).unwrap();
+    card.sent_by = Some("eve@elsewhere.example".into());
+    a.ui.invite = vec![(key, a.session.pim_revision, Some(card))];
+    let lines = texts(&ctx, &mut a);
+    let at = |said: &str| lines.iter().position(|t| t == said).unwrap_or_else(|| panic!("no {said:?}: {lines:?}"));
+    let whose = at(&format!("Received for Claire Montgomery-Delacroix <{CLAIRE}>"));
+    let sender = at(&format!("Sent by eve@elsewhere.example, not by the organizer, {organizer}."));
+    assert!(whose < sender && sender < at("Accept"), "{lines:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Nobody asked the server yet: the card says so, and asks when it's told to.
+#[test]
+fn a_question_nobody_asked_is_asked_from_the_card() {
+    let (mut a, dir, ctx) = invitation("for-someone-unasked");
+    let k = a.session.list.iter().find(|m| m.subject == "Sound mix, version 3").map(|m| m.key.clone()).unwrap();
+    a.session.run("list.open", &json!({"key": k.to_id()})).unwrap();
+    if let Some(x) = a.session.accounts.iter_mut().find(|x| x.config.id == "sample") {
+        x.config.ews = Some("https://mail.studio.example/EWS/Exchange.asmx".into());
+    }
+    a.session.pim_revision += 1;
+    let drawn = texts(&ctx, &mut a);
+    assert!(drawn.iter().any(|t| t == "Quatrelle hasn't asked the server yet whom this was received for."), "{drawn:?}");
+    assert!(!drawn.iter().any(|t| t == "Accept" || t.starts_with("Asking the server")), "{drawn:?}");
+    click_named(&ctx, &mut a, "Look again");
+    settle(&ctx, &mut a);
+    assert!(texts(&ctx, &mut a).iter().any(|t| t == "Asking the server whom this was received for…"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Every state drawn for the tour, with what comes of an answer.
 pub(in crate::tests) fn tour(a: &mut MailApp, ctx: &egui::Context) {
     let before = a.session.accounts.iter().find(|x| x.config.id == "sample").map(|x| (x.config.graph.clone(), x.config.ews.clone()));
@@ -217,6 +255,7 @@ pub(in crate::tests) fn tour(a: &mut MailApp, ctx: &egui::Context) {
         (there("ACCEPTED", Some(1)), AnsweredFor::Changed),
         (there("ACCEPTED", Some(1)), AnsweredFor::Refused("you may only read their calendar".into())),
         (there("ACCEPTED", Some(1)), AnsweredFor::Unsure("no answer".into())),
+        (there("ACCEPTED", Some(1)), AnsweredFor::Untold("the server refused".into())),
     ] {
         a.session.run("invite.lookAgain", &json!({})).unwrap();
         told(a, hers(meeting));

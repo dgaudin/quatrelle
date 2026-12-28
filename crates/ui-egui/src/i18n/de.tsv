@@ -5501,7 +5501,6 @@ Outlook folder	Journal	Journal
 	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	Der Server konnte nicht gefragt werden, für wen dies empfangen wurde ({error}). Eine hier gegebene Antwort ist Ihre eigene.
 	The server couldn't be asked whom this was received for: {error}	Der Server konnte nicht gefragt werden, für wen dies empfangen wurde: {error}
 	Asking the server whom this was received for…	Der Server wird gefragt, für wen dies empfangen wurde…
-	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	Microsoft 365 lässt Quatrelle nicht im Namen einer anderen Person antworten: Antworten Sie in Outlook.
 	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	Für eine andere Person empfangen, deren Delegierter Sie sind. Microsoft 365 sagt Quatrelle nicht, für wen, und lässt es nicht in deren Namen antworten: Antworten Sie in Outlook.
 	Received for someone else, whom the server doesn't name: answer it in Outlook.	Für eine andere Person empfangen, die der Server nicht nennt: Antworten Sie in Outlook.
 	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	Der Kalender dieser Person wird von ihrem Server oder von ihr selbst geändert: Quatrelle ändert dort von hier aus nichts.
@@ -5510,7 +5509,6 @@ Outlook folder	Journal	Journal
 	Answering in their name…	Antwort in ihrem Namen…
 	Looking at their calendar…	Der Kalender dieser Person wird angesehen…
 	Accepted in their calendar.	Im Kalender dieser Person zugesagt.
-	Answered maybe in their calendar.	Im Kalender dieser Person mit Vielleicht beantwortet.
 	Declined in their calendar.	Im Kalender dieser Person abgesagt.
 	It overlaps nothing in their calendar.	Keine Überschneidung im Kalender dieser Person.
 	It overlaps another meeting in their calendar.	Überschneidet sich mit einer anderen Besprechung im Kalender dieser Person.
@@ -5524,7 +5522,6 @@ Outlook folder	Journal	Journal
 	Their calendar couldn't be looked at: {error}	Der Kalender dieser Person konnte nicht angesehen werden: {error}
 	In the name of {who}	Im Namen von {who}
 	Accepted in the name of {who}	Zugesagt im Namen von {who}
-	Answered maybe in the name of {who}	Mit Vielleicht geantwortet im Namen von {who}
 	Declined in the name of {who}	Abgesagt im Namen von {who}
 	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	Der Server hat die Antwort angenommen, aber der Kalender von {who} zeigt sie nicht: Sehen Sie dort nach.
 	The calendar of {who} has that answer already: nothing was sent.	Der Kalender von {who} hat diese Antwort bereits: Es wurde nichts gesendet.
@@ -5548,3 +5545,26 @@ Outlook folder	Journal	Journal
 	this request names several occurrences of a series: answer it in Outlook	diese Anfrage nennt mehrere Termine einer Serie: Antworten Sie in Outlook
 	their calendar is being looked at: try again in a moment	der Kalender dieser Person wird gerade angesehen: Versuchen Sie es gleich noch einmal
 	the server didn't answer in time	der Server hat nicht rechtzeitig geantwortet
+	The calendar of {who} changed, but the server refused the rest: the organizer may not have been told. {error}	Der Kalender von {who} hat sich geändert, aber der Server hat den Rest abgelehnt: Der Organisator wurde vielleicht nicht benachrichtigt. {error}
+	Quatrelle hasn't asked the server yet whom this was received for.	Quatrelle hat den Server noch nicht gefragt, für wen dies empfangen wurde.
+	whom this was received for isn't known yet: look at it again	es ist noch nicht bekannt, für wen dies empfangen wurde: Sehen Sie erneut nach
+	this was received for someone else, and only an answer in their name is given from it: {error}	dies wurde für eine andere Person empfangen, und von hier wird nur in ihrem Namen geantwortet: {error}
+	this was received for someone else, whose delegate you are: answer it in Outlook	dies wurde für eine andere Person empfangen, deren Delegierter Sie sind: Antworten Sie in Outlook
+	this was received for someone other than the address given: {error}	dies wurde für jemand anderen als die angegebene Adresse empfangen: {error}
+	this was received for you: answer it as your own	dies wurde für Sie empfangen: Antworten Sie in Ihrem eigenen Namen
+	this meeting can't be answered in their calendar	diese Besprechung kann im Kalender dieser Person nicht beantwortet werden
+	their calendar couldn't be looked at: {error}	der Kalender dieser Person konnte nicht angesehen werden: {error}
+	whom this was received for couldn't be asked of the server: {error}	der Server konnte nicht gefragt werden, für wen dies empfangen wurde: {error}
+	only an Exchange server takes an answer in someone else's name	nur ein Exchange-Server nimmt eine Antwort im Namen einer anderen Person an
+	only an Exchange server says whom a meeting's message came for	nur ein Exchange-Server sagt, für wen eine Besprechungsnachricht empfangen wurde
+	this message has no invitation	diese Nachricht enthält keine Einladung
+	this message isn't an invitation	diese Nachricht ist keine Einladung
+	an empty answer	eine leere Antwort
+	a calendar without an id	ein Kalender ohne Kennung
+	no such answer: {error}	unbekannte Antwort: {error}
+	it hasn't been looked at yet	er wurde noch nicht angesehen
+	their calendar changed, but the server refused the rest, and the organizer may not have been told: {error}	der Kalender dieser Person hat sich geändert, aber der Server hat den Rest abgelehnt, und der Organisator wurde vielleicht nicht benachrichtigt: {error}
+	the server didn't say whether it took the answer: {error}	der Server hat nicht gesagt, ob er die Antwort angenommen hat: {error}
+	Tentatively accepted in their calendar.	Im Kalender dieser Person mit Vorbehalt zugesagt.
+	Tentatively accepted in the name of {who}	Mit Vorbehalt zugesagt im Namen von {who}
+	this changed meanwhile, and nothing was sent: look at it again, then answer	dies hat sich inzwischen geändert, und es wurde nichts gesendet: Sehen Sie erneut nach und antworten Sie dann

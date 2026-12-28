@@ -50,8 +50,13 @@ pub struct Answering {
     pub no_leave: Vec<String>,
     /// Answers are said to be taken, and aren't.
     pub drops: bool,
-    /// Answers are taken, and said to be refused (the server fails on what comes after).
-    pub fails_after: bool,
+    /// Answers are kept in the calendar, then refused by this code: the server fails on what comes
+    /// after (`ErrorInternalServerError`), or won't send it to the organizer (any other).
+    pub fails_after: Option<&'static str>,
+    /// An answer sent is answered by a SOAP fault of this code, once done.
+    pub faults: Option<&'static str>,
+    /// The messages of each request that asked whom they came for.
+    pub asked: Vec<usize>,
     /// The meeting `.0` gets this answer from someone else once it was looked for `.2` times.
     pub elsewhere: Option<(String, &'static str, usize)>,
     pub looks: usize,
@@ -103,6 +108,7 @@ impl Data {
             "GetItem" if fields_named(op).contains(&"message:ReceivedRepresenting") => {
                 let ids: Vec<String> =
                     op.child("ItemIds").map(|l| l.kids.iter().filter_map(|k| k.attr("Id").map(str::to_string)).collect()).unwrap_or_default();
+                self.answering.asked.push(ids.len());
                 let given = ids.iter().map(|id| {
                     let Some(it) = self.items.iter().find(|i| i.id == *id) else { return err("ErrorItemNotFound") };
                     let r = self.answering.received.iter().find(|r| r.item == *id).cloned().unwrap_or_default();
@@ -213,7 +219,9 @@ impl Data {
         }
         let note = m.child("Body").map(|b| b.text.clone()).unwrap_or_default();
         self.answer_notes.push((note, String::new()));
-        self.answering.taken.push(Taken { whose, kind: m.name.clone(), sent: send, item });
-        if self.answering.fails_after { refused("ErrorInternalServerError") } else { taken() }
+        let after = self.answering.fails_after;
+        let told = send && after.is_none_or(|code| code == "ErrorInternalServerError");
+        self.answering.taken.push(Taken { whose, kind: m.name.clone(), sent: told, item });
+        after.map_or_else(taken, refused)
     }
 }

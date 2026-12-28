@@ -9,7 +9,8 @@
 //! Which messages carry a meeting is only known from their sources, and only those already
 //! downloaded are looked at: nothing is fetched for this. The summaries filter first (the
 //! meeting's title in the subject, or its organizer as the sender), so that answering doesn't
-//! read through a big Inbox.
+//! read through a big Inbox. On Exchange, one that may have been received for someone else goes
+//! once the server has said it's the user's.
 
 use std::cmp::Reverse;
 
@@ -61,6 +62,7 @@ impl Session {
         }
         self.received_kept(account);
         let mut going: Vec<Arc<Summary>> = Vec::new();
+        let mut unsure: Vec<MessageKey> = Vec::new();
         if let Some(k) = acted_on
             && self.tidied_from(k)
             && let Some(m) = self.summary_of(k)
@@ -74,7 +76,9 @@ impl Session {
             let mut read = 0usize;
             for m in self.meeting_candidates(account, &inbox, upto) {
                 let size = usize::try_from(m.size).unwrap_or(usize::MAX);
-                if going.iter().any(|g| g.key == m.key) || size > MAX_MESSAGE || self.others_message(&m.key, whose) {
+                // Nobody was told whom it came for: asked about, when it's the meeting's.
+                let untold = whose.is_none() && self.nobody_was_told_of(&m.key);
+                if going.iter().any(|g| g.key == m.key) || size > MAX_MESSAGE || (self.others_message(&m.key, whose) && !untold) {
                     continue;
                 }
                 // The budget is checked before reading, by the size the summary gives (used up,
@@ -87,17 +91,26 @@ impl Session {
                 // The summary's size may be 0 or wrong: the larger of the two counts.
                 read = read.saturating_add(size.max(raw.len()));
                 if raw.len() <= MAX_MESSAGE && mentions_calendar(&raw) && self.carries_meeting(&raw, uid, methods, only, upto) {
-                    going.push(m);
+                    if untold { unsure.push(m.key.clone()) } else { going.push(m) }
                 }
             }
         }
+        if !unsure.is_empty() {
+            self.put_away_if_own(account, unsure);
+        }
+        self.put_away(account, &going)
+    }
+
+    /// Move a meeting's messages to Deleted Items; the list goes on from the one read among them to
+    /// the next that stays. How many moved.
+    pub(super) fn put_away(&mut self, account: &str, going: &[Arc<Summary>]) -> usize {
         if going.is_empty() {
             return 0;
         }
         let gone: Vec<MessageKey> = going.iter().map(|m| m.key.clone()).collect();
         let read = self.reading.as_ref().map(|r| r.key.clone()).filter(|k| gone.contains(k));
         let next = read.as_ref().and_then(|k| self.successor_of(k, &gone));
-        match self.move_messages(&going, &MoveTarget::Role(FolderRole::Trash)) {
+        match self.move_messages(going, &MoveTarget::Role(FolderRole::Trash)) {
             Ok(moved) => {
                 if read.is_some() {
                     self.after_removal(next);
@@ -139,7 +152,7 @@ impl Session {
     }
 
     /// A message's summary: from the list shown, else from its folder.
-    fn summary_of(&mut self, key: &MessageKey) -> Option<Arc<Summary>> {
+    pub(super) fn summary_of(&mut self, key: &MessageKey) -> Option<Arc<Summary>> {
         if let Some(m) = self.index_of(key).and_then(|i| self.list.get(i)) {
             return Some(m.clone());
         }

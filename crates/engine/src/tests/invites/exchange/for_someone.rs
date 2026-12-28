@@ -217,6 +217,55 @@ fn the_users_own_answer_leaves_someone_elses_request() {
     done(s);
 }
 
+/// Requests from before this was asked (or the server couldn't be), to a meeting the user now
+/// answers as theirs: asked about then, in one go, and those that are theirs are put away. What's
+/// someone else's stays, and so does one the server still says nothing of.
+#[test]
+fn earlier_requests_are_asked_about_as_the_users_own_is_answered() {
+    let mut s = on_exchange("for-someone-earlier", false);
+    let keys: Vec<MessageKey> = (1..=4).map(|n| arrives_unasked(&mut s, n, &grade_review())).collect();
+    let other = arrives_unasked(&mut s, 5, &CalEvent { uid: "other@x".into(), ..grade_review() });
+    for (ask, messages, _) in asked(&s.take_jobs()) {
+        let told = messages.into_iter().map(|(k, _)| (k, Err("no answer".into()))).collect();
+        s.apply(Event::ReceivedFor { account: "sample".into(), ask, told });
+    }
+    let mine = arrives(&mut s, 6, &grade_review());
+    inbox_open(&mut s, &mine);
+    s.take_jobs();
+    s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    assert!(!in_inbox(&mut s, &mine) && keys.iter().all(|k| in_inbox(&mut s, k)), "not before the server has said whose they are");
+    let list = asked(&s.take_jobs());
+    let mut named: Vec<MessageKey> = list.iter().flat_map(|(_, m, _)| m.iter().map(|(k, _)| k.clone())).collect();
+    named.sort_by_key(|k| k.uid);
+    // (What's opened next is asked about by itself.)
+    named.dedup();
+    assert!(
+        list[0].1.len() == 4 && !list[0].2 && named.iter().filter(|k| **k != other).cloned().collect::<Vec<_>>() == keys,
+        "one question: {list:?}"
+    );
+    let of = |whose: Whose| Ok(ReceivedFor { whose, meeting: None });
+    let told = vec![
+        (keys[0].clone(), of(Whose::Own)),
+        (keys[1].clone(), of(Whose::For(claire()))),
+        (keys[2].clone(), Err("the message is no longer on the server".into())),
+        (keys[3].clone(), of(Whose::Own)),
+    ];
+    s.apply(Event::ReceivedFor { account: "sample".into(), ask: list[0].0, told });
+    let there: Vec<bool> = keys.iter().map(|k| in_inbox(&mut s, k)).collect();
+    assert_eq!(there, [false, true, true, false], "theirs alone are put away");
+    assert!(in_inbox(&mut s, &other));
+    // Told once more, nothing else moves.
+    s.run("list.open", &json!({"key": keys[2].to_id()})).unwrap();
+    let jobs = s.take_jobs();
+    told_own(&mut s, &jobs);
+    assert!(in_inbox(&mut s, &keys[2]), "opened by the user since: theirs to put away");
+    done(s);
+}
+
+fn told_own(s: &mut Session, jobs: &[Job]) {
+    told(s, jobs, Whose::Own, None);
+}
+
 /// A request nobody was told of (the server couldn't be asked) isn't put away with the user's own:
 /// it may be someone else's.
 #[test]
@@ -241,6 +290,7 @@ fn an_answer_that_didnt_go_is_said_and_can_be_given_again() {
         AnsweredFor::Refused("no right".into()),
         AnsweredFor::Changed,
         AnsweredFor::Unsure("connection lost".into()),
+        AnsweredFor::Untold("not in her name".into()),
         AnsweredFor::Given { kept: false },
     ];
     for outcome in outcomes {
@@ -254,6 +304,10 @@ fn an_answer_that_didnt_go_is_said_and_can_be_given_again() {
         s.apply(Event::AnsweredFor { account: "sample".into(), ask: *ask, key: key.clone(), outcome: outcome.clone(), now: None });
         let said = s.notices.last().filter(|_| s.notices.len() > n).expect("said");
         assert!(said.error && said.text.contains(CLAIRE), "{outcome:?}: {said:?}");
+        if let AnsweredFor::Refused(why) | AnsweredFor::Unsure(why) | AnsweredFor::Untold(why) = &outcome {
+            assert!(said.text.contains(why.as_str()), "{said:?}");
+        }
+        assert_eq!(matches!(outcome, AnsweredFor::Refused(_) | AnsweredFor::Changed), said.text.contains("nothing was sent"), "{said:?}");
         assert!(in_inbox(&mut s, &key), "{outcome:?}");
         // As her calendar was: looked at again when it's asked for, or by the next opening.
         s.run("invite.lookAgain", &json!({})).unwrap();
@@ -343,16 +397,21 @@ fn a_server_that_takes_too_long_is_asked_again() {
     done(s);
 }
 
+/// A folder of Claire's mailbox, opened beside the user's own.
+fn shared_folder(s: &mut Session, path: &str, role: FolderRole) {
+    if let Some(a) = s.accounts.iter_mut().find(|a| a.config.id == "sample") {
+        let inbox = a.folders.iter().find(|f| f.role == FolderRole::Inbox).cloned().unwrap();
+        a.folders.push(Folder { path: path.into(), role: FolderRole::Other, mailbox: Some(CLAIRE.into()), mailbox_role: role, ..inbox });
+    }
+}
+
 /// A shared mailbox opened beside: a request there is its owner's, before anything is asked, and
 /// stays in their mailbox once answered.
 #[test]
 fn a_request_in_a_shared_mailbox_is_its_owners() {
     let mut s = on_exchange("for-someone-shared", false);
     let path = "claire@studio.example/Inbox";
-    if let Some(a) = s.accounts.iter_mut().find(|a| a.config.id == "sample") {
-        let inbox = a.folders.iter().find(|f| f.role == FolderRole::Inbox).cloned().unwrap();
-        a.folders.push(Folder { path: path.into(), role: FolderRole::Other, mailbox: Some(CLAIRE.into()), mailbox_role: FolderRole::Inbox, ..inbox });
-    }
+    shared_folder(&mut s, path, FolderRole::Inbox);
     let key = put_unasked(&mut s, path, 3, ANA, "Grade review", "REQUEST", &[grade_review()], NOW);
     s.take_jobs();
     s.run("folder.open", &json!({"account": "sample", "folder": path})).unwrap();
@@ -372,6 +431,208 @@ fn a_request_in_a_shared_mailbox_is_its_owners() {
     done(s);
 }
 
+/// What the user sent themself is theirs, without asking the server: in Sent Items, whatever it is.
+/// Filed elsewhere, their own meeting is shown as theirs while the server is asked, or can't be; and
+/// their own meeting's request handed to them for someone else is still hers to answer.
+#[test]
+fn an_invitation_the_user_sent_is_theirs_without_asking() {
+    const RILEY: (&str, &str) = ("Riley", "riley@studio.example");
+    let mut s = on_exchange("for-someone-sent", false);
+    let mine = CalEvent {
+        organizer: Some(Attendee { email: RILEY.1.into(), ..Default::default() }),
+        attendees: vec![Attendee { email: CLAIRE.into(), ..Default::default() }],
+        ..grade_review()
+    };
+    s.take_jobs();
+    // (An invitation passed on, and an answer, are the user's writing too.)
+    for (n, method, event) in [(1, "REQUEST", mine.clone()), (2, "REQUEST", grade_review()), (3, "REPLY", grade_review())] {
+        let key = put_unasked(&mut s, "Sent", n, RILEY, "Grade review", method, &[event], NOW);
+        s.run("folder.open", &json!({"account": "sample", "folder": "Sent"})).unwrap();
+        s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+        assert!(asked(&s.take_jobs()).is_empty(), "{n}: nothing to ask");
+        let card = s.invite().unwrap();
+        assert_eq!((card.received, card.organized), (Received::Own, n == 1), "{n}");
+    }
+    // Filed in another folder.
+    let key = put_unasked(&mut s, "INBOX", 4, RILEY, "Grade review", "REQUEST", std::slice::from_ref(&mine), NOW);
+    inbox_open(&mut s, &key);
+    let jobs = s.take_jobs();
+    let card = s.invite().unwrap();
+    assert_eq!((card.received, card.organized), (Received::Own, true), "while it's asked");
+    let (ask, messages, _) = asked(&jobs).pop().unwrap();
+    s.apply(Event::ReceivedFor { account: "sample".into(), ask, told: vec![(messages[0].0.clone(), Err("the account is offline".into()))] });
+    let card = s.invite().unwrap();
+    assert_eq!((card.received, card.organized), (Received::Own, true), "and when it can't be");
+    // Handed to the user as Claire's delegate: hers.
+    s.run("invite.lookAgain", &json!({})).unwrap();
+    let jobs = s.take_jobs();
+    told(&mut s, &jobs, Whose::For(claire()), Some(there("NEEDS-ACTION")));
+    let card = s.invite().unwrap();
+    assert!(matches!(&card.received, Received::For(f) if f.who == claire()) && !card.organized, "{card:?}");
+    done(s);
+}
+
+/// What the owner of a shared mailbox sent from it isn't "received for" them: their own meeting,
+/// which nobody answers.
+#[test]
+fn what_a_shared_mailboxs_owner_sent_is_their_own_meeting() {
+    let mut s = on_exchange("for-someone-shared-sent", false);
+    let hers = CalEvent { organizer: Some(Attendee { email: CLAIRE.into(), ..Default::default() }), ..grade_review() };
+    for (path, role, n) in [("claire@studio.example/Sent", FolderRole::Sent, 1), ("claire@studio.example/Film", FolderRole::Other, 2)] {
+        shared_folder(&mut s, path, role);
+        let key = put_unasked(&mut s, path, n, ("Claire Roy", CLAIRE), "Grade review", "REQUEST", std::slice::from_ref(&hers), NOW);
+        s.take_jobs();
+        s.run("folder.open", &json!({"account": "sample", "folder": path})).unwrap();
+        s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+        assert_eq!(asked(&s.take_jobs()).is_empty(), role == FolderRole::Sent, "{path}");
+        let card = s.invite().unwrap();
+        assert_eq!((card.received, card.organized, card.problem, card.in_calendar), (Received::Own, true, None, false), "{path}");
+    }
+    done(s);
+}
+
+/// A guest's answer handed to the user as the organizer's delegate is still said to be hers: only
+/// a request of her own has nothing to say. One to the user's own meeting waits for the server's
+/// word before it's recorded.
+#[test]
+fn a_guests_answer_received_for_its_organizer_says_so() {
+    let mut s = on_exchange("for-someone-reply", false);
+    let guest = Attendee { email: ANA.1.into(), partstat: "ACCEPTED".into(), ..Default::default() };
+    let organized = |by: &str| CalEvent {
+        organizer: Some(Attendee { email: by.into(), ..Default::default() }),
+        attendees: vec![guest.clone()],
+        ..grade_review()
+    };
+    for (n, method) in [(1, "REPLY"), (2, "CANCEL"), (3, "COUNTER")] {
+        let key = put_unasked(&mut s, "INBOX", n, ANA, "Grade review", method, &[organized(CLAIRE)], NOW);
+        s.take_jobs();
+        inbox_open(&mut s, &key);
+        let jobs = s.take_jobs();
+        told(&mut s, &jobs, Whose::For(claire()), None);
+        let card = s.invite().unwrap();
+        assert!(matches!(&card.received, Received::For(f) if f.who == claire()) && card.proposal.is_none(), "{method}: {card:?}");
+    }
+    let key = put_unasked(&mut s, "INBOX", 4, ANA, "Grade review", "REPLY", &[organized("riley@studio.example")], NOW);
+    inbox_open(&mut s, &key);
+    assert_eq!(received(&s), Received::Asking);
+    done(s);
+}
+
+/// One sent by someone who isn't its organizer says so, as the user's own does: whoever knows the
+/// meeting can send its request with other words around it.
+#[test]
+fn a_request_for_someone_else_says_who_sent_it_when_it_isnt_the_organizer() {
+    let mut s = on_exchange("for-someone-passed-on", false);
+    let event = grade_review();
+    s.take_jobs();
+    let key = put_unasked(&mut s, "INBOX", 1, ("Eve", "eve@elsewhere.example"), "Board, cancelled", "REQUEST", std::slice::from_ref(&event), NOW);
+    inbox_open(&mut s, &key);
+    let jobs = s.take_jobs();
+    told(&mut s, &jobs, Whose::For(claire()), Some(there("NEEDS-ACTION")));
+    let sent_by = |s: &Session| s.invite().unwrap().sent_by;
+    assert_eq!(sent_by(&s).as_deref(), Some("eve@elsewhere.example"));
+    // Whatever the user's own calendar has of it.
+    s.pim_mut("sample").events.push(servers_copy(&CalEvent { sequence: 3, dtstamp: NOW, ..event.clone() }, false));
+    assert_eq!(sent_by(&s).as_deref(), Some("eve@elsewhere.example"));
+    // From the organizer: nothing to say.
+    let (s2, ..) = hers("for-someone-from-ana", 2);
+    assert_eq!(sent_by(&s2), None);
+    done(s2);
+    done(s);
+}
+
+/// A card never says that the server is being asked when nobody asked it: it offers to look, and
+/// looking asks, wherever the message has its calendar.
+#[test]
+fn a_question_nobody_asked_isnt_said_to_be_on_its_way() {
+    let mut s = sample_session("for-someone-unasked");
+    let key = put_unasked(&mut s, "INBOX", 1, ANA, "Grade review", "REQUEST", &[grade_review()], NOW);
+    inbox_open(&mut s, &key);
+    // The account turns out to be on Exchange with the message open.
+    if let Some(a) = s.accounts.iter_mut().find(|a| a.config.id == "sample") {
+        a.config.ews = Some("https://mail.studio.example/EWS/Exchange.asmx".into());
+    }
+    s.take_jobs();
+    assert_eq!(received(&s), Received::Unknown { why: String::new(), own: false }, "nothing asked");
+    own_ways_closed(&mut s, "isn't known yet");
+    // Its parts numbered otherwise as they're shown than in what's read (protected header fields).
+    let mut p = s.reading.as_ref().and_then(|r| r.parsed.as_deref()).cloned().unwrap();
+    p.attachments.iter_mut().for_each(|a| a.index += 40);
+    s.reading.as_mut().unwrap().parsed = Some(std::sync::Arc::new(p));
+    assert!(s.invite().is_some(), "the card finds it all the same");
+    s.run("invite.lookAgain", &json!({})).unwrap();
+    let jobs = s.take_jobs();
+    assert_eq!(asked(&jobs).len(), 1, "asked");
+    assert_eq!(received(&s), Received::Asking);
+    told(&mut s, &jobs, Whose::Own, None);
+    assert_eq!(received(&s), Received::Own);
+    done(s);
+}
+
+/// Opened before the server has said whom it came for, a request turns out to be someone else's:
+/// their calendar is looked at then, rather than said to be while nobody does.
+#[test]
+fn a_request_open_as_its_said_to_be_hers_is_looked_for_in_her_calendar() {
+    let mut s = on_exchange("for-someone-open-first", false);
+    s.take_jobs();
+    let key = arrives_unasked(&mut s, 1, &grade_review());
+    let jobs = s.take_jobs();
+    inbox_open(&mut s, &key);
+    assert!(asked(&s.take_jobs()).is_empty());
+    told(&mut s, &jobs, Whose::For(claire()), None);
+    let jobs = s.take_jobs();
+    assert_eq!(asked(&jobs).iter().map(|a| a.2).collect::<Vec<_>>(), [true], "looked for");
+    assert!(matches!(received(&s), Received::For(f) if f.meeting.is_none()));
+    told(&mut s, &jobs, Whose::For(claire()), Some(there("NEEDS-ACTION")));
+    assert!(asked(&s.take_jobs()).is_empty(), "once");
+    assert!(matches!(received(&s), Received::For(f) if f.meeting == Some(there("NEEDS-ACTION"))));
+    done(s);
+}
+
+/// A result that comes long after is said all the same, another answer given meanwhile or not.
+#[test]
+fn a_late_result_is_said() {
+    let (mut s, key, _) = hers("for-someone-late", 1);
+    s.run("invite.respondFor", &json!({"for": CLAIRE, "answer": "accepted"})).unwrap();
+    let first = answers(&s.take_jobs());
+    s.clock.now += 301;
+    s.run("invite.lookAgain", &json!({})).unwrap();
+    let jobs = s.take_jobs();
+    told(&mut s, &jobs, Whose::For(claire()), Some(there("NEEDS-ACTION")));
+    s.run("invite.respondFor", &json!({"for": CLAIRE, "answer": "tentative"})).unwrap();
+    s.take_jobs();
+    let n = s.notices.len();
+    s.apply(Event::AnsweredFor {
+        account: "sample".into(),
+        ask: first[0].0,
+        key: key.clone(),
+        outcome: AnsweredFor::Unsure("connection lost".into()),
+        now: None,
+    });
+    let said = s.notices.last().filter(|_| s.notices.len() > n).expect("said");
+    assert!(said.error && said.text.contains(CLAIRE) && said.text.contains("connection lost"), "{said:?}");
+    assert!(matches!(received(&s), Received::For(f) if f.answering), "the second is still on its way");
+    done(s);
+}
+
+/// Microsoft 365: a request in a shared mailbox is answered as it was before delegates were known
+/// of: Graph says nothing of whose it is.
+#[test]
+fn a_request_in_a_shared_mailbox_on_microsoft_365_is_answered_as_before() {
+    let mut s = on_exchange("for-someone-graph-shared", true);
+    let path = "claire@studio.example/Inbox";
+    shared_folder(&mut s, path, FolderRole::Inbox);
+    let key = put_unasked(&mut s, path, 3, ANA, "Grade review", "REQUEST", &[grade_review()], NOW);
+    s.take_jobs();
+    s.run("folder.open", &json!({"account": "sample", "folder": path})).unwrap();
+    s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+    assert!(asked(&s.take_jobs()).is_empty());
+    assert_eq!(received(&s), Received::Own);
+    s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    assert_eq!(copies(&s, &grade_review().uid).first().and_then(|e| e.respond.as_deref()), Some("ACCEPTED"));
+    done(s);
+}
+
 /// Microsoft 365: Graph says a request came to a delegate, not whose. Said, and left to Outlook;
 /// while it hasn't said so, the user's own are answered as before.
 #[test]
@@ -383,7 +644,7 @@ fn microsoft_365_says_no_more_than_that_its_someone_elses() {
     inbox_open(&mut s, &key);
     assert_eq!(received(&s), Received::Own);
     told(&mut s, &jobs, Whose::Unnamed, None);
-    assert_eq!(received(&s), Received::NotHere { who: None, graph: true });
+    assert_eq!(received(&s), Received::NotHere { graph: true });
     own_ways_closed(&mut s, "Outlook");
     s.run("invite.respondFor", &json!({"for": CLAIRE, "answer": "accepted"})).unwrap_err();
     assert!(answers(&s.take_jobs()).is_empty());

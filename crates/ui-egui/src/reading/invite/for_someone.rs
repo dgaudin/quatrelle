@@ -34,6 +34,10 @@ pub(super) fn whose_card(ui: &mut Ui, inv: &Invite, key: &MessageKey, t: &Tokens
             ui.add_space(4.0);
             return true;
         }
+        Received::Unknown { why, .. } if why.is_empty() => {
+            say(ui, tl!("Quatrelle hasn't asked the server yet whom this was received for.").to_string());
+            look_again(ui, t, acts);
+        }
         Received::Unknown { why, own: false } => {
             say(ui, tf!("The server couldn't be asked whom this was received for: {error}", error = crate::i18n::error(why)));
             look_again(ui, t, acts);
@@ -41,21 +45,20 @@ pub(super) fn whose_card(ui: &mut Ui, inv: &Invite, key: &MessageKey, t: &Tokens
         Received::Asking => {
             ui.label(RichText::new(tl!("Asking the server whom this was received for…")).color(t.dim));
         }
-        Received::NotHere { who, graph } => {
-            if let Some(who) = who {
-                received_for(ui, who, t);
-            }
-            let text = match (who, graph) {
-                (Some(_), _) => tl!("Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook."),
-                (None, true) => tl!(
+        Received::NotHere { graph } => {
+            let text = if *graph {
+                tl!(
                     "Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook."
-                ),
-                (None, false) => tl!("Received for someone else, whom the server doesn't name: answer it in Outlook."),
+                )
+            } else {
+                tl!("Received for someone else, whom the server doesn't name: answer it in Outlook.")
             };
             say(ui, text.to_string());
         }
         Received::For(f) => {
             received_for(ui, &f.who, t);
+            // Not from the organizer: said before anything can be answered.
+            sent_by(ui, inv, t);
             match inv.method.as_str() {
                 "REQUEST" => request(ui, inv, f, key, t, acts),
                 method => {
@@ -100,7 +103,7 @@ fn request(ui: &mut Ui, inv: &Invite, f: &ForSomeone, key: &MessageKey, t: &Toke
         Some(TheirMeeting::There { answer, overlaps }) => {
             let said = match answer.as_str() {
                 "ACCEPTED" => Some(tl!("Accepted in their calendar.")),
-                "TENTATIVE" => Some(tl!("Answered maybe in their calendar.")),
+                "TENTATIVE" => Some(tl!("Tentatively accepted in their calendar.")),
                 "DECLINED" => Some(tl!("Declined in their calendar.")),
                 _ => None,
             };

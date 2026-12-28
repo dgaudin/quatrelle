@@ -15,10 +15,12 @@
 //! own: each keeps to its message ([`Session::others_message`], for the tidying up). While the
 //! server hasn't said whom a message came for, it isn't answered; when it can't be asked (no
 //! network), only a meeting already in the user's own calendar is, and its card says the answer
-//! is the user's own.
+//! is the user's own. What the user wrote themself (in Sent Items, Drafts, the Outbox) was
+//! received by nobody, and isn't asked about.
 //!
 //! On Microsoft 365, Graph says that a request came to a delegate, not for whom, and answers in
-//! the signed-in user's calendar only: said, and left to Outlook.
+//! the signed-in user's calendar only: said, and left to Outlook. It says nothing of a request in
+//! a shared mailbox, answered there as it was before.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -38,6 +40,8 @@ const MAX_KEPT_BYTES: u64 = 1 << 20;
 /// Meetings looked at in someone's calendar, as they were, kept while their messages may be on
 /// view; and messages that couldn't be asked about.
 const MAX_SEEN: usize = 50;
+/// Answers whose results are waited for, at most: one is a click of the user's.
+const MAX_ANSWERING: usize = 200;
 /// An answer whose result doesn't come is waited for that long (seconds) before another may go.
 const ANSWERED_WITHIN: i64 = 300;
 /// A question the server hasn't answered in that long (seconds: a connection busy with a big
@@ -45,6 +49,8 @@ const ANSWERED_WITHIN: i64 = 300;
 const TOLD_WITHIN: i64 = 60;
 /// Why, then.
 const NOT_TOLD: &str = "the server didn't answer in time";
+/// Why nothing is known of a meeting in someone's calendar that nobody looked at.
+const NOT_LOOKED: &str = "it hasn't been looked at yet";
 
 /// Whom a meeting's message came for, as its card and the commands take it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,12 +59,12 @@ pub enum Received {
     Own,
     /// Being asked of its server.
     Asking,
-    /// Its server couldn't be asked, for this reason. `own`: the meeting is in the user's own
-    /// calendar, theirs to answer there.
+    /// Its server couldn't be asked, for this reason; or nobody asked it yet (no reason).
+    /// `own`: the meeting is in the user's own calendar, theirs to answer there.
     Unknown { why: String, own: bool },
-    /// For someone else, and not to be answered from here: the server doesn't name them, or
-    /// (`graph`) it's Microsoft 365.
-    NotHere { who: Option<Principal>, graph: bool },
+    /// For someone else, whom the server doesn't name, and not to be answered from here (`graph`:
+    /// it's Microsoft 365).
+    NotHere { graph: bool },
     /// For someone else.
     For(Box<ForSomeone>),
 }
@@ -91,19 +97,31 @@ struct Answering {
     at: i64,
 }
 
+/// A question on its way about a message: its number, when it went, and whether the meeting is
+/// looked for in the calendar of the person it came for.
+#[derive(Clone, Copy, Debug)]
+struct Question {
+    ask: u64,
+    at: i64,
+    look: bool,
+}
+
 /// What's known of the messages received for someone else.
 #[derive(Debug, Default)]
 pub(crate) struct ForOthers {
     /// Whom each message came for, account by account, as kept ([`RECEIVED_DOC`]).
     kept: BTreeMap<String, Vec<(String, Whose)>>,
-    /// Asked, and not answered yet: the question's number, and when.
-    asked: BTreeMap<MessageKey, (u64, i64)>,
+    /// Asked, and not answered yet.
+    asked: BTreeMap<MessageKey, Question>,
     /// Those that couldn't be asked about, and why.
     failed: Vec<(MessageKey, String)>,
     /// How the meeting was in their calendar when last looked at.
     seen: Vec<(MessageKey, TheirMeeting)>,
     /// Answers on their way, one at a time for a meeting and a person.
     answering: Vec<Answering>,
+    /// Requests to a meeting the user answered, put away once the server says they're theirs; and
+    /// since when.
+    put_away: Vec<(MessageKey, i64)>,
 }
 
 impl ForOthers {
@@ -138,6 +156,31 @@ impl Session {
         self.folder(&key.account, &key.folder).filter(|f| !f.archive).and_then(|f| f.mailbox.clone()).filter(|m| addr::is_valid_email(m))
     }
 
+    /// Whether message `key` was written by the owner of the mailbox it's in: from an address of
+    /// theirs (`from`, its sender when it's known), in its Sent Items, its Drafts or the Outbox.
+    /// Nobody received it.
+    fn written_here(&self, key: &MessageKey, from: Option<&str>) -> bool {
+        let sent = |r: FolderRole| matches!(r, FolderRole::Sent | FolderRole::Drafts | FolderRole::Outbox);
+        if key.folder != OUTBOX && !self.folder(&key.account, &key.folder).is_some_and(|f| sent(f.role) || sent(f.mailbox_role)) {
+            return false;
+        }
+        let from = from.map(str::to_string).or_else(|| self.message_invitation(key).map(|(_, sender)| sender));
+        let owners = self.addresses_in(&key.account).into_iter().chain(self.others_mailbox(key));
+        from.is_some_and(|from| owners.into_iter().any(|o| same_address(&o, &from)))
+    }
+
+    /// Whether meeting `event`, in message `key`, is the one of the owner of a shared mailbox of
+    /// Exchange's it's in, or of whom it was `received` for: theirs to change, nobody's to answer.
+    pub(in crate::session::invite) fn organized_by_them(&self, key: &MessageKey, event: &CalEvent, received: &Received) -> bool {
+        let organizer = event.organizer.as_ref().map(|o| without_mailto(&o.email));
+        let is = |address: &str| organizer.is_some_and(|o| same_address(o, address));
+        match received {
+            Received::For(f) => is(&f.who.address),
+            Received::Own => !self.on_graph(&key.account) && self.others_mailbox(key).is_some_and(|m| is(&m)),
+            _ => false,
+        }
+    }
+
     /// What's kept of an account's messages, read once.
     pub(in crate::session::invite) fn received_kept(&mut self, account: &str) {
         if self.for_others.kept.contains_key(account) {
@@ -157,16 +200,16 @@ impl Session {
 
     /// Whom message `key`, a meeting's (`uid`), came for.
     pub(in crate::session::invite) fn received(&self, key: &MessageKey, uid: &str) -> Received {
-        if !self.says_whose(&key.account) {
+        if !self.says_whose(&key.account) || self.written_here(key, None) {
             return Received::Own;
         }
         let graph = self.on_graph(&key.account);
         let (theirs, kept) = (self.others_mailbox(key), self.for_others.kept_of(key));
         if graph {
-            // Graph answers in the signed-in user's calendar alone.
+            // Graph answers in the signed-in user's calendar alone, and says nothing of a shared
+            // mailbox's requests.
             return match (theirs, kept) {
-                (Some(address), _) => Received::NotHere { who: Some(Principal { address, name: String::new() }), graph },
-                (None, Some(Whose::Unnamed)) => Received::NotHere { who: None, graph },
+                (None, Some(Whose::Unnamed)) => Received::NotHere { graph },
                 _ => Received::Own,
             };
         }
@@ -175,12 +218,13 @@ impl Session {
             let failed = self.for_others.failed.iter().find(|(k, _)| k == key).map(|(_, why)| TheirMeeting::Unread(why.clone()));
             let late = self.for_others.asked.contains_key(key).then(|| TheirMeeting::Unread(NOT_TOLD.into()));
             let answering = self.answering(&key.account, uid, &who);
-            let meeting = if self.being_asked(key) { None } else { late.or(meeting).or(failed) };
+            let unseen = || TheirMeeting::Unread(NOT_LOOKED.into());
+            let meeting = if self.being_asked(key) { None } else { Some(late.or(meeting).or(failed).unwrap_or_else(unseen)) };
             Received::For(Box::new(ForSomeone { who, meeting, answering }))
         };
         match (kept, theirs) {
             (Some(Whose::For(p)), _) => for_them(p.clone()),
-            (Some(Whose::Unnamed), _) => Received::NotHere { who: None, graph },
+            (Some(Whose::Unnamed), _) => Received::NotHere { graph },
             // In someone else's mailbox, what isn't said to be another's is its owner's.
             (_, Some(address)) => for_them(Principal { address, name: String::new() }),
             (Some(Whose::Own), None) => Received::Own,
@@ -190,7 +234,7 @@ impl Session {
                 let late = self.for_others.asked.contains_key(key).then_some(NOT_TOLD);
                 match late.or(failed) {
                     Some(why) => Received::Unknown { why: why.to_string(), own: self.in_own_calendar(&key.account, uid) },
-                    None => Received::Asking,
+                    None => Received::Unknown { why: String::new(), own: false },
                 }
             }
         }
@@ -205,7 +249,7 @@ impl Session {
 
     /// Whether the server is being asked about message `key`, and may still answer.
     fn being_asked(&self, key: &MessageKey) -> bool {
-        self.for_others.asked.get(key).is_some_and(|(_, at)| self.clock.now.saturating_sub(*at) < TOLD_WITHIN)
+        self.for_others.asked.get(key).is_some_and(|q| self.clock.now.saturating_sub(q.at) < TOLD_WITHIN)
     }
 
     /// Whether an answer to meeting `uid` in someone's name is on its way, its result not waited
@@ -222,9 +266,11 @@ impl Session {
     pub(in crate::session::invite) fn others_refusal(&self, key: &MessageKey, uid: &str) -> Option<CmdError> {
         let why = match self.received(key, uid) {
             r if r.own() => return None,
-            Received::For(f) => format!("this was received for {}: only an answer in their name is given from it", f.who.said()),
-            Received::NotHere { who: Some(who), .. } => format!("this was received for {}: answer it in Outlook", who.said()),
-            Received::NotHere { who: None, .. } => "this was received for someone else, whose delegate you are: answer it in Outlook".into(),
+            Received::For(f) => {
+                format!("this was received for someone else, and only an answer in their name is given from it: {}", f.who.said())
+            }
+            Received::NotHere { .. } => "this was received for someone else, whose delegate you are: answer it in Outlook".into(),
+            Received::Unknown { why, .. } if why.is_empty() => "whom this was received for isn't known yet: look at it again".into(),
             Received::Unknown { why, .. } => format!("whom this was received for couldn't be asked of the server: {why}"),
             _ => "the server is being asked whom this was received for: try again in a moment".into(),
         };
@@ -242,6 +288,25 @@ impl Session {
             (_, Some(_)) => true,
             (Some(Whose::Own), None) => false,
             (None, None) => self.says_whose(&key.account) && !self.on_graph(&key.account),
+        }
+    }
+
+    /// Whether message `key` waits to be told of: received for the user, or for someone else.
+    pub(in crate::session::invite) fn nobody_was_told_of(&self, key: &MessageKey) -> bool {
+        self.for_others.kept_of(key).is_none() && self.others_message(key, None)
+    }
+
+    /// The user answered a meeting as their own, and these requests to it, `keys`, may be theirs or
+    /// someone else's: their server is asked, for them all, and theirs are put away when it has
+    /// said so ([`Session::received_for_told`]).
+    pub(in crate::session::invite) fn put_away_if_own(&mut self, account: &str, mut keys: Vec<MessageKey>) {
+        keys.truncate(MAX_ASKED_FOR);
+        let now = self.clock.now;
+        self.for_others.put_away.retain(|(k, at)| now.saturating_sub(*at) < TOLD_WITHIN && !keys.contains(k));
+        self.for_others.put_away.extend(keys.iter().map(|k| (k.clone(), now)));
+        keys.retain(|k| !self.being_asked(k));
+        if !keys.is_empty() {
+            self.ask_whose(account, keys, None);
         }
     }
 
@@ -269,7 +334,7 @@ impl Session {
         let ask = ASKED.fetch_add(1, Ordering::Relaxed);
         let messages: Vec<(MessageKey, Option<String>)> = keys.into_iter().map(|k| (k.clone(), self.others_mailbox(&k))).collect();
         for (key, _) in &messages {
-            self.for_others.asked.insert(key.clone(), (ask, self.clock.now));
+            self.for_others.asked.insert(key.clone(), Question { ask, at: self.clock.now, look: look.is_some() });
             self.for_others.failed.retain(|(k, _)| k != key);
         }
         self.jobs.push(quatrelle_model::Job::ReceivedFor { account: account.to_string(), ask, messages, look });
@@ -283,8 +348,10 @@ impl Session {
         if !self.says_whose(&key.account) {
             return;
         }
-        let Some((cal, _)) = parsed.and_then(calendar_part).and_then(|(index, from)| self.calendar_at(raw, index, from)) else { return };
-        if cal.method.is_none() || cal.method.as_deref() == Some("PUBLISH") {
+        let Some((index, from)) = parsed.and_then(calendar_part) else { return };
+        // As the card finds it ([`Session::message_invitation`]).
+        let Some((cal, from)) = self.calendar_at(raw, index, from).or_else(|| self.calendar_in(raw)) else { return };
+        if cal.method.is_none() || cal.method.as_deref() == Some("PUBLISH") || self.written_here(key, Some(&from)) {
             return;
         }
         self.received_kept(&key.account);
@@ -305,24 +372,36 @@ impl Session {
 
     /// Look again at the meeting in their calendar, from its message on view.
     pub(crate) fn look_again(&mut self) -> CmdResult {
-        let r = self.reading.as_ref().ok_or_else(|| CmdError::Disabled("open the invitation first".into()))?;
-        let (key, parsed) = (r.key.clone(), r.parsed.clone());
-        let raw = self.readable_raw(&key).ok_or_else(|| CmdError::Disabled("open the invitation first".into()))?;
-        self.look_whose(&key, &raw, parsed.as_deref());
+        let key = self.reading.as_ref().map(|r| r.key.clone()).ok_or_else(|| CmdError::Disabled("open the invitation first".into()))?;
+        self.look_shown(&key);
         Ok(serde_json::json!({"asked": self.being_asked(&key)}))
+    }
+
+    /// [`Session::look_whose`], of a message on view, in the reading pane or a window.
+    fn look_shown(&mut self, key: &MessageKey) {
+        let shown = self.reading.iter().chain(&self.windows).find(|r| &r.key == key).map(|r| r.parsed.clone());
+        if let (Some(parsed), Some(raw)) = (shown, self.readable_raw(key)) {
+            self.look_whose(key, &raw, parsed.as_deref());
+        }
     }
 
     /// The server said whom messages were received for.
     pub(in crate::session) fn received_for_told(&mut self, account: &str, ask: u64, told: Vec<(MessageKey, Result<ReceivedFor, String>)>) {
         self.received_kept(account);
         let mut changed = false;
+        let (mut unseen, mut answered) = (Vec::new(), Vec::new());
         for (key, said) in told.into_iter().take(MAX_ASKED_FOR) {
-            if key.account != account || self.for_others.asked.get(&key).map(|(n, _)| *n) != Some(ask) {
-                continue;
-            }
+            let Some(q) = self.for_others.asked.get(&key).copied().filter(|q| q.ask == ask && key.account == account) else { continue };
             self.for_others.asked.remove(&key);
+            answered.push(key.clone());
             match said {
-                Ok(r) => changed |= self.note_received(&key, r),
+                Ok(r) => {
+                    // Asked about as it arrived, and opened since: its meeting is still to look at.
+                    if !q.look && matches!(r.whose, Whose::For(_)) && r.meeting.is_none() {
+                        unseen.push(key.clone());
+                    }
+                    changed |= self.note_received(&key, r);
+                }
                 Err(why) => {
                     self.for_others.note_seen(&key, None);
                     self.for_others.failed.push((key, why));
@@ -335,6 +414,29 @@ impl Session {
             self.write_received(account);
         }
         self.pim_revision = self.pim_revision.wrapping_add(1);
+        for key in &unseen {
+            self.look_shown(key);
+        }
+        self.put_away_own(account, &answered);
+    }
+
+    /// Of the requests waiting for it ([`Session::put_away_if_own`]), those the server `answered`
+    /// about that are the user's go to Deleted Items. Told of too late, they stay.
+    fn put_away_own(&mut self, account: &str, answered: &[MessageKey]) {
+        let now = self.clock.now;
+        let waiting = std::mem::take(&mut self.for_others.put_away);
+        let (told, rest): (Vec<_>, Vec<_>) = waiting.into_iter().partition(|(k, _)| answered.contains(k));
+        self.for_others.put_away = rest;
+        if !self.prefs.tidy_answered_invites {
+            return;
+        }
+        let own: Vec<MessageKey> = told
+            .into_iter()
+            .filter(|(k, at)| now.saturating_sub(*at) < TOLD_WITHIN && self.for_others.kept_of(k) == Some(&Whose::Own))
+            .map(|(k, _)| k)
+            .collect();
+        let going: Vec<Arc<Summary>> = own.iter().filter_map(|k| self.summary_of(k)).collect();
+        self.put_away(account, &going);
     }
 
     /// What the server said of message `key`; whether what's kept of it changed.
@@ -368,6 +470,7 @@ impl Session {
         o.failed.retain(|(k, _)| k.account != account);
         o.seen.retain(|(k, _)| k.account != account);
         o.answering.retain(|a| a.key.account != account);
+        o.put_away.retain(|(k, _)| k.account != account);
     }
 
     /// Answer the request in the open message in the name of the person it was received for: the
@@ -391,7 +494,7 @@ impl Session {
             _ => return Err(self.others_refusal(&key, &event.uid).unwrap_or_else(|| CmdError::Disabled(NOT_AS_SHOWN.into()))),
         };
         if !f.who.is(address) {
-            return Err(CmdError::Params(format!("this was received for {}, not for {}", f.who.said(), short(address))));
+            return Err(CmdError::Params(format!("this was received for someone other than the address given: {}", f.who.said())));
         }
         if f.answering {
             return Err(CmdError::Disabled("wait for the server's answer".into()));
@@ -417,7 +520,9 @@ impl Session {
         };
         let mailbox = self.others_mailbox(&key);
         let (now, uid) = (self.clock.now, event.uid);
-        self.for_others.answering.retain(|a| now.saturating_sub(a.at) < ANSWERED_WITHIN);
+        // (One waited for too long stays: its result is said whenever it comes.)
+        let over = self.for_others.answering.len().saturating_sub(MAX_ANSWERING);
+        self.for_others.answering.drain(..over);
         self.for_others.answering.push(Answering { ask, key: key.clone(), who: f.who.clone(), uid, answer: stat.to_string(), at: now });
         self.jobs.push(quatrelle_model::Job::AnswerFor { account: key.account.clone(), ask, key, mailbox, answer: Box::new(with) });
         self.pim_revision = self.pim_revision.wrapping_add(1);
@@ -441,7 +546,7 @@ impl Session {
         let said: &[(&'static str, &str)] = &[("who", &who)];
         match (&outcome, a.answer.as_str()) {
             (AnsweredFor::Given { kept: true }, "ACCEPTED") => self.notice_with("Accepted in the name of {who}", said, false),
-            (AnsweredFor::Given { kept: true }, "TENTATIVE") => self.notice_with("Answered maybe in the name of {who}", said, false),
+            (AnsweredFor::Given { kept: true }, "TENTATIVE") => self.notice_with("Tentatively accepted in the name of {who}", said, false),
             (AnsweredFor::Given { kept: true }, _) => self.notice_with("Declined in the name of {who}", said, false),
             (AnsweredFor::Given { kept: false }, _) => {
                 self.notice_with("The server took the answer, but the calendar of {who} doesn't show it: look at it there.", said, true);
@@ -455,13 +560,18 @@ impl Session {
             (AnsweredFor::Refused(why), _) => {
                 self.notice_with("Not answered in the name of {who}, and nothing was sent: {error}", &[("who", &who), ("error", why)], true);
             }
+            (AnsweredFor::Untold(why), _) => self.notice_with(
+                "The calendar of {who} changed, but the server refused the rest: the organizer may not have been told. {error}",
+                &[("who", &who), ("error", why)],
+                true,
+            ),
             (AnsweredFor::Unsure(why), _) => self.notice_with(
                 "The server didn't say whether it took the answer in the name of {who} ({error}): look at their calendar before answering again.",
                 &[("who", &who), ("error", why)],
                 true,
             ),
         }
-        if matches!(outcome, AnsweredFor::Given { .. }) {
+        if matches!(outcome, AnsweredFor::Given { .. } | AnsweredFor::Untold(_)) {
             // Their calendar, when it's open here: read again.
             self.ask_pim_sync(account);
         }
@@ -496,9 +606,4 @@ impl Session {
     fn calendar_kept(&self, key: &MessageKey) -> Option<ICalendar> {
         self.message_invitation(key).map(|(cal, _)| cal)
     }
-}
-
-/// An address given by a caller, cut to be said.
-fn short(address: &str) -> String {
-    address.trim().chars().take(80).collect()
 }

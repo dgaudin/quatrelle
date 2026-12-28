@@ -308,13 +308,23 @@ impl Session {
         let own = self.addresses_in(&r.key.account);
         let organized = stored.as_ref().unwrap_or(&event).organizer.as_ref().is_some_and(|o| own.iter().any(|m| same_address(m, &o.email)));
         let organizer = event.organizer.as_ref().map(|o| without_mailto(&o.email)).filter(|o| addr::is_valid_email(o));
-        let passed_on = method == "REQUEST" && problem.is_none() && !organized && organizer.is_some_and(|o| !same_address(o, &sender));
+        let request = method == "REQUEST";
+        let passed_on = request && organizer.is_some_and(|o| !same_address(o, &sender));
         let sent_by = Some(sender.trim().to_string()).filter(|x| passed_on && !x.is_empty());
         let received = self.received(&r.key, &event.uid);
+        let theirs = request && self.organized_by_them(&r.key, &event, &received);
+        // The request of a meeting of the user's own is theirs whatever the server is still to say:
+        // nothing to answer. (A guest's answer to it waits: it can be recorded.)
+        let own = theirs || received.own() || (request && organized && matches!(received, Received::Asking | Received::Unknown { .. }));
         let card = Invite { method, event, answer, in_calendar, replier, recorded, problem, sent_by, proposal: None, organized, received };
-        if !card.received.own() {
+        if !own {
             return Some(card.of_someone_else());
         }
+        let sent_by = card.sent_by.clone().filter(|_| card.problem.is_none() && !organized && !theirs);
+        let received = if card.received.own() { card.received.clone() } else { Received::Own };
+        let card = Invite { sent_by, received, ..card };
+        // Their meeting, in their mailbox: the user's calendar says nothing of it.
+        let card = if theirs { Invite { organized: true, ..card.of_someone_else() } } else { card };
         Some(self.with_proposal(card, &r.key.account, &sender))
     }
 

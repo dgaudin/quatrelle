@@ -19,7 +19,7 @@ pub(super) use gate::{Gate, Retry, SigningIn};
 pub(super) use learnt::Learnt;
 pub(super) use negotiate::{KerberosPending, stream_answered, stream_token};
 pub(super) use refusals::Busy;
-pub(crate) use refusals::{ACCESS_DENIED, access_denied, operation, property_refused};
+pub(crate) use refusals::{ACCESS_DENIED, SAYS_NOTHING, access_denied, operation, property_refused};
 use refusals::{TRANSIENT, busy, not_offered};
 pub use refusals::{check_message, messages};
 pub(crate) use refusals::{masked, plain_words, shown};
@@ -534,6 +534,7 @@ impl Client {
     /// the parsed elements are scrubbed again ([`Client::scrub`]): a server that reflects the
     /// `Authorization` header can't put it in an error, a log, or a refusal kept for later.
     pub(super) fn answer(&self, resp: &Response) -> std::result::Result<El, Busy> {
+        self.troubled.set(false);
         let raw = String::from_utf8_lossy(&resp.body);
         let text = self.redact(&raw);
         let mut doc = parse(&text);
@@ -550,6 +551,7 @@ impl Client {
             let code = detail.and_then(|d| d.text_of("ResponseCode")).unwrap_or("").trim().to_string();
             let more = detail.and_then(|d| d.text_of("Message")).unwrap_or("").trim().to_string();
             let transient = TRANSIENT.contains(&code.as_str());
+            self.troubled.set(SAYS_NOTHING.contains(&code.as_str()));
             let unknown = !transient && not_offered(fault, &code);
             let said = [code, more].into_iter().filter(|s| !s.is_empty() && *s != why).collect::<Vec<_>>().join(": ");
             // Masked as for the log: the error is logged as it is by callers, so a token a

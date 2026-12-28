@@ -5504,7 +5504,6 @@ Outlook folder	Journal	Diário
 	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	Não foi possível perguntar ao servidor para quem isto foi recebido ({error}). Uma resposta dada aqui é sua.
 	The server couldn't be asked whom this was received for: {error}	Não foi possível perguntar ao servidor para quem isto foi recebido: {error}
 	Asking the server whom this was received for…	Perguntando ao servidor para quem isto foi recebido…
-	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	O Microsoft 365 não deixa o Quatrelle responder em nome de outra pessoa: responda no Outlook.
 	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	Recebido para outra pessoa, de quem você é delegado. O Microsoft 365 não diz ao Quatrelle para quem, nem o deixa responder em nome dela: responda no Outlook.
 	Received for someone else, whom the server doesn't name: answer it in Outlook.	Recebido para outra pessoa, que o servidor não nomeia: responda no Outlook.
 	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	O calendário dessa pessoa é alterado pelo servidor dela, ou por ela: o Quatrelle não mexe nele daqui.
@@ -5513,7 +5512,6 @@ Outlook folder	Journal	Diário
 	Answering in their name…	Respondendo em nome dela…
 	Looking at their calendar…	Olhando o calendário dela…
 	Accepted in their calendar.	Aceita no calendário dela.
-	Answered maybe in their calendar.	Respondida talvez no calendário dela.
 	Declined in their calendar.	Recusada no calendário dela.
 	It overlaps nothing in their calendar.	Não coincide com nada no calendário dela.
 	It overlaps another meeting in their calendar.	Coincide com outra reunião no calendário dela.
@@ -5527,7 +5525,6 @@ Outlook folder	Journal	Diário
 	Their calendar couldn't be looked at: {error}	Não foi possível olhar o calendário dela: {error}
 	In the name of {who}	Em nome de {who}
 	Accepted in the name of {who}	Aceita em nome de {who}
-	Answered maybe in the name of {who}	Respondida talvez em nome de {who}
 	Declined in the name of {who}	Recusada em nome de {who}
 	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	O servidor recebeu a resposta, mas o calendário de {who} não a mostra: confira lá.
 	The calendar of {who} has that answer already: nothing was sent.	O calendário de {who} já tem essa resposta: nada foi enviado.
@@ -5551,3 +5548,26 @@ Outlook folder	Journal	Diário
 	this request names several occurrences of a series: answer it in Outlook	este pedido cita várias ocorrências de uma série: responda no Outlook
 	their calendar is being looked at: try again in a moment	o calendário dela está sendo olhado: tente de novo em instantes
 	the server didn't answer in time	o servidor não respondeu a tempo
+	The calendar of {who} changed, but the server refused the rest: the organizer may not have been told. {error}	O calendário de {who} mudou, mas o servidor recusou o resto: talvez o organizador não tenha sido avisado. {error}
+	Quatrelle hasn't asked the server yet whom this was received for.	O Quatrelle ainda não perguntou ao servidor para quem isto foi recebido.
+	whom this was received for isn't known yet: look at it again	ainda não se sabe para quem isto foi recebido: olhe de novo
+	this was received for someone else, and only an answer in their name is given from it: {error}	isto foi recebido para outra pessoa, e daqui só se responde em nome dela: {error}
+	this was received for someone else, whose delegate you are: answer it in Outlook	isto foi recebido para outra pessoa, de quem você é delegado: responda no Outlook
+	this was received for someone other than the address given: {error}	isto foi recebido para alguém diferente do endereço informado: {error}
+	this was received for you: answer it as your own	isto foi recebido para você: responda em seu próprio nome
+	this meeting can't be answered in their calendar	não é possível responder a esta reunião no calendário dela
+	their calendar couldn't be looked at: {error}	não foi possível olhar o calendário dela: {error}
+	whom this was received for couldn't be asked of the server: {error}	não foi possível perguntar ao servidor para quem isto foi recebido: {error}
+	only an Exchange server takes an answer in someone else's name	só um servidor Exchange aceita uma resposta em nome de outra pessoa
+	only an Exchange server says whom a meeting's message came for	só um servidor Exchange diz para quem uma mensagem de reunião foi recebida
+	this message has no invitation	esta mensagem não tem convite
+	this message isn't an invitation	esta mensagem não é um convite
+	an empty answer	uma resposta vazia
+	a calendar without an id	um calendário sem identificador
+	no such answer: {error}	resposta desconhecida: {error}
+	it hasn't been looked at yet	ele ainda não foi olhado
+	their calendar changed, but the server refused the rest, and the organizer may not have been told: {error}	o calendário dela mudou, mas o servidor recusou o resto, e talvez o organizador não tenha sido avisado: {error}
+	the server didn't say whether it took the answer: {error}	o servidor não disse se recebeu a resposta: {error}
+	Tentatively accepted in their calendar.	Aceita provisoriamente no calendário dela.
+	Tentatively accepted in the name of {who}	Aceita provisoriamente em nome de {who}
+	this changed meanwhile, and nothing was sent: look at it again, then answer	isto mudou nesse meio-tempo, e nada foi enviado: olhe de novo e depois responda

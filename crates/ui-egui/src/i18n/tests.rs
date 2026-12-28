@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 
 use super::*;
+mod delegates;
 mod imports;
 mod labels;
 mod outside;

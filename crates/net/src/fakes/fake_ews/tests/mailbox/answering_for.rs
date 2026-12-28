@@ -344,6 +344,53 @@ fn a_request_moved_meanwhile_answers_nothing_twice() {
     assert_eq!(s.taken().len(), 1);
 }
 
+/// Kept in her calendar, then refused (the server won't send it in her name): never said to be
+/// given. The refusal comes with its reason, and her calendar as it is now.
+#[test]
+fn an_answer_kept_then_refused_is_never_said_given() {
+    for gromox in [false, true] {
+        for (stat, there) in [
+            ("ACCEPTED", TheirMeeting::There { answer: "ACCEPTED".into(), overlaps: Some(1) }),
+            ("TENTATIVE", TheirMeeting::There { answer: "TENTATIVE".into(), overlaps: Some(1) }),
+            ("DECLINED", TheirMeeting::NotThere),
+        ] {
+            for quiet in [false, true] {
+                let s = served(gromox, |d, _| d.answering.fails_after = Some("ErrorSendAsDenied"));
+                let (outcome, now) = s.answer(&AnswerFor { quiet, ..answer(stat) });
+                assert!(matches!(&outcome, AnsweredFor::Untold(why) if why.contains("in their name")), "{gromox} {stat} {quiet}: {outcome:?}");
+                assert!(outcome.failure().is_some_and(|why| why.contains("in their name") && why.contains("may not have been told")));
+                assert_eq!(now.and_then(|n| n.meeting), Some(there.clone()), "{gromox} {stat} {quiet}");
+                assert_eq!(s.taken().iter().filter(|t| t.sent).count(), 0, "the organizer wasn't told");
+            }
+        }
+        // By a fault too.
+        let s = served(gromox, |d, _| d.answering.faults = Some("ErrorSendAsDenied"));
+        assert!(matches!(s.answer(&answer("ACCEPTED")).0, AnsweredFor::Untold(_)), "{gromox}");
+    }
+}
+
+/// Messages that came in together are asked about in one request, each with its own word: one
+/// that's gone, or received for the user themself, among them.
+#[test]
+fn messages_that_came_together_are_asked_about_in_one_request() {
+    let s = served(false, |d, _| {
+        let inbox = d.by_name("Inbox").map(|f| f.id.clone()).unwrap();
+        for n in 0..3 {
+            let id = d.deliver(&inbox, &mail(&format!("Rushes {n}"), &format!("rushes-{n}")), false, "2026-10-05T09:00:00Z");
+            d.items.last_mut().unwrap().class = "IPM.Schedule.Meeting.Request".into();
+            let representing = if n == 1 { smtp("Claire Roy", CLAIRE) } else { smtp("Riley Park", ME) };
+            d.answering.received.push(Received { item: id, by: smtp("Riley Park", ME), representing, ..Default::default() });
+        }
+    });
+    let ids: Vec<String> = s.server.data.lock().unwrap().answering.received.iter().map(|r| r.item.clone()).collect();
+    let mut asked: Vec<&str> = ids.iter().map(String::as_str).collect();
+    asked.insert(2, "GONE");
+    let told = s.c.whose_each(&asked, None).unwrap();
+    let said: Vec<Option<Whose>> = told.into_iter().map(|r| r.ok()).collect();
+    assert_eq!(said, [Some(Whose::For(claire())), Some(Whose::Own), None, Some(Whose::For(claire())), Some(Whose::Own)]);
+    assert_eq!(s.server.data.lock().unwrap().answering.asked, [5], "one request");
+}
+
 /// The connection gone once the answer went: her calendar says whether it was taken, and it's
 /// never sent twice.
 #[test]
@@ -356,12 +403,23 @@ fn an_answer_whose_reply_is_lost_is_looked_for_never_sent_again() {
     assert!(matches!(s.answer(&answer("ACCEPTED")).0, AnsweredFor::Unsure(_)));
     assert_eq!(s.taken().len(), 1);
     // Taken, then said to be refused: her calendar has it, and it's given.
-    let s = served(false, |d, _| d.answering.fails_after = true);
+    let s = served(false, |d, _| d.answering.fails_after = Some("ErrorInternalServerError"));
     assert_eq!(s.answer(&answer("ACCEPTED")).0, AnsweredFor::Given { kept: true });
     assert_eq!(s.taken().len(), 1);
     // The server's own trouble, and nothing in her calendar: it says nothing of the answer.
-    let s = served(false, |d, _| (d.answering.fails_after, d.answering.drops) = (true, true));
+    let s = served(false, |d, _| (d.answering.fails_after, d.answering.drops) = (Some("ErrorInternalServerError"), true));
     assert!(matches!(s.answer(&answer("ACCEPTED")).0, AnsweredFor::Unsure(_)));
+    // The same trouble as a SOAP fault, of the whole request.
+    for code in ["ErrorInternalServerError", "ErrorInternalServerTransientError", "ErrorTimeoutExpired"] {
+        let s = served(false, |d, _| (d.answering.faults, d.answering.drops) = (Some(code), true));
+        let (outcome, _) = s.answer(&answer("ACCEPTED"));
+        assert!(matches!(&outcome, AnsweredFor::Unsure(why) if why.contains(code)), "{code}: {outcome:?}");
+        let s = served(false, |d, _| d.answering.faults = Some(code));
+        assert_eq!(s.answer(&answer("ACCEPTED")).0, AnsweredFor::Given { kept: true }, "{code}: her calendar has it");
+    }
+    // A fault that says the request itself won't do is a refusal: nothing was done.
+    let s = served(false, |d, _| (d.answering.faults, d.answering.drops) = (Some("ErrorSchemaValidation"), true));
+    assert!(matches!(s.answer(&answer("ACCEPTED")).0, AnsweredFor::Refused(_)));
     // Said to be taken, and not kept: said.
     let s = served(false, |d, _| d.answering.drops = true);
     assert_eq!(s.answer(&answer("ACCEPTED")).0, AnsweredFor::Given { kept: false });
@@ -457,6 +515,14 @@ fn the_worker_asks_and_answers_with_the_number_asked() {
     let there = TheirMeeting::There { answer: "NEEDS-ACTION".into(), overlaps: Some(1) };
     assert_eq!(told.first(), Some(&(key.clone(), Ok(ReceivedFor { whose: Whose::For(claire()), meeting: Some(there) }))));
     assert!(matches!(told.get(1), Some((_, Err(_)))), "one that isn't there says so: {told:?}");
+    // Several known to the server, and nothing to look at: one request for them all, in their order.
+    s.server.data.lock().unwrap().answering.asked.clear();
+    let twice = vec![(key.clone(), None), (key.clone(), None), (key.clone(), Some(CLAIRE.to_string()))];
+    pool.submit(Job::ReceivedFor { account: "a1".into(), ask: 4, messages: twice, look: None });
+    let seen = until(&pool, "whose they are", |e| matches!(e, Event::ReceivedFor { ask: 4, .. }));
+    let Some(Event::ReceivedFor { told, .. }) = seen.last() else { panic!("{seen:?}") };
+    assert!(told.len() == 3 && told.iter().all(|(_, r)| matches!(r, Ok(r) if r.whose == Whose::For(claire()) && r.meeting.is_none())), "{told:?}");
+    assert_eq!(s.server.data.lock().unwrap().answering.asked, [2, 1], "one request for each mailbox");
     pool.submit(Job::AnswerFor { account: "a1".into(), ask: 3, key: key.clone(), mailbox: None, answer: Box::new(answer("ACCEPTED")) });
     let seen = until(&pool, "the answer", |e| matches!(e, Event::AnsweredFor { ask: 3, .. }));
     assert!(matches!(seen.last(), Some(Event::AnsweredFor { outcome: AnsweredFor::Given { kept: true }, .. })), "{seen:?}");

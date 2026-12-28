@@ -30,14 +30,15 @@ pub struct Invite {
     /// For an invitation (`REQUEST`) that can be answered: the address it came from, when it isn't
     /// its organizer's (one passed on, or sent by a calendar service: Exchange's or Microsoft 365's
     /// copy of the meeting is answered all the same, but the user is told who wrote). `None`
-    /// when the organizer sent it, has no address to compare, or is the user.
+    /// when the organizer sent it, has no address to compare, or is the user. One received for
+    /// someone else says it whatever the user's own calendar has.
     pub sent_by: Option<String>,
     /// For a guest's proposal (`COUNTER`): who proposes what. Accept proposal takes it when
     /// `in_calendar` holds (the user's own meeting), `problem` is `None` and it isn't `recorded`.
     pub proposal: Option<Proposal>,
     /// The meeting is the user's own: its organizer is an address of the account the message is
-    /// in (an invitation they sent). Nothing to answer, forward or propose: they change it in its
-    /// form.
+    /// in (an invitation they sent), or the owner of the shared mailbox it's in. Nothing to answer,
+    /// forward or propose: they change it in its form.
     pub organized: bool,
     /// Whom it was received for, when that isn't surely the user ([`Received`]): then nothing of
     /// the user's calendar is said here, and nothing of theirs is done with it.

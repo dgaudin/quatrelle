@@ -5502,7 +5502,6 @@ Junk level	High	Hoog
 	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	De server kon niet worden gevraagd voor wie dit is ontvangen ({error}). Een antwoord hier is van jezelf.
 	The server couldn't be asked whom this was received for: {error}	De server kon niet worden gevraagd voor wie dit is ontvangen: {error}
 	Asking the server whom this was received for…	De server wordt gevraagd voor wie dit is ontvangen…
-	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	Microsoft 365 laat Quatrelle niet namens iemand anders antwoorden: antwoord in Outlook.
 	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	Ontvangen voor iemand anders, van wie je de gedelegeerde bent. Microsoft 365 vertelt Quatrelle niet voor wie, en laat het niet namens die persoon antwoorden: antwoord in Outlook.
 	Received for someone else, whom the server doesn't name: answer it in Outlook.	Ontvangen voor iemand anders, die de server niet noemt: antwoord in Outlook.
 	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	De agenda van die persoon wordt gewijzigd door de server of door de persoon zelf: Quatrelle doet er van hieruit niets aan.
@@ -5511,7 +5510,6 @@ Junk level	High	Hoog
 	Answering in their name…	Antwoorden namens die persoon…
 	Looking at their calendar…	De agenda van die persoon wordt bekeken…
 	Accepted in their calendar.	Geaccepteerd in de agenda van die persoon.
-	Answered maybe in their calendar.	Met misschien beantwoord in de agenda van die persoon.
 	Declined in their calendar.	Geweigerd in de agenda van die persoon.
 	It overlaps nothing in their calendar.	Overlapt met niets in de agenda van die persoon.
 	It overlaps another meeting in their calendar.	Overlapt met een andere vergadering in de agenda van die persoon.
@@ -5525,7 +5523,6 @@ Junk level	High	Hoog
 	Their calendar couldn't be looked at: {error}	De agenda van die persoon kon niet worden bekeken: {error}
 	In the name of {who}	Namens {who}
 	Accepted in the name of {who}	Geaccepteerd namens {who}
-	Answered maybe in the name of {who}	Met misschien geantwoord namens {who}
 	Declined in the name of {who}	Geweigerd namens {who}
 	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	De server heeft het antwoord aangenomen, maar de agenda van {who} toont het niet: kijk het daar na.
 	The calendar of {who} has that answer already: nothing was sent.	De agenda van {who} heeft dat antwoord al: er is niets verzonden.
@@ -5549,3 +5546,26 @@ Junk level	High	Hoog
 	this request names several occurrences of a series: answer it in Outlook	dit verzoek noemt meerdere keren van een reeks: antwoord in Outlook
 	their calendar is being looked at: try again in a moment	de agenda van die persoon wordt bekeken: probeer het zo opnieuw
 	the server didn't answer in time	de server antwoordde niet op tijd
+	The calendar of {who} changed, but the server refused the rest: the organizer may not have been told. {error}	De agenda van {who} is gewijzigd, maar de server heeft de rest geweigerd: de organisator is misschien niet op de hoogte gebracht. {error}
+	Quatrelle hasn't asked the server yet whom this was received for.	Quatrelle heeft de server nog niet gevraagd voor wie dit is ontvangen.
+	whom this was received for isn't known yet: look at it again	het is nog niet bekend voor wie dit is ontvangen: kijk opnieuw
+	this was received for someone else, and only an answer in their name is given from it: {error}	dit is ontvangen voor iemand anders, en van hieruit wordt alleen namens die persoon geantwoord: {error}
+	this was received for someone else, whose delegate you are: answer it in Outlook	dit is ontvangen voor iemand anders, van wie je de gedelegeerde bent: antwoord in Outlook
+	this was received for someone other than the address given: {error}	dit is ontvangen voor iemand anders dan het opgegeven adres: {error}
+	this was received for you: answer it as your own	dit is voor jou ontvangen: antwoord namens jezelf
+	this meeting can't be answered in their calendar	deze vergadering kan niet in de agenda van die persoon worden beantwoord
+	their calendar couldn't be looked at: {error}	de agenda van die persoon kon niet worden bekeken: {error}
+	whom this was received for couldn't be asked of the server: {error}	de server kon niet worden gevraagd voor wie dit is ontvangen: {error}
+	only an Exchange server takes an answer in someone else's name	alleen een Exchange-server neemt een antwoord namens iemand anders aan
+	only an Exchange server says whom a meeting's message came for	alleen een Exchange-server zegt voor wie een vergaderbericht is ontvangen
+	this message has no invitation	dit bericht bevat geen uitnodiging
+	this message isn't an invitation	dit bericht is geen uitnodiging
+	an empty answer	een leeg antwoord
+	a calendar without an id	een agenda zonder id
+	no such answer: {error}	onbekend antwoord: {error}
+	it hasn't been looked at yet	er is nog niet gekeken
+	their calendar changed, but the server refused the rest, and the organizer may not have been told: {error}	de agenda van die persoon is gewijzigd, maar de server heeft de rest geweigerd, en de organisator is misschien niet op de hoogte gebracht: {error}
+	the server didn't say whether it took the answer: {error}	de server heeft niet gezegd of het antwoord is aangenomen: {error}
+	Tentatively accepted in their calendar.	Voorlopig geaccepteerd in de agenda van die persoon.
+	Tentatively accepted in the name of {who}	Voorlopig geaccepteerd namens {who}
+	this changed meanwhile, and nothing was sent: look at it again, then answer	dit is intussen veranderd, en er is niets verzonden: kijk opnieuw en antwoord dan

@@ -247,6 +247,9 @@ pub struct Client {
     /// The last request carrying a message went out whole and no answer of Exchange's came (the
     /// connection lost, a gateway's 502 or 504): it may have been sent.
     lost: Cell<bool>,
+    /// The last answer was a SOAP fault of the server's own trouble (`SAYS_NOTHING`): what was
+    /// asked may have been done.
+    troubled: Cell<bool>,
     /// What this session learnt of how the server answers where it isn't Exchange's way.
     learnt: Learnt,
 }
@@ -371,6 +374,7 @@ impl Client {
             first_answer: Cell::new(None),
             lasts: None,
             lost: Cell::new(false),
+            troubled: Cell::new(false),
             learnt: Learnt::default(),
         })
     }
@@ -421,6 +425,7 @@ impl Client {
             first_answer: Cell::new(None),
             lasts: self.lasts,
             lost: Cell::new(false),
+            troubled: Cell::new(false),
             learnt: self.learnt.clone(),
         }
     }
@@ -833,7 +838,7 @@ use marks::{Found, flags, kind_of, take_marks};
 pub(crate) use marks::{VERB_FORWARD, VERB_REPLY, VERB_REPLY_ALL, replied_verb, verb_time};
 pub use reminders::{Listed, MAX_REMINDERS, reminders_listed, server_major};
 pub(crate) use requests::operation;
-pub(crate) use requests::{ACCESS_DENIED, access_denied, property_refused};
+pub(crate) use requests::{ACCESS_DENIED, SAYS_NOTHING, access_denied, property_refused};
 use requests::{Busy, Learnt, WHATEVER_IS_THERE};
 pub use requests::{check_message, messages};
 pub(crate) use requests::{masked, plain_words, shown};

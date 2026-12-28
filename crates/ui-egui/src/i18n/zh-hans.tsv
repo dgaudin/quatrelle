@@ -5514,7 +5514,6 @@ Outlook folder	Notes	便笺
 	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	无法向服务器查询这是为谁接收的（{error}）。在此给出的答复是你自己的。
 	The server couldn't be asked whom this was received for: {error}	无法向服务器查询这是为谁接收的：{error}
 	Asking the server whom this was received for…	正在向服务器查询这是为谁接收的…
-	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	Microsoft 365 不允许 Quatrelle 以他人的名义答复：请在 Outlook 中答复。
 	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	这是作为代理替他人接收的。Microsoft 365 不告诉 Quatrelle 是为谁，也不允许它以对方的名义答复：请在 Outlook 中答复。
 	Received for someone else, whom the server doesn't name: answer it in Outlook.	这是为他人接收的，但服务器没有说明是谁：请在 Outlook 中答复。
 	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	对方的日历由其服务器或本人更改：Quatrelle 不会从这里对其做任何更改。
@@ -5523,7 +5522,6 @@ Outlook folder	Notes	便笺
 	Answering in their name…	正在以对方的名义答复…
 	Looking at their calendar…	正在查看对方的日历…
 	Accepted in their calendar.	对方的日历中已接受。
-	Answered maybe in their calendar.	对方的日历中已暂定。
 	Declined in their calendar.	对方的日历中已拒绝。
 	It overlaps nothing in their calendar.	与对方日历中的任何安排都不冲突。
 	It overlaps another meeting in their calendar.	与对方日历中的另一个会议冲突。
@@ -5537,7 +5535,6 @@ Outlook folder	Notes	便笺
 	Their calendar couldn't be looked at: {error}	无法查看对方的日历：{error}
 	In the name of {who}	以 {who} 的名义
 	Accepted in the name of {who}	已以 {who} 的名义接受
-	Answered maybe in the name of {who}	已以 {who} 的名义暂定
 	Declined in the name of {who}	已以 {who} 的名义拒绝
 	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	服务器已收下答复，但 {who} 的日历没有显示：请在那里查看。
 	The calendar of {who} has that answer already: nothing was sent.	{who} 的日历中已有此答复：未发送任何内容。
@@ -5561,3 +5558,26 @@ Outlook folder	Notes	便笺
 	this request names several occurrences of a series: answer it in Outlook	此请求涉及定期会议的多个场次：请在 Outlook 中答复
 	their calendar is being looked at: try again in a moment	正在查看对方的日历：请稍后再试
 	the server didn't answer in time	服务器未及时答复
+	The calendar of {who} changed, but the server refused the rest: the organizer may not have been told. {error}	{who} 的日历已更改，但服务器拒绝了其余操作：组织者可能未收到通知。{error}
+	Quatrelle hasn't asked the server yet whom this was received for.	Quatrelle 尚未向服务器查询这是为谁接收的。
+	whom this was received for isn't known yet: look at it again	尚不知道这是为谁接收的：请再看一次
+	this was received for someone else, and only an answer in their name is given from it: {error}	这是为他人接收的，在此只能以对方的名义答复：{error}
+	this was received for someone else, whose delegate you are: answer it in Outlook	这是为他人接收的，你是对方的代理人：请在 Outlook 中答复
+	this was received for someone other than the address given: {error}	这不是为所给地址接收的，而是为他人接收的：{error}
+	this was received for you: answer it as your own	这是为你接收的：请以自己的名义答复
+	this meeting can't be answered in their calendar	无法在对方的日历中答复此会议
+	their calendar couldn't be looked at: {error}	无法查看对方的日历：{error}
+	whom this was received for couldn't be asked of the server: {error}	无法向服务器查询这是为谁接收的：{error}
+	only an Exchange server takes an answer in someone else's name	只有 Exchange 服务器接受以他人名义的答复
+	only an Exchange server says whom a meeting's message came for	只有 Exchange 服务器会说明会议邮件是为谁接收的
+	this message has no invitation	此邮件中没有邀请
+	this message isn't an invitation	此邮件不是邀请
+	an empty answer	空的应答
+	a calendar without an id	没有标识的日历
+	no such answer: {error}	未知的答复：{error}
+	it hasn't been looked at yet	尚未查看
+	their calendar changed, but the server refused the rest, and the organizer may not have been told: {error}	对方的日历已更改，但服务器拒绝了其余操作，组织者可能未收到通知：{error}
+	the server didn't say whether it took the answer: {error}	服务器没有说明是否收下答复：{error}
+	Tentatively accepted in their calendar.	对方的日历中已暂定。
+	Tentatively accepted in the name of {who}	已以 {who} 的名义暂定
+	this changed meanwhile, and nothing was sent: look at it again, then answer	此内容在此期间已更改，未发送任何内容：请再看一次，然后答复

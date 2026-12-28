@@ -76,13 +76,7 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
         }
         match inv.method.as_str() {
             "REQUEST" => {
-                // Who wrote it, by their addresses (a name is anyone's to choose).
-                if let (Some(from), Some(o)) = (&inv.sent_by, &e.organizer) {
-                    let (sender, organizer) = (widgets::shorten(from, 80), widgets::shorten(o.email.trim(), 80));
-                    let line = tf!("Sent by {sender}, not by the organizer, {organizer}.", sender = sender, organizer = organizer);
-                    ui.label(RichText::new(line).color(t.text));
-                    ui.add_space(4.0);
-                }
+                sent_by(ui, &inv, &t);
                 ui.horizontal_wrapped(|ui| {
                     // The user's own meeting (an invitation they sent): nothing to answer,
                     // forward or propose; it changes in its form.
@@ -179,6 +173,17 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
         }
     });
     ui.add_space(10.0);
+}
+
+/// Who wrote an invitation that isn't from its organizer, by their addresses (a name is anyone's to
+/// choose).
+fn sent_by(ui: &mut Ui, inv: &quatrelle_engine::Invite, t: &Tokens) {
+    if let (Some(from), Some(o)) = (&inv.sent_by, &inv.event.organizer) {
+        let (sender, organizer) = (widgets::shorten(from, 80), widgets::shorten(o.email.trim(), 80));
+        let line = tf!("Sent by {sender}, not by the organizer, {organizer}.", sender = sender, organizer = organizer);
+        ui.add(egui::Label::new(RichText::new(line).color(t.text)).wrap());
+        ui.add_space(4.0);
+    }
 }
 
 /// What a guest answered, said.

@@ -115,6 +115,9 @@ pub enum AnsweredFor {
     Changed,
     /// Refused, for this reason: nothing was sent.
     Refused(String),
+    /// Refused, for this reason, once their calendar had changed as asked: the organizer may not
+    /// have been told.
+    Untold(String),
     /// The server's answer didn't come, and their calendar doesn't show the answer: it may have
     /// gone, and isn't sent again.
     Unsure(String),
@@ -129,7 +132,11 @@ impl AnsweredFor {
         match self {
             AnsweredFor::Given { .. } | AnsweredFor::Already => None,
             AnsweredFor::Changed => Some(NOT_AS_SHOWN.into()),
-            AnsweredFor::Refused(why) | AnsweredFor::Unsure(why) => Some(why.clone()),
+            AnsweredFor::Refused(why) => Some(why.clone()),
+            AnsweredFor::Untold(why) => {
+                Some(format!("their calendar changed, but the server refused the rest, and the organizer may not have been told: {why}"))
+            }
+            AnsweredFor::Unsure(why) => Some(format!("the server didn't say whether it took the answer: {why}")),
         }
     }
 }

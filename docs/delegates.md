@@ -97,13 +97,19 @@ telling the organizer, answer in that person's name, and the meeting is in **the
 
 The card also says how the meeting is there now (accepted, answered maybe, declined, called off), and
 how many of *their* meetings it overlaps, when the server says. Nothing of the delegate's own
-calendar is shown for it.
+calendar is shown for it. A request that isn't from the meeting's organizer says who sent it, before
+the answers.
 
 ### Whom it was received for
-The server is asked, as a meeting's message arrives and as it's opened: `ReceivedRepresenting` when
-it isn't `ReceivedBy`, as Microsoft tells a delegate's copy. The message's own header fields are
-never looked at. The answer is kept with the account's cache, as it doesn't change. A message in
-someone's own mailbox, opened beside as a shared one, is its owner's.
+The server is asked, as meetings' messages arrive (one request for those that come together) and as
+one is opened: `ReceivedRepresenting` when it isn't `ReceivedBy`, as Microsoft tells a delegate's
+copy. The message's own header fields are never looked at. The answer is kept with the account's
+cache, as it doesn't change. A message in someone's own mailbox, opened beside as a shared one, is
+its owner's.
+
+What the user wrote themself isn't asked about: a message of theirs in Sent Items, Drafts or the
+Outbox was received by nobody. Nor was the meeting of a shared mailbox's owner "received for" them:
+it's their own, with nothing to answer.
 
 Until the server has said so, nothing is answered from the message. When it can't be asked (no
 network), only a meeting the server put in the user's own calendar is answered, as their own, which
@@ -124,14 +130,17 @@ On **the meeting in the other person's calendar**, never on the copy received:
 Any step that fails says why, and nothing is sent: not in their name, and never in the delegate's own
 instead. An answer whose reply is lost on the way, or that the server fails on without refusing it, is
 looked for in their calendar and never sent again; when it isn't there, the notice says that it isn't
-known.
+known. One the server **refuses**, though their calendar has it, is never said to be given: the notice
+says that their calendar changed, that the organizer may not have been told, and why; and the request
+stays. A result that comes late is said all the same.
 
 So the same request received by the owner, by two delegates and in a shared mailbox gets one answer:
 the others are told what the calendar has already.
 
 Once answered, the request goes to Deleted Items with the meeting's earlier requests for the same
 person (File › Options, as for the user's own). The user's own invitation to the same meeting stays,
-and answering that one leaves the other person's, as well as any the server couldn't be asked about. A
+and answering that one leaves the other person's. An earlier request nobody was told of (it came
+before Quatrelle asked) is asked about then, and goes once the server has said that it's the user's. A
 request in their mailbox stays there.
 
 ### What isn't done
@@ -145,7 +154,8 @@ request in their mailbox stays there.
 - AI agents can't answer in someone's name ([mcp.md](mcp.md)).
 - **Microsoft 365:** Microsoft Graph says that a request came to a delegate (`isDelegated`), not for
   whom, and documents its `accept` with the permission on the signed-in user's own calendars alone
-  (`Calendars.ReadWrite`). The card says so, and nothing is answered from it.
+  (`Calendars.ReadWrite`). The card says so, and nothing is answered from it. A request in a shared
+  mailbox, of which Graph says nothing, is answered as the user's own.
 
 ### Two servers, no special case
 | | Exchange (Microsoft's pages) | grommunio (gromox, from its code) |
@@ -160,6 +170,7 @@ request in their mailbox stays there.
 |---|---|
 | Whom a message was received for | The server's word alone. On gromox, a message's `winmail.dat` can fill it (read in its code), so it only chooses whose calendar is looked in: the meeting must be there already, put there when its request reached *them* |
 | The name of a real meeting, on a message that shows something else | Refused: another organizer, time or version |
+| A real meeting's request with another title or other words, from someone who was invited to it | Not told by the meeting itself: the card says that it isn't from the organizer. One that also passes for the organizer's address is only caught by the check of the sender |
 | Someone the user is no delegate of | Their calendar doesn't open: nothing is answered |
 | Names from the server | One line, no control or direction characters, never without the address; an address that isn't one is nobody's |
 | An answer in someone's name | Its command (`invite.respondFor`) names them by the address shown, and is refused for anyone else |

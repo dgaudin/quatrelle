@@ -5510,7 +5510,6 @@ Outlook folder	Journal	دفتر اليومية
 	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	تعذّر سؤال الخادم عمّن وصلت هذه الرسالة لأجله ({error}). الرد من هنا هو ردّك أنت.
 	The server couldn't be asked whom this was received for: {error}	تعذّر سؤال الخادم عمّن وصلت هذه الرسالة لأجله: {error}
 	Asking the server whom this was received for…	جارٍ سؤال الخادم عمّن وصلت هذه الرسالة لأجله…
-	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	لا يسمح Microsoft 365 لـ Quatrelle بالرد باسم شخص آخر: قم بالرد في Outlook.
 	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	وصلت لشخص آخر أنت مفوَّض عنه. لا يخبر Microsoft 365 تطبيق Quatrelle لمن هي، ولا يسمح له بالرد باسمه: قم بالرد في Outlook.
 	Received for someone else, whom the server doesn't name: answer it in Outlook.	وصلت لشخص آخر لا يسمّيه الخادم: قم بالرد في Outlook.
 	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	تقويم هذا الشخص يغيّره خادمه أو يغيّره هو: لا يفعل Quatrelle فيه شيئًا من هنا.
@@ -5519,7 +5518,6 @@ Outlook folder	Journal	دفتر اليومية
 	Answering in their name…	جارٍ الرد باسمه…
 	Looking at their calendar…	جارٍ النظر في تقويمه…
 	Accepted in their calendar.	مقبول في تقويمه.
-	Answered maybe in their calendar.	الرد في تقويمه: ربما.
 	Declined in their calendar.	مرفوض في تقويمه.
 	It overlaps nothing in their calendar.	لا يتداخل مع أي شيء في تقويمه.
 	It overlaps another meeting in their calendar.	يتداخل مع اجتماع آخر في تقويمه.
@@ -5533,7 +5531,6 @@ Outlook folder	Journal	دفتر اليومية
 	Their calendar couldn't be looked at: {error}	تعذّر النظر في تقويمه: {error}
 	In the name of {who}	باسم {who}
 	Accepted in the name of {who}	قُبل باسم {who}
-	Answered maybe in the name of {who}	رُدَّ بـ«ربما» باسم {who}
 	Declined in the name of {who}	رُفض باسم {who}
 	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	أخذ الخادم الرد، لكن تقويم {who} لا يعرضه: تحقّق منه هناك.
 	The calendar of {who} has that answer already: nothing was sent.	في تقويم {who} هذا الرد بالفعل: لم يُرسل شيء.
@@ -5557,3 +5554,26 @@ Outlook folder	Journal	دفتر اليومية
 	this request names several occurrences of a series: answer it in Outlook	يسمّي هذا الطلب عدة تكرارات من سلسلة: قم بالرد في Outlook
 	their calendar is being looked at: try again in a moment	يجري النظر في تقويمه: حاول مجددًا بعد لحظة
 	the server didn't answer in time	لم يرد الخادم في الوقت المناسب
+	The calendar of {who} changed, but the server refused the rest: the organizer may not have been told. {error}	تغيّر تقويم {who}، لكن الخادم رفض الباقي: ربما لم يُبلَّغ المنظّم. {error}
+	Quatrelle hasn't asked the server yet whom this was received for.	لم يسأل Quatrelle الخادم بعد عمّن وصلت هذه الرسالة لأجله.
+	whom this was received for isn't known yet: look at it again	لا يُعرف بعد عمّن وصلت هذه الرسالة لأجله: انظر مجددًا
+	this was received for someone else, and only an answer in their name is given from it: {error}	وصلت هذه الرسالة لشخص آخر، ولا يُرَدّ منها إلا باسمه: {error}
+	this was received for someone else, whose delegate you are: answer it in Outlook	وصلت هذه الرسالة لشخص آخر أنت مفوَّضه: قم بالرد في Outlook
+	this was received for someone other than the address given: {error}	وصلت هذه الرسالة لشخص غير صاحب العنوان المعطى: {error}
+	this was received for you: answer it as your own	وصلت هذه الرسالة لك: قم بالرد باسمك
+	this meeting can't be answered in their calendar	لا يمكن الرد على هذا الاجتماع في تقويمه
+	their calendar couldn't be looked at: {error}	تعذّر النظر في تقويمه: {error}
+	whom this was received for couldn't be asked of the server: {error}	تعذّر سؤال الخادم عمّن وصلت هذه الرسالة لأجله: {error}
+	only an Exchange server takes an answer in someone else's name	خادم Exchange وحده يقبل ردًا باسم شخص آخر
+	only an Exchange server says whom a meeting's message came for	خادم Exchange وحده يذكر لمن وصلت رسالة الاجتماع
+	this message has no invitation	لا توجد دعوة في هذه الرسالة
+	this message isn't an invitation	هذه الرسالة ليست دعوة
+	an empty answer	رد فارغ
+	a calendar without an id	تقويم بلا معرّف
+	no such answer: {error}	رد غير معروف: {error}
+	it hasn't been looked at yet	لم يُنظر فيه بعد
+	their calendar changed, but the server refused the rest, and the organizer may not have been told: {error}	تغيّر تقويمه، لكن الخادم رفض الباقي، وربما لم يُبلَّغ المنظّم: {error}
+	the server didn't say whether it took the answer: {error}	لم يذكر الخادم هل أخذ الرد: {error}
+	Tentatively accepted in their calendar.	مقبول مبدئيًا في تقويمه.
+	Tentatively accepted in the name of {who}	قُبل مبدئيًا باسم {who}
+	this changed meanwhile, and nothing was sent: look at it again, then answer	تغيّر هذا في الأثناء ولم يُرسل شيء: انظر مجددًا ثم قم بالرد

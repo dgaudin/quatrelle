@@ -5506,7 +5506,6 @@ Outlook folder	Journal	Дневник
 	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	Не удалось спросить у сервера, для кого это получено ({error}). Ответ, данный здесь, будет вашим.
 	The server couldn't be asked whom this was received for: {error}	Не удалось спросить у сервера, для кого это получено: {error}
 	Asking the server whom this was received for…	Запрос к серверу: для кого это получено…
-	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	Microsoft 365 не позволяет Quatrelle отвечать от имени другого человека: ответьте в Outlook.
 	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	Получено для другого человека, чьим делегатом вы являетесь. Microsoft 365 не сообщает Quatrelle, для кого, и не позволяет отвечать от его имени: ответьте в Outlook.
 	Received for someone else, whom the server doesn't name: answer it in Outlook.	Получено для другого человека, которого сервер не называет: ответьте в Outlook.
 	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	Календарь этого человека меняет его сервер или он сам: отсюда Quatrelle ничего в нём не делает.
@@ -5515,7 +5514,6 @@ Outlook folder	Journal	Дневник
 	Answering in their name…	Ответ от его имени…
 	Looking at their calendar…	Просмотр его календаря…
 	Accepted in their calendar.	Принято в его календаре.
-	Answered maybe in their calendar.	В его календаре ответ «возможно».
 	Declined in their calendar.	Отклонено в его календаре.
 	It overlaps nothing in their calendar.	В его календаре ничего не пересекается.
 	It overlaps another meeting in their calendar.	Пересекается с другой встречей в его календаре.
@@ -5529,7 +5527,6 @@ Outlook folder	Journal	Дневник
 	Their calendar couldn't be looked at: {error}	Не удалось посмотреть его календарь: {error}
 	In the name of {who}	От имени {who}
 	Accepted in the name of {who}	Принято от имени {who}
-	Answered maybe in the name of {who}	Ответ «возможно» от имени {who}
 	Declined in the name of {who}	Отклонено от имени {who}
 	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	Сервер принял ответ, но в календаре {who} его не видно: проверьте его там.
 	The calendar of {who} has that answer already: nothing was sent.	В календаре {who} этот ответ уже есть: ничего не отправлено.
@@ -5553,3 +5550,26 @@ Outlook folder	Journal	Дневник
 	this request names several occurrences of a series: answer it in Outlook	этот запрос называет несколько повторений серии: ответьте в Outlook
 	their calendar is being looked at: try again in a moment	его календарь просматривается: повторите через мгновение
 	the server didn't answer in time	сервер не ответил вовремя
+	The calendar of {who} changed, but the server refused the rest: the organizer may not have been told. {error}	Календарь {who} изменился, но сервер отклонил остальное: организатор, возможно, не уведомлён. {error}
+	Quatrelle hasn't asked the server yet whom this was received for.	Quatrelle ещё не спрашивал сервер, для кого это получено.
+	whom this was received for isn't known yet: look at it again	пока неизвестно, для кого это получено: посмотрите снова
+	this was received for someone else, and only an answer in their name is given from it: {error}	это получено для другого человека, и отсюда можно ответить только от его имени: {error}
+	this was received for someone else, whose delegate you are: answer it in Outlook	это получено для другого человека, чьим делегатом вы являетесь: ответьте в Outlook
+	this was received for someone other than the address given: {error}	это получено не для указанного адреса, а для другого человека: {error}
+	this was received for you: answer it as your own	это получено для вас: ответьте от своего имени
+	this meeting can't be answered in their calendar	на эту встречу нельзя ответить в его календаре
+	their calendar couldn't be looked at: {error}	не удалось посмотреть его календарь: {error}
+	whom this was received for couldn't be asked of the server: {error}	не удалось спросить у сервера, для кого это получено: {error}
+	only an Exchange server takes an answer in someone else's name	ответ от имени другого человека принимает только сервер Exchange
+	only an Exchange server says whom a meeting's message came for	для кого получено сообщение о встрече, сообщает только сервер Exchange
+	this message has no invitation	в этом сообщении нет приглашения
+	this message isn't an invitation	это сообщение — не приглашение
+	an empty answer	пустой ответ
+	a calendar without an id	календарь без идентификатора
+	no such answer: {error}	неизвестный ответ: {error}
+	it hasn't been looked at yet	его ещё не смотрели
+	their calendar changed, but the server refused the rest, and the organizer may not have been told: {error}	его календарь изменился, но сервер отклонил остальное, и организатор, возможно, не уведомлён: {error}
+	the server didn't say whether it took the answer: {error}	сервер не сообщил, принял ли он ответ: {error}
+	Tentatively accepted in their calendar.	В его календаре — под вопросом.
+	Tentatively accepted in the name of {who}	Ответ «под вопросом» от имени {who}
+	this changed meanwhile, and nothing was sent: look at it again, then answer	за это время всё изменилось, и ничего не отправлено: посмотрите снова, затем ответьте

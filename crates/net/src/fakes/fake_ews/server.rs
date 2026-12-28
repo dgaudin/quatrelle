@@ -716,6 +716,17 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             let _ = s.shutdown(std::net::Shutdown::Both);
             return;
         }
+        if let Some(code) = d.answering.faults.filter(|_| sending) {
+            drop(d);
+            let fault = format!(
+                "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault>\
+                 <faultcode>a:{code}</faultcode><faultstring>The server couldn't go on.</faultstring>\
+                 <detail><e:ResponseCode xmlns:e=\"http://schemas.microsoft.com/exchange/services/2006/errors\">{code}</e:ResponseCode>\
+                 </detail></s:Fault></s:Body></s:Envelope>"
+            );
+            respond(&mut s, chunked, 500, &[], fault.as_bytes());
+            continue;
+        }
         // Sent for later, and answered with a page that isn't EWS (a proxy's, say).
         if (op.name == "CreateItem" || op.name == "SendItem") && d.garbles(&op) {
             drop(d);

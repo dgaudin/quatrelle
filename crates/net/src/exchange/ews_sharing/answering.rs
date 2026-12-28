@@ -29,7 +29,7 @@ use quatrelle_model::job::{AnswerFor, AnsweredFor, PERMISSION_NAME_CHARS, Princi
 use quatrelle_model::pim::same_meeting;
 use quatrelle_model::pim::teams::short_line;
 
-use crate::ews::{Client, El, check_message, esc, lid_uri, messages};
+use crate::ews::{Client, El, SAYS_NOTHING, check_message, esc, lid_uri, messages};
 use crate::ews_pim::events::series_uid;
 use crate::ews_pim::{calendar_folder, event_of, exception_of, occurrence_item_id};
 use crate::{NetError, Result};
@@ -182,9 +182,6 @@ fn doesnt_open(code: &str) -> bool {
     )
 }
 
-/// Errors that are the server's own trouble, not a refusal: whether it took the answer isn't said.
-const SAYS_NOTHING: [&str; 4] = ["ErrorInternalServerError", "ErrorInternalServerTransientError", "ErrorConnectionFailed", "ErrorTimeoutExpired"];
-
 /// Why a server refused an answer given in someone else's name, in Quatrelle's words where its
 /// code is known.
 fn refusal(m: &El) -> Option<String> {
@@ -203,18 +200,45 @@ fn refusal(m: &El) -> Option<String> {
 }
 
 impl Client {
-    /// What the server says of message `id`, in the account's mailbox or `mailbox`'s. In
-    /// someone's own mailbox, what came for its owner is theirs.
-    fn said_of(&self, id: &str, mailbox_of: Option<&str>) -> Result<Said> {
-        let m = self.call_one(&format!(
+    /// What the server says of messages `ids`, in the account's mailbox or `mailbox_of`'s: one
+    /// request, each with its own answer. The connection lost on the way, nothing is said of any.
+    fn said_each(&self, ids: &[&str], mailbox_of: Option<&str>) -> Result<Vec<Result<Said>>> {
+        let list: String = ids.iter().map(|id| format!("<t:ItemId Id=\"{}\"/>", esc(id))).collect();
+        let doc = self.call(&format!(
             "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>\
              <t:FieldURI FieldURI=\"item:ItemClass\"/><t:FieldURI FieldURI=\"message:ReceivedBy\"/>\
              <t:FieldURI FieldURI=\"message:ReceivedRepresenting\"/>{}</t:AdditionalProperties></m:ItemShape>\
-             <m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:GetItem>",
-            lid_uri("Meeting", CLEAN_GLOBAL_OBJECT_ID, "Binary"),
-            esc(id)
+             <m:ItemIds>{list}</m:ItemIds></m:GetItem>",
+            lid_uri("Meeting", CLEAN_GLOBAL_OBJECT_ID, "Binary")
         ))?;
-        let item = m.find("Items").and_then(|i| i.kids.first()).ok_or_else(|| NetError::Protocol("an empty answer".into()))?;
+        let answers = messages(&doc);
+        let item = |m: &El| m.find("Items").and_then(|i| i.kids.first()).cloned();
+        let named = |m: &El, id: &str| item(m).is_some_and(|it| it.child("ItemId").and_then(|i| i.attr("Id")) == Some(id));
+        let mut out = Vec::with_capacity(ids.len());
+        for (n, id) in ids.iter().enumerate() {
+            // Answers that aren't one for each asked say nothing of those they don't name.
+            let m = if answers.len() == ids.len() { answers.get(n).copied() } else { answers.iter().copied().find(|m| named(m, id)) };
+            let empty = || NetError::Protocol("an empty answer".into());
+            let said = m.ok_or_else(empty).and_then(|m| {
+                check_message(m)?;
+                self.said_in(&item(m).ok_or_else(empty)?, mailbox_of)
+            });
+            match said {
+                Err(e) if e.is_fatal() || e.is_refused_sign_in() => return Err(e),
+                said => out.push(said),
+            }
+        }
+        Ok(out)
+    }
+
+    /// [`Client::said_each`], of one message.
+    fn said_of(&self, id: &str, mailbox_of: Option<&str>) -> Result<Said> {
+        self.said_each(&[id], mailbox_of)?.pop().unwrap_or_else(|| Err(NetError::Protocol("an empty answer".into())))
+    }
+
+    /// What the server says of a meeting's message by its fields `item`. In someone's own mailbox,
+    /// what came for its owner is theirs.
+    fn said_in(&self, item: &El, mailbox_of: Option<&str>) -> Result<Said> {
         let goid = identifier_of(item);
         let own = self.email().to_string();
         let whose = match received_by_someone_else(item, &own, |dn| self.address_in_directory(dn))? {
@@ -243,6 +267,12 @@ impl Client {
 
     fn is_own(&self, address: &str) -> bool {
         self.email().eq_ignore_ascii_case(address.trim())
+    }
+
+    /// Whom messages `ids`, in one mailbox, were received for: one request for them all, each with
+    /// its own answer, in their order.
+    pub(crate) fn whose_each(&self, ids: &[&str], mailbox: Option<&str>) -> Result<Vec<Result<Whose>>> {
+        Ok(self.said_each(ids, mailbox)?.into_iter().map(|said| said.map(|s| s.whose)).collect())
     }
 
     /// Whom message `id` (in the account's mailbox, or in `mailbox`'s) was received for; with
@@ -369,7 +399,7 @@ impl Client {
             "ACCEPTED" => "AcceptItem",
             "TENTATIVE" => "TentativelyAcceptItem",
             "DECLINED" => "DeclineItem",
-            other => return refused(NetError::Refused(format!("no answer `{other}`"))),
+            other => return refused(NetError::Refused(format!("no such answer: {other}"))),
         };
         // Asked again now: whose it is, and the meeting there.
         let said = match self.said_of(id, mailbox) {
@@ -418,7 +448,8 @@ impl Client {
             esc(&item)
         ));
         // Their calendar says what became of it: it has the answer, or the meeting declined is gone.
-        // A server can take an answer and fail on what comes after (issue #385): taken all the same.
+        // A server can take an answer and fail on what comes after (issue #385): taken all the
+        // same. One it refuses is never said to be given, though their calendar has it.
         let after = self.look_in(&p, &said.goid, &with.event).meeting;
         let kept = match &after {
             TheirMeeting::There { answer, .. } => answer.eq_ignore_ascii_case(&with.answer),
@@ -426,11 +457,15 @@ impl Client {
             _ => false,
         };
         let outcome = match sent {
-            _ if kept => AnsweredFor::Given { kept },
             Ok(None) => AnsweredFor::Given { kept },
+            // Kept there, then refused: the rest, which tells the organizer, may not have been done.
+            Ok(Some(why)) if kept => AnsweredFor::Untold(why),
+            Err(NetError::No(why)) if kept => AnsweredFor::Untold(why),
             Ok(Some(why)) => AnsweredFor::Refused(why),
-            // An answer that can't be read says no more than one that didn't come.
+            // It didn't say (lost on the way, unreadable, or in trouble of its own): their calendar does.
+            Err(NetError::Unconfirmed(_) | NetError::Protocol(_)) if kept => AnsweredFor::Given { kept },
             Err(NetError::Unconfirmed(why) | NetError::Protocol(why)) => AnsweredFor::Unsure(why),
+            // The request never went whole, or was turned away before it was read.
             Err(e) => AnsweredFor::Refused(e.to_string()),
         };
         (outcome, now(after))
@@ -439,7 +474,7 @@ impl Client {
     /// The answer's request, up once: `Ok(Some)` with why the server refused it, `Unconfirmed` when
     /// it didn't say whether it took it.
     fn send_answer(&self, body: &str) -> Result<Option<String>> {
-        let m = self.call_sending_unchecked(body)?;
+        let m = self.call_sending_unchecked(body).map_err(|e| if self.in_trouble() { NetError::Unconfirmed(e.to_string()) } else { e })?;
         let code = m.text_of("ResponseCode").map(str::trim).unwrap_or_default();
         match refusal(&m) {
             // Its own trouble: it may have come once the answer was taken.

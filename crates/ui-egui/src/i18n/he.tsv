@@ -5502,7 +5502,6 @@ Outlook folder	Notes	פתקים
 	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	לא ניתן היה לשאול את השרת עבור מי זה התקבל ({error}). תשובה שניתנת כאן היא שלך.
 	The server couldn't be asked whom this was received for: {error}	לא ניתן היה לשאול את השרת עבור מי זה התקבל: {error}
 	Asking the server whom this was received for…	השרת נשאל עבור מי זה התקבל…
-	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	Microsoft 365 לא מאפשר ל-Quatrelle לענות בשם אדם אחר: יש לענות ב-Outlook.
 	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	התקבל עבור אדם אחר, בתפקיד נציג מורשה שלו. Microsoft 365 לא אומר ל-Quatrelle עבור מי, ולא מאפשר לו לענות בשמו: יש לענות ב-Outlook.
 	Received for someone else, whom the server doesn't name: answer it in Outlook.	התקבל עבור אדם אחר, שהשרת לא נוקב בשמו: יש לענות ב-Outlook.
 	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	היומן של אדם זה משתנה בידי השרת שלו או בידיו: Quatrelle לא עושה בו דבר מכאן.
@@ -5511,7 +5510,6 @@ Outlook folder	Notes	פתקים
 	Answering in their name…	עונה בשמו…
 	Looking at their calendar…	בודק את היומן שלו…
 	Accepted in their calendar.	התקבלה ביומן שלו.
-	Answered maybe in their calendar.	נענתה ב״אולי״ ביומן שלו.
 	Declined in their calendar.	נדחתה ביומן שלו.
 	It overlaps nothing in their calendar.	אין חפיפה ביומן שלו.
 	It overlaps another meeting in their calendar.	חופפת לפגישה אחרת ביומן שלו.
@@ -5525,7 +5523,6 @@ Outlook folder	Notes	פתקים
 	Their calendar couldn't be looked at: {error}	לא ניתן היה לבדוק את היומן שלו: {error}
 	In the name of {who}	בשם {who}
 	Accepted in the name of {who}	התקבלה בשם {who}
-	Answered maybe in the name of {who}	נענתה ב״אולי״ בשם {who}
 	Declined in the name of {who}	נדחתה בשם {who}
 	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	השרת קיבל את התשובה, אבל היומן של {who} לא מציג אותה: יש לבדוק שם.
 	The calendar of {who} has that answer already: nothing was sent.	ביומן של {who} כבר יש התשובה הזאת: לא נשלח דבר.
@@ -5549,3 +5546,26 @@ Outlook folder	Notes	פתקים
 	this request names several occurrences of a series: answer it in Outlook	הבקשה הזאת מציינת כמה מופעים של סדרה: יש לענות ב-Outlook
 	their calendar is being looked at: try again in a moment	היומן שלו נבדק כעת: יש לנסות שוב בעוד רגע
 	the server didn't answer in time	השרת לא ענה בזמן
+	The calendar of {who} changed, but the server refused the rest: the organizer may not have been told. {error}	היומן של {who} השתנה, אבל השרת סירב להמשך: ייתכן שהמארגן לא עודכן. {error}
+	Quatrelle hasn't asked the server yet whom this was received for.	Quatrelle עדיין לא שאל את השרת עבור מי זה התקבל.
+	whom this was received for isn't known yet: look at it again	עדיין לא ידוע עבור מי זה התקבל: יש לבדוק שוב
+	this was received for someone else, and only an answer in their name is given from it: {error}	זה התקבל עבור אדם אחר, ומכאן אפשר לענות רק בשמו: {error}
+	this was received for someone else, whose delegate you are: answer it in Outlook	זה התקבל עבור אדם אחר, בתפקיד נציג מורשה שלו: יש לענות ב-Outlook
+	this was received for someone other than the address given: {error}	זה התקבל עבור מישהו אחר ולא עבור הכתובת שצוינה: {error}
+	this was received for you: answer it as your own	זה התקבל עבורך: יש לענות בשמך
+	this meeting can't be answered in their calendar	לא ניתן לענות לפגישה הזאת ביומן שלו
+	their calendar couldn't be looked at: {error}	לא ניתן היה לבדוק את היומן שלו: {error}
+	whom this was received for couldn't be asked of the server: {error}	לא ניתן היה לשאול את השרת עבור מי זה התקבל: {error}
+	only an Exchange server takes an answer in someone else's name	רק שרת Exchange מקבל תשובה בשם אדם אחר
+	only an Exchange server says whom a meeting's message came for	רק שרת Exchange אומר עבור מי התקבלה הודעת פגישה
+	this message has no invitation	אין הזמנה בהודעה הזאת
+	this message isn't an invitation	ההודעה הזאת אינה הזמנה
+	an empty answer	תשובה ריקה
+	a calendar without an id	יומן ללא מזהה
+	no such answer: {error}	תשובה לא מוכרת: {error}
+	it hasn't been looked at yet	הוא עדיין לא נבדק
+	their calendar changed, but the server refused the rest, and the organizer may not have been told: {error}	היומן שלו השתנה, אבל השרת סירב להמשך, וייתכן שהמארגן לא עודכן: {error}
+	the server didn't say whether it took the answer: {error}	השרת לא אמר אם קיבל את התשובה: {error}
+	Tentatively accepted in their calendar.	נענתה ב״אולי״ ביומן שלו.
+	Tentatively accepted in the name of {who}	נענתה ב״אולי״ בשם {who}
+	this changed meanwhile, and nothing was sent: look at it again, then answer	זה השתנה בינתיים, ולא נשלח דבר: יש לבדוק שוב ואז לענות

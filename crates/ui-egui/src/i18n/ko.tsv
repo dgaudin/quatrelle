@@ -5504,7 +5504,6 @@ Outlook folder	Journal	업무 일지
 	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	누구에게 온 것인지 서버에 물을 수 없었습니다({error}). 여기서 하는 응답은 본인의 응답입니다.
 	The server couldn't be asked whom this was received for: {error}	누구에게 온 것인지 서버에 물을 수 없었습니다: {error}
 	Asking the server whom this was received for…	누구에게 온 것인지 서버에 묻는 중…
-	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	Microsoft 365에서는 Quatrelle이 다른 사람의 이름으로 응답할 수 없습니다. Outlook에서 응답하세요.
 	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	대리인으로서 다른 사람 대신 받았습니다. Microsoft 365는 누구에게 온 것인지 Quatrelle에 알려 주지 않으며, 그 사람의 이름으로 응답하는 것도 허용하지 않습니다. Outlook에서 응답하세요.
 	Received for someone else, whom the server doesn't name: answer it in Outlook.	다른 사람에게 온 것이지만 서버가 누구인지 알려 주지 않습니다. Outlook에서 응답하세요.
 	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	상대방의 일정은 상대방의 서버나 본인이 변경합니다. Quatrelle은 여기서 아무것도 바꾸지 않습니다.
@@ -5513,7 +5512,6 @@ Outlook folder	Journal	업무 일지
 	Answering in their name…	상대방의 이름으로 응답하는 중…
 	Looking at their calendar…	상대방의 일정을 확인하는 중…
 	Accepted in their calendar.	상대방의 일정에서 수락되었습니다.
-	Answered maybe in their calendar.	상대방의 일정에서 미정으로 응답되었습니다.
 	Declined in their calendar.	상대방의 일정에서 거절되었습니다.
 	It overlaps nothing in their calendar.	상대방의 일정에 겹치는 것이 없습니다.
 	It overlaps another meeting in their calendar.	상대방의 일정에 있는 다른 모임과 겹칩니다.
@@ -5527,7 +5525,6 @@ Outlook folder	Journal	업무 일지
 	Their calendar couldn't be looked at: {error}	상대방의 일정을 확인할 수 없었습니다: {error}
 	In the name of {who}	{who}의 이름으로
 	Accepted in the name of {who}	{who}의 이름으로 수락했습니다
-	Answered maybe in the name of {who}	{who}의 이름으로 미정으로 응답했습니다
 	Declined in the name of {who}	{who}의 이름으로 거절했습니다
 	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	서버가 응답을 받았지만 {who}의 일정에 표시되지 않습니다. 일정에서 확인하세요.
 	The calendar of {who} has that answer already: nothing was sent.	{who}의 일정에 이미 그 응답이 있습니다. 아무것도 보내지 않았습니다.
@@ -5551,3 +5548,26 @@ Outlook folder	Journal	업무 일지
 	this request names several occurrences of a series: answer it in Outlook	이 요청은 되풀이 모임의 여러 회차를 가리킵니다. Outlook에서 응답하세요
 	their calendar is being looked at: try again in a moment	상대방의 일정을 확인하는 중입니다. 잠시 후 다시 시도하세요
 	the server didn't answer in time	서버가 제시간에 응답하지 않았습니다
+	The calendar of {who} changed, but the server refused the rest: the organizer may not have been told. {error}	{who}의 일정이 변경되었지만 서버가 나머지를 거부했습니다. 주최자에게 알려지지 않았을 수 있습니다. {error}
+	Quatrelle hasn't asked the server yet whom this was received for.	Quatrelle이 누구에게 온 것인지 아직 서버에 묻지 않았습니다.
+	whom this was received for isn't known yet: look at it again	누구에게 온 것인지 아직 알 수 없습니다. 다시 보세요
+	this was received for someone else, and only an answer in their name is given from it: {error}	다른 사람에게 온 것이므로 그 사람의 이름으로만 응답할 수 있습니다: {error}
+	this was received for someone else, whose delegate you are: answer it in Outlook	대리인을 맡고 있는 다른 사람에게 온 것입니다. Outlook에서 응답하세요
+	this was received for someone other than the address given: {error}	지정한 주소가 아닌 다른 사람에게 온 것입니다: {error}
+	this was received for you: answer it as your own	본인에게 온 것입니다. 본인의 이름으로 응답하세요
+	this meeting can't be answered in their calendar	상대방의 일정에서 이 모임에 응답할 수 없습니다
+	their calendar couldn't be looked at: {error}	상대방의 일정을 확인할 수 없었습니다: {error}
+	whom this was received for couldn't be asked of the server: {error}	누구에게 온 것인지 서버에 물을 수 없었습니다: {error}
+	only an Exchange server takes an answer in someone else's name	다른 사람의 이름으로 하는 응답은 Exchange 서버만 받습니다
+	only an Exchange server says whom a meeting's message came for	모임 메시지가 누구에게 온 것인지는 Exchange 서버만 알려 줍니다
+	this message has no invitation	이 메시지에는 초대가 없습니다
+	this message isn't an invitation	이 메시지는 초대가 아닙니다
+	an empty answer	빈 응답
+	a calendar without an id	ID가 없는 일정
+	no such answer: {error}	알 수 없는 응답: {error}
+	it hasn't been looked at yet	아직 확인하지 않았습니다
+	their calendar changed, but the server refused the rest, and the organizer may not have been told: {error}	상대방의 일정이 변경되었지만 서버가 나머지를 거부했으며 주최자에게 알려지지 않았을 수 있습니다: {error}
+	the server didn't say whether it took the answer: {error}	서버가 응답을 받았는지 알려 주지 않았습니다: {error}
+	Tentatively accepted in their calendar.	상대방의 일정에서 미정으로 응답되었습니다.
+	Tentatively accepted in the name of {who}	{who}의 이름으로 미정으로 응답했습니다
+	this changed meanwhile, and nothing was sent: look at it again, then answer	그사이에 변경되어 아무것도 보내지 않았습니다. 다시 본 다음 응답하세요

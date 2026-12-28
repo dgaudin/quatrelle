@@ -5502,7 +5502,6 @@ Outlook folder	Journal	履歴
 	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	誰宛てに受信したものかをサーバーに確認できませんでした ({error})。ここでの返答はご自身のものになります。
 	The server couldn't be asked whom this was received for: {error}	誰宛てに受信したものかをサーバーに確認できませんでした: {error}
 	Asking the server whom this was received for…	誰宛てに受信したものかをサーバーに確認しています…
-	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	Microsoft 365 では、Quatrelle から他の人の名前で返答できません。Outlook で返答してください。
 	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	代理人として、他の人の代わりに受信しました。Microsoft 365 は誰宛てかを Quatrelle に知らせず、その人の名前での返答も認めていません。Outlook で返答してください。
 	Received for someone else, whom the server doesn't name: answer it in Outlook.	他の人宛てに受信しましたが、サーバーはその人を示していません。Outlook で返答してください。
 	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	相手の予定表は、相手のサーバーまたは本人が変更します。ここから Quatrelle が変更することはありません。
@@ -5511,7 +5510,6 @@ Outlook folder	Journal	履歴
 	Answering in their name…	相手の名前で返答しています…
 	Looking at their calendar…	相手の予定表を確認しています…
 	Accepted in their calendar.	相手の予定表では承諾済みです。
-	Answered maybe in their calendar.	相手の予定表では仮承諾済みです。
 	Declined in their calendar.	相手の予定表では辞退済みです。
 	It overlaps nothing in their calendar.	相手の予定表に重なる予定はありません。
 	It overlaps another meeting in their calendar.	相手の予定表にある別の会議と重なっています。
@@ -5525,7 +5523,6 @@ Outlook folder	Journal	履歴
 	Their calendar couldn't be looked at: {error}	相手の予定表を確認できませんでした: {error}
 	In the name of {who}	{who} の名前で
 	Accepted in the name of {who}	{who} の名前で承諾しました
-	Answered maybe in the name of {who}	{who} の名前で仮承諾しました
 	Declined in the name of {who}	{who} の名前で辞退しました
 	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	サーバーは返答を受け付けましたが、{who} の予定表に表示されていません。予定表で確認してください。
 	The calendar of {who} has that answer already: nothing was sent.	{who} の予定表には既にその返答があります。何も送信していません。
@@ -5549,3 +5546,26 @@ Outlook folder	Journal	履歴
 	this request names several occurrences of a series: answer it in Outlook	この依頼は定期的な会議の複数の回を指しています。Outlook で返答してください
 	their calendar is being looked at: try again in a moment	相手の予定表を確認しています。少し待ってからもう一度お試しください
 	the server didn't answer in time	サーバーが時間内に応答しませんでした
+	The calendar of {who} changed, but the server refused the rest: the organizer may not have been told. {error}	{who} の予定表は変更されましたが、サーバーは残りの処理を拒否しました。開催者に通知されていない可能性があります。{error}
+	Quatrelle hasn't asked the server yet whom this was received for.	誰宛てに受信したものかを、Quatrelle はまだサーバーに確認していません。
+	whom this was received for isn't known yet: look at it again	誰宛てに受信したものかはまだわかりません。もう一度確認してください
+	this was received for someone else, and only an answer in their name is given from it: {error}	これは他の人宛てに受信したもので、その人の名前でのみ返答できます: {error}
+	this was received for someone else, whose delegate you are: answer it in Outlook	これはあなたが代理人を務める他の人宛てに受信したものです。Outlook で返答してください
+	this was received for someone other than the address given: {error}	これは指定されたアドレスとは別の人宛てに受信したものです: {error}
+	this was received for you: answer it as your own	これはあなた宛てに受信したものです。自分の名前で返答してください
+	this meeting can't be answered in their calendar	相手の予定表ではこの会議に返答できません
+	their calendar couldn't be looked at: {error}	相手の予定表を確認できませんでした: {error}
+	whom this was received for couldn't be asked of the server: {error}	誰宛てに受信したものかをサーバーに確認できませんでした: {error}
+	only an Exchange server takes an answer in someone else's name	他の人の名前での返答を受け付けるのは Exchange サーバーだけです
+	only an Exchange server says whom a meeting's message came for	会議のメッセージが誰宛てかを示すのは Exchange サーバーだけです
+	this message has no invitation	このメッセージには招待がありません
+	this message isn't an invitation	このメッセージは招待ではありません
+	an empty answer	空の応答
+	a calendar without an id	ID のない予定表
+	no such answer: {error}	不明な返答: {error}
+	it hasn't been looked at yet	まだ確認していません
+	their calendar changed, but the server refused the rest, and the organizer may not have been told: {error}	相手の予定表は変更されましたが、サーバーは残りの処理を拒否しました。開催者に通知されていない可能性があります: {error}
+	the server didn't say whether it took the answer: {error}	サーバーが返答を受け付けたかどうかを示しませんでした: {error}
+	Tentatively accepted in their calendar.	相手の予定表では仮承諾済みです。
+	Tentatively accepted in the name of {who}	{who} の名前で仮承諾しました
+	this changed meanwhile, and nothing was sent: look at it again, then answer	その間に変更されたため、何も送信していません。もう一度確認してから返答してください

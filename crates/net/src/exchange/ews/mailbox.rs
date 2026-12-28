@@ -696,7 +696,7 @@ impl Client {
     }
 
     /// [`Client::call_sending`], the server's response message as it came: a refusal's code is the
-    /// caller's to read.
+    /// caller's to read ([`Client::in_trouble`] says when a fault was none).
     pub(crate) fn call_sending_unchecked(&self, body: &str) -> Result<El> {
         *self.conn.borrow_mut() = None;
         self.once.set(true);
@@ -704,6 +704,12 @@ impl Client {
         self.once.set(false);
         let doc = sent.map_err(|e| if self.lost.get() { NetError::Unconfirmed(e.to_string()) } else { e })?;
         messages(&doc).first().map(|m| (*m).clone()).ok_or_else(|| NetError::Protocol("an empty answer".into()))
+    }
+
+    /// Whether the last request was answered by a SOAP fault that doesn't say whether it was done:
+    /// the server's own trouble, not a refusal.
+    pub(crate) fn in_trouble(&self) -> bool {
+        self.troubled.get()
     }
 
     /// The automatic replies.
