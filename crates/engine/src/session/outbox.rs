@@ -97,10 +97,16 @@ impl Session {
         let mut out = Vec::new();
         for (n, (account, item)) in self.outbox.iter().enumerate() {
             let key = MessageKey { account: account.clone(), folder: OUTBOX.to_string(), validity: 0, uid: u32::try_from(n + 1).unwrap_or(u32::MAX) };
-            let raw = store.outbox_raw(account, item.id).unwrap_or_default();
-            let size = u32::try_from(raw.len()).unwrap_or(u32::MAX);
-            let flags = quatrelle_model::Flags { seen: true, ..Default::default() };
-            let mut m = mime::summary_from_full(&raw, key, flags, size, item.queued);
+            let mut m = match item.batch.as_ref().and_then(|b| b.row.as_deref()) {
+                // A mail merge's comes with its row: hundreds of sources aren't read to be listed.
+                Some(row) => Summary { key, ..row.clone() },
+                None => {
+                    let raw = store.outbox_raw(account, item.id).unwrap_or_default();
+                    let size = u32::try_from(raw.len()).unwrap_or(u32::MAX);
+                    let flags = quatrelle_model::Flags { seen: true, ..Default::default() };
+                    mime::summary_from_full(&raw, key, flags, size, item.queued)
+                }
+            };
             // Held until its time, and only waiting for the connection (to be handed to the
             // server, on Exchange): its time is what it says, as before it was tried.
             let held = item.not_before > self.clock.now;

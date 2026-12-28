@@ -7,7 +7,7 @@ use super::*;
 const OF: usize = 5;
 
 fn message(id: u64, mailing: u64) -> (OutboxItem, Vec<u8>) {
-    let batch = Some(Batch { id: mailing });
+    let batch = Some(Batch { id: mailing, ..Default::default() });
     let item = OutboxItem { id, from: "zoe@studio.example".into(), recipients: vec![format!("p{id}@studio.example")], batch, ..Default::default() };
     (item, format!("To: p{id}@studio.example\r\n\r\nHi\r\n").into_bytes())
 }

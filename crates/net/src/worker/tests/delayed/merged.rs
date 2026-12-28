@@ -18,7 +18,7 @@ fn rigs() -> [(&'static str, Rig); 3] {
 
 /// A merge of `of` messages in the Outbox, to go at `at`, as the engine puts it there: from 1.
 fn enter(store: &Store, acc: &AccountConfig, of: u64, at: i64) {
-    let batch = Batch { id: MERGE };
+    let batch = Batch { id: MERGE, row: None };
     store.outbox_mailing_begin("a1", &Mailing { id: MERGE, of: of as usize, at, messages: (1..=of).collect(), ..Default::default() }).unwrap();
     let to = |id: u64| format!("p{id}@studio.example");
     let messages: Vec<(OutboxItem, Vec<u8>)> = (1..=of)

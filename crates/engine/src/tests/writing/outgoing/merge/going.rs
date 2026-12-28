@@ -558,6 +558,7 @@ fn one_left_of_a_merge_stopped_is_sent_again_alone() {
     assert_eq!(said(&s), ["Mail merge: 0 of 3 messages were sent, the others are in the Outbox, each with why"]);
     s.run("folder.outbox", &json!({})).unwrap();
     let key = s.list[0].key.clone();
+    assert!(s.list[0].to[0].email.starts_with("p0@"), "its row, from its bookkeeping: {:?}", s.list[0]);
     s.send_outbox_now(&key).unwrap();
     let there = store.outbox(&id);
     assert_eq!((there.len(), there[0].error.as_deref(), there[0].batch.is_none()), (1, None, true));

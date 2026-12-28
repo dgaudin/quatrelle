@@ -108,7 +108,13 @@ impl Make {
             if all > MADE_MAX {
                 return Err(refusals::TOO_BIG.into());
             }
-            held.push((OutboxItem { id: message.id, recipients: vec![who.email], ..self.item.clone() }, raw));
+            let flags = quatrelle_model::Flags { seen: true, ..Default::default() };
+            let mut row =
+                mime::summary_from_header(&raw, MessageKey::default(), flags, u32::try_from(raw.len()).unwrap_or(u32::MAX), self.item.queued);
+            // The Outbox says there how the message fares.
+            row.preview.clear();
+            let batch = quatrelle_store::Batch { id: self.mailing, row: Some(Box::new(row)) };
+            held.push((OutboxItem { id: message.id, recipients: vec![who.email], batch: Some(batch), ..self.item.clone() }, raw));
             if bytes >= WRITE_BYTES || held.len() >= WRITE_MESSAGES {
                 self.kept(|| self.store.outbox_mailing_add(&self.account, self.mailing, &held))?;
                 held.clear();

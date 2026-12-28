@@ -92,7 +92,7 @@ fn enter(store: &Store, of: u64) {
                 recipients: vec![person(id)],
                 sent_folder: Some("Sent".into()),
                 queued: 1,
-                batch: Some(Batch { id: MERGE }),
+                batch: Some(Batch { id: MERGE, row: None }),
                 ..Default::default()
             };
             (item, raw.into_bytes())

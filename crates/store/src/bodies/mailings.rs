@@ -20,11 +20,12 @@ const MAILING: &str = ".mailing";
 /// itself ([`Store::outbox_mailing_go`]).
 pub const GOING: &str = "unconfirmed: it was being sent";
 
-/// The merge a message is of.
+/// The merge a message is of, and its row in the Outbox: its source isn't read to be listed.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Batch {
     pub id: u64,
+    pub row: Option<Box<Summary>>,
 }
 
 /// The merge a message's bookkeeping names, or none for one that can't be read: the message is
