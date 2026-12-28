@@ -142,7 +142,7 @@ pub(super) fn calendar_menu(ui: &mut Ui, s: &Session, a: &AccountState, c: &Cale
     if let Some(email) = &extra.opened {
         ui.separator();
         if entry(ui, Icon::Delete, tl!("Remove this calendar"), false, true, None) {
-            acts.push(Action::Run("calendar.closeShared", json!({"email": email})));
+            acts.push(Action::Run("calendar.closeShared", json!({"account": account, "email": email})));
         }
     }
 }

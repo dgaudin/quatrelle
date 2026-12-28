@@ -51,11 +51,13 @@ impl Session {
         Ok(serde_json::json!({"account": account, "calendar": id}))
     }
 
-    /// Close someone else's calendar: it and its events go from this computer.
-    pub fn close_shared_calendar(&mut self, email: &str) -> CmdResult {
+    /// Close someone else's calendar: it and its events go from this computer. The one open in
+    /// `account`: the same person's may be in two (else in the first that has it).
+    pub fn close_shared_calendar(&mut self, account: Option<&str>, email: &str) -> CmdResult {
         let email = email.trim().to_ascii_lowercase();
         let id = quatrelle_model::pim::shared_calendar_id(&email);
-        let account = self.pim.iter().find(|(_, p)| p.shared.contains(&email) || p.calendars.iter().any(|c| c.id == id)).map(|(a, _)| a.clone());
+        let open = |p: &quatrelle_model::pim::Pim| p.shared.contains(&email) || p.calendars.iter().any(|c| c.id == id);
+        let account = self.pim.iter().find(|(a, p)| account.is_none_or(|w| w == a.as_str()) && open(p)).map(|(a, _)| a.clone());
         let Some(account) = account else { return Err(CmdError::Params(format!("no calendar of {email} is open"))) };
         let p = self.pim_mut(&account);
         p.shared.retain(|e| *e != email);
@@ -91,4 +93,23 @@ impl Session {
             }
         }
     }
+}
+
+/// What a sync says of someone else's calendar, contacts or tasks it couldn't read, with the account
+/// they were asked for with: that one's server may not be theirs.
+pub const SOMEONE_ELSES_ERRORS: [&str; 3] = [
+    "{who}'s calendar, asked for with the account {account}: {error}",
+    "{who}'s contacts, asked for with the account {account}: {error}",
+    "{who}'s tasks, asked for with the account {account}: {error}",
+];
+
+/// A sync's `error` about the calendar, contacts or tasks of someone else opened in the account: its
+/// wording ([`SOMEONE_ELSES_ERRORS`]), whose, and why. Only of an address opened there: an error's
+/// words may be a server's.
+pub(in crate::session::pim) fn of_someone_elses<'e>(p: &quatrelle_model::pim::Pim, error: &'e str) -> Option<(&'static str, &'e str, &'e str)> {
+    let kinds = [(&p.shared, "'s calendar: "), (&p.shared_books, "'s contacts: "), (&p.shared_tasks, "'s tasks: ")];
+    kinds.into_iter().zip(SOMEONE_ELSES_ERRORS).find_map(|((opened, what), wording)| {
+        let (who, why) = error.split_once(what)?;
+        opened.iter().any(|x| x.eq_ignore_ascii_case(who)).then_some((wording, who, why))
+    })
 }

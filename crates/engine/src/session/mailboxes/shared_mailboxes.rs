@@ -21,6 +21,17 @@ pub use permissions::{AlsoShared, PermissionsRefusal, PermissionsView, ShareNoti
 const MAX_SHARED: usize = 20;
 
 impl Session {
+    /// The accounts other people's mailboxes and calendars open from: Exchange's and Microsoft
+    /// 365's. `folders`: their contacts and tasks, which only an Exchange server of the
+    /// organisation's own gives.
+    pub fn sharing_accounts(&self, folders: bool) -> impl Iterator<Item = &AccountState> {
+        let can = move |a: &&AccountState| match (a.config.ews.is_some(), a.config.graph.is_some()) {
+            _ if folders => a.config.ews.is_some() && a.config.graph.is_none() && !a.is_local(),
+            (ews, graph) => ews || graph,
+        };
+        self.accounts.iter().filter(can)
+    }
+
     /// The Exchange account other mailboxes open in: the one asked for, else the first.
     fn exchange_account(&self, wanted: Option<&str>) -> Result<String, CmdError> {
         let a = match wanted {
@@ -124,7 +135,7 @@ impl Session {
         if !self.prefs.work_offline {
             self.jobs.push(Job::Start { account: config, password: None });
         }
-        let _ = self.close_shared_calendar(&email);
+        let _ = self.close_shared_calendar(Some(&account), &email);
         Ok(serde_json::json!({ "closed": email }))
     }
 }

@@ -376,6 +376,14 @@ impl Session {
                 self.notice_with(w.said.template(), &w.values(), true);
                 continue;
             }
+            // Of someone else's, opened here: with the account it was asked for with, which may
+            // not be the one whose server knows them.
+            if let Some((template, who, why)) = self.pim.get(account).and_then(|p| super::calendars::of_someone_elses(p, e)) {
+                let email = self.account(account).map_or_else(|| account.to_string(), |a| a.config.email.clone());
+                let values = [("who", who), ("account", email.as_str()), ("error", why)];
+                self.notice_with(template, &values, true);
+                continue;
+            }
             self.notice_with("calendars, contacts and tasks: {error}", &[("error", e.as_str())], true);
         }
         let left_out = sync.pushed_cards.iter().filter(|x| sync.ims_kept_first.contains(&x.card.uid));

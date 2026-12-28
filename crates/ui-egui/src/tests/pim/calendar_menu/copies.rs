@@ -214,5 +214,16 @@ fn a_colleagues_private_appointment_says_when_and_no_more() {
     choose(&ctx, &mut a, &["Open"]);
     let f = super::super::calendar_clicks::form(&a).expect("its window");
     assert!(f.read_only && f.summary == "Private appointment" && f.location.is_empty() && f.description.is_empty());
+    // One the server itself gives with no title (it's private there), of a calendar whose private
+    // ones the user may see but not change: never an empty title.
+    for c in a.session.pim_mut("sample").calendars.iter_mut().filter(|c| c.id == theirs) {
+        (c.sees_private, c.read_only) = (true, true);
+    }
+    for e in a.session.pim_mut("sample").events.iter_mut().filter(|e| e.event.uid == "xylophone-1") {
+        (e.event.private, e.event.summary) = (true, String::new());
+    }
+    let f =
+        crate::dialogs::pim_dialogs::EventForm::open_in(&a.session, &crate::dialogs::pim_dialogs::EventCopy::of(&hers), &hers.uid, hers.occurrence);
+    assert_eq!(f.map(|f| (f.read_only, f.summary)), Some((true, "Private appointment".to_string())));
     let _ = std::fs::remove_dir_all(dir);
 }

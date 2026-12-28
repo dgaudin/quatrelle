@@ -1958,6 +1958,10 @@ month	May	mei
 	bad parameters: {error}	onjuiste parameters: {error}
 	calendar and contacts could not be saved: {error}	Agenda en contactpersonen konden niet worden opgeslagen: {error}
 	calendars, contacts and tasks: {error}	agenda's, contactpersonen en taken: {error}
+	The account changed to match the address. Press Open again to go on.	Het account is aangepast aan het adres. Klik nogmaals op Openen om door te gaan.
+	{who}'s calendar, asked for with the account {account}: {error}	Agenda van {who}, opgevraagd met het account {account}: {error}
+	{who}'s contacts, asked for with the account {account}: {error}	Contactpersonen van {who}, opgevraagd met het account {account}: {error}
+	{who}'s tasks, asked for with the account {account}: {error}	Taken van {who}, opgevraagd met het account {account}: {error}
 	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: opgeslagen, maar de server wilde de gasten niet inlichten ({names}): {error}
 	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: de gasten zijn intussen op de server gewijzigd; wie hier is verwijderd, blijft daar staan
 	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: de gasten zijn niet gewijzigd: de kopie van de server kon niet worden gelezen; nieuwe poging bij de volgende synchronisatie

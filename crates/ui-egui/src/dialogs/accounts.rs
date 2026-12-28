@@ -200,7 +200,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
             let stays = edit_account(ui, f, s, t, acts);
             stays || d.leave_the_page(s, acts)
         }
-        Dialog::OpenSharedMailbox { account, email, calendar, error } => {
+        Dialog::OpenSharedMailbox { with, email, calendar, error } => {
             ui.set_width(440.0);
             title(ui, t, "Open another mailbox");
             ui.add(
@@ -213,10 +213,24 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
                 .wrap(),
             );
             ui.add_space(8.0);
+            with.draw(ui, t, s, false, people.holding(DIALOG_WINDOWS));
             // A contacts field of one entry: a name typed is checked as OK goes (`dialog_ok`).
             let field = dialog_field(0, "mailbox");
             let input = input_id(egui_id(field));
-            people.draw(ui, t, field, Some(account.as_str()), accepts_of(field.name), "", "support@example.com", email, false, false, false, acts);
+            people.draw(
+                ui,
+                t,
+                field,
+                Some(with.account.as_str()),
+                accepts_of(field.name),
+                "",
+                "support@example.com",
+                email,
+                false,
+                false,
+                false,
+                acts,
+            );
             if ui.memory(|m| m.focused().is_none()) {
                 ui.memory_mut(|m| m.request_focus(input));
             }

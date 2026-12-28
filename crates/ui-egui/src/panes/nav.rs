@@ -280,7 +280,7 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
                 // Exchange: a shared mailbox, or someone's who made this account a delegate.
                 if (config.graph.is_some() || config.ews.is_some()) && ui.button(tl!("Open another mailbox…")).clicked() {
                     acts.push(Action::Dialog(Dialog::OpenSharedMailbox {
-                        account: config.id.clone(),
+                        with: crate::dialogs::OpenWith::of(&config.id, true),
                         email: String::new(),
                         calendar: true,
                         error: None,
@@ -557,7 +557,12 @@ fn shared_header(
             ui.add_enabled(false, egui::Button::new(tl!("Opened by the server for your access to it")));
         }
         if ui.button(tl!("Add shared mailbox…")).clicked() {
-            acts.push(Action::Dialog(Dialog::OpenSharedMailbox { account: account.clone(), email: String::new(), calendar: false, error: None }));
+            acts.push(Action::Dialog(Dialog::OpenSharedMailbox {
+                with: crate::dialogs::OpenWith::of(account, true),
+                email: String::new(),
+                calendar: false,
+                error: None,
+            }));
             ui.close();
         }
         move_items(ui, sections, at, acts);

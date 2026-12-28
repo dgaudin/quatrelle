@@ -187,6 +187,12 @@ fn someone_elses_calendar_opens_read_only() {
          <t:IsAllDayEvent>false</t:IsAllDayEvent><t:UID>budget-1</t:UID></t:CalendarItem>",
     );
     d.pim.push(("S1".into(), "mailbox:ana@contoso.example".into(), review.kids[0].clone()));
+    // A private one as gromox gives it: when, and that it's private; no subject, place nor text.
+    let bare = parse(
+        "<t:CalendarItem><t:Sensitivity>Private</t:Sensitivity><t:Start>2026-10-07T13:00:00Z</t:Start><t:End>2026-10-07T14:00:00Z</t:End>\
+         <t:IsAllDayEvent>false</t:IsAllDayEvent><t:UID>bare-1</t:UID></t:CalendarItem>",
+    );
+    d.pim.push(("S2".into(), "mailbox:ana@contoso.example".into(), bare.kids[0].clone()));
     let server = serve(d);
     let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
     let pim = Pim { shared: vec!["ana@contoso.example".into(), "nobody@contoso.example".into()], ..Default::default() };
@@ -195,6 +201,8 @@ fn someone_elses_calendar_opens_read_only() {
     let cals = sync.calendars.clone().unwrap();
     assert!(cals.iter().any(|x| x.id == id && x.read_only && x.name == "ana@contoso.example"));
     assert!(sync.events.iter().any(|e| e.calendar == id && e.event.summary == "Budget review"));
+    let bare = sync.events.iter().find(|e| e.event.uid == "bare-1").expect("kept, with no title");
+    assert!(bare.event.private && bare.event.summary.is_empty() && bare.event.end - bare.event.start == 3600);
     assert!(sync.synced_calendars.contains(&id));
     // One that can't be read says so, and the rest still syncs.
     assert!(sync.errors.iter().any(|e| e.starts_with("nobody@contoso.example's calendar")), "{:?}", sync.errors);

@@ -288,6 +288,11 @@ Microsoft sign-in, tried end to end once the release builds carried a registrati
 - **Microsoft sign-in in release builds:** the test builds carry Quatrelle's Microsoft Entra
   registration (the repository secret), so Outlook.com, Hotmail and Live accounts sign in
   ([docs/oauth.md](oauth.md)); the gap is closed.
+- **With which account someone's calendar, contacts, tasks or mailbox open (1.16):** the window shows it
+  when several accounts can, and it's the user's to choose. Until then the address's own domain
+  proposes one, or the account whose address book the person was picked in. Only that account's server is
+  asked, for the names typed too, and a refusal names it. Closing one leaves the same person's open in
+  another account. Without an account, the commands take the first, as before.
 - **Other people's calendars can be changed** where their owner made this account an editor:
   Graph reads the calendar's `canEdit` (with `Calendars.ReadWrite.Shared`), EWS the folder's
   EffectiveRights; new events go into the owner's calendar, and changes and deletions reach it

@@ -88,6 +88,12 @@ impl FieldId {
         }
     }
 
+    /// Whether its window shows the account it's for, the user's to choose (whose calendar, contacts
+    /// or tasks, or which mailbox to open): what's typed there goes to no other's server.
+    pub fn shows_its_account(&self) -> bool {
+        matches!(self.name, "calendar" | "mailbox")
+    }
+
     /// What this field takes ([`FieldId::accepts_of`]).
     pub fn accepts(&self) -> &'static Accepts {
         Self::accepts_of(self.name)

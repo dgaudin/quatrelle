@@ -79,6 +79,11 @@ impl Session {
         preferred.and_then(|p| self.account(p)).filter(exchange).or_else(|| self.accounts.iter().find(exchange)).map(|a| a.config.id.clone())
     }
 
+    /// `account`, when it has a directory to search: never another's in its place.
+    pub fn own_directory(&self, account: &str) -> Option<String> {
+        self.directory_account(Some(account)).filter(|a| a == account)
+    }
+
     /// Look `query` up in `account`'s directory; `typed`: it's being typed, and takes the place
     /// of a name typed before it that wasn't asked yet. Nothing when it's known or being asked.
     pub fn search_directory(&mut self, account: &str, query: &str, typed: bool) {

@@ -190,6 +190,40 @@ impl PeopleFields {
         self.prepare_with(s, field, account, accepts, Some(text));
     }
 
+    /// The first address in `field`: an entry's its place takes, or the one being typed.
+    pub(crate) fn first_address(&self, field: FieldId) -> Option<String> {
+        let entered = self.pieces(field).iter().find_map(|p| match p {
+            Piece::Chip { who, refused: None } if !who.address.is_empty() => Some(who.address.clone()),
+            _ => None,
+        });
+        entered.or_else(|| quatrelle_engine::model::addr::parse_one(self.typing(field).trim()).map(|a| a.email))
+    }
+
+    /// The account whose directory `field`'s names are asked of, before they're made ready
+    /// ([`PeopleFields::prepare`]). Another than the last: what was asked of that one is given up
+    /// and asked of this one. `chosen` by the user, what the one before didn't know, or what
+    /// couldn't be opened with it, is looked at again too; one only proposed leaves it as it is,
+    /// with why. Whether it's another.
+    pub(crate) fn asked_of(&mut self, s: &mut Session, field: FieldId, account: &str, chosen: bool) -> bool {
+        let f = self.fields.entry(field).or_default();
+        let before = f.asked_of.replace(account.to_string());
+        if before.is_none_or(|b| b == account) {
+            return false;
+        }
+        let unknown = |p: &Piece| matches!(p, Piece::Text { error: Some(PieceError::NotFound | PieceError::Unreached), .. });
+        let again = f.pending > 0 || chosen && f.st.pieces.iter().any(unknown);
+        s.forget_people_field(field);
+        f.kinds_at = None;
+        if chosen {
+            f.read_again(s, account);
+        }
+        let names = f.unresolved_text();
+        if again && !names.is_empty() {
+            let _ = s.people_resolve(field, Some(account), accepts_of(field.name), Some(&names));
+        }
+        true
+    }
+
     /// The message's four fields made ready, their text cloned only when it changed.
     pub(crate) fn prepare_compose(&mut self, s: &mut Session, id: u64, account: &str) {
         let merging = s.all_composes().any(|c| c.id == id && c.merge.is_some());

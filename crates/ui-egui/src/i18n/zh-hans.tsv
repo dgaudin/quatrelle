@@ -1958,6 +1958,10 @@ month	May	5月
 	bad parameters: {error}	参数错误: {error}
 	calendar and contacts could not be saved: {error}	无法保存日历和联系人: {error}
 	calendars, contacts and tasks: {error}	日历、联系人和任务: {error}
+	The account changed to match the address. Press Open again to go on.	帐户已按地址更改。请再次按“打开”以继续。
+	{who}'s calendar, asked for with the account {account}: {error}	{who} 的日历（通过帐户 {account} 请求）：{error}
+	{who}'s contacts, asked for with the account {account}: {error}	{who} 的联系人（通过帐户 {account} 请求）：{error}
+	{who}'s tasks, asked for with the account {account}: {error}	{who} 的任务（通过帐户 {account} 请求）：{error}
 	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: 已保存，但服务器未通知参与者 ({names}): {error}
 	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: 期间参与者已在服务器上更改；在此移除的参与者仍保留在服务器上
 	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: 参与者未更改: 无法读取服务器上的副本；下次同步时重试

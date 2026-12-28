@@ -52,6 +52,8 @@ pub(super) struct Field {
     /// The rooms and equipment entered among a meeting's guests, taken out of the pieces for its
     /// Rooms to book (`PeopleFields::take_moved`).
     pub(super) moved: Vec<Addressee>,
+    /// The account its names were last asked of ([`PeopleFields::asked_of`]).
+    pub(super) asked_of: Option<String>,
     /// It's a mail merge's To, or was: see [`Field::most`].
     merging: bool,
 }
@@ -532,6 +534,17 @@ impl Field {
             })
             .collect();
         parts.join("; ")
+    }
+
+    /// Its entries read again, for another `account`: those the one before didn't know, or that
+    /// couldn't be opened with it, are entries like any other. What's being typed isn't one yet.
+    pub(super) fn read_again(&mut self, s: &Session, account: &str) {
+        for p in &mut self.st.pieces {
+            if let Piece::Text { text, error: Some(PieceError::NotFound | PieceError::Unreached | PieceError::Failed(_)) } = p {
+                *p = piece_of(s, Some(account), text);
+                self.dirty = true;
+            }
+        }
     }
 
     /// The errors of the pieces about to be asked again go (those `asked_again` says): a name

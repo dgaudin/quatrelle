@@ -17,8 +17,10 @@ use super::names::{self, AddressSearch};
 use super::people_field::{DIALOG_WINDOWS, PeopleFields, accepts_of, dialog_field};
 use super::*;
 
+mod account;
 mod copying;
 mod sending;
+pub use account::OpenWith;
 pub use copying::CopyCalendarForm;
 pub(super) use copying::{draw_copy, draw_properties};
 pub use sending::SendCalendarForm;
@@ -29,6 +31,8 @@ pub(super) use sending::draw_send;
 pub struct CalendarsForm {
     /// Whose calendars, contacts or tasks are opened.
     pub what: OpenWhat,
+    /// The account they're opened with.
+    pub with: OpenWith,
     pub search: AddressSearch,
     pub text: String,
     /// What the wait came to when it isn't about one entry (the directory not answering).
@@ -45,6 +49,11 @@ pub enum OpenWhat {
 }
 
 impl OpenWhat {
+    /// Contacts or tasks: fewer accounts open them ([`Session::sharing_accounts`]).
+    pub(crate) fn folders(self) -> bool {
+        self != OpenWhat::Calendar
+    }
+
     /// The command that opens one.
     pub fn command(self) -> &'static str {
         match self {
@@ -77,15 +86,20 @@ pub(super) fn draw(ui: &mut Ui, f: &mut CalendarsForm, s: &Session, people: &mut
     title(ui, t, heading);
     ui.add(egui::Label::new(RichText::new(intro).color(t.dim)).wrap());
     ui.add_space(8.0);
+    f.with.draw(ui, t, s, f.what.folders(), people.holding(DIALOG_WINDOWS));
     let mut add = names::search(ui, egui::Id::unique("add-calendar"), &mut f.search, t, acts);
     ui.add_space(8.0);
     let field = dialog_field(0, "calendar");
-    let account = s.directory_account(None);
-    let drawn = people.draw(ui, t, field, account.as_deref(), accepts_of(field.name), pick, "", &mut f.text, false, account.is_some(), true, acts);
+    let (account, directory) = (f.with.id(), s.own_directory(&f.with.account).is_some());
+    let drawn = people.draw(ui, t, field, account.as_deref(), accepts_of(field.name), pick, "", &mut f.text, false, directory, true, acts);
     // The person picked in the book goes in, as Select Names' `To ->` does.
     add |= drawn.book;
     if add && let Some(a) = f.search.picked() {
         people.add(field, Addressee::from(a.clone()));
+        // Found in an account's own book: it's the one to ask, unless the address says better.
+        if let Some(from) = f.search.account().filter(|id| s.sharing_accounts(f.what.folders()).any(|a| a.config.id == *id)) {
+            f.with.propose(from);
+        }
     }
     people.choice_dialog(ui.ctx(), t, s, DIALOG_WINDOWS, &["calendar"], acts);
     if let Some(e) = &f.error {

@@ -64,7 +64,12 @@ pub(super) fn open(s: &Session, st: &UiState, t: &Tokens, ui: &mut Ui, acts: &mu
             },
         );
         if r.clicked() {
-            acts.push(Action::Dialog(Dialog::OpenSharedMailbox { account: into, email: String::new(), calendar: true, error: None }));
+            acts.push(Action::Dialog(Dialog::OpenSharedMailbox {
+                with: crate::dialogs::OpenWith::of(into, false),
+                email: String::new(),
+                calendar: true,
+                error: None,
+            }));
         }
     }
     let current = s.current_account().map(|a| a.config.id.clone());

@@ -71,13 +71,13 @@ impl Session {
     }
 
     /// Close `email`'s Contacts or Tasks: they go from this computer.
-    pub fn close_shared_folder(&mut self, what: SharedFolder, email: &str) -> CmdResult {
+    pub fn close_shared_folder(&mut self, what: SharedFolder, account: Option<&str>, email: &str) -> CmdResult {
         let email = email.trim().to_ascii_lowercase();
         let opened = |p: &quatrelle_model::pim::Pim| match what {
             SharedFolder::Contacts => p.shared_books.contains(&email),
             SharedFolder::Tasks => p.shared_tasks.contains(&email),
         };
-        let account = self.pim.iter().find(|(_, p)| opened(p)).map(|(a, _)| a.clone());
+        let account = self.pim.iter().find(|(a, p)| account.is_none_or(|w| w == a.as_str()) && opened(p)).map(|(a, _)| a.clone());
         let Some(account) = account else { return Err(CmdError::Params(format!("nothing of {email}'s is open"))) };
         let p = self.pim_mut(&account);
         match what {

@@ -1960,6 +1960,10 @@ month	May	Май
 	bad parameters: {error}	неверные параметры: {error}
 	calendar and contacts could not be saved: {error}	Не удалось сохранить календарь и контакты: {error}
 	calendars, contacts and tasks: {error}	календари, контакты и задачи: {error}
+	The account changed to match the address. Press Open again to go on.	Учетная запись изменена в соответствии с адресом. Нажмите «Открыть» еще раз, чтобы продолжить.
+	{who}'s calendar, asked for with the account {account}: {error}	Календарь {who}, запрошенный через учетную запись {account}: {error}
+	{who}'s contacts, asked for with the account {account}: {error}	Контакты {who}, запрошенные через учетную запись {account}: {error}
+	{who}'s tasks, asked for with the account {account}: {error}	Задачи {who}, запрошенные через учетную запись {account}: {error}
 	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: сохранено, но сервер не стал уведомлять гостей ({names}): {error}
 	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: тем временем гостей изменили на сервере; убранные здесь остаются там
 	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: гости не изменены: не удалось прочитать копию на сервере; повтор при следующей синхронизации

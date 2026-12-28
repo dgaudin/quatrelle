@@ -28,12 +28,25 @@ pub(crate) fn dialog_windows(d: &Dialog) -> Vec<u64> {
 pub(crate) fn prepare(people: &mut PeopleFields, s: &mut Session, d: &mut Dialog) {
     match d {
         Dialog::OpenSharedCalendar(f) => {
+            let field = dialog_field(0, "calendar");
+            // (Names being checked: with the account they were asked of, to the end.)
+            if !people.holding(DIALOG_WINDOWS) {
+                f.with.settle(s, f.what.folders(), people.first_address(field).as_deref());
+            }
+            let account = f.with.id();
+            if people.asked_of(s, field, &f.with.account, f.with.chosen) && s.own_directory(&f.with.account).is_some() {
+                f.search.follow(&f.with.account);
+            }
             f.search.refresh(s);
-            let account = s.directory_account(None);
-            people.prepare(s, dialog_field(0, "calendar"), account.as_deref(), accepts_of("calendar"), &f.text);
+            people.prepare(s, field, account.as_deref(), accepts_of("calendar"), &f.text);
         }
-        Dialog::OpenSharedMailbox { account, email, .. } => {
-            people.prepare(s, dialog_field(0, "mailbox"), Some(account), accepts_of("mailbox"), email);
+        Dialog::OpenSharedMailbox { with, email, .. } => {
+            let field = dialog_field(0, "mailbox");
+            if !people.holding(DIALOG_WINDOWS) {
+                with.settle(s, false, people.first_address(field).as_deref());
+            }
+            people.asked_of(s, field, &with.account, with.chosen);
+            people.prepare(s, field, Some(&with.account), accepts_of("mailbox"), email);
         }
         Dialog::ForwardMeeting(f) => {
             let field = dialog_field(0, crate::pim_dialogs::FORWARD_FIELD);

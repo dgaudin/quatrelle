@@ -1960,6 +1960,10 @@ month	May	maggio
 	bad parameters: {error}	parametri non validi: {error}
 	calendar and contacts could not be saved: {error}	Non è stato possibile salvare calendario e contatti: {error}
 	calendars, contacts and tasks: {error}	calendari, contatti e attività: {error}
+	The account changed to match the address. Press Open again to go on.	L'account è cambiato in base all'indirizzo. Premi di nuovo Apri per continuare.
+	{who}'s calendar, asked for with the account {account}: {error}	Calendario di {who}, richiesto con l'account {account}: {error}
+	{who}'s contacts, asked for with the account {account}: {error}	Contatti di {who}, richiesti con l'account {account}: {error}
+	{who}'s tasks, asked for with the account {account}: {error}	Attività di {who}, richieste con l'account {account}: {error}
 	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: salvato, ma il server non ha voluto avvisare gli invitati ({names}): {error}
 	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: gli invitati sono stati modificati sul server nel frattempo; quelli tolti qui restano lì
 	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: gli invitati non sono stati modificati: non è stato possibile leggere la copia del server; nuovo tentativo alla prossima sincronizzazione

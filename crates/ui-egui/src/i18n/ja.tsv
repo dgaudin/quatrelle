@@ -1958,6 +1958,10 @@ month	May	5月
 	bad parameters: {error}	パラメーターが正しくありません: {error}
 	calendar and contacts could not be saved: {error}	予定表と連絡先を保存できませんでした: {error}
 	calendars, contacts and tasks: {error}	予定表と連絡先とタスク: {error}
+	The account changed to match the address. Press Open again to go on.	アドレスに合わせてアカウントを変更しました。続けるには、もう一度 [開く] を押してください。
+	{who}'s calendar, asked for with the account {account}: {error}	{who} の予定表 (アカウント {account} で要求): {error}
+	{who}'s contacts, asked for with the account {account}: {error}	{who} の連絡先 (アカウント {account} で要求): {error}
+	{who}'s tasks, asked for with the account {account}: {error}	{who} のタスク (アカウント {account} で要求): {error}
 	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: 保存しましたが、サーバーが出席者に通知しませんでした ({names}): {error}
 	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: その間にサーバーで出席者が変更されました。ここで外した人はサーバーに残ります
 	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: 出席者は変更されませんでした: サーバーのコピーを読み取れませんでした。次の同期でもう一度試します

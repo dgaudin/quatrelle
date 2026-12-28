@@ -1958,6 +1958,10 @@ month	May	مايو
 	bad parameters: {error}	معلمات غير صحيحة: {error}
 	calendar and contacts could not be saved: {error}	تعذّر حفظ التقويم وجهات الاتصال: {error}
 	calendars, contacts and tasks: {error}	التقويمات وجهات الاتصال والمهام: {error}
+	The account changed to match the address. Press Open again to go on.	تغيّر الحساب ليطابق العنوان. اضغط «فتح» مرة أخرى للمتابعة.
+	{who}'s calendar, asked for with the account {account}: {error}	تقويم {who}، المطلوب بالحساب {account}: {error}
+	{who}'s contacts, asked for with the account {account}: {error}	جهات اتصال {who}، المطلوبة بالحساب {account}: {error}
+	{who}'s tasks, asked for with the account {account}: {error}	مهام {who}، المطلوبة بالحساب {account}: {error}
 	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: حُفظ، لكن الخادم لم يُبلغ الضيوف ({names}): {error}
 	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: تغيّر ضيوفه على الخادم في هذه الأثناء؛ ومن أُزيلوا هنا يبقون هناك
 	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: لم يتغيّر ضيوفه: تعذّرت قراءة نسخة الخادم؛ ستُعاد المحاولة عند المزامنة التالية

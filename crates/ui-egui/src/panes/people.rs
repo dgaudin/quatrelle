@@ -261,7 +261,7 @@ fn books(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
         if let Some(owner) = quatrelle_engine::model::pim::shared_book_owner(&b.id) {
             resp.context_menu(|ui| {
                 if ui.button(tl!("Close these contacts")).clicked() {
-                    acts.push(Action::Run("contacts.closeShared", json!({"email": owner})));
+                    acts.push(Action::Run("contacts.closeShared", json!({"account": account, "email": owner})));
                     ui.close();
                 }
             });

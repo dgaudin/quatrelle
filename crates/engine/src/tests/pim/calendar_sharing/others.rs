@@ -131,3 +131,103 @@ fn someones_calendar_opened_away_from_the_calendar_is_read_at_once_and_listed() 
     assert_eq!(ours[0]["summary"], "Budget review");
     done(s);
 }
+
+/// Two organisations' accounts, and one of Microsoft 365's between them.
+fn three_accounts(name: &str) -> (Session, [String; 3]) {
+    let (mut s, first) = exchange(name);
+    let mut add = |email: &str| {
+        let p = json!({"email": email, "password": "pw", "ews": "https://mail.example.org/EWS/Exchange.asmx"});
+        s.run("account.add", &p).unwrap()["account"].as_str().unwrap().to_string()
+    };
+    let (cloud, second) = (add("zoe@studio.example"), add("zoe@example.org"));
+    if let Some(a) = s.accounts.iter_mut().find(|a| a.config.id == cloud) {
+        a.config.graph = Some(quatrelle_model::GRAPH_URL.into());
+        a.config.ews = None;
+    }
+    s.take_jobs();
+    (s, [first, cloud, second])
+}
+
+/// A colleague of the second account's organisation: only its server is asked, and only that
+/// account has their calendar, contacts and tasks. The same address open in two accounts: the one
+/// closed is the one said, the first that has it otherwise.
+#[test]
+fn what_is_opened_with_an_account_is_asked_of_it_and_closed_in_it() {
+    let (mut s, [first, cloud, second]) = three_accounts("others-second-account");
+    let can = |s: &Session, folders: bool| s.sharing_accounts(folders).map(|a| a.config.id.clone()).collect::<Vec<_>>();
+    assert_eq!(can(&s, false), [first.clone(), cloud.clone(), second.clone()]);
+    assert_eq!(can(&s, true), [first.clone(), second.clone()], "Microsoft 365 gives no one else's contacts nor tasks");
+    for (what, can) in [("calendar", true), ("contacts", false), ("tasks", false)] {
+        let done = s.run(&format!("{what}.openShared"), &json!({"account": cloud, "email": "bo@studio.example"}));
+        assert_eq!(done.is_ok(), can, "{what}: {done:?}");
+    }
+    let open = |s: &Session, what: &str, account: &str| {
+        let p = s.pim.get(account).cloned().unwrap_or_default();
+        !match what {
+            "calendar" => p.shared,
+            "contacts" => p.shared_books,
+            _ => p.shared_tasks,
+        }
+        .is_empty()
+    };
+    for what in ["calendar", "contacts", "tasks"] {
+        let (opened, closed) = (format!("{what}.openShared"), format!("{what}.closeShared"));
+        s.take_jobs();
+        s.run(&opened, &json!({"account": second, "email": "ana@example.org"})).unwrap();
+        assert!(open(&s, what, &second) && !open(&s, what, &first), "{what}");
+        let jobs = s.take_jobs();
+        assert!(jobs.iter().any(|j| j.account() == second), "{what}: {jobs:?}");
+        assert!(!jobs.iter().any(|j| j.account() == first), "{what}: the first isn't asked: {jobs:?}");
+        s.run(&opened, &json!({"email": "ana@example.org"})).unwrap();
+        assert!(open(&s, what, &first), "{what}: said without an account, the first's, as ever");
+        s.run(&closed, &json!({"account": second, "email": "Ana@example.org"})).unwrap();
+        assert!(!open(&s, what, &second) && open(&s, what, &first), "{what}: the other stays");
+        assert!(s.run(&closed, &json!({"account": second, "email": "ana@example.org"})).is_err(), "{what}: not open there any more");
+        s.run(&closed, &json!({"email": "ana@example.org"})).unwrap();
+        assert!(!open(&s, what, &first), "{what}");
+    }
+    done(s);
+}
+
+/// A server that doesn't know them: what's said names the account asked. Words like it about
+/// someone not opened there are said as any other error is.
+#[test]
+fn a_refusal_names_the_account_asked() {
+    let (mut s, id) = exchange("others-refusal-said");
+    for what in ["calendar", "contacts", "tasks"] {
+        s.run(&format!("{what}.openShared"), &json!({"email": "ana@example.org"})).unwrap();
+    }
+    let why = "the server refused: The SMTP address has no mailbox associated with it.";
+    let errors = ["ana@example.org's calendar", "ana@example.org's contacts", "ana@example.org's tasks", "bo@example.org's calendar"]
+        .map(|x| format!("{x}: {why}"));
+    // (Three are said at once.)
+    for some in errors.chunks(2) {
+        s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(DavSync { checked: NOW, errors: some.to_vec(), ..Default::default() }) });
+    }
+    let said: Vec<&str> = s.notices.iter().filter(|n| n.error).map(|n| n.text.as_str()).collect();
+    let with = |what: &str| format!("ana@example.org's {what}, asked for with the account zoe@contoso.example: {why}");
+    assert_eq!(said, [with("calendar"), with("contacts"), with("tasks"), format!("calendars, contacts and tasks: {}", errors[3])]);
+    assert_eq!(s.notices.iter().filter(|n| n.error).count(), 4);
+    done(s);
+}
+
+/// A name typed where the account is shown is looked up in that one's directory alone: a Microsoft
+/// 365 account has none here, and the first Exchange one isn't asked in its place, as it is for a
+/// message's.
+#[test]
+fn a_name_goes_to_the_directory_of_the_account_shown() {
+    let (mut s, [first, cloud, second]) = three_accounts("others-directory");
+    let asked = |s: &mut Session, name: &'static str, account: &str| {
+        let field = crate::FieldId { window: 1 << 40, name };
+        s.people_resolve(field, Some(account), field.accepts(), Some("Dupont")).unwrap();
+        let of = s.take_jobs().into_iter().filter(|j| matches!(j, Job::SearchDirectory { .. })).map(|j| j.account().to_string()).collect::<Vec<_>>();
+        s.forget_people_field(field);
+        of
+    };
+    for name in ["calendar", "mailbox"] {
+        assert!(asked(&mut s, name, &cloud).is_empty(), "{name}: asked of no one");
+    }
+    assert_eq!(asked(&mut s, "calendar", &second), [second]);
+    assert_eq!(asked(&mut s, "required", &cloud), [first], "a meeting's guests: as before");
+    done(s);
+}

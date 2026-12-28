@@ -77,6 +77,20 @@ impl AddressSearch {
         self.stale = false;
     }
 
+    /// The account whose book is shown (its directory, or one of its address books).
+    pub fn account(&self) -> Option<&str> {
+        self.source.strip_prefix("directory:").or_else(|| self.source.strip_prefix("book:")?.split_once(':').map(|(a, _)| a))
+    }
+
+    /// `account`'s directory in place of another account's.
+    pub fn follow(&mut self, account: &str) {
+        if self.source.strip_prefix("directory:").is_some_and(|a| a != account) {
+            self.source = format!("directory:{account}");
+            self.stale = true;
+            self.selected = None;
+        }
+    }
+
     /// The person picked in the list.
     pub fn picked(&self) -> Option<&EmailAddress> {
         if self.in_directory() {

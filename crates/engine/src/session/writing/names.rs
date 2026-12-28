@@ -246,8 +246,9 @@ impl Session {
     /// being written whose id is the window) is checked in the message, and what's found is
     /// written back to it; any other field hands its `text` in, and only the answer carries the
     /// rewrite. Names nothing here settles wait on the directory of `account` (an Exchange one,
-    /// else the first); the answers come as outcomes ([`Session::take_people_outcomes`]) and, in
-    /// a message, into its text. `accepts`: of several that fit a name, the field's kinds first.
+    /// else the first, but where the account is shown: [`FieldId::shows_its_account`]); the answers
+    /// come as outcomes ([`Session::take_people_outcomes`]) and, in a message, into its text.
+    /// `accepts`: of several that fit a name, the field's kinds first.
     pub fn people_resolve(&mut self, field: FieldId, account: Option<&str>, accepts: &Accepts, text: Option<&str>) -> Result<Resolved, CmdError> {
         self.people_resolve_kinds(field, account, accepts.kinds, text)
     }
@@ -280,7 +281,8 @@ impl Session {
             Some(own) => own.clone(),
             None => text.map(str::to_string).ok_or_else(|| CmdError::Params("`text` is needed for a field that isn't a message's".into()))?,
         };
-        let directory = self.directory_account(account);
+        // A window that shows the account it opens with asks that one's alone.
+        let directory = if field.shows_its_account() { account.and_then(|a| self.own_directory(a)) } else { self.directory_account(account) };
         // Rooms are an Exchange account's: those of the directory asked.
         let rooms_of = directory.clone().or_else(|| account.map(str::to_string));
         let (mut r, mut not_found) = (Resolved::default(), false);

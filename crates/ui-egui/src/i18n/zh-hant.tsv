@@ -1960,6 +1960,10 @@ month	May	5月
 	bad parameters: {error}	參數錯誤: {error}
 	calendar and contacts could not be saved: {error}	無法儲存行事曆和連絡人: {error}
 	calendars, contacts and tasks: {error}	行事曆、聯絡人和工作: {error}
+	The account changed to match the address. Press Open again to go on.	帳戶已依地址變更。請再按一次「開啟」以繼續。
+	{who}'s calendar, asked for with the account {account}: {error}	{who} 的行事曆（透過帳戶 {account} 要求）：{error}
+	{who}'s contacts, asked for with the account {account}: {error}	{who} 的連絡人（透過帳戶 {account} 要求）：{error}
+	{who}'s tasks, asked for with the account {account}: {error}	{who} 的工作（透過帳戶 {account} 要求）：{error}
 	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: 已儲存，但伺服器未通知參與者 ({names}): {error}
 	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: 期間參與者已在伺服器上變更；在此移除的參與者仍保留在伺服器上
 	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: 參與者未變更: 無法讀取伺服器上的副本；下次同步時重試

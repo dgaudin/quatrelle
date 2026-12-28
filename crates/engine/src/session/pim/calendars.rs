@@ -25,6 +25,8 @@ mod withheld;
 mod work_time;
 pub(in crate::session) use copies::Rank;
 pub use copying::{CALENDAR_COPY_MAX, CopyRefusal};
+pub use shared::SOMEONE_ELSES_ERRORS;
+pub(in crate::session::pim) use shared::of_someone_elses;
 pub use sharing::{CALENDAR_MAIL_DAYS, CALENDAR_MAIL_EVENTS, MailedDays};
 pub use talk::{NextcloudAccount, NextcloudState, TALK_ASKS_MAX, TalkAsk, TalkState};
 pub use way::CalendarWay;

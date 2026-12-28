@@ -235,7 +235,7 @@ pub(crate) fn tour() {
                 ..Default::default()
             })),
             Dialog::OpenSharedMailbox {
-                account: "a1".into(),
+                with: crate::dialogs::OpenWith::of("a1", true),
                 email: "support@contoso.example".into(),
                 calendar: true,
                 error: Some("no access".into()),

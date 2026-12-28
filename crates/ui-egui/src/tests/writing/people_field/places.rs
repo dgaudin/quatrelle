@@ -17,6 +17,8 @@ use super::*;
 use crate::Action;
 use crate::dialogs::people_field::{DIALOG_WINDOWS, MEETING_WINDOWS, accepts_of, dialog_field, egui_id, is_dialog_window};
 
+mod open_with;
+
 /// The words a calendar's, a mailbox's and a rule's place refuse an entry with.
 const NO_LIST_CALENDAR: &str = "A distribution list's calendar can't be opened";
 const NOT_A_MAILBOX: &str = "Only a person's, a room's or a shared mailbox can be opened";
@@ -447,7 +449,7 @@ fn add_calendar_takes_a_person_from_its_book() {
 }
 
 fn open_mailbox(account: &str) -> Dialog {
-    Dialog::OpenSharedMailbox { account: account.into(), email: String::new(), calendar: false, error: None }
+    Dialog::OpenSharedMailbox { with: crate::dialogs::OpenWith::of(account, true), email: String::new(), calendar: false, error: None }
 }
 
 fn mailboxes(a: &MailApp, account: &str) -> Vec<String> {

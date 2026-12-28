@@ -24,6 +24,8 @@ impl EventForm {
         let calendars = writable_calendars(s);
         // A colleague's private one: only its time is known here, and it isn't changed.
         let withheld = s.withheld(account, stored);
+        // (Or the server kept the rest to itself, though it lets the private ones be seen.)
+        let untitled = e.private && e.summary.trim().is_empty();
         let read_only = withheld || s.pim.get(account).is_some_and(|p| p.calendars.iter().any(|c| c.id == stored.calendar && c.read_only));
         // A recurring event is edited as a series: its first occurrence's dates.
         let (start, end) = if e.all_day { (s.clock.utc(e.start), s.clock.utc(e.end - 86_400)) } else { (e.start, e.end) };
@@ -40,7 +42,7 @@ impl EventForm {
             recurring: e.rrule.is_some(),
             calendar: calendars.iter().position(|c| c.0 == account && c.1 == stored.calendar).unwrap_or(0),
             calendars,
-            summary: if withheld { tl!("Private appointment").to_string() } else { e.summary.clone() },
+            summary: if withheld || read_only && untitled { tl!("Private appointment").to_string() } else { e.summary.clone() },
             location: e.location.clone(),
             description: e.description.clone(),
             date: local_date(start, s),

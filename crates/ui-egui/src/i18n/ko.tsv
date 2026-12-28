@@ -1960,6 +1960,10 @@ month	May	5월
 	bad parameters: {error}	잘못된 매개변수: {error}
 	calendar and contacts could not be saved: {error}	일정과 연락처를 저장하지 못했습니다: {error}
 	calendars, contacts and tasks: {error}	일정과 연락처, 작업: {error}
+	The account changed to match the address. Press Open again to go on.	주소에 맞게 계정이 변경되었습니다. 계속하려면 열기를 다시 누르세요.
+	{who}'s calendar, asked for with the account {account}: {error}	{who}의 일정({account} 계정으로 요청): {error}
+	{who}'s contacts, asked for with the account {account}: {error}	{who}의 연락처({account} 계정으로 요청): {error}
+	{who}'s tasks, asked for with the account {account}: {error}	{who}의 작업({account} 계정으로 요청): {error}
 	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: 저장했지만 서버가 참석자에게 알리지 않았습니다 ({names}): {error}
 	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: 그 사이 서버에서 참석자가 변경되었습니다. 여기서 뺀 참석자는 서버에 남아 있습니다
 	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: 참석자를 변경하지 못했습니다: 서버의 사본을 읽을 수 없습니다. 다음 동기화 때 다시 시도합니다

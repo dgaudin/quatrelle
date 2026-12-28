@@ -1958,6 +1958,10 @@ month	May	מאי
 	bad parameters: {error}	פרמטרים שגויים: {error}
 	calendar and contacts could not be saved: {error}	לא ניתן היה לשמור את לוח השנה ואנשי הקשר: {error}
 	calendars, contacts and tasks: {error}	לוחות שנה, אנשי קשר ומשימות: {error}
+	The account changed to match the address. Press Open again to go on.	החשבון השתנה בהתאם לכתובת. יש ללחוץ שוב על "פתח" כדי להמשיך.
+	{who}'s calendar, asked for with the account {account}: {error}	היומן של {who}, שהתבקש עם החשבון {account}: {error}
+	{who}'s contacts, asked for with the account {account}: {error}	אנשי הקשר של {who}, שהתבקשו עם החשבון {account}: {error}
+	{who}'s tasks, asked for with the account {account}: {error}	המשימות של {who}, שהתבקשו עם החשבון {account}: {error}
 	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: נשמר, אבל השרת לא הודיע למוזמנים ({names}): {error}
 	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: המוזמנים שונו בשרת בינתיים; מי שהוסר כאן נשאר שם
 	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: המוזמנים לא שונו: לא ניתן היה לקרוא את העותק שבשרת; ניסיון נוסף בסנכרון הבא

@@ -283,7 +283,7 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
         if let Some(email) = &list.colleague {
             resp.context_menu(|ui| {
                 if ui.button(tl!("Close these tasks")).clicked() {
-                    acts.push(Action::Run("tasks.closeShared", json!({"email": email})));
+                    acts.push(Action::Run("tasks.closeShared", json!({"account": list.account, "email": email})));
                     ui.close();
                 }
             });

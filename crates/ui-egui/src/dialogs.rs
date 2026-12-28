@@ -39,7 +39,7 @@ pub use accounts::*;
 pub(crate) use calendars::CalendarGroupForm;
 #[cfg(test)]
 pub(crate) use calendars::{CalendarAsk, GroupAsk};
-pub use calendars::{CalendarForm, CalendarsForm, CopyCalendarForm, OpenWhat, SendCalendarForm};
+pub use calendars::{CalendarForm, CalendarsForm, CopyCalendarForm, OpenWhat, OpenWith, SendCalendarForm};
 pub use folder_sizes::SizeSort;
 #[cfg(test)]
 pub(crate) use folders::LISTED;
@@ -273,7 +273,7 @@ pub enum Dialog {
     /// Open another mailbox in an Exchange account: a shared one, or someone's who made this
     /// account a delegate (Outlook's Open Other Mailbox).
     OpenSharedMailbox {
-        account: String,
+        with: OpenWith,
         email: String,
         calendar: bool,
         error: Option<String>,

@@ -21,8 +21,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"email": string, "account"?: string}"#),
         CommandSpec::new("calendar.openShared", "Open shared calendar", "Calendar", |s, v| s.open_shared_calendar(p::str(v, "account"), p::req_str(v, "email")?))
             .params(r#"{"email": string (whose calendar), "account"?: string (an Exchange account; else the first)}"#),
-        CommandSpec::new("calendar.closeShared", "Close shared calendar", "Calendar", |s, v| s.close_shared_calendar(p::req_str(v, "email")?))
-            .params(r#"{"email": string}"#),
+        CommandSpec::new("calendar.closeShared", "Close shared calendar", "Calendar", |s, v| {
+            s.close_shared_calendar(p::str(v, "account"), p::req_str(v, "email")?)
+        })
+        .params(r#"{"email": string, "account"?: string (the one it's open in; else the first that has it)}"#),
         CommandSpec::new("calendar.subscribe", "Subscribe to a calendar", "Calendar", |s, v| {
             s.subscribe_calendar(p::str(v, "account"), p::req_str(v, "url")?, p::str(v, "name"))
         })
@@ -71,13 +73,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.open_shared_folder(crate::SharedFolder::Contacts, p::str(v, "account"), p::req_str(v, "email")?)
         })
         .params(r#"{"email": string (whose Contacts), "account"?: string (an Exchange account; else the first)} (read-only, read at the next sync, which starts now)"#),
-        CommandSpec::new("contacts.closeShared", "Close shared contacts", "People", |s, v| s.close_shared_folder(crate::SharedFolder::Contacts, p::req_str(v, "email")?))
-            .params(r#"{"email": string}"#),
+        CommandSpec::new("contacts.closeShared", "Close shared contacts", "People", |s, v| {
+            s.close_shared_folder(crate::SharedFolder::Contacts, p::str(v, "account"), p::req_str(v, "email")?)
+        })
+        .params(r#"{"email": string, "account"?: string (the one it's open in; else the first that has it)}"#),
         CommandSpec::new("tasks.openShared", "Open shared tasks", "Tasks › Folder", |s, v| {
             s.open_shared_folder(crate::SharedFolder::Tasks, p::str(v, "account"), p::req_str(v, "email")?)
         })
         .params(r#"{"email": string (whose Tasks), "account"?: string (an Exchange account; else the first)} (read-only, kept apart from the account's own tasks)"#),
-        CommandSpec::new("tasks.closeShared", "Close shared tasks", "Tasks", |s, v| s.close_shared_folder(crate::SharedFolder::Tasks, p::req_str(v, "email")?))
-            .params(r#"{"email": string}"#),
+        CommandSpec::new("tasks.closeShared", "Close shared tasks", "Tasks", |s, v| {
+            s.close_shared_folder(crate::SharedFolder::Tasks, p::str(v, "account"), p::req_str(v, "email")?)
+        })
+        .params(r#"{"email": string, "account"?: string (the one it's open in; else the first that has it)}"#),
     ]
 }

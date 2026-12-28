@@ -13,6 +13,11 @@ use crate::pim_dialogs::teams_meeting::option_creating;
 use crate::pim_dialogs::{self, EventForm};
 use crate::*;
 
+/// Said when what's to open is another account's than the one shown: it's shown now, to confirm.
+fn another_account() -> String {
+    tl!("The account changed to match the address. Press Open again to go on.").to_string()
+}
+
 impl MailApp {
     /// A send held for the names its fields are still resolving: run once they're settled, or
     /// said where it was asked when one can't be sent to (a name not found, the directory not
@@ -162,11 +167,11 @@ impl MailApp {
         let now = self.ui.close_checked.unwrap_or(0.0);
         let held = match self.ui.dialog.as_mut() {
             Some(Dialog::OpenSharedCalendar(f)) => {
-                let account = self.session.directory_account(None);
+                let account = f.with.id();
                 people.gate_dialog(&mut self.session, "calendar", account.as_deref(), &mut f.text, true, now)
             }
-            Some(Dialog::OpenSharedMailbox { account, email, .. }) => {
-                let account = account.clone();
+            Some(Dialog::OpenSharedMailbox { with, email, .. }) => {
+                let account = with.account.clone();
                 people.gate_dialog(&mut self.session, "mailbox", Some(&account), email, false, now)
             }
             Some(Dialog::ForwardMeeting(f)) => {
@@ -193,21 +198,33 @@ impl MailApp {
         match self.ui.dialog.as_mut() {
             Some(Dialog::OpenSharedCalendar(f)) => {
                 let field = dialog_field(0, "calendar");
+                let mut elsewhere = false;
                 for who in self.ui.people.addressees(field) {
-                    match self.session.run(f.what.command(), &json!({"email": who.address})) {
+                    // Another account's by its address (a name only known now, or a second
+                    // person's): that one is shown first, and Open pressed again opens it.
+                    if !f.with.fits(&self.session, f.what.folders(), &who.address) {
+                        elsewhere = true;
+                        continue;
+                    }
+                    let account = f.with.id();
+                    match self.session.run(f.what.command(), &json!({"account": account, "email": who.address})) {
                         Ok(_) => self.ui.people.opened(field, &who.address),
                         Err(e) => self.ui.people.failed(field, &who.address, e.to_string().trim_start_matches("bad parameters: ").to_string()),
                     }
                 }
-                f.error = done.err();
+                f.error = done.err().or_else(|| elsewhere.then(another_account));
                 if self.ui.people.pieces(field).is_empty() && self.ui.people.typing(field).trim().is_empty() {
                     self.ui.dialog = None;
                 }
             }
-            Some(Dialog::OpenSharedMailbox { account, calendar, error, .. }) => match done {
+            Some(Dialog::OpenSharedMailbox { with, calendar, error, .. }) => match done {
                 Ok(_) => {
                     let Some(who) = self.ui.people.addressees(dialog_field(0, "mailbox")).into_iter().next() else { return };
-                    let p = json!({"account": account, "email": who.address, "calendar": *calendar});
+                    if !with.fits(&self.session, false, &who.address) {
+                        *error = Some(another_account());
+                        return;
+                    }
+                    let p = json!({"account": with.account, "email": who.address, "calendar": *calendar});
                     self.act(Action::Submit("account.openMailbox", p));
                 }
                 Err(why) => *error = Some(why),

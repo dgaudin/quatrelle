@@ -254,7 +254,12 @@ fn shared_mailboxes(t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Vec<Ac
     let about = tl!("Other mailboxes this account opens, such as a team's");
     setting_row(ui, t, false, name(t, tl!("Shared mailboxes")), Some(note(t, about)), |ui| {
         if ui.button(tl!("Open another mailbox…")).clicked() {
-            acts.push(Action::Dialog(Dialog::OpenSharedMailbox { account: id.clone(), email: String::new(), calendar: true, error: None }));
+            acts.push(Action::Dialog(Dialog::OpenSharedMailbox {
+                with: crate::dialogs::OpenWith::of(&id, true),
+                email: String::new(),
+                calendar: true,
+                error: None,
+            }));
         }
     });
     for address in &a.config.shared_mailboxes {
