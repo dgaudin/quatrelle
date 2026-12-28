@@ -89,12 +89,12 @@ fn a_contacts_picture_is_chosen_shrunk_and_taken_away() {
     let Some(Dialog::Contact(f)) = a.ui.dialog.clone() else { panic!() };
     a.act(Action::Submit("contact.create", f.params()));
     assert!(a.ui.dialog.is_none(), "saved: {:?}", a.session.notices);
-    let uid = a.ui.person.clone().unwrap();
-    let card = a.session.find_person(&uid).unwrap().card;
+    let card = a.session.find_person(a.ui.person.as_deref().unwrap()).unwrap().card;
+    let uid = card.uid.clone();
     assert_eq!(card.photo.as_ref().and_then(|p| p.bytes(1 << 20)).as_deref(), Some(&*kept), "in the card");
 
     // Edited, the form has it, and saving the form unchanged keeps the card's own.
-    let f = crate::pim_dialogs::ContactForm::edit(&card);
+    let f = crate::pim_dialogs::ContactForm::edit(&card.uid, &card);
     assert_eq!(f.photo.as_deref(), Some(&*kept));
     assert!(f.params().get("photo").is_none(), "not sent when it isn't changed");
 
@@ -117,7 +117,7 @@ fn a_contacts_picture_is_chosen_shrunk_and_taken_away() {
             c.book = "contacts".into();
         }
     }
-    let f = crate::pim_dialogs::ContactForm::edit(&a.session.find_person(&uid).unwrap().card);
+    let f = crate::pim_dialogs::ContactForm::edit(&uid, &a.session.find_person(&uid).unwrap().card);
     a.ui.dialog = Some(Dialog::Contact(Box::new(f)));
     let texts = drawn(&ctx, &mut a);
     assert!(has(&texts, "Full name") && !has(&texts, "Add picture…"), "{texts:?}");
@@ -148,7 +148,7 @@ fn a_contacts_picture_is_chosen_shrunk_and_taken_away() {
     });
     let card = a.session.find_person(&uid).unwrap().card;
     assert!(card.photo.is_none());
-    a.act(Action::Dialog(Dialog::edit_contact(&card)));
+    a.act(Action::Dialog(Dialog::edit_contact(&card.uid, &card)));
     let texts = drawn(&ctx, &mut a);
     assert!(has(&texts, "Change picture…") && has(&texts, "Remove picture"), "{texts:?}");
     let Some(Dialog::Contact(f)) = a.ui.dialog.as_mut() else { panic!("in the main window") };
@@ -159,10 +159,10 @@ fn a_contacts_picture_is_chosen_shrunk_and_taken_away() {
     let params = f.params();
     a.act(Action::Submit("contact.update", params));
     assert!(a.ui.dialog.is_none(), "saved: {:?}", a.session.notices);
-    let shown = |a: &MailApp| a.session.card_photo(&card).and_then(|p| p.bytes(1 << 20));
+    let shown = |a: &MailApp| a.session.card_photo(a.session.person_ref(&uid).unwrap()).and_then(|p| p.bytes(1 << 20));
     assert_eq!(shown(&a), Some(directorys), "gone from the window at once: the directory's shows");
     // The directory's isn't the contact's to take away.
-    a.act(Action::Dialog(Dialog::edit_contact(&card)));
+    a.act(Action::Dialog(Dialog::edit_contact(&card.uid, &card)));
     let texts = drawn(&ctx, &mut a);
     assert!(has(&texts, "Add picture…") && !has(&texts, "Remove picture"), "{texts:?}");
     a.ui.dialog = None;
@@ -279,7 +279,7 @@ fn a_cards_picture_is_decoded_on_the_pictures_lane() {
         base64: quatrelle_engine::model::vcard::base64_encode(&png_big(1200, 600, false)),
     };
     let card = quatrelle_engine::model::vcard::Card { uid: "mira".into(), given: "Mira".into(), photo: Some(photo), ..Default::default() };
-    a.ui.dialog = Some(Dialog::Contact(Box::new(crate::pim_dialogs::ContactForm::edit(&card))));
+    a.ui.dialog = Some(Dialog::Contact(Box::new(crate::pim_dialogs::ContactForm::edit(&card.uid, &card))));
     for _ in 0..5 {
         frame(&ctx, &mut a, vec![]);
     }

@@ -482,6 +482,10 @@ pub struct Pim {
     /// version's), the next sync reads them all again.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub tasks_read_as: u32,
+    /// What the contacts kept were read as ([`CARDS_READ_AS`]); behind it (0: an older version's),
+    /// the next sync lists every address book of a CardDAV server again.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub cards_read_as: u32,
     /// The calendar server sends meeting invitations and answers itself when events are stored
     /// (it says `calendar-auto-schedule`, RFC 6638): Quatrelle tells it to leave them to Quatrelle.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -515,6 +519,10 @@ pub struct Pim {
 
 /// What [`Pim::version`] is now: 1, Exchange Online's Show As and Private read and written.
 pub const PIM_VERSION: u32 = 1;
+
+/// What [`Pim::cards_read_as`] is now: 1, a UID that two address books have kept in both (the last
+/// one read took the other's place before, and the address book it left was as read).
+pub const CARDS_READ_AS: u32 = 1;
 
 /// The most reminder answers kept waiting for the server.
 pub const MAX_REMINDER_ANSWERS: usize = 500;

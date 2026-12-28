@@ -149,9 +149,10 @@ impl Session {
         self.save_seen_groups(account);
     }
 
-    /// The group of card `uid` is on screen with exactly these addresses ([`Session::group_shown`]).
-    pub fn group_shown_with(&mut self, uid: &str, addresses: &[String]) {
-        let Some(g) = self.kept_group(uid) else { return };
+    /// The group whose card `who` names is on screen with exactly these addresses
+    /// ([`Session::group_shown`]).
+    pub fn group_shown_with(&mut self, who: &str, addresses: &[String]) {
+        let Some(g) = self.kept_group(who) else { return };
         let members: Vec<Addressee> = addresses.iter().map(|a| Addressee::new("", a.as_str(), AddresseeKind::Unknown)).collect();
         self.group_shown(&g.account, &g.who, &members);
     }
@@ -164,7 +165,10 @@ impl Session {
             .get(account)
             .map(|p| {
                 let theirs = p.cards.iter().filter(|c| on_its_server(c) && c.card.is_group());
-                theirs.filter_map(|c| Some((local_ref(&c.card.uid)?, c.href.strip_prefix("contact:")?.to_string()))).collect()
+                let were = |c: &StoredCard| [local_ref(&c.card.uid), placed_ref(account, &c.book, &c.card.uid)];
+                theirs
+                    .flat_map(|c| were(c).into_iter().flatten().filter_map(|was| Some((was, c.href.strip_prefix("contact:")?.to_string()))))
+                    .collect()
             })
             .unwrap_or_default();
         if renamed.is_empty() {

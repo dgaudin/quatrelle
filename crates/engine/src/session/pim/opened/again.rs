@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Someone brought in from a file who is in another account already, under the same identifier:
-//! they get one of their own there. A contact is found by their identifier alone, and changing or
-//! deleting one of two that share it could take the other, in the other account and on its server.
-//! It's made from the file's, so that the file brought in again finds them.
+//! they get one of their own there. A command naming a contact by their identifier alone refuses
+//! one that two share ([`Session::no_contact`]), and other programs may still take one for the
+//! other. It's made from the file's, so that the file brought in again finds them.
 
 use std::collections::{HashMap, HashSet};
 

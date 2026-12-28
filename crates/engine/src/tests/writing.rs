@@ -99,7 +99,7 @@ fn items_attach_as_files() {
     assert_eq!(att[0].name, quatrelle_mime::sanitize_filename(&format!("{}.eml", mail.title)), "named after it, safe to write");
     assert_eq!(quatrelle_mime::parse(&att[0].data).unwrap().subject, mail.title);
     let cards = quatrelle_model::vcard::parse(&String::from_utf8_lossy(&att[1].data));
-    assert_eq!(cards.first().map(|c| c.uid.as_str()), Some(contact.id.as_str()));
+    assert_eq!(cards.first().map(|c| c.uid.clone()), s.person_ref(&contact.id).map(|p| p.card.uid.clone()));
     assert!(att[2].name.ends_with(".ics"));
     let cal = quatrelle_model::ical::parse(&String::from_utf8_lossy(&att[2].data), 0);
     assert!(cal.events.iter().any(|e| e.summary == event.title), "{:?}", cal.events);

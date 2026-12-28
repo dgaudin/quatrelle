@@ -180,17 +180,17 @@ impl Session {
         let (mut groups, mut pictures) = (Vec::new(), Vec::new());
         let (mut held, mut here) = (0usize, HashSet::new());
         for (account, there) in self.shown_people(query, account, book)? {
-            let uid = there.card.uid.clone();
+            let who = card_ref(account, &there.book, &there.card.uid);
             if there.card.is_group() {
-                groups.push((account.to_string(), uid));
+                groups.push(who);
             } else if let Some(awaited) = self.own_photo_awaited(account, there) {
                 held = held.saturating_add(awaited.let_go);
-                pictures.push((awaited, uid));
+                pictures.push((awaited, who));
             } else if there.card.photo.is_none()
-                && let Some(photo) = self.own_photo(&there.card)
+                && let Some(photo) = self.own_photo(account, &there.book, &there.card)
             {
                 held = held.saturating_add(photo.base64.len());
-                here.insert(uid);
+                here.insert(own_key(account, &there.card.uid));
             }
         }
         // More than is kept at once: asking for those let go would only have others go in turn.
@@ -205,13 +205,13 @@ impl Session {
         said.coming = pictures.len().saturating_sub(said.pictures_not_given);
         // Those that failed the least first: a server that never gives some keeps nobody else's.
         pictures.sort_by_key(|(awaited, _)| awaited.failed);
-        for (_, uid) in pictures.iter().take(MAX_ASKED) {
-            self.ask_own_photo(uid);
+        for (_, who) in pictures.iter().take(MAX_ASKED) {
+            self.ask_own_photo(who);
         }
         let mut read = HashMap::new();
-        for (account, uid) in groups {
-            let group = self.group_for_a_file(&account, &uid);
-            read.insert((account, uid), group);
+        for who in groups {
+            let group = self.group_for_a_file(&who);
+            read.insert(who, group);
         }
         // One contact in two accounts, copied or brought in from one file: once when both say
         // the same, else each under an identifier of its own, or the second would be the first.
@@ -220,7 +220,7 @@ impl Session {
         for (account, there) in self.shown_people(query, account, book)? {
             let mut card = Cow::Borrowed(&there.card);
             if there.card.is_group() {
-                match read.get(&(account.to_string(), there.card.uid.clone())) {
+                match read.get(&card_ref(account, &there.book, &there.card.uid)) {
                     Some(Group::Whole(group)) => card = Cow::Borrowed(group),
                     Some(Group::Coming) => {
                         said.coming = said.coming.saturating_add(1);
@@ -232,7 +232,7 @@ impl Session {
                     }
                 }
             } else if card.photo.is_none()
-                && let Some(photo) = self.own_photo(&there.card)
+                && let Some(photo) = self.own_photo(account, &there.book, &there.card)
             {
                 card.to_mut().photo = Some(photo.clone());
             }
@@ -262,12 +262,11 @@ impl Session {
 
     /// A contact group with all its members by their addresses: nothing in it points to a card
     /// that may not be where it's read.
-    fn group_for_a_file(&mut self, account: &str, uid: &str) -> Group {
-        let there = self.pim.get(account).and_then(|p| p.cards.iter().find(|c| c.card.uid == uid && c.card.is_group()));
-        let Some(mut card) = there.map(|c| c.card.clone()) else { return Group::LeftOut };
-        let people: Vec<EmailAddress> = match self.whole_group(account, uid) {
+    fn group_for_a_file(&mut self, who: &str) -> Group {
+        let Some(mut card) = self.stored_card(who).filter(|(_, c)| c.card.is_group()).map(|(_, c)| c.card.clone()) else { return Group::LeftOut };
+        let people: Vec<EmailAddress> = match self.whole_group(who) {
             Ok(people) => people,
-            Err(_) if self.group_awaited(uid) => return Group::Coming,
+            Err(_) if self.group_awaited(who) => return Group::Coming,
             Err(_) => return Group::LeftOut,
         };
         // Its addresses stay as they're written; a contact or a group it names goes by theirs.

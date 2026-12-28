@@ -121,7 +121,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"html": string (as another program puts it on the clipboard: its tables stay tables, sent as they are), "at"?: number (the character it goes in at; default the end)} (answers {"at": where the cursor goes, "tables": the message's tables})"#)
         .when(has_compose),
         CommandSpec::new("compose.attachItem", "Attach item", "Message › Insert", attach_item)
-            .params(r#"{"kind": "message" | "contact" | "event", "id": string}"#)
+            .params(r#"{"kind": "message" | "contact" | "event", "id": string (a contact's uid, or its `ref`)}"#)
             .when(has_compose),
         // Messages dragged from the list onto the message (issue #270).
         CommandSpec::new("compose.attachMessages", "Attach messages", "Message › Insert", attach_messages)

@@ -409,7 +409,7 @@ impl MailApp {
                 self.session.module = Module::People;
                 self.ui.people_query.clear();
                 self.ui.people_book = None;
-                self.ui.person = Some(uid.clone());
+                self.ui.person = self.session.contact_ref(&uid).or(Some(uid));
                 self.run("contacts.view", json!({"view": if cards { "cards" } else { "people" }}));
                 self.ui.focus_main = true;
             }

@@ -4820,6 +4820,8 @@ signature	New	Nouvelle
 	a contact group needs a name	un groupe de contacts a besoin d’un nom
 	this contact group is no longer here	ce groupe de contacts n’est plus ici
 	this contact group is on its server now: choose it again	ce groupe de contacts est maintenant sur son serveur : choisissez-le de nouveau
+	several contact groups go by this reference: choose the one you mean again	plusieurs groupes de contacts portent cette référence : choisissez de nouveau celui que vous voulez
+	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	plusieurs contacts portent cet identifiant, désignez celui que vous voulez par sa « ref », que donne contact.list : {error}
 	this contact group's members are being asked of its server: try again in a moment	les membres de ce groupe de contacts sont demandés à son serveur : réessayez dans un instant
 	Contact group: “{name}”	Groupe de contacts : « {name} »
 

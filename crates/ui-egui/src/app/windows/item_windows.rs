@@ -140,12 +140,14 @@ impl MailApp {
             }
             return;
         };
+        // By what names them alone, however they were named.
+        let uid = p.who;
         // A contact group is changed in its own dialog.
         if p.card.is_group() && self.session.group_change_refused(&uid).is_none() {
-            return self.act(Action::Dialog(Dialog::edit_contact(&p.card)));
+            return self.act(Action::Dialog(Dialog::edit_contact(&uid, &p.card)));
         }
         if !p.card.is_group() && !self.session.person_read_only(&uid) && self.session.card_change_refused(&uid).is_none() {
-            let form = Box::new(pim_dialogs::ContactForm::edit(&p.card)).with_server_photo(&self.session);
+            let form = Box::new(pim_dialogs::ContactForm::edit(&uid, &p.card)).with_server_photo(&self.session);
             self.contact_window(form);
             return;
         }
@@ -335,7 +337,7 @@ impl MailApp {
         match self.session.run(id, &p) {
             Ok(v) => {
                 if id == "contact.create" {
-                    self.ui.person = v.get("uid").and_then(Value::as_str).map(str::to_string);
+                    self.ui.person = v.get("ref").and_then(Value::as_str).map(str::to_string);
                 }
                 self.ui.item_windows.retain(|x| x.id != w);
             }
@@ -368,6 +370,26 @@ impl MailApp {
         true
     }
 
+    /// A contact moved to another address book (`answer`: `contact.move`'s; `was`: what named them):
+    /// what shows them, or has them open, goes on with them there.
+    pub(crate) fn contact_went(&mut self, was: &str, answer: &Value) {
+        let Some(now) = answer.get("ref").and_then(Value::as_str) else { return };
+        self.ui.people_picked.follow(was, now);
+        let windows = self.ui.item_windows.iter_mut().filter_map(|w| match &mut w.item {
+            WindowItem::Person(uid) => Some(uid),
+            WindowItem::Contact(f) => f.uid.as_mut(),
+            WindowItem::Task { .. } => None,
+        });
+        let dialog = match self.ui.dialog.as_mut() {
+            Some(Dialog::Contact(f)) => f.uid.as_mut(),
+            Some(Dialog::Group(f)) => f.uid.as_mut(),
+            _ => None,
+        };
+        for uid in windows.chain(dialog).chain(self.ui.person.as_mut()).filter(|uid| *uid == was) {
+            *uid = now.to_string();
+        }
+    }
+
     /// What's said of a contact `moved` since its form (in the window `w`, or the main window's
     /// dialog) opened; a change taken in, so the next Save keeps the form's.
     fn contact_moved(&mut self, w: Option<u64>, moved: Moved) -> String {
@@ -387,7 +409,7 @@ fn moved_on(s: &Session, f: &pim_dialogs::ContactForm) -> Option<Moved> {
     match s.find_person(uid) {
         None => Some(Moved::Deleted),
         Some(p) => {
-            let now = pim_dialogs::ContactForm::edit(&p.card).stamp();
+            let now = pim_dialogs::ContactForm::edit(uid, &p.card).stamp();
             (now != was).then_some(Moved::Changed(now))
         }
     }

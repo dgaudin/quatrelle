@@ -26,20 +26,20 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("contact.categorize", "Categorize", "People › Home › Tags", |s, v| {
             s.categorize_contact(p::req_str(v, "uid")?, p::req_str(v, "category")?, p::bool(v, "on"))
         })
-        .params(r#"{"uid": string, "category": string, "on"?: bool (else the opposite of how it stands)}"#),
+        .params(r#"{"uid": string (or its `ref`), "category": string, "on"?: bool (else the opposite of how it stands)}"#),
         CommandSpec::new("contact.private", "Private", "People › Home › Tags", |s, v| s.set_contact_private(p::req_str(v, "uid")?, p::bool(v, "on")))
-            .params(r#"{"uid": string, "on"?: bool (else the opposite of how it stands)} (not for a Microsoft 365 contact)"#),
+            .params(r#"{"uid": string (or its `ref`), "on"?: bool (else the opposite of how it stands)} (not for a Microsoft 365 contact)"#),
         CommandSpec::new("contact.flag", "Follow up", "People › Home › Tags", |s, v| {
             let uid = p::req_str(v, "uid")?;
             let change = FlagChange::from_params(s, p::str(v, "due"), p::bool(v, "complete").unwrap_or(false), p::bool(v, "on"))?;
             s.flag_contact(uid, change)
         })
-        .params(r#"{"uid": string, "due"?: "today"|"tomorrow"|"thisWeek"|"nextWeek"|"none"|"YYYY-MM-DD", "complete"?: bool, "on"?: false (clear)} (Exchange keeps it on the contact; for the others, on this computer)"#),
+        .params(r#"{"uid": string (or its `ref`), "due"?: "today"|"tomorrow"|"thisWeek"|"nextWeek"|"none"|"YYYY-MM-DD", "complete"?: bool, "on"?: false (clear)} (Exchange keeps it on the contact; for the others, on this computer)"#),
         CommandSpec::new("contact.move", "Move to another address book", "People › Home › Actions", |s, v| {
             s.move_contact(p::req_str(v, "uid")?, p::str(v, "account"), p::req_str(v, "book")?)
         })
-        .params(r#"{"uid": string, "book": string, "account"?: string (another account's book; default the contact's)} (never out of a book shared with you)"#),
+        .params(r#"{"uid": string (or its `ref`), "book": string, "account"?: string (another account's book; default the contact's)} (never out of a book shared with you)"#),
         CommandSpec::new("contact.forward", "Forward contact", "People › Home › Share", |s, v| s.forward_contact(p::req_str(v, "uid")?, p::str(v, "account")))
-            .params(r#"{"uid": string, "account"?: string (whose message)} (its card as a .vcf file on a new message, to address and send)"#),
+            .params(r#"{"uid": string (or its `ref`), "account"?: string (whose message)} (its card as a .vcf file on a new message, to address and send)"#),
     ]
 }

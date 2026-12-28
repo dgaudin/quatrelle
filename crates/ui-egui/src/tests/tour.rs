@@ -509,7 +509,7 @@ pub(crate) fn pim_tour(a: &mut MailApp, ctx: &egui::Context) {
     a.ui.person = a.session.people("").first().map(|p| p.card.uid.clone());
     frame(ctx, a, vec![]);
     if let Some(p) = a.session.people("").first() {
-        a.ui.dialog = Some(Dialog::edit_contact(&p.card));
+        a.ui.dialog = Some(Dialog::edit_contact(&p.who, &p.card));
         frame(ctx, a, vec![]);
     }
     a.ui.dialog = None;
@@ -519,7 +519,7 @@ pub(crate) fn pim_tour(a: &mut MailApp, ctx: &egui::Context) {
     frame(ctx, a, vec![]);
     let cards: Vec<_> = a.session.people("").into_iter().filter(|p| !a.session.person_read_only(&p.card.uid)).take(2).map(|p| p.card).collect();
     for c in &cards {
-        a.act(crate::Action::Dialog(Dialog::edit_contact(c)));
+        a.act(crate::Action::Dialog(Dialog::edit_contact(&c.uid, c)));
     }
     a.act(crate::Action::Dialog(Dialog::new_contact()));
     // A task in its window too, and one deleted while it's open.

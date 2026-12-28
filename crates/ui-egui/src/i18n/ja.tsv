@@ -4817,6 +4817,8 @@ signature	New	新規作成
 	a contact group needs a name	連絡先グループには名前が必要です
 	this contact group is no longer here	この連絡先グループはもうここにありません
 	this contact group is on its server now: choose it again	この連絡先グループは現在サーバー上にあります: もう一度選んでください
+	several contact groups go by this reference: choose the one you mean again	この参照に当てはまる連絡先グループが複数あります: 目的のものをもう一度選んでください
+	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	この識別子を持つ連絡先が複数あります。contact.list が示す ref で対象を指定してください: {error}
 	this contact group's members are being asked of its server: try again in a moment	この連絡先グループのメンバーをサーバーに問い合わせています: 少し後でもう一度お試しください
 	Contact group: “{name}”	連絡先グループ: “{name}”
 

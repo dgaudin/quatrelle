@@ -4819,6 +4819,8 @@ signature	New	새로 만들기
 	a contact group needs a name	연락처 그룹에는 이름이 필요합니다
 	this contact group is no longer here	이 연락처 그룹은 더 이상 여기에 없습니다
 	this contact group is on its server now: choose it again	이 연락처 그룹은 이제 서버에 있습니다: 다시 선택하세요
+	several contact groups go by this reference: choose the one you mean again	이 참조에 해당하는 연락처 그룹이 여러 개입니다: 원하는 그룹을 다시 선택하세요
+	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	이 식별자를 가진 연락처가 여러 개 있습니다. contact.list가 알려 주는 ref로 원하는 연락처를 지정하세요: {error}
 	this contact group's members are being asked of its server: try again in a moment	이 연락처 그룹의 구성원을 서버에 요청하는 중입니다: 잠시 후 다시 시도하세요
 	Contact group: “{name}”	연락처 그룹: “{name}”
 

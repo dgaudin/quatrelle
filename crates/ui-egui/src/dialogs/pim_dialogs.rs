@@ -371,15 +371,16 @@ impl Dialog {
         Dialog::Contact(Box::default())
     }
 
-    /// A contact's form; a contact group's window for a group.
-    pub fn edit_contact(c: &quatrelle_engine::model::vcard::Card) -> Dialog {
+    /// The form of the contact `who` names, whose card is `c`; a contact group's window for a
+    /// group.
+    pub fn edit_contact(who: &str, c: &quatrelle_engine::model::vcard::Card) -> Dialog {
         if c.is_group() {
-            return Dialog::Group(Box::new(GroupForm::edit(c)));
+            return Dialog::Group(Box::new(GroupForm::edit(who, c)));
         }
-        Dialog::Contact(Box::new(ContactForm::edit(c)))
+        Dialog::Contact(Box::new(ContactForm::edit(who, c)))
     }
 
-    /// A new contact group, of the contacts with these uids.
+    /// A new contact group, of the contacts these name.
     pub fn new_group(s: &Session, uids: &[String]) -> Dialog {
         Dialog::Group(Box::new(GroupForm::of(s, uids)))
     }

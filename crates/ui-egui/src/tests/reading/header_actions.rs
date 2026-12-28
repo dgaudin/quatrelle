@@ -217,7 +217,7 @@ fn open_in_people_shows_the_persons_card() {
     let (mut a, dir, _, uid) = opened_for_card("contact-card-people");
     a.act(crate::Action::OpenPerson { uid: uid.clone(), cards: false });
     assert_eq!(a.session.module, quatrelle_engine::Module::People);
-    assert_eq!(a.ui.person.as_deref(), Some(uid.as_str()));
+    assert!(a.ui.person.is_some() && a.ui.person == a.session.contact_ref(&uid));
     assert_eq!(a.session.prefs.people_view, crate::panes::people::PeopleView::People);
     a.act(crate::Action::OpenPerson { uid: uid.clone(), cards: true });
     assert_eq!(a.session.prefs.people_view, crate::panes::people::PeopleView::Cards);

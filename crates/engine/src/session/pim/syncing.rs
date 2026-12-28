@@ -82,7 +82,7 @@ impl Session {
         // no longer to send, the server's copy read in this sync in their place (a copy of each
         // kept, below).
         gone.extend(conflicts::drop_gone_cards(p, &sync.gone_cards));
-        gone.extend(conflicts::set_aside_cards(p, &sync.cards_set_aside));
+        gone.extend(conflicts::set_aside_cards(p, sync));
         // Guests' copies answered over the server's own: the server takes the answer to the
         // organizer, so it isn't mailed from here as well.
         if !sync.servers_copies.is_empty() {
@@ -224,12 +224,13 @@ impl Session {
             }
             // Its server kept only its first instant-messaging address: the card holds what it
             // kept, not to send again (unless they were changed here since).
-            if sync.ims_kept_first.contains(&x.card.uid) {
-                for c in p.cards.iter_mut().filter(|c| c.card.uid == x.card.uid && c.card.ims.starts_with(&x.card.ims)) {
-                    c.card.ims.clone_from(&x.card.ims);
-                }
+            let Some(sent) = sent_from(p, x) else { continue };
+            if sync.ims_kept_first.contains(&x.card.uid)
+                && let Some(c) = p.cards.get_mut(sent).filter(|c| c.card.ims.starts_with(&x.card.ims))
+            {
+                c.card.ims.clone_from(&x.card.ims);
             }
-            pushed_card(p, x);
+            pushed_card(p, sent, x);
         }
         let mut refiled = 0;
         if let Some(server) = &sync.calendars {
@@ -316,6 +317,9 @@ impl Session {
             }
             merge_cards(p, sync);
             p.books = list;
+            if !sync.partial {
+                p.cards_read_as = quatrelle_model::pim::CARDS_READ_AS;
+            }
         }
         // What's kept of how the server had a contact goes once there's nothing more to send.
         let changed: HashSet<&str> = p.cards.iter().filter(|c| c.dirty).map(|c| c.href.as_str()).collect();
@@ -427,36 +431,49 @@ impl Session {
     }
 }
 
-/// A card stored on the server (`x`, as it was sent): its item there and version, the book it's
-/// in there, and no longer to send unless it changed again meanwhile. Moved again here while that
-/// sync was on its way, it stays in the book it went to, to move next time (a sync answering late
-/// never takes a move back). On CardDAV, a card moved is made in its new book first: the copy in
-/// the old one is deleted now that it's there.
-fn pushed_card(p: &mut Pim, x: &StoredCard) {
-    for c in p.cards.iter_mut().filter(|c| c.card.uid == x.card.uid) {
-        let (was, etag) = (std::mem::replace(&mut c.href, x.href.clone()), std::mem::replace(&mut c.etag, x.etag.clone()));
-        let base = p.card_bases.remove(&was);
-        let moved_since = c.book != x.book && p.books.iter().any(|b| b.id == c.book);
-        if !moved_since {
-            c.book.clone_from(&x.book);
+/// Where the card that `x` was sent from is among those kept here: the one of that item, or of its
+/// uid in its book; else, moved again here meanwhile, one of its uid still to send, those that left
+/// their book first. Never the contact of that uid that another book has and nothing was changed
+/// in.
+fn sent_from(p: &Pim, x: &StoredCard) -> Option<usize> {
+    let uid = |c: &StoredCard| c.card.uid == x.card.uid;
+    let moved = |c: &StoredCard| c.href.is_empty() || c.dirty && p.card_bases.get(&c.href).is_some_and(|b| b.book != c.book);
+    let at = |of: &dyn Fn(&StoredCard) -> bool| p.cards.iter().position(of);
+    at(&|c| !x.href.is_empty() && c.href == x.href)
+        .or_else(|| at(&|c| uid(c) && c.book == x.book))
+        .or_else(|| at(&|c| uid(c) && moved(c)))
+        .or_else(|| at(&|c| uid(c) && c.dirty))
+}
+
+/// A card stored on the server (`x`, as it was sent, from the one at `sent` here): its item there
+/// and version, the book it's in there, and no longer to send unless it changed again meanwhile.
+/// Moved again here while that sync was on its way, it stays in the book it went to, to move next
+/// time (a sync answering late never takes a move back). On CardDAV, a card moved is made in its
+/// new book first: the copy in the old one is deleted now that it's there.
+fn pushed_card(p: &mut Pim, sent: usize, x: &StoredCard) {
+    let Some(c) = p.cards.get_mut(sent) else { return };
+    let (was, etag) = (std::mem::replace(&mut c.href, x.href.clone()), std::mem::replace(&mut c.etag, x.etag.clone()));
+    let base = p.card_bases.remove(&was);
+    let moved_since = c.book != x.book && p.books.iter().any(|b| b.id == c.book);
+    if !moved_since {
+        c.book.clone_from(&x.book);
+    }
+    c.dirty = (c.dirty && c.card != x.card) || moved_since;
+    if c.dirty && !x.href.is_empty() {
+        p.card_bases.insert(x.href.clone(), quatrelle_model::pim::CardBase { book: x.book.clone(), card: x.card.clone() });
+        // Exchange knows it by its item's id, as every reading of the book names it: under
+        // the uid given here, it would be there twice until it's sent again.
+        if let Some(id) = x.href.strip_prefix("contact:") {
+            c.card.uid = id.to_string();
         }
-        c.dirty = (c.dirty && c.card != x.card) || moved_since;
-        if c.dirty && !x.href.is_empty() {
-            p.card_bases.insert(x.href.clone(), quatrelle_model::pim::CardBase { book: x.book.clone(), card: x.card.clone() });
-            // Exchange knows it by its item's id, as every reading of the book names it: under
-            // the uid given here, it would be there twice until it's sent again.
-            if let Some(id) = x.href.strip_prefix("contact:") {
-                c.card.uid = id.to_string();
-            }
-        }
-        // A group Exchange took holds nothing more of its members: the server says them.
-        if !c.dirty && c.href.starts_with("contact:") && c.card.is_group() {
-            c.card.remove_members(|_| true);
-        }
-        let left = base.is_some_and(|b| b.book != x.book) && !was.is_empty() && was != x.href && !was.starts_with("contact:");
-        if left && !p.deleted.iter().any(|t| t.href == was) {
-            p.deleted.push(Tombstone { href: was, etag, ..Default::default() });
-        }
+    }
+    // A group Exchange took holds nothing more of its members: the server says them.
+    if !c.dirty && c.href.starts_with("contact:") && c.card.is_group() {
+        c.card.remove_members(|_| true);
+    }
+    let left = base.is_some_and(|b| b.book != x.book) && !was.is_empty() && was != x.href && !was.starts_with("contact:");
+    if left && !p.deleted.iter().any(|t| t.href == was) {
+        p.deleted.push(Tombstone { href: was, etag, ..Default::default() });
     }
 }
 
@@ -597,13 +614,18 @@ fn merge_events(p: &mut Pim, sync: &quatrelle_model::pim::DavSync, renamed: &Has
 
 /// The server's cards of the address books it read in place of those kept here: one gone from
 /// the server goes, one changed here stays, one the server has as it's kept here stays where it
-/// is, and the others take the place of any card with their UID. Each found by an index. An
+/// is, and the others take the place of the card of their UID in their book. That UID in another
+/// book is another contact (RFC 6352 §5.1: it's its card's own in its address book alone): the last
+/// one read took the first one's place, which was no longer shown. Each found by an index. An
 /// Exchange contact's picture set here stays in its card while the item is as it was sent: the
 /// server's card comes without it.
 fn merge_cards(p: &mut Pim, sync: &quatrelle_model::pim::DavSync) {
     let synced: HashSet<&str> = sync.synced_books.iter().map(String::as_str).collect();
     let kept: HashSet<&str> = sync.kept.iter().map(String::as_str).collect();
-    let read: HashSet<&str> = sync.cards.iter().map(|x| x.card.uid.as_str()).collect();
+    fn place(c: &StoredCard) -> (&str, &str) {
+        (c.book.as_str(), c.card.uid.as_str())
+    }
+    let read: HashSet<(&str, &str)> = sync.cards.iter().map(place).collect();
     // Deleted here, the server not told yet (a sync read it before it went): it stays deleted;
     // so does one moved to another account, its original kept there until the copy is made.
     let deleting: HashSet<&str> =
@@ -618,36 +640,37 @@ fn merge_cards(p: &mut Pim, sync: &quatrelle_model::pim::DavSync) {
         let photo = if pictures.is_empty() || x.card.photo.is_some() { None } else { pictures.get(&(x.href.clone(), x.etag.clone())).cloned() };
         photo.map(|photo| StoredCard { card: quatrelle_model::vcard::Card { photo: Some(photo), ..x.card.clone() }, ..x.clone() })
     };
-    p.cards.retain(|c| {
-        !synced.contains(c.book.as_str()) || c.dirty || c.href.is_empty() || kept.contains(c.href.as_str()) || read.contains(c.card.uid.as_str())
-    });
+    p.cards
+        .retain(|c| !synced.contains(c.book.as_str()) || c.dirty || c.href.is_empty() || kept.contains(c.href.as_str()) || read.contains(&place(c)));
     let (gone, add) = {
-        let edited: HashSet<&str> = p.cards.iter().filter(|c| c.dirty).map(|c| c.card.uid.as_str()).collect();
-        let mut by_uid: HashMap<&str, Vec<usize>> = HashMap::new();
+        // Changed here: in its place, or by its item, moved here from the book it's still in there.
+        let edited: HashSet<(&str, &str)> = p.cards.iter().filter(|c| c.dirty).map(place).collect();
+        let edited_items: HashSet<&str> = p.cards.iter().filter(|c| c.dirty && !c.href.is_empty()).map(|c| c.href.as_str()).collect();
+        let mut by_place: HashMap<(&str, &str), Vec<usize>> = HashMap::new();
         for (i, c) in p.cards.iter().enumerate() {
-            by_uid.entry(c.card.uid.as_str()).or_default().push(i);
+            by_place.entry(place(c)).or_default().push(i);
         }
         let mut gone: HashSet<usize> = HashSet::new();
         let mut add: Vec<Option<StoredCard>> = Vec::new();
-        let mut added: HashMap<&str, usize> = HashMap::new();
+        let mut added: HashMap<(&str, &str), usize> = HashMap::new();
         for book in &sync.synced_books {
             for x in sync.cards.iter().filter(|x| &x.book == book) {
-                let uid = x.card.uid.as_str();
-                if edited.contains(uid) || deleting.contains(x.href.as_str()) {
+                let at = place(x);
+                if edited.contains(&at) || edited_items.contains(x.href.as_str()) || deleting.contains(x.href.as_str()) {
                     continue;
                 }
-                if let Some(slot) = added.remove(uid).and_then(|a| add.get_mut(a)) {
+                if let Some(slot) = added.remove(&at).and_then(|a| add.get_mut(a)) {
                     *slot = None;
                 }
                 let x = pictured(x).map_or(std::borrow::Cow::Borrowed(x), std::borrow::Cow::Owned);
-                let same: Vec<usize> = by_uid.get(uid).into_iter().flatten().copied().filter(|i| !gone.contains(i)).collect();
+                let same: Vec<usize> = by_place.get(&at).into_iter().flatten().copied().filter(|i| !gone.contains(i)).collect();
                 if let [one] = same.as_slice()
                     && p.cards.get(*one) == Some(x.as_ref())
                 {
                     continue;
                 }
                 gone.extend(same);
-                added.insert(uid, add.len());
+                added.insert(at, add.len());
                 add.push(Some(x.into_owned()));
             }
         }

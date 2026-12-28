@@ -211,3 +211,48 @@ fn a_contact_stored_before_its_answer_was_lost_is_stored_over() {
     assert_eq!(out.pushed_cards[0].href, format!("{}{path}", server.base));
     assert!(out.cards_set_aside.is_empty());
 }
+
+/// One uid in two address books, as a server allows (RFC 6352 §5.1): each is read, and changed
+/// here it's stored where it is, the other as it was. Where an earlier version kept the last one
+/// read alone, both books unchanged since, the one missing here is read again, once.
+#[test]
+fn a_uid_in_two_address_books_is_read_in_both() {
+    use quatrelle_model::pim::{BookChange, CARDS_READ_AS};
+    let server = serve();
+    let dav = session(&server, PASSWORD);
+    let mut pim = pim(&server);
+    pim.book_changes = vec![BookChange::Create { name: "Clients".into() }];
+    let made = sync(&dav, USER, "imap.example", &pim, 100, Zone::UTC).unwrap().books.unwrap();
+    let clients = made.iter().find(|b| b.name == "Clients").expect("made").id.trim_start_matches(&server.base).to_string();
+    pim.book_changes.clear();
+    let card = |name: &str| vcard::write(&Card { uid: "ana-1".into(), name: name.into(), ..Default::default() });
+    let paths = [format!("{BOOK}ana-1.vcf"), format!("{clients}ana-1.vcf")];
+    for (path, name) in paths.iter().zip(["Ana of the studio", "Ana of the clients"]) {
+        server.data.lock().unwrap().put(path, &card(name));
+    }
+    let first = sync(&dav, USER, "imap.example", &pim, 200, Zone::UTC).unwrap();
+    let names = |cards: &[StoredCard]| {
+        let mut names: Vec<String> = cards.iter().map(|c| c.card.name.clone()).collect();
+        names.sort_unstable();
+        names
+    };
+    assert_eq!(names(&first.cards), ["Ana of the clients", "Ana of the studio"]);
+    // As that version left it.
+    pim.books = first.books.clone().unwrap();
+    pim.cards = first.cards.iter().filter(|c| c.card.name.ends_with("clients")).cloned().collect();
+    let again = sync(&dav, USER, "imap.example", &pim, 300, Zone::UTC).unwrap();
+    assert_eq!((names(&again.cards), &again.kept), (vec!["Ana of the studio".to_string()], &vec![pim.cards[0].href.clone()]));
+    // Read as this one does: nothing asked again.
+    pim.cards = first.cards.clone();
+    pim.cards_read_as = CARDS_READ_AS;
+    let still = sync(&dav, USER, "imap.example", &pim, 400, Zone::UTC).unwrap();
+    assert_eq!((still.cards.len(), still.unchanged_books.len()), (0, 2), "{:?}", still.synced_books);
+    // One changed here: stored where it is.
+    let mine = pim.cards.iter_mut().find(|c| c.card.name.ends_with("studio")).unwrap();
+    (mine.card.name, mine.dirty) = ("Ana Lima".into(), true);
+    let sent = sync(&dav, USER, "imap.example", &pim, 500, Zone::UTC).unwrap();
+    assert_eq!((sent.errors.len(), names(&sent.pushed_cards)), (0, vec!["Ana Lima".to_string()]));
+    let d = server.data.lock().unwrap();
+    let stored = paths.each_ref().map(|p| vcard::parse(&d.items[p].1).remove(0).name);
+    assert_eq!(stored, ["Ana Lima", "Ana of the clients"]);
+}

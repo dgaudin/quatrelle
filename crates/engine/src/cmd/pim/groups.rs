@@ -17,7 +17,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.create_group(p::str(v, "account"), p::str(v, "book"), p::req_str(v, "name")?, p::str(v, "note").unwrap_or_default(), &members)
         })
         .params(
-            r#"{"name": string (up to 255 characters), "members"?: ["Name <address>" | {"name"?, "email"} | {"uid": a contact's}] | "a, b", "note"?: string, "account"?: string, "book"?: string (an address book of the account; else where new contacts go)} (a Microsoft 365 account's stays on this computer)"#,
+            r#"{"name": string (up to 255 characters), "members"?: ["Name <address>" | {"name"?, "email"} | {"uid": a contact's, or its `ref`}] | "a, b", "note"?: string, "account"?: string, "book"?: string (an address book of the account; else where new contacts go)} (a Microsoft 365 account's stays on this computer)"#,
         )
         .key("Mod+Shift+L")
         // The groups a message goes to, on the account's server.
@@ -33,7 +33,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.update_group(&uid, change)
         })
         .params(
-            r#"{"uid": string, "name"?: string, "note"?: string, "add"?: as group.create's members, "remove"?: [string] (each an address, or a member's `key` from group.members)} (what isn't named stays, members that can't be read here included)"#,
+            r#"{"uid": string (or its `ref`), "name"?: string, "note"?: string, "add"?: as group.create's members, "remove"?: [string] (each an address, or a member's `key` from group.members)} (what isn't named stays, members that can't be read here included)"#,
         )
         .asks(),
         CommandSpec::new("group.members", "Contact group's members", "People › Contact group", |s, v| {
@@ -46,12 +46,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 "more": g.more,
             }))
         })
-        .params(r#"{"uid": string} → {"state": "loading"|"ready"|"failed", "members": [{"name", "email", "key", "group": bool}], "hidden": number (members the group has that aren't listed), "more": bool} (on Exchange, asked of its server: loading at first)"#),
+        .params(r#"{"uid": string (or its `ref`)} → {"state": "loading"|"ready"|"failed", "members": [{"name", "email", "key", "group": bool}], "hidden": number (members the group has that aren't listed), "more": bool} (on Exchange, asked of its server: loading at first)"#),
         CommandSpec::new("group.copy", "Copy contact group", "People › Contact group", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             s.copy_group(&uid, p::str(v, "account"), p::req_str(v, "book")?)
         })
-        .params(r#"{"uid": string, "book": string, "account"?: string (another account's book; default the group's)} (refused when a member can't be read here, rather than copied without them)"#)
+        .params(r#"{"uid": string (or its `ref`), "book": string, "account"?: string (another account's book; default the group's)} (refused when a member can't be read here, rather than copied without them)"#)
         .asks(),
     ]
 }
@@ -89,7 +89,7 @@ fn people(s: &Session, v: &Value, key: &str) -> Result<Vec<EmailAddress>, CmdErr
         if let Some(text) = x.as_str() {
             out.extend(typed(text)?);
         } else if let Some(uid) = p::str(x, "uid") {
-            let c = s.person_ref(uid).ok_or_else(|| CmdError::Params(format!("no contact `{uid}`")))?.card;
+            let c = s.person_ref(uid).ok_or_else(|| s.no_contact(uid))?.card;
             let email = c.emails.iter().map(|e| e.value.trim()).find(|e| quatrelle_model::vcard::plain_address(e));
             let email = email.ok_or_else(|| CmdError::Params(format!("{} has no address", quatrelle_model::pim::plain_name(&c.display()))))?;
             out.push(EmailAddress::new(c.display(), email));

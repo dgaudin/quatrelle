@@ -8,7 +8,7 @@
 //! open to put it back. So with the user's words to a meeting's organizer when the server refused
 //! the answer they went with ([`Session::keep_refused_note`]).
 
-use quatrelle_model::pim::RefusedChange;
+use quatrelle_model::pim::{DavSync, RefusedChange};
 
 use super::*;
 
@@ -177,14 +177,22 @@ pub(super) fn drop_gone_cards(p: &mut Pim, gone: &[String]) -> Vec<Dropped> {
     out
 }
 
-/// The contacts whose change the server's copy won over (`set_aside`, by UID), each as it was
-/// here, to keep a copy and say so: no longer to send, the server's copy, read in the same sync,
-/// comes back in its place.
-pub(super) fn set_aside_cards(p: &mut Pim, set_aside: &[String]) -> Vec<Dropped> {
+/// The contacts whose change the server's copy won over ([`DavSync::cards_set_aside`], by UID),
+/// each as it was here, to keep a copy and say so: no longer to send, the server's copy, read in the
+/// same sync, comes back in its place. Two changed here under that UID, in two books: the one whose
+/// book gave the server's copy, not the one that was stored or still waits.
+pub(super) fn set_aside_cards(p: &mut Pim, sync: &DavSync) -> Vec<Dropped> {
     let mut out = Vec::new();
-    for c in p.cards.iter_mut().filter(|c| c.dirty && set_aside.contains(&c.card.uid)) {
-        out.push(card_dropped(&p.books, c, true));
-        c.dirty = false;
+    for uid in &sync.cards_set_aside {
+        let several = p.cards.iter().filter(|c| c.dirty && c.card.uid == *uid).nth(1).is_some();
+        let has = |cards: &[StoredCard], c: &StoredCard| cards.iter().any(|x| x.card.uid == *uid && x.book == c.book);
+        for c in p.cards.iter_mut().filter(|c| c.dirty && c.card.uid == *uid) {
+            if several && (!has(&sync.cards, c) || has(&sync.pushed_cards, c)) {
+                continue;
+            }
+            out.push(card_dropped(&p.books, c, true));
+            c.dirty = false;
+        }
     }
     out
 }

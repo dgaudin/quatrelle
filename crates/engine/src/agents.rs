@@ -355,7 +355,8 @@ impl Session {
     }
 
     /// An account kept from agents that `v` names: its id, a key of one of its messages, folders
-    /// or items (`work:…`), or one of its Talk conversations (`token@work`), anywhere in it.
+    /// or items (`work:…`), one of its Talk conversations (`token@work`), or one of its contacts by
+    /// its reference, anywhere in it.
     fn agent_hidden_in(&self, v: &Value, depth: usize) -> Option<String> {
         if depth > 32 {
             return self.prefs.agents_hidden.first().cloned();
@@ -363,7 +364,13 @@ impl Session {
         match v {
             Value::String(s) => {
                 let talk = quatrelle_model::pim::talk::split_row_id(s).map(|(a, _)| a);
-                let named = |a: &String| s == a || talk == Some(a.as_str()) || s.strip_prefix(a.as_str()).is_some_and(|r| r.starts_with([':', '|']));
+                let contact = crate::session::pim::account_of_ref(s);
+                let named = |a: &String| {
+                    s == a
+                        || talk == Some(a.as_str())
+                        || contact.as_ref() == Some(a)
+                        || s.strip_prefix(a.as_str()).is_some_and(|r| r.starts_with([':', '|']))
+                };
                 self.prefs.agents_hidden.iter().find(|a| named(a)).cloned()
             }
             Value::Array(a) => a.iter().find_map(|x| self.agent_hidden_in(x, depth + 1)),

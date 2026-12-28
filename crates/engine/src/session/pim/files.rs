@@ -175,21 +175,16 @@ impl Session {
     }
 
     /// The files kept with a contact.
-    pub fn card_files(&self, uid: &str) -> Vec<KeptFile> {
-        self.find_card(uid).map(files::card_files).unwrap_or_default()
+    pub fn card_files(&self, who: &str) -> Vec<KeptFile> {
+        self.person_ref(who).map(|p| files::card_files(p.card)).unwrap_or_default()
     }
 
     /// A contact's file `index`: its name and bytes.
-    pub fn card_file(&self, uid: &str, index: usize) -> Result<(String, Vec<u8>), CmdError> {
-        let c = self.find_card(uid).ok_or_else(|| CmdError::Failed(format!("no contact `{uid}`")))?;
+    pub fn card_file(&self, who: &str, index: usize) -> Result<(String, Vec<u8>), CmdError> {
+        let c = self.person_ref(who).map(|p| p.card).ok_or_else(|| self.no_contact(who))?;
         let name = files::card_files(c).get(index).map(|f| f.name.clone()).ok_or_else(|| CmdError::Params(format!("no file {index}")))?;
         let data = files::card_file_data(c, index).ok_or_else(|| CmdError::Failed(format!("{name} can't be read")))?;
         Ok((named(name), data))
-    }
-
-    /// A contact's card, without copying it.
-    fn find_card(&self, uid: &str) -> Option<&Card> {
-        self.pim.values().find_map(|p| p.cards.iter().find(|c| c.card.uid == uid).map(|c| &c.card))
     }
 }
 

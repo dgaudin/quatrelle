@@ -19,7 +19,7 @@ fn business_phone(phones: &[quatrelle_engine::model::vcard::Typed]) -> Option<&q
 pub(super) fn cards(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = st.tokens;
     let people = shown(s, st);
-    let uids: Vec<&str> = people.iter().map(|p| p.card.uid.as_str()).collect();
+    let uids: Vec<&str> = people.iter().map(|p| p.who.as_str()).collect();
     crate::widgets::solid_scroll_bars(ui);
     egui::ScrollArea::vertical().auto_shrink(false).id_salt("people-cards").show(ui, |ui| {
         egui::Frame::new().inner_margin(Margin::same(18)).show(ui, |ui| {
@@ -37,7 +37,7 @@ pub(super) fn cards(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<A
                     for p in row {
                         let c = &p.card;
                         let name = c.display();
-                        let selected = super::picking::is_picked(st, &c.uid);
+                        let selected = super::picking::is_picked(st, &p.who);
                         let (r, resp) = ui.allocate_exact_size(vec2(card_w, card_h), Sense::click());
                         widgets::listed_as(&resp, selected, &[&name, &super::subtitle(c)]);
                         let fill = if selected {
@@ -54,7 +54,7 @@ pub(super) fn cards(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<A
                         let band = egui::Rect::from_min_size(r.min, vec2(74.0, card_h));
                         let color = theme::avatar_color(&name, t.dark);
                         ui.painter().rect_filled(band.shrink(1.0), egui::CornerRadius { nw: 7, sw: 7, ne: 0, se: 0 }, color.gamma_multiply(0.18));
-                        let photo = picture(s, c, ui.clip_rect().intersects(r), acts);
+                        let photo = picture(s, p.there(), ui.clip_rect().intersects(r), acts);
                         // At the top of the band, its shape kept.
                         let side = band.width() - 8.0;
                         match photo.and_then(|p| portraits::person(ui, p, Cut::Whole, side)) {
@@ -103,7 +103,7 @@ pub(super) fn phone_list(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut 
     let people = shown(s, st);
     let list = s.prefs.people_list.clone();
     let rows = arranged(s, &people, &list);
-    let uids: Vec<&str> = rows.iter().filter_map(|r| if let Row::Person(p) = r { Some(p.card.uid.as_str()) } else { None }).collect();
+    let uids: Vec<&str> = rows.iter().filter_map(|r| if let Row::Person(p) = r { Some(p.who.as_str()) } else { None }).collect();
     egui::Frame::new().inner_margin(Margin::same(14)).show(ui, |ui| {
         let w = ui.available_width();
         // Column widths: the name a share and a half, the others by their weight.
@@ -182,7 +182,7 @@ pub(super) fn phone_list(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut 
                         )
                     })
                     .collect();
-                let selected = super::picking::is_picked(st, &c.uid);
+                let selected = super::picking::is_picked(st, &p.who);
                 let id = ui.scope_id().with(("phone-row", i));
                 let hovered = ui.ctx().read_response(id).is_some_and(|r| r.hovered());
                 let fill = if selected {

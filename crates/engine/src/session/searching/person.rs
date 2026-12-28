@@ -189,15 +189,14 @@ impl Session {
             return out;
         }
         // Their contact: their name and their other addresses.
-        let contact = self.person_by_email(&email).map(|p| p.card.clone());
+        let person = self.person_by_email(&email);
+        out.contact = person.as_ref().map(|p| (p.account.clone(), p.card.uid.clone()));
+        let contact = person.map(|p| p.card);
         let mut theirs: Vec<String> =
             contact.iter().flat_map(|c| c.emails.iter().map(|e| e.value.trim().to_lowercase())).filter(|e| e.contains('@')).collect();
         if !theirs.contains(&email) {
             theirs.insert(0, email.clone());
         }
-        out.contact = contact
-            .as_ref()
-            .and_then(|c| self.pim.iter().find(|(_, p)| p.cards.iter().any(|x| x.card.uid == c.uid)).map(|(a, _)| (a.clone(), c.uid.clone())));
         let theirs_set: HashSet<&str> = theirs.iter().map(String::as_str).collect();
         let mine: HashSet<String> = self
             .accounts

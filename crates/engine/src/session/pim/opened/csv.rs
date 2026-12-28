@@ -69,7 +69,7 @@ impl Session {
         let cards = || people.iter().map(|(_, there)| &there.card);
         let text = csv::write_bounded(cards(), csv::MAX_OUTPUT_BYTES).ok_or_else(|| CmdError::Params(TOO_BIG.into()))?;
         // (An Exchange contact's picture isn't in its card.)
-        let incomplete = cards().filter(|card| !csv::whole(card) || self.own_photo(card).is_some()).count();
+        let incomplete = people.iter().filter(|(a, there)| !csv::whole(&there.card) || self.own_photo(a, &there.book, &there.card).is_some()).count();
         Ok(ContactsCsv { bytes: text.into_bytes(), contacts, incomplete, groups })
     }
 }

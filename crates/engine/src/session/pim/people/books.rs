@@ -59,6 +59,9 @@ impl BookRefusal {
 /// layer names them: each account's own.
 const SERVERS_CONTACTS: [&str; 2] = ["ews:contacts", "graph:contacts"];
 
+/// The flags kept here for an address book's contacts, by their uids.
+pub(crate) type KeptFlags = (String, std::collections::BTreeMap<String, ContactFlag>);
+
 /// An address book's name as typed: on one line, without control characters, at most
 /// [`BOOK_NAME_CHARS`] characters.
 fn typed_book_name(name: &str) -> Result<String, CmdError> {
@@ -177,7 +180,7 @@ impl Session {
         let gone: Vec<String> =
             self.pim.get(account).map(|p| p.cards.iter().filter(|c| c.book == book).map(|c| c.card.uid.clone()).collect()).unwrap_or_default();
         let flags: std::collections::BTreeMap<String, ContactFlag> =
-            gone.iter().filter_map(|uid| self.prefs.contact_flags.remove(&super::marks::flag_key(account, uid)).map(|f| (uid.clone(), f))).collect();
+            gone.iter().filter_map(|uid| Some((uid.clone(), self.take_kept_flag(account, book, uid)?))).collect();
         let remote = server != BookServer::Here;
         let p = self.pim_mut(account);
         if remote && let Some(info) = p.books.iter().find(|b| b.id == book).cloned() {
@@ -225,7 +228,7 @@ impl Session {
     /// (handed back, for [`Session::put_flags_back`]). The books it read are taken as their server
     /// has them, less those deleted here still waiting to go, and with the names given here still
     /// waiting.
-    pub(crate) fn books_after_sync(p: &mut Pim, sync: &quatrelle_model::pim::DavSync) -> Vec<(String, ContactFlag)> {
+    pub(crate) fn books_after_sync(p: &mut Pim, sync: &quatrelle_model::pim::DavSync) -> Vec<KeptFlags> {
         p.book_changes.retain(|c| !sync.book_changes_done.contains(c) && !sync.book_changes_refused.contains(c));
         let mut flags = Vec::new();
         for c in &sync.book_changes_refused {
@@ -237,10 +240,10 @@ impl Session {
                 p.books.push(kept.book);
             }
             for card in kept.unsent {
-                p.cards.retain(|c| c.card.uid != card.card.uid);
+                p.cards.retain(|c| c.card.uid != card.card.uid || c.book != card.book);
                 p.cards.push(card);
             }
-            flags.extend(kept.flags);
+            flags.push((book.clone(), kept.flags));
         }
         let deleting: Vec<String> =
             p.book_changes.iter().filter_map(|c| if let BookChange::Delete { book } = c { Some(book.clone()) } else { None }).collect();
@@ -259,9 +262,11 @@ impl Session {
     }
 
     /// The flags kept here for contacts of a book that came back (its deletion refused).
-    pub(crate) fn put_flags_back(&mut self, account: &str, flags: Vec<(String, ContactFlag)>) {
-        for (uid, f) in flags {
-            self.prefs.contact_flags.insert(super::marks::flag_key(account, &uid), f);
+    pub(crate) fn put_flags_back(&mut self, account: &str, flags: Vec<KeptFlags>) {
+        for (book, flags) in flags {
+            for (uid, f) in flags {
+                self.keep_flag(account, &book, &uid, f);
+            }
         }
     }
 }

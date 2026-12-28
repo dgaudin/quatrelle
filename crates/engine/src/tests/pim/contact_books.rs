@@ -10,6 +10,8 @@ use quatrelle_model::vcard::{Card, ContactFlag, MAX_CARD_CATEGORIES, MAX_CATEGOR
 
 use super::*;
 
+mod same_uid;
+
 /// An on-premises Exchange account with its Contacts, another book of its own and an
 /// organisation's shared one, each holding a contact kept on the server.
 fn exchange(name: &str) -> (Session, String) {

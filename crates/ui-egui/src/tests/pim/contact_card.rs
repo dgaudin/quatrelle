@@ -9,6 +9,7 @@ mod contacts_csv;
 mod contacts_into;
 pub(crate) mod directory;
 mod groups;
+mod same_uid;
 
 /// The Email button on a card named the Outlook way, "Last, First", starts a message to that one
 /// person, whatever the name holds: put in bare, a `;`, or a comma the reading doesn't join
@@ -48,7 +49,7 @@ fn a_contact_saved_from_the_form_keeps_its_extra_addresses_and_kinds() {
     );
     let uid = made.unwrap()["uid"].as_str().unwrap().to_string();
     let before = a.session.find_person(&uid).unwrap().card.clone();
-    let form = crate::pim_dialogs::ContactForm::edit(&before);
+    let form = crate::pim_dialogs::ContactForm::edit(&before.uid, &before);
     a.act(crate::Action::Submit("contact.update", form.params()));
     let after = a.session.find_person(&uid).unwrap().card.clone();
     let kinds = |c: &quatrelle_engine::model::vcard::Card| {
@@ -79,7 +80,7 @@ fn a_number_typed_in_the_other_box_takes_that_boxs_kind() {
     );
     let uid = made.unwrap()["uid"].as_str().unwrap().to_string();
     let card = a.session.find_person(&uid).unwrap().card.clone();
-    let opened = crate::pim_dialogs::ContactForm::edit(&card);
+    let opened = crate::pim_dialogs::ContactForm::edit(&card.uid, &card);
     assert_eq!(opened.phones[4], "+1 555 0100", "the pager number is in the Other box");
     let kinds = |f: &crate::pim_dialogs::ContactForm| {
         let p = f.params();
@@ -221,14 +222,14 @@ fn a_full_card_through_the_form_is_saved_unchanged() {
     card.uid.clone_from(&uid);
     a.session.update_card(&uid, |c| *c = card).unwrap();
     let before = a.session.find_person(&uid).unwrap().card.clone();
-    let form = crate::pim_dialogs::ContactForm::edit(&before);
+    let form = crate::pim_dialogs::ContactForm::edit(&before.uid, &before);
     let parts = [&form.prefix, &form.given, &form.middle, &form.family, &form.suffix].map(|x| x.as_str());
     assert_eq!(parts, ["Dr.", "Zoë", "Marie,Anne", "Park-Lee", "PhD"]);
     assert_eq!(form.ims, ["zoe@chat.example", "sip:zoe@voip.example"]);
     a.act(crate::Action::Submit("contact.update", form.params()));
     let after = a.session.find_person(&uid).unwrap().card.clone();
     assert_eq!(vcard::write(&after), vcard::write(&before));
-    let mut kind = crate::pim_dialogs::ContactForm::edit(&after);
+    let mut kind = crate::pim_dialogs::ContactForm::edit(&after.uid, &after);
     kind.pages[1].kind = "home".into();
     a.act(crate::Action::Submit("contact.update", kind.params()));
     let changed = vcard::write(&a.session.find_person(&uid).unwrap().card);

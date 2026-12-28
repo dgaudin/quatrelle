@@ -4821,6 +4821,8 @@ signature	New	Создать
 	a contact group needs a name	группе контактов нужно имя
 	this contact group is no longer here	этой группы контактов здесь больше нет
 	this contact group is on its server now: choose it again	эта группа контактов теперь на своём сервере: выберите её снова
+	several contact groups go by this reference: choose the one you mean again	эта ссылка подходит к нескольким группам контактов: выберите нужную снова
+	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	этот идентификатор есть у нескольких контактов, укажите нужный по его «ref» из contact.list: {error}
 	this contact group's members are being asked of its server: try again in a moment	участники этой группы контактов запрашиваются у сервера: повторите чуть позже
 	Contact group: “{name}”	Группа контактов: «{name}»
 

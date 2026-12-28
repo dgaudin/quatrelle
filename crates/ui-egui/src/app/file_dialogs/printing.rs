@@ -201,7 +201,7 @@ impl MailApp {
                 Err(e) => return self.session.notice(e.to_string(), true),
             },
             Module::People => What::People {
-                listed: crate::panes::people::shown(s, &self.ui).iter().map(|p| p.card.uid.clone()).collect(),
+                listed: crate::panes::people::shown(s, &self.ui).iter().map(|p| p.who.clone()).collect(),
                 picked: self.ui.person.clone().filter(|uid| s.find_person(uid).is_some()),
                 only_picked: false,
             },

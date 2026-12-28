@@ -11,7 +11,7 @@ use quatrelle_model::{Addressee, AddresseeKind};
 use serde_json::json;
 
 use super::*;
-use crate::session::pim::people::groups::{local_uid, plain_member};
+use crate::session::pim::people::groups::{SEVERAL_GROUPS, local_card, plain_member};
 use crate::session::scheduling::Fetched;
 
 /// Most members of a list kept and shown.
@@ -69,14 +69,20 @@ impl Session {
     /// item id); the directory is an Exchange account's, a contact group its own account's
     /// ([`Session::expansion_home`]), one whose members its card has expanded here at once.
     pub fn people_expand(&mut self, account: Option<&str>, who: &Addressee) -> CmdResult {
-        let account = self.expansion_home(account, who).ok_or_else(|| CmdError::Disabled("the directory is an Exchange account's".into()))?;
+        let account = self.expansion_home(account, who).ok_or_else(|| {
+            CmdError::Disabled(match local_card(&who.item_id).filter(|_| who.kind == AddresseeKind::ContactGroup) {
+                Some(named) if self.names_several(&named) => SEVERAL_GROUPS.into(),
+                Some(_) => "this contact group is no longer here".into(),
+                None => "the directory is an Exchange account's".into(),
+            })
+        })?;
         if !who.kind.is_list() {
             return Err(CmdError::Params("only a list or a contact group has members".into()));
         }
         let (key, address, item_id) = who_key(who).ok_or_else(|| CmdError::Params("a list needs an address or an item id".into()))?;
         let k = (account.clone(), key);
-        if let Some(uid) = item_id.as_deref().and_then(local_uid) {
-            let x = self.expanded_here(&account, &uid);
+        if let Some(named) = item_id.as_deref().and_then(local_card) {
+            let x = self.expanded_here(&account, &named);
             let answer = expansion_json(&account, Some(&x));
             self.expansions_room();
             self.people.expansions.insert(k, x);
@@ -173,7 +179,7 @@ impl Session {
 
     /// The contacts changed here: the groups expanded from them are expanded anew when wanted.
     pub(crate) fn forget_local_expansions(&mut self) {
-        self.people.expansions.retain(|(_, k), _| parse_group_ref(k).and_then(local_uid).is_none());
+        self.people.expansions.retain(|(_, k), _| parse_group_ref(k).and_then(local_card).is_none());
     }
 
     /// An account is gone: so are its expansions.

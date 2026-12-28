@@ -4831,6 +4831,8 @@ signature	New	新增
 	a contact group needs a name	連絡人群組需要名稱
 	this contact group is no longer here	此連絡人群組已不在此處
 	this contact group is on its server now: choose it again	此連絡人群組現已在其伺服器上：請重新選擇
+	several contact groups go by this reference: choose the one you mean again	有多個連絡人群組使用此參照：請重新選擇您要的那個
+	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	有多個連絡人使用此識別碼，請用 contact.list 提供的 ref 指定您要的連絡人：{error}
 	this contact group's members are being asked of its server: try again in a moment	正在向伺服器要求此連絡人群組的成員：請稍後重試
 	Contact group: “{name}”	連絡人群組：「{name}」
 

@@ -4817,6 +4817,8 @@ signature	New	חדשה
 	a contact group needs a name	לקבוצת אנשי קשר דרוש שם
 	this contact group is no longer here	קבוצת אנשי הקשר הזו כבר לא כאן
 	this contact group is on its server now: choose it again	קבוצת אנשי הקשר הזו נמצאת כעת בשרת שלה: יש לבחור אותה שוב
+	several contact groups go by this reference: choose the one you mean again	לכמה קבוצות אנשי קשר יש ההפניה הזו: יש לבחור שוב את המבוקשת
+	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	לכמה אנשי קשר יש המזהה הזה, יש לציין את המבוקש לפי ה-ref שלו, כפי ש-contact.list נותן: {error}
 	this contact group's members are being asked of its server: try again in a moment	חברי קבוצת אנשי הקשר הזו מתבקשים מהשרת: יש לנסות שוב בעוד רגע
 	Contact group: “{name}”	קבוצת אנשי קשר: “{name}”
 

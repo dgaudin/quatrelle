@@ -248,7 +248,7 @@ fn a_group_seen_in_its_window_is_written_to_at_once() {
     assert!(stops(&mut a, &team).is_some_and(|w| w.contains("Added: ola@elsewhere.example.")));
     a.session.run("group.update", &json!({"uid": team, "add": ["jun@studio.example"]})).unwrap();
     let card = a.session.find_person(&team).unwrap().card.clone();
-    a.ui.dialog = Some(Dialog::edit_contact(&card));
+    a.ui.dialog = Some(Dialog::edit_contact(&card.uid, &card));
     frames(&ctx, &mut a, 3);
     a.ui.dialog = None;
     assert_eq!(stops(&mut a, &team), None, "seen in its window");

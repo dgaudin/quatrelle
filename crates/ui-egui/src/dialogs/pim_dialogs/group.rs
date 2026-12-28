@@ -32,7 +32,7 @@ type Place = (String, Option<String>);
 /// A contact group being made or changed.
 #[derive(Clone, Debug, Default)]
 pub struct GroupForm {
-    /// The group's card; none: a new one.
+    /// What names the group's card, and no other; none: a new one.
     pub uid: Option<String>,
     pub name: String,
     pub note: String,
@@ -56,17 +56,17 @@ pub struct GroupForm {
 }
 
 impl GroupForm {
-    pub fn edit(c: &Card) -> GroupForm {
+    pub fn edit(who: &str, c: &Card) -> GroupForm {
         let name = quatrelle_engine::model::pim::plain_name(&c.display());
-        GroupForm { uid: Some(c.uid.clone()), name_was: name.clone(), name, note: c.note.clone(), note_was: c.note.clone(), ..Default::default() }
+        GroupForm { uid: Some(who.to_string()), name_was: name.clone(), name, note: c.note.clone(), note_was: c.note.clone(), ..Default::default() }
     }
 
     /// A new group of `people` (contacts selected), saying who has no address to be in it by.
     pub fn of(s: &Session, uids: &[String]) -> GroupForm {
         let (mut members, mut without) = (Vec::new(), Vec::new());
-        for p in uids.iter().filter_map(|u| s.person_ref(u)) {
+        for (who, p) in uids.iter().filter_map(|u| Some((u, s.person_ref(u)?))) {
             let name = quatrelle_engine::model::pim::plain_name(&p.card.display());
-            let address = match s.kept_group(&p.card.uid) {
+            let address = match s.kept_group(who) {
                 Some(g) => Some(group_ref(&g.who.item_id)),
                 None => p.card.emails.iter().map(|e| e.value.trim()).find(|e| plain_address(e)).map(str::to_string),
             };

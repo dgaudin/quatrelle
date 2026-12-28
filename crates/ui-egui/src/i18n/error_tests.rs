@@ -567,3 +567,21 @@ fn why_signatures_arent_kept_has_a_line_in_every_catalog() {
     set_current(Lang::EN);
     assert_eq!(said, "vos signatures n’ont pas pu être enregistrées : No space left on device (os error 28)");
 }
+
+/// What's said of a uid, or a group's reference, that several contacts have (the engine's
+/// wording): every catalog has a line for each, and where they are stays as it came.
+#[test]
+fn a_contact_that_cant_be_told_from_another_is_said_in_every_catalog() {
+    use quatrelle_engine::{SEVERAL_CONTACTS, SEVERAL_GROUPS};
+    assert!(!SEVERAL_CONTACTS.contains(": "), "cut at the first");
+    let head = format!("{SEVERAL_CONTACTS}: {{error}}");
+    for lang in LANGUAGES.iter().filter(|l| l.code != "en") {
+        let line = lang.catalog().get(&head).unwrap_or_else(|| panic!("{}: no line for {head}", lang.code));
+        assert!(line.contains("contact.list") && line.contains("ref") && line.ends_with("{error}"), "{}: {line}", lang.code);
+        assert!(lang.catalog().contains_key(SEVERAL_GROUPS), "{}: no line for {SEVERAL_GROUPS}", lang.code);
+    }
+    set_current(Lang::from_code("fr").unwrap_or(Lang::EN));
+    let said = error(&format!("{SEVERAL_CONTACTS}: Contacts (ana@studio.example), Clients (ana@lab.example)"));
+    set_current(Lang::EN);
+    assert!(said.starts_with("plusieurs contacts") && said.ends_with("Contacts (ana@studio.example), Clients (ana@lab.example)"), "{said}");
+}

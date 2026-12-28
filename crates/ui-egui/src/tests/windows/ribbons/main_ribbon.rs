@@ -356,7 +356,7 @@ fn search_people_opens_the_contacts_card() {
     click(&ctx, &mut a, "zoe");
     click(&ctx, &mut a, "Zoe Park <zoe@studio.example>");
     assert_eq!(a.session.module, Module::People);
-    assert_eq!(a.ui.person.as_deref(), Some(uid.as_str()), "their card");
+    assert!(a.ui.person.is_some() && a.ui.person == a.session.contact_ref(&uid), "their card");
     assert!(a.ui.contact_search.is_empty(), "the box emptied");
     let _ = std::fs::remove_dir_all(dir);
 }

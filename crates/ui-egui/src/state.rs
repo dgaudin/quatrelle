@@ -352,7 +352,7 @@ pub struct UiState {
     /// The To-Do lists computed for the frames that follow ([`tasks::TodoMemo`]).
     pub(crate) todo_memo: tasks::TodoMemo,
     pub(crate) note_windows: Vec<notes::NoteWindow>,
-    /// The person whose card is shown (uid).
+    /// The person whose card is shown, by what names them alone ([`quatrelle_engine::Person::who`]).
     pub(crate) person: Option<String>,
     /// The invitations of the messages shown (the reading pane's, those in windows), each worked out once per calendar change.
     pub(crate) invite: Vec<(MessageKey, u64, Option<quatrelle_engine::Invite>)>,

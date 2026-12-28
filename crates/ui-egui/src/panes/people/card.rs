@@ -31,17 +31,17 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
 /// Someone's card: their picture, name, buttons and details (in People, or in a window of its own).
 pub(crate) fn person(s: &Session, t: &Tokens, ui: &mut Ui, p: quatrelle_engine::PersonRef<'_>, acts: &mut Vec<Action>) {
     let t = *t;
-    let c = p.card;
+    let (c, who) = (p.card, p.who());
     let name = c.display();
     // A contact group: its members, and written to as itself.
-    let group = s.kept_group(&c.uid);
+    let group = s.kept_group(&who);
     egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         egui::Frame::new().inner_margin(Margin { left: 28, right: 28, top: 24, bottom: 24 }).show(ui, |ui| {
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(72.0, 72.0), Sense::hover());
                 // Outlook shows the picture an address book carries; without one, and for a
                 // colleague, the one the directory keeps (asked for once).
-                let photo = picture(s, c, true, acts);
+                let photo = picture(s, p, true, acts);
                 match photo.and_then(|p| portraits::person(ui, p, Cut::Whole, 72.0)) {
                     Some(photo) => photo.whole(ui, r),
                     None => {
@@ -84,28 +84,28 @@ pub(crate) fn person(s: &Session, t: &Tokens, ui: &mut Ui, p: quatrelle_engine::
                             crate::dialogs::colleague::button(ui, s, &t, None, &who, acts);
                         }
                         // Someone in a shared address book (an organisation's) is only read.
-                        if s.person_read_only(&c.uid) {
+                        if s.person_read_only(&who) {
                             ui.label(RichText::new(tl!("In a shared address book: read-only")).color(t.faint).small());
                         } else {
                             // One that can't be changed here: Edit greyed, saying why, as the
                             // ribbon's.
-                            let refused = super::change_refused(s, c);
+                            let refused = super::change_refused(s, p);
                             let r = ui.add_enabled_ui(refused.is_none(), |ui| widgets::pill_button(ui, Icon::Drafts, "Edit", &t)).inner;
                             let r = match refused {
                                 Some(why) => r.on_disabled_hover_text(crate::i18n::sentence(tl!(why))),
                                 None => r,
                             };
                             if r.clicked() {
-                                acts.push(Action::Dialog(Dialog::edit_contact(c)));
+                                acts.push(Action::Dialog(Dialog::edit_contact(&who, c)));
                             }
                             if widgets::pill_button(ui, Icon::Delete, "Delete", &t).clicked() {
-                                acts.push(Action::Dialog(Dialog::ConfirmDeleteContact { uid: c.uid.clone(), name: c.display() }));
+                                acts.push(Action::Dialog(Dialog::ConfirmDeleteContact { uid: who.clone(), name: c.display() }));
                             }
                         }
                     });
                 });
             });
-            marks(s, ui, &t, c);
+            marks(s, ui, &t, c, s.contact_flag(&who));
             if let Some(g) = &group {
                 members(s, ui, &t, g, acts);
                 if g.book == quatrelle_engine::GROUPS_BOOK {
@@ -180,10 +180,10 @@ pub(crate) fn person(s: &Session, t: &Tokens, ui: &mut Ui, p: quatrelle_engine::
                 field(ui, &t, Icon::Calendar, &c.anniversary, tl!("Anniversary"));
             }
             // The files kept with them (a `.pst` import's), as a message's attachments.
-            let files = s.card_files(&c.uid);
+            let files = s.card_files(&who);
             if !files.is_empty() {
                 ui.add_space(10.0);
-                let of = crate::pim_dialogs::FilesOf::Contact { uid: c.uid.clone() };
+                let of = crate::pim_dialogs::FilesOf::Contact { uid: who.clone() };
                 crate::pim_dialogs::files::strip(ui, &t, &of, &files, acts);
             }
             if !c.note.is_empty() {
@@ -201,8 +201,7 @@ pub(crate) fn person(s: &Session, t: &Tokens, ui: &mut Ui, p: quatrelle_engine::
 
 /// A contact's marks under their name: its categories, each in its colour, private, and its
 /// follow-up flag.
-fn marks(s: &Session, ui: &mut Ui, t: &Tokens, c: &quatrelle_engine::model::vcard::Card) {
-    let flag = s.contact_flag(&c.uid);
+fn marks(s: &Session, ui: &mut Ui, t: &Tokens, c: &quatrelle_engine::model::vcard::Card, flag: Option<quatrelle_engine::model::vcard::ContactFlag>) {
     if c.categories.is_empty() && !c.private && flag.is_none() {
         return;
     }

@@ -401,10 +401,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(has_reading).asks(),
         CommandSpec::new("contact.list", "People", "People", |s, v| {
             let q = p::str(v, "query").unwrap_or_default();
-            Ok(json!(s.people(q).iter().map(|x| json!({"uid": x.card.uid, "name": x.card.display(), "emails": x.card.emails, "phones": x.card.phones, "org": x.card.org, "title": x.card.title, "account": x.account})).collect::<Vec<_>>()))
+            Ok(json!(s.people(q).iter().map(|x| json!({"uid": x.card.uid, "name": x.card.display(), "emails": x.card.emails, "phones": x.card.phones, "org": x.card.org, "title": x.card.title, "account": x.account, "book": x.book, "ref": x.who})).collect::<Vec<_>>()))
         })
         .key("F11")
-        .params(r#"{"query"?: string}"#),
+        .params(r#"{"query"?: string} → [{"uid", "ref", "name", "emails", "phones", "org", "title", "account", "book"}] (`ref` is that contact's alone and goes wherever its `uid` does: a uid that another account or address book has too is refused)"#),
         CommandSpec::new("contact.addressBook", "Address book", "Message › Names", |s, v| {
             let source = p::str(v, "source").map_or_else(|| s.prefs.address_book.clone(), str::to_string);
             if s.for_agent() && source.starts_with("directory:") {
@@ -438,17 +438,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("contact.update", "Edit contact", "People › Contact", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             picture_kept(s, None, Some(&uid), v)?;
-            let current = s.find_person(&uid).map(|x| x.card).ok_or_else(|| CmdError::Params(format!("no contact `{uid}`")))?;
+            let current = s.find_person(&uid).map(|x| x.card).ok_or_else(|| s.no_contact(&uid))?;
             let c = card_from(v, current)?;
             s.update_card_picture(&uid, p::str(v, "photo").is_some(), |x| *x = c)
         })
-        .params(r#"{"uid": string, … the fields of contact.create to change}"#)
+        .params(r#"{"uid": string (or its `ref`), … the fields of contact.create to change}"#)
         .asks_when(gives_addresses),
         CommandSpec::new("contact.delete", "Delete contact", "People › Contact", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             s.delete_card(&uid)
         })
-        .params(r#"{"uid": string}"#)
+        .params(r#"{"uid": string (or its `ref`)}"#)
         // Gone for good, from its server too: nothing brings it back.
         .asks(),
         CommandSpec::new("contact.favorite", "Add to Favorites", "People › Contact", |s, v| {
@@ -461,14 +461,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 None => s.fetch_person_photo(p::str(v, "account"), p::str(v, "email").unwrap_or_default()),
             }
         })
-        .params(r#"{"uid": string (a contact's own picture, else the directory's)} or {"email": string, "account"?: string} (that of the contact at that address, else the one Exchange's directory keeps for it)"#),
+        .params(r#"{"uid": string (or its `ref`: a contact's own picture, else the directory's)} or {"email": string, "account"?: string} (that of the contact at that address, else the one Exchange's directory keeps for it)"#),
         CommandSpec::new("contact.fromMessage", "Add sender to contacts", "Reading pane", |s, _| {
             let from = s.reading.as_ref().and_then(|r| r.parsed.as_ref()).map(|p| p.from.clone()).ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
             if from.email.trim().is_empty() {
                 s.whole_here()?;
             }
             if let Some(existing) = s.people(&from.email).into_iter().find(|x| x.card.emails.iter().any(|e| e.value.eq_ignore_ascii_case(&from.email))) {
-                return Ok(json!({"uid": existing.card.uid, "existing": true}));
+                return Ok(json!({"uid": existing.card.uid, "ref": existing.who, "existing": true}));
             }
             let card = quatrelle_model::vcard::Card {
                 name: from.name.clone(),

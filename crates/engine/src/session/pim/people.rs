@@ -12,15 +12,20 @@ mod books;
 pub(crate) mod groups;
 mod marks;
 mod moving;
+pub(crate) mod named;
 pub(crate) mod photos;
 
 pub use books::{BookRefusal, BookServer};
-pub use groups::{GROUPS_BOOK, GroupChange, GroupNews, GroupPeople, GroupRow, KeptGroup, MAX_GROUP_NAME, MAX_GROUP_NOTE};
+pub use groups::{GROUPS_BOOK, GroupChange, GroupNews, GroupPeople, GroupRow, KeptGroup, MAX_GROUP_NAME, MAX_GROUP_NOTE, SEVERAL_GROUPS};
 pub use marks::{FlagChange, MAX_CONTACT_FLAGS};
+pub use named::SEVERAL_CONTACTS;
+use named::card_ref;
 
 /// A person in an address book.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Person {
+    /// What names them, and nobody else ([`card_ref`]).
+    pub who: String,
     pub account: String,
     pub book: String,
     pub card: Card,
@@ -35,24 +40,19 @@ pub struct PersonRef<'a> {
     pub card: &'a Card,
 }
 
-impl PersonRef<'_> {
-    /// A copy of them, of its own.
-    pub fn to_person(self) -> Person {
-        Person { account: self.account.to_string(), book: self.book.to_string(), card: self.card.clone() }
-    }
-}
-
 impl Session {
     /// Everyone in the address books matching a search, by name.
     pub fn people(&self, query: &str) -> Vec<Person> {
         let there = self.people_there(query).into_iter();
-        there.map(|(a, c)| Person { account: a.to_string(), book: c.book.clone(), card: c.card.clone() }).collect()
+        there.map(|(a, c)| Person::at(a, c)).collect()
     }
 
     /// [`Session::people`] as they are in the address books, each with its account.
     pub(super) fn people_there(&self, query: &str) -> Vec<(&str, &StoredCard)> {
+        // (In the accounts' order: two of one name stay in the same one from a run to the next.)
+        let there = self.pim_in_order(None).into_iter();
         let mut out: Vec<(&str, &StoredCard)> =
-            self.pim.iter().flat_map(|(a, p)| p.cards.iter().filter(|c| c.card.matches(query)).map(|c| (a.as_str(), c))).collect();
+            there.flat_map(|(a, p)| p.cards.iter().filter(|c| c.card.matches(query)).map(move |c| (a, c))).collect();
         // Accents aside, as a dictionary has them: Équipe among the E's, not after Zoe.
         out.sort_by_cached_key(|(_, c)| {
             let name = c.card.display();
@@ -84,15 +84,16 @@ impl Session {
             }
         }
         let mut index: std::collections::HashMap<String, Person> = std::collections::HashMap::new();
-        for (a, p) in &self.pim {
+        for (a, p) in self.pim_in_order(None) {
             for c in &p.cards {
-                let person = Person { account: a.clone(), book: c.book.clone(), card: c.card.clone() };
+                let person = Person::at(a, c);
                 for e in &c.card.emails {
                     let k = e.value.trim().to_lowercase();
                     if k.is_empty() {
                         continue;
                     }
-                    // The first by name when an address has several cards.
+                    // The first by name when an address has several cards, the first account's
+                    // when they have the same.
                     match index.get(&k) {
                         Some(old) if old.card.display().to_lowercase() <= person.card.display().to_lowercase() => {}
                         _ => {
@@ -137,19 +138,6 @@ impl Session {
         Ok(serde_json::json!({"email": email, "on": on, "count": self.prefs.favorite_people.len()}))
     }
 
-    /// Someone in the address books, by their card's uid, where they are: nothing copied.
-    pub fn person_ref(&self, uid: &str) -> Option<PersonRef<'_>> {
-        self.pim.iter().find_map(|(a, p)| p.cards.iter().find(|c| c.card.uid == uid).map(|c| PersonRef { account: a, book: &c.book, card: &c.card }))
-    }
-
-    /// A copy of someone in the address books, by their card's uid, to change or to keep
-    /// ([`Session::person_ref`] to look at them).
-    pub fn find_person(&self, uid: &str) -> Option<Person> {
-        let p = self.person_ref(uid)?.to_person();
-        self.person_copies.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        Some(p)
-    }
-
     /// How many people were copied out of the address books ([`Session::find_person`]; debug
     /// stats).
     pub fn person_copies(&self) -> u64 {
@@ -160,10 +148,10 @@ impl Session {
     /// computer, in a CardDAV address book, which takes the whole card, or in an Exchange
     /// account's contacts (EWS), as the file Outlook keeps it in; not in a Microsoft 365 account's
     /// (Graph), sent field by field without one, where a picture set here would be gone at the
-    /// next sync. `uid`: the contact's; `None`, a new one in `account`
+    /// next sync. `who`: the contact's uid or reference; `None`, a new one in `account`
     /// (or the account shown).
-    pub fn keeps_contact_picture(&self, account: Option<&str>, uid: Option<&str>) -> bool {
-        let (account, here) = match uid.and_then(|u| self.person_ref(u)) {
+    pub fn keeps_contact_picture(&self, account: Option<&str>, who: Option<&str>) -> bool {
+        let (account, here) = match who.and_then(|u| self.person_ref(u)) {
             Some(p) => (Some(p.account.to_string()), p.book == quatrelle_model::pim::LOCAL),
             None => (self.pim_account(account).ok(), false),
         };
@@ -185,29 +173,29 @@ impl Session {
         let book = self.book_for(&account, &card, book)?;
         let p = self.pim_mut(&account);
         let uid = card.uid.clone();
-        p.cards.retain(|c| c.card.uid != uid);
+        p.cards.retain(|c| c.card.uid != uid || c.book != book);
         let remote = !quatrelle_model::pim::is_local_book(&book);
         p.cards.push(StoredCard { book: book.clone(), href: String::new(), etag: String::new(), card, dirty: remote });
         self.after_pim_change(&account, remote);
-        Ok(serde_json::json!({"uid": uid, "account": account, "book": book}))
+        Ok(serde_json::json!({"uid": uid, "account": account, "book": book, "ref": card_ref(&account, &book, &uid)}))
     }
 
     /// Whether a person is in an address book that can't be changed here (an organisation's
     /// shared contacts).
-    pub fn person_read_only(&self, uid: &str) -> bool {
-        self.pim.values().any(|p| p.cards.iter().any(|c| c.card.uid == uid && p.books.iter().any(|b| b.id == c.book && b.read_only)))
+    pub fn person_read_only(&self, who: &str) -> bool {
+        self.person_ref(who).is_some_and(|p| self.pim.get(p.account).is_some_and(|x| x.books.iter().any(|b| b.id == p.book && b.read_only)))
     }
 
     /// Why a contact can't be changed here (`None`: it can): one in an address book shared with
     /// the user, a group too big to be read whole, or an Exchange contact group: only its name, note
     /// and members are changed here ([`Session::update_group`]).
-    pub fn card_change_refused(&self, uid: &str) -> Option<&'static str> {
-        let p = self.person_ref(uid)?;
-        if self.person_read_only(uid) {
+    pub fn card_change_refused(&self, who: &str) -> Option<&'static str> {
+        let p = self.person_ref(who)?;
+        if self.person_read_only(who) {
             return Some("this contact is in a shared address book that can't be changed here");
         }
         if p.card.members_left_out {
-            return self.group_change_refused(uid);
+            return self.group_change_refused(who);
         }
         (p.card.is_group() && self.book_server(p.account) == Some(BookServer::Exchange) && !quatrelle_model::pim::is_local_book(p.book))
             .then_some("on Exchange, only a contact group's name, members and note are changed here")
@@ -215,21 +203,22 @@ impl Session {
 
     /// Change a contact. One its server has keeps, until it's sent, how the server last had it
     /// ([`Pim::card_bases`]): Exchange is then sent only what changed.
-    pub fn update_card(&mut self, uid: &str, change: impl FnOnce(&mut Card)) -> CmdResult {
-        self.update_card_picture(uid, false, change)
+    pub fn update_card(&mut self, who: &str, change: impl FnOnce(&mut Card)) -> CmdResult {
+        self.update_card_picture(who, false, change)
     }
 
     /// [`Session::update_card`], `picture` when its picture is set or taken away. An Exchange
     /// contact's picture isn't in its card (it comes by its item's id, [`Session::card_photo`]):
     /// how the server had it then says there may be one, so taking it away is a change to send.
-    pub(crate) fn update_card_picture(&mut self, uid: &str, picture: bool, change: impl FnOnce(&mut Card)) -> CmdResult {
-        let account = self.find_person(uid).map(|p| p.account).ok_or_else(|| CmdError::Params(format!("no contact `{uid}`")))?;
-        if let Some(why) = self.card_change_refused(uid) {
+    pub(crate) fn update_card_picture(&mut self, who: &str, picture: bool, change: impl FnOnce(&mut Card)) -> CmdResult {
+        let (account, at) = self.card_place(who).ok_or_else(|| self.no_contact(who))?;
+        if let Some(why) = self.card_change_refused(who) {
             return Err(CmdError::Disabled(why.into()));
         }
         let p = self.pim_mut(&account);
         let home = p.carddav_home.as_deref();
-        let Some(c) = p.cards.iter_mut().find(|c| c.card.uid == uid) else { return Err(CmdError::Params(format!("no contact `{uid}`"))) };
+        let Some(c) = p.cards.get_mut(at) else { return Err(named::nobody(who)) };
+        let uid = c.card.uid.clone();
         let mut card = c.card.clone();
         change(&mut card);
         check_card(&card)?;
@@ -250,36 +239,38 @@ impl Session {
         c.dirty |= remote;
         if pictured {
             let (etag, photo) = (c.etag.clone(), c.card.photo.clone());
-            self.photos.set_here(uid, etag, photo);
+            self.photos.set_here(&account, &uid, etag, photo);
         }
         self.after_pim_change(&account, remote);
-        if pictured && !self.card_photo_known(uid) {
+        if pictured && !self.card_photo_known(who) {
             // Taken away: the directory's shows instead, once it's here.
-            let _ = self.fetch_card_photo(uid);
+            let _ = self.fetch_card_photo(who);
         }
         Ok(serde_json::json!({"uid": uid}))
     }
 
-    pub fn delete_card(&mut self, uid: &str) -> CmdResult {
-        let account = self.find_person(uid).map(|p| p.account).ok_or_else(|| CmdError::Params(format!("no contact `{uid}`")))?;
-        if self.person_read_only(uid) {
+    pub fn delete_card(&mut self, who: &str) -> CmdResult {
+        let (account, at) = self.card_place(who).ok_or_else(|| self.no_contact(who))?;
+        if self.person_read_only(who) {
             return Err(CmdError::Disabled("this contact is in a shared address book that can't be changed here".into()));
         }
-        let p = self.pim_mut(&account);
-        let mut remote = false;
-        for c in p.cards.iter().filter(|c| c.card.uid == uid) {
-            if !c.href.is_empty() {
-                remote = true;
-                p.card_bases.remove(&c.href);
-                p.deleted.push(Tombstone { href: c.href.clone(), etag: c.etag.clone(), ..Default::default() });
-            } else if !quatrelle_model::pim::is_local_book(&c.book) {
-                // Held until a sync that may be making it says where (see `Pim::held`).
-                deleting::hold_other(&mut p.held, HeldKind::Card, uid);
-            }
-        }
-        p.cards.retain(|c| c.card.uid != uid);
+        let (book, uid) =
+            self.pim.get(&account).and_then(|p| p.cards.get(at)).map(|c| (c.book.clone(), c.card.uid.clone())).ok_or_else(|| named::nobody(who))?;
         // Its flag kept here goes with it.
-        self.prefs.contact_flags.remove(&marks::flag_key(&account, uid));
+        self.take_kept_flag(&account, &book, &uid);
+        let p = self.pim_mut(&account);
+        if at >= p.cards.len() {
+            return Err(named::nobody(who));
+        }
+        let c = p.cards.remove(at);
+        let remote = !c.href.is_empty();
+        if remote {
+            p.card_bases.remove(&c.href);
+            p.deleted.push(Tombstone { href: c.href, etag: c.etag, ..Default::default() });
+        } else if !quatrelle_model::pim::is_local_book(&c.book) {
+            // Held until a sync that may be making it says where (see `Pim::held`).
+            deleting::hold_other(&mut p.held, HeldKind::Card, &uid);
+        }
         self.forget_gone_photos();
         self.after_pim_change(&account, remote);
         Ok(serde_json::json!({"deleted": uid}))

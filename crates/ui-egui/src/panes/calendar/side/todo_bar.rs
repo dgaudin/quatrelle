@@ -243,7 +243,7 @@ fn people_part(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
         ui.painter().galley(egui::pos2(rect.left() + 34.0, rect.center().y - size.y / 2.0), g, t.text);
         if resp.clicked() {
             match &person {
-                Some(p) => acts.push(Action::PersonWindow { uid: p.card.uid.clone(), people: true }),
+                Some(p) => acts.push(Action::PersonWindow { uid: p.who.clone(), people: true }),
                 None => acts.push(Action::Run("mail.new", json!({"to": email}))),
             }
         }
@@ -255,7 +255,7 @@ fn people_part(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             if let Some(p) = &person
                 && ui.button(tl!("Open contact")).clicked()
             {
-                acts.push(Action::PersonWindow { uid: p.card.uid.clone(), people: true });
+                acts.push(Action::PersonWindow { uid: p.who.clone(), people: true });
                 ui.close();
             }
             if ui.button(tl!("Remove from Favorites")).clicked() {

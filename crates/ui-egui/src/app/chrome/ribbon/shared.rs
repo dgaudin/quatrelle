@@ -366,7 +366,7 @@ fn find_contact(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Actio
     }
 }
 
-/// The contacts matching `query` (their id, name and first address), the first few by name:
+/// The contacts matching `query` (what names each, their name and first address), the first few by name:
 /// worked out once per search and per change to the address books, not at every frame (the
 /// books can hold thousands).
 fn contacts_found(ctx: &egui::Context, s: &Session, query: &str) -> Vec<(String, String, String)> {
@@ -382,7 +382,7 @@ fn contacts_found(ctx: &egui::Context, s: &Session, query: &str) -> Vec<(String,
         .people(query)
         .into_iter()
         .take(CONTACTS_LISTED)
-        .map(|p| (p.card.uid.clone(), p.card.display(), p.card.emails.first().map(|e| e.value.trim().to_string()).unwrap_or_default()))
+        .map(|p| (p.who, p.card.display(), p.card.emails.first().map(|e| e.value.trim().to_string()).unwrap_or_default()))
         .collect();
     ctx.data_mut(|d| d.insert_temp(id, (s.pim_revision, query.to_string(), found.clone())));
     found

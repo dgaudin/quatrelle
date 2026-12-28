@@ -68,9 +68,9 @@ impl Session {
                 .people("")
                 .into_iter()
                 .map(|p| ItemChoice {
-                    id: p.card.uid.clone(),
                     title: p.card.display(),
                     detail: p.card.emails.first().map(|e| e.value.clone()).unwrap_or_default(),
+                    id: p.who,
                     when: 0,
                 })
                 .filter(hit)
@@ -122,7 +122,7 @@ impl Session {
                 Ok(OutAttachment::message(file(&subject, "message", "eml"), raw))
             }
             ItemKind::Contact => {
-                let p = self.find_person(id).ok_or_else(|| CmdError::Params(format!("no contact `{id}`")))?;
+                let p = self.find_person(id).ok_or_else(|| self.no_contact(id))?;
                 Ok(OutAttachment {
                     name: file(&p.card.display(), "contact", "vcf"),
                     mime: "text/vcard".into(),

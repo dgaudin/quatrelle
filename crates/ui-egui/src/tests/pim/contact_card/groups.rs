@@ -64,7 +64,10 @@ fn a_group_is_made_of_the_contacts_picked() {
     held(&ctx, &mut a, "Ana Exemple", Modifiers::NONE);
     held(&ctx, &mut a, "Zoe Park", Modifiers::COMMAND);
     let people = crate::people::shown(&a.session, &a.ui);
-    let now = |a: &MailApp| crate::people::picking::picked(&a.ui, &people);
+    let now = |a: &MailApp| -> Vec<String> {
+        let picked = crate::people::picking::picked(&a.ui, &people);
+        picked.iter().map(|who| people.iter().find(|p| p.who == *who).unwrap().card.uid.clone()).collect()
+    };
     assert_eq!(now(&a), [uid("ana"), uid("zoe")]);
     held(&ctx, &mut a, "Zoe Park", Modifiers::COMMAND);
     assert_eq!(now(&a), [uid("ana")], "Ctrl again lets go");
@@ -97,7 +100,7 @@ fn a_group_is_changed_in_its_window() {
     let mix = made(&mut a, "Mix", &["ana@soundlab.example", "zoe@studio.example"]);
     let open = |a: &mut MailApp| {
         let card = a.session.find_person(&team).unwrap().card.clone();
-        a.act(crate::Action::Dialog(Dialog::edit_contact(&card)));
+        a.act(crate::Action::Dialog(Dialog::edit_contact(&card.uid, &card)));
         frames(&ctx, a, 4);
     };
     open(&mut a);
@@ -132,7 +135,7 @@ fn a_change_made_elsewhere_isnt_written_over_by_the_window() {
     let ctx = egui::Context::default();
     let team = made(&mut a, "Team", &["zoe@studio.example"]);
     let card = a.session.find_person(&team).unwrap().card.clone();
-    a.act(crate::Action::Dialog(Dialog::edit_contact(&card)));
+    a.act(crate::Action::Dialog(Dialog::edit_contact(&card.uid, &card)));
     frames(&ctx, &mut a, 3);
     a.session.run("group.update", &json!({"uid": team, "note": "Theirs", "add": ["sam@studio.example"]})).unwrap();
     frames(&ctx, &mut a, 2);
@@ -150,7 +153,7 @@ fn a_change_made_elsewhere_isnt_written_over_by_the_window() {
     assert_eq!(a.session.find_person(&team).unwrap().card.display(), "Mine");
     assert_eq!(members(&mut a, &team), ["zoe@studio.example", "sam@studio.example"], "the member added there stays");
     let card = a.session.find_person(&team).unwrap().card.clone();
-    a.act(crate::Action::Dialog(Dialog::edit_contact(&card)));
+    a.act(crate::Action::Dialog(Dialog::edit_contact(&card.uid, &card)));
     frames(&ctx, &mut a, 2);
     a.session.run("contact.delete", &json!({"uid": team})).unwrap();
     form(&mut a).name = "Again".into();
@@ -225,7 +228,7 @@ fn the_window_fits_narrow_and_right_to_left() {
         a.ui.language = language.into();
         a.ui.dark = Some(dark);
         let card = a.session.find_person(&team).unwrap().card.clone();
-        a.ui.dialog = Some(Dialog::edit_contact(&card));
+        a.ui.dialog = Some(Dialog::edit_contact(&card.uid, &card));
         let size = egui::vec2(width, 700.0);
         for _ in 0..8 {
             frame_sized(&ctx, &mut a, vec![], size);
@@ -265,7 +268,7 @@ fn save_the_window_to_look_at() {
         a.session.prefs.people_view = crate::people::PeopleView::People;
         let card = a.session.find_person(&team).unwrap().card.clone();
         a.ui.dialog = match what {
-            "window" => Some(Dialog::edit_contact(&card)),
+            "window" => Some(Dialog::edit_contact(&card.uid, &card)),
             "new" => Some(Dialog::new_group(&a.session, &[uid("ana"), uid("jun"), team])),
             _ => None,
         };

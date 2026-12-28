@@ -1155,6 +1155,13 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   tables, boxes and code laid out, where its marks were shown; a link above it shows it as text. Raw
   HTML in it is dropped, its pictures are their description, and one over 256 KB is shown as text. A
   message in plain text opened from a file, or attached, has its text in its window, which was empty.
+- **Two contacts under one identifier (1.16):** an address book copied from one account to another, or a
+  card two address books of an account have, left which contact was meant to chance: each is now picked,
+  opened, changed, marked, moved, printed, put in a group and deleted by itself, a message to one of two
+  groups goes to its own people, and an account's two books both show theirs (the last one read hid the
+  other's). A command naming an identifier two contacts have is refused, saying where they are;
+  `contact.list` gives each contact's `ref`, which names it alone. Left: a contact another program moves to
+  another address book while it's open here has to be opened again.
 - **The keyboard (1.15):** the ribbon by its letters (Alt or F10), F6 from pane to pane, Ctrl+Y to a
   folder by its name, and Outlook's keys that make a new item from any module
   ([keyboard.md](keyboard.md)).

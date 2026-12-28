@@ -11,19 +11,19 @@ pub(super) const MAX_PEOPLE_SHOWN: usize = 50;
 
 /// The contact someone is saved as, if they are (by address): looked up once, then kept until
 /// the address books change (drawn on every frame for each name above a message).
-pub(super) fn known_contact(ctx: &egui::Context, s: &Session, email: &str) -> Option<quatrelle_engine::model::vcard::Card> {
+pub(super) fn known_contact(ctx: &egui::Context, s: &Session, email: &str) -> Option<quatrelle_engine::Person> {
     if email.trim().is_empty() {
         return None;
     }
     let id = egui::Id::unique(("known-contact", email.trim().to_ascii_lowercase()));
-    if let Some((revision, card)) = ctx.data(|d| d.get_temp::<(u64, Option<quatrelle_engine::model::vcard::Card>)>(id))
+    if let Some((revision, person)) = ctx.data(|d| d.get_temp::<(u64, Option<quatrelle_engine::Person>)>(id))
         && revision == s.pim_revision
     {
-        return card;
+        return person;
     }
-    let card = s.person_by_email(email).map(|p| p.card);
-    ctx.data_mut(|d| d.insert_temp(id, (s.pim_revision, card.clone())));
-    card
+    let person = s.person_by_email(email);
+    ctx.data_mut(|d| d.insert_temp(id, (s.pim_revision, person.clone())));
+    person
 }
 
 /// How someone a message went to is named above it, as Outlook names them: the name its header
@@ -36,7 +36,7 @@ pub(super) fn shown_name(ctx: &egui::Context, s: &Session, a: &EmailAddress) -> 
     }
     let real = |n: &str| Some(n.trim().to_string()).filter(|n| !n.is_empty() && !n.eq_ignore_ascii_case(email));
     known_contact(ctx, s, email)
-        .and_then(|c| real(&c.display()))
+        .and_then(|p| real(&p.card.display()))
         .or_else(|| s.directory_known(email).and_then(|d| real(&d.name)))
         .or_else(|| s.accounts.iter().find(|x| x.config.email.trim().eq_ignore_ascii_case(email)).and_then(|x| real(&x.config.name)))
         .unwrap_or_else(|| email.to_string())
@@ -86,15 +86,15 @@ pub(super) fn person_menus(s: &Session, t: &Tokens, r: &egui::Response, a: &Emai
 
 /// What can be done with a person, from the card's menu and from a right-click: write to them,
 /// change or make their contact, open them in People or as a business card, and copy the address.
-fn person_actions(s: &Session, ui: &mut Ui, a: &EmailAddress, known: Option<&quatrelle_engine::model::vcard::Card>, acts: &mut Vec<Action>) {
+fn person_actions(s: &Session, ui: &mut Ui, a: &EmailAddress, known: Option<&quatrelle_engine::Person>, acts: &mut Vec<Action>) {
     if ui.button((widgets::menu_icon(Some(Icon::NewMail)), tl!("Send email"))).clicked() {
         acts.push(Action::Run("mail.new", json!({"to": a.to_string()})));
         ui.close();
     }
     match known {
-        Some(card) => {
+        Some(p) => {
             if ui.button((widgets::menu_icon(Some(Icon::Person)), tl!("Edit contact…"))).clicked() {
-                acts.push(Action::Dialog(crate::Dialog::edit_contact(card)));
+                acts.push(Action::Dialog(crate::Dialog::edit_contact(&p.who, &p.card)));
                 ui.close();
             }
         }
@@ -106,14 +106,14 @@ fn person_actions(s: &Session, ui: &mut Ui, a: &EmailAddress, known: Option<&qua
         }
     }
     crate::people::favorite_menu(ui, s, &a.email, acts);
-    if let Some(card) = known {
+    if let Some(p) = known {
         ui.separator();
         if ui.button((widgets::menu_icon(Some(Icon::People)), tl!("Open in People"))).clicked() {
-            acts.push(Action::OpenPerson { uid: card.uid.clone(), cards: false });
+            acts.push(Action::OpenPerson { uid: p.who.clone(), cards: false });
             ui.close();
         }
         if ui.button((widgets::menu_icon(Some(Icon::Layout)), tl!("Open business card"))).clicked() {
-            acts.push(Action::OpenPerson { uid: card.uid.clone(), cards: true });
+            acts.push(Action::OpenPerson { uid: p.who.clone(), cards: true });
             ui.close();
         }
     }
@@ -143,7 +143,7 @@ pub(super) fn contact_card(
     ui: &mut Ui,
     t: &Tokens,
     a: &EmailAddress,
-    known: Option<&quatrelle_engine::model::vcard::Card>,
+    known: Option<&quatrelle_engine::Person>,
     with_actions: bool,
     actions: egui::Id,
     acts: &mut Vec<Action>,
@@ -154,17 +154,17 @@ pub(super) fn contact_card(
     ui.set_max_width(360.0);
     ui.horizontal(|ui| {
         let (ar, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
-        let photo = known.and_then(|c| s.card_photo(c)).or_else(|| s.person_photo(a.email.trim()));
+        let photo = known.and_then(|p| s.card_photo(p.there())).or_else(|| s.person_photo(a.email.trim()));
         match photo.and_then(|p| portraits::person(ui, p, portraits::Cut::Round, 40.0)) {
             Some(photo) => photo.round(ui, ar.center(), 20.0),
             None => widgets::avatar(ui, ar.center(), 19.0, &a.initials(), theme::avatar_color(&a.email, t.dark)),
         }
         ui.add_space(4.0);
         ui.vertical(|ui| {
-            let name = known.map(|c| c.display()).filter(|n| !n.is_empty()).unwrap_or_else(|| a.display().to_string());
+            let name = known.map(|p| p.card.display()).filter(|n| !n.is_empty()).unwrap_or_else(|| a.display().to_string());
             ui.label(RichText::new(&name).font(theme::bold(15.0)).color(t.text));
             // Their job and company, when saved (not the company again when it's the name).
-            if let Some(c) = known {
+            if let Some(c) = known.map(|p| &p.card) {
                 let what = [c.title.as_str(), c.org.as_str()]
                     .into_iter()
                     .filter(|x| !x.is_empty() && !x.eq_ignore_ascii_case(&name))
@@ -188,7 +188,7 @@ pub(super) fn contact_card(
             ui.close();
         }
         let (label, dialog) = match known {
-            Some(card) => ("Edit contact…", crate::Dialog::edit_contact(card)),
+            Some(p) => ("Edit contact…", crate::Dialog::edit_contact(&p.who, &p.card)),
             None => ("Add to contacts…", crate::Dialog::contact_from(a)),
         };
         if widgets::pill_button(ui, Icon::Person, label, t).clicked() {
@@ -219,7 +219,7 @@ pub(super) fn contact_card(
     if unfolded {
         ui.add_space(6.0);
         ui.separator();
-        card_details(s, ui, t, a, known);
+        card_details(s, ui, t, a, known.map(|p| &p.card));
     }
     ui.add_space(4.0);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

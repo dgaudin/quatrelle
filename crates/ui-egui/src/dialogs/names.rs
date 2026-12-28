@@ -263,8 +263,8 @@ pub(super) fn address_book(ui: &mut Ui, f: &mut AddressSearch, s: &Session, t: &
     let details = f.in_directory().then(|| f.listing.account.clone()).filter(|_| picked.is_some());
     // A contact group is found by its reference (it has no address).
     let contact = picked.as_ref().and_then(|a| match quatrelle_engine::model::addr::parse_group_ref(&a.email) {
-        Some(id) => s.kept_groups(None).into_iter().find(|g| g.who.item_id == id).map(|g| g.uid),
-        None => s.person_by_email(&a.email).map(|p| p.card.uid),
+        Some(id) => s.kept_groups(None).into_iter().find(|g| g.who.item_id == id).map(|g| g.card()),
+        None => s.person_by_email(&a.email).map(|p| p.who),
     });
     let mut stays = true;
     let narrow = ui.available_width() < 460.0;

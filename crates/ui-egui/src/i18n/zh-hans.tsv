@@ -4828,6 +4828,8 @@ signature	New	新建
 	a contact group needs a name	联系人组需要名称
 	this contact group is no longer here	此联系人组已不在此处
 	this contact group is on its server now: choose it again	此联系人组现已在其服务器上：请重新选择
+	several contact groups go by this reference: choose the one you mean again	有多个联系人组使用此引用：请重新选择您要的那个
+	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	有多个联系人使用此标识符，请用 contact.list 给出的 ref 指定您要的联系人：{error}
 	this contact group's members are being asked of its server: try again in a moment	正在向服务器请求此联系人组的成员：请稍后重试
 	Contact group: “{name}”	联系人组：“{name}”
 

@@ -4825,6 +4825,8 @@ signature	New	جديد
 	a contact group needs a name	تحتاج مجموعة جهات الاتصال إلى اسم
 	this contact group is no longer here	لم تعد مجموعة جهات الاتصال هذه هنا
 	this contact group is on its server now: choose it again	أصبحت مجموعة جهات الاتصال هذه على خادمها الآن: اخترها من جديد
+	several contact groups go by this reference: choose the one you mean again	تحمل عدة مجموعات جهات اتصال هذا المرجع: اختر المقصودة من جديد
+	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	تحمل عدة جهات اتصال هذا المعرّف، حدِّد المقصودة بقيمة ref الخاصة بها التي يعطيها contact.list: {error}
 	this contact group's members are being asked of its server: try again in a moment	يُطلب أعضاء مجموعة جهات الاتصال هذه من خادمها: أعد المحاولة بعد لحظات
 	Contact group: “{name}”	مجموعة جهات الاتصال: «{name}»
 

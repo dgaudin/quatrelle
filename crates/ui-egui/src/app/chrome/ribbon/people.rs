@@ -56,14 +56,14 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
     groups.end(ui, &t, "New");
     let picked = st.person.as_deref().and_then(|u| s.person_ref(u));
     // Someone in a shared (read-only) address book can't be changed here.
-    let changeable = picked.filter(|p| !s.person_read_only(&p.card.uid));
+    let changeable = picked.filter(|p| !s.person_read_only(&p.who()));
     // Too narrow a window draws the last groups compact, then folds them, from the right, as
     // Outlook's (New stays as it is).
     groups.fold(ui, &t, "Delete", Icon::Delete, |ui| {
         if widgets::big_button(ui, Icon::Delete, "Delete", &t, changeable.is_some()).clicked()
             && let Some(p) = changeable
         {
-            acts.push(Action::Dialog(Dialog::ConfirmDeleteContact { uid: p.card.uid.clone(), name: p.card.display() }));
+            acts.push(Action::Dialog(Dialog::ConfirmDeleteContact { uid: p.who(), name: p.card.display() }));
         }
     });
     groups.end(ui, &t, "Delete");
@@ -83,7 +83,7 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
     groups.end(ui, &t, "Current view");
     groups.fold(ui, &t, "Actions", Icon::Edit, |ui| {
         move_button(s, &t, ui, picked, acts);
-        let refused = picked.and_then(|p| crate::people::change_refused(s, p.card));
+        let refused = picked.and_then(|p| crate::people::change_refused(s, p));
         let editable = changeable.filter(|_| refused.is_none());
         let r = widgets::big_button(ui, Icon::Edit, "Edit", &t, editable.is_some());
         let r = match refused {
@@ -93,7 +93,7 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
         if r.clicked()
             && let Some(p) = editable
         {
-            acts.push(Action::Dialog(Dialog::edit_contact(p.card)));
+            acts.push(Action::Dialog(Dialog::edit_contact(&p.who(), p.card)));
         }
     });
     groups.end(ui, &t, "Actions");
@@ -102,7 +102,7 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
         if r.on_hover_text(tl!("Their card as a file on a new message, to address and send")).clicked()
             && let Some(p) = picked
         {
-            acts.push(Action::Run("contact.forward", json!({"uid": p.card.uid})));
+            acts.push(Action::Run("contact.forward", json!({"uid": p.who()})));
         }
         let (items, why) = permission_books(s);
         sharing::button(ui, &t, Icon::People, "Share contacts", &items, why, true, false, acts);
@@ -152,7 +152,7 @@ fn meeting_with(s: &Session, who: Option<quatrelle_engine::PersonRef<'_>>) -> Di
     let mut d = Dialog::new_event(s, None);
     if let Dialog::Event(f) = &mut d {
         f.inviting = true;
-        let group = who.and_then(|p| s.kept_group(&p.card.uid)).map(|g| quatrelle_engine::model::addr::group_ref(&g.who.item_id));
+        let group = who.and_then(|p| s.kept_group(&p.who())).map(|g| quatrelle_engine::model::addr::group_ref(&g.who.item_id));
         let address = group.or_else(|| who.and_then(|p| p.card.emails.first()).map(|e| e.value.trim().to_string()));
         if let Some(address) = address {
             f.guests = quatrelle_engine::model::addr::format_field(&[quatrelle_engine::model::EmailAddress::new(
@@ -166,7 +166,7 @@ fn meeting_with(s: &Session, who: Option<quatrelle_engine::PersonRef<'_>>) -> Di
 
 /// Communicate: a meeting with the person picked, and More (an email to them).
 fn communicate(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<quatrelle_engine::PersonRef<'_>>, acts: &mut Vec<Action>) {
-    let email = picked.and_then(|p| match s.kept_group(&p.card.uid) {
+    let email = picked.and_then(|p| match s.kept_group(&p.who()) {
         // A contact group is written to as itself.
         Some(g) => Some((p.card.display(), quatrelle_engine::model::addr::group_ref(&g.who.item_id))),
         None => p.card.emails.first().map(|e| (p.card.display(), e.value.clone())),
@@ -193,13 +193,13 @@ fn move_button(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<quatr
     let all = crate::people::all_books(s);
     let accounts = all.iter().map(|(a, _, _)| a).collect::<std::collections::BTreeSet<_>>().len();
     let targets: Vec<&(String, quatrelle_engine::model::pim::BookInfo, String)> = match picked {
-        Some(p) => all.iter().filter(|(a, b, _)| s.contact_move_refused(&p.card.uid, a, &b.id).is_none()).collect(),
+        Some(p) => all.iter().filter(|(a, b, _)| s.contact_move_refused(&p.who(), a, &b.id).is_none()).collect(),
         None => Vec::new(),
     };
     // A contact group is copied from here too.
-    let copies = picked.map(|p| crate::people::picking::copy_targets(s, &p.card.uid)).unwrap_or_default();
+    let copies = picked.map(|p| crate::people::picking::copy_targets(s, &p.who())).unwrap_or_default();
     let r = widgets::big_button(ui, Icon::Move, "Move", t, !targets.is_empty() || !copies.is_empty());
-    let why = picked.and_then(|p| s.person_read_only(&p.card.uid).then(|| tl!("A contact in an address book shared with you stays there")));
+    let why = picked.and_then(|p| s.person_read_only(&p.who()).then(|| tl!("A contact in an address book shared with you stays there")));
     let r = match why {
         Some(why) => r.on_disabled_hover_text(why),
         None => r,
@@ -210,7 +210,7 @@ fn move_button(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<quatr
                 if ui.button(crate::people::book_label(b, email, accounts)).clicked()
                     && let Some(p) = picked
                 {
-                    acts.push(Action::Run("contact.move", json!({"uid": p.card.uid, "account": account, "book": b.id})));
+                    acts.push(Action::Run("contact.move", json!({"uid": p.who(), "account": account, "book": b.id})));
                     ui.close();
                 }
             }
@@ -218,7 +218,7 @@ fn move_button(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<quatr
                 if !targets.is_empty() {
                     ui.separator();
                 }
-                ui.menu_button(tl!("Copy to"), |ui| crate::people::picking::copy_items(ui, &p.card.uid, &copies, acts));
+                ui.menu_button(tl!("Copy to"), |ui| crate::people::picking::copy_items(ui, &p.who(), &copies, acts));
             }
         });
     });
@@ -226,7 +226,7 @@ fn move_button(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<quatr
 
 /// Tags: Categorize, Follow up and Private for the person picked.
 fn tags(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<quatrelle_engine::PersonRef<'_>>, acts: &mut Vec<Action>) {
-    let uid = picked.map(|p| p.card.uid.clone());
+    let uid = picked.map(|p| p.who());
     let refused = uid.as_deref().and_then(|u| s.card_change_refused(u));
     let said = |r: egui::Response| match refused {
         Some(why) => r.on_disabled_hover_text(crate::i18n::sentence(tl!(why))),
@@ -244,14 +244,14 @@ fn tags(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<quatrelle_en
                 })
                 .inner;
             if clicked {
-                acts.push(Action::Run("contact.categorize", json!({"uid": p.card.uid, "category": c.name, "on": !on})));
+                acts.push(Action::Run("contact.categorize", json!({"uid": p.who(), "category": c.name, "on": !on})));
                 ui.close();
             }
         }
         // A category on the card the list doesn't have (put there elsewhere): it can go.
         for name in p.card.categories.iter().filter(|n| !s.prefs.categories.iter().any(|c| c.name.eq_ignore_ascii_case(n))) {
             if ui.selectable_label(true, name.as_str()).clicked() {
-                acts.push(Action::Run("contact.categorize", json!({"uid": p.card.uid, "category": name, "on": false})));
+                acts.push(Action::Run("contact.categorize", json!({"uid": p.who(), "category": name, "on": false})));
                 ui.close();
             }
         }

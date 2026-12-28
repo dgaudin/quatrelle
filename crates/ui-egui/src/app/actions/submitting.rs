@@ -19,7 +19,7 @@ impl MailApp {
                     .then(|| p.get("newName").or(p.get("name")).cloned())
                     .flatten();
                 if matches!(id, "contact.create" | "group.create") {
-                    self.ui.person = v.get("uid").and_then(Value::as_str).map(str::to_string);
+                    self.ui.person = v.get("ref").and_then(Value::as_str).map(str::to_string);
                 }
                 if id == "event.move" {
                     self.moved_event(&v);

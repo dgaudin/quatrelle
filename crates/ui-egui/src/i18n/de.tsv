@@ -4816,6 +4816,8 @@ signature	New	Neu
 	a contact group needs a name	eine Kontaktgruppe braucht einen Namen
 	this contact group is no longer here	diese Kontaktgruppe ist nicht mehr hier
 	this contact group is on its server now: choose it again	diese Kontaktgruppe ist jetzt auf ihrem Server: wählen Sie sie erneut aus
+	several contact groups go by this reference: choose the one you mean again	mehrere Kontaktgruppen haben diesen Verweis: wählen Sie die gemeinte erneut aus
+	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	mehrere Kontakte haben diese Kennung, nennen Sie den gemeinten mit seiner „ref“, die contact.list angibt: {error}
 	this contact group's members are being asked of its server: try again in a moment	die Mitglieder dieser Kontaktgruppe werden beim Server abgefragt: versuchen Sie es gleich noch einmal
 	Contact group: “{name}”	Kontaktgruppe: „{name}“
 

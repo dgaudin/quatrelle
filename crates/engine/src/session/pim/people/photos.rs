@@ -29,8 +29,14 @@ const HELD: usize = 64 << 20;
 enum Whose {
     /// The directory's, for an address.
     Address(String),
-    /// A contact's own, by their card's uid.
+    /// A contact's own, by their account and their card's uid ([`own_key`]).
     Contact(String),
+}
+
+/// What a contact's own picture goes by here: their account and their card's uid, which is their
+/// item's on its server.
+pub(in crate::session::pim) fn own_key(account: &str, uid: &str) -> String {
+    format!("{account}\u{1f}{uid}")
 }
 
 /// A contact's own picture, as far as its server said.
@@ -61,10 +67,11 @@ pub(in crate::session::pim) struct Awaited {
 /// Where each contact is: the account, and the place among its cards.
 type Place = (String, usize);
 
-/// The cards by uid and by address (lower case), for one state of the address books.
+/// The cards by uid (each that has it) and by address (lower case), for one state of the address
+/// books.
 struct Index {
     of: (u64, usize),
-    uids: HashMap<String, Place>,
+    uids: HashMap<String, Vec<Place>>,
     addresses: HashMap<String, Place>,
 }
 
@@ -91,8 +98,8 @@ impl Photos {
         {
             self.held = self.held.saturating_sub(bytes);
         }
-        if let Whose::Contact(uid) = &whose {
-            self.let_go.remove(uid);
+        if let Whose::Contact(key) = &whose {
+            self.let_go.remove(key);
         }
         let Some(photo) = photo else { return };
         let bytes = photo.base64.len();
@@ -106,22 +113,23 @@ impl Photos {
                     self.directory.remove(&a);
                     self.asked.remove(&a);
                 }
-                Whose::Contact(uid) => {
-                    self.own.remove(&uid);
-                    self.let_go.insert(uid, bytes);
+                Whose::Contact(key) => {
+                    self.own.remove(&key);
+                    self.let_go.insert(key, bytes);
                 }
             }
         }
     }
 
     /// A contact's picture set here, or taken away (`photo`), the item being at version `etag`.
-    pub(crate) fn set_here(&mut self, uid: &str, etag: String, photo: Option<Photo>) {
-        self.keep(Whose::Contact(uid.to_string()), photo.as_ref());
-        self.own.insert(uid.to_string(), Own { photo, asked: Some(etag), waiting: false, here: true, failed: 0 });
+    pub(crate) fn set_here(&mut self, account: &str, uid: &str, etag: String, photo: Option<Photo>) {
+        let key = own_key(account, uid);
+        self.keep(Whose::Contact(key.clone()), photo.as_ref());
+        self.own.insert(key, Own { photo, asked: Some(etag), waiting: false, here: true, failed: 0 });
     }
 
-    fn own(&self, uid: &str) -> Option<&Photo> {
-        self.own.get(uid).and_then(|o| o.photo.as_ref())
+    fn own(&self, account: &str, uid: &str) -> Option<&Own> {
+        self.own.get(&own_key(account, uid))
     }
 
     fn directorys(&self, address: &str) -> Option<&Photo> {
@@ -135,8 +143,8 @@ impl Photos {
 
     /// Whether the server is still to be asked for this contact's own picture: never yet, or the
     /// item changed since.
-    fn to_ask(&self, c: &StoredCard) -> bool {
-        item_id(c).is_some() && self.own.get(&c.card.uid).is_none_or(|o| !o.waiting && o.asked.as_ref() != Some(&c.etag) && !(o.here && c.dirty))
+    fn to_ask(&self, account: &str, c: &StoredCard) -> bool {
+        item_id(c).is_some() && self.own(account, &c.card.uid).is_none_or(|o| !o.waiting && o.asked.as_ref() != Some(&c.etag) && !(o.here && c.dirty))
     }
 }
 
@@ -176,9 +184,9 @@ impl Session {
     fn photo_index(&self, of: (u64, usize)) -> Index {
         let mut index = Index { of, uids: HashMap::new(), addresses: HashMap::new() };
         let mut names: HashMap<String, String> = HashMap::new();
-        for (account, p) in &self.pim {
+        for (account, p) in self.pim_in_order(None) {
             for (i, c) in p.cards.iter().enumerate() {
-                index.uids.entry(c.card.uid.clone()).or_insert_with(|| (account.clone(), i));
+                index.uids.entry(c.card.uid.clone()).or_default().push((account.to_string(), i));
                 if c.card.emails.is_empty() {
                     continue;
                 }
@@ -188,7 +196,7 @@ impl Session {
                     let a = e.value.trim().to_ascii_lowercase();
                     if !a.is_empty() && names.get(&a).is_none_or(|n| name < *n) {
                         names.insert(a.clone(), name.clone());
-                        index.addresses.insert(a, (account.clone(), i));
+                        index.addresses.insert(a, (account.to_string(), i));
                     }
                 }
             }
@@ -196,8 +204,21 @@ impl Session {
         index
     }
 
-    fn card_of(&self, uid: &str) -> Option<(&str, &StoredCard)> {
-        self.indexed(|i| i.uids.get(uid).cloned(), |c| c.card.uid == uid)
+    /// The contact `who` names ([`Session::stored_card`], which walks through every contact).
+    fn card_of(&self, who: &str) -> Option<(&str, &StoredCard)> {
+        // (An agent isn't told of every account's.)
+        if self.for_agent() {
+            return self.stored_card(who);
+        }
+        let (account, uid) = (named::account_of_ref(who), named::uid_of(who));
+        let theirs = |i: &Index| match (i.uids.get(uid)?.as_slice(), &account) {
+            ([one], None) => Some(one.clone()),
+            (several, Some(account)) => several.iter().find(|(a, _)| a == account).cloned(),
+            _ => None,
+        };
+        let found = self.indexed(theirs, |c| c.card.uid == uid)?;
+        // (Two of its account's books having that uid: the one of the book named.)
+        if account.is_none() || card_ref(found.0, &found.1.book, uid) == who { Some(found) } else { self.stored_card(who) }
     }
 
     fn card_at(&self, email: &str) -> Option<(&str, &StoredCard)> {
@@ -207,8 +228,8 @@ impl Session {
 
     /// The picture to show for a contact: their own (in the card, or read from its server), or
     /// else the one the directory keeps for their address.
-    pub fn card_photo<'a>(&'a self, card: &'a Card) -> Option<&'a Photo> {
-        self.own_photo(card).or_else(|| self.card_directory_photo(card))
+    pub fn card_photo<'a>(&'a self, p: PersonRef<'a>) -> Option<&'a Photo> {
+        self.own_photo(p.account, p.book, p.card).or_else(|| self.card_directory_photo(p.card))
     }
 
     /// Whether a contact's own picture may be on its server and isn't here yet: never asked for,
@@ -217,10 +238,11 @@ impl Session {
         if c.card.photo.is_some() || !self.account(account).is_some_and(keeps_pictures) {
             return None;
         }
-        let own = self.photos.own.get(&c.card.uid);
+        let key = own_key(account, &c.card.uid);
+        let own = self.photos.own.get(&key);
         let failed = own.map_or(0, |o| o.failed);
-        let awaited = self.photos.to_ask(c) || failed > 0 || own.is_some_and(|o| o.waiting);
-        let let_go = self.photos.let_go.get(&c.card.uid).copied().unwrap_or_default();
+        let awaited = self.photos.to_ask(account, c) || failed > 0 || own.is_some_and(|o| o.waiting);
+        let let_go = self.photos.let_go.get(&key).copied().unwrap_or_default();
         awaited.then_some(Awaited { failed, let_go })
     }
 
@@ -229,27 +251,30 @@ impl Session {
         HELD
     }
 
-    /// Have the own pictures of `contacts` go last, when others come and there's no room: those an
-    /// export has already, while it asks for the rest.
+    /// Have the own pictures of `contacts` ([`own_key`]) go last, when others come and there's no
+    /// room: those an export has already, while it asks for the rest.
     pub(in crate::session::pim) fn keep_photos_of(&mut self, contacts: &HashSet<String>) {
         let (kept, first): (VecDeque<_>, VecDeque<_>) =
-            std::mem::take(&mut self.photos.order).into_iter().partition(|(whose, _)| matches!(whose, Whose::Contact(uid) if contacts.contains(uid)));
+            std::mem::take(&mut self.photos.order).into_iter().partition(|(whose, _)| matches!(whose, Whose::Contact(key) if contacts.contains(key)));
         self.photos.order = first.into_iter().chain(kept).collect();
     }
 
     /// [`Session::fetch_card_photo`], again when the last asking failed: for what is worth asking
     /// twice, not for each time they're drawn.
-    pub(in crate::session::pim) fn ask_own_photo(&mut self, uid: &str) {
-        if let Some(own) = self.photos.own.get_mut(uid).filter(|own| own.failed > 0) {
+    pub(in crate::session::pim) fn ask_own_photo(&mut self, who: &str) {
+        let key = self.card_of(who).map(|(account, c)| own_key(account, &c.card.uid));
+        if let Some(own) = key.and_then(|key| self.photos.own.get_mut(&key)).filter(|own| own.failed > 0) {
             own.asked = None;
         }
         // (Said by what comes, or by its not coming.)
-        let _ = self.fetch_card_photo(uid);
+        let _ = self.fetch_card_photo(who);
     }
 
-    /// A contact's own picture: in the card, or read from its server.
-    pub(in crate::session::pim) fn own_photo<'a>(&'a self, card: &'a Card) -> Option<&'a Photo> {
-        card.photo.as_ref().or_else(|| self.photos.own(&card.uid))
+    /// The own picture of the contact `card` of `book` in `account`: in the card, or read from its
+    /// server.
+    pub(in crate::session::pim) fn own_photo<'a>(&'a self, account: &str, book: &str, card: &'a Card) -> Option<&'a Photo> {
+        let read = || self.photos.own(account, &card.uid).filter(|_| !quatrelle_model::pim::is_local_book(book));
+        card.photo.as_ref().or_else(|| read()?.photo.as_ref())
     }
 
     /// The picture the directory keeps for a contact's address, whether they have their own or not.
@@ -259,8 +284,8 @@ impl Session {
 
     /// Whether there's nothing (more) to ask for to show a contact's picture: theirs is here, or
     /// it was asked for, and the directory's too when they have none of their own.
-    pub fn card_photo_known(&self, uid: &str) -> bool {
-        let Some((account, c)) = self.card_of(uid) else { return true };
+    pub fn card_photo_known(&self, who: &str) -> bool {
+        let Some((account, c)) = self.card_of(who) else { return true };
         self.photo_known(account, c, address(&c.card))
     }
 
@@ -268,27 +293,27 @@ impl Session {
         if c.card.photo.is_some() {
             return true;
         }
-        if self.photos.to_ask(c) && self.account(account).is_some_and(keeps_pictures) {
+        if self.photos.to_ask(account, c) && self.account(account).is_some_and(keeps_pictures) {
             return false;
         }
-        self.photos.own.get(&c.card.uid).is_some_and(|o| o.waiting || o.photo.is_some())
+        self.photos.own(account, &c.card.uid).is_some_and(|o| o.waiting || o.photo.is_some())
             || !self.directory_possible(email)
             || self.photos.directory_known(email)
     }
 
     /// Ask for a contact's picture: their own, by their item's id, of the account they're in; or
     /// the directory's, once they're known to have none.
-    pub fn fetch_card_photo(&mut self, uid: &str) -> CmdResult {
-        let Some((account, c)) = self.card_of(uid) else { return Err(CmdError::Params(format!("no contact `{uid}`"))) };
+    pub fn fetch_card_photo(&mut self, who: &str) -> CmdResult {
+        let Some((account, c)) = self.card_of(who) else { return Err(self.no_contact(who)) };
         let email = address(&c.card).to_ascii_lowercase();
         if self.photo_known(account, c, &email) {
-            return Ok(serde_json::json!({"known": true, "picture": self.card_photo(&c.card).is_some()}));
+            return Ok(serde_json::json!({"known": true, "picture": self.card_photo(PersonRef { account, book: &c.book, card: &c.card }).is_some()}));
         }
-        if self.photos.to_ask(c)
+        if self.photos.to_ask(account, c)
             && let Some(id) = item_id(c).map(str::to_string)
         {
-            let (account, etag) = (account.to_string(), c.etag.clone());
-            let own = self.photos.own.entry(uid.to_string()).or_default();
+            let (key, account, etag) = (own_key(account, &c.card.uid), account.to_string(), c.etag.clone());
+            let own = self.photos.own.entry(key).or_default();
             // (The one it had shows until the answer.)
             own.asked = Some(etag);
             own.waiting = true;
@@ -301,7 +326,7 @@ impl Session {
 
     /// The picture kept for an address: that of the contact who has it, or the directory's.
     pub fn person_photo(&self, email: &str) -> Option<&Photo> {
-        self.card_at(email).and_then(|(_, c)| self.own_photo(&c.card)).or_else(|| self.photos.directorys(email))
+        self.card_at(email).and_then(|(account, c)| self.own_photo(account, &c.book, &c.card)).or_else(|| self.photos.directorys(email))
     }
 
     /// Whether a picture was asked for (and answered, or none to have): the window stops asking
@@ -324,7 +349,7 @@ impl Session {
         let email = email.trim();
         !email.is_empty()
             && self.pictures_possible()
-            && (self.directory_possible(email) || self.card_at(email).is_some_and(|(_, c)| self.photos.to_ask(c)))
+            && (self.directory_possible(email) || self.card_at(email).is_some_and(|(account, c)| self.photos.to_ask(account, c)))
     }
 
     /// Whether a directory can know that address: it only knows its own people, so an outsider's
@@ -352,10 +377,10 @@ impl Session {
         }
         let theirs = self
             .card_at(&email)
-            .filter(|(a, c)| account.is_none_or(|wanted| wanted == *a) && self.photos.to_ask(c) && self.account(a).is_some_and(keeps_pictures))
-            .map(|(_, c)| c.card.uid.clone());
+            .filter(|(a, c)| account.is_none_or(|wanted| wanted == *a) && self.photos.to_ask(a, c) && self.account(a).is_some_and(keeps_pictures))
+            .map(|(account, c)| card_ref(account, &c.book, &c.card.uid));
         match theirs {
-            Some(uid) => self.fetch_card_photo(&uid),
+            Some(who) => self.fetch_card_photo(&who),
             None => self.fetch_directory_photo(account, &email),
         }
     }
@@ -383,19 +408,27 @@ impl Session {
             self.photos.directory.insert(email, photo);
             return;
         };
-        let theirs = self.pim.values().flat_map(|p| &p.cards).find(|c| item_id(c) == Some(id)).map(|c| (c.card.uid.clone(), c.etag.clone()));
-        let Some((uid, etag)) = theirs else { return };
-        // Changed here since it was asked for: not the picture any more.
-        if self.photos.own.get(&uid).is_some_and(|o| !o.waiting) {
-            return;
-        }
-        self.photos.keep(Whose::Contact(uid.clone()), photo.as_ref());
-        let before = self.photos.own.remove(&uid).unwrap_or_default();
-        let (asked, failed) = (before.asked.or(Some(etag)), if failed { before.failed.saturating_add(1) } else { 0 });
-        self.photos.own.insert(uid.clone(), Own { photo, asked, waiting: false, here: false, failed });
-        // None of their own: the directory's.
-        if !self.card_photo_known(&uid) {
-            let _ = self.fetch_card_photo(&uid);
+        // (Two accounts can read one address book: the same item is each one's.)
+        let theirs: Vec<(String, String, String)> = self
+            .pim
+            .iter()
+            .flat_map(|(a, p)| p.cards.iter().map(move |c| (a, c)))
+            .filter(|(_, c)| item_id(c) == Some(id))
+            .map(|(a, c)| (own_key(a, &c.card.uid), card_ref(a, &c.book, &c.card.uid), c.etag.clone()))
+            .collect();
+        for (key, who, etag) in theirs {
+            // Changed here since it was asked for: not the picture any more.
+            if self.photos.own.get(&key).is_some_and(|o| !o.waiting) {
+                continue;
+            }
+            self.photos.keep(Whose::Contact(key.clone()), photo.as_ref());
+            let before = self.photos.own.remove(&key).unwrap_or_default();
+            let (asked, failed) = (before.asked.or(Some(etag)), if failed { before.failed.saturating_add(1) } else { 0 });
+            self.photos.own.insert(key, Own { photo: photo.clone(), asked, waiting: false, here: false, failed });
+            // None of their own: the directory's.
+            if !self.card_photo_known(&who) {
+                let _ = self.fetch_card_photo(&who);
+            }
         }
     }
 
@@ -404,21 +437,21 @@ impl Session {
         if self.photos.own.is_empty() {
             return;
         }
-        let here: HashSet<&str> = self.pim.values().flat_map(|p| &p.cards).map(|c| c.card.uid.as_str()).collect();
-        self.photos.own.retain(|uid, _| here.contains(uid.as_str()));
-        self.photos.let_go.retain(|uid, _| here.contains(uid.as_str()));
-        self.photos.order.retain(|(w, _)| if let Whose::Contact(uid) = w { here.contains(uid.as_str()) } else { true });
+        let here: HashSet<String> = self.pim.iter().flat_map(|(a, p)| p.cards.iter().map(move |c| own_key(a, &c.card.uid))).collect();
+        self.photos.own.retain(|key, _| here.contains(key));
+        self.photos.let_go.retain(|key, _| here.contains(key));
+        self.photos.order.retain(|(w, _)| if let Whose::Contact(key) = w { here.contains(key) } else { true });
         self.photos.held = self.photos.order.iter().map(|(_, bytes)| *bytes).fold(0, usize::saturating_add);
     }
 
     /// The picture an Exchange contact has on its server, when it isn't in the card and has been
     /// read: what the contact's form shows, to change or take away (never the directory's, which
     /// isn't the contact's to take away).
-    pub fn contact_server_photo(&self, uid: &str) -> Option<&Photo> {
-        let (account, c) = self.card_of(uid)?;
+    pub fn contact_server_photo(&self, who: &str) -> Option<&Photo> {
+        let (account, c) = self.card_of(who)?;
         if c.card.photo.is_some() || !self.pim.get(account).is_some_and(on_exchange) {
             return None;
         }
-        self.photos.own(uid)
+        self.own_photo(account, &c.book, &c.card)
     }
 }

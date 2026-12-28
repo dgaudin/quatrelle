@@ -4818,6 +4818,8 @@ signature	New	Nieuw
 	a contact group needs a name	een contactgroep heeft een naam nodig
 	this contact group is no longer here	deze contactgroep is hier niet meer
 	this contact group is on its server now: choose it again	deze contactgroep staat nu op de server: kies haar opnieuw
+	several contact groups go by this reference: choose the one you mean again	meerdere contactgroepen hebben deze verwijzing: kies de bedoelde opnieuw
+	several contacts go by this identifier, name the one meant by its ref, as contact.list gives it: {error}	meerdere contactpersonen hebben deze id, noem de bedoelde met zijn ‘ref’, die contact.list geeft: {error}
 	this contact group's members are being asked of its server: try again in a moment	de leden van deze contactgroep worden bij de server opgevraagd: probeer het zo meteen opnieuw
 	Contact group: “{name}”	Contactgroep: “{name}”
 

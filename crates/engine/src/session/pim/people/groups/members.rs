@@ -78,13 +78,17 @@ pub(super) fn member_key(m: &GroupMember) -> String {
 }
 
 impl Session {
-    /// `account`'s cards by their uid as a group names them (the prefix off, any case).
-    pub(super) fn cards_by_uid(&self, account: &str) -> HashMap<String, &Card> {
-        self.pim.get(account).map(|p| p.cards.iter().map(|c| (bare_uid(&c.card.uid).to_lowercase(), &c.card)).collect()).unwrap_or_default()
+    /// `account`'s cards by their uid as a group of `book` names them (the prefix off, any case):
+    /// its own book's first, of two that have one uid.
+    pub(super) fn cards_by_uid(&self, account: &str, book: &str) -> HashMap<String, &Card> {
+        let Some(p) = self.pim.get(account) else { return HashMap::new() };
+        let (own, others): (Vec<_>, Vec<_>) = p.cards.iter().partition(|c| c.book == book);
+        others.into_iter().chain(own).map(|c| (bare_uid(&c.card.uid).to_lowercase(), &c.card)).collect()
     }
 
-    /// `group` of `account` opened, in its order: each group inside it where it stands, once.
-    pub(super) fn opened(&self, account: &str, group: &Card) -> Opened {
+    /// `group` of `book` in `account` opened, in its order: each group inside it where it stands,
+    /// once.
+    pub(super) fn opened(&self, account: &str, book: &str, group: &Card) -> Opened {
         let mut out = Opened { unread: usize::from(group.members_left_out), ..Default::default() };
         let mut cards: Option<HashMap<String, &Card>> = None;
         let mut visited: HashSet<String> = HashSet::from([bare_uid(&group.uid).to_lowercase()]);
@@ -111,7 +115,7 @@ impl Session {
                 GroupMember::Unread(_) => out.lose_one(),
                 GroupMember::Card(uid) => {
                     let key = uid.to_lowercase();
-                    match cards.get_or_insert_with(|| self.cards_by_uid(account)).get(&key).copied() {
+                    match cards.get_or_insert_with(|| self.cards_by_uid(account, book)).get(&key).copied() {
                         None => out.lose_one(),
                         Some(c) if c.is_group() => {
                             if visited.insert(key) {
@@ -131,16 +135,16 @@ impl Session {
         out
     }
 
-    /// The members of `account`'s group `uid`, for one that's expanded here.
-    pub(crate) fn expanded_here(&self, account: &str, uid: &str) -> Fetched<Expansion> {
-        let Some(c) = self.pim.get(account).and_then(|p| p.cards.iter().find(|c| c.card.uid == uid && c.card.is_group())) else {
+    /// The members of `account`'s group `named` ([`local_card`]), for one that's expanded here.
+    pub(crate) fn expanded_here(&self, account: &str, named: &str) -> Fetched<Expansion> {
+        let Some((_, c)) = self.group_here(Some(account), named) else {
             return Fetched::Failed("this contact group is no longer here".into());
         };
         // Sent to Exchange since it was put in the field: its members are the server's now.
         if on_its_server(c) {
             return Fetched::Failed("this contact group is on its server now: choose it again".into());
         }
-        let o = self.opened(account, &c.card);
+        let o = self.opened(account, &c.book, &c.card);
         let total = o.people.len().saturating_add(o.unread);
         // Said for what they are when they're all that's missing.
         let unreadable = if o.lost == o.unread && o.people.len() <= MAX_SHOWN_MEMBERS { o.lost } else { 0 };
@@ -163,17 +167,19 @@ impl Session {
         if who.kind != AddresseeKind::ContactGroup {
             return self.directory_account(account);
         }
-        let uid = local_uid(&who.item_id);
-        let has = |p: &quatrelle_model::pim::Pim| {
-            p.cards.iter().any(|c| match &uid {
-                Some(uid) => c.card.uid == *uid,
-                None => c.href.strip_prefix("contact:") == Some(who.item_id.as_str()),
-            })
-        };
+        // One expanded here: the account's own, else the one there is. A reference from before a
+        // second group had its uid names neither: it's to be chosen again.
+        if let Some(named) = local_card(&who.item_id) {
+            return account
+                .filter(|a| self.group_here(Some(a), &named).is_some())
+                .or_else(|| Some(self.group_here(None, &named)?.0))
+                .map(str::to_string);
+        }
+        let has = |p: &quatrelle_model::pim::Pim| p.cards.iter().any(|c| c.href.strip_prefix("contact:") == Some(who.item_id.as_str()));
         if let Some(a) = account.filter(|a| self.pim.get(*a).is_some_and(has)) {
             return Some(a.to_string());
         }
-        self.pim.iter().find(|(_, p)| has(p)).map(|(a, _)| a.clone()).or_else(|| if uid.is_some() { None } else { self.directory_account(account) })
+        self.pim_in_order(None).into_iter().find(|(_, p)| has(p)).map(|(a, _)| a.to_string()).or_else(|| self.directory_account(account))
     }
 
     /// What's to send of `account`'s Exchange group `item_id` laid over the members its server
@@ -211,13 +217,12 @@ impl Session {
     }
 
     /// What's known of a group's members, asked of its server when it isn't (once).
-    pub fn group_people(&mut self, uid: &str) -> Result<GroupPeople, CmdError> {
-        let (account, c) =
-            self.stored_card(uid).filter(|(_, c)| c.card.is_group()).ok_or_else(|| CmdError::Params(format!("no contact group `{uid}`")))?;
+    pub fn group_people(&mut self, who: &str) -> Result<GroupPeople, CmdError> {
+        let (account, c) = self.stored_card(who).filter(|(_, c)| c.card.is_group()).ok_or_else(|| self.no_group(who))?;
         if !on_its_server(c) {
-            return Ok(self.rows_here(account, &c.card));
+            return Ok(self.rows_here(account, &c.book, &c.card));
         }
-        let (account, group) = (account.to_string(), self.kept_group(uid));
+        let (account, group) = (account.to_string(), self.kept_group(who));
         let who = group.map(|g| g.who).ok_or_else(|| CmdError::Disabled("this contact group can't be asked for its members".into()))?;
         self.people_expand(Some(&account), &who)?;
         Ok(match self.expansion_now(&account, &who) {
@@ -242,8 +247,8 @@ impl Session {
     }
 
     /// The members of a group whose card has them, one line each: a group inside it is one line.
-    fn rows_here(&self, account: &str, group: &Card) -> GroupPeople {
-        let cards = self.cards_by_uid(account);
+    fn rows_here(&self, account: &str, book: &str, group: &Card) -> GroupPeople {
+        let cards = self.cards_by_uid(account, book);
         let rows = group
             .group_members()
             .iter()

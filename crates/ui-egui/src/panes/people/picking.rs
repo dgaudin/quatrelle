@@ -13,12 +13,24 @@ use serde_json::json;
 use super::{all_books, book_label, favorite_menu};
 use crate::{Action, Dialog, UiState};
 
-/// The contacts picked beside [`UiState::person`], by uid.
+/// The contacts picked beside [`UiState::person`], each by what names it alone ([`Person::who`]).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Picked {
     /// The person they were picked with: another one shown since, and they're no longer.
     with: String,
     also: BTreeSet<String>,
+}
+
+impl Picked {
+    /// The contact `was` named goes by `now`: it moved to another address book.
+    pub(crate) fn follow(&mut self, was: &str, now: &str) {
+        if self.with == was {
+            self.with = now.to_string();
+        }
+        if self.also.remove(was) {
+            self.also.insert(now.to_string());
+        }
+    }
 }
 
 /// Whether the contact `uid` is picked, the one shown or with it.
@@ -28,7 +40,7 @@ pub(crate) fn is_picked(st: &UiState, uid: &str) -> bool {
 
 /// Every contact picked, in the order of `people`.
 pub(crate) fn picked(st: &UiState, people: &[Person]) -> Vec<String> {
-    people.iter().map(|p| &p.card.uid).filter(|u| is_picked(st, u)).cloned().collect()
+    people.iter().map(|p| &p.who).filter(|u| is_picked(st, u)).cloned().collect()
 }
 
 /// A click on `uid`, one of `rows` as they're listed: alone, with Ctrl in or out of those picked,
@@ -68,7 +80,7 @@ fn pick(st: &mut UiState, rows: &[&str], uid: &str, held: egui::Modifiers) {
 /// by a right-click (which picks it, unless it's one of those picked). `rows`: the contacts as
 /// they're listed.
 pub(super) fn row(ui: &Ui, s: &Session, st: &mut UiState, resp: &Response, rows: &[&str], p: &Person, acts: &mut Vec<Action>) {
-    let uid = p.card.uid.as_str();
+    let uid = p.who.as_str();
     if resp.clicked() {
         pick(st, rows, uid, ui.input(|i| i.modifiers));
     }
@@ -76,7 +88,7 @@ pub(super) fn row(ui: &Ui, s: &Session, st: &mut UiState, resp: &Response, rows:
     if resp.double_clicked() {
         match s.person_read_only(uid) {
             true => acts.push(Action::PersonWindow { uid: uid.to_string(), people: false }),
-            false => acts.push(Action::Dialog(Dialog::edit_contact(&p.card))),
+            false => acts.push(Action::Dialog(Dialog::edit_contact(uid, &p.card))),
         }
     }
     if resp.secondary_clicked() && !is_picked(st, uid) {
@@ -96,9 +108,9 @@ fn menu(ui: &mut Ui, s: &Session, st: &UiState, rows: &[&str], p: &Person, acts:
     if uids.len() > 1 {
         return;
     }
-    let targets = copy_targets(s, &p.card.uid);
+    let targets = copy_targets(s, &p.who);
     if !targets.is_empty() {
-        ui.menu_button(tl!("Copy to"), |ui| copy_items(ui, &p.card.uid, &targets, acts));
+        ui.menu_button(tl!("Copy to"), |ui| copy_items(ui, &p.who, &targets, acts));
     }
     if let Some(e) = p.card.emails.first() {
         favorite_menu(ui, s, &e.value, acts);

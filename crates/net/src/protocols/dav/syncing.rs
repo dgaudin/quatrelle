@@ -599,7 +599,9 @@ pub(super) fn sync_from(
             // A card whose server's copy won over the change made here: read again whatever its
             // book's and its own versions say, to take the place of the version set aside.
             let pushed_here = out.pushed_cards.iter().any(|x| x.book == c.href) || reread_cards.iter().any(|(book, _)| *book == c.href);
-            if !ctag.is_empty() && known.is_some_and(|k| k.ctag == ctag) && !pushed_here {
+            // Kept by a version that read less of them: listed again, what's missing here read.
+            let read_less = pim.cards_read_as < quatrelle_model::pim::CARDS_READ_AS;
+            if !ctag.is_empty() && known.is_some_and(|k| k.ctag == ctag) && !pushed_here && !read_less {
                 out.unchanged_books.push(c.href.clone());
             } else {
                 let have: HashMap<&str, &str> = pim

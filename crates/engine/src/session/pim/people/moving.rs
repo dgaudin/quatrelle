@@ -76,9 +76,10 @@ impl Session {
     }
 
     /// Why a contact can't be moved to `book` of `account` (`None`: it can).
-    pub fn contact_move_refused(&self, uid: &str, account: &str, book: &str) -> Option<&'static str> {
-        let Some(p) = self.person_ref(uid) else { return Some("no such contact") };
-        if self.person_read_only(uid) {
+    pub fn contact_move_refused(&self, who: &str, account: &str, book: &str) -> Option<&'static str> {
+        let Some((from, c)) = self.stored_card(who) else { return Some("no such contact") };
+        let p = PersonRef { account: from, book: &c.book, card: &c.card };
+        if self.person_read_only(who) {
             return Some("a contact in an address book shared with you can't be moved from it");
         }
         if p.account == account && p.book == book {
@@ -92,21 +93,17 @@ impl Session {
         }
         // Made again elsewhere, an Exchange contact would lose what Quatrelle doesn't read of it.
         let on_exchange = self.book_server(p.account) == Some(BookServer::Exchange) && !is_local_book(p.book);
-        let kept = self.pim.get(p.account).and_then(|x| x.cards.iter().find(|c| c.card.uid == uid)).is_some_and(|c| !c.href.is_empty());
-        if on_exchange && kept && (p.account != account || is_local_book(book)) {
+        if on_exchange && !c.href.is_empty() && (p.account != account || is_local_book(book)) {
             return Some(
                 "an Exchange contact moves only to another of its account's address books: elsewhere, what Quatrelle doesn't read of it would be lost",
             );
         }
-        if let Some(why) = self.group_move_refused(uid, account, book) {
+        if let Some(why) = self.group_move_refused(who, account, book) {
             return Some(why);
         }
         // Changed by a version that didn't keep where the server has it: sent first.
         let within = p.account == account && !is_local_book(p.book) && !is_local_book(book);
-        let src = self.pim.get(p.account);
-        let unsent = src
-            .and_then(|x| x.cards.iter().find(|c| c.card.uid == uid))
-            .is_some_and(|c| c.dirty && !c.href.is_empty() && !src.is_some_and(|x| x.card_bases.contains_key(&c.href)));
+        let unsent = c.dirty && !c.href.is_empty() && !self.pim.get(p.account).is_some_and(|x| x.card_bases.contains_key(&c.href));
         if within && unsent {
             return Some("a change to this contact is still being sent: try again after the next sync");
         }
@@ -114,90 +111,101 @@ impl Session {
     }
 
     /// Move a contact to `book` of `account` (its own account when none).
-    pub fn move_contact(&mut self, uid: &str, account: Option<&str>, book: &str) -> CmdResult {
-        let from = self.find_person(uid).ok_or_else(|| CmdError::Params(format!("no contact `{uid}`")))?;
+    pub fn move_contact(&mut self, who: &str, account: Option<&str>, book: &str) -> CmdResult {
+        let from = self.find_person(who).ok_or_else(|| self.no_contact(who))?;
+        let uid = from.card.uid.as_str();
         let account = match account {
             Some(a) => self.pim_account(Some(a))?,
             None => from.account.clone(),
         };
-        if let Some(why) = self.contact_move_refused(uid, &account, book) {
+        if let Some(why) = self.contact_move_refused(who, &account, book) {
             return Err(CmdError::Disabled(why.into()));
         }
-        let flag = self.contact_flag(uid);
-        let elsewhere = from.card.is_group().then(|| self.group_for_elsewhere(&from.account, from.card.clone()));
+        // Another contact of that uid is in the book already: under one of its own there, or it
+        // would be stored over that one.
+        let taken = self.pim.get(&account).is_some_and(|p| p.cards.iter().any(|c| c.card.uid == uid && c.book == book));
         // Between two of the account's server's books: moved where it is.
         if from.account == account && !is_local_book(&from.book) && !is_local_book(book) {
-            return self.move_contact_within(&account, uid, book);
+            let new_uid = if taken { self.new_uid() } else { uid.to_string() };
+            return self.move_contact_within(&from, who, book, new_uid);
         }
+        let flag = self.contact_flag(who);
+        let elsewhere = from.card.is_group().then(|| self.group_for_elsewhere(&from.account, &from.book, from.card.clone()));
         // Into the other book: made there at the next sync (a uid of its own in another account,
         // where it mustn't meet the one it came from).
-        let new_uid = if from.account == account { uid.to_string() } else { self.new_uid() };
+        let new_uid = if from.account == account && !taken { uid.to_string() } else { self.new_uid() };
         let remote = !is_local_book(book);
+        let gone = || named::nobody(who);
+        let (_, at) = self.card_place(who).ok_or_else(gone)?;
+        self.take_kept_flag(&from.account, &from.book, uid);
         let src = self.pim_mut(&from.account);
-        let stored: Vec<StoredCard> = src.cards.iter().filter(|c| c.card.uid == uid).cloned().collect();
-        let Some(first) = stored.first().cloned() else { return Err(CmdError::Params(format!("no contact `{uid}`"))) };
+        if at >= src.cards.len() {
+            return Err(gone());
+        }
+        let first = src.cards.remove(at);
         // Out of where it was: deleted there at the next sync, or held until a sync that may be
         // making it says where.
-        let mut src_remote = false;
-        for c in &stored {
-            if !c.href.is_empty() {
-                src_remote = true;
-                let was = Tombstone { href: c.href.clone(), etag: c.etag.clone(), ..Default::default() };
-                // To another account's server, made there by another sync: the original goes only
-                // once the copy is made (deleted first, a copy refused there was the contact lost).
-                if from.account != account && remote {
-                    hold_move_out(&mut src.moves_out, CardMoveOut { was, to: account.clone(), uid: new_uid.clone() });
-                } else {
-                    src.deleted.push(was);
-                }
-            } else if !is_local_book(&c.book) && from.account != account {
-                deleting::hold_other(&mut src.held, HeldKind::Card, uid);
+        let src_remote = !first.href.is_empty();
+        if src_remote {
+            let was = Tombstone { href: first.href.clone(), etag: first.etag.clone(), ..Default::default() };
+            // To another account's server, made there by another sync: the original goes only
+            // once the copy is made (deleted first, a copy refused there was the contact lost).
+            if from.account != account && remote {
+                hold_move_out(&mut src.moves_out, CardMoveOut { was, to: account.clone(), uid: new_uid.clone() });
+            } else {
+                src.deleted.push(was);
             }
+        } else if !is_local_book(&first.book) && from.account != account {
+            deleting::hold_other(&mut src.held, HeldKind::Card, uid);
         }
-        src.cards.retain(|c| c.card.uid != uid);
-        let mut card = first.card.clone();
+        let mut card = first.card;
         // The cards a group names as its members stay in the account it leaves.
         if from.account != account || (remote && self.book_server(&account) == Some(BookServer::Exchange)) {
-            card = elsewhere.clone().unwrap_or(card);
+            card = elsewhere.unwrap_or(card);
         }
         card.uid.clone_from(&new_uid);
         let dst_on_card = self.book_server(&account) == Some(BookServer::Exchange) && remote;
         card.flag = if dst_on_card { flag.clone() } else { None };
         let dst = self.pim_mut(&account);
         dst.cards.push(StoredCard { book: book.to_string(), href: String::new(), etag: String::new(), card, dirty: remote });
-        if dst_on_card {
-            self.prefs.contact_flags.remove(&super::marks::flag_key(&from.account, uid));
-        } else if let Some(f) = flag {
-            self.prefs.contact_flags.remove(&super::marks::flag_key(&from.account, uid));
-            self.prefs.contact_flags.insert(super::marks::flag_key(&account, &new_uid), f);
+        if !dst_on_card && let Some(f) = flag {
+            self.keep_flag(&account, book, &new_uid, f);
         }
         if from.account != account {
             self.after_pim_change(&from.account, src_remote);
         }
         self.after_pim_change(&account, remote || src_remote);
-        Ok(serde_json::json!({"uid": new_uid, "account": account, "book": book}))
+        Ok(serde_json::json!({"uid": new_uid, "account": account, "book": book, "ref": card_ref(&account, book, &new_uid)}))
     }
 
-    /// Contact `uid` moved to `book`, another of its account's server's books: the card keeps its
-    /// item there, and the book it's in there ([`Pim::card_bases`]), for the next sync to move it.
-    fn move_contact_within(&mut self, account: &str, uid: &str, book: &str) -> CmdResult {
+    /// `from` moved to `book`, another of its account's server's books: the card keeps its item
+    /// there, and the book it's in there ([`Pim::card_bases`]), for the next sync to move it.
+    fn move_contact_within(&mut self, from: &Person, who: &str, book: &str, new_uid: String) -> CmdResult {
+        let account = from.account.as_str();
+        let gone = || named::nobody(who);
+        let (_, at) = self.card_place(who).ok_or_else(gone)?;
+        let flag = self.take_kept_flag(account, &from.book, &from.card.uid);
         let p = self.pim_mut(account);
-        let Some(c) = p.cards.iter_mut().find(|c| c.card.uid == uid) else { return Err(CmdError::Params(format!("no contact `{uid}`"))) };
+        let Some(c) = p.cards.get_mut(at) else { return Err(gone()) };
         // (One changed by a version that didn't keep where the server has it was refused.)
         if !c.href.is_empty() && !c.dirty && !p.card_bases.contains_key(&c.href) {
             p.card_bases.insert(c.href.clone(), quatrelle_model::pim::CardBase { book: c.book.clone(), card: c.card.clone() });
         }
         c.book = book.to_string();
+        c.card.uid.clone_from(&new_uid);
         c.dirty = true;
+        if let Some(f) = flag {
+            self.keep_flag(account, book, &new_uid, f);
+        }
         self.after_pim_change(account, true);
-        Ok(serde_json::json!({"uid": uid, "account": account, "book": book}))
+        Ok(serde_json::json!({"uid": new_uid, "account": account, "book": book, "ref": card_ref(account, book, &new_uid)}))
     }
 
     /// A contact's card as a vCard file on a new message (from the contact's account when it
     /// sends mail, else the one on screen), named after them: left for the user to address and
     /// send. Where messages aren't written in a window of their own, Mail shows it.
-    pub fn forward_contact(&mut self, uid: &str, account: Option<&str>) -> CmdResult {
-        let p = self.find_person(uid).ok_or_else(|| CmdError::Params(format!("no contact `{uid}`")))?;
+    pub fn forward_contact(&mut self, who: &str, account: Option<&str>) -> CmdResult {
+        let p = self.find_person(who).ok_or_else(|| self.no_contact(who))?;
         let mut card = p.card.clone();
         // Quatrelle's own, not the person's: their flag on Exchange's item.
         card.flag = None;

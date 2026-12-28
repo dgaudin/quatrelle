@@ -23,6 +23,7 @@ const ADDRESSES: [(&str, &str); 3] = [("Business", "work"), ("Home", "home"), ("
 /// home and other address, birthday).
 #[derive(Clone, Debug, Default)]
 pub struct ContactForm {
+    /// What names the contact, and no other; none: a new one.
     pub uid: Option<String>,
     /// The full name, as shown.
     pub name: String,
@@ -107,10 +108,11 @@ impl ContactForm {
         f
     }
 
-    pub fn edit(c: &quatrelle_engine::model::vcard::Card) -> ContactForm {
+    /// The form of the contact `who` names, whose card is `c`.
+    pub fn edit(who: &str, c: &quatrelle_engine::model::vcard::Card) -> ContactForm {
         let [middle, prefix, suffix] = c.name_extras();
         let mut f = ContactForm {
-            uid: Some(c.uid.clone()),
+            uid: Some(who.to_string()),
             name: c.display(),
             prefix,
             given: c.given.clone(),
@@ -195,11 +197,15 @@ impl ContactForm {
     }
 
     /// What the form says, as a number: a card opened twice as it stands gives the same one, a
-    /// card changed meanwhile (its picture too) another.
+    /// card changed meanwhile (its picture too) another. Not where it is: moved, it's the same.
     pub(crate) fn stamp(&self) -> u64 {
         use std::hash::{Hash as _, Hasher as _};
         let mut h = std::hash::DefaultHasher::new();
-        self.params().to_string().hash(&mut h);
+        let mut said = self.params();
+        if let Some(said) = said.as_object_mut() {
+            said.remove("uid");
+        }
+        said.to_string().hash(&mut h);
         self.photo.as_deref().hash(&mut h);
         h.finish()
     }

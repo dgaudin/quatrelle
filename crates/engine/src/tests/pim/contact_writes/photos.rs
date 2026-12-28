@@ -101,8 +101,7 @@ fn answered(s: &mut Session, email: &str, data: &[u8]) {
 }
 
 fn shown(s: &Session) -> Option<Vec<u8>> {
-    let c = s.find_person("C1").unwrap().card;
-    s.card_photo(&c).and_then(|p| p.bytes(1024))
+    s.card_photo(s.person_ref("C1").unwrap()).and_then(|p| p.bytes(1024))
 }
 
 /// Read by its id, it shows; changed on the server again, it shows until the new one is here.

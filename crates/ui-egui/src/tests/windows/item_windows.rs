@@ -111,14 +111,14 @@ fn contacts_open_in_windows_of_their_own_several_at_once() {
     let cards = editable(&a, 2);
     a.ui.dialog = Some(Dialog::add_account_with("zoe@studio.example", false));
     for c in &cards {
-        a.act(Action::Dialog(Dialog::edit_contact(c)));
+        a.act(Action::Dialog(Dialog::edit_contact(&c.uid, c)));
     }
     frame(&ctx, &mut a, vec![]);
     assert_eq!(a.ui.item_windows.len(), 2, "a window each");
     assert!(matches!(a.ui.dialog, Some(Dialog::AddAccount(_))), "the main window's dialog stays");
     let first = windows(&a)[0];
     form(&mut a, first).note = "typed here".into();
-    a.act(Action::Dialog(Dialog::edit_contact(&cards[0])));
+    a.act(Action::Dialog(Dialog::edit_contact(&cards[0].uid, &cards[0])));
     frame(&ctx, &mut a, vec![]);
     assert_eq!(windows(&a).len(), 2, "the same contact's window, not a second one");
     assert_eq!(form(&mut a, first).note, "typed here", "what was typed there kept");
@@ -138,7 +138,7 @@ fn contacts_open_in_windows_of_their_own_several_at_once() {
     let (mut b, dir_b) = app("item-windows-contacts-page");
     let page = egui::Context::default();
     frame(&page, &mut b, vec![]);
-    b.act(Action::Dialog(Dialog::edit_contact(&cards[0])));
+    b.act(Action::Dialog(Dialog::edit_contact(&cards[0].uid, &cards[0])));
     frame(&page, &mut b, vec![]);
     assert!(matches!(b.ui.dialog, Some(Dialog::Contact(_))), "a dialog in the page");
     assert!(b.ui.item_windows.is_empty());
@@ -158,7 +158,7 @@ fn save_in_a_contacts_window_says_what_changed_elsewhere() {
     frame(&ctx, &mut a, vec![]);
     let cards = editable(&a, 3);
     for c in &cards {
-        a.act(Action::Dialog(Dialog::edit_contact(c)));
+        a.act(Action::Dialog(Dialog::edit_contact(&c.uid, c)));
     }
     frame(&ctx, &mut a, vec![]);
     let [saved, changed, deleted] = windows(&a)[..] else { panic!("three windows") };
@@ -172,7 +172,7 @@ fn save_in_a_contacts_window_says_what_changed_elsewhere() {
     assert_eq!(windows(&a), vec![changed, deleted], "its window closed");
 
     // Changed elsewhere: said, not put back; Save again keeps the window's.
-    let mut elsewhere = ContactForm::edit(&cards[1]);
+    let mut elsewhere = ContactForm::edit(&cards[1].uid, &cards[1]);
     elsewhere.org = "Changed elsewhere".into();
     a.run("contact.update", elsewhere.params());
     form(&mut a, changed).title = "Typed in the window".into();
@@ -198,8 +198,8 @@ fn save_in_a_contacts_window_says_what_changed_elsewhere() {
     let (mut b, dir_b) = app("item-windows-save-page");
     let page = egui::Context::default();
     frame(&page, &mut b, vec![]);
-    b.act(Action::Dialog(Dialog::edit_contact(&cards[1])));
-    let mut elsewhere = ContactForm::edit(&cards[1]);
+    b.act(Action::Dialog(Dialog::edit_contact(&cards[1].uid, &cards[1])));
+    let mut elsewhere = ContactForm::edit(&cards[1].uid, &cards[1]);
     elsewhere.org = "Changed elsewhere".into();
     b.run("contact.update", elsewhere.params());
     let Some(Dialog::Contact(f)) = b.ui.dialog.as_ref() else { panic!("the dialog") };
@@ -271,7 +271,7 @@ fn a_contacts_picture_goes_to_the_window_that_asked() {
     let ctx = desktop();
     frame(&ctx, &mut a, vec![]);
     for c in editable(&a, 2) {
-        a.act(Action::Dialog(Dialog::edit_contact(&c)));
+        a.act(Action::Dialog(Dialog::edit_contact(&c.uid, &c)));
     }
     frame(&ctx, &mut a, vec![]);
     run_held(&held);
@@ -313,7 +313,7 @@ fn a_dialog_asked_from_an_items_window_waits_its_turn() {
     let ctx = desktop();
     frame(&ctx, &mut a, vec![]);
     let c = editable(&a, 1).remove(0);
-    a.act(Action::Dialog(Dialog::edit_contact(&c)));
+    a.act(Action::Dialog(Dialog::edit_contact(&c.uid, &c)));
     frame(&ctx, &mut a, vec![]);
     let w = windows(&a)[0];
     form(&mut a, w).note = "typed here".into();
@@ -481,13 +481,14 @@ fn directory(a: &mut MailApp) -> String {
 fn someones_card_opens_in_a_window_of_its_own() {
     let (mut a, dir) = app("item-windows-person");
     let zoe = directory(&mut a);
+    let who = a.session.contact_ref(&zoe).unwrap();
     let ctx = desktop();
     frame(&ctx, &mut a, vec![]);
     let module = a.session.module;
     a.act(Action::PersonWindow { uid: zoe.clone(), people: true });
     a.act(Action::PersonWindow { uid: zoe.clone(), people: false });
     frame(&ctx, &mut a, vec![]);
-    assert!(matches!(&a.ui.item_windows[..], [w] if matches!(&w.item, WindowItem::Person(u) if *u == zoe)), "one card's window");
+    assert!(matches!(&a.ui.item_windows[..], [w] if matches!(&w.item, WindowItem::Person(u) if *u == who)), "one card's window");
     assert_eq!(a.session.module, module, "the main window stays where it is");
     let (titles, texts) = drawn_apart(&mut a, 2, false);
     assert!(titles.iter().any(|t| t == "Mara Quinn – Contact"), "{titles:?}");
@@ -497,7 +498,7 @@ fn someones_card_opens_in_a_window_of_its_own() {
     let c = editable(&a, 1).remove(0);
     a.act(Action::PersonWindow { uid: c.uid.clone(), people: true });
     frame(&ctx, &mut a, vec![]);
-    assert!(a.ui.item_windows.iter().any(|w| w.contact().is_some_and(|f| f.uid.as_deref() == Some(c.uid.as_str()))), "a contact's form");
+    assert!(a.ui.item_windows.iter().any(|w| w.contact().is_some_and(|f| f.uid == a.session.contact_ref(&c.uid))), "a contact's form");
     a.session.pim_mut("sample").cards.retain(|s| s.card.uid != zoe);
     drawn_apart(&mut a, 2, false);
     assert!(!a.ui.item_windows.iter().any(|w| matches!(w.item, WindowItem::Person(_))), "gone, its window closed");
@@ -513,7 +514,7 @@ fn someones_card_opens_in_a_window_of_its_own() {
     b.act(Action::PersonWindow { uid: zoe.clone(), people: true });
     frame(&page, &mut b, vec![]);
     assert!(b.ui.item_windows.is_empty());
-    assert_eq!((b.session.module, b.ui.person.as_deref()), (quatrelle_engine::Module::People, Some(zoe.as_str())));
+    assert_eq!((b.session.module, &b.ui.person), (quatrelle_engine::Module::People, &b.session.contact_ref(&zoe)));
     let _ = std::fs::remove_dir_all(dir);
     let _ = std::fs::remove_dir_all(dir_b);
 }
@@ -554,7 +555,10 @@ fn a_double_click_opens_a_task_or_someone_only_read_in_its_window() {
     a.run("view.module", json!({ "name": "people" }));
     let at = crate::tests::settled_text_at(&ctx, &mut a, "Mara Quinn", size).expect("Mara listed");
     double_click(&ctx, &mut a, at, size);
-    assert!(a.ui.item_windows.iter().any(|w| matches!(&w.item, WindowItem::Person(u) if *u == mara)), "her card's window");
+    assert!(
+        a.ui.item_windows.iter().any(|w| matches!(&w.item, WindowItem::Person(u) if Some(u) == a.session.contact_ref(&mara).as_ref())),
+        "her card's window"
+    );
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -571,8 +575,11 @@ fn contact_and_card_windows_copy_no_card_as_they_draw() {
     a.act(Action::PersonWindow { uid: mara.clone(), people: false });
     a.act(Action::PersonWindow { uid: c.uid.clone(), people: false });
     frame(&ctx, &mut a, vec![]);
-    assert!(a.ui.item_windows.iter().any(|w| matches!(&w.item, WindowItem::Person(u) if *u == mara)), "her card's window");
-    assert!(a.ui.item_windows.iter().any(|w| w.contact().is_some_and(|f| f.uid.as_deref() == Some(c.uid.as_str()))), "a contact's form");
+    assert!(
+        a.ui.item_windows.iter().any(|w| matches!(&w.item, WindowItem::Person(u) if Some(u) == a.session.contact_ref(&mara).as_ref())),
+        "her card's window"
+    );
+    assert!(a.ui.item_windows.iter().any(|w| w.contact().is_some_and(|f| f.uid == a.session.contact_ref(&c.uid))), "a contact's form");
     let (titles, _) = drawn_apart(&mut a, 2, false);
     assert!(titles.iter().any(|t| t == "Mara Quinn – Contact"), "{titles:?}");
     let before = a.session.person_copies();

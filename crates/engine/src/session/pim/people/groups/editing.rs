@@ -111,9 +111,9 @@ impl Session {
     }
 
     /// Why a contact group can't be changed here (`None`: it can).
-    pub fn group_change_refused(&self, uid: &str) -> Option<&'static str> {
-        let (account, c) = self.stored_card(uid)?;
-        if self.person_read_only(uid) {
+    pub fn group_change_refused(&self, who: &str) -> Option<&'static str> {
+        let (account, c) = self.stored_card(who)?;
+        if self.person_read_only(who) {
             return Some(BookRefusal::Shared.reason());
         }
         if c.card.members_left_out {
@@ -125,17 +125,16 @@ impl Session {
     }
 
     /// Change a contact group: its name, its note, members added and taken out.
-    pub fn update_group(&mut self, uid: &str, change: GroupChange) -> CmdResult {
-        let (account, stored) =
-            self.stored_card(uid).filter(|(_, c)| c.card.is_group()).ok_or_else(|| CmdError::Params(format!("no contact group `{uid}`")))?;
-        if let Some(why) = self.group_change_refused(uid) {
+    pub fn update_group(&mut self, who: &str, change: GroupChange) -> CmdResult {
+        let (account, stored) = self.stored_card(who).filter(|(_, c)| c.card.is_group()).ok_or_else(|| self.no_group(who))?;
+        if let Some(why) = self.group_change_refused(who) {
             return Err(CmdError::Disabled(why.into()));
         }
         let name = change.name.as_deref().map(typed_name).transpose()?;
         let note = change.note.as_deref().map(typed_note).transpose()?;
         check_members(stored.card.group_members().len(), &change.add)?;
         let theirs = on_its_server(stored);
-        let account = account.to_string();
+        let (account, uid, members) = (account.to_string(), stored.card.uid.clone(), stored.card.group_members());
         // The members taken out, an address as typed also being that of a card the group names.
         let gone: Vec<GroupMember> = if theirs {
             if let Some(bad) = change.remove.iter().find(|r| !plain_address(r.trim())) {
@@ -143,8 +142,7 @@ impl Session {
             }
             Vec::new()
         } else {
-            let rows = self.group_people(uid)?.rows;
-            let members = stored_members(self, uid);
+            let rows = self.group_people(who)?.rows;
             members
                 .into_iter()
                 .zip(rows)
@@ -155,8 +153,9 @@ impl Session {
                 .map(|(m, _)| m)
                 .collect()
         };
+        let (_, at) = self.card_place(who).ok_or_else(|| self.no_group(who))?;
         let p = self.pim_mut(&account);
-        let Some(c) = p.cards.iter_mut().find(|c| c.card.uid == uid) else { return Err(CmdError::Params(format!("no contact group `{uid}`"))) };
+        let Some(c) = p.cards.get_mut(at) else { return Err(self.no_group(who)) };
         let remote = !is_local_book(&c.book);
         let before = c.card.clone();
         // As the server has it, kept from the first change not yet sent.
@@ -200,12 +199,12 @@ impl Session {
     /// A contact group copied to `book` of `account` (its own account when none), as a group of
     /// its own there. Its members go by their addresses, except within one account, whose cards
     /// a member can name. Refused rather than made without a member.
-    pub fn copy_group(&mut self, uid: &str, account: Option<&str>, book: &str) -> CmdResult {
+    pub fn copy_group(&mut self, who: &str, account: Option<&str>, book: &str) -> CmdResult {
         let (from, card) = self
-            .stored_card(uid)
+            .stored_card(who)
             .filter(|(_, c)| c.card.is_group())
             .map(|(a, c)| (a.to_string(), c.card.clone()))
-            .ok_or_else(|| CmdError::Params(format!("no contact group `{uid}`")))?;
+            .ok_or_else(|| self.no_group(who))?;
         let to = self.pim_account(Some(account.unwrap_or(&from)))?;
         if self.book_server(&to) == Some(BookServer::Microsoft365) && !is_local_book(book) {
             return Err(CmdError::Disabled(MICROSOFT.into()));
@@ -217,7 +216,7 @@ impl Session {
             }
             copy = Card { uid: String::new(), ..card };
         } else {
-            let people = self.whole_group(&from, uid)?;
+            let people = self.whole_group(who)?;
             copy.mark_group();
             if copy.add_members(&people) < people.len() {
                 return Err(CmdError::Disabled(NOT_HERE.into()));
@@ -227,17 +226,17 @@ impl Session {
     }
 
     /// Whether a group's server is being asked for its members.
-    pub(in crate::session::pim) fn group_awaited(&mut self, uid: &str) -> bool {
-        self.group_people(uid).is_ok_and(|known| known.loading)
+    pub(in crate::session::pim) fn group_awaited(&mut self, who: &str) -> bool {
+        self.group_people(who).is_ok_and(|known| known.loading)
     }
 
     /// Every member of a group by its address, or why some would be missing.
-    pub(in crate::session::pim) fn whole_group(&mut self, account: &str, uid: &str) -> Result<Vec<EmailAddress>, CmdError> {
-        let here = self.stored_card(uid).filter(|(_, c)| !on_its_server(c)).map(|(_, c)| self.opened(account, &c.card));
+    pub(in crate::session::pim) fn whole_group(&mut self, who: &str) -> Result<Vec<EmailAddress>, CmdError> {
+        let here = self.stored_card(who).filter(|(_, c)| !on_its_server(c)).map(|(account, c)| self.opened(account, &c.book, &c.card));
         if let Some(o) = here {
             return if o.unread == 0 && o.bare == 0 { Ok(o.people) } else { Err(CmdError::Disabled(NOT_HERE.into())) };
         }
-        let known = self.group_people(uid)?;
+        let known = self.group_people(who)?;
         if known.loading {
             return Err(CmdError::Disabled("this contact group's members are being asked of its server: try again in a moment".into()));
         }
@@ -251,8 +250,8 @@ impl Session {
     }
 
     /// Why a group can't go to `book` of `account` (`None`: it can): for [`Session::move_contact`].
-    pub(in crate::session::pim) fn group_move_refused(&self, uid: &str, account: &str, book: &str) -> Option<&'static str> {
-        let (from, c) = self.stored_card(uid).filter(|(_, c)| c.card.is_group())?;
+    pub(in crate::session::pim) fn group_move_refused(&self, who: &str, account: &str, book: &str) -> Option<&'static str> {
+        let (from, c) = self.stored_card(who).filter(|(_, c)| c.card.is_group())?;
         if c.card.members_left_out {
             return Some(TOO_MANY);
         }
@@ -266,16 +265,16 @@ impl Session {
         if (from == account && !made_there) || on_its_server(c) {
             return None;
         }
-        let o = self.opened(from, &c.card);
+        let o = self.opened(from, &c.book, &c.card);
         (o.unread > 0 || o.bare > 0).then_some(NOT_HERE)
     }
 
     /// A group's card as another account takes it: its members by their addresses.
-    pub(in crate::session::pim) fn group_for_elsewhere(&self, account: &str, card: Card) -> Card {
+    pub(in crate::session::pim) fn group_for_elsewhere(&self, account: &str, book: &str, card: Card) -> Card {
         if !card.is_group() {
             return card;
         }
-        let people = self.opened(account, &card).people;
+        let people = self.opened(account, book, &card).people;
         let mut out = Card { name: card.display(), note: card.note.clone(), uid: card.uid, categories: card.categories, ..Default::default() };
         out.mark_group();
         out.add_members(&people);
@@ -296,8 +295,4 @@ impl Session {
             }
         }
     }
-}
-
-fn stored_members(s: &Session, uid: &str) -> Vec<GroupMember> {
-    s.stored_card(uid).map(|(_, c)| c.card.group_members()).unwrap_or_default()
 }
