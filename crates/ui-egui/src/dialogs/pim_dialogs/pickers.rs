@@ -121,6 +121,16 @@ fn month(ui: &mut Ui, t: &Tokens, month_id: egui::Id, chosen: Option<i64>, today
     picked
 }
 
+/// The width of the list of times.
+const TIMES_W: f32 = 76.0;
+
+/// The half hour of the day (0 to 47) `text`, a time as typed (`14:20`), is in.
+fn half_hour(text: &str) -> Option<usize> {
+    let (h, m) = text.trim().split_once(':')?;
+    let (h, m) = (h.parse::<usize>().ok()?, m.get(..2)?.parse::<usize>().ok()?);
+    (h < 24 && m < 60).then_some(h * 2 + m / 30)
+}
+
 /// A time of day: typed, or picked among the hours by the half hour. `true` when it changed.
 pub(crate) fn time(ui: &mut Ui, t: &Tokens, text: &mut String) -> bool {
     let mut changed = false;
@@ -128,17 +138,37 @@ pub(crate) fn time(ui: &mut Ui, t: &Tokens, text: &mut String) -> bool {
         ui.spacing_mut().item_spacing.x = 2.0;
         changed |= field(ui, text, "09:00", 58.0).changed();
         let r = widgets::tiny_icon_button(ui, Icon::ChevronDown, "Pick a time", t);
-        egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
-            egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+        let popup = egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+        // As it opens, it's on the hour written (measured first, then drawn: a few frames).
+        let opening = egui::Id::unique(("time-opening", r.id));
+        let frames = ui.ctx().data(|d| d.get_temp::<u8>(opening)).unwrap_or(0);
+        let open = popup.show(|ui| {
+            // Each hour on one line: the list was as narrow as its scroll bar left it, and cut
+            // them in two.
+            ui.set_width(TIMES_W);
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            egui::ScrollArea::vertical().max_height(260.0).auto_shrink([false, true]).show(ui, |ui| {
+                let near = half_hour(text);
                 for half in 0..48 {
                     let at = format!("{:02}:{:02}", half / 2, (half % 2) * 30);
-                    if ui.selectable_label(text.trim() == at, &at).clicked() {
+                    let row = ui.selectable_label(text.trim() == at, &at);
+                    if frames < 3 && near == Some(half) {
+                        row.scroll_to_me(Some(egui::Align::Center));
+                    }
+                    if row.clicked() {
                         *text = at;
                         changed = true;
                         ui.close();
                     }
                 }
             });
+        });
+        ui.ctx().data_mut(|d| {
+            if open.is_some() {
+                d.insert_temp(opening, frames.saturating_add(1));
+            } else {
+                d.remove::<u8>(opening);
+            }
         });
     });
     changed
