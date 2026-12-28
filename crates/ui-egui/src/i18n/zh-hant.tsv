@@ -5513,3 +5513,53 @@ Junk level	High	高
 	Read the delegates again	重新讀取代理人
 	Close delegates	關閉代理人
 Outlook folder	Notes	記事
+	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	無法向伺服器查詢這是為誰接收的（{error}）。在此提供的答覆是您自己的。
+	The server couldn't be asked whom this was received for: {error}	無法向伺服器查詢這是為誰接收的：{error}
+	Asking the server whom this was received for…	正在向伺服器查詢這是為誰接收的…
+	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	Microsoft 365 不允許 Quatrelle 以他人的名義答覆：請在 Outlook 中答覆。
+	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	這是以代理人身分替他人接收的。Microsoft 365 不會告訴 Quatrelle 是為誰，也不允許它以對方的名義答覆：請在 Outlook 中答覆。
+	Received for someone else, whom the server doesn't name: answer it in Outlook.	這是為他人接收的，但伺服器沒有說明是誰：請在 Outlook 中答覆。
+	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	對方的行事曆由其伺服器或本人變更：Quatrelle 不會從這裡對其做任何變更。
+	Received for {who}	為 {who} 接收
+	Look again	再看一次
+	Answering in their name…	正在以對方的名義答覆…
+	Looking at their calendar…	正在查看對方的行事曆…
+	Accepted in their calendar.	對方的行事曆中已接受。
+	Answered maybe in their calendar.	對方的行事曆中已暫定。
+	Declined in their calendar.	對方的行事曆中已拒絕。
+	It overlaps nothing in their calendar.	與對方行事曆中的任何安排都不衝突。
+	It overlaps another meeting in their calendar.	與對方行事曆中的另一個會議衝突。
+	It overlaps other meetings in their calendar: {n}	與對方行事曆中的其他會議衝突：{n}
+	You answer in their name, and the organizer may see that you did. The meeting is in their calendar, not in yours.	您將以對方的名義答覆，召集人可能會看到是您答覆的。會議在對方的行事曆中，而不在您的行事曆中。
+	The meeting was called off by its organizer.	召集人已取消此會議。
+	The meeting isn't in their calendar: it was declined or deleted there, or their server didn't put it there. It can't be answered from here.	此會議不在對方的行事曆中：已在那裡被拒絕或刪除，或者伺服器沒有將其放入。無法從這裡答覆。
+	The meeting in their calendar isn't the one this message shows: its time, its organizer or its version is another. It can't be answered from here.	對方行事曆中的會議不是此郵件所示的會議：時間、召集人或版本不同。無法從這裡答覆。
+	Their calendar doesn't open for you: they give that right, by making you an editor of it.	您無法開啟對方的行事曆：需要對方將您設為編輯者。
+	You may only read their calendar: to answer in it, they make you an editor of it.	您只能讀取對方的行事曆：要在其中答覆，需要對方將您設為編輯者。
+	Their calendar couldn't be looked at: {error}	無法查看對方的行事曆：{error}
+	In the name of {who}	以 {who} 的名義
+	Accepted in the name of {who}	已以 {who} 的名義接受
+	Answered maybe in the name of {who}	已以 {who} 的名義暫定
+	Declined in the name of {who}	已以 {who} 的名義拒絕
+	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	伺服器已收下答覆，但 {who} 的行事曆沒有顯示：請在那裡查看。
+	The calendar of {who} has that answer already: nothing was sent.	{who} 的行事曆中已有此答覆：未傳送任何內容。
+	Not answered in the name of {who}: this changed meanwhile, and nothing was sent. Look at it again, then answer.	未以 {who} 的名義答覆：情況在此期間已變化，未傳送任何內容。請再看一次，然後答覆。
+	Not answered in the name of {who}, and nothing was sent: {error}	未以 {who} 的名義答覆，也未傳送任何內容：{error}
+	The server didn't say whether it took the answer in the name of {who} ({error}): look at their calendar before answering again.	伺服器沒有說明是否已收下以 {who} 的名義作出的答覆（{error}）：再次答覆前請查看其行事曆。
+	Answer in someone else's name	以他人的名義答覆
+	Look again at their calendar	再次查看對方的行事曆
+	the server doesn't let you write in their name: they, or the server's administrator, give that right	伺服器不允許您以對方的名義撰寫：此權限由本人或伺服器管理員授予
+	the server doesn't let you answer in their calendar: they give that right	伺服器不允許您在對方的行事曆中答覆：此權限由本人授予
+	this server doesn't take a delegate's answer: they answer it themselves, or you do in Outlook	此伺服器不接受代理人的答覆：由本人答覆，或由您在 Outlook 中答覆
+	the meeting was called off by its organizer	召集人已取消此會議
+	the meeting changed since this request	此會議在此要求之後已變更
+	their calendar doesn't open for you	您無法開啟對方的行事曆
+	you may only read their calendar	您只能讀取對方的行事曆
+	the meeting in their calendar isn't the one this message shows	對方行事曆中的會議不是此郵件所示的會議
+	the meeting isn't in their calendar	此會議不在對方的行事曆中
+	the server is being asked whom this was received for: try again in a moment	正在向伺服器查詢這是為誰接收的：請稍後再試
+	wait for the server's answer	請等待伺服器的答覆
+	connect first: the answer is given in their calendar, on the server	請先連線：答覆在伺服器上對方的行事曆中進行
+	this request names several occurrences of a series: answer it in Outlook	此要求涉及週期性會議的多個場次：請在 Outlook 中答覆
+	their calendar is being looked at: try again in a moment	正在查看對方的行事曆：請稍後再試
+	the server didn't answer in time	伺服器未及時答覆

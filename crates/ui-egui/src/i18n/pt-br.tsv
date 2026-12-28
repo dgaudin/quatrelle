@@ -5501,3 +5501,53 @@ Junk level	High	Alto
 	Read the delegates again	Ler os delegados de novo
 	Close delegates	Fechar os delegados
 Outlook folder	Journal	Diário
+	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	Não foi possível perguntar ao servidor para quem isto foi recebido ({error}). Uma resposta dada aqui é sua.
+	The server couldn't be asked whom this was received for: {error}	Não foi possível perguntar ao servidor para quem isto foi recebido: {error}
+	Asking the server whom this was received for…	Perguntando ao servidor para quem isto foi recebido…
+	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	O Microsoft 365 não deixa o Quatrelle responder em nome de outra pessoa: responda no Outlook.
+	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	Recebido para outra pessoa, de quem você é delegado. O Microsoft 365 não diz ao Quatrelle para quem, nem o deixa responder em nome dela: responda no Outlook.
+	Received for someone else, whom the server doesn't name: answer it in Outlook.	Recebido para outra pessoa, que o servidor não nomeia: responda no Outlook.
+	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	O calendário dessa pessoa é alterado pelo servidor dela, ou por ela: o Quatrelle não mexe nele daqui.
+	Received for {who}	Recebido para {who}
+	Look again	Olhar de novo
+	Answering in their name…	Respondendo em nome dela…
+	Looking at their calendar…	Olhando o calendário dela…
+	Accepted in their calendar.	Aceita no calendário dela.
+	Answered maybe in their calendar.	Respondida talvez no calendário dela.
+	Declined in their calendar.	Recusada no calendário dela.
+	It overlaps nothing in their calendar.	Não coincide com nada no calendário dela.
+	It overlaps another meeting in their calendar.	Coincide com outra reunião no calendário dela.
+	It overlaps other meetings in their calendar: {n}	Coincide com outras reuniões no calendário dela: {n}
+	You answer in their name, and the organizer may see that you did. The meeting is in their calendar, not in yours.	Você responde em nome dessa pessoa, e o organizador pode ver que foi você. A reunião está no calendário dela, não no seu.
+	The meeting was called off by its organizer.	O organizador cancelou a reunião.
+	The meeting isn't in their calendar: it was declined or deleted there, or their server didn't put it there. It can't be answered from here.	A reunião não está no calendário dela: foi recusada ou excluída lá, ou o servidor não a colocou. Não é possível responder daqui.
+	The meeting in their calendar isn't the one this message shows: its time, its organizer or its version is another. It can't be answered from here.	A reunião no calendário dela não é a desta mensagem: o horário, o organizador ou a versão é outro. Não é possível responder daqui.
+	Their calendar doesn't open for you: they give that right, by making you an editor of it.	O calendário dela não abre para você: é ela quem dá esse direito, tornando você editor.
+	You may only read their calendar: to answer in it, they make you an editor of it.	Você só pode ler o calendário dela: para responder nele, ela precisa tornar você editor.
+	Their calendar couldn't be looked at: {error}	Não foi possível olhar o calendário dela: {error}
+	In the name of {who}	Em nome de {who}
+	Accepted in the name of {who}	Aceita em nome de {who}
+	Answered maybe in the name of {who}	Respondida talvez em nome de {who}
+	Declined in the name of {who}	Recusada em nome de {who}
+	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	O servidor recebeu a resposta, mas o calendário de {who} não a mostra: confira lá.
+	The calendar of {who} has that answer already: nothing was sent.	O calendário de {who} já tem essa resposta: nada foi enviado.
+	Not answered in the name of {who}: this changed meanwhile, and nothing was sent. Look at it again, then answer.	Sem resposta em nome de {who}: isto mudou nesse meio-tempo e nada foi enviado. Olhe de novo e depois responda.
+	Not answered in the name of {who}, and nothing was sent: {error}	Sem resposta em nome de {who}, e nada foi enviado: {error}
+	The server didn't say whether it took the answer in the name of {who} ({error}): look at their calendar before answering again.	O servidor não disse se recebeu a resposta em nome de {who} ({error}): olhe o calendário antes de responder de novo.
+	Answer in someone else's name	Responder em nome de outra pessoa
+	Look again at their calendar	Olhar de novo o calendário dela
+	the server doesn't let you write in their name: they, or the server's administrator, give that right	o servidor não deixa você escrever em nome dela: quem dá esse direito é ela ou o administrador do servidor
+	the server doesn't let you answer in their calendar: they give that right	o servidor não deixa você responder no calendário dela: quem dá esse direito é ela
+	this server doesn't take a delegate's answer: they answer it themselves, or you do in Outlook	este servidor não aceita a resposta de um delegado: ela mesma responde, ou você no Outlook
+	the meeting was called off by its organizer	o organizador cancelou a reunião
+	the meeting changed since this request	a reunião mudou desde este pedido
+	their calendar doesn't open for you	o calendário dela não abre para você
+	you may only read their calendar	você só pode ler o calendário dela
+	the meeting in their calendar isn't the one this message shows	a reunião no calendário dela não é a desta mensagem
+	the meeting isn't in their calendar	a reunião não está no calendário dela
+	the server is being asked whom this was received for: try again in a moment	o servidor está sendo perguntado para quem isto foi recebido: tente de novo em instantes
+	wait for the server's answer	aguarde a resposta do servidor
+	connect first: the answer is given in their calendar, on the server	conecte-se primeiro: a resposta é dada no calendário dela, no servidor
+	this request names several occurrences of a series: answer it in Outlook	este pedido cita várias ocorrências de uma série: responda no Outlook
+	their calendar is being looked at: try again in a moment	o calendário dela está sendo olhado: tente de novo em instantes
+	the server didn't answer in time	o servidor não respondeu a tempo

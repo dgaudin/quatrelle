@@ -63,6 +63,7 @@ pub(crate) fn tour() {
         updates::tour(&mut a, &ctx);
         accounts::checking::tour(&mut a, &ctx);
         accounts::shared_mailboxes::delegates::tour(&mut a, &ctx);
+        meetings::for_someone::tour(&mut a, &ctx);
         cloud_tour(&mut a, &ctx);
         let projects = a.session.folder("sample", "Projects").cloned().unwrap();
         a.session.oauth_available = vec!["google".into()];

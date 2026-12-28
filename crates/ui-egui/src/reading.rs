@@ -30,6 +30,7 @@ mod invite;
 #[cfg(test)]
 pub(crate) use invite::all_day_label;
 use invite::invite_card;
+pub(crate) use invite::whole_name;
 mod long_text;
 mod people;
 pub(crate) mod pictures;

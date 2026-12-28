@@ -5501,3 +5501,53 @@ Junk level	High	높음
 	Read the delegates again	대리인 다시 읽기
 	Close delegates	대리인 닫기
 Outlook folder	Journal	업무 일지
+	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	누구에게 온 것인지 서버에 물을 수 없었습니다({error}). 여기서 하는 응답은 본인의 응답입니다.
+	The server couldn't be asked whom this was received for: {error}	누구에게 온 것인지 서버에 물을 수 없었습니다: {error}
+	Asking the server whom this was received for…	누구에게 온 것인지 서버에 묻는 중…
+	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	Microsoft 365에서는 Quatrelle이 다른 사람의 이름으로 응답할 수 없습니다. Outlook에서 응답하세요.
+	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	대리인으로서 다른 사람 대신 받았습니다. Microsoft 365는 누구에게 온 것인지 Quatrelle에 알려 주지 않으며, 그 사람의 이름으로 응답하는 것도 허용하지 않습니다. Outlook에서 응답하세요.
+	Received for someone else, whom the server doesn't name: answer it in Outlook.	다른 사람에게 온 것이지만 서버가 누구인지 알려 주지 않습니다. Outlook에서 응답하세요.
+	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	상대방의 일정은 상대방의 서버나 본인이 변경합니다. Quatrelle은 여기서 아무것도 바꾸지 않습니다.
+	Received for {who}	{who} 앞으로 받음
+	Look again	다시 보기
+	Answering in their name…	상대방의 이름으로 응답하는 중…
+	Looking at their calendar…	상대방의 일정을 확인하는 중…
+	Accepted in their calendar.	상대방의 일정에서 수락되었습니다.
+	Answered maybe in their calendar.	상대방의 일정에서 미정으로 응답되었습니다.
+	Declined in their calendar.	상대방의 일정에서 거절되었습니다.
+	It overlaps nothing in their calendar.	상대방의 일정에 겹치는 것이 없습니다.
+	It overlaps another meeting in their calendar.	상대방의 일정에 있는 다른 모임과 겹칩니다.
+	It overlaps other meetings in their calendar: {n}	상대방의 일정에서 겹치는 다른 모임: {n}
+	You answer in their name, and the organizer may see that you did. The meeting is in their calendar, not in yours.	상대방의 이름으로 응답하며, 주최자는 응답한 사람이 본인임을 알 수 있습니다. 모임은 내 일정이 아니라 상대방의 일정에 있습니다.
+	The meeting was called off by its organizer.	주최자가 모임을 취소했습니다.
+	The meeting isn't in their calendar: it was declined or deleted there, or their server didn't put it there. It can't be answered from here.	모임이 상대방의 일정에 없습니다. 거기서 거절되거나 삭제되었거나, 서버가 넣지 않았습니다. 여기서는 응답할 수 없습니다.
+	The meeting in their calendar isn't the one this message shows: its time, its organizer or its version is another. It can't be answered from here.	상대방의 일정에 있는 모임은 이 메시지의 모임과 다릅니다(시간, 주최자 또는 버전이 다름). 여기서는 응답할 수 없습니다.
+	Their calendar doesn't open for you: they give that right, by making you an editor of it.	상대방의 일정을 열 수 없습니다. 상대방이 편집자로 지정해야 열 수 있습니다.
+	You may only read their calendar: to answer in it, they make you an editor of it.	상대방의 일정은 읽기만 할 수 있습니다. 응답하려면 상대방이 편집자로 지정해야 합니다.
+	Their calendar couldn't be looked at: {error}	상대방의 일정을 확인할 수 없었습니다: {error}
+	In the name of {who}	{who}의 이름으로
+	Accepted in the name of {who}	{who}의 이름으로 수락했습니다
+	Answered maybe in the name of {who}	{who}의 이름으로 미정으로 응답했습니다
+	Declined in the name of {who}	{who}의 이름으로 거절했습니다
+	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	서버가 응답을 받았지만 {who}의 일정에 표시되지 않습니다. 일정에서 확인하세요.
+	The calendar of {who} has that answer already: nothing was sent.	{who}의 일정에 이미 그 응답이 있습니다. 아무것도 보내지 않았습니다.
+	Not answered in the name of {who}: this changed meanwhile, and nothing was sent. Look at it again, then answer.	{who}의 이름으로 응답하지 않았습니다. 그사이 내용이 바뀌어 아무것도 보내지 않았습니다. 다시 확인한 후 응답하세요.
+	Not answered in the name of {who}, and nothing was sent: {error}	{who}의 이름으로 응답하지 않았으며 아무것도 보내지 않았습니다: {error}
+	The server didn't say whether it took the answer in the name of {who} ({error}): look at their calendar before answering again.	{who}의 이름으로 한 응답을 서버가 받았는지 알려 주지 않았습니다({error}). 다시 응답하기 전에 일정을 확인하세요.
+	Answer in someone else's name	다른 사람의 이름으로 응답
+	Look again at their calendar	상대방의 일정 다시 보기
+	the server doesn't let you write in their name: they, or the server's administrator, give that right	서버가 상대방의 이름으로 쓰는 것을 허용하지 않습니다. 이 권한은 본인이나 서버 관리자가 줍니다
+	the server doesn't let you answer in their calendar: they give that right	서버가 상대방의 일정에서 응답하는 것을 허용하지 않습니다. 이 권한은 본인이 줍니다
+	this server doesn't take a delegate's answer: they answer it themselves, or you do in Outlook	이 서버는 대리인의 응답을 받지 않습니다. 본인이 응답하거나 Outlook에서 응답하세요
+	the meeting was called off by its organizer	주최자가 모임을 취소했습니다
+	the meeting changed since this request	이 요청 이후 모임이 변경되었습니다
+	their calendar doesn't open for you	상대방의 일정을 열 수 없습니다
+	you may only read their calendar	상대방의 일정은 읽기만 할 수 있습니다
+	the meeting in their calendar isn't the one this message shows	상대방의 일정에 있는 모임은 이 메시지의 모임과 다릅니다
+	the meeting isn't in their calendar	모임이 상대방의 일정에 없습니다
+	the server is being asked whom this was received for: try again in a moment	누구에게 온 것인지 서버에 묻는 중입니다. 잠시 후 다시 시도하세요
+	wait for the server's answer	서버의 응답을 기다리세요
+	connect first: the answer is given in their calendar, on the server	먼저 연결하세요. 응답은 서버에 있는 상대방의 일정에서 이루어집니다
+	this request names several occurrences of a series: answer it in Outlook	이 요청은 되풀이 모임의 여러 회차를 가리킵니다. Outlook에서 응답하세요
+	their calendar is being looked at: try again in a moment	상대방의 일정을 확인하는 중입니다. 잠시 후 다시 시도하세요
+	the server didn't answer in time	서버가 제시간에 응답하지 않았습니다

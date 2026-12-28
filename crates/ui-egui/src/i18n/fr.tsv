@@ -5501,3 +5501,53 @@ Junk level	High	Élevé
 	Change delegates	Modifier les délégués
 	Read the delegates again	Relire les délégués
 	Close delegates	Fermer les délégués
+	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	Impossible de demander au serveur pour qui ce message a été reçu ({error}). Une réponse donnée ici est la vôtre.
+	The server couldn't be asked whom this was received for: {error}	Impossible de demander au serveur pour qui ce message a été reçu : {error}
+	Asking the server whom this was received for…	Quatrelle demande au serveur pour qui ce message a été reçu…
+	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	Microsoft 365 ne permet pas à Quatrelle de répondre au nom de quelqu’un d’autre : répondez dans Outlook.
+	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	Reçu pour quelqu’un dont vous êtes le délégué. Microsoft 365 ne dit pas à Quatrelle pour qui, et ne lui permet pas de répondre en son nom : répondez dans Outlook.
+	Received for someone else, whom the server doesn't name: answer it in Outlook.	Reçu pour quelqu’un d’autre, que le serveur ne nomme pas : répondez dans Outlook.
+	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	Le calendrier de cette personne est modifié par son serveur, ou par elle : Quatrelle n’y change rien d’ici.
+	Received for {who}	Reçu pour {who}
+	Look again	Regarder à nouveau
+	Answering in their name…	Réponse en son nom…
+	Looking at their calendar…	Lecture de son calendrier…
+	Accepted in their calendar.	Accepté dans son calendrier.
+	Answered maybe in their calendar.	Répondu peut-être dans son calendrier.
+	Declined in their calendar.	Refusé dans son calendrier.
+	It overlaps nothing in their calendar.	Aucun conflit dans son calendrier.
+	It overlaps another meeting in their calendar.	En conflit avec une autre réunion de son calendrier.
+	It overlaps other meetings in their calendar: {n}	En conflit avec d’autres réunions de son calendrier : {n}
+	You answer in their name, and the organizer may see that you did. The meeting is in their calendar, not in yours.	Vous répondez au nom de cette personne, et l’organisateur peut voir que c’est vous. La réunion est dans son calendrier, pas dans le vôtre.
+	The meeting was called off by its organizer.	L’organisateur a annulé la réunion.
+	The meeting isn't in their calendar: it was declined or deleted there, or their server didn't put it there. It can't be answered from here.	La réunion n’est pas dans son calendrier : elle y a été refusée ou supprimée, ou son serveur ne l’y a pas mise. Impossible d’y répondre d’ici.
+	The meeting in their calendar isn't the one this message shows: its time, its organizer or its version is another. It can't be answered from here.	La réunion de son calendrier n’est pas celle de ce message : l’heure, l’organisateur ou la version diffère. Impossible d’y répondre d’ici.
+	Their calendar doesn't open for you: they give that right, by making you an editor of it.	Son calendrier ne s’ouvre pas pour vous : c’est à cette personne de vous en donner le droit, comme éditeur.
+	You may only read their calendar: to answer in it, they make you an editor of it.	Vous pouvez seulement lire son calendrier : pour y répondre, cette personne doit vous en faire éditeur.
+	Their calendar couldn't be looked at: {error}	Impossible de regarder son calendrier : {error}
+	In the name of {who}	Au nom de : {who}
+	Accepted in the name of {who}	Accepté pour {who}
+	Answered maybe in the name of {who}	Répondu peut-être pour {who}
+	Declined in the name of {who}	Refusé pour {who}
+	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	Le serveur a pris la réponse pour {who}, mais son calendrier ne la montre pas : vérifiez-la là-bas.
+	The calendar of {who} has that answer already: nothing was sent.	Cette réponse est déjà donnée pour {who} : rien n’a été envoyé.
+	Not answered in the name of {who}: this changed meanwhile, and nothing was sent. Look at it again, then answer.	Pas de réponse pour {who} : la situation a changé entre-temps, et rien n’a été envoyé. Regardez à nouveau, puis répondez.
+	Not answered in the name of {who}, and nothing was sent: {error}	Pas de réponse pour {who}, et rien n’a été envoyé : {error}
+	The server didn't say whether it took the answer in the name of {who} ({error}): look at their calendar before answering again.	Le serveur n’a pas dit s’il a pris la réponse pour {who} ({error}) : regardez son calendrier avant de répondre à nouveau.
+	Answer in someone else's name	Répondre au nom de quelqu’un
+	Look again at their calendar	Regarder à nouveau son calendrier
+	the server doesn't let you write in their name: they, or the server's administrator, give that right	le serveur ne vous laisse pas écrire en son nom : c’est à cette personne, ou à l’administrateur du serveur, d’en donner le droit
+	the server doesn't let you answer in their calendar: they give that right	le serveur ne vous laisse pas répondre dans son calendrier : c’est à cette personne d’en donner le droit
+	this server doesn't take a delegate's answer: they answer it themselves, or you do in Outlook	ce serveur n’accepte pas la réponse d’un délégué : cette personne répond elle-même, ou vous répondez dans Outlook
+	the meeting was called off by its organizer	l’organisateur a annulé la réunion
+	the meeting changed since this request	la réunion a changé depuis cette demande
+	their calendar doesn't open for you	son calendrier ne s’ouvre pas pour vous
+	you may only read their calendar	vous pouvez seulement lire son calendrier
+	the meeting in their calendar isn't the one this message shows	la réunion de son calendrier n’est pas celle de ce message
+	the meeting isn't in their calendar	la réunion n’est pas dans son calendrier
+	the server is being asked whom this was received for: try again in a moment	Quatrelle demande au serveur pour qui ce message a été reçu : réessayez dans un instant
+	wait for the server's answer	attendez la réponse du serveur
+	connect first: the answer is given in their calendar, on the server	connectez-vous d’abord : la réponse se donne dans son calendrier, sur le serveur
+	this request names several occurrences of a series: answer it in Outlook	cette demande porte sur plusieurs occurrences d’une série : répondez dans Outlook
+	their calendar is being looked at: try again in a moment	lecture de son calendrier en cours : réessayez dans un instant
+	the server didn't answer in time	le serveur n’a pas répondu à temps

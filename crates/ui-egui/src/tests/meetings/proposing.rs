@@ -44,6 +44,14 @@ pub(super) fn deliver(a: &mut MailApp, from: (&str, &str), method: &str, event: 
     store.write_body(&key, &raw).unwrap();
     a.session.apply(MailEvent::FolderChanged { account: account.into(), folder: "INBOX".into() });
     a.run("list.open", json!({"key": key.to_id()}));
+    // On Exchange, its server says it came for the user.
+    use quatrelle_engine::model::job::{ReceivedFor, Whose};
+    for j in a.session.take_jobs() {
+        if let quatrelle_engine::model::Job::ReceivedFor { account, ask, messages, .. } = j {
+            let own = messages.into_iter().map(|(k, _)| (k, Ok(ReceivedFor { whose: Whose::Own, meeting: None }))).collect();
+            a.session.apply(MailEvent::ReceivedFor { account, ask, told: own });
+        }
+    }
 }
 
 /// The texts a frame drew.

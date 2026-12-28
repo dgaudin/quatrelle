@@ -5499,3 +5499,53 @@ Junk level	High	גבוהה
 	Read the delegates again	קריאה חוזרת של הנציגים המורשים
 	Close delegates	סגירת הנציגים המורשים
 Outlook folder	Notes	פתקים
+	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	לא ניתן היה לשאול את השרת עבור מי זה התקבל ({error}). תשובה שניתנת כאן היא שלך.
+	The server couldn't be asked whom this was received for: {error}	לא ניתן היה לשאול את השרת עבור מי זה התקבל: {error}
+	Asking the server whom this was received for…	השרת נשאל עבור מי זה התקבל…
+	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	Microsoft 365 לא מאפשר ל-Quatrelle לענות בשם אדם אחר: יש לענות ב-Outlook.
+	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	התקבל עבור אדם אחר, בתפקיד נציג מורשה שלו. Microsoft 365 לא אומר ל-Quatrelle עבור מי, ולא מאפשר לו לענות בשמו: יש לענות ב-Outlook.
+	Received for someone else, whom the server doesn't name: answer it in Outlook.	התקבל עבור אדם אחר, שהשרת לא נוקב בשמו: יש לענות ב-Outlook.
+	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	היומן של אדם זה משתנה בידי השרת שלו או בידיו: Quatrelle לא עושה בו דבר מכאן.
+	Received for {who}	התקבל עבור {who}
+	Look again	בדיקה חוזרת
+	Answering in their name…	עונה בשמו…
+	Looking at their calendar…	בודק את היומן שלו…
+	Accepted in their calendar.	התקבלה ביומן שלו.
+	Answered maybe in their calendar.	נענתה ב״אולי״ ביומן שלו.
+	Declined in their calendar.	נדחתה ביומן שלו.
+	It overlaps nothing in their calendar.	אין חפיפה ביומן שלו.
+	It overlaps another meeting in their calendar.	חופפת לפגישה אחרת ביומן שלו.
+	It overlaps other meetings in their calendar: {n}	חופפת לפגישות אחרות ביומן שלו: {n}
+	You answer in their name, and the organizer may see that you did. The meeting is in their calendar, not in yours.	התשובה ניתנת בשם אדם זה, והמארגן עשוי לראות מי נתן אותה. הפגישה נמצאת ביומן שלו, לא ביומן שלך.
+	The meeting was called off by its organizer.	המארגן ביטל את הפגישה.
+	The meeting isn't in their calendar: it was declined or deleted there, or their server didn't put it there. It can't be answered from here.	הפגישה לא נמצאת ביומן שלו: היא נדחתה או נמחקה שם, או שהשרת לא הכניס אותה. לא ניתן לענות עליה מכאן.
+	The meeting in their calendar isn't the one this message shows: its time, its organizer or its version is another. It can't be answered from here.	הפגישה ביומן שלו אינה זו שבהודעה הזאת: השעה, המארגן או הגרסה שונים. לא ניתן לענות עליה מכאן.
+	Their calendar doesn't open for you: they give that right, by making you an editor of it.	היומן שלו לא נפתח עבורך: הוא נותן את הזכות הזאת, בהרשאת עורך.
+	You may only read their calendar: to answer in it, they make you an editor of it.	ניתן רק לקרוא את היומן שלו: כדי לענות בו, עליו לתת לך הרשאת עורך.
+	Their calendar couldn't be looked at: {error}	לא ניתן היה לבדוק את היומן שלו: {error}
+	In the name of {who}	בשם {who}
+	Accepted in the name of {who}	התקבלה בשם {who}
+	Answered maybe in the name of {who}	נענתה ב״אולי״ בשם {who}
+	Declined in the name of {who}	נדחתה בשם {who}
+	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	השרת קיבל את התשובה, אבל היומן של {who} לא מציג אותה: יש לבדוק שם.
+	The calendar of {who} has that answer already: nothing was sent.	ביומן של {who} כבר יש התשובה הזאת: לא נשלח דבר.
+	Not answered in the name of {who}: this changed meanwhile, and nothing was sent. Look at it again, then answer.	לא נענתה בשם {who}: משהו השתנה בינתיים ולא נשלח דבר. יש לבדוק שוב ואז לענות.
+	Not answered in the name of {who}, and nothing was sent: {error}	לא נענתה בשם {who}, ולא נשלח דבר: {error}
+	The server didn't say whether it took the answer in the name of {who} ({error}): look at their calendar before answering again.	השרת לא אמר אם קיבל את התשובה בשם {who} ({error}): יש לבדוק את היומן לפני שעונים שוב.
+	Answer in someone else's name	מענה בשם אדם אחר
+	Look again at their calendar	בדיקה חוזרת של היומן שלו
+	the server doesn't let you write in their name: they, or the server's administrator, give that right	השרת לא מאפשר לך לכתוב בשמו: את הזכות הזאת נותן הוא או מנהל השרת
+	the server doesn't let you answer in their calendar: they give that right	השרת לא מאפשר לך לענות ביומן שלו: את הזכות הזאת נותן הוא
+	this server doesn't take a delegate's answer: they answer it themselves, or you do in Outlook	השרת הזה לא מקבל תשובה של נציג: הוא עונה בעצמו, או שעונים ב-Outlook
+	the meeting was called off by its organizer	המארגן ביטל את הפגישה
+	the meeting changed since this request	הפגישה השתנתה מאז הבקשה הזאת
+	their calendar doesn't open for you	היומן שלו לא נפתח עבורך
+	you may only read their calendar	ניתן רק לקרוא את היומן שלו
+	the meeting in their calendar isn't the one this message shows	הפגישה ביומן שלו אינה זו שבהודעה הזאת
+	the meeting isn't in their calendar	הפגישה לא נמצאת ביומן שלו
+	the server is being asked whom this was received for: try again in a moment	השרת נשאל עבור מי זה התקבל: יש לנסות שוב בעוד רגע
+	wait for the server's answer	יש להמתין לתשובת השרת
+	connect first: the answer is given in their calendar, on the server	יש להתחבר קודם: התשובה ניתנת ביומן שלו, בשרת
+	this request names several occurrences of a series: answer it in Outlook	הבקשה הזאת מציינת כמה מופעים של סדרה: יש לענות ב-Outlook
+	their calendar is being looked at: try again in a moment	היומן שלו נבדק כעת: יש לנסות שוב בעוד רגע
+	the server didn't answer in time	השרת לא ענה בזמן

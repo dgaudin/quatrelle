@@ -5499,3 +5499,53 @@ Junk level	High	Hoog
 	Change delegates	Gedelegeerden wijzigen
 	Read the delegates again	Gedelegeerden opnieuw lezen
 	Close delegates	Gedelegeerden sluiten
+	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	De server kon niet worden gevraagd voor wie dit is ontvangen ({error}). Een antwoord hier is van jezelf.
+	The server couldn't be asked whom this was received for: {error}	De server kon niet worden gevraagd voor wie dit is ontvangen: {error}
+	Asking the server whom this was received for…	De server wordt gevraagd voor wie dit is ontvangen…
+	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	Microsoft 365 laat Quatrelle niet namens iemand anders antwoorden: antwoord in Outlook.
+	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	Ontvangen voor iemand anders, van wie je de gedelegeerde bent. Microsoft 365 vertelt Quatrelle niet voor wie, en laat het niet namens die persoon antwoorden: antwoord in Outlook.
+	Received for someone else, whom the server doesn't name: answer it in Outlook.	Ontvangen voor iemand anders, die de server niet noemt: antwoord in Outlook.
+	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	De agenda van die persoon wordt gewijzigd door de server of door de persoon zelf: Quatrelle doet er van hieruit niets aan.
+	Received for {who}	Ontvangen voor {who}
+	Look again	Opnieuw kijken
+	Answering in their name…	Antwoorden namens die persoon…
+	Looking at their calendar…	De agenda van die persoon wordt bekeken…
+	Accepted in their calendar.	Geaccepteerd in de agenda van die persoon.
+	Answered maybe in their calendar.	Met misschien beantwoord in de agenda van die persoon.
+	Declined in their calendar.	Geweigerd in de agenda van die persoon.
+	It overlaps nothing in their calendar.	Overlapt met niets in de agenda van die persoon.
+	It overlaps another meeting in their calendar.	Overlapt met een andere vergadering in de agenda van die persoon.
+	It overlaps other meetings in their calendar: {n}	Overlapt met andere vergaderingen in de agenda van die persoon: {n}
+	You answer in their name, and the organizer may see that you did. The meeting is in their calendar, not in yours.	Je antwoordt namens die persoon, en de organisator kan zien dat jij het deed. De vergadering staat in de agenda van die persoon, niet in die van jou.
+	The meeting was called off by its organizer.	De organisator heeft de vergadering afgelast.
+	The meeting isn't in their calendar: it was declined or deleted there, or their server didn't put it there. It can't be answered from here.	De vergadering staat niet in de agenda van die persoon: ze is daar geweigerd of verwijderd, of de server heeft ze er niet in gezet. Antwoorden kan van hieruit niet.
+	The meeting in their calendar isn't the one this message shows: its time, its organizer or its version is another. It can't be answered from here.	De vergadering in de agenda van die persoon is niet die van dit bericht: de tijd, de organisator of de versie is anders. Antwoorden kan van hieruit niet.
+	Their calendar doesn't open for you: they give that right, by making you an editor of it.	De agenda van die persoon gaat voor jou niet open: de persoon geeft dat recht, door je er redacteur van te maken.
+	You may only read their calendar: to answer in it, they make you an editor of it.	Je mag de agenda van die persoon alleen lezen: om erin te antwoorden, moet de persoon je redacteur maken.
+	Their calendar couldn't be looked at: {error}	De agenda van die persoon kon niet worden bekeken: {error}
+	In the name of {who}	Namens {who}
+	Accepted in the name of {who}	Geaccepteerd namens {who}
+	Answered maybe in the name of {who}	Met misschien geantwoord namens {who}
+	Declined in the name of {who}	Geweigerd namens {who}
+	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	De server heeft het antwoord aangenomen, maar de agenda van {who} toont het niet: kijk het daar na.
+	The calendar of {who} has that answer already: nothing was sent.	De agenda van {who} heeft dat antwoord al: er is niets verzonden.
+	Not answered in the name of {who}: this changed meanwhile, and nothing was sent. Look at it again, then answer.	Niet geantwoord namens {who}: dit is intussen veranderd en er is niets verzonden. Kijk opnieuw en antwoord dan.
+	Not answered in the name of {who}, and nothing was sent: {error}	Niet geantwoord namens {who}, en er is niets verzonden: {error}
+	The server didn't say whether it took the answer in the name of {who} ({error}): look at their calendar before answering again.	De server zei niet of hij het antwoord namens {who} heeft aangenomen ({error}): bekijk de agenda voordat je opnieuw antwoordt.
+	Answer in someone else's name	Antwoorden namens iemand anders
+	Look again at their calendar	Opnieuw in de agenda van die persoon kijken
+	the server doesn't let you write in their name: they, or the server's administrator, give that right	de server laat je niet namens die persoon schrijven: de persoon zelf of de beheerder van de server geeft dat recht
+	the server doesn't let you answer in their calendar: they give that right	de server laat je niet in de agenda van die persoon antwoorden: de persoon zelf geeft dat recht
+	this server doesn't take a delegate's answer: they answer it themselves, or you do in Outlook	deze server neemt geen antwoord van een gedelegeerde aan: de persoon antwoordt zelf, of jij in Outlook
+	the meeting was called off by its organizer	de organisator heeft de vergadering afgelast
+	the meeting changed since this request	de vergadering is sinds dit verzoek veranderd
+	their calendar doesn't open for you	de agenda van die persoon gaat voor jou niet open
+	you may only read their calendar	je mag de agenda van die persoon alleen lezen
+	the meeting in their calendar isn't the one this message shows	de vergadering in de agenda van die persoon is niet die van dit bericht
+	the meeting isn't in their calendar	de vergadering staat niet in de agenda van die persoon
+	the server is being asked whom this was received for: try again in a moment	de server wordt gevraagd voor wie dit is ontvangen: probeer het zo opnieuw
+	wait for the server's answer	wacht op het antwoord van de server
+	connect first: the answer is given in their calendar, on the server	maak eerst verbinding: het antwoord wordt gegeven in de agenda van die persoon, op de server
+	this request names several occurrences of a series: answer it in Outlook	dit verzoek noemt meerdere keren van een reeks: antwoord in Outlook
+	their calendar is being looked at: try again in a moment	de agenda van die persoon wordt bekeken: probeer het zo opnieuw
+	the server didn't answer in time	de server antwoordde niet op tijd

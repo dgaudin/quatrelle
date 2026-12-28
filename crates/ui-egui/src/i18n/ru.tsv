@@ -5503,3 +5503,53 @@ Junk level	High	Высокий
 	Read the delegates again	Прочитать делегатов снова
 	Close delegates	Закрыть делегатов
 Outlook folder	Journal	Дневник
+	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	Не удалось спросить у сервера, для кого это получено ({error}). Ответ, данный здесь, будет вашим.
+	The server couldn't be asked whom this was received for: {error}	Не удалось спросить у сервера, для кого это получено: {error}
+	Asking the server whom this was received for…	Запрос к серверу: для кого это получено…
+	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	Microsoft 365 не позволяет Quatrelle отвечать от имени другого человека: ответьте в Outlook.
+	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	Получено для другого человека, чьим делегатом вы являетесь. Microsoft 365 не сообщает Quatrelle, для кого, и не позволяет отвечать от его имени: ответьте в Outlook.
+	Received for someone else, whom the server doesn't name: answer it in Outlook.	Получено для другого человека, которого сервер не называет: ответьте в Outlook.
+	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	Календарь этого человека меняет его сервер или он сам: отсюда Quatrelle ничего в нём не делает.
+	Received for {who}	Получено для {who}
+	Look again	Посмотреть снова
+	Answering in their name…	Ответ от его имени…
+	Looking at their calendar…	Просмотр его календаря…
+	Accepted in their calendar.	Принято в его календаре.
+	Answered maybe in their calendar.	В его календаре ответ «возможно».
+	Declined in their calendar.	Отклонено в его календаре.
+	It overlaps nothing in their calendar.	В его календаре ничего не пересекается.
+	It overlaps another meeting in their calendar.	Пересекается с другой встречей в его календаре.
+	It overlaps other meetings in their calendar: {n}	Пересекается с другими встречами в его календаре: {n}
+	You answer in their name, and the organizer may see that you did. The meeting is in their calendar, not in yours.	Вы отвечаете от имени этого человека, и организатор может увидеть, что это сделали вы. Встреча находится в его календаре, а не в вашем.
+	The meeting was called off by its organizer.	Организатор отменил встречу.
+	The meeting isn't in their calendar: it was declined or deleted there, or their server didn't put it there. It can't be answered from here.	Встречи нет в его календаре: её там отклонили или удалили, либо сервер её туда не поместил. Ответить отсюда нельзя.
+	The meeting in their calendar isn't the one this message shows: its time, its organizer or its version is another. It can't be answered from here.	Встреча в его календаре не та, что в этом сообщении: другое время, другой организатор или другая версия. Ответить отсюда нельзя.
+	Their calendar doesn't open for you: they give that right, by making you an editor of it.	Его календарь для вас не открывается: это право даёт он сам, сделав вас редактором.
+	You may only read their calendar: to answer in it, they make you an editor of it.	Вы можете только читать его календарь: чтобы отвечать в нём, он должен сделать вас редактором.
+	Their calendar couldn't be looked at: {error}	Не удалось посмотреть его календарь: {error}
+	In the name of {who}	От имени {who}
+	Accepted in the name of {who}	Принято от имени {who}
+	Answered maybe in the name of {who}	Ответ «возможно» от имени {who}
+	Declined in the name of {who}	Отклонено от имени {who}
+	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	Сервер принял ответ, но в календаре {who} его не видно: проверьте его там.
+	The calendar of {who} has that answer already: nothing was sent.	В календаре {who} этот ответ уже есть: ничего не отправлено.
+	Not answered in the name of {who}: this changed meanwhile, and nothing was sent. Look at it again, then answer.	Ответ от имени {who} не дан: за это время что-то изменилось, и ничего не отправлено. Посмотрите снова, затем ответьте.
+	Not answered in the name of {who}, and nothing was sent: {error}	Ответ от имени {who} не дан, и ничего не отправлено: {error}
+	The server didn't say whether it took the answer in the name of {who} ({error}): look at their calendar before answering again.	Сервер не сообщил, принял ли он ответ от имени {who} ({error}): посмотрите календарь, прежде чем отвечать снова.
+	Answer in someone else's name	Ответить от имени другого человека
+	Look again at their calendar	Снова посмотреть его календарь
+	the server doesn't let you write in their name: they, or the server's administrator, give that right	сервер не позволяет вам писать от его имени: это право даёт он сам или администратор сервера
+	the server doesn't let you answer in their calendar: they give that right	сервер не позволяет вам отвечать в его календаре: это право даёт он сам
+	this server doesn't take a delegate's answer: they answer it themselves, or you do in Outlook	этот сервер не принимает ответ делегата: человек отвечает сам или вы отвечаете в Outlook
+	the meeting was called off by its organizer	организатор отменил встречу
+	the meeting changed since this request	встреча изменилась после этого запроса
+	their calendar doesn't open for you	его календарь для вас не открывается
+	you may only read their calendar	вы можете только читать его календарь
+	the meeting in their calendar isn't the one this message shows	встреча в его календаре не та, что в этом сообщении
+	the meeting isn't in their calendar	встречи нет в его календаре
+	the server is being asked whom this was received for: try again in a moment	сервер спрашивают, для кого это получено: повторите через мгновение
+	wait for the server's answer	дождитесь ответа сервера
+	connect first: the answer is given in their calendar, on the server	сначала подключитесь: ответ даётся в его календаре, на сервере
+	this request names several occurrences of a series: answer it in Outlook	этот запрос называет несколько повторений серии: ответьте в Outlook
+	their calendar is being looked at: try again in a moment	его календарь просматривается: повторите через мгновение
+	the server didn't answer in time	сервер не ответил вовремя

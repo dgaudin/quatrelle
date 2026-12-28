@@ -3,10 +3,11 @@
 //! Answering an invitation: each answer (Accept, Tentative, Decline) opens a menu of how its
 //! organizer is told, wherever it's offered (the invitation's card, the meeting's window and
 //! dialog, its menu in the calendar): with a few words written first ([`AnswerForm`]), at once,
-//! or not at all. The commands (`invite.respond`, `event.respond`) open nothing: what's chosen or
+//! or not at all. The commands (`invite.respond`, `invite.respondFor`, `event.respond`) open nothing: what's chosen or
 //! written here is handed to them (`send`, `note`).
 
 use quatrelle_engine::model::MessageKey;
+use quatrelle_engine::model::job::Principal;
 use quatrelle_engine::model::pim::MAX_ANSWER_NOTE;
 
 use super::*;
@@ -36,6 +37,9 @@ pub struct AnswerForm {
     /// The invitation's message: answered only while it's the one open (its window's, or the
     /// reading pane's).
     pub key: Option<MessageKey>,
+    /// In whose name, when the invitation was received for someone else: said beside the words, and
+    /// to the command.
+    pub whose: Option<Principal>,
     pub summary: String,
     /// `accepted`, `tentative` or `declined`.
     pub answer: &'static str,
@@ -53,6 +57,7 @@ impl AnswerForm {
             uid: Some(uid.to_string()),
             copy: copy.clone(),
             key: None,
+            whose: None,
             summary: summary.to_string(),
             answer,
             note: String::new(),
@@ -73,8 +78,19 @@ impl AnswerForm {
         AnswerForm { uid: None, key: Some(key.clone()), ..AnswerForm::meeting("", summary, answer, &EventCopy::default()) }
     }
 
+    /// The answer, in someone else's name, to the invitation in the open message `key` received for them.
+    pub fn for_someone(key: &MessageKey, summary: &str, answer: &'static str, whose: &Principal) -> AnswerForm {
+        AnswerForm { whose: Some(whose.clone()), ..AnswerForm::invitation(key, summary, answer) }
+    }
+
     fn command(&self) -> &'static str {
-        if self.uid.is_some() { "event.respond" } else { "invite.respond" }
+        if self.whose.is_some() {
+            "invite.respondFor"
+        } else if self.uid.is_some() {
+            "event.respond"
+        } else {
+            "invite.respond"
+        }
     }
 
     /// The command's parameters; `send`: the organizer is told.
@@ -82,6 +98,9 @@ impl AnswerForm {
         let mut p = json!({"answer": self.answer});
         if let Some(uid) = &self.uid {
             p["uid"] = json!(uid);
+        }
+        if let Some(who) = &self.whose {
+            p["for"] = json!(who.address);
         }
         if !send {
             p["send"] = json!(false);
@@ -130,6 +149,10 @@ pub fn answer_note(ui: &mut Ui, f: &mut AnswerForm, s: &Session, t: &Tokens, act
         ui.label(RichText::new(tl!("Your answer:")).color(t.dim));
         ui.label(RichText::new(tl!(f.label())).color(t.text));
     });
+    if let Some(who) = &f.whose {
+        let line = tf!("In the name of {who}", who = crate::reading::whole_name(who));
+        ui.add(egui::Label::new(RichText::new(line).color(t.text)).wrap());
+    }
     ui.add_space(6.0);
     // A long message scrolls: its buttons stay in reach.
     let edit = egui::TextEdit::multiline(&mut f.note)

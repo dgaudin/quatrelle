@@ -16,6 +16,8 @@ use quatrelle_engine::MEETINGS_PROFILE;
 mod answering;
 /// A meeting its organizer called off: said so in the calendar, removed from it.
 mod cancelled;
+/// A request received for someone else, whose delegate the user is, on its card.
+pub(in crate::tests) mod for_someone;
 /// Forwarding a meeting from its card and from its menu.
 mod forwarding;
 /// Proposing a new time and forwarding from an invitation's own window.

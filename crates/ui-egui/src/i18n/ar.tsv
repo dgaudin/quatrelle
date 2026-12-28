@@ -5507,3 +5507,53 @@ Junk level	High	مرتفع
 	Read the delegates again	قراءة المفوَّضين مجددًا
 	Close delegates	إغلاق المفوَّضين
 Outlook folder	Journal	دفتر اليومية
+	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	تعذّر سؤال الخادم عمّن وصلت هذه الرسالة لأجله ({error}). الرد من هنا هو ردّك أنت.
+	The server couldn't be asked whom this was received for: {error}	تعذّر سؤال الخادم عمّن وصلت هذه الرسالة لأجله: {error}
+	Asking the server whom this was received for…	جارٍ سؤال الخادم عمّن وصلت هذه الرسالة لأجله…
+	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	لا يسمح Microsoft 365 لـ Quatrelle بالرد باسم شخص آخر: قم بالرد في Outlook.
+	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	وصلت لشخص آخر أنت مفوَّض عنه. لا يخبر Microsoft 365 تطبيق Quatrelle لمن هي، ولا يسمح له بالرد باسمه: قم بالرد في Outlook.
+	Received for someone else, whom the server doesn't name: answer it in Outlook.	وصلت لشخص آخر لا يسمّيه الخادم: قم بالرد في Outlook.
+	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	تقويم هذا الشخص يغيّره خادمه أو يغيّره هو: لا يفعل Quatrelle فيه شيئًا من هنا.
+	Received for {who}	وصلت لأجل {who}
+	Look again	النظر مجددًا
+	Answering in their name…	جارٍ الرد باسمه…
+	Looking at their calendar…	جارٍ النظر في تقويمه…
+	Accepted in their calendar.	مقبول في تقويمه.
+	Answered maybe in their calendar.	الرد في تقويمه: ربما.
+	Declined in their calendar.	مرفوض في تقويمه.
+	It overlaps nothing in their calendar.	لا يتداخل مع أي شيء في تقويمه.
+	It overlaps another meeting in their calendar.	يتداخل مع اجتماع آخر في تقويمه.
+	It overlaps other meetings in their calendar: {n}	يتداخل مع اجتماعات أخرى في تقويمه: {n}
+	You answer in their name, and the organizer may see that you did. The meeting is in their calendar, not in yours.	أنت ترد باسم هذا الشخص، وقد يرى المنظّم أنك من فعل ذلك. الاجتماع في تقويمه، لا في تقويمك.
+	The meeting was called off by its organizer.	ألغى المنظّم الاجتماع.
+	The meeting isn't in their calendar: it was declined or deleted there, or their server didn't put it there. It can't be answered from here.	الاجتماع ليس في تقويمه: رُفض أو حُذف هناك، أو لم يضعه خادمه فيه. لا يمكن الرد عليه من هنا.
+	The meeting in their calendar isn't the one this message shows: its time, its organizer or its version is another. It can't be answered from here.	الاجتماع الذي في تقويمه ليس الذي تعرضه هذه الرسالة: الوقت أو المنظّم أو الإصدار مختلف. لا يمكن الرد عليه من هنا.
+	Their calendar doesn't open for you: they give that right, by making you an editor of it.	لا يُفتح لك تقويمه: هو من يمنح هذا الحق بجعلك محررًا فيه.
+	You may only read their calendar: to answer in it, they make you an editor of it.	يمكنك قراءة تقويمه فقط: للرد فيه يجب أن يجعلك محررًا.
+	Their calendar couldn't be looked at: {error}	تعذّر النظر في تقويمه: {error}
+	In the name of {who}	باسم {who}
+	Accepted in the name of {who}	قُبل باسم {who}
+	Answered maybe in the name of {who}	رُدَّ بـ«ربما» باسم {who}
+	Declined in the name of {who}	رُفض باسم {who}
+	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	أخذ الخادم الرد، لكن تقويم {who} لا يعرضه: تحقّق منه هناك.
+	The calendar of {who} has that answer already: nothing was sent.	في تقويم {who} هذا الرد بالفعل: لم يُرسل شيء.
+	Not answered in the name of {who}: this changed meanwhile, and nothing was sent. Look at it again, then answer.	لم يُرَدّ باسم {who}: تغيّر الأمر في هذه الأثناء ولم يُرسل شيء. انظر مجددًا ثم قم بالرد.
+	Not answered in the name of {who}, and nothing was sent: {error}	لم يُرَدّ باسم {who} ولم يُرسل شيء: {error}
+	The server didn't say whether it took the answer in the name of {who} ({error}): look at their calendar before answering again.	لم يقل الخادم هل أخذ الرد باسم {who} ({error}): انظر في تقويمه قبل الرد مجددًا.
+	Answer in someone else's name	الرد باسم شخص آخر
+	Look again at their calendar	النظر مجددًا في تقويمه
+	the server doesn't let you write in their name: they, or the server's administrator, give that right	لا يسمح لك الخادم بالكتابة باسمه: يمنح هذا الحق الشخص نفسه أو مسؤول الخادم
+	the server doesn't let you answer in their calendar: they give that right	لا يسمح لك الخادم بالرد في تقويمه: يمنح هذا الحق الشخص نفسه
+	this server doesn't take a delegate's answer: they answer it themselves, or you do in Outlook	لا يقبل هذا الخادم رد المفوَّض: يرد الشخص بنفسه، أو ترد أنت في Outlook
+	the meeting was called off by its organizer	ألغى المنظّم الاجتماع
+	the meeting changed since this request	تغيّر الاجتماع منذ هذا الطلب
+	their calendar doesn't open for you	لا يُفتح لك تقويمه
+	you may only read their calendar	يمكنك قراءة تقويمه فقط
+	the meeting in their calendar isn't the one this message shows	الاجتماع الذي في تقويمه ليس الذي تعرضه هذه الرسالة
+	the meeting isn't in their calendar	الاجتماع ليس في تقويمه
+	the server is being asked whom this was received for: try again in a moment	يُسأل الخادم الآن عمّن وصلت هذه الرسالة لأجله: حاول مجددًا بعد لحظة
+	wait for the server's answer	انتظر رد الخادم
+	connect first: the answer is given in their calendar, on the server	اتصل أولاً: يُعطى الرد في تقويمه على الخادم
+	this request names several occurrences of a series: answer it in Outlook	يسمّي هذا الطلب عدة تكرارات من سلسلة: قم بالرد في Outlook
+	their calendar is being looked at: try again in a moment	يجري النظر في تقويمه: حاول مجددًا بعد لحظة
+	the server didn't answer in time	لم يرد الخادم في الوقت المناسب

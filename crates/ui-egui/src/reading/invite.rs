@@ -6,6 +6,9 @@
 
 use super::*;
 
+mod for_someone;
+pub(crate) use for_someone::whole_name;
+
 /// The day an all-day invitation falls on, as the interface writes it. The weekday and the day
 /// are cut out of the English text before it is translated: a translated day can hold spaces
 /// (Korean writes `2026. 10. 14.`).
@@ -57,6 +60,10 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
             });
         });
         ui.add_space(6.0);
+        // Received for someone else: for whom, first, and only what can be done in their name.
+        if !inv.organized && !for_someone::whose_card(ui, &inv, key, &t, acts) {
+            return;
+        }
         // One that can't be taken in says why, and offers nothing to do.
         if let Some(why) = inv.problem {
             let text = match why {
@@ -157,13 +164,7 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
             }
             _ => {
                 if let Some(who) = &inv.replier {
-                    let name = if who.name.is_empty() { who.email.clone() } else { who.name.clone() };
-                    let line = match who.partstat.as_str() {
-                        "ACCEPTED" => tf!("{name} accepted.", name = name),
-                        "DECLINED" => tf!("{name} declined.", name = name),
-                        "TENTATIVE" => tf!("{name} said maybe.", name = name),
-                        _ => tf!("{name} answered.", name = name),
-                    };
+                    let line = guests_answer(who);
                     ui.horizontal_wrapped(|ui| {
                         ui.label(RichText::new(line).color(t.text));
                         // The calendar has it already (recorded as it arrived): nothing to do.
@@ -178,6 +179,17 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
         }
     });
     ui.add_space(10.0);
+}
+
+/// What a guest answered, said.
+fn guests_answer(who: &quatrelle_engine::model::ical::Attendee) -> String {
+    let name = if who.name.is_empty() { who.email.clone() } else { who.name.clone() };
+    match who.partstat.as_str() {
+        "ACCEPTED" => tf!("{name} accepted.", name = name),
+        "DECLINED" => tf!("{name} declined.", name = name),
+        "TENTATIVE" => tf!("{name} said maybe.", name = name),
+        _ => tf!("{name} answered.", name = name),
+    }
 }
 
 /// Show the calendar on the day of a time.

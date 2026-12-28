@@ -5499,3 +5499,53 @@ Junk level	High	高
 	Read the delegates again	代理人を読み直す
 	Close delegates	代理人を閉じる
 Outlook folder	Journal	履歴
+	The server couldn't be asked whom this was received for ({error}). An answer given here is your own.	誰宛てに受信したものかをサーバーに確認できませんでした ({error})。ここでの返答はご自身のものになります。
+	The server couldn't be asked whom this was received for: {error}	誰宛てに受信したものかをサーバーに確認できませんでした: {error}
+	Asking the server whom this was received for…	誰宛てに受信したものかをサーバーに確認しています…
+	Microsoft 365 doesn't let Quatrelle answer in someone else's name: answer it in Outlook.	Microsoft 365 では、Quatrelle から他の人の名前で返答できません。Outlook で返答してください。
+	Received for someone else, whose delegate you are. Microsoft 365 doesn't tell Quatrelle for whom, nor let it answer in their name: answer it in Outlook.	代理人として、他の人の代わりに受信しました。Microsoft 365 は誰宛てかを Quatrelle に知らせず、その人の名前での返答も認めていません。Outlook で返答してください。
+	Received for someone else, whom the server doesn't name: answer it in Outlook.	他の人宛てに受信しましたが、サーバーはその人を示していません。Outlook で返答してください。
+	Their calendar is changed by their server, or by them: Quatrelle does nothing to it from here.	相手の予定表は、相手のサーバーまたは本人が変更します。ここから Quatrelle が変更することはありません。
+	Received for {who}	{who} 宛てに受信
+	Look again	もう一度確認
+	Answering in their name…	相手の名前で返答しています…
+	Looking at their calendar…	相手の予定表を確認しています…
+	Accepted in their calendar.	相手の予定表では承諾済みです。
+	Answered maybe in their calendar.	相手の予定表では仮承諾済みです。
+	Declined in their calendar.	相手の予定表では辞退済みです。
+	It overlaps nothing in their calendar.	相手の予定表に重なる予定はありません。
+	It overlaps another meeting in their calendar.	相手の予定表にある別の会議と重なっています。
+	It overlaps other meetings in their calendar: {n}	相手の予定表で重なっている別の会議: {n}
+	You answer in their name, and the organizer may see that you did. The meeting is in their calendar, not in yours.	相手の名前で返答します。返答したのがあなたであることは、開催者に見える場合があります。会議はあなたの予定表ではなく、相手の予定表にあります。
+	The meeting was called off by its organizer.	開催者が会議を取り消しました。
+	The meeting isn't in their calendar: it was declined or deleted there, or their server didn't put it there. It can't be answered from here.	会議は相手の予定表にありません。そこで辞退または削除されたか、サーバーが登録していません。ここからは返答できません。
+	The meeting in their calendar isn't the one this message shows: its time, its organizer or its version is another. It can't be answered from here.	相手の予定表にある会議は、このメッセージの会議と異なります (時刻、開催者、または版が違います)。ここからは返答できません。
+	Their calendar doesn't open for you: they give that right, by making you an editor of it.	相手の予定表を開けません。相手があなたを編集者にすると開けます。
+	You may only read their calendar: to answer in it, they make you an editor of it.	相手の予定表は閲覧のみ可能です。返答するには、相手があなたを編集者にする必要があります。
+	Their calendar couldn't be looked at: {error}	相手の予定表を確認できませんでした: {error}
+	In the name of {who}	{who} の名前で
+	Accepted in the name of {who}	{who} の名前で承諾しました
+	Answered maybe in the name of {who}	{who} の名前で仮承諾しました
+	Declined in the name of {who}	{who} の名前で辞退しました
+	The server took the answer, but the calendar of {who} doesn't show it: look at it there.	サーバーは返答を受け付けましたが、{who} の予定表に表示されていません。予定表で確認してください。
+	The calendar of {who} has that answer already: nothing was sent.	{who} の予定表には既にその返答があります。何も送信していません。
+	Not answered in the name of {who}: this changed meanwhile, and nothing was sent. Look at it again, then answer.	{who} の名前で返答しませんでした。その間に内容が変わったため、何も送信していません。もう一度確認してから返答してください。
+	Not answered in the name of {who}, and nothing was sent: {error}	{who} の名前で返答せず、何も送信していません: {error}
+	The server didn't say whether it took the answer in the name of {who} ({error}): look at their calendar before answering again.	{who} の名前での返答を受け付けたかどうか、サーバーから応答がありません ({error})。もう一度返答する前に予定表を確認してください。
+	Answer in someone else's name	他の人の名前で返答
+	Look again at their calendar	相手の予定表をもう一度確認
+	the server doesn't let you write in their name: they, or the server's administrator, give that right	サーバーは相手の名前での送信を認めていません。この権限は本人またはサーバーの管理者が与えます
+	the server doesn't let you answer in their calendar: they give that right	サーバーは相手の予定表での返答を認めていません。この権限は本人が与えます
+	this server doesn't take a delegate's answer: they answer it themselves, or you do in Outlook	このサーバーは代理人の返答を受け付けません。本人が返答するか、Outlook で返答してください
+	the meeting was called off by its organizer	開催者が会議を取り消しました
+	the meeting changed since this request	この依頼の後に会議が変更されました
+	their calendar doesn't open for you	相手の予定表を開けません
+	you may only read their calendar	相手の予定表は閲覧のみ可能です
+	the meeting in their calendar isn't the one this message shows	相手の予定表にある会議は、このメッセージの会議と異なります
+	the meeting isn't in their calendar	会議は相手の予定表にありません
+	the server is being asked whom this was received for: try again in a moment	誰宛てに受信したものかをサーバーに確認しています。少し待ってからもう一度お試しください
+	wait for the server's answer	サーバーの応答をお待ちください
+	connect first: the answer is given in their calendar, on the server	先に接続してください。返答はサーバー上の相手の予定表で行います
+	this request names several occurrences of a series: answer it in Outlook	この依頼は定期的な会議の複数の回を指しています。Outlook で返答してください
+	their calendar is being looked at: try again in a moment	相手の予定表を確認しています。少し待ってからもう一度お試しください
+	the server didn't answer in time	サーバーが時間内に応答しませんでした
