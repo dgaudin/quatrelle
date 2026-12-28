@@ -52,43 +52,6 @@ pub struct Merge {
     pub problem: Option<String>,
 }
 
-/// Why a mail merge can't go as it stands. Its words are a command's error; the window says them in
-/// the person's language, as they come up.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MergeStop {
-    /// A reply or a forward: its thread is between the people in it.
-    Answer,
-    /// Someone in Cc or Bcc: they'd get every message.
-    Copies,
-    /// To be signed or encrypted.
-    Sealed,
-    /// The draft's list was a file's, which it doesn't keep.
-    FileGone,
-    /// People in To beside the file's.
-    BothLists,
-    /// Nobody has an address.
-    NoOne,
-    /// More than [`PEOPLE_MAX`].
-    TooMany,
-    /// More than [`merge::BYTES_MAX`] together.
-    TooBig,
-}
-
-impl MergeStop {
-    pub fn words(self) -> &'static str {
-        match self {
-            MergeStop::Answer => refusals::ANSWER,
-            MergeStop::Copies => refusals::COPIES,
-            MergeStop::Sealed => refusals::SEALED,
-            MergeStop::FileGone => refusals::FILE_GONE,
-            MergeStop::BothLists => refusals::BOTH_LISTS,
-            MergeStop::NoOne => refusals::NO_ONE,
-            MergeStop::TooMany => refusals::TOO_MANY,
-            MergeStop::TooBig => refusals::TOO_BIG,
-        }
-    }
-}
-
 /// A field the message uses.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -113,16 +76,8 @@ pub struct MergeNow {
     pub in_links: Vec<String>,
     /// About how much its messages come to together.
     pub bytes: u64,
-    pub stop: Option<MergeStop>,
-}
-
-/// What was worked out last for a message, and what of.
-struct Kept {
-    of_list: u64,
-    /// The list, the groups in To, and whether To has more people than a merge writes to.
-    list: (Arc<List>, usize, bool),
-    of_text: u64,
-    now: Arc<MergeNow>,
+    /// Why it can't go as it stands ([`MERGE_REFUSALS`]).
+    pub stop: Option<&'static str>,
 }
 
 /// The session's side of the mail merges: those being written, and those on their way.
@@ -130,8 +85,8 @@ struct Kept {
 pub(crate) struct Merges {
     /// The names of a contact's fields in the window's language (English without one).
     names: Option<merge::Names>,
-    /// What each message being written comes to, by its id.
-    kept: HashMap<u64, Kept>,
+    /// What each message being written came to last, by its id, and what that was worked out of.
+    kept: HashMap<u64, (u64, Arc<MergeNow>)>,
     at_work: building::AtWork,
     /// Those in the Outbox (`session/outbox/mailings.rs`).
     pub(in crate::session) outbox: crate::session::outbox::InOutbox,
@@ -173,23 +128,19 @@ impl Session {
     pub(super) fn merge_of(&mut self, c: &Compose) -> Option<Arc<MergeNow>> {
         let m = c.merge.as_ref()?;
         let file = m.file.as_ref().map(|f| (Arc::as_ptr(f).addr(), f.address));
-        let of_list = digest((&c.to, &m.names, file, self.pim_revision));
         let files: Vec<usize> = c.attachments.iter().map(|a| a.data.len()).chain(c.inline.iter().map(|p| p.data.len())).collect();
         let stops = (c.mode.is_some() || c.quote.is_some(), c.sign || c.encrypt, &m.file_gone);
         let links: Vec<&Option<String>> = c.styles.palette.iter().map(|s| &s.link).collect();
-        let of_text = digest((of_list, &c.subject, &c.body, links, &c.cc, &c.bcc, &m.instead, files, stops));
-        if let Some(k) = self.merges.kept.get(&c.id).filter(|k| k.of_text == of_text) {
-            return Some(k.now.clone());
+        let list = (&c.to, &m.names, file, self.pim_revision);
+        let of = digest((list, &c.subject, &c.body, links, &c.cc, &c.bcc, &m.instead, files, stops));
+        if let Some((_, now)) = self.merges.kept.get(&c.id).filter(|(was, _)| *was == of) {
+            return Some(now.clone());
         }
-        let list = match self.merges.kept.get(&c.id).filter(|k| k.of_list == of_list) {
-            Some(k) => k.list.clone(),
-            None => self.people_of(c, m),
-        };
-        let now = Arc::new(what_it_comes_to(c, m, &list));
+        let now = Arc::new(what_it_comes_to(c, m, self.people_of(c, m)));
         // A message closed leaves its own behind: let go of here, there being few.
         let open: Vec<u64> = self.all_composes().map(|c| c.id).chain([c.id]).collect();
         self.merges.kept.retain(|id, _| open.contains(id));
-        self.merges.kept.insert(c.id, Kept { of_list, list, of_text, now: now.clone() });
+        self.merges.kept.insert(c.id, (of, now.clone()));
         Some(now)
     }
 
@@ -241,11 +192,10 @@ impl Session {
 }
 
 /// `c`, a merge `m` writing to `list` (with the groups in To, and whether they're too many).
-fn what_it_comes_to(c: &Compose, m: &Merge, (list, groups, too_many): &(Arc<List>, usize, bool)) -> MergeNow {
-    let places = filling::Places::of(c, list);
+fn what_it_comes_to(c: &Compose, m: &Merge, (list, groups, too_many): (Arc<List>, usize, bool)) -> MergeNow {
+    let places = filling::Places::of(c, &list);
     let used = places.used();
-    let mut now =
-        MergeNow { list: list.clone(), groups: *groups, strays: places.strays.clone(), in_links: places.in_links.clone(), ..Default::default() };
+    let mut now = MergeNow { list: list.clone(), groups, strays: places.strays.clone(), in_links: places.in_links.clone(), ..Default::default() };
     now.used = used
         .iter()
         .filter_map(|(field, _)| {
@@ -260,21 +210,21 @@ fn what_it_comes_to(c: &Compose, m: &Merge, (list, groups, too_many): &(Arc<List
     });
     let empty = |field: &str| field.trim_matches(|c: char| c.is_whitespace() || matches!(c, ';' | ',')).is_empty();
     now.stop = if c.mode.is_some() || c.quote.is_some() {
-        Some(MergeStop::Answer)
+        Some(refusals::ANSWER)
     } else if !empty(&c.cc) || !empty(&c.bcc) {
-        Some(MergeStop::Copies)
+        Some(refusals::COPIES)
     } else if c.sign || c.encrypt {
-        Some(MergeStop::Sealed)
+        Some(refusals::SEALED)
     } else if m.file.is_none() && m.file_gone.is_some() && empty(&c.to) {
-        Some(MergeStop::FileGone)
+        Some(refusals::FILE_GONE)
     } else if m.file.is_some() && !empty(&c.to) {
-        Some(MergeStop::BothLists)
-    } else if *too_many || list.people.len() > PEOPLE_MAX {
-        Some(MergeStop::TooMany)
-    } else if list.people.is_empty() && *groups == 0 {
-        Some(MergeStop::NoOne)
+        Some(refusals::BOTH_LISTS)
+    } else if too_many || list.people.len() > PEOPLE_MAX {
+        Some(refusals::TOO_MANY)
+    } else if list.people.is_empty() && groups == 0 {
+        Some(refusals::NO_ONE)
     } else if now.bytes > merge::BYTES_MAX {
-        Some(MergeStop::TooBig)
+        Some(refusals::TOO_BIG)
     } else {
         None
     };

@@ -57,7 +57,7 @@ impl Session {
         self.can_send(&c.account)?;
         let (Some(now), Some(m)) = (self.merge_of(&c), c.merge.as_ref()) else { return Err(CmdError::Disabled("not a mail merge".into())) };
         if let Some(stop) = now.stop {
-            return Err(CmdError::Params(stop.words().into()));
+            return Err(CmdError::Params(stop.into()));
         }
         // Someone in To who isn't read yet, a group whose people aren't there: said as for any
         // message, never left out.

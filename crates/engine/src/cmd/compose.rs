@@ -480,7 +480,7 @@ pub(super) fn insert_picture(s: &mut Session, v: &Value) -> CmdResult {
 }
 
 /// Text into the message at character `at`, in the look of what's before it.
-pub fn insert_text_at(c: &mut crate::session::Compose, at: usize, text: &str) {
+pub(crate) fn insert_text_at(c: &mut crate::session::Compose, at: usize, text: &str) {
     let old = c.body.clone();
     let byte = old.char_indices().nth(at).map_or(old.len(), |(b, _)| b);
     c.body.insert_str(byte, text);

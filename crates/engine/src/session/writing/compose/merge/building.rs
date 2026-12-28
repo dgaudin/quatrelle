@@ -105,7 +105,7 @@ impl Make {
             bytes = bytes.saturating_add(raw.len());
             all = all.saturating_add(u64::try_from(raw.len()).unwrap_or(u64::MAX));
             if all > MADE_MAX {
-                return Err(MergeStop::TooBig.words().into());
+                return Err(refusals::TOO_BIG.into());
             }
             held.push((OutboxItem { id: message.id, recipients: vec![who.email], ..self.item.clone() }, raw));
             if bytes >= WRITE_BYTES || held.len() >= WRITE_MESSAGES {
@@ -121,7 +121,7 @@ impl Make {
     /// `write`, unless the account was removed since: its files would come back.
     fn kept(&self, write: impl FnOnce() -> quatrelle_store::Result<()>) -> Result<(), String> {
         match self.store.while_kept(&self.account, self.removals, write) {
-            Some(written) => written.map_err(|e| format!("{NOT_KEPT}: {e}")),
+            Some(written) => written.map_err(|e| refusals::with(NOT_KEPT, e)),
             None => Err(REMOVED.into()),
         }
     }
@@ -318,7 +318,7 @@ impl Session {
             (Some(_), Ok(())) => match store.outbox_mailing_release(&m.account, m.mailing) {
                 Ok(true) => Ok(()),
                 Ok(false) => Err(NOT_ALL_THERE.into()),
-                Err(e) => Err(format!("{NOT_KEPT}: {e}")),
+                Err(e) => Err(refusals::with(NOT_KEPT, e)),
             },
         };
         let (c, why) = match (c, released) {

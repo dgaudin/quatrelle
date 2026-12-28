@@ -22,7 +22,7 @@ pub use links::{LinkAttachment, LinkState, PATHS_MAX};
 pub use look::{FONT_NAME_MAX, WritingLook, font_name};
 pub(in crate::session) use merge::HIDDEN_ALREADY;
 pub(crate) use merge::Merges;
-pub use merge::{MERGE_REFUSALS, Merge, MergeNow, MergeStop, MergeSummary, MergeWork, UsedField};
+pub use merge::{MERGE_REFUSALS, Merge, MergeNow, MergeSummary, MergeWork, UsedField};
 pub use mime::rich::template::template_title;
 pub use options::{COPY_BY_SERVER, MessageOptions};
 pub use templates::{TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template};

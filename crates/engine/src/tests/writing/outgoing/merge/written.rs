@@ -191,7 +191,7 @@ fn a_files_rows_are_written_to() {
     );
     // Someone typed in To beside them: said, never written to or left out unsaid.
     s.run("compose.update", &json!({"to": "bob@studio.example"})).unwrap();
-    assert_eq!(s.merge_now().unwrap().stop, Some(MergeStop::BothLists));
+    assert_eq!(s.merge_now().unwrap().stop, Some(why("empty To")));
     s.run("compose.update", &json!({"to": ""})).unwrap();
     send(&mut s);
     let all = waiting(&s);

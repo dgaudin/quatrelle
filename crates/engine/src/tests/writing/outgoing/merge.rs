@@ -7,7 +7,7 @@
 use quatrelle_model::merge::Why;
 
 use super::*;
-use crate::{MergeStop, MergeSummary};
+use crate::MergeSummary;
 
 mod drafts;
 mod going;
@@ -50,6 +50,11 @@ fn contact(s: &mut Session, given: &str, family: &str, email: &str) -> String {
         ..Default::default()
     };
     s.create_card(None, card).unwrap()["uid"].as_str().unwrap().to_string()
+}
+
+/// The refusal that begins so.
+fn why(begins: &str) -> &'static str {
+    crate::MERGE_REFUSALS.iter().find(|w| w.starts_with(begins)).unwrap()
 }
 
 /// A message to `to`, begun as a mail merge.
@@ -150,32 +155,32 @@ fn a_change_after_the_summary_is_said_again() {
 #[test]
 fn what_a_mail_merge_cant_be() {
     let (mut s, _) = session("merge-refused", "imap");
-    let refused = |s: &mut Session, stop: MergeStop| {
+    let refused = |s: &mut Session, stop: &'static str| {
         assert_eq!(s.merge_now().unwrap().stop, Some(stop));
         let e = s.run("compose.send", &json!({"allowEmptySubject": true})).unwrap_err();
-        assert_eq!(e, CmdError::Params(stop.words().into()));
+        assert_eq!(e, CmdError::Params(stop.into()));
         assert!(waiting(s).is_empty() && !s.compose.as_ref().unwrap().sending);
     };
     merge(&mut s, THREE, "Hello", "Hi");
     for field in ["cc", "bcc"] {
         s.run("compose.update", &json!({field: "boss@studio.example"})).unwrap();
-        refused(&mut s, MergeStop::Copies);
+        refused(&mut s, why("empty Cc"));
         s.run("compose.update", &json!({field: ""})).unwrap();
     }
     s.compose.as_mut().unwrap().sign = true;
-    refused(&mut s, MergeStop::Sealed);
+    refused(&mut s, why("a mail merge can't be signed"));
     s.compose.as_mut().unwrap().sign = false;
     s.compose.as_mut().unwrap().encrypt = true;
-    refused(&mut s, MergeStop::Sealed);
+    refused(&mut s, why("a mail merge can't be signed"));
     s.compose.as_mut().unwrap().encrypt = false;
     s.run("compose.update", &json!({"to": "Dan"})).unwrap();
-    refused(&mut s, MergeStop::NoOne);
+    refused(&mut s, why("the mail merge has no one"));
     s.run("compose.update", &json!({"to": (0..1001).map(|n| format!("p{n}@studio.example; ")).collect::<String>()})).unwrap();
-    refused(&mut s, MergeStop::TooMany);
+    refused(&mut s, why("a mail merge writes to 1,000 people at most"));
     s.run("compose.update", &json!({"to": THREE})).unwrap();
     s.run("compose.attach", &json!({"name": "film.bin", "data": vec![1u8; 1 << 20]})).unwrap();
     s.run("compose.update", &json!({"to": (0..300).map(|n| format!("p{n}@studio.example; ")).collect::<String>()})).unwrap();
-    refused(&mut s, MergeStop::TooBig);
+    refused(&mut s, why("the messages of the mail merge come"));
     s.run("compose.discard", &json!({})).unwrap();
     // A reply: not offered, and not one if it's asked for all the same.
     let id = s.accounts[0].config.id.clone();
@@ -186,9 +191,9 @@ fn what_a_mail_merge_cant_be() {
         b"From: Ana <ana@contoso.example>\r\nTo: zoe@studio.example\r\nSubject: Hello\r\nMessage-ID: <h@x>\r\n\r\nHi\r\n",
     );
     s.run("mail.reply", &json!({})).unwrap();
-    assert_eq!(s.run("compose.merge", &json!({})).unwrap_err(), CmdError::Params(MergeStop::Answer.words().into()));
+    assert_eq!(s.run("compose.merge", &json!({})).unwrap_err(), CmdError::Params(why("a reply or a forward").into()));
     s.compose.as_mut().unwrap().merge = Some(Default::default());
-    refused(&mut s, MergeStop::Answer);
+    refused(&mut s, why("a reply or a forward"));
     done_with(s);
 }
 

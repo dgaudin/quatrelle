@@ -81,23 +81,13 @@ pub(super) fn follow_cursor(ui: &Ui, st: &mut UiState, c: &quatrelle_engine::Com
 /// The field `name` put in where the cursor was: the text's start without one (above the
 /// signature).
 fn put_in(ui: &Ui, st: &UiState, c: &mut quatrelle_engine::Compose, ed: &mut rich_edit::Editor, name: &str) {
-    let field = merge::written(name);
-    let n = field.chars().count();
-    match st.merge.cursor.filter(|(id, _, _)| *id == c.id) {
-        Some((id, true, at)) => {
-            let at = at.min(c.subject.chars().count());
-            let byte = c.subject.char_indices().nth(at).map_or(c.subject.len(), |(b, _)| b);
-            c.subject.insert_str(byte, &field);
-            let end = at.saturating_add(n);
-            rich_edit::set_caret(ui.ctx(), find::subject_id(id), end, end);
-            ui.memory_mut(|m| m.request_focus(find::subject_id(id)));
-        }
-        other => {
-            let at = other.map_or(0, |(_, _, at)| at).min(c.body.chars().count());
-            quatrelle_engine::cmd::insert_text_at(c, at, &field);
-            let end = at.saturating_add(n);
-            ed.refocus = Some(end..end);
-        }
+    let (subject, at) = st.merge.cursor.filter(|(id, _, _)| *id == c.id).map_or((false, 0), |(_, subject, at)| (subject, at));
+    let end = c.put_field(name, Some(at), subject);
+    if subject {
+        rich_edit::set_caret(ui.ctx(), find::subject_id(c.id), end, end);
+        ui.memory_mut(|m| m.request_focus(find::subject_id(c.id)));
+    } else {
+        ed.refocus = Some(end..end);
     }
 }
 
@@ -186,7 +176,7 @@ pub(super) fn band(
             empty_fields(ui, &t, c, now);
         }
         if let Some(stop) = now.stop {
-            line(ui, &t, Icon::Warning, t.danger, &crate::i18n::sentence(&crate::i18n::error(stop.words())));
+            line(ui, &t, Icon::Warning, t.danger, &crate::i18n::sentence(&crate::i18n::error(stop)));
         }
     });
 }

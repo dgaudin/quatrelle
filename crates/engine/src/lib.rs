@@ -110,7 +110,7 @@ pub use session::{AGAIN_FILES_MAX, AGAIN_PEOPLE_MAX, AGAIN_REFUSALS, AgainAsk};
 // What a message asks of its sending, and the message a delivery report is about.
 pub use session::{AboutSent, COPY_BY_SERVER, MessageOptions};
 // A mail merge: a message of their own to each of a list.
-pub use session::{MERGE_REFUSALS, Merge, MergeNow, MergeStop, MergeSummary, MergeWork, OutboxMerge, UsedField};
+pub use session::{MERGE_REFUSALS, Merge, MergeNow, MergeSummary, MergeWork, OutboxMerge, UsedField};
 // What became of a message sent: its votes counted, and each recipient followed.
 pub use session::{Aside, AsideWhat, Said, TrackWork, Tracked, Tracking, TracksRead};
 // Named signatures, for every account.

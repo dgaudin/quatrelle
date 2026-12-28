@@ -117,7 +117,7 @@ pub use writing::{
 pub use writing::{COPY_BY_SERVER, MessageOptions};
 pub(crate) use writing::{Eyes, Spot};
 pub use writing::{FONT_NAME_MAX, WritingLook, font_name};
-pub use writing::{MERGE_REFUSALS, Merge, MergeNow, MergeStop, MergeSummary, MergeWork, UsedField};
+pub use writing::{MERGE_REFUSALS, Merge, MergeNow, MergeSummary, MergeWork, UsedField};
 pub use writing::{
     NamedSignature, SIGNATURE_HTML_EMPTY, SIGNATURE_HTML_LONG, SIGNATURE_NAME_MAX, SIGNATURE_NAME_TAKEN, SIGNATURE_NEEDS_WORDS,
     SIGNATURE_PICTURES_LARGE, SIGNATURES_FILE_MAX, SIGNATURES_FULL, SIGNATURES_LARGE, SIGNATURES_MAX, SIGNATURES_NOT_KEPT, SIGNATURES_NOT_READ,

@@ -31,6 +31,23 @@ impl Merge {
     }
 }
 
+impl Compose {
+    /// The field `name` put in the text at character `at` (the end without one), or in the
+    /// subject, in the look of what's there. Where the cursor goes: after it.
+    pub fn put_field(&mut self, name: &str, at: Option<usize>, subject: bool) -> usize {
+        let field = written(name);
+        let n = if subject { &self.subject } else { &self.body }.chars().count();
+        let at = at.unwrap_or(n).min(n);
+        if subject {
+            let byte = self.subject.char_indices().nth(at).map_or(self.subject.len(), |(b, _)| b);
+            self.subject.insert_str(byte, &field);
+        } else {
+            crate::cmd::insert_text_at(self, at, &field);
+        }
+        at.saturating_add(field.chars().count())
+    }
+}
+
 impl Session {
     fn merge_names(&self) -> merge::Names {
         self.merges.names.clone().unwrap_or_else(merge::names)
@@ -52,7 +69,7 @@ impl Session {
         let names = self.merge_names();
         let (c, on) = self.merge_mut()?;
         if c.mode.is_some() || c.quote.is_some() {
-            return Err(CmdError::Params(MergeStop::Answer.words().into()));
+            return Err(CmdError::Params(refusals::ANSWER.into()));
         }
         if !on {
             c.merge = Some(Merge { names, ..Default::default() });
@@ -90,10 +107,10 @@ impl Session {
             }
         }
         if to.is_empty() {
-            return Err(CmdError::Failed(if without.is_empty() { refusals::NONE_CHOSEN } else { MergeStop::NoOne.words() }.into()));
+            return Err(CmdError::Failed(if without.is_empty() { refusals::NONE_CHOSEN } else { refusals::NO_ONE }.into()));
         }
         if to.len() > PEOPLE_MAX {
-            return Err(CmdError::Failed(MergeStop::TooMany.words().into()));
+            return Err(CmdError::Failed(refusals::TOO_MANY.into()));
         }
         without.truncate(PEOPLE_MAX);
         let names = self.merge_names();
@@ -152,25 +169,14 @@ impl Session {
         Ok(serde_json::json!({ "people": self.merge_now().map_or(0, |n| n.list.people.len()) }))
     }
 
-    /// The field `name` put in the text at character `at` (the end without one), or in the
-    /// subject, in the look of what's there. Where the cursor goes: after it.
+    /// The field `name` put in the text or the subject ([`Compose::put_field`]).
     pub fn insert_merge_field(&mut self, name: &str, at: Option<usize>, subject: bool) -> CmdResult {
         let now = self.merge_now().ok_or_else(|| CmdError::Disabled("the message isn't a mail merge".into()))?;
         if !now.list.fields.iter().any(|f| f.name == name) {
             return Err(CmdError::Params(format!("the mail merge has no field `{name}`")));
         }
         let (c, _) = self.merge_mut()?;
-        let field = written(name);
-        let text = if subject { &c.subject } else { &c.body };
-        let n = text.chars().count();
-        let at = at.unwrap_or(n).min(n);
-        if subject {
-            let byte = c.subject.char_indices().nth(at).map_or(c.subject.len(), |(b, _)| b);
-            c.subject.insert_str(byte, &field);
-        } else {
-            crate::cmd::insert_text_at(c, at, &field);
-        }
-        Ok(serde_json::json!({ "at": at.saturating_add(field.chars().count()) }))
+        Ok(serde_json::json!({ "at": c.put_field(name, at, subject) }))
     }
 
     /// What's written in place of the field `name` for whoever has nothing there (empty: nothing).
@@ -224,6 +230,6 @@ fn not_a_list(why: NotAList) -> String {
         NotAList::Spreadsheet => refusals::SPREADSHEET.into(),
         NotAList::Empty => refusals::FILE_EMPTY.into(),
         NotAList::NoAddress => refusals::FILE_NO_ADDRESS.into(),
-        NotAList::TooMany(n) => format!("{}: {n}", refusals::FILE_LONG),
+        NotAList::TooMany(n) => refusals::with(refusals::FILE_LONG, n),
     }
 }

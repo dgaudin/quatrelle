@@ -89,7 +89,7 @@ fn a_draft_asks_for_its_file_again() {
     open(&mut s, &id, &raw);
     let m = s.compose.as_ref().unwrap().merge.clone().unwrap();
     assert_eq!((m.file_gone.as_deref(), m.file.is_none()), (Some("list.csv"), true));
-    assert_eq!(s.merge_now().unwrap().stop, Some(MergeStop::FileGone));
+    assert_eq!(s.merge_now().unwrap().stop, Some(why("take the mail merge's list again")));
     assert!(s.run("compose.send", &json!({})).is_err());
     s.run("compose.mergeFile", &json!({"name": "list.csv", "data": b"Mail,Case\nclaire@studio.example,12\n".to_vec()})).unwrap();
     assert_eq!(summary(&mut s).count, 1);
