@@ -244,7 +244,7 @@ klist</code></pre>
             <ul>
               <li>A server that only offers old encryption (TLS 1.0 or 1.1, or TLS 1.2 without its modern ciphers) is refused.</li>
               <li>Rules that Outlook runs only on its own computer aren’t listed: the server doesn’t give them.</li>
-              <li>A delegate can’t answer an invitation in the name of the mailbox’s owner.</li>
+              <li>A delegate answers an invitation in the name of the mailbox’s owner from version 1.16; nobody has yet confirmed it on a real server.</li>
               <li>Behind a proxy that shares its connections between people, NTLM may be refused: the administrator can
                 <a href="https://github.com/dgaudin/quatrelle/blob/main/docs/gaps.md">keep each person’s connection apart</a> (row 40).</li>
             </ul>
