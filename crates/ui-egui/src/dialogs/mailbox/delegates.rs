@@ -62,6 +62,17 @@ fn who_text(d: &Delegate) -> String {
     }
 }
 
+/// [`who_text`] on one line of the list: a name too long is cut, never the address after it.
+fn who_line(d: &Delegate) -> String {
+    match d.name.char_indices().nth(NAME_SHOWN) {
+        Some((at, _)) => who_text(&Delegate { name: format!("{}…", d.name.get(..at).unwrap_or_default().trim_end()), ..d.clone() }),
+        None => who_text(d),
+    }
+}
+
+/// The most characters of a name in the list.
+const NAME_SHOWN: usize = 40;
+
 /// A folder's name, as Outlook's default folders are called (its Journal isn't the watch's).
 fn folder_name(f: DelegateFolder) -> &'static str {
     crate::i18n::tc("Outlook folder", f.label())
@@ -409,11 +420,34 @@ fn outcome_of_nothing(ui: &mut Ui, t: &Tokens, error: Option<&String>) {
     }
 }
 
+/// Changes, person by person: who, then what each means.
+fn change_list(ui: &mut Ui, t: &Tokens, changes: &[DelegateChange]) {
+    for c in changes {
+        let mut lines = change_lines(c).into_iter();
+        if let Some((head, _)) = lines.next() {
+            wrapped(ui, RichText::new(head).color(t.text).strong());
+        }
+        ui.indent("delegate-change", |ui| {
+            for (line, warn) in lines {
+                wrapped(ui, RichText::new(line).color(if warn { t.warn } else { t.text }));
+            }
+        });
+        ui.add_space(4.0);
+    }
+}
+
 /// What changes, person by person, before it's written.
 fn review(ui: &mut Ui, f: &mut DelegatesForm, v: &quatrelle_engine::DelegatesView, read: &Delegates, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     if v.again.is_some() {
         outcome(ui, t, v, None);
         ui.add_space(6.0);
+        // Someone another hand let in is what this window has to show first.
+        if !v.meanwhile.is_empty() {
+            ui.label(RichText::new(tl!("What changed on the server meanwhile, and isn't yours:")).color(t.warn).strong());
+            ui.add_space(4.0);
+            egui::ScrollArea::vertical().id_salt("delegates-meanwhile").max_height(160.0).show(ui, |ui| change_list(ui, t, &v.meanwhile));
+            ui.add_space(4.0);
+        }
     }
     let changes = delegate_changes(read, &f.list);
     ui.label(RichText::new(tl!("What writing to the server changes:")).strong());
@@ -422,24 +456,15 @@ fn review(ui: &mut Ui, f: &mut DelegatesForm, v: &quatrelle_engine::DelegatesVie
         if changes.is_empty() {
             ui.label(RichText::new(tl!("Nothing changes.")).color(t.dim));
         }
-        for c in &changes {
-            let mut lines = change_lines(c).into_iter();
-            if let Some((head, _)) = lines.next() {
-                wrapped(ui, RichText::new(head).color(t.text).strong());
-            }
-            ui.indent("delegate-change", |ui| {
-                for (line, warn) in lines {
-                    wrapped(ui, RichText::new(line).color(if warn { t.warn } else { t.text }));
-                }
-            });
-            ui.add_space(4.0);
-        }
+        change_list(ui, t, &changes);
     });
     ui.add_space(6.0);
     wrapped(ui, RichText::new(tl!("The server is read again after, and what it kept is shown.")).color(t.dim).small());
     let mut open = true;
     button_row(ui, |ui| {
-        if widgets::primary_button(ui, "Write to the server", t, !changes.is_empty()).clicked() {
+        // A double click on the button before, where this one now is, isn't a yes to the summary.
+        let write = widgets::primary_button(ui, "Write to the server", t, !changes.is_empty());
+        if write.clicked() && !write.double_clicked() && !write.triple_clicked() {
             acts.push(Action::Run("delegates.save", params(&f.list, true)));
             f.reviewing = false;
         }
@@ -466,7 +491,7 @@ fn listed(ui: &mut Ui, t: &Tokens, f: &mut DelegatesForm, read: &Delegates, lock
             let key = d.key();
             let on = f.selected.as_ref() == Some(&key);
             ui.horizontal(|ui| {
-                if ui.selectable_label(on, who_text(d)).clicked() {
+                if ui.selectable_label(on, who_line(d)).clicked() {
                     f.selected = Some(key.clone());
                 }
                 if on && !locked && d.nameable() && ui.small_button(tl!("Take off")).clicked() {

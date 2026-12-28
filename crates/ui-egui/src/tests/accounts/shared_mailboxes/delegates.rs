@@ -7,13 +7,13 @@
 
 use quatrelle_engine::DelegatesView;
 use quatrelle_engine::model::job::{
-    DELEGATES_CHANGED, Delegate, DelegateDoing, DelegateFolder, DelegateGap, DelegateLevel, DelegateRefusal, Delegates, DelegatesAnswer, Level,
-    MeetingDelivery,
+    DELEGATES_CHANGED, Delegate, DelegateChange, DelegateDoing, DelegateFolder, DelegateGap, DelegateLevel, DelegateRefusal, Delegates,
+    DelegatesAnswer, Level, MeetingDelivery,
 };
 use quatrelle_engine::model::{Event, SyncStatus};
 
 use super::*;
-use crate::tests::windows::main_ribbon::{click, texts};
+use crate::tests::windows::main_ribbon::{click, size, texts};
 use crate::{Action, Dialog};
 
 const ANNE: &str = "anne@contoso.example";
@@ -164,10 +164,46 @@ fn someone_taken_off_and_a_list_changed_meanwhile() {
     answer(&mut a, &id, ask, DelegatesAnswer { read: Some(now), error: Some(DELEGATES_CHANGED.into()), ..Default::default() });
     let drawn = texts(&ctx, &mut a);
     assert!(drawn.iter().any(|t| t == DELEGATES_CHANGED) && drawn.iter().any(|t| t.starts_with("Taken off: Bo Lind")), "{drawn:?}");
-    assert!(!drawn.iter().any(|t| t.contains("eve@contoso.example")), "nothing changes for her: {drawn:?}");
+    // Eve is someone else's doing: said first, before what is to be confirmed.
+    let at = |start: &str| drawn.iter().position(|t| t.starts_with(start)).unwrap_or_else(|| panic!("{start}: {drawn:?}"));
+    assert!(at("What changed on the server meanwhile") < at("Added: eve@contoso.example"), "{drawn:?}");
+    assert!(at("Added: eve@contoso.example") < at("What writing to the server changes:"), "{drawn:?}");
+    assert_eq!(drawn.iter().filter(|t| t.contains("eve@contoso.example")).count(), 1, "nothing to write for her: {drawn:?}");
     assert!(asked(&a).1.is_none());
     click(&ctx, &mut a, "Write to the server");
     assert!(asked(&a).1.is_some_and(|w| w.people.len() == 1), "confirmed again, Eve left alone");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A double click on the summary's button isn't a yes to the summary, wherever the next one is; and
+/// a name as long as a server gives leaves the address in the list.
+#[test]
+fn a_double_click_doesnt_write_and_a_long_name_leaves_the_address() {
+    let (mut a, dir) = app("delegates-double");
+    let ctx = egui::Context::default();
+    let id = exchange(&mut a);
+    let ask = opened(&ctx, &mut a, &id);
+    let long = Delegate { name: "Bo ".repeat(80).trim_end().to_string(), ..bo() };
+    answer(&mut a, &id, ask, DelegatesAnswer { read: Some(list(vec![long])), ..Default::default() });
+    let drawn = texts(&ctx, &mut a);
+    let row = drawn.iter().find(|t| t.ends_with("… <bo@contoso.example>")).unwrap_or_else(|| panic!("{drawn:?}"));
+    assert!(row.chars().count() < 70, "{row}");
+    form(&mut a).list.people[0].private = true;
+    form(&mut a).reviewing = true;
+    texts(&ctx, &mut a);
+    // The second of two quick clicks there, the first having been on the button before.
+    let at = crate::tests::settled_text_at(&ctx, &mut a, "Write to the server", size()).expect("the button");
+    let press = |down| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: down, modifiers: Modifiers::NONE };
+    frame_sized(&ctx, &mut a, vec![egui::Event::PointerMoved(at)], size());
+    for reviewing in [false, true] {
+        form(&mut a).reviewing = reviewing;
+        [vec![], vec![press(true)], vec![press(false)]].into_iter().for_each(|events| frame_sized(&ctx, &mut a, events, size()));
+    }
+    assert!(asked(&a).1.is_none(), "not written");
+    // Looked at, then a click.
+    (0..30).for_each(|_| frame_sized(&ctx, &mut a, vec![], size()));
+    click(&ctx, &mut a, "Write to the server");
+    assert!(asked(&a).1.is_some());
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -247,6 +283,8 @@ pub(in crate::tests) fn tour(a: &mut MailApp, ctx: &egui::Context) {
         refused: Vec::new(),
         gaps: None,
         again: None,
+        meanwhile: Vec::new(),
+        unknown: None,
         revision: 1,
         put_away: false,
         written: 0,
@@ -289,7 +327,17 @@ pub(in crate::tests) fn tour(a: &mut MailApp, ctx: &egui::Context) {
         (DelegatesView { read: Some(list(vec![])), gaps: Some(vec![]), ..base.clone() }, list(vec![]), false, None),
         (base.clone(), Delegates { delivery: Some(MeetingDelivery::DelegatesAndInform), ..list(vec![changed, anne.clone()]) }, true, None),
         (DelegatesView { read: Some(had.clone()), ..base.clone() }, list(had.people.iter().map(off).collect()), true, None),
-        (DelegatesView { again: Some(read.clone()), error: Some(DELEGATES_CHANGED.into()), ..base.clone() }, read.clone(), true, None),
+        (
+            DelegatesView {
+                again: Some(read.clone()),
+                meanwhile: vec![DelegateChange::Added { who: anne.clone() }],
+                error: Some(DELEGATES_CHANGED.into()),
+                ..base.clone()
+            },
+            read.clone(),
+            true,
+            None,
+        ),
         (DelegatesView { gaps: Some(gaps), refused, error: Some("network: gone".into()), ..base.clone() }, read.clone(), false, None),
         (
             DelegatesView { read: Some(Delegates { cut: true, delivery: None, ..list(vec![anne.clone()]) }), ..base.clone() },

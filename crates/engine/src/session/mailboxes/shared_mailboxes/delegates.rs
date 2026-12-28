@@ -15,8 +15,8 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use quatrelle_model::job::{
-    DELEGATES_CHANGED, Delegate, DelegateFolder, DelegateGap, DelegateLevel, DelegateRefusal, Delegates, DelegatesAnswer, DelegatesWrite,
-    MAX_DELEGATES, MeetingDelivery, PERMISSION_NAME_CHARS, delegate_changes, delegate_gaps,
+    DELEGATES_CHANGED, Delegate, DelegateChange, DelegateFolder, DelegateGap, DelegateLevel, DelegateRefusal, Delegates, DelegatesAnswer,
+    DelegatesWrite, MAX_DELEGATES, MeetingDelivery, PERMISSION_NAME_CHARS, delegate_changes, delegate_gaps,
 };
 
 use super::*;
@@ -42,6 +42,11 @@ pub struct DelegatesView {
     /// The changes made again on a list that changed on the server meanwhile (nothing was
     /// written): to look at and confirm again.
     pub again: Option<Delegates>,
+    /// What had changed there meanwhile: someone added by another hand is to be seen.
+    pub meanwhile: Vec<DelegateChange>,
+    /// A write whose answer came without the list (the connection lost): what was asked and what
+    /// was there before, held against the list once it's read again.
+    pub unknown: Option<Box<(Delegates, Delegates)>>,
     /// Counts the server's answers: the window takes its list again at each.
     pub revision: u64,
     /// The window was closed while it was being written: what comes of it is said in the main
@@ -136,6 +141,8 @@ impl Session {
             refused: Vec::new(),
             gaps: None,
             again: None,
+            meanwhile: Vec::new(),
+            unknown: None,
             revision: 0,
             put_away: false,
             written: 0,
@@ -239,6 +246,8 @@ impl Session {
             view.gaps = None;
             view.refused.clear();
             view.again = None;
+            view.meanwhile.clear();
+            view.unknown = None;
             view.asked = Some(wanted.clone());
         }
         self.watch_own_delegates(&account, ask, &read, &wanted);
@@ -259,10 +268,14 @@ impl Session {
         let changed = after_write && !wrote && error.as_deref() == Some(DELEGATES_CHANGED);
         let asked = v.asked.take();
         v.again = None;
+        v.meanwhile.clear();
         v.gaps = None;
         match (&asked, v.read.as_ref(), read.as_ref()) {
             // Someone changed them meanwhile: the same changes on what's there now.
-            (Some(asked), Some(before), Some(now)) if changed => v.again = Some(asked.rebased(before, now)),
+            (Some(asked), Some(before), Some(now)) if changed => {
+                v.again = Some(asked.rebased(before, now));
+                v.meanwhile = delegate_changes(before, now);
+            }
             (Some(asked), Some(before), Some(got)) if after_write => {
                 let mut gaps = delegate_gaps(asked, before, got);
                 // What was refused is said as such, once.
@@ -273,6 +286,20 @@ impl Session {
                     gaps.push(DelegateGap::Unchecked);
                 }
                 v.gaps = Some(gaps);
+            }
+            (Some(asked), Some(before), None) if after_write => v.unknown = Some(Box::new((asked.clone(), before.clone()))),
+            // Read again after an answer without the list: what of it was done.
+            (_, _, Some(got)) => {
+                if let Some(lost) = v.unknown.take() {
+                    let (asked, before) = *lost;
+                    let mut gaps = delegate_gaps(&asked, &before, got);
+                    // Whether someone taken off has rights left in a folder is only read as they're
+                    // taken off.
+                    if before.people.iter().any(|d| d.nameable() && asked.get(&d.key()).is_none()) {
+                        gaps.push(DelegateGap::Unchecked);
+                    }
+                    v.gaps = Some(gaps);
+                }
             }
             _ => {}
         }

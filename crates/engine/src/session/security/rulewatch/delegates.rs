@@ -67,8 +67,10 @@ impl Session {
         {
             let there = |key: &str| {
                 let address = list.iter().find(|a| format!("address:{}", a.to_ascii_lowercase()) == key)?;
-                // Their level on the Inbox isn't in this list: the one asked for.
-                Some((address.clone(), c.wanted.get(key).map(|d| d.levels.inbox)))
+                // Their level on the Inbox isn't in this list, but among its permissions: not read,
+                // nothing there is taken for given here.
+                let entry = signals.permissions.ok.iter().flatten().find(|p| p.user.eq_ignore_ascii_case(address));
+                Some((address.clone(), entry.map(|p| DelegateLevel::from_ews(&p.level))))
             };
             self.own_delegates_done(account, &c, there);
         }

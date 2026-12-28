@@ -3047,6 +3047,7 @@ presence	Offline	غير متصل
 	These permissions aren't open any more.	لم تعد هذه الأذونات مفتوحة.
 	What the server has now isn't known: read it again.	لا يُعرف ما لدى الخادم الآن: اقرأه مرة أخرى.
 	Read again	اقرأ مجددًا
+	What changed on the server meanwhile, and isn't yours:	ما تغيّر على الخادم في هذه الأثناء، وليس من فعلك:
 	What writing to the server changes:	ما الذي تغيّره الكتابة على الخادم:
 	The server is read again after, and what it kept is shown.	بعد ذلك يُقرأ الخادم مجددًا ويُعرض ما احتفظ به.
 	Write to the server	اكتب على الخادم

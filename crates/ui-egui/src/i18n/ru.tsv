@@ -3051,6 +3051,7 @@ presence	Offline	Не в сети
 	These permissions aren't open any more.	Эти разрешения больше не открыты.
 	What the server has now isn't known: read it again.	Неизвестно, что сейчас на сервере: прочитайте ещё раз.
 	Read again	Прочитать снова
+	What changed on the server meanwhile, and isn't yours:	Что тем временем изменилось на сервере, и не вами:
 	What writing to the server changes:	Что изменит запись на сервер:
 	The server is read again after, and what it kept is shown.	Затем сервер читается снова, и показывается то, что он сохранил.
 	Write to the server	Записать на сервер

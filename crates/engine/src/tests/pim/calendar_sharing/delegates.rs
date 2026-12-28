@@ -6,8 +6,8 @@
 //! nothing of it an agent's.
 
 use quatrelle_model::job::{
-    DELEGATES_CHANGED, Delegate, DelegateDoing, DelegateFolder, DelegateGap, DelegateLevel, DelegateRefusal, DelegateStill, Delegates,
-    DelegatesAnswer, DelegatesWrite, Job, Level, MeetingDelivery,
+    DELEGATES_CHANGED, Delegate, DelegateChange, DelegateDoing, DelegateFolder, DelegateGap, DelegateLevel, DelegateRefusal, DelegateStill,
+    Delegates, DelegatesAnswer, DelegatesWrite, Job, Level, MeetingDelivery,
 };
 use quatrelle_model::{Event, SyncStatus};
 
@@ -263,7 +263,44 @@ fn a_list_changed_meanwhile_is_shown_again_with_the_same_change() {
     let v = s.delegates.as_ref().unwrap();
     assert!(!v.writing && v.gaps.is_none() && v.read.as_ref() == Some(&now));
     let again = v.again.clone().unwrap();
-    assert_eq!((again.people.len(), again.people[0].levels.inbox, again.people[1].clone()), (2, DelegateLevel::Reviewer, eve));
+    assert_eq!((again.people.len(), again.people[0].levels.inbox, again.people[1].clone()), (2, DelegateLevel::Reviewer, eve.clone()));
+    // What changed there is given beside it: someone else made Eve one.
+    assert_eq!(v.meanwhile, [DelegateChange::Added { who: eve }]);
+    // Confirmed again, it's no longer news.
+    s.run("delegates.save", &json!({"delegates": [{"address": BO, "inbox": "reviewer"}, {"address": "eve@contoso.example"}], "confirm": true}))
+        .unwrap();
+    assert!(s.delegates.as_ref().unwrap().meanwhile.is_empty());
+    done(s);
+}
+
+/// The connection lost as it was written: read again, what of it isn't done is said, as it would
+/// have been; and once only.
+#[test]
+fn a_list_read_again_after_a_lost_answer_says_what_wasnt_done() {
+    let (mut s, id) = exchange("delegates-lost");
+    let lost = DelegatesAnswer { error: Some("network: gone".into()), ..Default::default() };
+    let anne = Delegate { copies: false, ..Delegate::new(ANNE) };
+    let done_there = list(vec![Delegate::new(ANNE)], Some(MeetingDelivery::DelegatesAndInform));
+    for (got, said) in [(list(vec![bo()], None), 4), (list(vec![anne], None), 3), (done_there, 1)] {
+        let ask = opened(&mut s, &id, list(vec![bo()], None));
+        // Anne in Bo's place.
+        s.run("delegates.save", &json!({"delegates": [{"address": ANNE}], "confirm": true})).unwrap();
+        s.take_jobs();
+        answer(&mut s, &id, ask, lost.clone());
+        // Failed again: still to be told.
+        for a in [lost.clone(), DelegatesAnswer { read: Some(got.clone()), ..Default::default() }] {
+            assert!(s.delegates.as_ref().unwrap().gaps.is_none());
+            s.run("delegates.reread", &json!({})).unwrap();
+            assert!(job(&mut s).1.is_none());
+            answer(&mut s, &id, ask, a);
+        }
+        let gaps = s.delegates.as_ref().unwrap().gaps.clone().unwrap();
+        assert_eq!((gaps.len(), gaps.last()), (said, Some(&DelegateGap::Unchecked)), "{gaps:?}");
+        s.run("delegates.reread", &json!({})).unwrap();
+        s.take_jobs();
+        answer(&mut s, &id, ask, DelegatesAnswer { read: Some(got), ..Default::default() });
+        assert!(s.delegates.as_ref().unwrap().gaps.is_none(), "said once");
+    }
     done(s);
 }
 

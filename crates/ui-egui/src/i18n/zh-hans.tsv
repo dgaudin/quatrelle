@@ -3050,6 +3050,7 @@ presence	Offline	离线
 	These permissions aren't open any more.	这些权限已不再打开。
 	What the server has now isn't known: read it again.	不知道服务器现在的内容：请重新读取。
 	Read again	重新读取
+	What changed on the server meanwhile, and isn't yours:	在此期间服务器上的变化（并非由您所做）：
 	What writing to the server changes:	写入服务器后的变化：
 	The server is read again after, and what it kept is shown.	之后会重新读取服务器，并显示它保留的内容。
 	Write to the server	写入服务器

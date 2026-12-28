@@ -3049,6 +3049,7 @@ presence	Offline	Offline
 	These permissions aren't open any more.	Estas permissões não estão mais abertas.
 	What the server has now isn't known: read it again.	Não se sabe o que o servidor tem agora: leia de novo.
 	Read again	Ler de novo
+	What changed on the server meanwhile, and isn't yours:	O que mudou no servidor enquanto isso, e não foi feito por você:
 	What writing to the server changes:	O que muda ao gravar no servidor:
 	The server is read again after, and what it kept is shown.	Depois o servidor é lido de novo e mostra-se o que ele guardou.
 	Write to the server	Gravar no servidor

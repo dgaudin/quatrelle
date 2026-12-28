@@ -166,3 +166,20 @@ fn a_right_on_the_inbox_given_here_is_the_users_alone() {
     assert_eq!(told(&s), 1);
     done(s);
 }
+
+/// The connection lost as the Inbox was given here: what the server has of it is read in its
+/// permissions, not supposed. Not there, the same right given later by someone else is told.
+#[test]
+fn a_right_that_never_reached_the_server_isnt_the_users() {
+    for (there, told_later) in [(None, true), (Some(DelegateLevel::Reviewer), false)] {
+        let (mut s, id) = accepted("own-delegates-lost");
+        opened(&mut s, &id, has(vec![bo()]));
+        saved(&mut s, &id, json!({"delegates": [{"address": BO, "inbox": "reviewer"}]}), |_| None);
+        let level = there.map(|l| (BO, l.ews()));
+        read(&mut s, &id, &[BO], level.as_slice());
+        assert!(!found(&s, &id).contains(BO));
+        read(&mut s, &id, &[BO], &[(BO, DelegateLevel::Reviewer.ews())]);
+        assert_eq!(found(&s, &id).contains(BO), told_later, "{there:?}");
+        done(s);
+    }
+}

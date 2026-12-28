@@ -3053,6 +3053,7 @@ presence	Offline	離線
 	These permissions aren't open any more.	這些權限已不再開啟。
 	What the server has now isn't known: read it again.	不知道伺服器現在的內容：請重新讀取。
 	Read again	重新讀取
+	What changed on the server meanwhile, and isn't yours:	在此期間伺服器上的變更（並非由您所做）：
 	What writing to the server changes:	寫入伺服器後的變更：
 	The server is read again after, and what it kept is shown.	之後會重新讀取伺服器，並顯示它保留的內容。
 	Write to the server	寫入伺服器

@@ -3047,6 +3047,7 @@ presence	Offline	לא מחובר
 	These permissions aren't open any more.	ההרשאות האלה כבר לא פתוחות.
 	What the server has now isn't known: read it again.	לא ידוע מה יש עכשיו בשרת: קרא שוב.
 	Read again	קרא שוב
+	What changed on the server meanwhile, and isn't yours:	מה שהשתנה בינתיים בשרת, ולא על ידך:
 	What writing to the server changes:	מה הכתיבה לשרת משנה:
 	The server is read again after, and what it kept is shown.	אחר כך השרת נקרא שוב, ומוצג מה שהוא שמר.
 	Write to the server	כתוב לשרת

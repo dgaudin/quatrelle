@@ -3050,6 +3050,7 @@ presence	Offline	Desconectado
 	These permissions aren't open any more.	Estos permisos ya no están abiertos.
 	What the server has now isn't known: read it again.	No se sabe qué tiene ahora el servidor: vuelva a leerlo.
 	Read again	Volver a leer
+	What changed on the server meanwhile, and isn't yours:	Lo que cambió mientras tanto en el servidor, y no es cosa suya:
 	What writing to the server changes:	Lo que cambia al escribir en el servidor:
 	The server is read again after, and what it kept is shown.	Después se vuelve a leer el servidor y se muestra lo que guardó.
 	Write to the server	Escribir en el servidor

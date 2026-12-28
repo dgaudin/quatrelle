@@ -3047,6 +3047,7 @@ presence	Offline	オフライン
 	These permissions aren't open any more.	このアクセス許可はもう開かれていません。
 	What the server has now isn't known: read it again.	サーバーの現在の内容がわかりません。もう一度読み取ってください。
 	Read again	再読み取り
+	What changed on the server meanwhile, and isn't yours:	この間にサーバーで変わった、あなたによらない内容:
 	What writing to the server changes:	サーバーへの書き込みで変わる内容:
 	The server is read again after, and what it kept is shown.	その後サーバーを読み直し、保持された内容を表示します。
 	Write to the server	サーバーに書き込む
