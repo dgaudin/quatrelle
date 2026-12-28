@@ -82,6 +82,7 @@ impl Session {
     /// here where it stands, else as it's sent (its server says who they are).
     pub fn merge_to_contacts(&mut self, uids: &[String]) -> CmdResult {
         let (mut to, mut without) = (Vec::new(), Vec::new());
+        let mut gone = 0usize;
         let mut there: HashSet<String> = HashSet::new();
         let mut add = |to: &mut Vec<String>, name: &str, email: &str| {
             if there.insert(email.trim().to_lowercase()) {
@@ -89,7 +90,11 @@ impl Session {
             }
         };
         for uid in uids {
-            let Some(p) = self.person_ref(uid) else { continue };
+            // Deleted since it was picked.
+            let Some(p) = self.person_ref(uid) else {
+                gone = gone.saturating_add(1);
+                continue;
+            };
             if !p.card.is_group() {
                 let called = p.card.display();
                 match p.card.emails.iter().map(|e| e.value.trim()).find(|e| quatrelle_model::vcard::plain_address(e)) {
@@ -118,6 +123,9 @@ impl Session {
         c.to = format!("{}; ", to.join("; "));
         c.merge = Some(Merge { names, without, ..Default::default() });
         let id = c.id;
+        if gone > 0 {
+            self.notice_with("{count} of the contacts picked aren't there any more: nobody writes to them", &[("count", &gone.to_string())], true);
+        }
         Ok(serde_json::json!({ "compose": id, "people": self.merge_now().map_or(0, |n| n.list.people.len()) }))
     }
 

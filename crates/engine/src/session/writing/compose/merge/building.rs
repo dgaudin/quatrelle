@@ -332,9 +332,8 @@ impl Session {
         }
         log::info!("{}: a mail merge of {} messages is in the Outbox", m.account, m.count);
         self.watch_for_replies(&c, &m.watched, m.not_before.max(self.clock.now));
-        self.finish_sent(&c, false);
-        // finish_sent says "sent"; they aren't yet, and how they fare is said as they go.
-        self.notices.pop();
+        // Not said to be sent: they aren't yet, and how they fare is said as they go.
+        self.leaves_writing(&c, false);
         self.after_outbox_change();
         self.mailing_begins(&m.account, m.count, m.not_before);
     }

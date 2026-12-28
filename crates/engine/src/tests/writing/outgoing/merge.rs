@@ -290,3 +290,15 @@ fn a_group_is_its_people() {
     assert!(matches!(e, CmdError::Failed(_)), "{e}");
     done_with(s);
 }
+
+/// A contact deleted between the picking and the click: the others are written to, and that's said.
+#[test]
+fn a_contact_gone_meanwhile_is_said() {
+    let (mut s, _) = session("merge-contact-gone", "imap");
+    let claire = s.people("claire")[0].card.uid.clone();
+    s.run("compose.merge", &json!({"contacts": [claire, "gone-1", "gone-2"]})).unwrap();
+    assert_eq!(s.merge_now().unwrap().list.people.len(), 1);
+    let said: Vec<String> = s.notices.iter().map(|n| n.text.clone()).collect();
+    assert_eq!(said, ["2 of the contacts picked aren't there any more: nobody writes to them"]);
+    done_with(s);
+}

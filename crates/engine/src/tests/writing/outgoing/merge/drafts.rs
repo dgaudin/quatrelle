@@ -143,3 +143,17 @@ fn its_draft_is_kept_again_when_the_merge_changes() {
     assert_eq!(s.compose.as_ref().unwrap().fingerprint(), seen[2]);
     done_with(s);
 }
+
+/// A draft with people in To beside those in Bcc (another program put them there): each is still
+/// one of the list.
+#[test]
+fn the_people_of_a_draft_changed_elsewhere_stay_apart() {
+    let (mut s, id) = session("merge-draft-elsewhere", "imap");
+    merge(&mut s, THREE, "Hello", "Hi");
+    let raw = String::from_utf8(draft(&mut s)).unwrap();
+    let raw = raw.replacen("Subject:", "To: dan@studio.example\r\nSubject:", 1);
+    open(&mut s, &id, raw.as_bytes());
+    let now = s.merge_now().unwrap();
+    assert_eq!((now.list.people.len(), now.stop), (4, None), "{}", s.compose.as_ref().unwrap().to);
+    done_with(s);
+}

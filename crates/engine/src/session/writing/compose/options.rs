@@ -68,6 +68,7 @@ impl Compose {
         if let Some(m) = kept.merge {
             let people: Vec<String> =
                 [std::mem::take(&mut self.to), std::mem::take(&mut self.bcc)].into_iter().filter(|f| !f.trim().is_empty()).collect();
+            // Each ends with its separator ([`addr::format_field`]).
             self.to = people.concat();
             self.show_cc = !self.cc.trim().is_empty();
             self.merge = Some(Merge { names: m.names, instead: m.instead, file_gone: m.file, ..Default::default() });

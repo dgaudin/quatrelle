@@ -5731,3 +5731,4 @@ Outlook folder	Journal	Дневник
 	The column of the addresses	Столбец с адресами
 	Write in place of an empty field	Написать вместо пустого поля
 	leave it empty	оставить пустым
+	{count} of the contacts picked aren't there any more: nobody writes to them	Выбранных контактов больше нет: {count}; им ничего не будет написано

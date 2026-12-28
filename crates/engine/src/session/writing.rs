@@ -632,6 +632,12 @@ impl Session {
     /// Replied (to all) or Forwarded flag now; otherwise it sits in the Outbox and the flag is
     /// owed until delivery.
     pub(super) fn finish_sent(&mut self, c: &Compose, delivered: bool) {
+        self.leaves_writing(c, delivered);
+        self.notice(c.sent_words(), false);
+    }
+
+    /// [`Session::finish_sent`], nothing said of it.
+    pub(super) fn leaves_writing(&mut self, c: &Compose, delivered: bool) {
         if let (Some(src), Some(mode)) = (&c.source, c.mode) {
             let flag = if mode == ReplyMode::Forward { Flag::Forwarded } else { Flag::Answered };
             let all = mode == ReplyMode::ReplyAll;
@@ -652,7 +658,6 @@ impl Session {
         self.sent_away.retain(|x| x.id != c.id);
         self.set_aside.retain(|x| x.id != c.id);
         self.mail_tips.remove(&c.id);
-        self.notice(c.sent_words(), false);
     }
 
     /// A reply or forward delivered: its original marked replied to or forwarded. Exchange keeps

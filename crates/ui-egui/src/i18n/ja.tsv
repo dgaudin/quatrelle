@@ -5727,3 +5727,4 @@ Outlook folder	Journal	履歴
 	The column of the addresses	アドレスの列
 	Write in place of an empty field	空のフィールドの代わりに入れる
 	leave it empty	空のままにする
+	{count} of the contacts picked aren't there any more: nobody writes to them	選択した連絡先のうち {count} 件はもうありません。その人には送られません
