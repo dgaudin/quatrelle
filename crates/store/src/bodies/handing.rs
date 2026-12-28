@@ -33,8 +33,14 @@ impl Store {
         self.outboxes.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The Outbox message `id` as it's kept now; `None` once it was taken out.
+    /// The Outbox message `id` as it's kept now; `None` once it was taken out, or its mail merge
+    /// was stopped ([`Mailing`]).
     pub fn outbox_item(&self, account: &str, id: u64) -> Option<OutboxItem> {
+        self.only_listed(account, vec![self.kept_item(account, id)?]).pop()
+    }
+
+    /// The message `id`, not taken out, whatever its mail merge says of it.
+    pub(super) fn kept_item(&self, account: &str, id: u64) -> Option<OutboxItem> {
         let dir = self.outbox_dir(account);
         let is = |end: &str| self.files.is_file(&dir.join(format!("{id}{end}")));
         if is(GONE) || !is(".eml") {
@@ -67,6 +73,9 @@ impl Store {
             Some(now) if now.not_before != item.not_before => return Ok(Handed::Changed),
             Some(_) => {}
         }
+        if let Some(batch) = &item.batch {
+            self.note_left(account, batch.id, &[(item.id, Some(Left::Held))])?;
+        }
         let dir = self.outbox_dir(account);
         let handed = dir.join(format!("{}{HANDED}", item.id));
         // No mark can be written: out as any other.
@@ -91,6 +100,9 @@ impl Store {
         };
         change(&mut item);
         self.write_json(&json, &item)?;
+        if let Some(batch) = &item.batch {
+            self.note_left(account, batch.id, &[(id, None)])?;
+        }
         let gone = dir.join(format!("{id}{GONE}"));
         if let Some(e) = self.left_after_removal(&gone) {
             return Err(io_err(&gone)(e));
@@ -104,11 +116,6 @@ impl Store {
     /// server too ([`Store::outbox_recalls`]), which may have it by now.
     pub fn outbox_recall(&self, account: &str, id: u64) -> Result<()> {
         let _turn = self.outbox_turn();
-        self.recall(account, id)
-    }
-
-    /// [`Store::outbox_recall`], the Outbox held already.
-    pub(super) fn recall(&self, account: &str, id: u64) -> Result<()> {
         let dir = self.outbox_dir(account);
         let mark = dir.join(format!("{id}{RECALL}"));
         self.files.write(&mark, b"")?;

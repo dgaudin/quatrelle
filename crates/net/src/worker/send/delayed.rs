@@ -220,7 +220,7 @@ impl Worker {
             }
             Found::Sent => {
                 log::info!("{}: message {} found in Sent Items: the server sent it", self.acc.id, item.id);
-                if self.store.outbox_remove(&self.acc.id, item.id).is_err() {
+                if self.store.outbox_left(&self.acc.id, item.id, quatrelle_store::Left::Sent).is_err() {
                     self.outbox_done.insert(item.id, Untold::Sent);
                 }
                 self.not_there(item.id);
@@ -246,12 +246,15 @@ impl Worker {
         if let Some(f) = &outbox
             && self.conn.is_some()
         {
-            self.sync_one(f);
+            self.read_copy(f.clone());
         }
         let wait = u64::try_from(at.saturating_sub(now())).unwrap_or(0);
         let then = Instant::now().checked_add(Duration::from_secs(wait).saturating_add(AFTER_ITS_TIME));
         for f in [outbox, sent].into_iter().flatten() {
-            if let Some(then) = then
+            // Once for those that go at the same time.
+            let asked =
+                |then: Instant| self.soon.iter().any(|(t, g)| *g == f && (*t).max(then).duration_since((*t).min(then)) <= Duration::from_secs(2));
+            if let Some(then) = then.filter(|then| !asked(*then))
                 && self.soon.len() < SOON_MAX
             {
                 self.soon.push((then, f));

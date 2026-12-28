@@ -87,6 +87,7 @@ impl Make {
             of: self.messages.len(),
             messages: self.messages.iter().map(|m| m.id).collect(),
             subject,
+            at: self.item.not_before,
             ..Default::default()
         };
         self.kept(|| self.store.outbox_mailing_begin(&self.account, &mailing))?;
@@ -109,13 +110,13 @@ impl Make {
             }
             held.push((OutboxItem { id: message.id, recipients: vec![who.email], ..self.item.clone() }, raw));
             if bytes >= WRITE_BYTES || held.len() >= WRITE_MESSAGES {
-                self.kept(|| self.store.outbox_mailing_add(&self.account, &held))?;
+                self.kept(|| self.store.outbox_mailing_add(&self.account, self.mailing, &held))?;
                 held.clear();
                 bytes = 0;
             }
             progress.made.store(n.saturating_add(1), Ordering::Relaxed);
         }
-        self.kept(|| self.store.outbox_mailing_add(&self.account, &held))
+        self.kept(|| self.store.outbox_mailing_add(&self.account, self.mailing, &held))
     }
 
     /// `write`, unless the account was removed since: its files would come back.
@@ -197,7 +198,6 @@ impl Session {
     /// merge's messages are made there; else here, at once.
     pub fn defer_merges(&mut self, on: bool) {
         self.merges.at_work.defer = on;
-        self.merges.outbox.a_few_at_a_time = on;
     }
 
     /// The work waiting for the window's lane: asked once a frame.

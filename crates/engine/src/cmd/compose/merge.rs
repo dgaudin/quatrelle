@@ -76,7 +76,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("outbox.merges", "Mail merges going", "Outbox", |s, _| Ok(json!(s.outbox_merges()))),
         CommandSpec::new("outbox.stopMerge", "Stop what hasn't gone", "Outbox", |s, v| s.stop_mailing(p::u64(v, "id")))
             .params(r#"{"id"?: number (from outbox.merges; the only one without it)}"#)
-            .when(|s| s.outbox_merges().iter().all(|m| m.left == 0).then_some("no mail merge is going"))
+            .when(|s| (!s.outbox_merges().iter().any(crate::OutboxMerge::can_stop)).then_some("no mail merge is going"))
             .asks(),
     ]
 }

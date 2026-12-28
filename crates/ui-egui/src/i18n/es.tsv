@@ -5650,9 +5650,7 @@ Outlook folder	Journal	Diario
 	The message is an ordinary one again: everyone in To sees who else is	El mensaje vuelve a ser normal: cada persona en Para ve a las demás
 	waiting for the server	a la espera del servidor
 	Stop what hasn't gone	Detener lo que no ha salido
-	What went stays sent; the rest is taken out of the Outbox	Lo que salió queda enviado; el resto se quita de la Bandeja de salida
 	Mail merge: stopping, {sent} of {of} sent	Combinar correspondencia: deteniendo, {sent} de {of} enviados
-	Mail merge: {n} messages go {when}	Combinar correspondencia: {n} mensajes salen {when}
 	Mail merge: {sent} of {of} sent	Combinar correspondencia: {sent} de {of} enviados
 	“{subject}” waits: {error}	«{subject}» espera: {error}
 	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	Un mensaje propio a cada contacto seleccionado, o a todos los que se muestran si no hay varios seleccionados
@@ -5730,4 +5728,10 @@ Outlook folder	Journal	Diario
 	The column of the addresses	La columna de las direcciones
 	Write in place of an empty field	Escribir en lugar de un campo vacío
 	leave it empty	dejar vacío
+	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Lo que salió queda enviado; el resto se quita de la Bandeja de salida y se recupera del servidor que lo guarda hasta su hora
+	Mail merge: {n} of {of} to go {when}	Combinar correspondencia: {n} de {of} saldrán {when}
+	Mail merge: {n} of {of} still to be taken back from the server	Combinar correspondencia: {n} de {of} por recuperar aún del servidor
+	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Combinar correspondencia: el servidor aún no ha devuelto {count} de sus mensajes, que todavía pueden enviarse; se le vuelve a pedir en cuanto responda
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} de los contactos seleccionados ya no existen: no se les escribe
+	what the Outbox kept of its mail merge is lost: send it again if they don't have it	se perdió lo que la Bandeja de salida guardaba de su combinación: vuelva a enviarlo si la persona no lo tiene
+	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Combinar correspondencia: se enviaron {sent} de {of} mensajes, y el servidor aún puede enviar {count} más; mire la Bandeja de salida y los Elementos enviados de la cuenta

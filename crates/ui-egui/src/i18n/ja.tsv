@@ -5647,9 +5647,7 @@ Outlook folder	Journal	履歴
 	The message is an ordinary one again: everyone in To sees who else is	通常のメッセージに戻りました。宛先の全員に、ほかの宛先が見えます
 	waiting for the server	サーバーを待っています
 	Stop what hasn't gone	未送信分を中止
-	What went stays sent; the rest is taken out of the Outbox	送信済みのものはそのままです。残りは送信トレイから取り除かれます
 	Mail merge: stopping, {sent} of {of} sent	差し込みメール: 中止しています。{of} 件中 {sent} 件を送信済み
-	Mail merge: {n} messages go {when}	差し込みメール: {n} 件を {when} に送信
 	Mail merge: {sent} of {of} sent	差し込みメール: {of} 件中 {sent} 件を送信済み
 	“{subject}” waits: {error}	「{subject}」は待機中です: {error}
 	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	選択した連絡先それぞれに 1 件ずつ送ります。複数選択していないときは、表示中の全員が対象です
@@ -5727,4 +5725,10 @@ Outlook folder	Journal	履歴
 	The column of the addresses	アドレスの列
 	Write in place of an empty field	空のフィールドの代わりに入れる
 	leave it empty	空のままにする
+	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	送信済みのものはそのままです。残りは送信トレイから取り除かれ、時刻まで保管しているサーバーからも取り戻します
+	Mail merge: {n} of {of} to go {when}	差し込みメール: {of} 件中 {n} 件を {when} に送信
+	Mail merge: {n} of {of} still to be taken back from the server	差し込みメール: サーバーから取り戻す残り {n} 件 (全 {of} 件)
+	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	差し込みメール: {count} 件はまだサーバーから取り戻せておらず、送信される可能性があります。応答があり次第、再度要求します
 	{count} of the contacts picked aren't there any more: nobody writes to them	選択した連絡先のうち {count} 件はもうありません。その人には送られません
+	what the Outbox kept of its mail merge is lost: send it again if they don't have it	送信トレイに保存されていた差し込みメールの記録が失われました。相手に届いていなければ送り直してください
+	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	差し込みメール: {of} 件中 {sent} 件を送信しました。サーバーがあと {count} 件を送信する可能性があります。アカウントの送信トレイと送信済みアイテムを確認してください

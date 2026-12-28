@@ -5661,9 +5661,7 @@ Outlook folder	Notes	記事
 	The message is an ordinary one again: everyone in To sees who else is	郵件恢復為一般郵件：「收件者」中的每個人都看得到其他人
 	waiting for the server	正在等候伺服器
 	Stop what hasn't gone	停止未寄出的
-	What went stays sent; the rest is taken out of the Outbox	已寄出的保持不變；其餘的從寄件匣移除
 	Mail merge: stopping, {sent} of {of} sent	合併郵件：正在停止，已寄出 {sent}/{of}
-	Mail merge: {n} messages go {when}	合併郵件：{n} 封郵件將於 {when} 寄出
 	Mail merge: {sent} of {of} sent	合併郵件：已寄出 {sent}/{of}
 	“{subject}” waits: {error}	「{subject}」正在等候：{error}
 	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	向所選的每位連絡人各寄一封郵件；未同時選取多位時，寄給顯示的所有人
@@ -5741,4 +5739,10 @@ Outlook folder	Notes	記事
 	The column of the addresses	地址欄
 	Write in place of an empty field	填入以取代空白欄位
 	leave it empty	留空
+	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	已寄出的保持不變；其餘的從寄件匣移除，並從代為保管到時間的伺服器取回
+	Mail merge: {n} of {of} to go {when}	合併郵件：{n}/{of} 將於 {when} 寄出
+	Mail merge: {n} of {of} still to be taken back from the server	合併郵件：尚需從伺服器取回 {n}/{of}
+	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	合併郵件：伺服器尚未退回其中 {count} 封郵件，它們仍可能寄出；伺服器一有回應就會再次要求
 	{count} of the contacts picked aren't there any more: nobody writes to them	所選連絡人中有 {count} 個已不存在：不會寫信給他們
+	what the Outbox kept of its mail merge is lost: send it again if they don't have it	寄件匣中有關其合併郵件的記錄已遺失：如果對方沒有收到，請重新寄出
+	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	合併郵件：已寄出 {sent}/{of} 封，伺服器仍可能再寄出 {count} 封；請查看該帳戶的寄件匣和寄件備份

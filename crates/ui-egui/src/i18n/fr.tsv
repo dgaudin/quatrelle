@@ -5649,9 +5649,7 @@ Junk level	High	Élevé
 	The message is an ordinary one again: everyone in To sees who else is	Le message redevient ordinaire : chaque personne dans « À » voit les autres
 	waiting for the server	en attente du serveur
 	Stop what hasn't gone	Arrêter ce qui n’est pas parti
-	What went stays sent; the rest is taken out of the Outbox	Ce qui est parti reste envoyé ; le reste est retiré de la Boîte d’envoi
 	Mail merge: stopping, {sent} of {of} sent	Publipostage : arrêt en cours, {sent} partis sur {of}
-	Mail merge: {n} messages go {when}	Publipostage : {n} messages partent {when}
 	Mail merge: {sent} of {of} sent	Publipostage : {sent} partis sur {of}
 	“{subject}” waits: {error}	« {subject} » attend : {error}
 	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	Un message à chacun des contacts sélectionnés, ou à tous ceux qui sont affichés si aucun n’est sélectionné avec un autre
@@ -5729,4 +5727,10 @@ Junk level	High	Élevé
 	The column of the addresses	La colonne des adresses
 	Write in place of an empty field	Écrire à la place d’un champ vide
 	leave it empty	laisser vide
+	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Ce qui est parti reste envoyé ; le reste est retiré de la Boîte d’envoi, et repris au serveur qui le garde jusqu’à son heure
+	Mail merge: {n} of {of} to go {when}	Publipostage : {n} sur {of} partiront {when}
+	Mail merge: {n} of {of} still to be taken back from the server	Publipostage : {n} sur {of} à reprendre encore au serveur
+	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Publipostage : le serveur n’a pas encore rendu {count} de ses messages, qui peuvent encore partir ; ils lui sont redemandés dès qu’il répond
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} des contacts sélectionnés n’existent plus : rien ne leur est écrit
+	what the Outbox kept of its mail merge is lost: send it again if they don't have it	ce que la Boîte d’envoi gardait de son publipostage est perdu : renvoyez-le si la personne ne l’a pas
+	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Publipostage : {sent} messages partis sur {of}, et le serveur peut encore en envoyer {count} ; regardez la Boîte d’envoi et les Éléments envoyés du compte

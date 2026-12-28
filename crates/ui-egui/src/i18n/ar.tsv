@@ -5655,9 +5655,7 @@ Outlook folder	Journal	دفتر اليومية
 	The message is an ordinary one again: everyone in To sees who else is	عادت الرسالة عادية: كل من في «إلى» يرى الآخرين
 	waiting for the server	بانتظار الخادم
 	Stop what hasn't gone	إيقاف ما لم يُرسل
-	What went stays sent; the rest is taken out of the Outbox	ما أُرسل يبقى مرسلًا، وتُزال البقية من علبة الصادر
 	Mail merge: stopping, {sent} of {of} sent	دمج المراسلات: يجري الإيقاف، أُرسل {sent} من {of}
-	Mail merge: {n} messages go {when}	دمج المراسلات: {n} رسائل تُرسل في {when}
 	Mail merge: {sent} of {of} sent	دمج المراسلات: أُرسل {sent} من {of}
 	“{subject}” waits: {error}	«{subject}» تنتظر: {error}
 	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	رسالة خاصة لكل جهة اتصال محددة، أو لكل من يظهر إن لم تُحدَّد عدة جهات معًا
@@ -5735,4 +5733,10 @@ Outlook folder	Journal	دفتر اليومية
 	The column of the addresses	عمود العناوين
 	Write in place of an empty field	الكتابة مكان حقل فارغ
 	leave it empty	اتركه فارغًا
+	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	ما أُرسل يبقى مرسلًا، وتُزال البقية من علبة الصادر وتُسترجع من الخادم الذي يحتفظ بها حتى موعدها
+	Mail merge: {n} of {of} to go {when}	دمج المراسلات: {n} من {of} ستُرسل في {when}
+	Mail merge: {n} of {of} still to be taken back from the server	دمج المراسلات: بقي {n} من {of} لاسترجاعها من الخادم
+	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	دمج المراسلات: لم يُعِد الخادم بعد {count} من رسائله، وقد تُرسل؛ تُطلب منه مجددًا فور استجابته
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} من جهات الاتصال المحددة لم تعد موجودة: لا يُكتب إليها
+	what the Outbox kept of its mail merge is lost: send it again if they don't have it	فُقد ما كانت علبة الصادر تحفظه عن دمج مراسلاتها: أعد إرسالها إن لم تصل
+	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	دمج المراسلات: أُرسل {sent} من {of}، وقد يرسل الخادم {count} أخرى بعد؛ راجع علبة الصادر والعناصر المرسلة في الحساب

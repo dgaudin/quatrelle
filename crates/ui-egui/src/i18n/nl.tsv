@@ -5647,9 +5647,7 @@ Junk level	High	Hoog
 	The message is an ordinary one again: everyone in To sees who else is	Het bericht is weer een gewoon bericht: iedereen in Aan ziet de anderen
 	waiting for the server	wacht op de server
 	Stop what hasn't gone	Stoppen wat nog niet weg is
-	What went stays sent; the rest is taken out of the Outbox	Wat weg is, blijft verzonden; de rest wordt uit Postvak UIT gehaald
 	Mail merge: stopping, {sent} of {of} sent	Afdruk samenvoegen: wordt gestopt, {sent} van {of} verzonden
-	Mail merge: {n} messages go {when}	Afdruk samenvoegen: {n} berichten gaan weg: {when}
 	Mail merge: {sent} of {of} sent	Afdruk samenvoegen: {sent} van {of} verzonden
 	“{subject}” waits: {error}	“{subject}” wacht: {error}
 	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	Een eigen bericht aan elke geselecteerde contactpersoon, of aan iedereen die wordt weergegeven als er niet meerdere zijn geselecteerd
@@ -5727,4 +5725,10 @@ Junk level	High	Hoog
 	The column of the addresses	De kolom met de adressen
 	Write in place of an empty field	Schrijven in plaats van een leeg veld
 	leave it empty	leeg laten
+	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Wat weg is, blijft verzonden; de rest wordt uit Postvak UIT gehaald en teruggenomen van de server die het tot zijn tijd bewaart
+	Mail merge: {n} of {of} to go {when}	Afdruk samenvoegen: {n} van {of} vertrekken {when}
+	Mail merge: {n} of {of} still to be taken back from the server	Afdruk samenvoegen: {n} van {of} nog terug te nemen van de server
+	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Afdruk samenvoegen: de server gaf {count} van de berichten nog niet terug, die nog verzonden kunnen worden; er wordt opnieuw om gevraagd zodra hij antwoordt
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} van de geselecteerde contactpersonen bestaan niet meer: hun wordt niet geschreven
+	what the Outbox kept of its mail merge is lost: send it again if they don't have it	wat Postvak UIT van de samenvoeging bewaarde, is verloren: verzend het opnieuw als de persoon het niet heeft
+	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Afdruk samenvoegen: {sent} van {of} berichten zijn verzonden, en de server kan er nog {count} verzenden; kijk in Postvak UIT en Verzonden items van het account

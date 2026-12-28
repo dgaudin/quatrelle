@@ -5649,9 +5649,7 @@ Outlook folder	Journal	Diario
 	The message is an ordinary one again: everyone in To sees who else is	Il messaggio è di nuovo normale: ognuno in A vede gli altri
 	waiting for the server	in attesa del server
 	Stop what hasn't gone	Ferma ciò che non è partito
-	What went stays sent; the rest is taken out of the Outbox	Ciò che è partito resta inviato; il resto viene tolto da Posta in uscita
 	Mail merge: stopping, {sent} of {of} sent	Stampa unione: arresto in corso, {sent} inviati su {of}
-	Mail merge: {n} messages go {when}	Stampa unione: {n} messaggi partono {when}
 	Mail merge: {sent} of {of} sent	Stampa unione: {sent} inviati su {of}
 	“{subject}” waits: {error}	“{subject}” attende: {error}
 	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	Un messaggio personale a ciascuno dei contatti selezionati, o a tutti quelli visualizzati se non ne sono selezionati più d’uno
@@ -5729,4 +5727,10 @@ Outlook folder	Journal	Diario
 	The column of the addresses	La colonna degli indirizzi
 	Write in place of an empty field	Scrivi al posto di un campo vuoto
 	leave it empty	lasciare vuoto
+	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Ciò che è partito resta inviato; il resto viene tolto da Posta in uscita e ripreso dal server che lo tiene fino alla sua ora
+	Mail merge: {n} of {of} to go {when}	Stampa unione: {n} su {of} partiranno {when}
+	Mail merge: {n} of {of} still to be taken back from the server	Stampa unione: {n} su {of} ancora da riprendere dal server
+	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Stampa unione: il server non ha ancora restituito {count} dei suoi messaggi, che possono ancora partire; gli vengono richiesti appena risponde
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} dei contatti selezionati non ci sono più: a loro non si scrive
+	what the Outbox kept of its mail merge is lost: send it again if they don't have it	ciò che Posta in uscita conservava della sua stampa unione è perso: invialo di nuovo se la persona non ce l’ha
+	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Stampa unione: {sent} messaggi inviati su {of}, e il server può inviarne ancora {count}; controlla Posta in uscita e Posta inviata dell’account

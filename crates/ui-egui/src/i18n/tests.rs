@@ -262,7 +262,7 @@ fn notice_wordings() -> BTreeSet<String> {
     out.extend(quatrelle_engine::AGAIN_REFUSALS.map(str::to_string));
     // Why a mail merge can't be begun, changed or sent, and what makes one wait.
     out.extend(quatrelle_engine::MERGE_REFUSALS.iter().map(|w| w.to_string()));
-    out.insert(quatrelle_engine::model::job::SEND_CUT_SHORT.to_string());
+    out.extend([quatrelle_engine::model::job::SEND_CUT_SHORT, quatrelle_engine::model::job::MERGE_LOST].map(str::to_string));
     out.extend(
         [quatrelle_engine::model::job::MERGE_NOT_WRITTEN, quatrelle_engine::model::job::MERGE_REFUSED_ALIKE].map(|r| format!("{r}: {{error}}")),
     );

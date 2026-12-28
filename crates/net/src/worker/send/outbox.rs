@@ -4,6 +4,8 @@
 //! An account's worker: the Outbox's round, each message sent when it may go, or handed to the
 //! server with its time where the server keeps it until then (`delayed.rs`).
 
+use quatrelle_store::Left;
+
 use super::*;
 
 /// Said, before what went wrong, when a message sent from the Outbox couldn't be taken out of it.
@@ -50,7 +52,6 @@ impl Worker {
     /// Of a mail merge's messages, a few go, after the ordinary mail ([`super::merges`]).
     pub(crate) fn flush_outbox(&mut self) {
         self.merges.left = false;
-        self.store.outbox_clear_stopped(&self.acc.id, self.acc.server_holds_delayed());
         self.outbox_round();
         self.merges.sending = false;
         if !self.merges.left {
@@ -139,12 +140,12 @@ impl Worker {
             }
             let raw = if item.not_before > 0 { quatrelle_mime::with_date(&raw, now()) } else { raw };
             if self.merges.sending {
-                match self.merge_goes(&item) {
+                match self.merge_goes(&mut item) {
                     Some(true) => {}
                     Some(false) => continue,
                     None => return,
                 }
-                item.options.delivery_receipt &= self.merges.no_receipts != item.batch.map(|b| b.id);
+                item.options.delivery_receipt &= self.merges.no_receipts != merges::merge_of(&item);
             }
             let mut sent = self.deliver(&raw, &item.from, &item.recipients, item.sent_folder.as_deref(), &item.options);
             // Its server offers no delivery receipts, and nothing of it went: no one is there to be
@@ -155,7 +156,7 @@ impl Worker {
                 if sent.is_ok() {
                     self.notice(quatrelle_model::job::SENT_WITHOUT_RECEIPT.to_string());
                     // Said once for the rest of its merge.
-                    self.merges.no_receipts = item.batch.map(|b| b.id);
+                    self.merges.no_receipts = merges::merge_of(&item);
                 }
             }
             match sent {
@@ -164,7 +165,7 @@ impl Worker {
                         self.merge_message_went();
                     }
                     // Left in the Outbox, it would go again.
-                    let kept = self.store.outbox_remove(&self.acc.id, item.id).err();
+                    let kept = self.store.outbox_left(&self.acc.id, item.id, Left::Sent).err();
                     if kept.is_some() {
                         self.outbox_done.insert(item.id, Untold::Sent);
                     }
@@ -200,7 +201,8 @@ impl Worker {
         match self.mark(item) {
             Ok(true) => {}
             // Deleted, taken back to be changed or asked for now meanwhile: the user's word goes.
-            Ok(false) => return !retry,
+            Ok(false) if item.batch.is_none() => return !retry,
+            Ok(false) => {}
             Err(_) => {
                 log::warn!("{}: message {}: why it wasn't sent couldn't be kept in the Outbox", self.acc.id, item.id);
                 // Refused for good or maybe gone: never tried again for want of a mark.
@@ -221,6 +223,7 @@ impl Worker {
             self.sink.emit(Event::Queued { account: self.id(), id: item.id, error: e.to_string() });
             return false;
         }
+        self.tidy_stopped(item);
         let unconfirmed = matches!(e, NetError::Unconfirmed(_));
         self.sink.emit(Event::SendFailed { account: self.id(), id: item.id, error: e.to_string(), unconfirmed });
         true
@@ -240,17 +243,23 @@ impl Worker {
         if self.outbox_done.is_empty() {
             return;
         }
-        let (store, account) = (&self.store, &self.acc.id);
+        let (store, account, held) = (&self.store, &self.acc.id, &self.held_there);
         let there: HashSet<u64> = store.outbox(account).iter().map(|i| i.id).collect();
+        let mut any = false;
         self.outbox_done.retain(|id, untold| {
             let told = match untold {
-                Untold::Sent => store.outbox_remove(account, *id).is_ok(),
+                Untold::Sent if held.iter().any(|h| h.id == *id && h.taken) => store.outbox_left(account, *id, Left::Held).is_ok(),
+                Untold::Sent => store.outbox_left(account, *id, Left::Sent).is_ok(),
                 Untold::Marked(item) => !there.contains(id) || store.outbox_change(account, *id, |now| marked_as(now, item)).is_ok(),
             };
             if told {
                 log::info!("{account}: message {id}: the Outbox is told of it now");
+                any = true;
             }
             !told
         });
+        if any {
+            self.sink.emit(Event::MailingsChanged { account: self.id() });
+        }
     }
 }

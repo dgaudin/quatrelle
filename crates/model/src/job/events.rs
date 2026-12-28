@@ -135,13 +135,19 @@ pub enum Event {
         id: u64,
         error: String,
     },
-    /// The mail merge `mailing`'s messages left wait in the Outbox: its server asked for it, or
-    /// couldn't be reached (`again`: worth trying again in a while; not a refused sign-in).
+    /// The mail merge `mailing`'s messages left wait in the Outbox, or on the server they're asked
+    /// back from: it asked for it, or couldn't be reached (`again`: worth trying again in a while;
+    /// not a refused sign-in).
     MailingWaits {
         account: String,
         mailing: u64,
         error: String,
         again: bool,
+    },
+    /// What's written down in `account`'s Outbox of its mail merges changed: what became of
+    /// messages their server had.
+    MailingsChanged {
+        account: String,
     },
     /// What waited in account `from`'s Outbox is in `account`'s now ([`Job::HandOverOutbox`]):
     /// `moved` messages, once `from`'s connections had ended. `error`: some couldn't be moved

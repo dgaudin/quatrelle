@@ -45,17 +45,24 @@ is what goes: if the text or the list has changed since, it's said again.
 
 The messages are then made, with how far they are, and can be cancelled: none goes before they're all
 in the Outbox. From there they go one after the other, behind any other mail, and the status bar says
-`Mail merge: 12 of 42 sent`. **Stop what hasn't gone** keeps the rest from ever going. How it ended is
+`Mail merge: 12 of 42 sent`. **Stop what hasn't gone** takes the rest out of the Outbox there and then.
+The one being handed to the server at that moment may go, and is counted if it does. How it ended is
 said once.
 
 - A message the server refuses stays in the Outbox with why; the others go.
 - If the server asks to wait, or can't be reached, the rest wait and are tried again after a minute,
   then two, up to fifteen. When it refuses several messages in a row in the same words (a day's quota
   spent), it's taken the same way, rather than have every one refused.
-- With a delayed time, they all go at that time.
+- With a delayed time, they all go at that time. Until then the status bar says when, and **Stop what
+  hasn't gone** is there. On Exchange, grommunio and Microsoft 365 the server keeps them until their
+  time: stopping takes them back from it, a few at a time, and the status bar counts those still to
+  come. The server not answering, they're asked for again as soon as it does. One it won't give back
+  may still be sent, and is said to; those that went by then are counted as sent.
 - If Quatrelle stops while they're being made, none is sent, and that's said as it starts again. If it
   stops while they're going, the rest go when it's back. One that was being handed to the server at that
   very moment may have gone: it isn't sent again by itself, and the Outbox says so.
+- What's counted as sent is what was written down as sent, message by message: one that left the Outbox
+  any other way isn't.
 
 ## What isn't possible
 

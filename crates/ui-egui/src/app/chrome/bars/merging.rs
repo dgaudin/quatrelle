@@ -10,12 +10,15 @@ use crate::*;
 /// The words of a merge's line.
 pub(crate) fn merge_text(s: &Session, m: &OutboxMerge) -> String {
     let (sent, of) = (m.sent, m.of);
+    if m.asked_back > 0 {
+        return tf!("Mail merge: {n} of {of} still to be taken back from the server", n = m.asked_back, of = of);
+    }
     if m.stopped {
         return tf!("Mail merge: stopping, {sent} of {of} sent", sent = sent, of = of);
     }
     if m.not_before > s.clock.now {
         let when = i18n::date(&quatrelle_engine::model::dates::full_time(m.not_before, &s.clock));
-        return tf!("Mail merge: {n} messages go {when}", n = m.left, when = when);
+        return tf!("Mail merge: {n} of {of} to go {when}", n = m.left.saturating_add(m.held), of = of, when = when);
     }
     tf!("Mail merge: {sent} of {of} sent", sent = sent, of = of)
 }
@@ -24,7 +27,7 @@ pub(crate) fn merge_text(s: &Session, m: &OutboxMerge) -> String {
 /// Stop was clicked.
 pub(crate) fn merge_lines(ui: &mut Ui, s: &Session, t: &Tokens) -> Option<u64> {
     let mut stop = None;
-    for m in s.outbox_merges().iter().filter(|m| m.left > 0) {
+    for m in s.outbox_merges().iter().filter(|m| m.is_going()) {
         let text = merge_text(s, m);
         let about = match &m.waits {
             Some(why) => tf!("“{subject}” waits: {error}", subject = m.subject, error = i18n::error(why)),
@@ -36,8 +39,11 @@ pub(crate) fn merge_lines(ui: &mut Ui, s: &Session, t: &Tokens) -> Option<u64> {
             ui.label(RichText::new(tl!("waiting for the server")).color(t.warn).small()).on_hover_text(&about);
         }
         progress_line(ui, t, &text, m.sent, m.of, 90.0);
-        let button = ui.add_enabled(!m.stopped, egui::Button::new(RichText::new(tl!("Stop what hasn't gone")).small()).small());
-        if button.on_hover_text(tl!("What went stays sent; the rest is taken out of the Outbox")).clicked() {
+        let button = ui.add_enabled(m.can_stop(), egui::Button::new(RichText::new(tl!("Stop what hasn't gone")).small()).small());
+        if button
+            .on_hover_text(tl!("What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time"))
+            .clicked()
+        {
             stop = Some(m.id);
         }
     }

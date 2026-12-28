@@ -12,13 +12,13 @@
 use super::delayed::{AFTER_ITS_TIME, SOON_MAX, STILL_THERE};
 use super::*;
 use crate::exchange::delayed::{Recalled, Word};
-use quatrelle_store::Handed;
+use quatrelle_store::{Handed, Left};
 use serde::{Deserialize, Serialize};
 
 /// Where an account keeps them.
 const HELD: &str = "held-there.json";
-/// The most kept, the oldest let go of first, and the longest file read.
-const HELD_MAX: usize = 256;
+/// The most kept (a few whole mail merges), the oldest let go of first, and the longest file read.
+const HELD_MAX: usize = 4096;
 const HELD_BYTES: u64 = 1 << 20;
 /// How long before a message the server couldn't be asked back for is asked for again.
 const ASKED_BACK_AGAIN: Duration = Duration::from_secs(60);
@@ -205,8 +205,11 @@ impl Worker {
     /// `id` as it's written down, changed.
     fn write_down(&mut self, id: u64, change: impl FnOnce(&mut HeldThere)) {
         if let Some(h) = self.held_there.iter_mut().find(|h| h.id == id) {
+            let was = h.clone();
             change(h);
-            self.save_held();
+            if *h != was {
+                self.save_held();
+            }
         }
     }
 
@@ -226,7 +229,7 @@ impl Worker {
         match self.store.outbox_hand(&self.acc.id, item) {
             Ok(Handed::Taken) => true,
             Ok(Handed::Gone) => {
-                self.withdraw(id);
+                let _ = self.withdraw(id);
                 false
             }
             // Asked for now: the round that word asked for takes it back and sends it.
@@ -244,13 +247,15 @@ impl Worker {
 
     /// The messages the user deleted or took back to change that the server may have, taken back
     /// from there. Those it couldn't be asked for a moment ago wait for their time to be asked
-    /// again, or for the next connection.
+    /// again, or for the next connection. Those of a mail merge stopped, a few at a time
+    /// ([`super::merges`]).
     pub(in crate::worker) fn withdraw_all(&mut self) {
+        let merged = self.store.outbox_mailings_left(&self.acc.id, Left::AskedBack);
         let asked = self.store.outbox_recalls(&self.acc.id);
         let not_yet = self.conn.is_some() && self.asks_again.is_waiting();
         let mut ids: Vec<u64> = Vec::new();
         for h in &mut self.held_there {
-            if not_yet && h.recall && h.told {
+            if merged.contains(&h.id) || (not_yet && h.recall && h.told) {
                 continue;
             }
             // One whose submission began and that's no longer here was taken out by the user:
@@ -268,41 +273,74 @@ impl Worker {
             self.store.outbox_recalled(&self.acc.id, id);
         }
         for id in ids {
-            self.withdraw(id);
+            let _ = self.withdraw(id);
+        }
+        if !merged.is_empty() && !not_yet {
+            self.withdraw_merged(merged);
         }
     }
 
-    /// The message `id`, which the user deleted or took back to change, taken back from the
-    /// server; said when it can't be, or not yet.
-    fn withdraw(&mut self, id: u64) {
-        self.write_down(id, |h| h.recall = true);
-        let Some(h) = self.held_there.iter().find(|h| h.id == id).cloned() else { return };
-        match self.ask_back(&h.message_id) {
-            Back::Here => {
-                log::info!("{}: message {id}, deleted or taken back here, was taken back from the server", self.acc.id);
-                if h.told {
-                    self.notice(BACK_NOW);
-                }
-            }
-            Back::Went => self.notice(WENT_ALREADY),
-            // Its submission had no answer, which the user knew.
-            Back::Nowhere if !h.taken && h.told => {}
-            Back::Nowhere | Back::Unsure => self.notice(MAY_STILL_GO),
-            Back::Refused(why) | Back::Left(why) => {
-                log::warn!("{}: message {id} couldn't be taken back from the server: {why}", self.acc.id);
-                self.notice(MAY_STILL_GO);
-            }
-            Back::Later(e) => {
-                log::warn!("{}: message {id} couldn't be taken back from the server for now: {e}", self.acc.id);
-                if !h.told {
-                    self.notice(NOT_BACK_YET);
-                }
-                self.write_down(id, |h| h.told = true);
-                self.ask_back_soon();
+    /// The next few of `ids`, a stopped mail merge's messages the server has, taken back from
+    /// there. The server not answering, the others aren't asked for before it's time again.
+    fn withdraw_merged(&mut self, ids: HashSet<u64>) {
+        let (mut there, lost): (Vec<u64>, Vec<u64>) = ids.into_iter().partition(|id| self.held_there.iter().any(|h| h.id == *id));
+        there.sort_unstable();
+        // Nothing tells where they are any more.
+        if !lost.is_empty() {
+            self.merge_left(&lost.iter().map(|id| (*id, Some(Left::MayGo))).collect::<Vec<_>>());
+        }
+        let mut waiting = there.into_iter();
+        for id in waiting.by_ref().take(super::merges::STEP) {
+            if !self.withdraw(id) {
                 return;
             }
         }
+        self.merges.left |= waiting.next().is_some();
+    }
+
+    /// The message `id`, which the user deleted or took back to change, taken back from the
+    /// server; said when it can't be, or not yet (`false`). A mail merge's is counted with the
+    /// others instead, once for all.
+    fn withdraw(&mut self, id: u64) -> bool {
+        self.write_down(id, |h| h.recall = true);
+        let Some(h) = self.held_there.iter().find(|h| h.id == id).cloned() else { return true };
+        let back = self.ask_back(&h.message_id);
+        match &back {
+            Back::Here => log::info!("{}: message {id}, deleted or taken back here, was taken back from the server", self.acc.id),
+            Back::Refused(why) | Back::Left(why) => log::warn!("{}: message {id} couldn't be taken back from the server: {why}", self.acc.id),
+            Back::Later(e) => log::warn!("{}: message {id} couldn't be taken back from the server for now: {e}", self.acc.id),
+            Back::Went | Back::Nowhere | Back::Unsure => {}
+        }
+        let became = match &back {
+            Back::Here => None,
+            Back::Went => Some(Left::Sent),
+            Back::Later(_) => Some(Left::AskedBack),
+            Back::Nowhere | Back::Unsure | Back::Refused(_) | Back::Left(_) => Some(Left::MayGo),
+        };
+        let merged = self.merge_left(&[(id, became)]);
+        match back {
+            Back::Later(e) if merged => {
+                let mailings = self.store.outbox_mailings(&self.acc.id);
+                let mailing = mailings.iter().find(|m| m.messages.contains(&id)).map(|m| m.id).unwrap_or_default();
+                self.sink.emit(Event::MailingWaits { account: self.id(), mailing, error: e.to_string(), again: true });
+            }
+            _ if merged => {}
+            Back::Here if h.told => self.notice(BACK_NOW),
+            Back::Here => {}
+            Back::Went => self.notice(WENT_ALREADY),
+            // Its submission had no answer, which the user knew.
+            Back::Nowhere if !h.taken && h.told => {}
+            Back::Nowhere | Back::Unsure | Back::Refused(_) | Back::Left(_) => self.notice(MAY_STILL_GO),
+            Back::Later(_) if !h.told => self.notice(NOT_BACK_YET),
+            Back::Later(_) => {}
+        }
+        if became == Some(Left::AskedBack) {
+            self.write_down(id, |h| h.told = true);
+            self.ask_back_soon();
+            return false;
+        }
         self.not_there(id);
+        true
     }
 
     /// The server's Outbox looked at again in a while, and what's to be taken back with it.
@@ -352,10 +390,16 @@ impl Worker {
     /// one that went, or that the user took out of there, is forgotten. Not to be asked now, the
     /// server is again in a while, or at the next start.
     pub(in crate::worker) fn late_on_server(&mut self) {
-        let is_due = |h: &HeldThere| h.taken && !h.recall && h.due_in().is_zero();
+        let asked = self.store.outbox_mailings_left(&self.acc.id, Left::AskedBack);
+        let is_due = |h: &HeldThere| h.taken && !h.recall && !asked.contains(&h.id) && h.due_in().is_zero();
         let due: Vec<HeldThere> = self.held_there.iter().filter(|h| is_due(h)).cloned().collect();
         if due.is_empty() || self.conn.is_none() || self.asks_again.is_waiting() {
             return;
+        }
+        let theirs = self.store.outbox_mailings_left(&self.acc.id, Left::Held);
+        let (merged, due): (Vec<HeldThere>, Vec<HeldThere>) = due.into_iter().partition(|h| theirs.contains(&h.id));
+        if !merged.is_empty() {
+            self.merges_late(&merged);
         }
         let mut late = false;
         for h in due {

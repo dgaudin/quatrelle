@@ -5647,9 +5647,7 @@ Outlook folder	Notes	פתקים
 	The message is an ordinary one again: everyone in To sees who else is	ההודעה שוב רגילה: כל מי שבשדה אל רואה את האחרים
 	waiting for the server	ממתין לשרת
 	Stop what hasn't gone	עצירת מה שטרם נשלח
-	What went stays sent; the rest is taken out of the Outbox	מה שנשלח נשאר שלוח; השאר יוצא מהדואר היוצא
 	Mail merge: stopping, {sent} of {of} sent	מיזוג דואר: בעצירה, נשלחו {sent} מתוך {of}
-	Mail merge: {n} messages go {when}	מיזוג דואר: {n} הודעות ייצאו ב-{when}
 	Mail merge: {sent} of {of} sent	מיזוג דואר: נשלחו {sent} מתוך {of}
 	“{subject}” waits: {error}	„{subject}” ממתין: {error}
 	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	הודעה נפרדת לכל אחד מאנשי הקשר שנבחרו, או לכל מי שמוצג כשלא נבחרו כמה יחד
@@ -5727,4 +5725,10 @@ Outlook folder	Notes	פתקים
 	The column of the addresses	עמודת הכתובות
 	Write in place of an empty field	כתיבה במקום שדה ריק
 	leave it empty	להשאיר ריק
+	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	מה שנשלח נשאר שלוח; השאר יוצא מהדואר היוצא, ונלקח בחזרה מהשרת ששומר אותו עד השעה שלו
+	Mail merge: {n} of {of} to go {when}	מיזוג דואר: {n} מתוך {of} יישלחו ב-{when}
+	Mail merge: {n} of {of} still to be taken back from the server	מיזוג דואר: נותרו {n} מתוך {of} לקחת בחזרה מהשרת
+	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	מיזוג דואר: השרת עוד לא החזיר {count} מההודעות, והן עדיין עלולות להישלח; הן יתבקשו שוב ברגע שיענה
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} מאנשי הקשר שנבחרו כבר לא קיימים: לא כותבים אליהם
+	what the Outbox kept of its mail merge is lost: send it again if they don't have it	מה שהדואר היוצא שמר על מיזוג הדואר שלה אבד: יש לשלוח אותה שוב אם היא לא הגיעה
+	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	מיזוג דואר: נשלחו {sent} מתוך {of} הודעות, והשרת עדיין עשוי לשלוח עוד {count}; כדאי לבדוק את הדואר היוצא ואת הפריטים שנשלחו של החשבון

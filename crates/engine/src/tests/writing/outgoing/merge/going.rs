@@ -3,6 +3,8 @@
 //! Engine tests: a mail merge's messages made and put in the Outbox, all of them or none; then on
 //! their way, counted, stopped, and said once how it ended.
 
+use quatrelle_store::Left;
+
 use super::*;
 use crate::OutboxMerge;
 
@@ -21,7 +23,7 @@ fn going(s: &Session) -> OutboxMerge {
 /// The server took the `n` first messages waiting.
 fn sent(s: &mut Session, n: usize) {
     for (account, item) in s.outbox.iter().take(n).cloned().collect::<Vec<_>>() {
-        s.store.as_ref().unwrap().outbox_remove(&account, item.id).unwrap();
+        s.store.as_ref().unwrap().outbox_left(&account, item.id, Left::Sent).unwrap();
         s.apply(Event::Sent { account, id: item.id });
     }
 }
@@ -186,7 +188,7 @@ fn it_goes_on_after_a_restart() {
     assert_eq!((going(&s).sent, going(&s).left, s.outbox.len()), (2, 3, 3));
     // Two went as it closed again, before it was told: counted all the same, and the end is said.
     for (a, i) in s.outbox.clone() {
-        store.outbox_remove(&a, i.id).unwrap();
+        store.outbox_left(&a, i.id, Left::Sent).unwrap();
     }
     drop(s);
     let mut s = Session::open(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW + 120, 0));
@@ -217,7 +219,7 @@ fn one_refused_stays_with_why() {
     assert_eq!((going(&s).refused, going(&s).left), (1, 2));
     assert!(said(&s).is_empty());
     for (a, i) in s.outbox.clone().into_iter().skip(1) {
-        store.outbox_remove(&a, i.id).unwrap();
+        store.outbox_left(&a, i.id, Left::Sent).unwrap();
         s.apply(Event::Sent { account: a, id: i.id });
     }
     assert_eq!(said(&s), ["Mail merge: 2 of 3 messages were sent, the others are in the Outbox, each with why"]);
@@ -251,12 +253,17 @@ fn stopped_the_rest_never_goes() {
         // A round started before the stop finds nothing it may send.
         assert!(store.outbox(&id).iter().all(|i| i.id == now));
         if goes {
-            store.outbox_remove(&id, now).unwrap();
+            store.outbox_left(&id, now, Left::Sent).unwrap();
             s.apply(Event::Sent { account: id.clone(), id: now });
             assert_eq!(said(&s), ["Mail merge: 12 of 42 messages were sent, the others were taken out of the Outbox"]);
         } else {
             // The server asked it to wait: it didn't go, and won't.
-            store.outbox_mailing_not_gone(&id, now).unwrap();
+            let put_off = |i: &mut quatrelle_store::OutboxItem| {
+                i.error = Some("busy".into());
+                true
+            };
+            store.outbox_change(&id, now, put_off).unwrap();
+            store.outbox_mailing_tidy(&id, mid).unwrap();
             s.apply(Event::MailingWaits { account: id.clone(), mailing: mid, error: "busy".into(), again: true });
             assert_eq!(said(&s), ["Mail merge: 11 of 42 messages were sent, the others were taken out of the Outbox"]);
         }
@@ -299,7 +306,7 @@ fn a_merge_that_waits_is_tried_again() {
 #[test]
 fn sent_later_they_all_wait_for_the_same_time() {
     for kind in ["imap", "ews"] {
-        let (mut s, id) = session(&format!("merge-later-{kind}"), kind);
+        let (mut s, _) = session(&format!("merge-later-{kind}"), kind);
         merge(&mut s, &people(3), "Hello", "Hi");
         s.run("compose.update", &json!({"sendAfter": NOW + 3600})).unwrap();
         assert_eq!(summary(&mut s).send_after, Some(NOW + 3600));
@@ -309,13 +316,6 @@ fn sent_later_they_all_wait_for_the_same_time() {
         assert!(said(&s)[0].starts_with("Mail merge: its 3 messages will be sent"));
         let flushed = s.take_jobs().iter().any(|j| matches!(j, Job::FlushOutbox { .. }));
         assert_eq!(flushed, kind == "ews");
-        if kind == "ews" {
-            for (a, i) in s.outbox.clone() {
-                s.store.as_ref().unwrap().outbox_hand(&a, &i).unwrap();
-                s.apply(Event::ServerHolds { account: id.clone(), id: i.id, at: NOW + 3600 });
-            }
-            assert_eq!(said(&s)[1..], ["Mail merge: all 3 messages were sent"]);
-        }
         done_with(s);
     }
 }
@@ -342,30 +342,15 @@ fn the_outbox_shown_follows_its_messages() {
     done_with(s);
 }
 
-/// The sample mailbox, which has no server: one a second in the window, for it to be seen and
-/// stopped; all at once with no window.
+/// The sample mailbox, which has no server: they're all filed in its Sent folder at once.
 #[test]
 fn the_sample_mailbox_sends_them_too() {
-    let sent_there = |s: &mut Session| s.folder_state("sample", "Sent").messages.iter().filter(|m| m.subject == "Merged").count();
     let mut s = sample_session("merge-sample");
-    s.defer_merges(true);
     merge(&mut s, &people(5), "Merged", "Hi");
     send(&mut s);
-    s.take_merge_work().unwrap().run();
-    for (n, at) in [(1, 1), (2, 2), (2, 2), (3, 3)] {
-        s.set_clock(NOW + at, 0);
-        s.tick();
-        assert_eq!((sent_there(&mut s), going(&s).sent), (n, n), "at {at}");
-    }
-    s.run("outbox.stopMerge", &json!({})).unwrap();
-    s.set_clock(NOW + 9, 0);
-    s.tick();
-    assert_eq!((sent_there(&mut s), s.outbox.len(), s.outbox_merges().len()), (3, 0, 0));
-    assert!(said(&s).contains(&"Mail merge: 3 of 5 messages were sent, the others were taken out of the Outbox".to_string()));
-    s.defer_merges(false);
-    merge(&mut s, &people(5), "Merged", "Hi");
-    send(&mut s);
-    assert_eq!((sent_there(&mut s), s.outbox.len()), (8, 0));
+    let there = s.folder_state("sample", "Sent").messages.iter().filter(|m| m.subject == "Merged").count();
+    assert_eq!((there, s.outbox.len(), s.outbox_merges().len()), (5, 0, 0));
+    assert_eq!(said(&s).last().map(String::as_str), Some("Mail merge: all 5 messages were sent"));
     assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::FlushOutbox { .. })));
     done_with(s);
 }
@@ -385,5 +370,175 @@ fn a_reply_to_each_is_looked_for() {
     let accept = summary(&mut s).accept;
     assert!(matches!(s.run("compose.send", &json!({"merge": accept})), Err(CmdError::Failed(_))));
     assert_eq!(s.reply_watches.len(), 3);
+    done_with(s);
+}
+
+/// What's on the disk of the merge once it's stopped: none of `ids` is listed, nor may go.
+fn none_may_go(s: &Session, account: &str, ids: &[u64]) {
+    let store = s.store.as_ref().unwrap();
+    assert!(store.outbox(account).iter().all(|i| !ids.contains(&i.id)), "{:?}", store.outbox(account));
+    for id in ids {
+        assert!(!store.outbox_mailing_go(account, *id).unwrap(), "{id} may go");
+    }
+}
+
+fn numbers(s: &Session) -> Vec<u64> {
+    s.outbox.iter().map(|(_, i)| i.id).collect()
+}
+
+/// Stopped while nothing of it is being sent (its server asked to wait, or its time hasn't come):
+/// nothing is left on the disk that the next round could send.
+#[test]
+fn stopped_as_it_waits_nothing_is_left_to_go() {
+    for later in [false, true] {
+        let (mut s, id) = session(&format!("merge-stop-waiting-{later}"), "imap");
+        merge(&mut s, &people(5), "Hello", "Hi");
+        if later {
+            s.run("compose.update", &json!({"sendAfter": NOW + 3600})).unwrap();
+        }
+        send(&mut s);
+        let (ids, mailing) = (numbers(&s), going(&s).id);
+        if !later {
+            s.apply(Event::MailingWaits { account: id.clone(), mailing, error: "busy".into(), again: true });
+        }
+        s.notices.clear();
+        assert_eq!(s.run("outbox.stopMerge", &json!({})).unwrap()["notSent"], 5);
+        assert_eq!(said(&s), ["Mail merge: 0 of 5 messages were sent, the others were taken out of the Outbox"]);
+        none_may_go(&s, &id, &ids);
+        assert!(s.outbox.is_empty() && s.outbox_merges().is_empty());
+        done_with(s);
+    }
+}
+
+/// Stopped as one is being sent, which goes: the others are out of the disk by then too.
+#[test]
+fn stopped_as_one_goes_the_others_are_out() {
+    let (mut s, id) = session("merge-stop-one-goes", "imap");
+    merge(&mut s, &people(42), "Hello", "Hi");
+    send(&mut s);
+    sent(&mut s, 11);
+    let ids = numbers(&s);
+    let store = s.store.clone().unwrap();
+    assert!(store.outbox_mailing_go(&id, ids[0]).unwrap());
+    s.run("outbox.stopMerge", &json!({})).unwrap();
+    none_may_go(&s, &id, &ids[1..]);
+    sent(&mut s, 1);
+    assert_eq!(said(&s), ["Mail merge: 12 of 42 messages were sent, the others were taken out of the Outbox"]);
+    none_may_go(&s, &id, &ids);
+    done_with(s);
+}
+
+/// A message that isn't in the Outbox any more without having been said to go (another program
+/// took it out, its file is lost) isn't counted as sent.
+#[test]
+fn what_nobody_said_went_isnt_counted_as_sent() {
+    let (mut s, id) = session("merge-unexplained", "imap");
+    merge(&mut s, &people(5), "Hello", "Hi");
+    send(&mut s);
+    sent(&mut s, 2);
+    let store = s.store.clone().unwrap();
+    for n in numbers(&s) {
+        store.outbox_remove(&id, n).unwrap();
+    }
+    drop(s);
+    let mut s = Session::open(Some(store), quatrelle_model::dates::Clock::new(NOW + 60, 0));
+    s.notices.clear();
+    s.tick();
+    assert_eq!(said(&s), ["Mail merge: 2 of 5 messages were sent, the others were taken out of the Outbox"]);
+    done_with(s);
+}
+
+/// Sent later on a server that keeps them until then: in its hands, they haven't gone, and can
+/// all be stopped until their time.
+#[test]
+fn in_the_servers_hands_they_havent_gone() {
+    let (mut s, id) = session("merge-server-holds", "ews");
+    merge(&mut s, &people(3), "Hello", "Hi");
+    s.run("compose.update", &json!({"sendAfter": NOW + 3600})).unwrap();
+    send(&mut s);
+    s.notices.clear();
+    for (a, i) in s.outbox.clone() {
+        s.store.as_ref().unwrap().outbox_hand(&a, &i).unwrap();
+        s.apply(Event::ServerHolds { account: id.clone(), id: i.id, at: NOW + 3600 });
+    }
+    assert!(said(&s).is_empty(), "{:?}", said(&s));
+    assert_eq!((going(&s).sent, going(&s).not_before), (0, NOW + 3600));
+    s.take_jobs();
+    s.run("outbox.stopMerge", &json!({})).unwrap();
+    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::FlushOutbox { .. })), "its worker takes them back");
+    let store = s.store.clone().unwrap();
+    assert_eq!((going(&s).held, going(&s).asked_back), (0, 3));
+    assert!(s.run("outbox.stopMerge", &json!({})).is_err(), "stopped already");
+    assert!(said(&s).is_empty(), "not over yet: {:?}", said(&s));
+    // Not to be asked for now: said once, and asked again.
+    let mailing = going(&s).id;
+    let asked = Event::MailingWaits { account: id.clone(), mailing, error: "busy".into(), again: true };
+    s.apply(asked.clone());
+    s.apply(asked);
+    assert_eq!(
+        said(&s),
+        ["Mail merge: the server hasn't given back 3 of its messages yet, which may still be sent; it's asked again as soon as it answers"]
+    );
+    s.notices.clear();
+    // One came back, one had gone, one wasn't given back: each is said for what it is.
+    let mut back = store.outbox_mailings_left(&id, Left::AskedBack).into_iter();
+    let became = [None, Some(Left::Sent), Some(Left::MayGo)].map(|left| (back.next().unwrap(), left));
+    store.outbox_mailing_note(&id, &became).unwrap();
+    s.apply(Event::MailingsChanged { account: id.clone() });
+    assert_eq!(said(&s), ["Mail merge: 1 of 3 messages were sent, and the server may still send 1 more; check the account's Outbox and Sent Items"]);
+    assert!(s.outbox_merges().is_empty() && store.outbox_mailings(&id).is_empty());
+    done_with(s);
+}
+
+/// In the server's hands until their time, then gone: only then are they said to be sent.
+#[test]
+fn the_server_sent_them_at_their_time() {
+    let (mut s, id) = session("merge-server-sent", "ews");
+    merge(&mut s, &people(3), "Hello", "Hi");
+    s.run("compose.update", &json!({"sendAfter": NOW + 3600})).unwrap();
+    send(&mut s);
+    s.notices.clear();
+    let ids = numbers(&s);
+    let store = s.store.clone().unwrap();
+    for (a, i) in s.outbox.clone() {
+        store.outbox_hand(&a, &i).unwrap();
+        s.apply(Event::ServerHolds { account: id.clone(), id: i.id, at: NOW + 3600 });
+    }
+    // Closed meanwhile, and opened after: the server is asked what became of them.
+    drop(s);
+    let mut s = Session::open(Some(store.clone()), quatrelle_model::dates::Clock::new(NOW + 7200, 0));
+    s.tick();
+    assert_eq!((going(&s).held, said(&s)), (3, vec![]));
+    store.outbox_mailing_note(&id, &ids.into_iter().map(|n| (n, Some(Left::Sent))).collect::<Vec<_>>()).unwrap();
+    s.apply(Event::MailingsChanged { account: id });
+    assert_eq!(said(&s), ["Mail merge: all 3 messages were sent"]);
+    done_with(s);
+}
+
+/// One that may have gone, left of a merge that was stopped, goes again at the user's word, on its
+/// own.
+#[test]
+fn one_left_of_a_merge_stopped_is_sent_again_alone() {
+    let (mut s, id) = session("merge-left-alone", "imap");
+    merge(&mut s, &people(3), "Hello", "Hi");
+    send(&mut s);
+    let store = s.store.clone().unwrap();
+    let one = numbers(&s)[0];
+    assert!(store.outbox_mailing_go(&id, one).unwrap());
+    s.run("outbox.stopMerge", &json!({})).unwrap();
+    let lost = |i: &mut quatrelle_store::OutboxItem| {
+        i.error = Some("unconfirmed: no answer".into());
+        true
+    };
+    store.outbox_change(&id, one, lost).unwrap();
+    s.apply(Event::SendFailed { account: id.clone(), id: one, error: "no answer".into(), unconfirmed: true });
+    assert_eq!(said(&s), ["Mail merge: 0 of 3 messages were sent, the others are in the Outbox, each with why"]);
+    s.run("folder.outbox", &json!({})).unwrap();
+    let key = s.list[0].key.clone();
+    s.send_outbox_now(&key).unwrap();
+    let there = store.outbox(&id);
+    assert_eq!((there.len(), there[0].error.as_deref(), there[0].batch.is_none()), (1, None, true));
+    s.tick();
+    assert!(s.outbox_merges().is_empty(), "nothing of it is left");
     done_with(s);
 }

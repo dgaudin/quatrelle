@@ -5649,9 +5649,7 @@ Outlook folder	Journal	업무 일지
 	The message is an ordinary one again: everyone in To sees who else is	다시 일반 메시지입니다. 받는 사람에 있는 모두가 서로를 봅니다
 	waiting for the server	서버를 기다리는 중
 	Stop what hasn't gone	아직 보내지 않은 것 중지
-	What went stays sent; the rest is taken out of the Outbox	보낸 것은 그대로이고, 나머지는 보낼 편지함에서 뺍니다
 	Mail merge: stopping, {sent} of {of} sent	편지 병합: 중지하는 중, {of}개 중 {sent}개 보냄
-	Mail merge: {n} messages go {when}	편지 병합: 메시지 {n}개가 {when}에 나갑니다
 	Mail merge: {sent} of {of} sent	편지 병합: {of}개 중 {sent}개 보냄
 	“{subject}” waits: {error}	“{subject}” 대기 중: {error}
 	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	선택한 연락처 각각에게 따로 메시지를 보냅니다. 여럿을 선택하지 않았으면 표시된 모두에게 보냅니다
@@ -5729,4 +5727,10 @@ Outlook folder	Journal	업무 일지
 	The column of the addresses	주소 열
 	Write in place of an empty field	빈 필드 대신 쓰기
 	leave it empty	비워 두기
+	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	보낸 것은 그대로이고, 나머지는 보낼 편지함에서 빼고 시간까지 보관 중인 서버에서도 되찾습니다
+	Mail merge: {n} of {of} to go {when}	편지 병합: {of}개 중 {n}개를 {when}에 보냄
+	Mail merge: {n} of {of} still to be taken back from the server	편지 병합: 서버에서 되찾을 것 {of}개 중 {n}개 남음
+	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	편지 병합: 서버가 메시지 {count}개를 아직 돌려주지 않아 보내질 수 있습니다. 응답하는 대로 다시 요청합니다
 	{count} of the contacts picked aren't there any more: nobody writes to them	선택한 연락처 중 {count}개가 더 이상 없어 그 사람들에게는 쓰지 않습니다
+	what the Outbox kept of its mail merge is lost: send it again if they don't have it	보낼 편지함이 보관하던 편지 병합 기록이 사라졌습니다. 상대가 받지 못했다면 다시 보내세요
+	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	편지 병합: 메시지 {of}개 중 {sent}개를 보냈고, 서버가 {count}개를 더 보낼 수 있습니다. 계정의 보낼 편지함과 보낸 편지함을 확인하세요

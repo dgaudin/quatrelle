@@ -40,14 +40,29 @@ fn contact(a: &mut MailApp, given: &str, family: &str, email: &str) -> String {
     a.session.create_card(None, card).unwrap()["uid"].as_str().unwrap().to_string()
 }
 
-/// A message to three people in the main window, a mail merge.
+/// The `n` first messages of the Outbox went, as an account's worker says it.
+fn went(a: &mut MailApp, n: usize) {
+    let store = a.session.store.clone().unwrap();
+    for (account, item) in a.session.outbox.iter().take(n).cloned().collect::<Vec<_>>() {
+        store.outbox_left(&account, item.id, quatrelle_engine::store::Left::Sent).unwrap();
+        a.session.apply(MailEvent::Sent { account, id: item.id });
+    }
+}
+
+/// A message to three people in the main window, a mail merge from the sample mailbox.
 fn merging(name: &str) -> (egui::Context, MailApp, std::path::PathBuf) {
+    merging_from(name, |_| json!({}))
+}
+
+/// The same, from the account `from` gives.
+fn merging_from(name: &str, from: impl Fn(&mut MailApp) -> serde_json::Value) -> (egui::Context, MailApp, std::path::PathBuf) {
     let (mut a, dir) = app(name);
     a.session.prefs.new_mail_window = false;
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
     contact(&mut a, "Claire", "Martin", "claire@studio.example");
-    a.run("mail.new", json!({}));
+    let account = from(&mut a);
+    a.run("mail.new", account);
     let to = "claire@studio.example; bob@studio.example; ana@contoso.example";
     a.run("compose.update", json!({"to": to, "subject": "Hello", "body": "Dear «First name», see you soon"}));
     a.run("compose.merge", json!({}));
@@ -167,17 +182,42 @@ fn from_people_it_writes_to_those_picked_or_everyone_shown() {
 /// On its way: how many went of how many, in the status bar, and what stops the rest.
 #[test]
 fn on_its_way_it_is_counted_and_can_be_stopped() {
-    let (ctx, mut a, dir) = merging("merge-going");
-    a.session.defer_merges(true);
-    a.run("compose.send", json!({}));
-    let Some(Dialog::Merge(m)) = a.ui.dialog.take() else { panic!("no summary") };
-    a.run("compose.send", json!({"merge": m.accept}));
-    settled(&ctx, &mut a);
+    let (ctx, mut a, dir) = merging_from("merge-going", |a| json!({"account": with_exchange(a)}));
+    let send = |a: &mut MailApp| {
+        a.run("compose.send", json!({}));
+        let Some(Dialog::Merge(m)) = a.ui.dialog.take() else { panic!("no summary") };
+        a.run("compose.send", json!({"merge": m.accept}));
+    };
+    send(&mut a);
+    went(&mut a, 1);
     let drawn = settled(&ctx, &mut a);
-    assert!(drawn.iter().any(|t| t.starts_with("Mail merge: ") && t.ends_with(" of 3 sent")), "{drawn:?}");
+    assert!(has(&drawn, "Mail merge: 1 of 3 sent"), "{drawn:?}");
     click(&ctx, &mut a, "Stop what hasn't gone");
     let drawn = settled(&ctx, &mut a);
     assert!(!has(&drawn, "Stop what hasn't gone") && a.session.outbox.is_empty(), "{drawn:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// For later, its server having them until then: when they go, and the same button; then how many
+/// are still to come back from there.
+#[test]
+fn for_later_it_can_be_stopped_until_its_time() {
+    let (ctx, mut a, dir) = merging_from("merge-later-window", |a| json!({"account": with_exchange(a)}));
+    let at = a.session.clock.now + 7200;
+    a.run("compose.update", json!({"sendAfter": at}));
+    a.run("compose.send", json!({}));
+    let Some(Dialog::Merge(m)) = a.ui.dialog.take() else { panic!("no summary") };
+    a.run("compose.send", json!({"merge": m.accept}));
+    let store = a.session.store.clone().unwrap();
+    for (account, item) in a.session.outbox.clone() {
+        store.outbox_hand(&account, &item).unwrap();
+        a.session.apply(MailEvent::ServerHolds { account, id: item.id, at });
+    }
+    let drawn = settled(&ctx, &mut a);
+    assert!(has(&drawn, "Mail merge: 3 of 3 to go "), "{drawn:?}");
+    click(&ctx, &mut a, "Stop what hasn't gone");
+    let drawn = settled(&ctx, &mut a);
+    assert!(has(&drawn, "Mail merge: 3 of 3 still to be taken back from the server"), "{drawn:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -203,6 +243,15 @@ fn a_thousand_people_are_drawn_quickly() {
     let each = begun.elapsed() / 20;
     println!("a frame with a thousand people: {each:?}");
     assert!(each < std::time::Duration::from_millis(250), "{each:?} a frame");
+    // As it's written: what it comes to is worked out again at each key.
+    let begun = std::time::Instant::now();
+    for n in 0..20 {
+        a.run("compose.update", json!({"body": format!("Dear «First name», {n}")}));
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+    }
+    let each = begun.elapsed() / 20;
+    println!("a key with a thousand people: {each:?}");
+    assert!(each < std::time::Duration::from_millis(250), "{each:?} a key");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -259,7 +308,8 @@ fn it_reads_in_french_on_both_themes() {
         for (given, email) in people.iter().skip(4) {
             contact(&mut a, given, "Exemple", email);
         }
-        a.run("mail.new", json!({}));
+        let account = with_exchange(&mut a);
+        a.run("mail.new", json!({ "account": account }));
         let to: String = people.iter().map(|(_, e)| format!("{e}; ")).collect();
         let body = "Bonjour **«Prénom»**,\n\nVotre rendez-vous est le 12 janvier à 14 h, au studio.\nLe dossier «Dossier» vous attend.\n\nÀ bientôt";
         a.run(
@@ -297,15 +347,10 @@ fn it_reads_in_french_on_both_themes() {
         let work = a.session.take_merge_work().unwrap();
         assert!(has(&drawn(&mut a, "preparation"), "Préparation des messages : 0 sur 43"));
         work.run();
-        let mut t = drawn(&mut a, "avancement");
-        for later in 1..4 {
-            let now = a.session.clock.now;
-            a.session.set_clock(now + later, 0);
-            a.session.tick();
-            t = drawn(&mut a, "avancement");
-        }
-        assert!(t.iter().any(|t| t.starts_with("Publipostage : ") && t.ends_with(" partis sur 43")), "{t:?}");
-        assert!(has(&t, "Arrêter ce qui n’est pas parti"), "{t:?}");
+        a.session.tick();
+        went(&mut a, 7);
+        let t = drawn(&mut a, "avancement");
+        assert!(has(&t, "Publipostage : 7 partis sur 43") && has(&t, "Arrêter ce qui n’est pas parti"), "{t:?}");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

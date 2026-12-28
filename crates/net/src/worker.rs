@@ -716,6 +716,7 @@ fn log_event(e: &Event) {
         }
         Event::Queued { account, id, error } => log::warn!("{account}: message {id} waits in the Outbox: {error}"),
         Event::MailingWaits { account, mailing, error, .. } => log::warn!("{account}: mail merge {mailing} waits: {error}"),
+        Event::MailingsChanged { .. } => {}
         Event::OpFailed { account, op, error } => log::warn!("{account}: a change failed ({}): {error}", op.summary()),
         Event::OpsSetAside { account, count } => log::warn!("{account}: {count} changes waiting kept aside, never sent"),
         // Logged where it's asked for, with the time it took: one line per message.

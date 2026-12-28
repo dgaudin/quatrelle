@@ -24,6 +24,9 @@ pub const MERGE_NOT_WRITTEN: &str = "the Outbox couldn't be written";
 /// Why a mail merge waits: its server refused several of its messages in the same words, which
 /// follow.
 pub const MERGE_REFUSED_ALIKE: &str = "it refused the messages before this one the same way";
+/// Why a mail merge's message isn't sent: what was written down of its merge is gone, or can't be
+/// read, and nothing else says it may go.
+pub const MERGE_LOST: &str = "what the Outbox kept of its mail merge is lost: send it again if they don't have it";
 
 /// What becomes of the sender's copy of a message sent.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize)]

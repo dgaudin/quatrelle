@@ -508,8 +508,9 @@ impl Session {
                 self.tracked_body(&key, false);
             }
             // One of a mail merge's: counted with the others, how it ended said once for all.
-            Event::Sent { account, id } if self.mailing_went(&account, id) => {}
-            Event::SendFailed { account, id, .. } | Event::Queued { account, id, .. } if self.mailing_kept(&account, id) => {}
+            Event::Sent { account, id } | Event::SendFailed { account, id, .. } | Event::Queued { account, id, .. }
+                if self.mailing_moved(&account, id) => {}
+            Event::MailingsChanged { .. } => self.mailings_changed(),
             Event::MailingWaits { account, mailing, error, again } => {
                 self.offer_graph(&account, &error);
                 self.mailing_waits(mailing, &error, again);

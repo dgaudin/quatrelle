@@ -150,7 +150,7 @@ impl Session {
             queued: at,
             not_before: c.send_after.filter(|t| *t > at && !local).unwrap_or(0),
             options,
-            batch: Some(quatrelle_store::Batch { id, of: messages.len() }),
+            batch: Some(quatrelle_store::Batch { id }),
             ..Default::default()
         };
         Ok(Make {

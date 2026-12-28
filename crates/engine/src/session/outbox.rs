@@ -97,13 +97,10 @@ impl Session {
         let mut out = Vec::new();
         for (n, (account, item)) in self.outbox.iter().enumerate() {
             let key = MessageKey { account: account.clone(), folder: OUTBOX.to_string(), validity: 0, uid: u32::try_from(n + 1).unwrap_or(u32::MAX) };
-            let mut m = self.mailing_row(account, item, || {
-                let raw = store.outbox_raw(account, item.id).unwrap_or_default();
-                let size = u32::try_from(raw.len()).unwrap_or(u32::MAX);
-                let flags = quatrelle_model::Flags { seen: true, ..Default::default() };
-                mime::summary_from_full(&raw, key.clone(), flags, size, item.queued)
-            });
-            m.key = key;
+            let raw = store.outbox_raw(account, item.id).unwrap_or_default();
+            let size = u32::try_from(raw.len()).unwrap_or(u32::MAX);
+            let flags = quatrelle_model::Flags { seen: true, ..Default::default() };
+            let mut m = mime::summary_from_full(&raw, key, flags, size, item.queued);
             // Held until its time, and only waiting for the connection (to be handed to the
             // server, on Exchange): its time is what it says, as before it was tried.
             let held = item.not_before > self.clock.now;
@@ -150,11 +147,16 @@ impl Session {
         let (account, mut item) = self.outbox_entry(key).ok_or_else(|| CmdError::Params("not an Outbox message".into()))?;
         self.can_send(&account)?;
         let again = Self::outbox_trouble(&item).is_some_and(|(maybe_gone, _)| maybe_gone);
+        // One left of a mail merge stopped, or over, goes on its own.
+        let alone = item.batch.as_ref().is_some_and(|b| self.outbox_merges().iter().any(|m| m.id == b.id && (m.stopped || !m.is_going())));
         if item.not_before != 0 || again {
             let now = |i: &mut OutboxItem| {
                 i.not_before = 0;
                 if again {
                     i.error = None;
+                }
+                if alone {
+                    i.batch = None;
                 }
             };
             now(&mut item);
@@ -197,7 +199,7 @@ impl Session {
             self.save_pending_marks();
             self.mark_original(key, flag, all);
         }
-        if self.mailing_went(account, id) {
+        if self.mailing_moved(account, id) {
             return;
         }
         self.after_outbox_change();
@@ -259,9 +261,7 @@ impl Session {
     /// Try to send everything in the Outbox now (what's held for an account that can't send
     /// stays: [`SendBlock`](crate::SendBlock)).
     pub fn send_outbox(&mut self) -> CmdResult {
-        // (The sample mailbox's go by themselves, no server of its to ask.)
-        let here = |a: &String| self.account(a).is_some_and(AccountState::is_local) && self.send_block(a).is_none();
-        let mut accounts: Vec<String> = self.outbox.iter().map(|(a, _)| a.clone()).filter(|a| self.send_block(a).is_none() && !here(a)).collect();
+        let mut accounts: Vec<String> = self.outbox.iter().map(|(a, _)| a.clone()).filter(|a| self.send_block(a).is_none()).collect();
         accounts.dedup();
         if accounts.is_empty()
             && let Some(b) = self.outbox.first().and_then(|(a, _)| self.send_block(a))
@@ -290,7 +290,6 @@ impl Session {
                 }
             });
         }
-        self.mailings_taken_out(&gone);
         // Removed from the Outbox undelivered: whatever flags they owed are dropped.
         let before = self.pending_marks.len();
         self.pending_marks.retain(|id, _| !gone.iter().any(|(_, i)| i.id == *id));
@@ -342,7 +341,6 @@ impl Session {
         c.encrypt = encrypted;
         // Out of the Outbox before it opens: left there, it would go as well as the changed one.
         self.take_out_of_outbox(&store, &account, item.id).map_err(|e| CmdError::Failed(format!("{NOT_TAKEN_BACK}: {e}")))?;
-        self.mailings_taken_out(&[(account.clone(), item.clone())]);
         // Its follow-up comes with it; it's watched again under the Message-ID it goes with.
         c.follow_up = self.take_watch(&waits_as);
         let id = c.id;

@@ -18,7 +18,7 @@ use handing::HANDED;
 pub use handing::Handed;
 pub use inside::{FilesPass, KeptFiles};
 pub(crate) use mailings::lenient as batch_lenient;
-pub use mailings::{Batch, GOING, Mailing};
+pub use mailings::{Batch, GOING, Left, Mailing};
 
 /// The end of the mark a message taken out of the Outbox has beside its files while any of them
 /// is left ([`Store::outbox_remove`]).
@@ -201,16 +201,14 @@ impl Store {
     pub fn outbox(&self, account: &str) -> Vec<OutboxItem> {
         let files = self.files.list(&self.outbox_dir(account));
         let there: HashSet<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
-        let hiding = self.hiding(account, &there);
-        let mut items: Vec<OutboxItem> =
-            self.listed_in(&files, &there).filter(|i| !i.batch.and_then(|b| hiding.get(&b.id)).is_some_and(|h| h.hides(i.id))).collect();
+        let mut items = self.only_listed(account, self.kept_in(&files, &there).collect());
         items.sort_by_key(|i| (i.queued, i.id));
         items
     }
 
     /// The messages of the Outbox's `files` (their names, `there`) that have their source and
     /// weren't taken out.
-    fn listed_in<'a>(&'a self, files: &'a [(String, PathBuf)], there: &'a HashSet<&str>) -> impl Iterator<Item = OutboxItem> + 'a {
+    fn kept_in<'a>(&'a self, files: &'a [(String, PathBuf)], there: &'a HashSet<&str>) -> impl Iterator<Item = OutboxItem> + 'a {
         files
             .iter()
             .filter(|(name, _)| name.ends_with(".json"))
@@ -343,7 +341,10 @@ impl Store {
             let _ = self.files.remove_file(&moving);
             moved += 1;
         }
-        self.outbox_mailings(from).iter().filter(|m| m.ready).for_each(|m| self.outbox_mailing_end(from, m.id));
+        for mailing in self.outbox_mailings(from).iter().filter(|m| m.ready) {
+            // Kept while a move cut short left any of its messages there.
+            let _ = self.outbox_mailing_end(from, mailing.id);
+        }
         Ok(moved)
     }
 

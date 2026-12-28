@@ -5651,9 +5651,7 @@ Outlook folder	Journal	Дневник
 	The message is an ordinary one again: everyone in To sees who else is	Письмо снова обычное: каждый в поле «Кому» видит остальных
 	waiting for the server	ждёт сервера
 	Stop what hasn't gone	Остановить неотправленное
-	What went stays sent; the rest is taken out of the Outbox	Отправленное остаётся отправленным; остальное убирается из «Исходящих»
 	Mail merge: stopping, {sent} of {of} sent	Рассылка: останавливается, отправлено {sent} из {of}
-	Mail merge: {n} messages go {when}	Рассылка: отправка {when}, сообщений: {n}
 	Mail merge: {sent} of {of} sent	Рассылка: отправлено {sent} из {of}
 	“{subject}” waits: {error}	«{subject}» ожидает: {error}
 	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	Отдельное письмо каждому из выбранных контактов или всем показанным, если несколько не выбрано
@@ -5731,4 +5729,10 @@ Outlook folder	Journal	Дневник
 	The column of the addresses	Столбец с адресами
 	Write in place of an empty field	Написать вместо пустого поля
 	leave it empty	оставить пустым
+	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Отправленное остаётся отправленным; остальное убирается из «Исходящих» и забирается с сервера, который хранит его до срока
+	Mail merge: {n} of {of} to go {when}	Рассылка: {n} из {of} уйдут {when}
+	Mail merge: {n} of {of} still to be taken back from the server	Рассылка: осталось забрать с сервера {n} из {of}
+	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Рассылка: сервер ещё не вернул {count} из её сообщений, они ещё могут уйти; запрос повторится, как только он ответит
 	{count} of the contacts picked aren't there any more: nobody writes to them	Выбранных контактов больше нет: {count}; им ничего не будет написано
+	what the Outbox kept of its mail merge is lost: send it again if they don't have it	сведения «Исходящих» о его рассылке утрачены: отправьте его снова, если адресат его не получил
+	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Рассылка: отправлено {sent} из {of}, и сервер ещё может отправить {count}; проверьте «Исходящие» и «Отправленные» учётной записи

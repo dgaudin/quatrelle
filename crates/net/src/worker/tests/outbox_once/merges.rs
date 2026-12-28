@@ -4,11 +4,13 @@
 //! none forgotten unsaid; one the server refuses, or puts off, doesn't hold back the others; and
 //! other mail, sent or received, doesn't wait for its end.
 
-use quatrelle_store::{Batch, GOING, Mailing};
+use quatrelle_store::{Batch, GOING, Left, Mailing};
 
 use super::*;
 
-/// What a server answers to a recipient, by how many it was given before (`None`: taken).
+/// What a server answers to a recipient, by how many it was given before (`None`: taken); to
+/// `MAIL`, and to the end of the message for someone (`. p1@…`), whatever the number. An empty
+/// answer is the connection cut.
 type Answers = Box<dyn Fn(usize, &str) -> Option<&'static str> + Send>;
 
 /// An SMTP server on localhost: whom each message it took was for, in order.
@@ -30,10 +32,15 @@ fn server(answers: Answers) -> (u16, Arc<Mutex<Vec<String>>>) {
                 while r.read_line(&mut line).unwrap_or(0) > 0 {
                     let cmd = line.trim_end().to_string();
                     let upper = cmd.to_ascii_uppercase();
+                    let other = |what: &str| (answers.lock().unwrap().0)(usize::MAX, what);
                     let answer = if data && cmd == "." {
                         data = false;
+                        let said = other(&format!(". {to}")).unwrap_or("250 queued");
                         t.lock().unwrap().push(std::mem::take(&mut to));
-                        "250 queued\r\n".to_string()
+                        if said.is_empty() {
+                            break;
+                        }
+                        format!("{said}\r\n")
                     } else if data {
                         String::new()
                     } else if upper.starts_with("EHLO") {
@@ -46,6 +53,8 @@ fn server(answers: Answers) -> (u16, Arc<Mutex<Vec<String>>>) {
                         let n = a.1;
                         a.1 += 1;
                         format!("{}\r\n", (a.0)(n, &to).unwrap_or("250 ok"))
+                    } else if upper.starts_with("MAIL") {
+                        format!("{}\r\n", other("MAIL").unwrap_or("250 ok"))
                     } else if upper == "DATA" {
                         data = true;
                         "354 go\r\n".into()
@@ -83,13 +92,13 @@ fn enter(store: &Store, of: u64) {
                 recipients: vec![person(id)],
                 sent_folder: Some("Sent".into()),
                 queued: 1,
-                batch: Some(Batch { id: MERGE, of: of as usize }),
+                batch: Some(Batch { id: MERGE }),
                 ..Default::default()
             };
             (item, raw.into_bytes())
         })
         .collect();
-    store.outbox_mailing_add("a1", &messages).unwrap();
+    store.outbox_mailing_add("a1", MERGE, &messages).unwrap();
     assert!(store.outbox_mailing_release("a1", MERGE).unwrap());
 }
 
@@ -131,15 +140,19 @@ impl Rig {
 
     /// Rounds until nothing is left that may go now.
     fn all_rounds(&self, w: &mut Worker) -> usize {
-        w.flush_outbox();
-        let mut rounds = 1;
-        while w.merges.left {
-            w.merge_round();
-            rounds += 1;
-            assert!(rounds < 1000, "it never ends");
-        }
-        rounds
+        all_rounds(w)
     }
+}
+
+fn all_rounds(w: &mut Worker) -> usize {
+    w.flush_outbox();
+    let mut rounds = 1;
+    while w.merges.left {
+        w.merge_round();
+        rounds += 1;
+        assert!(rounds < 1000, "it never ends");
+    }
+    rounds
 }
 
 fn people(ids: impl IntoIterator<Item = u64>) -> Vec<String> {
@@ -164,9 +177,9 @@ fn a_merge_goes_a_few_messages_a_round() {
     assert!((1..=2).contains(&read), "Sent Items read {read} times");
 }
 
-/// Quatrelle closed after two of five: as it starts again three go, five in all, none twice.
+/// The server closes after two of five: started again, three go, five in all, none twice.
 #[test]
-fn closed_part_way_the_rest_go_once() {
+fn cut_off_part_way_the_rest_go_once() {
     let r = rig(5, Box::new(|n, _| (n == 2).then_some("421 closing")));
     r.worker().flush_outbox();
     assert_eq!(r.took(), people([1, 2]));
@@ -205,7 +218,10 @@ fn a_message_is_marked_before_it_goes() {
     let (s, there) = (seen.clone(), store_there.clone());
     let r = rig(
         3,
-        Box::new(move |n, _| {
+        Box::new(move |n, to| {
+            if !to.starts_with('p') {
+                return None;
+            }
             let store = there.lock().unwrap().clone().unwrap();
             s.lock().unwrap().push(store.outbox_item("a1", n as u64 + 1).and_then(|i| i.error));
             None
@@ -275,7 +291,7 @@ fn one_refused_the_others_go() {
 fn a_server_refusing_everything_makes_the_rest_wait() {
     let spent = Arc::new(AtomicBool::new(true));
     let s = spent.clone();
-    let r = rig(20, Box::new(move |_, _| s.load(Ordering::SeqCst).then_some("550 5.7.0 sending quota exceeded")));
+    let r = rig(20, Box::new(move |_, to| (to.starts_with('p') && s.load(Ordering::SeqCst)).then_some("550 5.7.0 sending quota exceeded")));
     let mut w = r.worker();
     r.all_rounds(&mut w);
     r.all_rounds(&mut w);
@@ -296,7 +312,7 @@ fn stopped_nothing_more_goes() {
     let r = rig(42, Box::new(|_, _| None));
     let mut w = r.worker();
     w.flush_outbox();
-    assert_eq!(r.store.outbox_mailing_stop("a1", MERGE, |_| false).unwrap(), 37);
+    assert_eq!(r.store.outbox_mailing_stop("a1", MERGE).unwrap(), (37, 0));
     r.all_rounds(&mut w);
     r.all_rounds(&mut r.worker());
     assert_eq!(r.took(), people(1..=5));
@@ -316,8 +332,7 @@ fn stopped_as_one_was_put_off_it_never_goes() {
                 return None;
             }
             let store = there.lock().unwrap().clone().unwrap();
-            let maybe = |i: &OutboxItem| i.error.as_deref().is_some_and(|e| e.starts_with("unconfirmed"));
-            assert_eq!(store.outbox_mailing_stop("a1", MERGE, maybe).unwrap(), 3);
+            assert_eq!(store.outbox_mailing_stop("a1", MERGE).unwrap(), (3, 0));
             Some("451 4.3.2 try again later")
         }),
     );
@@ -327,7 +342,8 @@ fn stopped_as_one_was_put_off_it_never_goes() {
     r.all_rounds(&mut w);
     assert_eq!(r.took(), people([1]));
     assert!(r.store.outbox("a1").is_empty());
-    assert_eq!(r.store.outbox_mailing("a1", MERGE).unwrap().taken_out, 4);
+    assert_eq!(r.store.outbox_mailing("a1", MERGE).unwrap().count(Left::Sent), 1);
+    assert_eq!(r.store.outbox_raw("a1", 2), None, "no file left");
 }
 
 /// Mail waiting in the Outbox from before goes ahead of a merge, whenever it was put there.
@@ -415,4 +431,64 @@ fn other_mail_doesnt_wait_for_the_end_of_a_merge() {
     all.sort();
     all.dedup();
     assert_eq!((all.len(), r.took().len()), (201, 201));
+}
+
+/// The answer lost once the server had a message whole: that one may have gone, isn't sent again,
+/// and is said; the others go.
+#[test]
+fn an_answer_lost_leaves_one_unsure() {
+    let r = rig(5, Box::new(|_, what| (what == ". p2@studio.example").then_some("")));
+    r.all_rounds(&mut r.worker());
+    r.all_rounds(&mut r.worker());
+    let mut all = r.took();
+    all.sort();
+    assert_eq!(all, people(1..=5), "each once");
+    let left = r.store.outbox("a1");
+    assert_eq!(left.len(), 1);
+    assert!(left[0].error.as_deref().is_some_and(|e| e.starts_with("unconfirmed:")), "{left:?}");
+    assert_eq!(r.said().iter().filter(|e| matches!(e, Event::SendFailed { unconfirmed: true, .. })).count(), 1);
+}
+
+/// Two programs on the same Outbox (the window, and a sync beside it): nobody gets it twice.
+#[test]
+fn two_programs_send_each_once() {
+    let r = rig(
+        12,
+        Box::new(|_, _| {
+            std::thread::sleep(Duration::from_millis(30));
+            None
+        }),
+    );
+    let workers = [r.worker(), r.worker()];
+    let going: Vec<_> = workers.into_iter().map(|mut w| std::thread::spawn(move || all_rounds(&mut w))).collect();
+    going.into_iter().for_each(|t| {
+        t.join().unwrap();
+    });
+    let mut all = r.took();
+    all.sort();
+    let mut once = all.clone();
+    once.dedup();
+    assert_eq!(all, once, "someone got it twice");
+}
+
+/// Quatrelle stops at any write of a round (the power goes): started again, nobody gets a message
+/// twice, and whoever isn't known to have it is said.
+#[test]
+fn cut_at_any_write_nobody_gets_it_twice() {
+    for writes in 0..60 {
+        let r = rig(3, Box::new(|_, _| None));
+        r.store.cut_after(Some(writes));
+        r.worker().flush_outbox();
+        r.store.cut_after(None);
+        let mut again = r.worker();
+        r.all_rounds(&mut again);
+        r.all_rounds(&mut r.worker());
+        let mut all = r.took();
+        all.sort();
+        let unsure: Vec<String> = r.store.outbox("a1").iter().flat_map(|i| i.recipients.clone()).collect();
+        let mut once = all.clone();
+        once.dedup();
+        assert_eq!(all, once, "after {writes} writes: twice");
+        assert!(people(1..=3).iter().all(|p| all.contains(p) || unsure.contains(p)), "after {writes} writes: {all:?} {unsure:?}");
+    }
 }

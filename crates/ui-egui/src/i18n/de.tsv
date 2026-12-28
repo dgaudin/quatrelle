@@ -5646,9 +5646,7 @@ Outlook folder	Journal	Journal
 	The message is an ordinary one again: everyone in To sees who else is	Die Nachricht ist wieder eine gewöhnliche: Alle unter „An“ sehen, wer sonst noch dort steht
 	waiting for the server	wartet auf den Server
 	Stop what hasn't gone	Noch nicht Gesendetes stoppen
-	What went stays sent; the rest is taken out of the Outbox	Gesendetes bleibt gesendet; der Rest wird aus dem Postausgang genommen
 	Mail merge: stopping, {sent} of {of} sent	Serienmail: wird gestoppt, {sent} von {of} gesendet
-	Mail merge: {n} messages go {when}	Serienmail: {n} Nachrichten gehen ab: {when}
 	Mail merge: {sent} of {of} sent	Serienmail: {sent} von {of} gesendet
 	“{subject}” waits: {error}	„{subject}“ wartet: {error}
 	A message of their own to each of the contacts picked, or to everyone shown when none are picked together	Eine eigene Nachricht an jeden ausgewählten Kontakt, oder an alle angezeigten, wenn nicht mehrere ausgewählt sind
@@ -5726,4 +5724,10 @@ Outlook folder	Journal	Journal
 	The column of the addresses	Die Spalte mit den Adressen
 	Write in place of an empty field	Anstelle eines leeren Felds schreiben
 	leave it empty	leer lassen
+	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Gesendetes bleibt gesendet; der Rest wird aus dem Postausgang genommen und vom Server zurückgeholt, der ihn bis zu seiner Zeit aufbewahrt
+	Mail merge: {n} of {of} to go {when}	Serienmail: {n} von {of} gehen ab: {when}
+	Mail merge: {n} of {of} still to be taken back from the server	Serienmail: {n} von {of} noch vom Server zurückzuholen
+	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Serienmail: Der Server hat {count} ihrer Nachrichten noch nicht zurückgegeben, die noch gesendet werden können; er wird erneut gefragt, sobald er antwortet
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} der ausgewählten Kontakte gibt es nicht mehr: Ihnen wird nicht geschrieben
+	what the Outbox kept of its mail merge is lost: send it again if they don't have it	was der Postausgang von seiner Serienmail aufbewahrte, ist verloren: Senden Sie sie erneut, falls die Person sie nicht hat
+	Mail merge: {sent} of {of} messages were sent, and the server may still send {count} more; check the account's Outbox and Sent Items	Serienmail: {sent} von {of} Nachrichten wurden gesendet, und der Server kann noch {count} senden; sehen Sie im Postausgang und in den gesendeten Elementen des Kontos nach
