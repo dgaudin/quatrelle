@@ -30,9 +30,8 @@ pub struct Reading {
     pub drawn: bool,
     pub hosted_asked: HashSet<String>,
     pub older_asked: Option<i64>,
-    /// The chat's scroll at the last frame: (chat, its first message, where that one ended, where
-    /// scrolled).
-    pub chat_view: Option<(String, String, f32, f32)>,
+    /// The chat's scroll at the last frame.
+    pub chat_view: Option<Scrolled>,
     /// The chat whose last message was under the view at the last frame. The engine leaves it unread, and
     /// announces what comes in it. One just opened, or whose messages can't be had, isn't.
     pub scrolled_up: Option<String>,
@@ -70,6 +69,19 @@ pub struct Reading {
     /// is told at the next frame.
     pub private_draft: Option<PrivateDraft>,
     pub private_cancel: bool,
+}
+
+/// Where a chat was scrolled to at a frame, told by the message in the middle of the view: what comes in
+/// or goes above that one doesn't move it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Scrolled {
+    pub chat: String,
+    /// That message, how many of the window's were before it, and where it ended in the chat.
+    pub message: String,
+    pub place: usize,
+    pub ends: f32,
+    /// How far the chat was scrolled.
+    pub offset: f32,
 }
 
 impl Reading {

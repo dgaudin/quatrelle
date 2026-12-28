@@ -12,6 +12,7 @@ use quatrelle_engine::Session;
 use quatrelle_engine::model::dates;
 use quatrelle_engine::model::pim::teams::ChatMessage;
 
+use super::super::Scrolled;
 use super::super::threads::{beginning, taller};
 use super::heights::Plan;
 use super::{ConversationsUi, Pane, Service, message, outgoing, quote, secs, sender_key, text};
@@ -44,28 +45,27 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
     // opening loaded holds it (a click draws the window it leaves first).
     let scroll = go_to.filter(|g| gone.is_none() && window.iter().any(|m| m.id == *g));
     let tint = go_to.filter(|_| scroll.is_some() || gone.is_some_and(|at| now - at < FOUND_TINT));
-    let front = window.front().map(|m| m.id.clone());
-    // Older messages came in above what was on screen (the view isn't going to the hit).
-    let above = scroll.is_none()
-        && match (&c.reading.chat_view, &front) {
-            (Some((was_chat, was_front, ..)), Some(now)) => was_chat == chat && was_front != now && window.iter().any(|m| m.id == *was_front),
-            _ => false,
-        };
+    // Messages came in or went above what was being read: the place in the window, now, of the message
+    // that was in the middle of the view. Not when the view goes to the hit, nor at the newest, where it stays.
+    let up = c.reading.scrolled_up.as_deref() == Some(chat);
+    let moved_to = c.reading.chat_view.as_ref().filter(|v| up && scroll.is_none() && v.chat == chat).and_then(|v| {
+        let there = window.get(v.place).is_some_and(|m| m.id == v.message);
+        if there { None } else { window.iter().position(|m| m.id == v.message) }
+    });
     let mut area = egui::ScrollArea::vertical().id_salt(("teams-chat", &c.reading.place, chat)).stick_to_bottom(true).auto_shrink([false, false]);
     if let Some(y) = c.reading.chat_scroll_to.take().filter(|_| scroll.is_none()) {
         area = area.vertical_scroll_offset(y);
     }
-    // The first message at the last frame, when others came in above it, and where it ends now; and
-    // where the window's first ends, for the next frame.
-    let was_first = c.reading.chat_view.as_ref().filter(|_| above).map(|v| v.1.clone());
-    let (mut was_first_ends, mut first_ends) = (None, None);
+    // Where that message ends now; and, for the next frame, the one in the middle of the view, its
+    // place and where it ends.
+    let (mut moved_ends, mut read) = (None, None);
     let first_pass = ui.ctx().current_pass_index() == 0;
     let out = area.show(ui, |ui| {
         let start = ui.cursor().top();
         egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 8)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             c.reading.heights.begin(ui.available_width(), first_pass);
-            let view_top = ui.clip_rect().top();
+            let (view_top, middle) = (ui.clip_rect().top(), ui.clip_rect().center().y);
             let mut day = None;
             let mut group: Option<Option<String>> = None;
             // A thread begins with its first message, under its day, and how many answered it.
@@ -78,13 +78,14 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
                 }
                 beginning(p, ui, thread);
             }
-            for m in window {
+            for (n, m) in window.iter().enumerate() {
                 let d = p.s.clock.local_day(secs(m.created));
                 if day != Some(d) {
                     day = Some(d);
                     group = None;
                     day_heading(p, ui, d);
                 }
+                let top = ui.cursor().top();
                 let key = sender_key(p.view.service, m);
                 let first = group.as_ref() != Some(&key);
                 group = Some(key.clone());
@@ -98,12 +99,14 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
                     placed(p, c, ui, m, first, tint == Some(m.id.as_str()), view_top, acts);
                 }
                 let ends = ui.cursor().top() - start;
-                first_ends.get_or_insert(ends);
-                if was_first.as_ref() == Some(&m.id) {
-                    was_first_ends = Some(ends);
+                if read.is_none() || top <= middle {
+                    read = Some((n, ends));
                 }
-                if let Some((at, top)) = behind {
-                    let r = egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.min_rect().bottom()).expand2(vec2(8.0, 3.0));
+                if moved_to == Some(n) {
+                    moved_ends = Some(ends);
+                }
+                if let Some((at, from)) = behind {
+                    let r = egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), from..=ui.min_rect().bottom()).expand2(vec2(8.0, 3.0));
                     ui.painter().set(at, egui::Shape::rect_filled(r, 6.0, p.t.hover_row));
                     if scroll == Some(m.id.as_str()) {
                         ui.scroll_to_rect_animation(r, Some(Align::Center), egui::style::ScrollAnimation::none());
@@ -139,13 +142,11 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
     let (height, offset, view) = (out.content_size.y, out.state.clamped_offset().y, out.inner_rect.height());
     let grew = c.reading.heights.above();
     c.reading.heights.end(window.iter());
-    if let Some(ends) = was_first_ends
-        && let Some((_, _, ended, was_offset)) = c.reading.chat_view
-    {
-        // By how far what was there went down, not by how much taller the chat is: once the window
-        // is full, as many of the newest messages go at the bottom.
-        c.reading.chat_scroll_to = Some(was_offset + (ends - ended).max(0.0));
-        ui.ctx().request_discard("older messages came in above");
+    if let Some((ends, was)) = moved_ends.zip(c.reading.chat_view.as_ref()) {
+        // By how far that message went, not by how much taller the chat is: once the window is full,
+        // as many messages go at its other end.
+        c.reading.chat_scroll_to = Some((was.offset + ends - was.ends).max(0.0));
+        ui.ctx().request_discard("messages came in or went above");
     } else if grew != 0.0 && scroll.is_none() {
         // Heights above the view became known: what's on screen stays where it is (at the
         // newest, the scroll stays there by itself), and the frame is laid out again before it's
@@ -154,7 +155,7 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
             c.reading.chat_scroll_to = Some(offset + grew);
         }
         ui.ctx().request_discard("heights above the view became known");
-    } else if c.reading.chat_view.as_ref().is_some_and(|v| v.0 == chat)
+    } else if c.reading.chat_view.as_ref().is_some_and(|v| v.chat == chat)
         && height > view + 1.0
         && offset <= TOP
         && let Some(first) = window.front()
@@ -169,7 +170,10 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
         c.reading.scrolled_up = below.then(|| chat.to_string());
         ui.ctx().request_repaint();
     }
-    c.reading.chat_view = front.zip(first_ends).map(|(f, ends)| (chat.to_string(), f, ends, offset));
+    c.reading.chat_view = read.and_then(|(place, ends)| {
+        let message = window.get(place)?.id.clone();
+        Some(Scrolled { chat: chat.to_string(), message, place, ends, offset })
+    });
     // Messages out of view still guessed at: a next frame measures more of them.
     if c.reading.heights.guessed() {
         ui.ctx().request_repaint();

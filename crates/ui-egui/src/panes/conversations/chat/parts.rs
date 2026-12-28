@@ -128,7 +128,7 @@ pub(super) fn pictures(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatM
     });
     // Asked for once some of them are on screen (not at the chat's first frame: it isn't
     // scrolled to its newest yet); those still kept aren't asked again.
-    let settled = c.reading.chat_view.as_ref().is_some_and(|v| v.0 == m.chat);
+    let settled = c.reading.chat_view.as_ref().is_some_and(|v| v.chat == m.chat);
     if !hosted.is_empty() && settled && ui.is_rect_visible(drawn.response.rect) && !c.reading.hosted_asked.contains(&m.id) {
         if c.reading.hosted_asked.len() >= ASKED_MAX {
             c.reading.hosted_asked.clear();

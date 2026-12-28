@@ -147,7 +147,7 @@ pub(crate) fn thumbnail(p: &Pane, c: &ConversationsUi, ui: &mut Ui, file: &str, 
 fn ask(p: &Pane, c: &ConversationsUi, picture: &Picture, file: &str, visible: bool, acts: &mut Vec<Action>) {
     let Picture::Shared { room, .. } = picture else { return };
     // What was shared, in the messages' place: there is no list to settle.
-    let settled = c.reading.chat_view.as_ref().is_some_and(|v| v.0 == *room) || c.shared.alone;
+    let settled = c.reading.chat_view.as_ref().is_some_and(|v| v.chat == *room) || c.shared.alone;
     if !visible || !settled || p.pics.image(picture).is_some() || p.pics.decoding(picture) || p.s.talk_chats.preview_asked(picture) {
         return;
     }

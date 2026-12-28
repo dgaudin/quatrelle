@@ -183,3 +183,35 @@ fn a_space_opened_at_an_older_message_isnt_read() {
     assert_eq!(marks(&mut a, &jobs), 1, "read once it is");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Read higher up with the window full, a conversation stays where it is as new messages come in at
+/// its end and the oldest go above; back at its end, it follows them.
+#[test]
+fn a_full_window_read_higher_up_stays_there_as_new_messages_come() {
+    let line = |i: i64| {
+        let from = user(if i % 2 == 0 { "u-ana" } else { ME }, "Ana Exemple");
+        said(&format!("m{i:03}"), from, NOW - 30_000 + i * 30, para(vec![words(&format!("Line {i}"))]))
+    };
+    let held = WINDOW_MAX as i64;
+    let (mut a, dir, _) = chat_app("teams-chat-full-up", group_row(), TEAMS_LINK, (0..held).map(line).collect());
+    let ctx = egui::Context::default();
+    settled_at(&ctx, &mut a, (1280, 800));
+    let comes = |a: &mut MailApp, i: i64| {
+        a.session.teams_apply(teams::Event::Messages { chat: CHAT.into(), messages: vec![line(i)], fresh: true, older: false });
+        rest(&ctx, a);
+        texts_of(&frame_shapes(&ctx, a, vec![], SIZE))
+    };
+    wheel(&ctx, &mut a, 900.0);
+    let texts = texts_of(&frame_shapes(&ctx, &mut a, vec![], SIZE));
+    let (read, was) = texts.iter().find(|(t, r)| t.starts_with("Line ") && r.top() > 250.0 && r.bottom() < 600.0).cloned().expect("a line in view");
+    for i in held..held + 5 {
+        let now = rect_of(&comes(&mut a, i), |t| t == read).unwrap_or_else(|| panic!("{read} gone at message {i}"));
+        assert!((now.top() - was.top()).abs() < 4.0, "message {i}: {read} moved: {was:?} → {now:?}");
+    }
+    assert_eq!(a.session.teams.window.len(), WINDOW_MAX);
+    wheel(&ctx, &mut a, -9_000.0);
+    let texts = comes(&mut a, held + 5);
+    let newest = rect_of(&texts, |t| *t == format!("Line {}", held + 5)).expect("the newest drawn");
+    assert!(newest.bottom() < 800.0, "at the end, it follows: {newest:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}

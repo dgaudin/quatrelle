@@ -73,7 +73,7 @@ pub(crate) use new_chat::{each_frame as new_chat_each_frame, escape as escape_ne
 pub(crate) use pictures::TeamsPictures;
 #[cfg(test)]
 pub(crate) use pictures::{Decoder, IMAGES_BYTES, MAX_PIXELS, Shown, THUMB_SIDE, pixels};
-pub use reading::Reading;
+pub use reading::{Reading, Scrolled};
 pub(crate) use stranger::careful;
 pub use writing::SoundAct;
 pub(crate) use writing::{

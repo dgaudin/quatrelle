@@ -223,7 +223,7 @@ impl Two {
 
     /// Where the messages of `side` are scrolled to.
     fn scrolled(&self, side: Side) -> f32 {
-        self.reading(side).chat_view.as_ref().map(|v| v.3).expect("drawn")
+        self.reading(side).chat_view.as_ref().map(|v| v.offset).expect("drawn")
     }
 }
 

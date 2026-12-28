@@ -445,7 +445,7 @@ fn the_unreadable_chat_pane() {
 /// was, and the next page is asked for only at the top again.
 #[test]
 fn scrolling_up_asks_for_the_older_page_once() {
-    older_page_at_the_top("teams-chat-older", 180, 40);
+    older_page_at_the_top("teams-chat-older", 180, 40, 0);
 }
 
 /// The same once the window is full: the page before comes in at the top as the newest messages go
@@ -453,12 +453,20 @@ fn scrolling_up_asks_for_the_older_page_once() {
 /// stayed at the top: a page after the other was asked for, back to the chat's beginning).
 #[test]
 fn a_full_window_keeps_its_place_as_the_older_page_comes_in() {
-    older_page_at_the_top("teams-chat-older-full", 100 + WINDOW_MAX as i64, 0);
+    older_page_at_the_top("teams-chat-older-full", 100 + WINDOW_MAX as i64, 0, 0);
+}
+
+/// The same when the page comes in two parts, a few frames apart, the oldest messages first: the
+/// second comes in under the first, above what is on screen.
+#[test]
+fn an_older_page_in_two_parts_leaves_the_view_where_it_is() {
+    older_page_at_the_top("teams-chat-older-parts", 180, 0, 3);
+    older_page_at_the_top("teams-chat-older-parts-full", 100 + WINDOW_MAX as i64, 0, 3);
 }
 
 /// A chat holding its lines from 100 to `end`, scrolled to the top: the page asked for, from
-/// `older` to 100, comes in above.
-fn older_page_at_the_top(name: &str, end: i64, older: i64) {
+/// `older` to 100, comes in above, `apart` frames between its parts.
+fn older_page_at_the_top(name: &str, end: i64, older: i64, apart: usize) {
     let page = |from: i64, to: i64| -> Vec<ChatMessage> {
         (from..to)
             .map(|i| {
@@ -507,6 +515,9 @@ fn older_page_at_the_top(name: &str, end: i64, older: i64) {
     let first = on_screen(&texts, "Line 101").expect("on screen");
     for part in page(older, 100).chunks(teams::EVENT_ITEMS) {
         a.session.teams_apply(teams::Event::Messages { chat: CHAT.into(), messages: part.to_vec(), fresh: false, older: true });
+        for _ in 0..apart {
+            frame_sized(&ctx, &mut a, vec![], size);
+        }
     }
     for _ in 0..4 {
         frame_sized(&ctx, &mut a, vec![], size);
