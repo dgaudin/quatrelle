@@ -482,7 +482,8 @@ fn read_other(
             return None;
         }
     }
-    Some(CalendarInfo { read_only: !can_edit, ..entry })
+    // Not read: from its state next time, or whole still when that's what its new right asked for.
+    Some(CalendarInfo { read_only: !can_edit, ctag: state, ..entry })
 }
 
 /// The tasks alone, as the server tells of a change in their folder: those deleted and changed

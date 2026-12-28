@@ -51,6 +51,11 @@ impl Data {
                 return (format!("{}Response", op.name), out);
             }
         }
+        // Reading what's in a folder fails.
+        if matches!(op.name.as_str(), "SyncFolderItems" | "FindItem") && self.refuse_ops.contains(&op.name) {
+            out.push(err("ErrorInternalServerError"));
+            return (format!("{}Response", op.name), out);
+        }
         // A folder of another mailbox the account may not read.
         if self.reads_unreadable(op) {
             out.push(err("ErrorAccessDenied"));

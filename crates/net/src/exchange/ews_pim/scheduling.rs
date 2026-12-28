@@ -153,7 +153,9 @@ pub(crate) fn parse_availability(doc: &El, emails: &[String], from: i64) -> Vec<
                     else {
                         continue;
                     };
-                    let subject = e.child("CalendarEventDetails").map(|d| text(d, "Subject").chars().take(200).collect()).unwrap_or_default();
+                    // (A private one's subject is its owner's, should the server give it.)
+                    let details = e.child("CalendarEventDetails").filter(|d| !text(d, "IsPrivate").trim().eq_ignore_ascii_case("true"));
+                    let subject = details.map(|d| text(d, "Subject").chars().take(200).collect()).unwrap_or_default();
                     slots.push(BusySlot { start, end, kind: BusyKind::parse(&text(e, "BusyType")), subject });
                 }
             } else if let Some(merged) = view.text_of("MergedFreeBusy") {
@@ -227,7 +229,8 @@ mod tests {
              <t:CalendarEvent><t:StartTime>2026-10-22T10:00:00</t:StartTime><t:EndTime>2026-10-22T11:00:00</t:EndTime><t:BusyType>Busy</t:BusyType>\
              <t:CalendarEventDetails><t:Subject>Budget</t:Subject></t:CalendarEventDetails></t:CalendarEvent>\
              <t:CalendarEvent><t:StartTime>junk</t:StartTime><t:EndTime>2026-10-22T11:00:00</t:EndTime><t:BusyType>Busy</t:BusyType></t:CalendarEvent>\
-             <t:CalendarEvent><t:StartTime>2026-10-22T14:00:00</t:StartTime><t:EndTime>2026-10-22T15:00:00</t:EndTime><t:BusyType>OOF</t:BusyType></t:CalendarEvent>\
+             <t:CalendarEvent><t:StartTime>2026-10-22T14:00:00</t:StartTime><t:EndTime>2026-10-22T15:00:00</t:EndTime><t:BusyType>OOF</t:BusyType>\
+             <t:CalendarEventDetails><t:Subject>Dentist</t:Subject><t:IsPrivate>true</t:IsPrivate></t:CalendarEventDetails></t:CalendarEvent>\
              </t:CalendarEventArray></m:FreeBusyView></m:FreeBusyResponse>\
              <m:FreeBusyResponse><m:ResponseMessage ResponseClass=\"Success\"><m:ResponseCode>NoError</m:ResponseCode></m:ResponseMessage>\
              <m:FreeBusyView><t:FreeBusyViewType>MergedOnly</t:FreeBusyViewType><t:MergedFreeBusy>0022x1</t:MergedFreeBusy></m:FreeBusyView></m:FreeBusyResponse>\
@@ -248,6 +251,7 @@ mod tests {
             (from + 9 * 3600, from + 11 * 3600, BusyKind::Busy, "Budget")
         );
         assert_eq!((ana.slots[1].kind, ana.slots[1].start), (BusyKind::OutOfOffice, from + 14 * 3600));
+        assert_eq!(ana.slots[1].subject, "", "a private one's subject is hers");
         let room = &out[1];
         assert_eq!(room.slots.len(), 3, "{:?}", room.slots);
         assert_eq!((room.slots[0].start, room.slots[0].end, room.slots[0].kind), (from + 3600, from + 2 * 3600, BusyKind::Busy));

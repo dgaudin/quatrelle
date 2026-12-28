@@ -35,7 +35,7 @@ pub(super) fn fill(c: &Client, pim: &Pim, at: &str, list: &[Value], events: &mut
                 match read(c, &format!("{at}/{}/attachments", seg(&e.href)), keep) {
                     Ok(lines) => lines,
                     Err(err) => {
-                        log::info!("{}: its files weren't listed ({err})", e.event.summary);
+                        log::info!("an appointment's files weren't listed ({err})");
                         continue;
                     }
                 }

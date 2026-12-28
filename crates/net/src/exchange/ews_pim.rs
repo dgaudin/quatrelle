@@ -483,17 +483,26 @@ struct Rights {
 
 /// This account's rights on a folder (its EffectiveRights); one the server doesn't say isn't
 /// had. A folder's `Modify` is about the folder itself (its name and permissions, the
-/// owner's alone), so an editor is known by `CreateContents`; and a server that doesn't say who
-/// sees the private items (`ViewPrivateItems`) lets those who have the folder as its owner does.
+/// owner's alone), so an editor is known by `CreateContents`. Who sees the private items
+/// (`ViewPrivateItems`) is asked under Exchange 2013's version, of a server that has it: under the
+/// one the rest asks for, it isn't said.
 fn rights_on(c: &Client, folder: &str) -> Result<Rights> {
-    let m = c.call_one(&format!(
+    let body = format!(
         "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>\
          <t:FieldURI FieldURI=\"folder:EffectiveRights\"/></t:AdditionalProperties></m:FolderShape>\
          <m:FolderIds>{folder}</m:FolderIds></m:GetFolder>"
-    ))?;
-    let said = |right: &str| m.find(right).map(|e| e.text.trim().eq_ignore_ascii_case("true"));
-    let private = said("ViewPrivateItems").unwrap_or_else(|| said("Modify") == Some(true));
-    Ok(Rights { edit: said("CreateContents") == Some(true), private })
+    );
+    let m = if c.server_major().is_some_and(|v| v >= 15) {
+        match c.under("Exchange2013", || c.call_one(&body)) {
+            // (One that says it's that recent and won't have the version.)
+            Err(NetError::Protocol(_)) => c.call_one(&body)?,
+            answer => answer?,
+        }
+    } else {
+        c.call_one(&body)?
+    };
+    let has = |right: &str| m.find(right).is_some_and(|e| e.text.trim().eq_ignore_ascii_case("true"));
+    Ok(Rights { edit: has("CreateContents"), private: has("ViewPrivateItems") })
 }
 
 /// Whether an item says this account may change it (its own EffectiveRights).

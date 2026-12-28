@@ -257,6 +257,11 @@ impl Session {
             Event::DavSynced { account, mut sync } => {
                 sync.withhold_private(self.pim.get(&account).map(|p| p.calendars.as_slice()).unwrap_or_default());
                 self.apply_dav(&account, &sync);
+                // A right to see a colleague's private items taken back: what was kept of them goes,
+                // whether their calendar could be read again or not.
+                if self.pim.get_mut(&account).is_some_and(quatrelle_model::pim::Pim::withhold_private) {
+                    self.save_pim(&account);
+                }
                 // With its calendar, the work time its mailbox keeps (once an hour at most).
                 self.read_mailbox_work(&account, false);
             }

@@ -14,7 +14,8 @@ impl Session {
     pub(in crate::session::pim) fn withhold_kept(store: &Store, account: &str, p: &mut Pim) -> bool {
         let mut write = p.withhold_private();
         if !p.private_withheld {
-            let mut aside: Vec<StoredEvent> = store.load_account_doc(account, PARKED_DOC).unwrap_or_default();
+            // (Not read: looked at again at the next start.)
+            let Ok(mut aside) = store.load_account_doc::<Vec<StoredEvent>>(account, PARKED_DOC) else { return write };
             let n = withhold_events(&mut aside, &p.calendars);
             if n > 0 {
                 log::info!("{account}: {n} private appointments of other people's no longer kept");

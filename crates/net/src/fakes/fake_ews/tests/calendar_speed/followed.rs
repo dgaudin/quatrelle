@@ -374,3 +374,24 @@ fn the_right_to_her_private_appointments_is_asked_and_another_right_reads_it_who
         assert_eq!((sees(&pim), kept(&pim).ana.len()), (seen, APPOINTMENTS), "{said:?}");
     }
 }
+
+/// Let to see Ana's private items, her calendar couldn't be read at once: it's read whole the next
+/// time it can be, not by its changes, which would leave their times alone for good.
+#[test]
+fn a_right_given_as_her_calendar_cant_be_read_waits_for_a_whole_read() {
+    let (server, c, mut pim) = read_once(big_server());
+    let ana = quatrelle_model::pim::shared_calendar_id(ANA);
+    let sync = |pim: &Pim, now: i64| crate::ews_pim::sync_calendars(&c, pim, std::slice::from_ref(&ana), now).unwrap();
+    {
+        let mut d = server.data.lock().unwrap();
+        d.sees_private = Some(vec![ANA.to_string()]);
+        d.refuse_ops = vec!["SyncFolderItems".into(), "FindItem".into()];
+    }
+    let refused = sync(&pim, NOW + 60);
+    assert!(!refused.errors.is_empty() && refused.events.is_empty(), "{:?}", refused.errors);
+    pim = kept_after(&pim, &refused);
+    assert_eq!(kept(&pim).ana.len(), APPOINTMENTS, "what's kept of it stays");
+    server.data.lock().unwrap().refuse_ops.clear();
+    let (next, given, _, _) = cost(&server, || sync(&pim, NOW + 120));
+    assert_eq!((given, next.errors.len()), (APPOINTMENTS, 0), "read whole");
+}

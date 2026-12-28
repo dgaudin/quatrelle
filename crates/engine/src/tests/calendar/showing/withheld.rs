@@ -93,6 +93,12 @@ fn ones_own_and_those_one_may_see_are_whole() {
     assert_eq!(at(&s, "lesson").location, format!("{SECRET} hall"));
     read(&mut s, zoes(true, false, vec![appointment("lesson", true)]));
     assert_eq!(at(&s, "lesson").summary, "");
+    // Taken back as her calendar can't be read: what was kept of it goes all the same.
+    read(&mut s, zoes(true, true, vec![appointment("lesson", true)]));
+    assert!(kept_anywhere(&s));
+    read(&mut s, DavSync { events: Vec::new(), synced_calendars: Vec::new(), ..zoes(true, false, Vec::new()) });
+    assert_eq!(at(&s, "lesson").summary, "");
+    assert!(!kept_anywhere(&s), "on disk too");
     done(s);
 }
 

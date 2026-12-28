@@ -303,6 +303,14 @@ impl Client {
         r
     }
 
+    /// `f` run with its requests under a server version of their own.
+    pub(crate) fn under<T>(&self, version: &'static str, f: impl FnOnce() -> T) -> T {
+        let before = self.version.replace(Some(version));
+        let r = f();
+        self.version.set(before);
+        r
+    }
+
     /// A shared mailbox's mail folders, under a folder named for it (`top`): asked for in that
     /// mailbox (its root named with the `Mailbox` element), routed there. Its special folders'
     /// roles there are noted (`shared_roles`), for their icons and places. Its root refused, its

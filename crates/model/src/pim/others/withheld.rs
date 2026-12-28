@@ -51,8 +51,8 @@ fn times_alone(e: &CalEvent) -> CalEvent {
 pub fn withhold_events(events: &mut [StoredEvent], calendars: &[CalendarInfo]) -> usize {
     let mut n = 0;
     let mut last: Option<(String, bool)> = None;
-    // (One made here and not sent yet is the user's writing: it goes whole.)
-    for e in events.iter_mut().filter(|e| e.event.private && !e.href.is_empty()) {
+    // (One made or changed here and not sent yet is the user's writing: it goes whole.)
+    for e in events.iter_mut().filter(|e| e.event.private && !e.href.is_empty() && !e.dirty) {
         // Many of a calendar follow each other: looked up once.
         if last.as_ref().is_none_or(|(id, _)| *id != e.calendar) {
             last = Some((e.calendar.clone(), withholds_private(calendars, &e.calendar)));
@@ -64,8 +64,6 @@ pub fn withhold_events(events: &mut [StoredEvent], calendars: &[CalendarInfo]) -
         if bare == e.event && e.was.is_none() {
             continue;
         }
-        // A change made here to one that shouldn't have been seen doesn't go: it would write an
-        // appointment without its title over its owner's.
         *e = StoredEvent {
             calendar: std::mem::take(&mut e.calendar),
             href: std::mem::take(&mut e.href),
@@ -87,7 +85,7 @@ fn sees_private_of(calendars: &[CalendarInfo], owner: &str) -> bool {
 impl Pim {
     /// Whether nothing of `e` but when it is is known here: private, in a colleague's calendar.
     pub fn withheld(&self, e: &StoredEvent) -> bool {
-        e.event.private && !e.href.is_empty() && withholds_private(&self.calendars, &e.calendar)
+        e.event.private && !e.href.is_empty() && !e.dirty && withholds_private(&self.calendars, &e.calendar)
     }
 
     /// Take out what a version before this rule kept of colleagues' private items. Whether
@@ -142,24 +140,18 @@ mod tests {
         assert!(!withheld("public:team") && !withheld("local"));
     }
 
-    /// One read is bare; one not private, one of the user's making still to send, and one already
-    /// bare aren't touched. A change waiting on one that shouldn't have been seen doesn't go.
+    /// One read is bare; one not private, one of the user's making or changed by them and still to
+    /// send, and one already bare aren't touched.
     #[test]
     fn only_what_was_read_is_taken_out() {
         let zoe = "shared:zoe@studio.example";
         let event = |private: bool| CalEvent { uid: "u".into(), summary: "Xylophone".into(), start: 5, end: 9, private, ..Default::default() };
-        let of = |href: &str, private: bool| StoredEvent {
-            calendar: zoe.into(),
-            href: href.into(),
-            event: event(private),
-            dirty: true,
-            ..Default::default()
-        };
-        let mut events = vec![of("a", true), of("b", false), of("", true)];
+        let of = |href: &str, private: bool| StoredEvent { calendar: zoe.into(), href: href.into(), event: event(private), ..Default::default() };
+        let mut events = vec![of("a", true), of("b", false), of("", true), StoredEvent { dirty: true, ..of("c", true) }];
         assert_eq!(withhold_events(&mut events, &[]), 1);
-        assert_eq!((events[0].event.summary.as_str(), events[0].event.start, events[0].event.end, events[0].dirty), ("", 5, 9, false));
+        assert_eq!((events[0].event.summary.as_str(), events[0].event.start, events[0].event.end), ("", 5, 9));
         assert_eq!((events[0].calendar.as_str(), events[0].href.as_str()), (zoe, "a"));
-        assert_eq!((events[1].event.summary.as_str(), events[2].event.summary.as_str()), ("Xylophone", "Xylophone"));
+        assert!(events.iter().skip(1).all(|e| e.event.summary == "Xylophone"));
         assert_eq!(withhold_events(&mut events, &[]), 0, "nothing left to take out");
     }
 }

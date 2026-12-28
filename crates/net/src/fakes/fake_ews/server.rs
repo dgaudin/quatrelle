@@ -656,6 +656,7 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             continue;
         }
         let version = doc.find("RequestServerVersion").and_then(|v| v.attr("Version")).unwrap_or_default().to_string();
+        d.asked_version.clone_from(&version);
         if d.refuses_previews(&op, &version) {
             if op.name == "GetItem" {
                 d.item_shapes.push("preview refused".into());

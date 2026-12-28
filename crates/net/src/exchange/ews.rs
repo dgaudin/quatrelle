@@ -183,6 +183,9 @@ pub struct Client {
     pf_replicas: RefCell<Vec<String>>,
     /// The mailbox requests are routed to (`X-AnchorMailbox`) while working in a shared mailbox.
     anchor: RefCell<Option<String>>,
+    /// The version the requests made now go under, when it isn't the one theirs asks for
+    /// ([`Client::under`]).
+    version: Cell<Option<&'static str>>,
     /// Shared mailboxes added to the account by hand, and the names shared ones were listed under.
     shared_added: RefCell<shared::Added>,
     /// The shared mailboxes whose folders were listed: a request not found in this one is
@@ -351,6 +354,7 @@ impl Client {
             pf_hierarchy: RefCell::new(None),
             pf_replicas: RefCell::new(Vec::new()),
             anchor: RefCell::new(None),
+            version: Cell::new(None),
             shared_added: RefCell::default(),
             shared_open: RefCell::new(Vec::new()),
             shared_refused: RefCell::new(Vec::new()),
@@ -402,6 +406,7 @@ impl Client {
             pf_hierarchy: self.pf_hierarchy.clone(),
             pf_replicas: self.pf_replicas.clone(),
             anchor: self.anchor.clone(),
+            version: self.version.clone(),
             shared_added: self.shared_added.clone(),
             shared_open: self.shared_open.clone(),
             shared_refused: self.shared_refused.clone(),

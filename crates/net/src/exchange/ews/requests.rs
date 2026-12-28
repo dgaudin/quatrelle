@@ -503,7 +503,7 @@ impl Client {
     }
 
     pub(super) fn call_once(&self, body: &str) -> std::result::Result<El, Busy> {
-        self.call_once_in(envelope_as(super::sync::version_for(body), body))
+        self.call_once_in(envelope_as(self.version.get().unwrap_or_else(|| super::sync::version_for(body)), body))
     }
 
     /// One request, its envelope made: the answer's elements, and the server's version noted.
