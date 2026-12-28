@@ -32,7 +32,7 @@ impl Session {
     /// naming only occurrences in `only` (when given), in no newer version than `upto`, the
     /// version dealt with (its parts). The message read among them: the list goes on to the
     /// one after it that stays. How many moved (none with the switch off).
-    pub(super) fn tidy_meeting_mail(
+    pub(crate) fn tidy_meeting_mail(
         &mut self,
         account: &str,
         uid: &str,
@@ -41,11 +41,13 @@ impl Session {
         upto: &[CalEvent],
         acted_on: Option<&MessageKey>,
     ) -> usize {
-        self.tidy_meeting_mail_of(account, uid, methods, only, upto, acted_on, None)
+        self.tidy_meeting_mail_of(account, uid, methods, only, upto, acted_on, None, None)
     }
 
     /// [`Session::tidy_meeting_mail`], the mail received for `whose` (`None`: the user themself):
-    /// the same meeting's request to someone else, whose delegate the user is, stays.
+    /// the same meeting's request to someone else, whose delegate the user is, stays. `from`: only
+    /// what that address sent goes with the message dealt with (nothing kept here says who
+    /// organizes the meeting).
     #[allow(clippy::too_many_arguments)]
     pub(super) fn tidy_meeting_mail_of(
         &mut self,
@@ -56,6 +58,7 @@ impl Session {
         upto: &[CalEvent],
         acted_on: Option<&MessageKey>,
         whose: Option<&quatrelle_model::job::Principal>,
+        from: Option<&str>,
     ) -> usize {
         if !self.prefs.tidy_answered_invites {
             return 0;
@@ -75,6 +78,9 @@ impl Session {
         {
             let mut read = 0usize;
             for m in self.meeting_candidates(account, &inbox, upto) {
+                if from.is_some_and(|f| !same_address(&m.from.email, f)) {
+                    continue;
+                }
                 let size = usize::try_from(m.size).unwrap_or(usize::MAX);
                 // Nobody was told whom it came for: asked about, when it's the meeting's.
                 let untold = whose.is_none() && self.nobody_was_told_of(&m.key);
@@ -141,6 +147,12 @@ impl Session {
         p.events.iter().filter(|e| &e.calendar == calendar && &e.event.uid == uid).map(|e| e.event.clone()).collect()
     }
 
+    /// Whether the open cancellation of a meeting that isn't in the calendar can still be put away
+    /// from its card (`invite.apply`): with the switch on, from where a meeting's mail goes.
+    pub fn cancellation_goes(&self, key: &MessageKey) -> bool {
+        self.prefs.tidy_answered_invites && self.tidied_from(key)
+    }
+
     /// Whether a message the user dealt with a meeting in may go: not from Deleted Items (it's
     /// there already), Sent Items, Drafts or the Outbox, nor from a folder not known here.
     fn tidied_from(&self, key: &MessageKey) -> bool {
@@ -186,16 +198,18 @@ impl Session {
     }
 
     /// Whether a message's source carries the meeting with one of these methods, naming only
-    /// the occurrences in `only` (when given), in no newer version than `upto`.
+    /// the occurrences in `only` (when given), in no newer version than `upto` (a cancellation in
+    /// any: a calendar's copy marked cancelled keeps the version it had).
     fn carries_meeting(&self, raw: &[u8], uid: &str, methods: &[&str], only: Option<&[i64]>, upto: &[CalEvent]) -> bool {
         let Some((cal, _)) = self.calendar_in(raw) else { return false };
         if !cal.method.as_deref().is_some_and(|m| methods.iter().any(|x| m.trim().eq_ignore_ascii_case(x))) {
             return false;
         }
+        let cancels = cal.method.as_deref().is_some_and(|m| m.trim().eq_ignore_ascii_case("CANCEL"));
         let parts: Vec<&CalEvent> = cal.events.iter().filter(|e| same_meeting(&e.uid, uid)).collect();
         !parts.is_empty()
             && only.is_none_or(|only| parts.iter().all(|e| e.recurrence_id.is_some_and(|r| only.contains(&r))))
-            && !parts.iter().any(|e| newer_than(e, upto))
+            && (cancels || !parts.iter().any(|e| newer_than(e, upto)))
     }
 }
 

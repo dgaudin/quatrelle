@@ -411,7 +411,7 @@ impl Session {
             // invitation); out if declined.
             p.events.retain(|e| !(e.event.uid == uid && owned(&p.calendars, &e.calendar)));
             if stat == "DECLINED" {
-                remote |= delete_items(p, &existing, false);
+                remote |= delete_items(p, &existing, how.proposed.is_some());
             } else {
                 let old: BTreeMap<Option<i64>, &StoredEvent> = existing.iter().rev().map(|x| (x.event.recurrence_id, x)).collect();
                 for e in &events {
@@ -527,13 +527,15 @@ impl Session {
         if let Some(refused) = self.not_ones_own_refusal(&account, &calendar) {
             return Err(refused);
         }
+        // As it was: one declined leaves the calendar.
+        let was = self.answered_copy(&account, uid);
         let mut out = if self.server_answers(&account) {
             self.answer_by_server(&account, uid, None, stat, how)?
         } else {
             self.answer_event(&account, uid, stat, how)?
         };
         let moved = if theirs {
-            let upto = self.answered_copy(&account, uid);
+            let upto = Some(self.answered_copy(&account, uid)).filter(|now| !now.is_empty()).unwrap_or(was);
             self.tidy_meeting_mail(&account, uid, &["REQUEST"], None, &upto, None)
         } else {
             0
@@ -554,9 +556,15 @@ impl Session {
         let mut master = None;
         // The user's own copy: a colleague's calendar opened here has its own, theirs to answer.
         let calendars = self.calendars_answered(account, |e| e.event.uid == uid);
+        let answered = |e: &StoredEvent| e.event.uid == uid && calendars.contains(&e.calendar);
+        // Declined, someone else's meeting leaves the calendar, as when it's declined in its
+        // message ([`Session::answer_invite`]).
+        let copies = || self.pim.get(account).into_iter().flat_map(|p| p.events.iter()).filter(|e| answered(e));
+        let leaves = stat == "DECLINED" && copies().any(|e| self.organized_by_other(account, &e.event));
+        let before: Vec<StoredEvent> = if leaves { copies().cloned().collect() } else { Vec::new() };
         let p = self.pim_mut(account);
         let mut remote = false;
-        for e in p.events.iter_mut().filter(|e| e.event.uid == uid && calendars.contains(&e.calendar)) {
+        for e in p.events.iter_mut().filter(|e| answered(e)) {
             set_answer(&mut e.event, &mine, &me, stat);
             remote |= e.calendar != LOCAL;
             e.dirty |= e.calendar != LOCAL;
@@ -565,9 +573,14 @@ impl Session {
                 master = Some(e.event.clone());
             }
         }
+        if leaves {
+            p.events.retain(|e| !answered(e));
+            // With a new time proposed, the proposal is the answer: no plain one from the server.
+            delete_items(p, &before, how.proposed.is_some());
+        }
         self.after_pim_change(account, remote);
         if let Some(m) = master.filter(|_| how.proposed.is_none()) {
-            self.answer_organizer(account, &[], &m, stat, how)?;
+            self.answer_organizer(account, &before, &m, stat, how)?;
         }
         Ok(serde_json::json!({"answer": stat, "uid": uid, "sent": sent}))
     }

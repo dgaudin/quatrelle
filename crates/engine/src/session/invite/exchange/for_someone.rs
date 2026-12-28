@@ -582,7 +582,7 @@ impl Session {
         let answered = self.calendar_kept(key).map(|c| c.events).unwrap_or_default();
         let only = tidy::occurrences_only(&answered);
         self.close_window(key);
-        self.tidy_meeting_mail_of(account, &a.uid, &["REQUEST"], only.as_deref(), &answered, Some(key), Some(&a.who));
+        self.tidy_meeting_mail_of(account, &a.uid, &["REQUEST"], only.as_deref(), &answered, Some(key), Some(&a.who), None);
     }
 
     /// Its server says that all it's being asked about came for the user.

@@ -112,6 +112,34 @@ impl Session {
         Ok(serde_json::json!({"deleted": real}))
     }
 
+    /// Take the meeting `uid`, called off by its organizer, out of the calendar (what
+    /// [`Session::cancelled_part`] says of it), here and on the server, no one told. From the user's
+    /// own calendar, its cancellation and its invitations in the Inbox go to Deleted Items, as
+    /// when it's removed from the cancellation (`Prefs::tidy_answered_invites`).
+    pub(crate) fn remove_cancelled(&mut self, uid: &str, occurrence: Option<i64>) -> CmdResult {
+        let Some(part) = self.cancelled_part(uid, occurrence) else {
+            if self.find_event(uid).is_none() {
+                return Err(self.no_event(uid));
+            }
+            return Err(CmdError::Disabled("only a meeting its organizer cancelled is removed from the calendar: delete this one".into()));
+        };
+        let found = self.find_event(uid).map(|(a, e)| (a.to_string(), e.calendar.clone(), e.event.uid.clone()));
+        let copy = found.or_else(|| self.lone_occurrence(uid, part?)).filter(|(account, calendar, _)| self.calendar_is_mine(account, calendar));
+        let gone: Vec<CalEvent> = copy
+            .as_ref()
+            .and_then(|(account, calendar, real)| Some((self.pim.get(account)?, calendar, real)))
+            .map(|(p, calendar, real)| {
+                let taken = |e: &&StoredEvent| &e.calendar == calendar && &e.event.uid == real && (part.is_none() || e.event.recurrence_id == part);
+                p.events.iter().filter(taken).map(|e| e.event.clone()).collect()
+            })
+            .unwrap_or_default();
+        let r = self.delete_event(uid, part, false)?;
+        let only = part.map(|at| vec![at]);
+        let moved =
+            copy.map_or(0, |(account, _, real)| self.tidy_meeting_mail(&account, &real, &["REQUEST", "CANCEL"], only.as_deref(), &gone, None));
+        Ok(serde_json::json!({"removed": r["deleted"], "occurrence": part, "moved": moved}))
+    }
+
     /// What removing the meeting `uid`, called off by its organizer, takes out of the calendar
     /// (`occurrence`: the occurrence the user is on): the whole meeting when it was called off
     /// (`Some(None)`), else that occurrence when it alone was (`Some(Some(at))`); `None` when it

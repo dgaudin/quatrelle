@@ -120,8 +120,16 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
             "CANCEL" => {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(tl!("This event was cancelled.")).color(t.danger));
-                    if inv.in_calendar && widgets::pill_button(ui, Icon::Delete, "Remove from calendar", &t).clicked() {
-                        acts.push(Action::Run("invite.apply", json!({})));
+                    if inv.in_calendar {
+                        if widgets::pill_button(ui, Icon::Delete, "Remove from calendar", &t).clicked() {
+                            acts.push(Action::Run("invite.apply", json!({})));
+                        }
+                    } else if !inv.organized && s.cancellation_goes(key) {
+                        // Out of the calendar already: said, and its mail put away all the same.
+                        ui.label(RichText::new(tl!("The meeting isn't in your calendar.")).color(t.dim));
+                        if widgets::pill_button(ui, Icon::Delete, "Delete", &t).clicked() {
+                            acts.push(Action::Run("invite.apply", json!({})));
+                        }
                     }
                 });
             }

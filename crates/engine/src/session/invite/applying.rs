@@ -27,7 +27,16 @@ impl Session {
             .and_then(|kept| self.stored_parts_in(Some(&key.account), &kept).map(|(a, _)| (a.to_string(), kept)));
         let Some((account, kept)) = found else {
             return match inv.method.as_str() {
-                "CANCEL" => Ok(serde_json::json!({"removed": false})),
+                // Out of the calendar already (never answered, it went as the cancellation came):
+                // its mail goes all the same, as Outlook's Remove from Calendar takes it. No copy
+                // says who organizes the meeting: only the sender's own messages about it go.
+                "CANCEL" => {
+                    let parts: Vec<CalEvent> = cal.events.into_iter().filter(|e| e.uid == uid).take(MAX_PARTS).collect();
+                    let only = tidy::occurrences_only(&parts);
+                    let methods = ["REQUEST", "CANCEL"];
+                    let moved = self.tidy_meeting_mail_of(&key.account, &uid, &methods, only.as_deref(), &parts, Some(&key), None, Some(&sender));
+                    Ok(serde_json::json!({"removed": false, "moved": moved}))
+                }
                 "REPLY" => Err(CmdError::Disabled("the event isn't in your calendar".into())),
                 _ => Err(CmdError::Disabled("answer the invitation instead".into())),
             };

@@ -2,12 +2,13 @@
 // Copyright (c) 2026 Didier Gaudin
 //! UI tests: a meeting its organizer called off stays in the calendar, its title said cancelled
 //! in every view, until "Remove from calendar" takes it out, from its menu or its window; no one
-//! is told.
+//! is told. The cancellation of a meeting that isn't in the calendar can be deleted from its card.
 
 use super::from_window::settle;
 use super::*;
 use crate::tests::pim::calendar_menu::{SIZE, choose, day_view, right_click, shown};
 use crate::tests::reading::header_actions::edit_subject::{at, click_in, desktop, pass, told_in};
+use quatrelle_engine::model::ical::{Attendee, CalEvent};
 
 const MIX: &str = "mix@sample.quatrelle";
 
@@ -91,5 +92,57 @@ fn a_cancelled_meetings_window_removes_it() {
     settle(&ctx, &mut a, &d);
     assert!(a.session.find_event(MIX).is_none(), "out of the calendar");
     assert_eq!(sent(&a), before, "no one told");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The cancellation of a meeting that isn't in the calendar (never answered, it went as the
+/// cancellation came): its card says so and has Delete, which puts the message away; it had
+/// nothing. Out of the way in Deleted Items, the card has no button there.
+#[test]
+fn the_cancellation_of_a_meeting_not_in_the_calendar_is_deleted_from_its_card() {
+    let (mut a, dir) = app("cancelled-gone");
+    let ctx = egui::Context::default();
+    let ana = Attendee { email: "ana@soundlab.example".into(), name: "Ana Exemple".into(), ..Default::default() };
+    let event = CalEvent {
+        uid: "gone@soundlab.example".into(),
+        summary: "Listening session".into(),
+        start: NOW + 2 * 86_400,
+        end: NOW + 2 * 86_400 + 3600,
+        organizer: Some(ana),
+        status: "CANCELLED".into(),
+        ..Default::default()
+    };
+    super::proposing::deliver(&mut a, ("Ana Exemple", "ana@soundlab.example"), "CANCEL", &event, 1);
+    let key = a.session.reading.as_ref().map(|r| r.key.clone()).expect("open");
+    let size = egui::vec2(1280.0, 800.0);
+    for _ in 0..4 {
+        drawn_texts(&ctx, &mut a, size);
+    }
+    let texts = drawn_texts(&ctx, &mut a, size);
+    for said in ["This event was cancelled.", "The meeting isn't in your calendar."] {
+        assert!(texts.iter().any(|t| t == said), "{said}: {texts:?}");
+    }
+    assert!(!texts.iter().any(|t| t == "Remove from calendar"), "{texts:?}");
+    // The pill beside what the card says, not the ribbon's Delete.
+    let shapes = frame_shapes(&ctx, &mut a, vec![], size);
+    let place = |what: &str| -> Vec<egui::Rect> {
+        shapes
+            .iter()
+            .filter_map(|s| match s {
+                egui::Shape::Text(t) if t.galley.text() == what => Some(t.visual_bounding_rect()),
+                _ => None,
+            })
+            .collect()
+    };
+    let said = place("The meeting isn't in your calendar.")[0];
+    let pill = place("Delete").into_iter().find(|r| (r.center().y - said.center().y).abs() < 40.0 && r.left() > said.right()).expect("its button");
+    let button =
+        |pressed| egui::Event::PointerButton { pos: pill.center(), button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+    frame_shapes(&ctx, &mut a, vec![egui::Event::PointerMoved(pill.center())], size);
+    frame_shapes(&ctx, &mut a, vec![button(true)], size);
+    frame_shapes(&ctx, &mut a, vec![button(false)], size);
+    drawn_texts(&ctx, &mut a, size);
+    let inbox = a.session.store.as_ref().unwrap().load_folder("sample", "INBOX").unwrap();
+    assert!(!inbox.messages.iter().any(|m| m.key == key), "put away");
     let _ = std::fs::remove_dir_all(dir);
 }

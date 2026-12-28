@@ -95,6 +95,8 @@ impl Session {
                 self.tidy_meeting_mail(&account, &plan.uid, &["REQUEST"], only.as_deref(), &answered, Some(key));
             }
             (None, lone) => {
+                // As it was: one declined leaves the calendar.
+                let was = self.answered_copy(&account, &plan.kept);
                 match lone {
                     Some(one) if plan.by_server => self.answer_occurrences_by_server(&account, &plan.kept, std::slice::from_ref(one), stat, &how)?,
                     _ if plan.by_server => self.answer_by_server(&account, &plan.kept, None, stat, &how)?,
@@ -102,7 +104,7 @@ impl Session {
                 };
                 // Its invitations in the Inbox go to Deleted Items, as after any answer.
                 let only: Option<Vec<i64>> = lone.as_ref().and_then(|e| e.recurrence_id).map(|at| vec![at]);
-                let upto = lone.clone().map_or_else(|| self.answered_copy(&account, &plan.kept), |one| vec![one]);
+                let upto = lone.clone().map_or(was, |one| vec![one]);
                 self.tidy_meeting_mail(&account, &plan.kept, &["REQUEST"], only.as_deref(), &upto, None);
             }
         }

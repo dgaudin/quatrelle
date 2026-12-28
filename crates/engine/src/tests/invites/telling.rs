@@ -56,7 +56,7 @@ fn a_note_goes_with_the_answer_by_mail() {
 #[test]
 fn an_answer_kept_quiet_is_in_the_calendar_and_isnt_mailed() {
     let (mut s, id) = with_meeting("telling-quiet");
-    for (answer, stat) in [("tentative", "TENTATIVE"), ("declined", "DECLINED"), ("accepted", "ACCEPTED")] {
+    for (answer, stat) in [("tentative", "TENTATIVE"), ("accepted", "ACCEPTED")] {
         let r = s.run("event.respond", &json!({"uid": UID, "answer": answer, "send": false})).unwrap();
         assert_eq!((r["answer"].as_str(), r["sent"].as_bool()), (Some(stat), Some(false)));
         assert!(mailed(&s.take_jobs()).is_empty(), "{answer}");
@@ -65,6 +65,12 @@ fn an_answer_kept_quiet_is_in_the_calendar_and_isnt_mailed() {
     let r = s.run("event.respond", &json!({"uid": UID, "answer": "accepted"})).unwrap();
     assert_eq!(r["sent"], true);
     assert_eq!(mailed(&s.take_jobs()).len(), 1, "the same answer, sent now");
+    // Declined, out of the calendar: a server that schedules is asked to tell nobody either.
+    let r = s.run("event.respond", &json!({"uid": UID, "answer": "declined", "send": false})).unwrap();
+    assert_eq!((r["answer"].as_str(), r["sent"].as_bool()), (Some("DECLINED"), Some(false)));
+    assert!(mailed(&s.take_jobs()).is_empty());
+    let p = &s.pim[&id];
+    assert!(p.events.iter().all(|e| e.event.uid != UID) && p.deleted.iter().all(|t| t.quiet) && !p.deleted.is_empty(), "{:?}", p.deleted);
     done(s);
 
     let filed = |s: &Session| {

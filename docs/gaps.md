@@ -1146,6 +1146,11 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   so. The invitation comes into the other account as someone's, to be answered there, and the answer is
   noted on that guest alone. The list of times in the appointment's window has each time on one line, and
   opens on the one written.
+- **A meeting declined, or removed once called off, takes its mail with it (1.16):** declined from the
+  calendar on a server other than Exchange, a meeting leaves it, as it did when declined in its
+  message; it stayed there, declined. Removed from the calendar once its organizer called it off, its
+  cancellation and invitations go to Deleted Items, as when it's removed from the cancellation; and the
+  cancellation of a meeting that isn't in the calendar any more can be deleted from its card.
 - **A Markdown file attached reads as a page (1.16):** a `.md` file previews with its titles, lists,
   tables, boxes and code laid out, where its marks were shown; a link above it shows it as text. Raw
   HTML in it is dropped, its pictures are their description, and one over 256 KB is shown as text. A

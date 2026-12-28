@@ -346,15 +346,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         // A meeting its organizer called off stays in the calendar, as Outlook keeps it, until
         // the user removes it: here and on the server, no one told (the organizer knows).
         CommandSpec::new("event.removeCancelled", "Remove from calendar", "Calendar › Event", |s, v| {
-            let uid = p::req_str(v, "uid")?.to_string();
-            let Some(part) = s.cancelled_part(&uid, p::i64(v, "occurrence")) else {
-                if s.find_event(&uid).is_none() {
-                    return Err(s.no_event(&uid));
-                }
-                return Err(CmdError::Disabled("only a meeting its organizer cancelled is removed from the calendar: delete this one".into()));
-            };
-            let r = s.delete_event(&uid, part, false)?;
-            Ok(json!({"removed": r["deleted"], "occurrence": part}))
+            s.remove_cancelled(p::req_str(v, "uid")?, p::i64(v, "occurrence"))
         })
         .params(r#"{"uid": string, "occurrence"?: unix seconds (the occurrence you are on, as calendar.events names it: removed alone when only it was cancelled), "account"?: string (whose copy, when two of the user's accounts have one), "calendar"?: string (whose copy: a calendar's id or name, as calendar.events gives it)}"#).asks(),
         CommandSpec::new("invite.respond", "Answer the invitation", "Reading pane › Invitation", |s, v| {

@@ -151,7 +151,7 @@ fn declining_with_a_new_time() {
     assert_eq!(sent.len(), 1, "the proposal alone");
     assert_eq!(sent[0].calendar.method.as_deref(), Some("COUNTER"));
     assert_eq!(sent[0].calendar.events[0].attendees[0].partstat, "DECLINED");
-    assert_eq!(answer_kept(&s, &id), "DECLINED");
+    assert!(!s.pim[&id].events.iter().any(|e| same_meeting(&e.event.uid, UID)), "declined, out of the calendar");
     done(s);
 }
 

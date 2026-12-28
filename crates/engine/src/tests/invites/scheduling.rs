@@ -286,8 +286,12 @@ fn an_answer_to_a_meeting_the_server_put_there_is_the_servers_to_send() {
     stored(&mut s, &id, "c1", |_| {});
     assert!(sent(&mut s).is_empty(), "the server sends it");
     assert!(s.pim[&id].notices.is_empty());
+    // Declined, it leaves the calendar, and the server tells the organizer as it deletes it.
     s.run("event.respond", &json!({"uid": "c1", "answer": "declined"})).unwrap();
-    stored(&mut s, &id, "c1", |_| {});
+    assert!(copies(&s, &id, "c1").is_empty());
+    let gone: Vec<(String, bool)> = s.pim[&id].deleted.iter().map(|t| (t.href.clone(), t.quiet)).collect();
+    assert_eq!(gone, [(format!("{OWN}c1.ics"), false)]);
+    synced(&mut s, &id, true, Vec::new(), Vec::new(), vec![format!("{OWN}c1.ics")]);
     assert!(sent(&mut s).is_empty());
     assert!(s.pim[&id].notices.is_empty());
     done(s);

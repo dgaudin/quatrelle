@@ -6,6 +6,8 @@
 
 use super::*;
 
+mod leaving;
+
 const ZOE: (&str, &str) = ("Zoe Park", "zoe@soundlab.example");
 
 /// Ana's meeting, with the user among its guests, in version `sequence`.
