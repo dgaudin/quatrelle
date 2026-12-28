@@ -249,7 +249,10 @@ impl Worker {
             }
             Job::FileMessages { folder, paths, .. } => self.file_messages(folder, paths),
             Job::Transfer { job } => self.transfer(job),
-            Job::FlushOutbox { .. } => self.flush_outbox(),
+            Job::FlushOutbox { .. } => {
+                self.merges.given_up = false;
+                self.flush_outbox();
+            }
             Job::SyncDav { .. } => self.sync_dav(),
             Job::SyncCalendars { calendars, .. } => self.sync_calendars(&calendars),
             Job::GetVacation { .. } => {

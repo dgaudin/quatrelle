@@ -263,9 +263,7 @@ fn notice_wordings() -> BTreeSet<String> {
     // Why a mail merge can't be begun, changed or sent, and what makes one wait.
     out.extend(quatrelle_engine::MERGE_REFUSALS.iter().map(|w| w.to_string()));
     out.extend([quatrelle_engine::model::job::SEND_CUT_SHORT, quatrelle_engine::model::job::MERGE_LOST].map(str::to_string));
-    out.extend(
-        [quatrelle_engine::model::job::MERGE_NOT_WRITTEN, quatrelle_engine::model::job::MERGE_REFUSED_ALIKE].map(|r| format!("{r}: {{error}}")),
-    );
+    out.insert(format!("{}: {{error}}", quatrelle_engine::model::job::MERGE_NOT_WRITTEN));
     // Why a contacts file isn't read, or written.
     out.extend(quatrelle_engine::contacts_file_refusals().map(str::to_string));
     out.extend(ATTACHED_KEY_REFUSALS.map(str::to_string));

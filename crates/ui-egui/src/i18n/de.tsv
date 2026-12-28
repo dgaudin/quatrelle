@@ -5717,7 +5717,6 @@ Outlook folder	Journal	Journal
 	nobody sees anybody else's address in a mail merge	in einer Serienmail sieht niemand die Adresse der anderen
 	Quatrelle stopped as it was being sent	Quatrelle wurde beendet, während sie gesendet wurde
 	the Outbox couldn't be written: {error}	in den Postausgang konnte nicht geschrieben werden: {error}
-	it refused the messages before this one the same way: {error}	er hat die Nachrichten davor genauso abgelehnt: {error}
 	Click to pick everyone under it together	Klicken, um alle darunter zusammen auszuwählen
 	Cancel the mail merge being made	Vorbereitung der Serienmail abbrechen
 	Mail merges going	Laufende Serienmails
@@ -5727,6 +5726,8 @@ Outlook folder	Journal	Journal
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Gesendetes bleibt gesendet; der Rest wird aus dem Postausgang genommen und vom Server zurückgeholt, der ihn bis zu seiner Zeit aufbewahrt
 	Mail merge: {n} of {of} to go {when}	Serienmail: {n} von {of} gehen ab: {when}
 	Mail merge: {n} of {of} still to be taken back from the server	Serienmail: {n} von {of} noch vom Server zurückzuholen
+	not tried again by itself	wird nicht von selbst wiederholt
+	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	Serienmail wartet, {count} ihrer Nachrichten im Postausgang; sie geht nicht von selbst weiter: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Serienmail: Der Server hat {count} ihrer Nachrichten noch nicht zurückgegeben, die noch gesendet werden können; er wird erneut gefragt, sobald er antwortet
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} der ausgewählten Kontakte gibt es nicht mehr: Ihnen wird nicht geschrieben
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	was der Postausgang von seiner Serienmail aufbewahrte, ist verloren: Senden Sie sie erneut, falls die Person sie nicht hat

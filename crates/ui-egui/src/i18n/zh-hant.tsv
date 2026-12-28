@@ -5732,7 +5732,6 @@ Outlook folder	Notes	記事
 	nobody sees anybody else's address in a mail merge	在合併郵件中，任何人都看不到其他人的地址
 	Quatrelle stopped as it was being sent	寄送過程中 Quatrelle 停止了
 	the Outbox couldn't be written: {error}	無法寫入寄件匣：{error}
-	it refused the messages before this one the same way: {error}	伺服器以同樣的理由拒絕了之前的郵件：{error}
 	Click to pick everyone under it together	按一下可同時選取其下的所有人
 	Cancel the mail merge being made	取消正在產生的合併郵件
 	Mail merges going	進行中的合併郵件
@@ -5742,6 +5741,8 @@ Outlook folder	Notes	記事
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	已寄出的保持不變；其餘的從寄件匣移除，並從代為保管到時間的伺服器取回
 	Mail merge: {n} of {of} to go {when}	合併郵件：{n}/{of} 將於 {when} 寄出
 	Mail merge: {n} of {of} still to be taken back from the server	合併郵件：尚需從伺服器取回 {n}/{of}
+	not tried again by itself	不會自動重試
+	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	合併郵件等候中，其中 {count} 封郵件在寄件匣；不會自動繼續：{error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	合併郵件：伺服器尚未退回其中 {count} 封郵件，它們仍可能寄出；伺服器一有回應就會再次要求
 	{count} of the contacts picked aren't there any more: nobody writes to them	所選連絡人中有 {count} 個已不存在：不會寫信給他們
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	寄件匣中有關其合併郵件的記錄已遺失：如果對方沒有收到，請重新寄出

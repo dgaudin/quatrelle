@@ -5721,7 +5721,6 @@ Outlook folder	Journal	Diario
 	nobody sees anybody else's address in a mail merge	en una combinación de correspondencia nadie ve la dirección de los demás
 	Quatrelle stopped as it was being sent	Quatrelle se detuvo mientras se enviaba
 	the Outbox couldn't be written: {error}	no se pudo escribir en la Bandeja de salida: {error}
-	it refused the messages before this one the same way: {error}	rechazó del mismo modo los mensajes anteriores: {error}
 	Click to pick everyone under it together	Haga clic para seleccionar juntas a todas las personas de debajo
 	Cancel the mail merge being made	Cancelar la combinación que se está preparando
 	Mail merges going	Combinaciones en curso
@@ -5731,6 +5730,8 @@ Outlook folder	Journal	Diario
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Lo que salió queda enviado; el resto se quita de la Bandeja de salida y se recupera del servidor que lo guarda hasta su hora
 	Mail merge: {n} of {of} to go {when}	Combinar correspondencia: {n} de {of} saldrán {when}
 	Mail merge: {n} of {of} still to be taken back from the server	Combinar correspondencia: {n} de {of} por recuperar aún del servidor
+	not tried again by itself	no se reintenta solo
+	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	Combinación en espera, {count} de sus mensajes en la Bandeja de salida; no sigue sola: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Combinar correspondencia: el servidor aún no ha devuelto {count} de sus mensajes, que todavía pueden enviarse; se le vuelve a pedir en cuanto responda
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} de los contactos seleccionados ya no existen: no se les escribe
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	se perdió lo que la Bandeja de salida guardaba de su combinación: vuelva a enviarlo si la persona no lo tiene

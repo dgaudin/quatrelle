@@ -5720,7 +5720,6 @@ Junk level	High	Élevé
 	nobody sees anybody else's address in a mail merge	dans un publipostage, personne ne voit l’adresse des autres
 	Quatrelle stopped as it was being sent	Quatrelle s’est arrêté pendant son envoi
 	the Outbox couldn't be written: {error}	la Boîte d’envoi n’a pas pu être écrite : {error}
-	it refused the messages before this one the same way: {error}	il a refusé de la même façon les messages précédents : {error}
 	Click to pick everyone under it together	Cliquez pour sélectionner ensemble toutes les personnes qui s’y trouvent
 	Cancel the mail merge being made	Annuler le publipostage en préparation
 	Mail merges going	Publipostages en cours
@@ -5730,6 +5729,8 @@ Junk level	High	Élevé
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Ce qui est parti reste envoyé ; le reste est retiré de la Boîte d’envoi, et repris au serveur qui le garde jusqu’à son heure
 	Mail merge: {n} of {of} to go {when}	Publipostage : {n} sur {of} partiront {when}
 	Mail merge: {n} of {of} still to be taken back from the server	Publipostage : {n} sur {of} à reprendre encore au serveur
+	not tried again by itself	ne reprend pas tout seul
+	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	Publipostage en attente, {count} de ses messages dans la Boîte d’envoi ; il ne reprend pas tout seul : {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Publipostage : le serveur n’a pas encore rendu {count} de ses messages, qui peuvent encore partir ; ils lui sont redemandés dès qu’il répond
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} des contacts sélectionnés n’existent plus : rien ne leur est écrit
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	ce que la Boîte d’envoi gardait de son publipostage est perdu : renvoyez-le si la personne ne l’a pas

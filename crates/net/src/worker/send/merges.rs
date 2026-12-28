@@ -5,9 +5,10 @@
 //! the next few ([`Worker::merge_step`]). Each is marked as going before it's handed to the server
 //! ([`GOING`]): whatever stops then, it may have gone, and isn't sent again by itself. Its server
 //! asking to wait, the rest wait, and the window's session asks again in a while
-//! ([`Event::MailingWaits`]).
+//! ([`Event::MailingWaits`]); its server refusing its sender, whoever the message is for, they wait
+//! until that's seen to.
 
-use quatrelle_model::job::{MERGE_LOST, MERGE_NOT_WRITTEN, MERGE_REFUSED_ALIKE, SEND_CUT_SHORT};
+use quatrelle_model::job::{MERGE_LOST, MERGE_NOT_WRITTEN, SEND_CUT_SHORT};
 use quatrelle_store::{GOING, Left};
 
 use super::*;
@@ -15,10 +16,6 @@ use crate::worker::send::held::HeldThere;
 
 /// The most messages of mail merges a round sends, and asks back from the server.
 pub(super) const STEP: usize = 5;
-
-/// How many messages in a row the server may refuse in the same words before it's taken for its
-/// refusing them all (a day's quota spent): the rest wait, rather than be refused one by one.
-const ALIKE: usize = 3;
 
 /// What the Outbox keeps with a message that was being handed to the server when Quatrelle stopped.
 fn stopped() -> String {
@@ -30,6 +27,9 @@ fn stopped() -> String {
 pub(in crate::worker) struct Merges {
     /// Some of their messages may go now, past the round's few.
     pub(in crate::worker) left: bool,
+    /// None is tried again by itself: the server refused the sign-in, or their sender. Until the
+    /// account connects anew, or the Outbox is asked to be sent.
+    pub(in crate::worker) given_up: bool,
     /// This round is for them.
     pub(super) stepping: bool,
     /// The message being sent is one of theirs.
@@ -39,8 +39,6 @@ pub(in crate::worker) struct Merges {
     copies_in: Vec<String>,
     /// The one whose server offers no delivery receipts, which was said.
     pub(super) no_receipts: Option<u64>,
-    /// The merge whose messages the server refused last, in what words, and how many in a row.
-    alike: Option<(u64, String, usize)>,
 }
 
 /// The merge `item` is of.
@@ -137,28 +135,8 @@ impl Worker {
     pub(super) fn merge_waits(&mut self, item: &OutboxItem, error: String, again: bool) {
         let mailing = merge_of(item).unwrap_or_default();
         self.tidy_stopped(item);
+        self.merges.given_up |= !again;
         self.sink.emit(Event::MailingWaits { account: self.id(), mailing, error, again });
-    }
-
-    /// The server refused `item`, a merge's, for good (`e`): so it is, unless it refused those
-    /// before it in the same words. Then it's refusing them all, and the rest wait, this one with
-    /// them. What it says of an address (5.1.x) is that address's.
-    pub(super) fn refused_alike(&mut self, item: &OutboxItem, e: NetError) -> NetError {
-        let mailing = merge_of(item).unwrap_or_default();
-        let why = e.to_string();
-        if e.is_retryable() || matches!(e, NetError::Unconfirmed(_) | NetError::NoReceipts) || why.contains("5.1.") {
-            return e;
-        }
-        let count = match &self.merges.alike {
-            Some((m, w, n)) if *m == mailing && *w == why => n.saturating_add(1),
-            _ => 1,
-        };
-        self.merges.alike = Some((mailing, why.clone(), count));
-        if count < ALIKE { e } else { NetError::Later(format!("{MERGE_REFUSED_ALIKE}: {why}")) }
-    }
-
-    pub(super) fn merge_message_went(&mut self) {
-        self.merges.alike = None;
     }
 
     /// The files of `item`, which its merge stopped left out of the Outbox once it didn't go.

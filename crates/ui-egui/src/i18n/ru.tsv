@@ -5722,7 +5722,6 @@ Outlook folder	Journal	Дневник
 	nobody sees anybody else's address in a mail merge	в рассылке никто не видит чужих адресов
 	Quatrelle stopped as it was being sent	Quatrelle остановился во время отправки
 	the Outbox couldn't be written: {error}	не удалось записать в «Исходящие»: {error}
-	it refused the messages before this one the same way: {error}	он так же отклонил предыдущие письма: {error}
 	Click to pick everyone under it together	Щёлкните, чтобы выбрать всех под этим заголовком
 	Cancel the mail merge being made	Отменить подготовку рассылки
 	Mail merges going	Текущие рассылки
@@ -5732,6 +5731,8 @@ Outlook folder	Journal	Дневник
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Отправленное остаётся отправленным; остальное убирается из «Исходящих» и забирается с сервера, который хранит его до срока
 	Mail merge: {n} of {of} to go {when}	Рассылка: {n} из {of} уйдут {when}
 	Mail merge: {n} of {of} still to be taken back from the server	Рассылка: осталось забрать с сервера {n} из {of}
+	not tried again by itself	сам не повторит попытку
+	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	Рассылка ждёт, {count} из её сообщений в «Исходящих»; сама она не продолжится: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Рассылка: сервер ещё не вернул {count} из её сообщений, они ещё могут уйти; запрос повторится, как только он ответит
 	{count} of the contacts picked aren't there any more: nobody writes to them	Выбранных контактов больше нет: {count}; им ничего не будет написано
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	сведения «Исходящих» о его рассылке утрачены: отправьте его снова, если адресат его не получил

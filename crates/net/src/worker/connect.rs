@@ -599,6 +599,7 @@ impl Worker {
             return;
         }
         self.replay();
+        self.merges.given_up = false;
         self.flush_outbox();
         // Drafts kept while offline go to the server first. They stay on disk until each one is
         // filed ([`forget_draft`]): a worker given up or a connection lost before then loses none.

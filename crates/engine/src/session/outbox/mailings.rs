@@ -42,8 +42,10 @@ pub struct OutboxMerge {
     pub stopped: bool,
     /// When they go, when it's later (Unix seconds).
     pub not_before: i64,
-    /// What the server said for the rest to wait: tried again in a while.
+    /// What the server said for the rest to wait: tried again in a while, unless it's
+    /// `given_up`, until the account connects again or it's asked to.
     pub waits: Option<String>,
+    pub given_up: bool,
 }
 
 impl OutboxMerge {
@@ -60,7 +62,7 @@ impl OutboxMerge {
 /// When a merge the server asked to wait for is tried again.
 struct Wait {
     why: String,
-    /// `None`: not by itself (the sign-in was refused).
+    /// `None`: not by itself (the sign-in, or the sender, was refused).
     at: Option<i64>,
     after: i64,
 }
@@ -125,7 +127,9 @@ impl Session {
             if out.held > 0 {
                 out.not_before = m.at;
             }
-            out.waits = self.merges.outbox.waits.get(&m.id).filter(|_| out.is_going()).map(|w| w.why.clone());
+            if let Some(w) = self.merges.outbox.waits.get(&m.id).filter(|_| out.is_going()) {
+                (out.waits, out.given_up) = (Some(w.why.clone()), w.at.is_none());
+            }
             out
         });
         self.merges.outbox.now = now.collect();
@@ -244,16 +248,23 @@ impl Session {
     }
 
     /// The server asked for the rest of the merge `id` to wait, or the connection was lost
-    /// ([`Event::MailingWaits`]): tried again in a while, unless it's the sign-in.
+    /// ([`Event::MailingWaits`]): tried again in a while, unless it won't be for the asking.
     pub(in crate::session) fn mailing_waits(&mut self, id: u64, error: &str, again: bool) {
         let before = self.merges.outbox.waits.get(&id);
-        let first = before.is_none();
+        let (first, gave_up) = (before.is_none(), before.is_some_and(|w| w.at.is_none()));
         let after = before.map_or(WAIT, |w| w.after.saturating_mul(2).min(WAIT_MAX));
         let at = again.then_some(self.clock.now.saturating_add(after));
         self.merges.outbox.waits.insert(id, Wait { why: error.to_string(), at, after });
         self.mailings_changed();
         let Some(m) = self.merges.outbox.now.iter().find(|m| m.id == id && m.is_going()).cloned() else { return };
-        if m.asked_back > 0 && first {
+        if !again && !gave_up {
+            let count = m.left.saturating_add(m.asked_back).to_string();
+            self.notice_with(
+                "Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}",
+                &[("count", &count), ("error", error)],
+                true,
+            );
+        } else if m.asked_back > 0 && first {
             let count = m.asked_back.to_string();
             self.notice_with(
                 "Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers",

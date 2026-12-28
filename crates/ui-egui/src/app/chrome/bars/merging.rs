@@ -36,7 +36,8 @@ pub(crate) fn merge_lines(ui: &mut Ui, s: &Session, t: &Tokens) -> Option<u64> {
         let color = if m.waits.is_some() { t.warn } else { t.accent };
         ui.label(RichText::new(&text).color(color).small()).on_hover_text(&about);
         if m.waits.is_some() {
-            ui.label(RichText::new(tl!("waiting for the server")).color(t.warn).small()).on_hover_text(&about);
+            let said = if m.given_up { tl!("not tried again by itself") } else { tl!("waiting for the server") };
+            ui.label(RichText::new(said).color(t.warn).small()).on_hover_text(&about);
         }
         progress_line(ui, t, &text, m.sent, m.of, 90.0);
         let button = ui.add_enabled(m.can_stop(), egui::Button::new(RichText::new(tl!("Stop what hasn't gone")).small()).small());

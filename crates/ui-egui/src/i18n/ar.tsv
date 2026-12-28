@@ -5726,7 +5726,6 @@ Outlook folder	Journal	دفتر اليومية
 	nobody sees anybody else's address in a mail merge	في دمج المراسلات لا يرى أحد عنوان غيره
 	Quatrelle stopped as it was being sent	توقف Quatrelle أثناء إرسالها
 	the Outbox couldn't be written: {error}	تعذرت الكتابة في علبة الصادر: {error}
-	it refused the messages before this one the same way: {error}	رفض الرسائل السابقة بالطريقة نفسها: {error}
 	Click to pick everyone under it together	انقر لتحديد كل من تحته معًا
 	Cancel the mail merge being made	إلغاء دمج المراسلات الجاري إعداده
 	Mail merges going	عمليات دمج المراسلات الجارية
@@ -5736,6 +5735,8 @@ Outlook folder	Journal	دفتر اليومية
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	ما أُرسل يبقى مرسلًا، وتُزال البقية من علبة الصادر وتُسترجع من الخادم الذي يحتفظ بها حتى موعدها
 	Mail merge: {n} of {of} to go {when}	دمج المراسلات: {n} من {of} ستُرسل في {when}
 	Mail merge: {n} of {of} still to be taken back from the server	دمج المراسلات: بقي {n} من {of} لاسترجاعها من الخادم
+	not tried again by itself	لا يُعاد تلقائيًا
+	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	دمج المراسلات بانتظار، {count} من رسائله في علبة الصادر؛ ولن يستأنف تلقائيًا: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	دمج المراسلات: لم يُعِد الخادم بعد {count} من رسائله، وقد تُرسل؛ تُطلب منه مجددًا فور استجابته
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} من جهات الاتصال المحددة لم تعد موجودة: لا يُكتب إليها
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	فُقد ما كانت علبة الصادر تحفظه عن دمج مراسلاتها: أعد إرسالها إن لم تصل

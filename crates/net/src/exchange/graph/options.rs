@@ -69,7 +69,7 @@ pub(super) fn send(c: &Client, raw: &[u8], asked: &Asked) -> Result<()> {
         return Err(e);
     }
     delayed::submit(c, &draft).map_err(|e| match e {
-        NetError::No(m) | NetError::Bad(m) => NetError::Smtp(m),
+        NetError::No(m) | NetError::Bad(m) => NetError::not_sent(m),
         e => e,
     })
 }

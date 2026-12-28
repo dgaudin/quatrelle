@@ -5730,7 +5730,6 @@ Outlook folder	Notes	便笺
 	nobody sees anybody else's address in a mail merge	在邮件合并中，任何人都看不到其他人的地址
 	Quatrelle stopped as it was being sent	发送过程中 Quatrelle 停止了
 	the Outbox couldn't be written: {error}	无法写入发件箱：{error}
-	it refused the messages before this one the same way: {error}	服务器以同样的理由拒绝了之前的邮件：{error}
 	Click to pick everyone under it together	单击可同时选中其下的所有人
 	Cancel the mail merge being made	取消正在生成的邮件合并
 	Mail merges going	正在进行的邮件合并
@@ -5740,6 +5739,8 @@ Outlook folder	Notes	便笺
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	已发送的保持不变；其余的从发件箱移除，并从代为保管到时间的服务器取回
 	Mail merge: {n} of {of} to go {when}	邮件合并：{n}/{of} 将于 {when} 发出
 	Mail merge: {n} of {of} still to be taken back from the server	邮件合并：尚需从服务器取回 {n}/{of}
+	not tried again by itself	不会自动重试
+	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	邮件合并正在等待，其中 {count} 封邮件在发件箱中；不会自动继续：{error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	邮件合并：服务器尚未退回其中 {count} 封邮件，它们仍可能发出；服务器一有响应就会再次请求
 	{count} of the contacts picked aren't there any more: nobody writes to them	所选联系人中有 {count} 个已不存在：不会写信给他们
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	发件箱中有关其邮件合并的记录已丢失：如果对方没有收到，请重新发送

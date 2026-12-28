@@ -913,8 +913,7 @@ pub use policy::{ArchiveTag, MAX_ARCHIVE_TAGS, MAX_TAG_DAYS, MAX_TAG_NAME, Polic
 pub use recover::{RECOVERABLE_MAX, RECOVERABLE_PAGE, Recoverable, RecoverableKind};
 mod shared;
 pub use crate::thread::sending::{
-    COPY_IN_SENT, COPY_STAYED, MAX_COPY_FOLDER, MERGE_LOST, MERGE_NOT_WRITTEN, MERGE_REFUSED_ALIKE, SEND_CUT_SHORT, SENT_WITHOUT_RECEIPT,
-    SendOptions, SentCopy,
+    COPY_IN_SENT, COPY_STAYED, MAX_COPY_FOLDER, MERGE_LOST, MERGE_NOT_WRITTEN, SEND_CUT_SHORT, SENT_WITHOUT_RECEIPT, SendOptions, SentCopy,
 };
 pub use shared::{GRAPH_MOVE_BETWEEN_REFUSED, REFUSAL_LOG_CHARS, SharedRefusal, TRASH_REFUSED, refusal_for_log};
 

@@ -254,7 +254,7 @@ fn a_refused_sender_is_not_a_sign_in_failure() {
     let server = ServerConfig { security: Security::None, port, host: "127.0.0.1".into() };
     let message = b"Subject: refused\r\n\r\nnot delivered\r\n";
     let e = send(&server, "z@x.example", "pw", "z@x.example", &["a@y.example".into()], message).unwrap_err();
-    assert!(matches!(e, NetError::Smtp(_)), "{e:?}");
+    assert!(matches!(e, NetError::Sender(_)) && e.to_string().starts_with("sending failed: permanent error (553)"), "{e:?}");
 }
 
 #[test]

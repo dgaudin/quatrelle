@@ -90,7 +90,7 @@ impl Worker {
             // Maybe the server's already (its answer lost): looked for there, never handed again.
             // Known not to be (never submitted, and taken back from there), it goes from here.
             let mut settled = false;
-            if refused || (unconfirmed && self.merges.stepping && self.merges.sending) {
+            if refused || (self.merges.sending && (self.merges.given_up || (unconfirmed && self.merges.stepping))) {
                 continue;
             }
             if self.merges.sending && !unconfirmed {
@@ -161,9 +161,6 @@ impl Worker {
             }
             match sent {
                 Ok(elsewhere) => {
-                    if self.merges.sending {
-                        self.merge_message_went();
-                    }
                     // Left in the Outbox, it would go again.
                     let kept = self.store.outbox_left(&self.acc.id, item.id, Left::Sent).err();
                     if kept.is_some() {
@@ -177,7 +174,6 @@ impl Worker {
                     }
                 }
                 Err(e) => {
-                    let e = if self.merges.sending { self.refused_alike(&item, e) } else { e };
                     if !self.not_sent(&mut item, e) {
                         return;
                     }
@@ -191,7 +187,8 @@ impl Worker {
     /// ends the round; refused (`refused:`) or maybe gone (`unconfirmed:`), it waits for the
     /// user's word and the round goes on.
     pub(super) fn not_sent(&mut self, item: &mut OutboxItem, e: NetError) -> bool {
-        let retry = e.is_retryable();
+        // A sender refused is refused for the whole of a merge, which waits for that to be seen to.
+        let retry = e.is_retryable() || (item.batch.is_some() && matches!(e, NetError::Sender(_)));
         item.attempts = item.attempts.saturating_add(1);
         item.error = Some(match &e {
             _ if retry => e.to_string(),

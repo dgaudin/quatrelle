@@ -284,26 +284,14 @@ fn one_refused_the_others_go() {
     assert_eq!(refused, [2]);
 }
 
-/// Everything refused in the same words (the day's quota is spent): the rest wait rather than be
-/// refused one by one, and go once the server takes mail again. Addresses it doesn't know, one
-/// after another, are each their own.
+/// Each refused on its own, whatever the words: they're all in the Outbox with why.
 #[test]
-fn a_server_refusing_everything_makes_the_rest_wait() {
-    let spent = Arc::new(AtomicBool::new(true));
-    let s = spent.clone();
-    let r = rig(20, Box::new(move |_, to| (to.starts_with('p') && s.load(Ordering::SeqCst)).then_some("550 5.7.0 sending quota exceeded")));
-    let mut w = r.worker();
-    r.all_rounds(&mut w);
-    r.all_rounds(&mut w);
-    let refused = |r: &Rig| r.store.outbox("a1").iter().filter(|i| i.error.as_deref().is_some_and(|e| e.starts_with("refused:"))).count();
-    assert_eq!((refused(&r), r.store.outbox("a1").len(), r.took().len()), (2, 20, 0));
-    spent.store(false, Ordering::SeqCst);
-    r.all_rounds(&mut w);
-    assert_eq!((refused(&r), r.store.outbox("a1").len(), r.took().len()), (2, 2, 18));
-
+fn each_refused_has_its_own_why() {
     let r = rig(8, Box::new(|n, _| (n < 6).then_some("550 5.1.1 user unknown")));
     r.all_rounds(&mut r.worker());
-    assert_eq!((refused(&r), r.took().len()), (6, 2));
+    let left = r.store.outbox("a1");
+    assert!(left.iter().all(|i| i.error.as_deref().is_some_and(|e| e.starts_with("refused:"))), "{left:?}");
+    assert_eq!((left.len(), r.took().len()), (6, 2));
 }
 
 /// Stopped by the user between two rounds: nothing more goes, and nothing of it is left.
@@ -491,4 +479,41 @@ fn cut_at_any_write_nobody_gets_it_twice() {
         assert_eq!(all, once, "after {writes} writes: twice");
         assert!(people(1..=3).iter().all(|p| all.contains(p) || unsure.contains(p)), "after {writes} writes: {all:?} {unsure:?}");
     }
+}
+
+/// The server takes nothing from this sender: asked once, not for each, and not again by itself;
+/// they wait whole, to go once that's seen to.
+#[test]
+fn a_sender_refused_stops_it_for_everyone() {
+    let r = rig(8, Box::new(|_, what| (what == "MAIL").then_some("550 5.7.1 sender not allowed")));
+    let mut w = r.worker();
+    r.all_rounds(&mut w);
+    assert_eq!((r.took().len(), r.store.outbox("a1").len()), (0, 8));
+    assert!(r.store.outbox("a1").iter().all(|i| !i.error.as_deref().is_some_and(|e| e.starts_with("refused:"))));
+    let said = r.said();
+    let waits: Vec<_> = said.iter().filter(|e| matches!(e, Event::MailingWaits { again: false, error, .. } if error.contains("5.7.1"))).collect();
+    assert_eq!(waits.len(), 1, "{said:?}");
+    assert!(!said.iter().any(|e| matches!(e, Event::SendFailed { .. })), "{said:?}");
+    // A sync that ends sends what's in the Outbox: not them, until they're asked for.
+    r.all_rounds(&mut w);
+    assert!(!r.said().iter().any(|e| matches!(e, Event::MailingWaits { .. })), "asked again by itself");
+    w.handle(Job::FlushOutbox { account: "a1".into() });
+    assert!(r.said().iter().any(|e| matches!(e, Event::MailingWaits { again: false, .. })));
+}
+
+/// Refused later than `MAIL`, as many servers do: known by whom the refusal names, or its code. One
+/// that names the recipient is theirs alone.
+#[test]
+fn a_sender_refused_is_known_whenever_it_is_said() {
+    let sender = "553 5.7.1 <me@studio.example>: Sender address rejected: not owned by user me";
+    let took = |answer: &'static str| {
+        let r = rig(6, Box::new(move |_, to| to.starts_with("p1@").then_some(answer)));
+        r.all_rounds(&mut r.worker());
+        let refused = r.store.outbox("a1").iter().filter(|i| i.error.as_deref().is_some_and(|e| e.starts_with("refused:"))).count();
+        (r.took().len(), refused)
+    };
+    assert_eq!(took(sender), (0, 0), "they all wait");
+    assert_eq!(took("550 5.1.8 bad sender's system address"), (0, 0));
+    assert_eq!(took("550 5.7.1 <p1@studio.example>: not for me@studio.example"), (5, 1));
+    assert_eq!(took("550 5.7.1 not wanted here"), (5, 1));
 }

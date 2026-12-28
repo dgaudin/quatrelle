@@ -444,7 +444,7 @@ impl Client {
         let bytes = serde_json::to_vec(&change).map_err(|e| NetError::Protocol(e.to_string()))?;
         self.send_raw("PATCH", &format!("{me}/messages/{}", seg(&rid)), "application/json", bytes)?;
         self.send_raw("POST", &format!("{me}/messages/{}/send", seg(&rid)), "application/json", Vec::new()).map(drop).map_err(|e| match e {
-            NetError::No(m) | NetError::Bad(m) => NetError::Smtp(m),
+            NetError::No(m) | NetError::Bad(m) => NetError::not_sent(m),
             e => e,
         })
     }
@@ -453,7 +453,7 @@ impl Client {
     /// it went out whole, it may have gone (`Unconfirmed`).
     pub fn send_mime(&self, raw: &[u8]) -> Result<()> {
         self.post_once("/me/sendMail", "text/plain", crate::imap::base64(raw).into_bytes()).map(|_| ()).map_err(|e| match e {
-            NetError::No(m) | NetError::Bad(m) => NetError::Smtp(m),
+            NetError::No(m) | NetError::Bad(m) => NetError::not_sent(m),
             e => e,
         })
     }

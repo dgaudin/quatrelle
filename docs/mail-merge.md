@@ -49,10 +49,12 @@ in the Outbox. From there they go one after the other, behind any other mail, an
 The one being handed to the server at that moment may go, and is counted if it does. How it ended is
 said once.
 
-- A message the server refuses stays in the Outbox with why; the others go.
+- A message the server refuses stays in the Outbox with why; the others go. A server that says no for
+  good once its day's quota is spent refuses each of those left.
 - If the server asks to wait, or can't be reached, the rest wait and are tried again after a minute,
-  then two, up to fifteen. When it refuses several messages in a row in the same words (a day's quota
-  spent), it's taken the same way, rather than have every one refused.
+  then two, up to fifteen.
+- If it takes nothing from the sender, or refuses the sign-in, the rest wait and aren't tried again by
+  themselves: that's said, and they go on once the account connects again, or at **Send now**.
 - With a delayed time, they all go at that time. Until then the status bar says when, and **Stop what
   hasn't gone** is there. On Exchange, grommunio and Microsoft 365 the server keeps them until their
   time: stopping takes them back from it, a few at a time, and the status bar counts those still to

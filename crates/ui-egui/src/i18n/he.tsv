@@ -5718,7 +5718,6 @@ Outlook folder	Notes	פתקים
 	nobody sees anybody else's address in a mail merge	במיזוג דואר איש אינו רואה את הכתובות של האחרים
 	Quatrelle stopped as it was being sent	Quatrelle נעצר בזמן שהיא נשלחה
 	the Outbox couldn't be written: {error}	לא ניתן היה לכתוב לדואר היוצא: {error}
-	it refused the messages before this one the same way: {error}	הוא סירב להודעות הקודמות באותו אופן: {error}
 	Click to pick everyone under it together	לחיצה בוחרת יחד את כל מי שמתחתיה
 	Cancel the mail merge being made	ביטול מיזוג הדואר שבהכנה
 	Mail merges going	מיזוגי דואר בתהליך
@@ -5728,6 +5727,8 @@ Outlook folder	Notes	פתקים
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	מה שנשלח נשאר שלוח; השאר יוצא מהדואר היוצא, ונלקח בחזרה מהשרת ששומר אותו עד השעה שלו
 	Mail merge: {n} of {of} to go {when}	מיזוג דואר: {n} מתוך {of} יישלחו ב-{when}
 	Mail merge: {n} of {of} still to be taken back from the server	מיזוג דואר: נותרו {n} מתוך {of} לקחת בחזרה מהשרת
+	not tried again by itself	לא ינוסה שוב מעצמו
+	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	מיזוג הדואר ממתין, {count} מההודעות בדואר היוצא; הוא לא ימשיך מעצמו: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	מיזוג דואר: השרת עוד לא החזיר {count} מההודעות, והן עדיין עלולות להישלח; הן יתבקשו שוב ברגע שיענה
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} מאנשי הקשר שנבחרו כבר לא קיימים: לא כותבים אליהם
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	מה שהדואר היוצא שמר על מיזוג הדואר שלה אבד: יש לשלוח אותה שוב אם היא לא הגיעה

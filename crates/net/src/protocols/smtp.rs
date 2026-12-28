@@ -212,7 +212,8 @@ fn checked_failure(e: lettre::transport::smtp::Error, server: &ServerConfig) -> 
 ///   positive answer out of turn) is `Unconfirmed`: it may be on its way, and sending it again
 ///   unasked is how it arrives twice.
 fn hand_over(conn: &mut SmtpConnection, envelope: &Envelope, raw: &[u8], recipients: &[String], receipt: bool) -> Result<()> {
-    let failed = |e: lettre::transport::smtp::Error| failure(e, recipients);
+    let from = envelope.from().map(|a| AsRef::<str>::as_ref(a).to_ascii_lowercase()).unwrap_or_default();
+    let failed = |e: lettre::transport::smtp::Error| of_the_sender(failure(e, recipients), &from, recipients);
     let lacks = |what: &str| NetError::Io(std::io::Error::other(format!("the server does not support {what}")));
     let mut options = Vec::new();
     let ascii = |a: &Address| AsRef::<str>::as_ref(a).is_ascii();
@@ -231,7 +232,11 @@ fn hand_over(conn: &mut SmtpConnection, envelope: &Envelope, raw: &[u8], recipie
     if receipt {
         options.extend(receipts::of_message(raw));
     }
-    conn.command(Mail::new(envelope.from().cloned(), options)).map_err(failed)?;
+    // Refused before anyone it's for was named: whoever that is, the next would be too.
+    conn.command(Mail::new(envelope.from().cloned(), options)).map_err(|e| match failed(e) {
+        NetError::Smtp(why) => NetError::Sender(format!("sending failed: {why}")),
+        e => e,
+    })?;
     for to in envelope.to() {
         let asked = if receipt { receipts::of_recipient(to) } else { Vec::new() };
         conn.command(Rcpt::new(to.clone(), asked)).map_err(failed)?;
@@ -261,6 +266,20 @@ fn hand_over(conn: &mut SmtpConnection, envelope: &Envelope, raw: &[u8], recipie
         Err(e) if e.status().is_some() || !whole.get() => Err(failed(e)),
         Err(e) => Err(NetError::Unconfirmed(e.to_string())),
     }
+}
+
+/// A refusal of the sender rather than of the message, said later than `MAIL` (many servers wait
+/// for `RCPT`): it names them and nobody the message is for, or its enhanced code is the sender's
+/// (RFC 3463's 5.1.7 and 5.1.8; Exchange's 5.7.60).
+fn of_the_sender(e: NetError, from: &str, recipients: &[String]) -> NetError {
+    let NetError::Smtp(why) = e else { return e };
+    let lower = why.to_ascii_lowercase();
+    let names = |who: &str| !who.is_empty() && lower.contains(who);
+    let code = lower.split(|c: char| c.is_whitespace() || ":()".contains(c)).any(|word| matches!(word, "5.1.7" | "5.1.8" | "5.7.60"));
+    if (code || names(from)) && !recipients.iter().any(|r| names(&r.trim().to_ascii_lowercase())) {
+        return NetError::Sender(format!("sending failed: {why}"));
+    }
+    NetError::Smtp(why)
 }
 
 /// What a failure from lettre means for the message, wherever it came on the way (connecting,

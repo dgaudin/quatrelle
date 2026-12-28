@@ -515,6 +515,29 @@ fn the_server_sent_them_at_their_time() {
     done_with(s);
 }
 
+/// A sender the server takes nothing from: it isn't tried over and over, and that's said, once;
+/// Send/Receive tries again.
+#[test]
+fn a_merge_that_wont_go_by_itself_says_so() {
+    let (mut s, id) = session("merge-sender-refused", "imap");
+    merge(&mut s, &people(5), "Hello", "Hi");
+    send(&mut s);
+    let mailing = going(&s).id;
+    let refused = |s: &mut Session| {
+        s.apply(Event::MailingWaits { account: id.clone(), mailing, error: "sending failed: 550 5.7.1 not allowed".into(), again: false });
+    };
+    refused(&mut s);
+    assert_eq!((going(&s).left, going(&s).given_up), (5, true));
+    s.take_jobs();
+    s.set_clock(NOW + 100_000, 0);
+    s.tick();
+    assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::FlushOutbox { .. })), "not by itself");
+    s.send_outbox().unwrap();
+    refused(&mut s);
+    assert_eq!(said(&s), ["Mail merge waiting, 5 of its messages in the Outbox; it doesn't go on by itself: sending failed: 550 5.7.1 not allowed"]);
+    done_with(s);
+}
+
 /// One that may have gone, left of a merge that was stopped, goes again at the user's word, on its
 /// own.
 #[test]

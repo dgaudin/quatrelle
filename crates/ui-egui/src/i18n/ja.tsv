@@ -5718,7 +5718,6 @@ Outlook folder	Journal	履歴
 	nobody sees anybody else's address in a mail merge	差し込みメールでは、ほかの人のアドレスは誰にも見えません
 	Quatrelle stopped as it was being sent	送信中に Quatrelle が終了しました
 	the Outbox couldn't be written: {error}	送信トレイに書き込めませんでした: {error}
-	it refused the messages before this one the same way: {error}	これより前のメッセージも同じ理由で拒否されました: {error}
 	Click to pick everyone under it together	クリックすると、この下の全員をまとめて選択します
 	Cancel the mail merge being made	作成中の差し込みメールを取り消す
 	Mail merges going	進行中の差し込みメール
@@ -5728,6 +5727,8 @@ Outlook folder	Journal	履歴
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	送信済みのものはそのままです。残りは送信トレイから取り除かれ、時刻まで保管しているサーバーからも取り戻します
 	Mail merge: {n} of {of} to go {when}	差し込みメール: {of} 件中 {n} 件を {when} に送信
 	Mail merge: {n} of {of} still to be taken back from the server	差し込みメール: サーバーから取り戻す残り {n} 件 (全 {of} 件)
+	not tried again by itself	自動では再試行しません
+	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	差し込みメールは待機中です。{count} 件が送信トレイにあり、自動では再開しません: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	差し込みメール: {count} 件はまだサーバーから取り戻せておらず、送信される可能性があります。応答があり次第、再度要求します
 	{count} of the contacts picked aren't there any more: nobody writes to them	選択した連絡先のうち {count} 件はもうありません。その人には送られません
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	送信トレイに保存されていた差し込みメールの記録が失われました。相手に届いていなければ送り直してください

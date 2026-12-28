@@ -199,7 +199,7 @@ fn on_its_way_it_is_counted_and_can_be_stopped() {
 }
 
 /// For later, its server having them until then: when they go, and the same button; then how many
-/// are still to come back from there.
+/// are still to come back from there. Not going on by itself, that's said there too.
 #[test]
 fn for_later_it_can_be_stopped_until_its_time() {
     let (ctx, mut a, dir) = merging_from("merge-later-window", |a| json!({"account": with_exchange(a)}));
@@ -218,6 +218,9 @@ fn for_later_it_can_be_stopped_until_its_time() {
     click(&ctx, &mut a, "Stop what hasn't gone");
     let drawn = settled(&ctx, &mut a);
     assert!(has(&drawn, "Mail merge: 3 of 3 still to be taken back from the server"), "{drawn:?}");
+    let merge = a.session.outbox_merges()[0].clone();
+    a.session.apply(MailEvent::MailingWaits { account: merge.account, mailing: merge.id, error: "sign-in failed: no".into(), again: false });
+    assert!(has(&settled(&ctx, &mut a), "not tried again by itself"));
     let _ = std::fs::remove_dir_all(dir);
 }
 

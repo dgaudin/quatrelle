@@ -5720,7 +5720,6 @@ Outlook folder	Journal	Diario
 	nobody sees anybody else's address in a mail merge	in una stampa unione nessuno vede l’indirizzo degli altri
 	Quatrelle stopped as it was being sent	Quatrelle si è fermato durante l’invio
 	the Outbox couldn't be written: {error}	non è stato possibile scrivere in Posta in uscita: {error}
-	it refused the messages before this one the same way: {error}	ha rifiutato allo stesso modo i messaggi precedenti: {error}
 	Click to pick everyone under it together	Fai clic per selezionare insieme tutte le persone sottostanti
 	Cancel the mail merge being made	Annulla la stampa unione in preparazione
 	Mail merges going	Stampe unioni in corso
@@ -5730,6 +5729,8 @@ Outlook folder	Journal	Diario
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Ciò che è partito resta inviato; il resto viene tolto da Posta in uscita e ripreso dal server che lo tiene fino alla sua ora
 	Mail merge: {n} of {of} to go {when}	Stampa unione: {n} su {of} partiranno {when}
 	Mail merge: {n} of {of} still to be taken back from the server	Stampa unione: {n} su {of} ancora da riprendere dal server
+	not tried again by itself	non riprova da solo
+	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	Stampa unione in attesa, {count} dei suoi messaggi in Posta in uscita; non riprende da sola: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Stampa unione: il server non ha ancora restituito {count} dei suoi messaggi, che possono ancora partire; gli vengono richiesti appena risponde
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} dei contatti selezionati non ci sono più: a loro non si scrive
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	ciò che Posta in uscita conservava della sua stampa unione è perso: invialo di nuovo se la persona non ce l’ha

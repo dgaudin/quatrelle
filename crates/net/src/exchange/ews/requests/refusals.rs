@@ -306,9 +306,10 @@ pub fn check_message(m: &El) -> Result<()> {
                 "ErrorAccessDenied" if text.contains(ACCESS_DENIED) => NetError::No(text),
                 "ErrorAccessDenied" => NetError::No(format!("{text} ({ACCESS_DENIED})")),
                 // From an address the account may not send from.
-                "ErrorSendAsDenied" => NetError::No(
-                    "this account isn't allowed to send from that address: Exchange's administrator gives Send As or Send on Behalf on it".into(),
-                ),
+                "ErrorSendAsDenied" => {
+                    let why = "this account isn't allowed to send from that address: Exchange's administrator gives Send As or Send on Behalf on it";
+                    NetError::Sender(NetError::No(why.into()).to_string())
+                }
                 // The code kept: nothing more goes into a full mailbox ([`crate::worker`]'s transfers).
                 c @ "ErrorQuotaExceeded" if !text.contains(c) => NetError::No(format!("{text} ({c})")),
                 _ => NetError::No(text),

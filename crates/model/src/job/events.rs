@@ -137,7 +137,7 @@ pub enum Event {
     },
     /// The mail merge `mailing`'s messages left wait in the Outbox, or on the server they're asked
     /// back from: it asked for it, or couldn't be reached (`again`: worth trying again in a while;
-    /// not a refused sign-in).
+    /// not a refused sign-in, nor a sender it takes nothing from).
     MailingWaits {
         account: String,
         mailing: u64,

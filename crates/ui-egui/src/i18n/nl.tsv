@@ -5718,7 +5718,6 @@ Junk level	High	Hoog
 	nobody sees anybody else's address in a mail merge	bij samenvoegen ziet niemand het adres van een ander
 	Quatrelle stopped as it was being sent	Quatrelle stopte terwijl het werd verzonden
 	the Outbox couldn't be written: {error}	er kon niet naar Postvak UIT worden geschreven: {error}
-	it refused the messages before this one the same way: {error}	de server weigerde de vorige berichten op dezelfde manier: {error}
 	Click to pick everyone under it together	Klik om iedereen eronder samen te selecteren
 	Cancel the mail merge being made	Het samenvoegen dat wordt voorbereid annuleren
 	Mail merges going	Lopende samenvoegingen
@@ -5728,6 +5727,8 @@ Junk level	High	Hoog
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	Wat weg is, blijft verzonden; de rest wordt uit Postvak UIT gehaald en teruggenomen van de server die het tot zijn tijd bewaart
 	Mail merge: {n} of {of} to go {when}	Afdruk samenvoegen: {n} van {of} vertrekken {when}
 	Mail merge: {n} of {of} still to be taken back from the server	Afdruk samenvoegen: {n} van {of} nog terug te nemen van de server
+	not tried again by itself	wordt niet vanzelf opnieuw geprobeerd
+	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	Samenvoeging wacht, {count} van de berichten in Postvak UIT; het gaat niet vanzelf verder: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Afdruk samenvoegen: de server gaf {count} van de berichten nog niet terug, die nog verzonden kunnen worden; er wordt opnieuw om gevraagd zodra hij antwoordt
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} van de geselecteerde contactpersonen bestaan niet meer: hun wordt niet geschreven
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	wat Postvak UIT van de samenvoeging bewaarde, is verloren: verzend het opnieuw als de persoon het niet heeft

@@ -5720,7 +5720,6 @@ Outlook folder	Journal	업무 일지
 	nobody sees anybody else's address in a mail merge	편지 병합에서는 아무도 다른 사람의 주소를 볼 수 없습니다
 	Quatrelle stopped as it was being sent	보내는 도중 Quatrelle이 종료되었습니다
 	the Outbox couldn't be written: {error}	보낼 편지함에 쓸 수 없었습니다: {error}
-	it refused the messages before this one the same way: {error}	이전 메시지들도 같은 이유로 거부했습니다: {error}
 	Click to pick everyone under it together	클릭하면 아래에 있는 모두를 함께 선택합니다
 	Cancel the mail merge being made	준비 중인 편지 병합 취소
 	Mail merges going	진행 중인 편지 병합
@@ -5730,6 +5729,8 @@ Outlook folder	Journal	업무 일지
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	보낸 것은 그대로이고, 나머지는 보낼 편지함에서 빼고 시간까지 보관 중인 서버에서도 되찾습니다
 	Mail merge: {n} of {of} to go {when}	편지 병합: {of}개 중 {n}개를 {when}에 보냄
 	Mail merge: {n} of {of} still to be taken back from the server	편지 병합: 서버에서 되찾을 것 {of}개 중 {n}개 남음
+	not tried again by itself	자동으로 다시 시도하지 않음
+	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	편지 병합 대기 중, 메시지 {count}개가 보낼 편지함에 있으며 자동으로 이어지지 않습니다: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	편지 병합: 서버가 메시지 {count}개를 아직 돌려주지 않아 보내질 수 있습니다. 응답하는 대로 다시 요청합니다
 	{count} of the contacts picked aren't there any more: nobody writes to them	선택한 연락처 중 {count}개가 더 이상 없어 그 사람들에게는 쓰지 않습니다
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	보낼 편지함이 보관하던 편지 병합 기록이 사라졌습니다. 상대가 받지 못했다면 다시 보내세요

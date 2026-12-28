@@ -5720,7 +5720,6 @@ Outlook folder	Journal	Diário
 	nobody sees anybody else's address in a mail merge	em uma mala direta ninguém vê o endereço dos outros
 	Quatrelle stopped as it was being sent	o Quatrelle parou enquanto ela era enviada
 	the Outbox couldn't be written: {error}	não foi possível gravar na Caixa de saída: {error}
-	it refused the messages before this one the same way: {error}	ele recusou as mensagens anteriores do mesmo jeito: {error}
 	Click to pick everyone under it together	Clique para selecionar juntas todas as pessoas abaixo
 	Cancel the mail merge being made	Cancelar a mala direta em preparação
 	Mail merges going	Malas diretas em andamento
@@ -5730,6 +5729,8 @@ Outlook folder	Journal	Diário
 	What went stays sent; the rest is taken out of the Outbox, and back from the server that has it until its time	O que saiu continua enviado; o resto é retirado da Caixa de saída e recuperado do servidor que o guarda até a hora
 	Mail merge: {n} of {of} to go {when}	Mala direta: {n} de {of} sairão {when}
 	Mail merge: {n} of {of} still to be taken back from the server	Mala direta: {n} de {of} ainda a recuperar do servidor
+	not tried again by itself	não tenta de novo sozinho
+	Mail merge waiting, {count} of its messages in the Outbox; it doesn't go on by itself: {error}	Mala direta em espera, {count} das mensagens na Caixa de saída; não continua sozinha: {error}
 	Mail merge: the server hasn't given back {count} of its messages yet, which may still be sent; it's asked again as soon as it answers	Mala direta: o servidor ainda não devolveu {count} das mensagens, que ainda podem ser enviadas; são pedidas de novo assim que ele responder
 	{count} of the contacts picked aren't there any more: nobody writes to them	{count} dos contatos selecionados não existem mais: nada é escrito a eles
 	what the Outbox kept of its mail merge is lost: send it again if they don't have it	o que a Caixa de saída guardava da mala direta se perdeu: envie de novo se a pessoa não a tiver

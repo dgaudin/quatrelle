@@ -119,6 +119,10 @@ pub enum NetError {
     Closed(String),
     #[error("sending failed: {0}")]
     Smtp(String),
+    /// The server takes nothing from this sender, whoever it's for: in full, as [`NetError::Smtp`]
+    /// or [`NetError::No`] would say it. Another message from them would be refused the same.
+    #[error("{0}")]
+    Sender(String),
     /// The server asked to try again later (SMTP 4xx).
     #[error("the server asked to try again later: {0}")]
     Later(String),
@@ -175,6 +179,13 @@ pub enum NetError {
 pub const NO_RECEIPTS: &str = "the outgoing server doesn't offer delivery receipts, so the message wasn't sent";
 
 impl NetError {
+    /// A message refused by a server with an API, in its words: for its sender when its code says
+    /// so (Microsoft's; RFC 8621 section 7.5), else for itself.
+    pub(crate) fn not_sent(why: String) -> NetError {
+        const SENDER: [&str; 4] = ["ErrorSendAsDenied", "forbiddenFrom", "forbiddenMailFrom", "forbiddenToSend"];
+        if SENDER.iter().any(|code| why.contains(code)) { NetError::Sender(format!("sending failed: {why}")) } else { NetError::Smtp(why) }
+    }
+
     /// Whether the connection is unusable after this error (reconnect needed).
     pub fn is_fatal(&self) -> bool {
         use quatrelle_model::addr::kerberos::KerberosProblem::{NoKdc, NoTicket, Skew};
