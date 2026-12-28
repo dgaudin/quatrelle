@@ -8,7 +8,6 @@
 use quatrelle_model::NextcloudError;
 use quatrelle_model::job::cloud::{self, CloudEntry, Listing, MAX_LINKS, NO_SEARCH, Place, View};
 
-use super::cloud_links::{allowed, cloud_jobs, ev, started};
 use super::*;
 use crate::{Listed, PATHS_MAX};
 
@@ -191,7 +190,7 @@ fn a_server_without_a_search_is_remembered() {
     assert!(s.cloud_searches("sample"));
     let ask = look_for(&mut s, "contrat");
     s.apply(ev(cloud::Event::Listed { ask, account: "sample".into(), result: Err(NextcloudError::Failed(NO_SEARCH.into())) }));
-    super::cloud_links::signed_in(&mut s, allowed());
+    signed_in(&mut s, allowed());
     assert!(s.cloud_searches("sample"));
     assert!(s.run("cloud.find", &json!({"account": "sample", "what": "recent"})).is_ok());
     // A search that failed for another reason is tried again.

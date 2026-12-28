@@ -6,7 +6,6 @@
 use super::*;
 
 mod cloud_drafts;
-mod cloud_finding;
 mod cloud_fixes;
 mod cloud_links;
 mod delayed;

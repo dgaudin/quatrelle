@@ -16,6 +16,8 @@ use quatrelle_model::{NextcloudCaps, NextcloudError};
 use super::*;
 use crate::{CLOUD_UNSHARES, LinkState, PasswordReminder};
 
+mod finding;
+
 pub(super) const SERVER: &str = "https://cloud.example.org";
 
 pub(super) fn allowed() -> LinkPolicy {
