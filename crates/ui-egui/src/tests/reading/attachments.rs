@@ -394,6 +394,9 @@ fn an_attached_email_opens_in_a_window_of_its_own() {
         frame(&ctx, &mut a, vec![]);
     }
     assert!(a.ui.loose_raise.is_none(), "it came");
+    // Its text is in it, in plain text as it is (its window was empty).
+    let drawn = crate::tests::windows::main_ribbon::texts(&ctx, &mut a);
+    assert!(drawn.iter().any(|t| t.trim_end() == "Hi."), "{drawn:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 

@@ -413,15 +413,18 @@ pub(crate) fn previewed_text(raw: &[u8], a: &mime::AttachmentInfo) -> Option<Str
     match read_shown(a, shown_data(raw, a).as_deref()) {
         Shown::Text { text, .. } => Some(text),
         Shown::Message { parsed, .. } => Some(parsed.text.clone()),
+        Shown::Markdown { page, .. } => {
+            Some(page.rich.iter().map(|l| l.iter().map(|s| s.text.as_str()).collect::<String>()).collect::<Vec<_>>().join("\n"))
+        }
         _ => None,
     }
 }
 
 /// Whether the reading pane previews an attachment of the message `raw` formatted (an email
-/// attached in HTML).
+/// attached in HTML, a Markdown file).
 #[cfg(test)]
 pub(crate) fn previewed_formatted(raw: &[u8], a: &mime::AttachmentInfo) -> bool {
-    matches!(read_shown(a, shown_data(raw, a).as_deref()), Shown::Message { .. })
+    matches!(read_shown(a, shown_data(raw, a).as_deref()), Shown::Message { .. } | Shown::Markdown { .. })
 }
 
 /// What an attachment is read as, kept while it's shown.
@@ -435,6 +438,11 @@ pub(super) enum Shown {
     Message {
         header: Vec<(String, String)>,
         parsed: std::sync::Arc<mime::Parsed>,
+    },
+    /// A Markdown file laid out, and its text as it's written.
+    Markdown {
+        page: std::sync::Arc<mime::Parsed>,
+        text: String,
     },
     Office(mime::office::Preview),
     Pdf,
@@ -491,7 +499,7 @@ pub(super) fn attachment_preview(s: &Session, st: &mut UiState, ui: &mut Ui, key
                 }
             });
             ui.add_space(10.0);
-            attached_message(s, st, ui, &attached_key(key, a.index), parsed, s.opened_encrypted(key), acts);
+            attached_message(s, st, ui, &attached_key(key, a.index), parsed, s.opened_encrypted(key), false, acts);
         }
         Shown::Text { header, text } => {
             if !header.is_empty() {
@@ -504,19 +512,30 @@ pub(super) fn attachment_preview(s: &Session, st: &mut UiState, ui: &mut Ui, key
                 });
                 ui.add_space(10.0);
             }
-            let mut text = text.as_str();
-            ui.add(
-                egui::TextEdit::multiline(&mut text)
-                    .frame(egui::Frame::NONE)
-                    .desired_width(f32::INFINITY)
-                    .font(theme::regular(14.0))
-                    .text_color(t.text),
-            )
-            .accessible_name(a.name.as_str());
+            as_text(&t, ui, a, text);
+        }
+        Shown::Markdown { page, text } => {
+            // Laid out, or as it's written: one's choice for this file, while it's shown.
+            let source = egui::Id::unique(("markdown-source", key.to_id(), a.index));
+            let raw = ui.ctx().data(|d| d.get_temp::<bool>(source)).unwrap_or(false);
+            if ui.link(if raw { tl!("Show it formatted") } else { tl!("Show it as text") }).clicked() {
+                ui.ctx().data_mut(|d| d.insert_temp(source, !raw));
+            }
+            ui.add_space(8.0);
+            match raw {
+                true => as_text(&t, ui, a, text),
+                false => attached_message(s, st, ui, &attached_key(key, a.index), page, true, false, acts),
+            }
         }
         Shown::Office(p) => office_preview(&t, ui, p, a.index),
         Shown::Nothing => no_preview(&t, ui, a, acts),
     }
+}
+
+/// A file's text, to be read and copied.
+fn as_text(t: &Tokens, ui: &mut Ui, a: &mime::AttachmentInfo, mut text: &str) {
+    let edit = egui::TextEdit::multiline(&mut text).frame(egui::Frame::NONE).desired_width(f32::INFINITY);
+    ui.add(edit.font(theme::regular(14.0)).text_color(t.text)).accessible_name(a.name.as_str());
 }
 
 /// How big a picture opened shows in `room`, its own size being `own`: a pixel a point, at most
@@ -558,7 +577,11 @@ pub(super) fn read_shown(a: &mime::AttachmentInfo, data: Option<&[u8]>) -> Shown
             None => Shown::Nothing,
         },
         Some(_) => {
-            Shown::Text { header: Vec::new(), text: String::from_utf8_lossy(data.get(..data.len().min(300_000)).unwrap_or_default()).into_owned() }
+            let text = String::from_utf8_lossy(data.get(..data.len().min(300_000)).unwrap_or_default()).into_owned();
+            match mime::is_markdown(&a.mime, &a.name).then(|| mime::markdown_page(&text)).flatten() {
+                Some(page) => Shown::Markdown { page: std::sync::Arc::new(page), text },
+                None => Shown::Text { header: Vec::new(), text },
+            }
         }
         None => Shown::Nothing,
     }

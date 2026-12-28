@@ -1146,6 +1146,10 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   so. The invitation comes into the other account as someone's, to be answered there, and the answer is
   noted on that guest alone. The list of times in the appointment's window has each time on one line, and
   opens on the one written.
+- **A Markdown file attached reads as a page (1.16):** a `.md` file previews with its titles, lists,
+  tables, boxes and code laid out, where its marks were shown; a link above it shows it as text. Raw
+  HTML in it is dropped, its pictures are their description, and one over 256 KB is shown as text. A
+  message in plain text opened from a file, or attached, has its text in its window, which was empty.
 - **The keyboard (1.15):** the ribbon by its letters (Alt or F10), F6 from pane to pane, Ctrl+Y to a
   folder by its name, and Outlook's keys that make a new item from any module
   ([keyboard.md](keyboard.md)).

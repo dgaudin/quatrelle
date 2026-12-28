@@ -179,7 +179,7 @@ fn read_markdown_with(text: &str, soft_lines: bool, width: usize) -> Option<(Str
     if text.len() > MARKDOWN_MAX {
         return None;
     }
-    let html = written_with(text, true, soft_lines)?;
+    let html = written_with(text, true, soft_lines, false)?;
     let (text, styles) = pasted_html_at(&html, width, soft_lines);
     let (text, styles) = lay_out(&text, &styles);
     let (text, styles) = if soft_lines { tight_rules(&text, &styles) } else { (text, styles) };
@@ -319,6 +319,9 @@ struct Writer {
     marks: bool,
     /// A soft line break is a line of the editor's text, not a space.
     soft_lines: bool,
+    /// A page to read, not to paste ([`markdown_page`]): tables with their cells and lines, boxes
+    /// ticked or not.
+    page: bool,
     open: Vec<Open>,
     /// The lists open (numbered or not), and for each item open how many paragraphs it has had.
     lists: Vec<bool>,
@@ -416,13 +419,17 @@ impl Writer {
                 if self.marks {
                     self.out.push_str("<div>");
                     Open::Quote("</div>")
+                } else if self.page {
+                    self.out.push_str(page::QUOTE);
+                    Open::Quote(page::QUOTE_END)
                 } else {
                     self.out.push_str("<blockquote>");
                     Open::Quote("</blockquote>")
                 }
             }
-            Tag::CodeBlock(_) => {
-                self.out.push_str("<pre><code>");
+            // (A page's own notes about itself, between `---` at its top, are said as they are written.)
+            Tag::CodeBlock(_) | Tag::MetadataBlock(_) => {
+                self.out.push_str(if self.page { page::CODE } else { "<pre><code>" });
                 self.line_mark();
                 self.code_mark(CODE_FIRST);
                 self.in_code = true;
@@ -454,14 +461,24 @@ impl Writer {
             }
             Tag::Table(aligns) => {
                 self.aligns = aligns;
-                Open::Tag("")
+                if self.page {
+                    self.out.push_str(page::TABLE);
+                    Open::Tag(page::TABLE_END)
+                } else {
+                    Open::Tag("")
+                }
             }
             Tag::TableHead | Tag::TableRow => {
-                self.out.push_str("<div>");
+                self.out.push_str(if self.page { "<tr>" } else { "<div>" });
                 self.line_mark();
                 self.in_head = matches!(tag, Tag::TableHead);
                 self.cells = 0;
                 Open::Row
+            }
+            Tag::TableCell if self.page => {
+                self.out.push_str(&page::cell(self.aligns.get(self.cells), self.in_head));
+                self.cells += 1;
+                Open::Tag(if self.in_head { "</strong></td>" } else { "</td>" })
             }
             Tag::TableCell => {
                 if self.marks {
@@ -545,7 +562,7 @@ impl Writer {
             }
             Some(Open::Row) => {
                 self.in_head = false;
-                self.out.push_str("</div>");
+                self.out.push_str(if self.page { "</tr>" } else { "</div>" });
             }
             None => {}
         }
@@ -561,23 +578,28 @@ fn safe_link(url: &str) -> bool {
 /// [`markdown_html`], with line marks for pasting (`marks`). `None` when the reader failed, or
 /// what it wrote went past [`MARKDOWN_HTML_MAX`].
 fn written(md: &str, marks: bool) -> Option<String> {
-    written_with(md, marks, false)
+    written_with(md, marks, false, false)
 }
 
 /// [`written`], with soft line breaks kept as lines (`soft_lines`): the editor's text is made of
-/// lines, and a model needn't write the two spaces Markdown wants behind each.
-fn written_with(md: &str, marks: bool, soft_lines: bool) -> Option<String> {
+/// lines, and a model needn't write the two spaces Markdown wants behind each. `page`: to be read
+/// ([`markdown_page`]), not pasted.
+fn written_with(md: &str, marks: bool, soft_lines: bool, page: bool) -> Option<String> {
     let md = cut(md, MARKDOWN_MAX);
     // Tables only while the cells they would make are within the budget.
     let mut options = Options::ENABLE_STRIKETHROUGH;
     if table_cells(md) <= TABLE_CELLS_MAX {
         options |= Options::ENABLE_TABLES;
     }
+    if page {
+        options |= Options::ENABLE_TASKLISTS | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS;
+    }
     let done = std::panic::catch_unwind(|| {
         let mut w = Writer {
             out: String::with_capacity(md.len() + md.len() / 2),
             marks,
             soft_lines,
+            page,
             open: Vec::new(),
             lists: Vec::new(),
             items: Vec::new(),
@@ -611,13 +633,9 @@ fn written_with(md: &str, marks: bool, soft_lines: bool) -> Option<String> {
                     w.line_mark();
                 }
                 Event::Rule => w.out.push_str("<hr>"),
+                Event::TaskListMarker(done) => w.out.push_str(if done { "\u{2611} " } else { "\u{2610} " }),
                 // Raw HTML is never written out; the rest isn't read here.
-                Event::Html(_)
-                | Event::InlineHtml(_)
-                | Event::FootnoteReference(_)
-                | Event::TaskListMarker(_)
-                | Event::InlineMath(_)
-                | Event::DisplayMath(_) => {}
+                Event::Html(_) | Event::InlineHtml(_) | Event::FootnoteReference(_) | Event::InlineMath(_) | Event::DisplayMath(_) => {}
             }
         }
         (w.out.len() <= MARKDOWN_HTML_MAX).then_some(w.out)
@@ -626,7 +644,9 @@ fn written_with(md: &str, marks: bool, soft_lines: bool) -> Option<String> {
 }
 
 mod lines;
+mod page;
 use lines::lay_out;
+pub use page::{is_markdown, markdown_page};
 
 #[cfg(test)]
 mod tests;

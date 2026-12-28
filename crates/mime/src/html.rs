@@ -17,7 +17,10 @@ pub(crate) use footers::footers_last;
 pub(crate) mod links;
 mod markdown;
 pub use clipboard::windows_clipboard_html;
-pub use markdown::{MARKDOWN_HTML_MAX, MARKDOWN_MAX, code_block_markdown, looks_like_markdown, markdown_html, pasted_markdown, read_markdown};
+pub use markdown::{
+    MARKDOWN_HTML_MAX, MARKDOWN_MAX, code_block_markdown, is_markdown, looks_like_markdown, markdown_html, markdown_page, pasted_markdown,
+    read_markdown,
+};
 mod pairs;
 mod paragraphs;
 pub(crate) use paragraphs::word_paragraphs;

@@ -42,3 +42,19 @@ fn an_attached_html_email_previews_formatted() {
     assert!(!crate::reading::previewed_formatted(raw, &p.attachments[1]), "the plain one stays text");
     assert!(crate::reading::previewed_text(raw, &p.attachments[1]).is_some_and(|t| t.contains("Just text.")));
 }
+
+/// A Markdown file attached (upper case `.MD` too) previews laid out, not with its marks.
+#[test]
+fn a_markdown_attachment_previews_as_a_page() {
+    let raw = b"From: Sam <sam@studio.example>\r\nSubject: Notes\r\nMIME-Version: 1.0\r\n\
+        Content-Type: multipart/mixed; boundary=\"b1\"\r\n\r\n--b1\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nHere.\r\n\
+        --b1\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=\"NOTES.MD\"\r\n\r\n\
+        # The notes\r\n\r\nSay **hello**.\r\n\
+        --b1\r\nContent-Type: text/plain\r\nContent-Disposition: attachment; filename=\"notes.txt\"\r\n\r\n\
+        # The notes\r\n--b1--\r\n";
+    let p = quatrelle_engine::mime::parse(raw).unwrap();
+    assert!(crate::reading::previewed_formatted(raw, &p.attachments[0]), "laid out");
+    let text = crate::reading::previewed_text(raw, &p.attachments[0]).unwrap();
+    assert!(text.contains("The notes") && text.contains("Say hello.") && !text.contains('#'), "{text}");
+    assert!(!crate::reading::previewed_formatted(raw, &p.attachments[1]), "a text file stays text");
+}

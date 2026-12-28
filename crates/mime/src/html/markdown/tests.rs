@@ -416,3 +416,74 @@ fn a_page_copied_from_a_terminal_is_pasted_formatted() {
         assert!(!got.chars().any(|c| ('\u{E000}'..='\u{F8FF}').contains(&c)), "{what}: no marks left");
     }
 }
+
+/// A file is Markdown by its type or its name's end, whatever its case.
+#[test]
+fn a_markdown_file_is_told_by_its_type_or_name() {
+    for (mime, name) in [("application/octet-stream", "README.MD"), ("text/plain", "notes.markdown"), ("text/markdown; charset=utf-8", "notes")] {
+        assert!(is_markdown(mime, name), "{mime} {name}");
+    }
+    for (mime, name) in [("text/plain", "notes.txt"), ("text/html", "page.html"), ("text/plain", "md"), ("", "")] {
+        assert!(!is_markdown(mime, name), "{mime} {name}");
+    }
+}
+
+/// What a page shows, line by line.
+fn page_lines(page: &crate::Parsed) -> String {
+    page.rich.iter().map(|line| line.iter().map(|s| s.text.as_str()).collect::<String>()).collect::<Vec<_>>().join("\n")
+}
+
+/// A file reads as a page: titles, lists, boxes, code and a real table, none of the marks left.
+#[test]
+fn a_markdown_file_reads_as_a_page() {
+    let md = "\u{feff}---\ntitle: Plan\n---\n\n# The plan\n\nIn **three** parts,\nwritten [here](https://studio.example/plan).\n\n\
+              - [x] done\n- [ ] to do\n  - under it\n\n1. first\n2. second\n\n| Who | Hours |\n|:---|---:|\n| Ana | 12 |\n| Bo | 3 |\n\n\
+              > as said\n\n```\nlet x = 1 < 2;\n```\n";
+    let page = markdown_page(md).unwrap();
+    let text = page_lines(&page);
+    for said in ["title: Plan", "The plan", "In three parts, written here.", "\u{2611} done", "\u{2610} to do", "under it", "first", "as said"] {
+        assert!(text.contains(said), "{said}: {text}");
+    }
+    for mark in ["# ", "**", "[x]", "[ ]", "](", "|", "```", "---", "> "] {
+        assert!(!text.contains(mark), "{mark}: {text}");
+    }
+    let spans = || page.rich.iter().flatten();
+    assert!(spans().any(|s| s.heading == 1 && s.text.contains("The plan")) && spans().any(|s| s.bold && s.text == "three"), "{:?}", page.rich);
+    assert!(spans().any(|s| s.code && s.text.contains("let x = 1 < 2;")) && spans().any(|s| s.link.is_some() && s.text == "here"), "{:?}", page.rich);
+    // The table is one, two cells to a row.
+    let tables: Vec<_> = page.layout.iter().filter_map(|b| if let crate::layout::Block::Table(t) = b { Some(t) } else { None }).collect();
+    assert!(tables.iter().any(|t| t.rows.len() == 3 && t.rows.iter().all(|r| r.len() == 2)), "{:?}", page.layout);
+    let html = written_with(md, false, false, true).unwrap();
+    assert!(html.contains("<table") && html.matches("<tr>").count() == 4 && html.matches("</td>").count() == 7, "{html}");
+    assert!(html.contains("text-align:right") && !html.contains(" \u{b7} "), "{html}");
+    // Pasted, a table and a box stay as they were.
+    let pasted = markdown_html(md);
+    assert!(!pasted.contains("<table") && !pasted.contains('\u{2611}'), "{pasted}");
+}
+
+/// What a stranger's file holds does nothing: raw HTML and scripts dropped, no picture asked for,
+/// a link to a file of the computer left as text. Nothing to show, or too much: read as text.
+#[test]
+fn a_hostile_markdown_file_is_only_read() {
+    let md = "# Hello\n\n<script>alert(1)</script>\n\n<img src=\"https://tracker.example/p.gif\">\n\n![a cat](https://tracker.example/c.png)\n\n\
+              [open](file:///etc/passwd) [run](javascript:alert(1)) \u{e040}\r\nContent-Type: text/plain\r\n\r\nmore";
+    let page = markdown_page(md).unwrap();
+    assert!(page.images.is_empty() && page.attachments.is_empty() && page.trackers == Default::default(), "{:?}", page.images);
+    let text = page_lines(&page);
+    assert!(text.contains("a cat") && text.contains("open") && text.contains("more"), "{text}");
+    let html = written_with(md, false, false, true).unwrap();
+    for bad in ["<script", "<img", "file:", "javascript:", "\u{e040}"] {
+        assert!(!html.contains(bad), "{bad}: {html}");
+    }
+    assert!(markdown_page("").is_none() && markdown_page(" \r\n ").is_none() && markdown_page("<p>only HTML</p>").is_none());
+    assert!(markdown_page(&"a ".repeat(MARKDOWN_MAX)).is_none());
+    // Deep, wide and unfinished ones end too.
+    for odd in [
+        ">".repeat(5000) + " deep",
+        "| a ".repeat(3000) + "|\n" + &"|---".repeat(3000) + "|\n",
+        "```\nnever closed".into(),
+        "---\nnever closed".into(),
+    ] {
+        let _ = markdown_page(&odd);
+    }
+}

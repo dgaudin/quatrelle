@@ -74,11 +74,13 @@ pub(crate) fn attached_window(s: &Session, st: &mut UiState, ui: &mut Ui, l: &qu
     ui.add_space(6.0);
     ui.separator();
     ui.add_space(6.0);
-    attached_message(s, st, ui, &l.key, p, l.encrypted, acts);
+    attached_message(s, st, ui, &l.key, p, l.encrypted, true, acts);
 }
 
 /// An email attached's body, formatted, under the bar that says its pictures on the web are
-/// hidden, with Show pictures (none for one that came in an encrypted message).
+/// hidden, with Show pictures (none for one that came in an encrypted message). Selected as one
+/// text, as a message read in the pane; `in_window`: it's in a window of its own.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn attached_message(
     s: &Session,
     st: &mut UiState,
@@ -86,6 +88,7 @@ pub(super) fn attached_message(
     key: &MessageKey,
     p: &std::sync::Arc<mime::Parsed>,
     encrypted: bool,
+    in_window: bool,
     acts: &mut Vec<Action>,
 ) {
     let t = st.tokens;
@@ -103,5 +106,18 @@ pub(super) fn attached_message(
         });
         ui.add_space(6.0);
     }
-    crate::reading::body::attached_body(s, st, ui, key, p, allowed, acts);
+    use crate::reading::{body::text_selection, long_text, plain};
+    text_selection::begin(st, ui, ui.scope_id().with(("attached-text", key.to_id())), in_window);
+    let long = if p.had_html {
+        crate::reading::body::attached_body(s, st, ui, key, p, allowed, acts);
+        long_text::many_lines(p)
+    } else if p.text.len() > long_text::LONG {
+        long_text::plain(st, ui, key, &p.text, false, None, acts);
+        true
+    } else {
+        // In plain text, it has no formatted lines: its window was empty.
+        plain::plain_body(st, ui, &p.text, None, acts);
+        false
+    };
+    text_selection::finish(st, ui, long.then_some(p.text.as_str()), s, acts);
 }
