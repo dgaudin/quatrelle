@@ -210,6 +210,8 @@ mod webex;
 /// Every command, in the order the CLI lists them: the Home tab's first, accounts' last.
 /// The UI puts a pasted picture where the caret is.
 pub use compose::insert_picture_at;
+/// And a mail merge's field.
+pub use compose::insert_text_at;
 
 pub fn registry() -> Registry {
     let mut all = Vec::new();

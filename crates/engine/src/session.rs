@@ -33,6 +33,7 @@ mod mailboxes;
 mod opening;
 mod organize;
 mod outbox;
+pub use outbox::OutboxMerge;
 mod pictures;
 pub use pictures::Picture;
 pub(crate) use pim::{DiskScan, LinkLook};
@@ -116,6 +117,7 @@ pub use writing::{
 pub use writing::{COPY_BY_SERVER, MessageOptions};
 pub(crate) use writing::{Eyes, Spot};
 pub use writing::{FONT_NAME_MAX, WritingLook, font_name};
+pub use writing::{MERGE_REFUSALS, Merge, MergeNow, MergeStop, MergeSummary, MergeWork, UsedField};
 pub use writing::{
     NamedSignature, SIGNATURE_HTML_EMPTY, SIGNATURE_HTML_LONG, SIGNATURE_NAME_MAX, SIGNATURE_NAME_TAKEN, SIGNATURE_NEEDS_WORDS,
     SIGNATURE_PICTURES_LARGE, SIGNATURES_FILE_MAX, SIGNATURES_FULL, SIGNATURES_LARGE, SIGNATURES_MAX, SIGNATURES_NOT_KEPT, SIGNATURES_NOT_READ,
@@ -372,6 +374,8 @@ pub struct Session {
     /// The copies of messages saved on their own, built on the window's lane
     /// ([`Session::take_draft_work`]).
     pub(crate) draft_builds: writing::DraftBuilds,
+    /// The mail merges being written, and those on their way.
+    pub(crate) merges: writing::Merges,
     /// Message files put into folders, for the window to say: what each drop did, taken as said
     /// ([`Session::take_filed`]).
     pub filed: Vec<Filed>,

@@ -8,6 +8,9 @@
 //! keeps them in one [`OPTIONS_HEADER`]. A draft comes from the mail server, so the header is
 //! hostile: bounded, and anything in it that isn't an option's value is left out.
 
+use std::collections::BTreeMap;
+
+use quatrelle_model::merge::{self, Names};
 use quatrelle_model::{SendOptions, expiry};
 
 use super::links::folded_field;
@@ -32,6 +35,40 @@ pub struct DraftOptions {
     pub send_after: i64,
     /// Its voting buttons, `;`-separated.
     pub voting: String,
+    /// It's a mail merge: its people, kept in the copy's Bcc, are each written to on their own.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "DraftMerge::lenient")]
+    pub merge: Option<DraftMerge>,
+}
+
+/// What a draft's copy keeps of its mail merge: not the list itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct DraftMerge {
+    /// What the message calls a contact's fields.
+    pub names: Names,
+    /// What's written in place of the empty ones.
+    pub instead: BTreeMap<String, String>,
+    /// The file its list was, by its name.
+    pub file: Option<String>,
+}
+
+/// The most fields a draft says what's written in place of.
+const INSTEAD_FIELDS: usize = 100;
+
+impl DraftMerge {
+    /// None for one that can't be read: the draft's other options stay.
+    fn lenient<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<DraftMerge>, D::Error> {
+        Ok(serde_json::from_value(serde_json::Value::deserialize(d)?).unwrap_or_default())
+    }
+
+    /// As it can be used: the header comes from the mail server.
+    fn sound(mut self) -> DraftMerge {
+        self.names = self.names.into_iter().map(|(d, n)| (d, merge::field_name(&n))).filter(|(_, n)| !n.is_empty()).collect();
+        let instead = self.instead.into_iter().take(INSTEAD_FIELDS).map(|(n, t)| (merge::field_name(&n), merge::value(&t).0));
+        self.instead = instead.filter(|(n, t)| !n.is_empty() && !t.is_empty()).collect();
+        self.file = self.file.map(|f| merge::field_name(&f)).filter(|f| !f.is_empty());
+        self
+    }
 }
 
 /// `raw` (a draft's copy) with its options in an [`OPTIONS_HEADER`], before its blank line; as it
@@ -68,6 +105,7 @@ pub fn draft_options(raw: &[u8]) -> DraftOptions {
     if o.voting.chars().count() > VOTING_MAX || o.voting.chars().any(char::is_control) {
         o.voting.clear();
     }
+    o.merge = o.merge.map(DraftMerge::sound);
     o
 }
 
@@ -158,6 +196,11 @@ mod tests {
             send: SendOptions { delivery_receipt: true, copy: SentCopy::Folder("Projets/Été\u{1F33B}".into()) },
             send_after: WHEN,
             voting: "Yes;No".into(),
+            merge: Some(DraftMerge {
+                names: merge::names(),
+                instead: BTreeMap::from([("Prénom".into(), "à tous".into())]),
+                file: Some("list.csv".into()),
+            }),
         };
         let kept = with_draft_options(raw, &o);
         assert_eq!(draft_options(&kept), o);
@@ -178,6 +221,14 @@ mod tests {
         // One bad value takes nothing else with it.
         let o = with(&b64(r#"{"send":{"copy":{"folder":"a\nb"},"deliveryReceipt":true},"voting":"Yes"}"#));
         assert_eq!((o.send.copy, o.send.delivery_receipt, o.voting.as_str()), (SentCopy::Usual, true, "Yes"));
+        let o = with(&b64(r#"{"merge":{"names":{"nothing":"x"}},"voting":"Yes"}"#));
+        assert_eq!((o.merge, o.voting.as_str()), (None, "Yes"));
+        // What it says of a mail merge is used as a list's own names and values are.
+        let m = with(&b64(r#"{"merge":{"names":{"firstName":"«Pré\nnom»"},"instead":{"a":"x\u0000y\ue005","»":"z"},"file":"l\r\nBcc: x"}}"#))
+            .merge
+            .unwrap();
+        assert_eq!(m.names.values().collect::<Vec<_>>(), ["Pré nom"]);
+        assert_eq!((m.instead, m.file.as_deref()), (BTreeMap::from([("a".into(), "xy".into())]), Some("l Bcc: x")));
         // In the body, it's text.
         assert_eq!(
             draft_options(format!("Subject: x\r\n\r\n{OPTIONS_HEADER}: {}\r\n", b64(r#"{"voting":"Yes"}"#)).as_bytes()),

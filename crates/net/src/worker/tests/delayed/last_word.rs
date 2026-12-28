@@ -60,7 +60,7 @@ fn notices(pool: &Pool) -> Vec<String> {
     said(pool).into_iter().filter_map(|e| if let Event::Notice { message, .. } = e { Some(message) } else { None }).collect()
 }
 
-fn exchange(dialect: &str) -> Rig {
+pub(super) fn exchange(dialect: &str) -> Rig {
     Rig::ews(|d| {
         if dialect == "grommunio" {
             d.grommunio = Grommunio::all();

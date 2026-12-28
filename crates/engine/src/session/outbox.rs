@@ -5,6 +5,10 @@
 
 use super::*;
 
+mod mailings;
+pub(crate) use mailings::InOutbox;
+pub use mailings::OutboxMerge;
+
 /// Said, before what went wrong, when a message deleted from the Outbox couldn't be taken out of
 /// it: it's still there, and may still go (unless it was refused, or may have gone already).
 const NOT_DELETED: &str = "a message couldn't be taken out of the Outbox; it's still there, and may still be sent";
@@ -31,6 +35,7 @@ impl Session {
         if !before.iter().map(|(a, i)| (a.as_str(), *i)).eq(self.outbox.iter().map(|(a, i)| (a.as_str(), i.id))) {
             self.forget_opened_in(OUTBOX);
         }
+        self.note_mailings();
     }
 
     /// The Outbox's messages in the order of their rows: their account and number.
@@ -41,8 +46,13 @@ impl Session {
     pub(super) fn after_outbox_change(&mut self) {
         let before = self.outbox_rows();
         self.refresh_outbox();
+        self.outbox_rows_moved(&before);
+    }
+
+    /// The Outbox shown follows its rows, which were `before`.
+    fn outbox_rows_moved(&mut self, before: &[(String, u64)]) {
         if self.view == View::Outbox {
-            self.follow_outbox_rows(&before);
+            self.follow_outbox_rows(before);
             self.refresh_list();
             self.show_outbox_again();
         }
@@ -87,10 +97,13 @@ impl Session {
         let mut out = Vec::new();
         for (n, (account, item)) in self.outbox.iter().enumerate() {
             let key = MessageKey { account: account.clone(), folder: OUTBOX.to_string(), validity: 0, uid: u32::try_from(n + 1).unwrap_or(u32::MAX) };
-            let raw = store.outbox_raw(account, item.id).unwrap_or_default();
-            let size = u32::try_from(raw.len()).unwrap_or(u32::MAX);
-            let flags = quatrelle_model::Flags { seen: true, ..Default::default() };
-            let mut m = mime::summary_from_full(&raw, key, flags, size, item.queued);
+            let mut m = self.mailing_row(account, item, || {
+                let raw = store.outbox_raw(account, item.id).unwrap_or_default();
+                let size = u32::try_from(raw.len()).unwrap_or(u32::MAX);
+                let flags = quatrelle_model::Flags { seen: true, ..Default::default() };
+                mime::summary_from_full(&raw, key.clone(), flags, size, item.queued)
+            });
+            m.key = key;
             // Held until its time, and only waiting for the connection (to be handed to the
             // server, on Exchange): its time is what it says, as before it was tried.
             let held = item.not_before > self.clock.now;
@@ -100,6 +113,7 @@ impl Session {
                 Some((true, e)) => format!("May have been sent: {e}"),
                 Some((false, e)) if refused || !held => format!("Not sent yet: {e}"),
                 _ if held => format!("Will be sent {}", quatrelle_model::dates::full_time(item.not_before, &self.clock)),
+                _ if item.error.as_deref() == Some(quatrelle_store::GOING) => "Being sent".to_string(),
                 _ => "Waiting to be sent".to_string(),
             };
             out.push(m);
@@ -112,7 +126,7 @@ impl Session {
     /// keep); else whether it may have gone already (the server never said whether it took it),
     /// and why, without the worker's mark.
     pub fn outbox_trouble(item: &OutboxItem) -> Option<(bool, &str)> {
-        let e = item.error.as_deref().filter(|e| *e != "offline" && !e.starts_with(KEPT_HERE))?;
+        let e = item.error.as_deref().filter(|e| *e != "offline" && *e != quatrelle_store::GOING && !e.starts_with(KEPT_HERE))?;
         Some(match e.strip_prefix(MAYBE_GONE) {
             Some(why) => (true, why),
             None => (false, e.strip_prefix(REFUSED).unwrap_or(e)),
@@ -183,6 +197,9 @@ impl Session {
             self.save_pending_marks();
             self.mark_original(key, flag, all);
         }
+        if self.mailing_went(account, id) {
+            return;
+        }
         self.after_outbox_change();
     }
 
@@ -242,7 +259,9 @@ impl Session {
     /// Try to send everything in the Outbox now (what's held for an account that can't send
     /// stays: [`SendBlock`](crate::SendBlock)).
     pub fn send_outbox(&mut self) -> CmdResult {
-        let mut accounts: Vec<String> = self.outbox.iter().map(|(a, _)| a.clone()).filter(|a| self.send_block(a).is_none()).collect();
+        // (The sample mailbox's go by themselves, no server of its to ask.)
+        let here = |a: &String| self.account(a).is_some_and(AccountState::is_local) && self.send_block(a).is_none();
+        let mut accounts: Vec<String> = self.outbox.iter().map(|(a, _)| a.clone()).filter(|a| self.send_block(a).is_none() && !here(a)).collect();
         accounts.dedup();
         if accounts.is_empty()
             && let Some(b) = self.outbox.first().and_then(|(a, _)| self.send_block(a))
@@ -261,6 +280,8 @@ impl Session {
         let mut gone: Vec<(String, OutboxItem)> = self.selection.iter().filter_map(|k| self.outbox_entry(k)).collect();
         let mut kept = None;
         if let Some(store) = self.store.clone() {
+            // A mail merge's being sent this moment: it goes, and is said to have.
+            gone.retain(|(a, i)| i.batch.is_none() || store.outbox_item(a, i.id).is_none_or(|i| i.error.as_deref() != Some(quatrelle_store::GOING)));
             gone.retain(|(a, i)| match self.take_out_of_outbox(&store, a, i.id) {
                 Ok(()) => true,
                 Err(e) => {
@@ -269,6 +290,7 @@ impl Session {
                 }
             });
         }
+        self.mailings_taken_out(&gone);
         // Removed from the Outbox undelivered: whatever flags they owed are dropped.
         let before = self.pending_marks.len();
         self.pending_marks.retain(|id, _| !gone.iter().any(|(_, i)| i.id == *id));
@@ -320,6 +342,7 @@ impl Session {
         c.encrypt = encrypted;
         // Out of the Outbox before it opens: left there, it would go as well as the changed one.
         self.take_out_of_outbox(&store, &account, item.id).map_err(|e| CmdError::Failed(format!("{NOT_TAKEN_BACK}: {e}")))?;
+        self.mailings_taken_out(&[(account.clone(), item.clone())]);
         // Its follow-up comes with it; it's watched again under the Message-ID it goes with.
         c.follow_up = self.take_watch(&waits_as);
         let id = c.id;

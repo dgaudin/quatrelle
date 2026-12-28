@@ -507,6 +507,13 @@ impl Session {
                 self.rules_body_failed(&key);
                 self.tracked_body(&key, false);
             }
+            // One of a mail merge's: counted with the others, how it ended said once for all.
+            Event::Sent { account, id } if self.mailing_went(&account, id) => {}
+            Event::SendFailed { account, id, .. } | Event::Queued { account, id, .. } if self.mailing_kept(&account, id) => {}
+            Event::MailingWaits { account, mailing, error, again } => {
+                self.offer_graph(&account, &error);
+                self.mailing_waits(mailing, &error, again);
+            }
             Event::Sent { id, .. } => {
                 self.key_attached_sent(id);
                 if let Some(c) = self.compose_by_id(id) {

@@ -264,6 +264,20 @@ fn settle(s: &mut Session, pool: &mut Pool, until: Instant) {
     }
 }
 
+/// The mail merges in `account`'s Outbox go a few messages at a time, other work in between: to
+/// their end, or until the server asks to wait or `until` comes (the next `sync` goes on).
+fn merges_out(s: &mut Session, pool: &mut Pool, account: &str, until: Instant) {
+    let going = |s: &Session| {
+        let mut all = s.outbox_merges().iter();
+        all.any(|m| m.account == account && m.left > 0 && m.waits.is_none() && m.not_before <= s.clock.now)
+    };
+    while Instant::now() < until && going(s) {
+        if let Some(e) = pool.wait(Duration::from_millis(250)) {
+            take(s, pool, e);
+        }
+    }
+}
+
 fn start(s: &mut Session, store: &Store, account: &str) -> Result<Pool, String> {
     let config = s.account(account).map(|a| a.config.clone()).ok_or("no such account")?;
     if config.is_local() {
@@ -526,6 +540,7 @@ fn command(cmd: &str, args: &Args, s: &mut Session, store: &Store) -> Result<boo
             });
             if r.is_ok() && !test {
                 settle(s, &mut pool, end.min(Instant::now() + SETTLE_MAX));
+                merges_out(s, &mut pool, &account, end);
             }
             finish(pool);
             r?;

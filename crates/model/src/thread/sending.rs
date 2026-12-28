@@ -16,6 +16,15 @@ pub const COPY_STAYED: &str = "sent, but the server's copy couldn't be taken out
 /// Said when a message left the Outbox without the delivery receipt asked for.
 pub const SENT_WITHOUT_RECEIPT: &str = "sent without asking for a delivery receipt: the outgoing server doesn't offer them";
 
+/// Why a mail merge's message may have gone: Quatrelle stopped before its server answered.
+pub const SEND_CUT_SHORT: &str = "Quatrelle stopped as it was being sent";
+/// Why a mail merge waits: what's about to go is written down first, and couldn't be. Followed by
+/// what the disk said.
+pub const MERGE_NOT_WRITTEN: &str = "the Outbox couldn't be written";
+/// Why a mail merge waits: its server refused several of its messages in the same words, which
+/// follow.
+pub const MERGE_REFUSED_ALIKE: &str = "it refused the messages before this one the same way";
+
 /// What becomes of the sender's copy of a message sent.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -135,6 +135,14 @@ pub enum Event {
         id: u64,
         error: String,
     },
+    /// The mail merge `mailing`'s messages left wait in the Outbox: its server asked for it, or
+    /// couldn't be reached (`again`: worth trying again in a while; not a refused sign-in).
+    MailingWaits {
+        account: String,
+        mailing: u64,
+        error: String,
+        again: bool,
+    },
     /// What waited in account `from`'s Outbox is in `account`'s now ([`Job::HandOverOutbox`]):
     /// `moved` messages, once `from`'s connections had ended. `error`: some couldn't be moved
     /// yet; they stay in `from`'s files, to be moved when Quatrelle next starts.

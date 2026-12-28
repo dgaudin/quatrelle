@@ -10,6 +10,7 @@ use super::*;
 mod again;
 mod cloud;
 mod finding;
+mod merge;
 mod saving;
 mod signatures;
 mod templates;
@@ -145,10 +146,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"index": number, "path": string, "open"?: bool (saved to be opened by another app: never a file that runs code)}"#)
             .when(has_compose).asks(),
         CommandSpec::new("compose.send", "Send", "Message", |s, v| {
+            if s.compose.as_ref().is_some_and(|c| c.merge.is_some()) {
+                return s.send_merge(p::bool(v, "allowEmptySubject").unwrap_or(false), p::str(v, "merge"));
+            }
             s.send_compose(p::bool(v, "allowEmptySubject").unwrap_or(false), p::bool(v, "checked").unwrap_or(false))
         })
         .key("Mod+Enter / Alt+S")
-        .params(r#"{"allowEmptySubject"?: bool, "checked"?: bool (without it, a message to a lookalike address, showing many people each other's addresses, or saying something is attached with nothing attached is held, and the answer is {"check": [...]}; the user's to say, refused from an AI agent)}"#)
+        .params(r#"{"allowEmptySubject"?: bool, "checked"?: bool (without it, a message to a lookalike address, showing many people each other's addresses, or saying something is attached with nothing attached is held, and the answer is {"check": [...]}; the user's to say, refused from an AI agent), "merge"?: string (a mail merge: what its summary, the answer without it, gives as `accept`: nothing goes before it was read)}"#)
         .when(can_send_compose).asks(),
         CommandSpec::new("compose.hideRecipients", "Put everyone in Bcc", "Message", |s, _| s.hide_recipients()).when(has_compose),
         CommandSpec::new("compose.saveDraft", "Save draft", "Message", |s, _| s.save_draft()).key("Mod+S").when(has_compose),
@@ -225,6 +229,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     all.extend(templates::commands());
     // A message sent again, or made the start of a new one.
     all.extend(again::commands());
+    // A mail merge: a message of their own to each of a list.
+    all.extend(merge::commands());
     // The named signatures, which of them each account uses, and one put in the message.
     all.extend(signatures::commands());
     all
@@ -474,7 +480,7 @@ pub(super) fn insert_picture(s: &mut Session, v: &Value) -> CmdResult {
 }
 
 /// Text into the message at character `at`, in the look of what's before it.
-fn insert_text_at(c: &mut crate::session::Compose, at: usize, text: &str) {
+pub fn insert_text_at(c: &mut crate::session::Compose, at: usize, text: &str) {
     let old = c.body.clone();
     let byte = old.char_indices().nth(at).map_or(old.len(), |(b, _)| b);
     c.body.insert_str(byte, text);

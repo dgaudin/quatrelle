@@ -677,11 +677,9 @@ impl Session {
         Some(ask)
     }
 
-    /// `text` and `html` (what `c`'s author wrote, before the original under a reply) with the
-    /// block of its links that go ([`carried`]), in the words of the interface's language. A
-    /// message with no HTML yet but an original kept as HTML gets its HTML here, as
-    /// [`Compose::with_quote`] would write it, for the block to be in it.
-    pub(crate) fn with_links_block(&self, c: &Compose, text: String, html: Option<String>) -> (String, Option<String>) {
+    /// The block of `c`'s links that go ([`carried`]), in the words of the interface's language, as
+    /// text and as HTML; both empty without any.
+    pub(crate) fn links_block_of(&self, c: &Compose) -> (String, String) {
         let block: Vec<mime::BlockLink> = c
             .links
             .iter()
@@ -700,18 +698,7 @@ impl Session {
                 })
             })
             .collect();
-        if block.is_empty() {
-            return (text, html);
-        }
-        let html = match html {
-            None if c.quote.is_some() && !c.plain => {
-                let mut styles = c.styles.clone();
-                styles.fit(&c.body);
-                Some(mime::rich::to_html_in(&c.body, &styles, c.size))
-            }
-            html => html,
-        };
-        mime::insert_links(&text, html.as_deref(), &mime::links_block(&block, &self.cloud.words))
+        mime::links_block(&block, &self.cloud.words)
     }
 
     /// What to look at about `c`'s links before it goes: those that failed (left out of it), and

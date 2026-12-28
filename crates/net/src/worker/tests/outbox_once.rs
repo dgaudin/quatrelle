@@ -12,6 +12,8 @@ use quatrelle_model::{Security, ServerConfig};
 
 use super::*;
 
+mod merges;
+
 /// What the SMTP server below took: each message's subject, and each recipient it refused.
 #[derive(Default)]
 struct Took {

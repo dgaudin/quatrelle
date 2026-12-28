@@ -135,6 +135,19 @@ impl Session {
         out
     }
 
+    /// The group `who` names ([`Session::stored_card`]) opened, when it's one expanded here: its
+    /// people with an address, and the group's name for each it has none for; `None` for one its
+    /// Exchange server says the members of.
+    pub(crate) fn opened_here(&self, who: &str) -> Option<(Vec<EmailAddress>, Vec<String>)> {
+        let (account, stored) = self.stored_card(who)?;
+        if on_its_server(stored) {
+            return None;
+        }
+        let o = self.opened(account, &stored.book, &stored.card);
+        let unsaid = o.bare.saturating_add(o.unread);
+        Some((o.people, std::iter::repeat_n(stored.card.display(), unsaid).collect()))
+    }
+
     /// The members of `account`'s group `named` ([`local_card`]), for one that's expanded here.
     pub(crate) fn expanded_here(&self, account: &str, named: &str) -> Fetched<Expansion> {
         let Some((_, c)) = self.group_here(Some(account), named) else {

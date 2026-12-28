@@ -47,7 +47,12 @@ impl Compose {
 
     /// What its draft's copy keeps that no header of the message says.
     pub(in crate::session) fn draft_options(&self) -> mime::DraftOptions {
-        mime::DraftOptions { send: self.options.send.clone(), send_after: self.send_after.unwrap_or(0), voting: self.voting.clone() }
+        let merge = self.merge.as_ref().map(|m| mime::DraftMerge {
+            names: m.names.clone(),
+            instead: m.instead.clone(),
+            file: m.file.as_ref().map(|f| f.name.clone()).or_else(|| m.file_gone.clone()),
+        });
+        mime::DraftOptions { send: self.options.send.clone(), send_after: self.send_after.unwrap_or(0), voting: self.voting.clone(), merge }
     }
 
     /// The options of the saved message `raw` it's opened from; a time to send at that has passed
@@ -58,6 +63,15 @@ impl Compose {
         self.options = MessageOptions { sensitivity, expires, send: kept.send };
         self.send_after = Some(kept.send_after).filter(|at| *at > now);
         self.voting = kept.voting;
+        // A mail merge's people were kept in Bcc ([`mime::DraftMerge`]): back in To, looked up in
+        // the contacts as they are now.
+        if let Some(m) = kept.merge {
+            let people: Vec<String> =
+                [std::mem::take(&mut self.to), std::mem::take(&mut self.bcc)].into_iter().filter(|f| !f.trim().is_empty()).collect();
+            self.to = people.concat();
+            self.show_cc = !self.cc.trim().is_empty();
+            self.merge = Some(Merge { names: m.names, instead: m.instead, file_gone: m.file, ..Default::default() });
+        }
     }
 
     /// It goes from `account` now: a folder of the one it leaves is no folder of the other's; one

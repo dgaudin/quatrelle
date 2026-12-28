@@ -122,6 +122,7 @@ pub(crate) fn progress(e: &Event) -> Option<String> {
         // A calendar's discovery stopped at another site: the mail goes on, and nothing else says it.
         Event::TrustAsked { site, .. } => format!("{site} isn't allowed for this account"),
         Event::Notice { message, .. } => format!("note: {message}"),
+        Event::MailingWaits { error, .. } => format!("a mail merge waits: {error}"),
         Event::OpFailed { op, .. } if op.is_tidying() => return None,
         Event::OpFailed { error, .. } => format!("change refused: {error}"),
         Event::DavSynced { account, sync } => {

@@ -16,6 +16,7 @@ use crate::fakes::{fake_ews, fake_graph};
 mod called_off;
 mod last_word;
 mod mapi;
+mod merged;
 mod options;
 mod sent_copies;
 

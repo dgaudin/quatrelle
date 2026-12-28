@@ -104,6 +104,11 @@ impl Store {
     /// server too ([`Store::outbox_recalls`]), which may have it by now.
     pub fn outbox_recall(&self, account: &str, id: u64) -> Result<()> {
         let _turn = self.outbox_turn();
+        self.recall(account, id)
+    }
+
+    /// [`Store::outbox_recall`], the Outbox held already.
+    pub(super) fn recall(&self, account: &str, id: u64) -> Result<()> {
         let dir = self.outbox_dir(account);
         let mark = dir.join(format!("{id}{RECALL}"));
         self.files.write(&mark, b"")?;

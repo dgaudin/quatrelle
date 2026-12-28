@@ -26,13 +26,14 @@ mod vote;
 pub use assistant::{AssistKind, Assistant, Filing, LlmModels, Rewrite, RewriteProblem};
 pub(crate) use autosave::DraftBuilds;
 pub use autosave::{AutoSave, DraftWork, SAVE_DRAFTS_MAX};
-use compose::with_html_signature;
+pub(crate) use compose::Merges;
 pub use compose::{
     CLOUD_UNSHARES, CloudState, LISTINGS_MAX, LinkAttachment, LinkState, Listed, PATHS_MAX, PasswordReminder, PendingUnshare, new_link_password,
 };
 pub use compose::{COPY_BY_SERVER, MessageOptions};
 pub use compose::{Compose, TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, template_title};
 pub use compose::{FONT_NAME_MAX, WritingLook, font_name};
+pub use compose::{MERGE_REFUSALS, Merge, MergeNow, MergeStop, MergeSummary, MergeWork, UsedField};
 use compose::{add_pictures, signature_block, signature_text};
 pub(in crate::session) use compose::{is_first_view, lenient_view};
 pub use finding::{FIND_MAX, FindIn, Finding, Found, REPLACE_ALL_MAX, find_text_problem};
@@ -403,45 +404,6 @@ impl Session {
         Ok(out)
     }
 
-    pub(super) fn compose_draft(&self, c: &Compose, ids: &mut mime::rich::mention::MentionIds) -> Result<mime::Draft, CmdError> {
-        let parse = |field: &str, s: &str| addr::parse_list(s).map_err(|bad| CmdError::Params(format!("{field}: not an email address: {bad}")));
-        // A signature written in HTML goes as it was written, where its text stands (one that
-        // stands as itself already went in); the original kept as it came after it all.
-        let raw = self.html_for_words(c);
-        // With tables pasted in (issue #268), own_bodies puts the raw signature around them itself;
-        // without, that path would write the HTML from the text alone and drop them.
-        let (body, html, inline) = c.own_bodies(&raw, ids);
-        let html = if raw.trim().is_empty() || c.plain || c.body.contains(mime::rich::SIGNATURE) || !c.tables.is_empty() {
-            html
-        } else {
-            with_html_signature(c, &raw, ids).or(html)
-        };
-        // Its Nextcloud links told of after what was written (a failed one left out).
-        let (body, html) = self.with_links_block(c, body, html);
-        let (body, html, inline) = c.with_quote((body, html, inline));
-        Ok(mime::Draft {
-            reply_to: parse("Replies to", &c.reply_to)?,
-            to: parse("To", &c.to)?,
-            cc: parse("Cc", &c.cc)?,
-            bcc: parse("Bcc", &c.bcc)?,
-            subject: c.subject.trim().to_string(),
-            body,
-            in_reply_to: c.in_reply_to.clone(),
-            references: c.references.clone(),
-            attachments: c.attachments.clone(),
-            html,
-            inline,
-            calendar: None,
-            importance: c.importance,
-            read_receipt: c.read_receipt,
-            sensitivity: c.options.sensitivity,
-            expires: c.options.expires,
-            // Exchange alone carries voting buttons.
-            voting: if self.account(&c.account).is_some_and(|a| a.config.ews.is_some()) { c.voting.clone() } else { String::new() },
-            seven_bit: false,
-        })
-    }
-
     pub(super) fn compose_bytes(&mut self, c: &Compose, d: &mime::Draft) -> Result<(Vec<u8>, String), CmdError> {
         self.compose_bytes_as(c, d, None).map(|(raw, email, _)| (raw, email))
     }
@@ -508,6 +470,9 @@ impl Session {
     /// seeing who else did.
     pub fn hide_recipients(&mut self) -> CmdResult {
         let c = self.compose.as_ref().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
+        if c.merge.is_some() {
+            return Err(CmdError::Params(compose::HIDDEN_ALREADY.into()));
+        }
         let me = self.compose_from(c).to_string();
         let c = self.compose.as_mut().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
         let moved: Vec<&str> = [c.to.as_str(), c.cc.as_str(), c.bcc.as_str()]
@@ -525,6 +490,10 @@ impl Session {
     /// Send the message being written. Unless `checked`, it's held when [`Session::send_checks`]
     /// finds anything, and the answer says what (`{"check": [...]}`).
     pub fn send_compose(&mut self, allow_empty_subject: bool, checked: bool) -> CmdResult {
+        // One of a mail merge never goes as it stands, to everyone at once.
+        if self.compose.as_ref().is_some_and(|c| c.merge.is_some()) {
+            return self.send_merge(allow_empty_subject, None);
+        }
         // Encryption following the recipients: as they are now.
         if self.compose.as_ref().is_some_and(|c| c.encrypt_auto) {
             self.encryption_reach();
@@ -582,7 +551,7 @@ impl Session {
         self.deliver(&c, raw, from, recipients)
     }
 
-    fn mark_sending(&mut self, id: u64) {
+    pub(super) fn mark_sending(&mut self, id: u64) {
         for cm in self.compose.iter_mut().chain(self.composes.iter_mut()).filter(|x| x.id == id) {
             cm.sending = true;
             cm.error = None;
@@ -609,8 +578,7 @@ impl Session {
             // Its copy going elsewhere than Sent, it's kept here: the server, sending it by itself,
             // would only know of Sent Items.
             let usual_copy = options.copy.is_usual();
-            let item =
-                OutboxItem { id: c.id, from, recipients, sent_folder, queued: self.clock.now, attempts: 0, error: None, not_before: at, options };
+            let item = OutboxItem { id: c.id, from, recipients, sent_folder, queued: self.clock.now, not_before: at, options, ..Default::default() };
             let store = self.store.as_ref().ok_or_else(|| CmdError::Failed("there is nowhere to keep it".into()))?;
             store.outbox_add(&c.account, &item, &raw).map_err(|e| CmdError::Failed(format!("the Outbox couldn't keep it: {e}")))?;
             if self.account(&c.account).is_some_and(|a| a.config.server_holds_delayed()) {

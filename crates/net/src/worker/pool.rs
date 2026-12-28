@@ -511,6 +511,7 @@ impl Pool {
                     error: Some("offline".into()),
                     not_before: 0,
                     options,
+                    batch: None,
                 };
                 match self.store.outbox_add(&account, &item, &raw) {
                     Ok(()) => self.sink.emit(Event::Queued { account, id, error: "offline".into() }),

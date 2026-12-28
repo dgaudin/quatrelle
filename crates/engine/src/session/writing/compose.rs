@@ -8,15 +8,21 @@ use mime::rich::mention::MentionIds;
 
 mod cloud;
 mod digest;
+mod drafted;
 mod links;
 mod look;
+mod merge;
 mod options;
 mod sent_links;
 mod templates;
 pub use cloud::{CLOUD_UNSHARES, CloudState, LISTINGS_MAX, Listed, PasswordReminder, PendingUnshare, new_link_password};
 pub(in crate::session) use cloud::{is_first_view, lenient_view};
+pub(in crate::session) use drafted::{Around, drafted};
 pub use links::{LinkAttachment, LinkState, PATHS_MAX};
 pub use look::{FONT_NAME_MAX, WritingLook, font_name};
+pub(in crate::session) use merge::HIDDEN_ALREADY;
+pub(crate) use merge::Merges;
+pub use merge::{MERGE_REFUSALS, Merge, MergeNow, MergeStop, MergeSummary, MergeWork, UsedField};
 pub use mime::rich::template::template_title;
 pub use options::{COPY_BY_SERVER, MessageOptions};
 pub use templates::{TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template};
@@ -173,6 +179,9 @@ pub struct Compose {
     /// path), so one can become a link again.
     #[serde(skip)]
     pub from_cloud: Vec<(String, String, String)>,
+    /// Sent to each of a list, a message of their own each ([`Merge`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merge: Option<Merge>,
 }
 
 fn is_unset(style: &mime::rich::Style) -> bool {
@@ -199,6 +208,8 @@ impl Compose {
         if !self.signature_html.is_empty() {
             self.signature_html.hash(&mut h);
         }
+        // Its mail merge, likewise.
+        self.hash_merge(&mut h);
         // The links attached (none hashes nothing).
         for l in &self.links {
             (&l.account, &l.path).hash(&mut h);
@@ -410,8 +421,12 @@ impl Compose {
         Ok(start + mention.chars().count())
     }
 
-    /// The person mentioned goes in To, unless they already are a recipient (To or Cc).
+    /// The person mentioned goes in To, unless they already are a recipient (To or Cc), or the
+    /// message is a mail merge: whoever is in To gets a message of their own.
     fn add_mentioned(&mut self, name: &str, email: &str) {
+        if self.merge.is_some() {
+            return;
+        }
         let to = quatrelle_model::addr::parse_valid(&self.to);
         let cc = quatrelle_model::addr::parse_valid(&self.cc);
         let there = to.iter().chain(cc.iter()).any(|r| r.email.trim().eq_ignore_ascii_case(email));
@@ -475,7 +490,7 @@ const MARK: char = '\u{E001}';
 
 /// The message as HTML with its signature's HTML where the signature's text stands (`None`
 /// when that text was taken out or changed: the message is sent as written then).
-pub(super) fn with_html_signature(c: &Compose, raw: &str, ids: &mut MentionIds) -> Option<String> {
+fn with_html_signature(c: &Compose, raw: &str, ids: &mut MentionIds) -> Option<String> {
     if c.signature.is_empty() || c.body.contains(MARK) {
         return None;
     }

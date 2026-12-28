@@ -524,6 +524,8 @@ pub(crate) struct Worker {
     held_there: Vec<send::held::HeldThere>,
     /// When the server that couldn't be asked about them is asked again, and what waits for that.
     asks_again: send::held::AsksAgain,
+    /// The mail merges it sends, a few messages at a time.
+    merges: send::merges::Merges,
 }
 
 /// Where an account keeps its folders' own windows.
@@ -656,6 +658,7 @@ impl Worker {
             address_book: Default::default(),
             held_there,
             asks_again: Default::default(),
+            merges: Default::default(),
         }
     }
 
@@ -712,6 +715,7 @@ fn log_event(e: &Event) {
             log::warn!("{account}: message {id} {what}: {error}")
         }
         Event::Queued { account, id, error } => log::warn!("{account}: message {id} waits in the Outbox: {error}"),
+        Event::MailingWaits { account, mailing, error, .. } => log::warn!("{account}: mail merge {mailing} waits: {error}"),
         Event::OpFailed { account, op, error } => log::warn!("{account}: a change failed ({}): {error}", op.summary()),
         Event::OpsSetAside { account, count } => log::warn!("{account}: {count} changes waiting kept aside, never sent"),
         // Logged where it's asked for, with the time it took: one line per message.

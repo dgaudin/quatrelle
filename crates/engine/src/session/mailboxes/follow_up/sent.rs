@@ -60,6 +60,23 @@ impl Session {
         self.save_reply_watches();
     }
 
+    /// Whether `count` messages more can be watched for a reply, none of those watched let go of.
+    pub(crate) fn can_watch(&self, count: usize) -> bool {
+        self.reply_watches.len().saturating_add(count) <= WATCHES_MAX
+    }
+
+    /// [`Session::watch_for_reply`] for each message of a mail merge, by its `Message-ID`.
+    pub(crate) fn watch_for_replies(&mut self, c: &Compose, ids: &[String], at: i64) {
+        let Some(follow_up) = c.follow_up.filter(|_| !ids.is_empty()) else { return };
+        for id in ids {
+            let watch = ReplyWatch { account: c.account.clone(), message_id: norm_id(id), follow_up, flagged: false, since: at };
+            if watch.sound() && self.reply_watches.len() < WATCHES_MAX {
+                self.reply_watches.push(watch);
+            }
+        }
+        self.save_reply_watches();
+    }
+
     /// Mail waiting in the Outbox with Message-ID `id` is taken back to be written again: it's no
     /// longer watched under it (it goes under another), and its follow-up comes back.
     pub(crate) fn take_watch(&mut self, id: &str) -> Option<SentFollowUp> {

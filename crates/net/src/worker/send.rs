@@ -8,6 +8,7 @@ use super::*;
 
 pub(super) mod delayed;
 pub(super) mod held;
+pub(super) mod merges;
 mod outbox;
 mod settling;
 use settling::no_copy;
@@ -446,6 +447,7 @@ impl Worker {
                     error: Some(e.to_string()),
                     not_before: 0,
                     options,
+                    batch: None,
                 };
                 match self.store.outbox_add(&self.acc.id, &item, raw) {
                     Ok(()) => self.sink.emit(Event::Queued { account: self.id(), id, error: e.to_string() }),
@@ -474,8 +476,18 @@ impl Worker {
         let unsent: Vec<Job> = self.queue.drain(..).filter(|j| matches!(j, Job::Send { .. })).collect();
         for job in unsent {
             let Job::Send { id, raw, from, recipients, sent_folder, options, .. } = job else { continue };
-            let item =
-                OutboxItem { id, from, recipients, sent_folder, queued: now(), attempts: 0, error: Some("offline".into()), not_before: 0, options };
+            let item = OutboxItem {
+                id,
+                from,
+                recipients,
+                sent_folder,
+                queued: now(),
+                attempts: 0,
+                error: Some("offline".into()),
+                not_before: 0,
+                options,
+                batch: None,
+            };
             let (store, account) = (&self.store, &self.acc.id);
             match store.while_kept(account, self.removals, || store.outbox_add(account, &item, &raw)) {
                 Some(Ok(())) => self.sink.emit(Event::Queued { account: self.id(), id, error: "offline".into() }),
@@ -509,7 +521,7 @@ impl Worker {
                 .or(sent_folder.filter(|_| options.copy.folder().is_none()))
                 .or_else(|| self.folders.iter().find(|f| f.role == FolderRole::Sent).map(|f| f.path.clone()));
             if let Some(f) = sent.filter(|_| self.conn.is_some()) {
-                self.sync_one(&f);
+                self.read_copy(f.clone());
                 // Graph and Exchange file the copy a moment later: look again then.
                 if matches!(self.conn, Some(Conn::Graph(_) | Conn::Ews(_))) {
                     let now = Instant::now();
@@ -541,7 +553,7 @@ impl Worker {
         match r {
             Ok(Some(folder)) => {
                 log::info!("{}: message {id}'s sent copy saved in {folder}", self.acc.id);
-                self.sync_one(&folder);
+                self.read_copy(folder);
             }
             Ok(None) if options.copy == SentCopy::None => {}
             Ok(None) => self.notice(NO_SENT.to_string()),

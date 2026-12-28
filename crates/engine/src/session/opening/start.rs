@@ -106,6 +106,7 @@ impl Session {
             keys_coming: HashSet::new(),
             drafts_returned: 0,
             draft_builds: Default::default(),
+            merges: Default::default(),
             filed: Vec::new(),
             opened_file: None,
             undo: Vec::new(),

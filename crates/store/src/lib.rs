@@ -247,6 +247,9 @@ pub struct OutboxItem {
     /// read them, and sends it all the same.
     #[serde(default, skip_serializing_if = "SendOptions::is_plain", deserialize_with = "SendOptions::lenient")]
     pub options: SendOptions,
+    /// The mail merge it's of. An earlier version doesn't read it, and sends it all the same.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "bodies::batch_lenient")]
+    pub batch: Option<Batch>,
 }
 
 fn is_zero(n: &i64) -> bool {
@@ -785,7 +788,7 @@ pub fn another_may_be_closing(within: std::time::Duration) {
 pub use accounts::{CompactStep, Compacted, Recompressed, Recompressing};
 use atomic::private_dir;
 pub use atomic::{check_writable, patient, write_atomic, write_atomic_with};
-pub use bodies::{ARRIVALS_MAX, FilesPass, Handed, KeptFiles};
+pub use bodies::{ARRIVALS_MAX, Batch, FilesPass, GOING, Handed, KeptFiles, Mailing};
 use files::{Files, Routed};
 pub use folders::{Answers, Lists, Maybe, NOTED_MAX, NoteGuard, Noted, NumbersAside, ThreadIds, lists, message_ids, subject_id};
 #[cfg(not(target_arch = "wasm32"))]

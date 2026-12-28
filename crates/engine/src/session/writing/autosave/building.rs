@@ -156,11 +156,18 @@ impl Session {
         // server; a draft reopened from Drafts has its addresses, and the group is typed again.
         let lenient = addr::parse_valid;
         let (body, html, inline) = c.bodies_with(&mut self.mention_ids());
+        // A mail merge's people are kept in Bcc: opened by another program, or an earlier version,
+        // and sent as it stands, nobody would see the others.
+        let (to, bcc) = if c.merge.is_some() {
+            (Vec::new(), [addr::parse_valid_of(&c.to, quatrelle_model::merge::PEOPLE_MAX), lenient(&c.bcc)].concat())
+        } else {
+            (lenient(&c.to), lenient(&c.bcc))
+        };
         let draft = mime::Draft {
             reply_to: lenient(&c.reply_to),
-            to: lenient(&c.to),
+            to,
             cc: lenient(&c.cc),
-            bcc: lenient(&c.bcc),
+            bcc,
             subject: c.subject.clone(),
             body,
             in_reply_to: c.in_reply_to.clone(),

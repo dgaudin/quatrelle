@@ -279,6 +279,10 @@ impl Worker {
             // A message the server couldn't be asked back for may go before the pass ends.
             if !self.closed {
                 self.ask_again_when_due();
+                // A mail merge doesn't wait for the whole pass.
+                if self.merges.left && self.conn.is_some() {
+                    self.merge_round();
+                }
             }
             if self.closed || self.conn.is_none() {
                 return;

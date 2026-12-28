@@ -119,6 +119,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "contacts.suggest",
             "people.suggest",
             "compose.encryption",
+            "outbox.merges",
             "calendar.tasksDue",
             "calendar.events",
             "calendar.search",
@@ -243,6 +244,18 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "searchFolder.edit",
             "account.move",
             "folderPane.move",
+        ],
+    ),
+    (
+        "makes a mail merge of a message being written: the user's alone, refused to every agent whatever they always allow (`Session::agent_command`)",
+        &[
+            "compose.merge",
+            "compose.mergeColumn",
+            "compose.mergeField",
+            "compose.mergeFallback",
+            "compose.mergePreview",
+            "compose.mergeOff",
+            "compose.mergeCancel",
         ],
     ),
     (

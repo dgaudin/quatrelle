@@ -229,6 +229,11 @@ impl Worker {
             self.sync_all(rx);
             return true;
         }
+        // A mail merge's messages, a few at a time.
+        if self.merges.left {
+            self.merge_step();
+            return true;
+        }
         // Nothing asked: the sources kept under numbers an earlier version gave are looked at,
         // once, then a few more messages downloaded whole, with a look at the Inbox every half
         // minute meanwhile.

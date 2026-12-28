@@ -214,6 +214,9 @@ fn read_day(s: &str) -> Option<i64> {
 /// certificate in the account's place.
 const USERS_ONLY: [&str; 6] = ["pgp.confirmPublic", "pgp.import", "pgp.importAttached", "pgp.importPublic", "security.import", "security.useKey"];
 
+/// Why no command of a mail merge is an agent's to ask for.
+const MERGE_IS_THE_USERS: &str = "a mail merge writes to a whole list of people: the user makes and sends it themselves, in the message's window";
+
 /// The longest path looked at in an agent's params, in bytes.
 const PATH_MAX: usize = 4096;
 
@@ -259,6 +262,10 @@ impl Session {
         if id == "invite.respondFor" {
             return Err("an answer in the name of someone whose delegate the user is, is theirs alone to give, from the request's card".into());
         }
+        // A message to a whole list is the user's to decide, from its people to its stop.
+        if id.starts_with("compose.merge") || id == "outbox.stopMerge" {
+            return Err(MERGE_IS_THE_USERS.into());
+        }
         if id == "talk.listen" {
             return Err("a shared sound is played for the user, who asks for it in the conversation".into());
         }
@@ -285,6 +292,9 @@ impl Session {
             );
         }
         let label = self.agent_command(id)?;
+        if id == "compose.send" && self.compose.as_ref().is_some_and(|c| c.merge.is_some()) {
+            return Err(MERGE_IS_THE_USERS.into());
+        }
         // The checks before a message goes (a lookalike address, many people shown each
         // other's addresses, a file said but not attached) are the user's to pass, never an
         // agent's to say were passed (adapted from upstream 9d94ce4f, GHSA-j6hp-9m89-5m2c).

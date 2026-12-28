@@ -15,7 +15,7 @@ pub(super) const KEPT_HERE: &str = "kept here: ";
 
 /// What the Outbox's mark says of a message: refused for good, or maybe gone already (the server
 /// never said whether it took it). Neither goes again by itself.
-fn marked(item: &OutboxItem) -> (bool, bool) {
+pub(super) fn marked(item: &OutboxItem) -> (bool, bool) {
     let e = item.error.as_deref().unwrap_or_default();
     (e.starts_with("refused:"), e.starts_with("unconfirmed:"))
 }
@@ -46,7 +46,19 @@ impl Worker {
     /// What was taken out of it before and left files is cleared away first
     /// ([`Store::outbox_sweep`]); a message the Outbox couldn't be told of
     /// ([`Worker::outbox_done`]) is told again, and doesn't go in this round either way.
+    ///
+    /// Of a mail merge's messages, a few go, after the ordinary mail ([`super::merges`]).
     pub(crate) fn flush_outbox(&mut self) {
+        self.merges.left = false;
+        self.store.outbox_clear_stopped(&self.acc.id, self.acc.server_holds_delayed());
+        self.outbox_round();
+        self.merges.sending = false;
+        if !self.merges.left {
+            self.read_merges_copies();
+        }
+    }
+
+    fn outbox_round(&mut self) {
         self.store.outbox_sweep(&self.acc.id);
         let untold: HashSet<u64> = self.outbox_done.keys().copied().collect();
         self.tell_outbox_again();
@@ -55,11 +67,14 @@ impl Worker {
             self.withdraw_all();
             self.late_on_server();
         }
-        for mut item in self.store.outbox(&self.acc.id) {
+        let mut merged = 0usize;
+        for mut item in merges::in_order(self.store.outbox(&self.acc.id)) {
+            self.merges.sending = item.batch.is_some();
             // Sent, refused or maybe gone already: the Outbox couldn't be told.
             if untold.contains(&item.id) {
                 continue;
             }
+            self.was_going(&mut item);
             // Held back (Delay Delivery) until its time, here; then dated when it goes. On a
             // server that keeps it, here too when it wouldn't keep its time.
             let held = item.not_before > now();
@@ -74,14 +89,24 @@ impl Worker {
             // Maybe the server's already (its answer lost): looked for there, never handed again.
             // Known not to be (never submitted, and taken back from there), it goes from here.
             let mut settled = false;
+            if refused || (unconfirmed && self.merges.stepping && self.merges.sending) {
+                continue;
+            }
+            if self.merges.sending && !unconfirmed {
+                if merged >= merges::STEP {
+                    self.merges.left = true;
+                    return;
+                }
+                merged = merged.saturating_add(1);
+            }
             if server_holds && unconfirmed && item.not_before != 0 {
                 settled = self.look_for_held(&mut item, &raw);
                 if !settled || held {
                     continue;
                 }
             }
-            if refused || (unconfirmed && !settled) {
-                // Refused for good, or maybe sent already: waits for the user's word.
+            if unconfirmed && !settled {
+                // Maybe sent already: waits for the user's word, as one refused for good does.
                 continue;
             }
             // Another with its Message-ID is still to be taken back from the server.
@@ -113,6 +138,14 @@ impl Worker {
                 }
             }
             let raw = if item.not_before > 0 { quatrelle_mime::with_date(&raw, now()) } else { raw };
+            if self.merges.sending {
+                match self.merge_goes(&item) {
+                    Some(true) => {}
+                    Some(false) => continue,
+                    None => return,
+                }
+                item.options.delivery_receipt &= self.merges.no_receipts != item.batch.map(|b| b.id);
+            }
             let mut sent = self.deliver(&raw, &item.from, &item.recipients, item.sent_folder.as_deref(), &item.options);
             // Its server offers no delivery receipts, and nothing of it went: no one is there to be
             // asked, and mail left behind would be worse than a receipt missing, which is said.
@@ -121,10 +154,15 @@ impl Worker {
                 sent = self.deliver(&raw, &item.from, &item.recipients, item.sent_folder.as_deref(), &item.options);
                 if sent.is_ok() {
                     self.notice(quatrelle_model::job::SENT_WITHOUT_RECEIPT.to_string());
+                    // Said once for the rest of its merge.
+                    self.merges.no_receipts = item.batch.map(|b| b.id);
                 }
             }
             match sent {
                 Ok(elsewhere) => {
+                    if self.merges.sending {
+                        self.merge_message_went();
+                    }
                     // Left in the Outbox, it would go again.
                     let kept = self.store.outbox_remove(&self.acc.id, item.id).err();
                     if kept.is_some() {
@@ -138,6 +176,7 @@ impl Worker {
                     }
                 }
                 Err(e) => {
+                    let e = if self.merges.sending { self.refused_alike(&item, e) } else { e };
                     if !self.not_sent(&mut item, e) {
                         return;
                     }
@@ -173,6 +212,10 @@ impl Worker {
         // Told it may have gone: what's written down of it says so.
         if matches!(e, NetError::Unconfirmed(_)) {
             self.told_maybe_gone(item.id);
+        }
+        if retry && item.batch.is_some() {
+            self.merge_waits(item, e.to_string(), e.is_fatal() || matches!(e, NetError::Later(_)));
+            return false;
         }
         if retry {
             self.sink.emit(Event::Queued { account: self.id(), id: item.id, error: e.to_string() });

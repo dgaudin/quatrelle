@@ -8,6 +8,7 @@ use crate::*;
 mod arrivals;
 mod handing;
 mod inside;
+mod mailings;
 #[cfg(test)]
 mod tests;
 
@@ -16,6 +17,8 @@ pub(crate) use arrivals::Arrivals;
 use handing::HANDED;
 pub use handing::Handed;
 pub use inside::{FilesPass, KeptFiles};
+pub(crate) use mailings::lenient as batch_lenient;
+pub use mailings::{Batch, GOING, Mailing};
 
 /// The end of the mark a message taken out of the Outbox has beside its files while any of them
 /// is left ([`Store::outbox_remove`]).
@@ -194,19 +197,26 @@ impl Store {
     }
 
     /// Queued messages, oldest first: each with its source, and not taken out
-    /// ([`Store::outbox_remove`]).
+    /// ([`Store::outbox_remove`]); a mail merge's once they're all there ([`Mailing`]).
     pub fn outbox(&self, account: &str) -> Vec<OutboxItem> {
         let files = self.files.list(&self.outbox_dir(account));
         let there: HashSet<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
-        let mut items: Vec<OutboxItem> = files
+        let hiding = self.hiding(account, &there);
+        let mut items: Vec<OutboxItem> =
+            self.listed_in(&files, &there).filter(|i| !i.batch.and_then(|b| hiding.get(&b.id)).is_some_and(|h| h.hides(i.id))).collect();
+        items.sort_by_key(|i| (i.queued, i.id));
+        items
+    }
+
+    /// The messages of the Outbox's `files` (their names, `there`) that have their source and
+    /// weren't taken out.
+    fn listed_in<'a>(&'a self, files: &'a [(String, PathBuf)], there: &'a HashSet<&str>) -> impl Iterator<Item = OutboxItem> + 'a {
+        files
             .iter()
             .filter(|(name, _)| name.ends_with(".json"))
             .filter_map(|(_, p)| self.files.read(p).ok())
             .filter_map(|b| serde_json::from_slice::<OutboxItem>(&b).ok())
             .filter(|i| there.contains(format!("{}.eml", i.id).as_str()) && !there.contains(format!("{}{GONE}", i.id).as_str()))
-            .collect();
-        items.sort_by_key(|i| (i.queued, i.id));
-        items
     }
 
     pub fn outbox_raw(&self, account: &str, id: u64) -> Option<Vec<u8>> {
@@ -302,6 +312,7 @@ impl Store {
         }
         let (src, dst) = (self.outbox_dir(from), self.outbox_dir(to));
         let waiting: Vec<OutboxItem> = self.outbox(from);
+        self.copy_mailings(from, to)?;
         let mut moved = 0;
         // Moves cut short once taken out of `from`'s: listed in `to`'s now.
         for (name, path) in self.files.list(&dst) {
@@ -332,6 +343,7 @@ impl Store {
             let _ = self.files.remove_file(&moving);
             moved += 1;
         }
+        self.outbox_mailings(from).iter().filter(|m| m.ready).for_each(|m| self.outbox_mailing_end(from, m.id));
         Ok(moved)
     }
 
