@@ -777,6 +777,7 @@ impl MailApp {
         self.find_excerpts(&ctx);
         self.send_body_work(&ctx);
         self.flush_jobs();
+        self.files_answered(&ctx);
         self.sample_answered(&ctx);
         // Looking through an account for old mail goes on a few folders a frame.
         if self.session.archive_scanning() {

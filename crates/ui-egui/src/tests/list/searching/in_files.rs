@@ -3,6 +3,8 @@
 //! UI tests: a message found by what a file attached says shows it where its preview is, and
 //! Options › Search turns that on and off.
 
+use std::sync::{Arc, Mutex};
+
 use quatrelle_engine::FILES_AFTER_IDLE;
 
 use crate::backstage::Page;
@@ -12,8 +14,15 @@ use super::*;
 
 const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
 
-/// Services whose lanes do their work at once; without the files' one, when told so.
-struct AtOnce(bool);
+/// The files' lane of [`AtOnce`]: there or not, or its work kept for the test to do.
+enum FilesLane {
+    AtOnce,
+    None,
+    Held(Arc<Mutex<Vec<crate::Work>>>),
+}
+
+/// Services whose lanes do their work at once, but the files' one.
+struct AtOnce(FilesLane);
 
 impl crate::Services for AtOnce {
     fn clock(&self) -> (i64, i32) {
@@ -23,8 +32,13 @@ impl crate::Services for AtOnce {
         Ok(())
     }
     fn background(&mut self, lane: crate::Lane, work: crate::Work) -> Result<(), crate::Work> {
-        if matches!(lane, crate::Lane::Inside) && !self.0 {
-            return Err(work);
+        match &self.0 {
+            FilesLane::None if lane == crate::Lane::Inside => return Err(work),
+            FilesLane::Held(held) if lane == crate::Lane::Inside => {
+                held.lock().unwrap().push(work);
+                return Ok(());
+            }
+            _ => {}
         }
         (work.run)();
         Ok(())
@@ -35,7 +49,7 @@ impl crate::Services for AtOnce {
 }
 
 /// An Inbox of one message, "Papers", with `lease.txt` in it.
-fn lease_app(name: &str, lane: bool) -> (MailApp, std::path::PathBuf) {
+fn lease_app(name: &str, lane: FilesLane) -> (MailApp, std::path::PathBuf) {
     let (mut a, dir) = heavy_app(name, 1);
     let store = a.session.store.clone().unwrap();
     let key = MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 1, uid: 1 };
@@ -63,13 +77,17 @@ fn drawn(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
     for _ in 0..4 {
         frame(ctx, a, vec![]);
     }
+    frame_texts(ctx, a)
+}
+
+fn frame_texts(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
     let shapes = frame_shapes(ctx, a, vec![], SIZE);
     shapes.iter().filter_map(|s| if let egui::Shape::Text(t) = s { Some(t.galley.text().to_string()) } else { None }).collect()
 }
 
 #[test]
 fn a_message_found_in_a_file_says_which_and_shows_the_words() {
-    let (mut a, dir) = lease_app("in-files", true);
+    let (mut a, dir) = lease_app("in-files", FilesLane::AtOnce);
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
     away(&mut a);
@@ -88,7 +106,7 @@ fn a_message_found_in_a_file_says_which_and_shows_the_words() {
 
 #[test]
 fn the_options_say_what_it_takes_and_turn_it_off() {
-    let (mut a, dir) = lease_app("in-files-off", true);
+    let (mut a, dir) = lease_app("in-files-off", FilesLane::AtOnce);
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
     away(&mut a);
@@ -108,7 +126,7 @@ fn the_options_say_what_it_takes_and_turn_it_off() {
 /// the window's thread, and the options offer nothing.
 #[test]
 fn without_its_lane_nothing_is_read() {
-    let (mut a, dir) = lease_app("in-files-no-lane", false);
+    let (mut a, dir) = lease_app("in-files-no-lane", FilesLane::None);
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
     away(&mut a);
@@ -123,7 +141,7 @@ fn without_its_lane_nothing_is_read() {
 /// the files are still to be read, until they are.
 #[test]
 fn infile_offers_to_turn_it_on() {
-    let (mut a, dir) = lease_app("in-files-offer", true);
+    let (mut a, dir) = lease_app("in-files-offer", FilesLane::AtOnce);
     a.session.prefs.search_in_files = false;
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
@@ -149,7 +167,7 @@ fn infile_offers_to_turn_it_on() {
 /// Off at first: the options say what it does and takes, before it's turned on.
 #[test]
 fn the_options_say_what_it_does_before_its_on() {
-    let (mut a, dir) = lease_app("in-files-first", true);
+    let (mut a, dir) = lease_app("in-files-first", FilesLane::AtOnce);
     a.session.prefs.search_in_files = false;
     let ctx = egui::Context::default();
     frame(&ctx, &mut a, vec![]);
@@ -158,5 +176,46 @@ fn the_options_say_what_it_does_before_its_on() {
     for said in ["never in Junk Email", "about 5 MB for 1,000 files", "infile:"] {
         assert!(t.contains(said), "{said}: {t}");
     }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Someone comes back and searches as the lane is still putting away what it read: the window
+/// looks for its answer by itself, and shows it, the pointer still.
+#[test]
+fn what_was_read_shows_without_the_pointer_moving() {
+    let held = Arc::new(Mutex::new(Vec::new()));
+    let (mut a, dir) = lease_app("in-files-back", FilesLane::Held(held.clone()));
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    a.ui.quiet = FILES_AFTER_IDLE;
+    a.send_files_work();
+    let work = held.lock().unwrap().pop().expect("the reading");
+    a.ui.quiet = 0;
+    a.act(Action::Run("search.run", json!({"query": "deposit"})));
+    settle(&ctx, &mut a);
+    let next = |a: &mut MailApp| {
+        let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE)), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+        out.textures_delta.clear();
+        out.viewport_output.get(&egui::ViewportId::ROOT).map(|v| v.repaint_delay).unwrap()
+    };
+    for _ in 0..20 {
+        next(&mut a);
+    }
+    let soon = std::time::Duration::from_millis(200);
+    assert!(a.session.files_being_read() && next(&mut a) <= soon, "it's looked for again soon");
+    // Told to stop, it has read the message by then (as if it had just been).
+    assert!(work.cancelled.swap(false, std::sync::atomic::Ordering::Relaxed));
+    (work.run)();
+    assert!(a.session.list.is_empty());
+    let mut waits = std::time::Duration::ZERO;
+    for _ in 0..200 {
+        if !a.session.list.is_empty() {
+            break;
+        }
+        waits = waits.max(next(&mut a));
+    }
+    assert_eq!(a.session.list.len(), 1);
+    assert!(waits <= soon, "{waits:?}");
     let _ = std::fs::remove_dir_all(dir);
 }

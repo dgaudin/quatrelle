@@ -102,6 +102,17 @@ impl MailApp {
         }
     }
 
+    /// What the files' lane found joins the search in the next frame, drawn at once; and while the
+    /// lane is expected back, the window looks again soon. What was read before someone came back
+    /// waited for the pointer to move, or for fifteen seconds.
+    pub(crate) fn files_answered(&mut self, ctx: &egui::Context) {
+        if self.session.search_pending && self.session.compacting_in_place().is_none() {
+            ctx.request_repaint();
+        } else if self.session.files_awaited() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
+    }
+
     /// The rows drawn whose files may be what answers the search: looked at a few a frame.
     pub(crate) fn find_excerpts(&mut self, ctx: &egui::Context) {
         let wanted = std::mem::take(&mut self.ui.want_excerpts);

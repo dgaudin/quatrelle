@@ -85,6 +85,17 @@ impl Words {
         self.new >= WORTH_WRITING.max(self.written.checked_div(share).unwrap_or(0))
     }
 
+    /// Whether they're to be written as they come: enough changed, or as much text waits as a
+    /// search takes back ([`kept_words`]), past which what was read would be found by no one.
+    pub(super) fn full(&self, share: usize) -> bool {
+        self.due(share) || self.held >= HELD_BYTES
+    }
+
+    /// [`Words::full`] once the reading stops: a search takes back so many messages too.
+    pub(super) fn left_over(&self, share: usize) -> bool {
+        self.full(share) || self.new >= TOPPED_UP
+    }
+
     /// Whether the search wasn't given all there is.
     pub(super) fn has_more(&self) -> bool {
         self.less || self.index.keys.len() > self.given

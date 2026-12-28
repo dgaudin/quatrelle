@@ -99,6 +99,31 @@ fn what_was_read_is_found_once_someone_is_back() {
     }
 }
 
+/// Few messages with files that say a lot, read after the words were last written: the next run
+/// finds them all, though it takes back only so much text by itself.
+#[test]
+fn long_files_read_last_are_found_by_the_next_run() {
+    const LONG: usize = 40;
+    let store = mailbox();
+    let small = 55;
+    // (A file is read so far: three to a message, for more in all than a search takes back.)
+    let text = format!("omega {}", "lorem ipsum ".repeat(390_000 / 12));
+    let messages = (1..=(small + LONG) as u32)
+        .map(|uid| {
+            let files: &[(&str, &str)] =
+                if (uid as usize) <= LONG { &[("a.txt", &text), ("b.txt", &text), ("c.txt", &text)] } else { &[("a.txt", "alpha")] };
+            store.write_body(&key(uid), mail(&format!("m{uid}"), files).as_bytes()).unwrap();
+            Summary { key: key(uid), subject: format!("m{uid}"), date: NOW - 1_000 + i64::from(uid), has_attachments: true, ..Default::default() }
+        })
+        .rev()
+        .collect();
+    store.save_folder("a1", "INBOX", &quatrelle_store::FolderState { validity: 1, messages, ..Default::default() }).unwrap();
+    let mut s = window(&store);
+    read_until(&mut s, |_| store.files_read("a1", "INBOX").len() == small + LONG).join().unwrap();
+    s.take_files_work(0);
+    assert_eq!(find(&mut window(&store), "infile:omega").len(), LONG);
+}
+
 /// The same, the search made before: nothing asks for the words again.
 #[test]
 fn a_search_on_screen_has_what_was_read_once_someone_is_back() {

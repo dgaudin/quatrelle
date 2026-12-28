@@ -449,7 +449,7 @@ impl One<'_> {
         if words.new > 0 {
             // Written when it's worth it: at once the first time, so the next run has them, and
             // sooner when it was stopped.
-            let due = if whole { words.new >= WORTH_WRITING || !lately(words.when()) } else { words.due(STOPPED) };
+            let due = words.left_over(STOPPED) || (whole && (words.new >= WORTH_WRITING || !lately(words.when())));
             if words.index.keys.is_empty() {
                 if !self.write(|s| s.forget_files(self.account, self.folder)) {
                     return;
@@ -531,7 +531,7 @@ impl One<'_> {
                 && kept.rule == mime::FILES_RULE
             {
                 words.add(&key, &kept.files);
-                if words.due(AS_READ) && !self.hand_over(words, counted.newest) {
+                if words.full(AS_READ) && !self.hand_over(words, counted.newest) {
                     return None;
                 }
                 continue;
@@ -564,7 +564,7 @@ impl One<'_> {
             words.add(&key, &kept.files);
             counted.read = counted.read.saturating_add(1);
             self.counted(*counted);
-            if words.due(AS_READ) && !self.hand_over(words, counted.newest) {
+            if words.full(AS_READ) && !self.hand_over(words, counted.newest) {
                 return None;
             }
             if measured.elapsed() >= every {

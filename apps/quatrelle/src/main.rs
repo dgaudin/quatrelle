@@ -156,6 +156,9 @@ const KEEP_STATE_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
 /// they're looked at.
 const MEETINGS_CLOSING_LIMIT: std::time::Duration = std::time::Duration::from_secs(3);
 const MEETINGS_CLOSING_STEP: std::time::Duration = std::time::Duration::from_millis(50);
+/// How long closing waits for what was read of the files attached to be written, for the search:
+/// past it, the next run finds it again, a little later.
+const FILES_CLOSING_LIMIT: std::time::Duration = std::time::Duration::from_secs(2);
 /// How long closing waits for a document being sent to the printer.
 const PRINT_CLOSING_LIMIT: std::time::Duration = std::time::Duration::from_secs(5);
 
@@ -294,6 +297,11 @@ impl App {
                 log::warn!("closing with a document still on its way to the printer");
                 break;
             }
+            std::thread::sleep(MEETINGS_CLOSING_STEP);
+        }
+        // What was being read of the files attached for the search stops where it is.
+        let closing = std::time::Instant::now();
+        while self.app.session.files_closing() && closing.elapsed() < FILES_CLOSING_LIMIT {
             std::thread::sleep(MEETINGS_CLOSING_STEP);
         }
         if let Some(server) = &self.instance {
