@@ -92,6 +92,7 @@ fn an_answer_lost_is_not_waited_for_for_ever() {
     assert_eq!(s.run("cloud.list", &json!({"account": "sample", "path": "/"})).unwrap()["ask"].as_u64(), Some(folder));
     assert!(asked(&mut s).is_empty(), "still waited for");
     s.clock.now += 20;
+    assert!(s.cloud_lost(first) && s.cloud_lost(folder));
     let next = look_for(&mut s, "devis");
     assert!(next != first && asked(&mut s) == [(next, named("devis"))], "asked for all the same");
     let again = s.run("cloud.list", &json!({"account": "sample", "path": "/"})).unwrap()["ask"].as_u64().unwrap();
@@ -100,6 +101,26 @@ fn an_answer_lost_is_not_waited_for_for_ever() {
     answer(&mut s, first, vec![file("/late.txt", 1)]);
     assert!(listed(&s, &named("contrat")).is_none_or(|l| l.listing.is_none()));
     assert!(asked(&mut s).is_empty());
+    answer(&mut s, next, vec![]);
+    answer(&mut s, again, vec![]);
+    assert!(s.cloud.asks.is_empty(), "nothing is waited for any more: {:?}", s.cloud.asks);
+    done(s);
+}
+
+/// The account taken off while its search is on its way and another waits: the one that waits is
+/// said not to go, and nothing is asked of its server any more.
+#[test]
+fn an_account_taken_off_meanwhile_is_asked_nothing() {
+    let mut s = started("cloud-find-gone", allowed());
+    let first = look_for(&mut s, "contrat");
+    look_for(&mut s, "devis");
+    assert_eq!(asked(&mut s).len(), 1);
+    s.run("account.remove", &json!({"account": "sample"})).unwrap();
+    cloud_jobs(&mut s);
+    answer(&mut s, first, vec![file("/a.txt", 1)]);
+    assert!(cloud_jobs(&mut s).is_empty(), "the one that waited doesn't go");
+    assert!(listed(&s, &named("devis")).is_none_or(|l| l.error.is_some()), "and says so");
+    assert!(s.run("cloud.find", &json!({"account": "sample", "what": "recent"})).is_err());
     done(s);
 }
 
@@ -159,6 +180,17 @@ fn a_server_without_a_search_is_remembered() {
     assert!(s.run("cloud.find", &json!({"account": "sample", "what": "recent"})).is_err());
     assert!(cloud_jobs(&mut s).is_empty());
     assert!(s.run("cloud.list", &json!({"account": "sample", "path": "/"})).is_ok(), "the folders are still there");
+    // Asked all the same when the user says so: it may have been a proxy's answer. Its recent files
+    // are there again once it answers.
+    let again = json!({"account": "sample", "what": "name", "text": "contrat", "again": true});
+    let ask = s.run("cloud.find", &again).unwrap()["ask"].as_u64().unwrap();
+    s.apply(ev(cloud::Event::Listed { ask, account: "sample".into(), result: Err(NextcloudError::Failed(NO_SEARCH.into())) }));
+    assert!(!s.cloud_searches("sample"), "it still has none");
+    let ask = s.run("cloud.find", &again).unwrap()["ask"].as_u64().unwrap();
+    answer(&mut s, ask, vec![]);
+    assert!(s.cloud_searches("sample"));
+    let ask = look_for(&mut s, "contrat");
+    s.apply(ev(cloud::Event::Listed { ask, account: "sample".into(), result: Err(NextcloudError::Failed(NO_SEARCH.into())) }));
     super::cloud_links::signed_in(&mut s, allowed());
     assert!(s.cloud_searches("sample"));
     assert!(s.run("cloud.find", &json!({"account": "sample", "what": "recent"})).is_ok());

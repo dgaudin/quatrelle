@@ -144,14 +144,16 @@ fn a_copy_and_an_upload_answer_from_their_own_threads() {
 }
 
 /// A server that takes its time to look through all the folders holds nothing else back: a folder
-/// opened meanwhile is listed at once.
+/// of the same account opened meanwhile is listed at once.
 #[test]
 fn a_slow_search_does_not_hold_a_folder_back() {
+    // The fake answers one request at a time: the account's folders are asked of another.
     let slow = fake_nextcloud::serve(files());
     let hold = Arc::default();
     slow.data.lock().unwrap().dav.hold_queries = Some(Arc::clone(&hold));
     let quick = fake_nextcloud::serve(files());
-    let (looked, listed) = (account(&slow), AccountConfig { id: "a2".into(), ..account(&quick) });
+    let (looked, listed) = (account(&slow), account(&quick));
+    assert_eq!(looked.id, listed.id);
     let (mut pool, creds) = signed_in("cloud-slow-search", &looked);
     creds.set_secret(&listed, &secret_name(&listed), crate::fake_nextcloud::APP_PASSWORD).unwrap();
     let of = cloud::Place::Named("plan".into());

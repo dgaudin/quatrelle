@@ -73,7 +73,11 @@ impl Session {
 
     /// List what is found across all the folders of `account`'s Nextcloud (the recent files, the
     /// favorites, or what is called `text`): its ask, as [`cloud_list`](Self::cloud_list)'s.
-    pub(crate) fn cloud_find(&mut self, account: &str, what: &str, text: Option<&str>) -> Result<u64, CmdError> {
+    /// `again`: of a server that said it has no search, too.
+    pub(crate) fn cloud_find(&mut self, account: &str, what: &str, text: Option<&str>, again: bool) -> Result<u64, CmdError> {
+        if again {
+            self.cloud.searches.none.remove(account);
+        }
         let of = match what {
             "recent" => Place::Recent,
             "favorites" => Place::Favorites,
@@ -96,6 +100,19 @@ impl Session {
         self.cloud.searches.none.remove(account);
     }
 
+    /// Whether the listing `ask`, still waited for, was asked too long ago to be answered: it is
+    /// to be asked for again.
+    pub fn cloud_lost(&self, ask: u64) -> bool {
+        self.cloud.listings.get(&ask).is_some_and(Listed::is_waiting) && self.cloud.searches.next != Some(ask) && !self.cloud_awaited(ask)
+    }
+
+    /// Keep the listings `keep` keeps: what was asked for the others is waited for no more.
+    fn cloud_keep_listings(&mut self, keep: impl Fn(u64, &Listed) -> bool) {
+        let c = &mut self.cloud;
+        c.listings.retain(|ask, l| keep(*ask, l));
+        c.asks.retain(|ask, asked| !matches!(asked, Asked::List { .. }) || c.listings.contains_key(ask));
+    }
+
     /// Ask for `of`, unless it is on its way already.
     fn cloud_ask(&mut self, account: &str, of: Place) -> Result<u64, CmdError> {
         let config = self.cloud_account(account)?;
@@ -105,7 +122,7 @@ impl Session {
         let search = matches!(of, Place::Named(_));
         if let Some(lost) = self.cloud.searches.going.filter(|ask| !self.cloud_awaited(*ask)) {
             // Its answer is lost: the one that waited for it goes, unless another takes its place.
-            self.cloud.asks.remove(&lost);
+            self.cloud_keep_listings(|ask, _| ask != lost);
             self.cloud.searches.going = None;
             let next = self.cloud.searches.next.and_then(|ask| self.cloud.listings.get(&ask));
             if !search || next.is_some_and(|l| l.account == account && l.of == of) {
@@ -160,7 +177,7 @@ impl Session {
             // The last one answered stays shown until the next is.
             let going = self.cloud.searches.going;
             let shown = self.cloud.listings.iter().rev().find(|(_, l)| l.is_search() && !l.is_waiting()).map(|(ask, _)| *ask);
-            self.cloud.listings.retain(|ask, l| !l.is_search() || Some(*ask) == going || Some(*ask) == shown);
+            self.cloud_keep_listings(|ask, l| !l.is_search() || Some(ask) == going || Some(ask) == shown);
             return;
         }
         while self.cloud.listings.values().filter(|l| !l.is_search()).count() >= LISTINGS_MAX {
@@ -186,7 +203,7 @@ impl Session {
                 l.listing = Some(listing);
                 // The same place as it was before is of no more use.
                 let of = l.of.clone();
-                self.cloud.listings.retain(|a, l| *a >= ask || l.account != account || l.of != of);
+                self.cloud_keep_listings(|a, l| a >= ask || l.account != account || l.of != of);
             }
             Err(e) => {
                 let no_search = matches!(&e, NextcloudError::Failed(why) if why == NO_SEARCH);

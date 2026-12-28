@@ -3647,6 +3647,7 @@ kind	Home	Домашний
 	Attach {n} files	Вложить файлы ({n})
 	1 file, {size}	1 файл, {size}
 	{n} files, {size}	Файлов: {n}, {size}
+	{sum}, as copies only: a message holds at most {n} links	{sum}, только копией: в сообщении может быть не более {n} ссылок
 	At most {n} files are attached at once.	За один раз можно вложить не более {n} файлов.
 	A message holds at most {n} links.	В сообщении может быть не более {n} ссылок.
 	Elsewhere on Nextcloud	В других папках Nextcloud

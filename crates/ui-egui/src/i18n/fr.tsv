@@ -3646,6 +3646,7 @@ kind	Home	Domicile
 	Attach {n} files	Joindre {n} fichiers
 	1 file, {size}	1 fichier, {size}
 	{n} files, {size}	{n} fichiers, {size}
+	{sum}, as copies only: a message holds at most {n} links	{sum}, en copie seulement : un message porte au plus {n} liens
 	At most {n} files are attached at once.	{n} fichiers au plus sont joints à la fois.
 	A message holds at most {n} links.	Un message porte au plus {n} liens.
 	Elsewhere on Nextcloud	Ailleurs sur Nextcloud

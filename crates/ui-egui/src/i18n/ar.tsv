@@ -3651,6 +3651,7 @@ kind	Home	المنزل
 	Attach {n} files	إرفاق الملفات ({n})
 	1 file, {size}	ملف واحد، {size}
 	{n} files, {size}	الملفات: {n}، {size}
+	{sum}, as copies only: a message holds at most {n} links	{sum}، كنسخ فقط: تحمل الرسالة {n} رابطًا كحد أقصى
 	At most {n} files are attached at once.	يمكن إرفاق {n} ملفًا كحد أقصى في المرة الواحدة.
 	A message holds at most {n} links.	تحمل الرسالة {n} رابطًا كحد أقصى.
 	Elsewhere on Nextcloud	في مكان آخر على Nextcloud

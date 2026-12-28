@@ -3643,6 +3643,7 @@ kind	Home	自宅
 	Attach {n} files	{n} 個のファイルを添付
 	1 file, {size}	1 個のファイル、{size}
 	{n} files, {size}	{n} 個のファイル、{size}
+	{sum}, as copies only: a message holds at most {n} links	{sum}、コピーのみ: 1 通のメッセージに入れられるリンクは {n} 個までです
 	At most {n} files are attached at once.	一度に添付できるファイルは {n} 個までです。
 	A message holds at most {n} links.	1 通のメッセージに入れられるリンクは {n} 個までです。
 	Elsewhere on Nextcloud	Nextcloud の他の場所

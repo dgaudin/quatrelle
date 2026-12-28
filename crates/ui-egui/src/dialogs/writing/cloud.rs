@@ -89,6 +89,8 @@ pub struct CloudForm {
     pub error: Option<String>,
     /// The message the files go to (its size bounds the copies).
     pub compose: u64,
+    /// Ask again a server that said it has no search: it may have been a proxy's answer.
+    pub(crate) search_again: bool,
     /// How many times the account's server said files changed, as of the last listing asked
     /// (Client Push, [`Session::cloud_changes`]): when it moves, the place is read again.
     pub changes: u64,
@@ -184,7 +186,7 @@ impl CloudForm {
         }
         self.here = to;
         (self.restore, self.reveal) = (RESTORE, false);
-        (self.anchor, self.error, self.asked) = (None, None, None);
+        (self.anchor, self.error, self.asked, self.search_again) = (None, None, None, false);
         // A second click right after is for what was there before.
         self.moved = true;
         // What was typed on it goes at once.
@@ -293,12 +295,27 @@ impl CloudForm {
         }
     }
 
+    /// Back to the files from how they go, as they were left.
+    fn browse_again(&mut self) {
+        self.step = CloudStep::Browse;
+        self.rights = RightsForm::default();
+        self.error = None;
+        // The keyboard where it was: on a file, or in the search.
+        (self.restore, self.to_list) = (RESTORE, self.here.on.is_some());
+    }
+
+    /// Whether the files picked can only go as copies for being too many, on a server that allows
+    /// links.
+    pub(super) fn too_many_links(&self, s: &Session) -> bool {
+        let links = s.all_composes().find(|c| c.id == self.compose).map_or(0, |c| c.links.len());
+        s.cloud_policy(&self.account).is_some_and(|p| p.allowed) && links.saturating_add(self.picked.len()) > MAX_LINKS
+    }
+
     /// Why the files picked can't go as links, in words.
     fn why_no_link(&self, s: &Session) -> Option<String> {
-        let links = s.all_composes().find(|c| c.id == self.compose).map_or(0, |c| c.links.len());
         if !self.picked.iter().all(|e| e.shareable) {
             Some(tl!("A file picked can't be shared by a link.").to_string())
-        } else if links.saturating_add(self.picked.len()) > MAX_LINKS {
+        } else if self.too_many_links(s) {
             Some(tf!("A message holds at most {n} links.", n = MAX_LINKS))
         } else {
             None
@@ -334,22 +351,30 @@ fn parent(path: &str) -> String {
 }
 
 pub(super) fn draw_cloud(ui: &mut Ui, f: &mut CloudForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
-    match f.step {
-        CloudStep::Browse => return browse::draw(ui, f, s, t, acts),
-        CloudStep::Question | CloudStep::Rights => ui.set_width((ui.ctx().content_rect().width() - 80.0).clamp(300.0, 600.0)),
+    if f.step == CloudStep::Browse {
+        return browse::draw(ui, f, s, t, acts);
     }
+    ui.set_width((ui.ctx().content_rect().width() - 80.0).clamp(300.0, 600.0));
     title(ui, t, "Attach from Nextcloud");
-    if f.step == CloudStep::Question {
-        return question(ui, f, s, t, acts);
+    let cancel = if f.step == CloudStep::Question {
+        question(ui, f, s, t, acts)
+    } else {
+        rights::rights_fields(ui, &mut f.rights, t);
+        error_line(ui, t, f.error.as_deref());
+        let problem = f.rights.problem();
+        let (ok, cancel) = buttons(ui, t, "OK", problem.is_none());
+        if ok {
+            f.submit(true, Some(&f.rights), acts);
+        }
+        cancel
+    };
+    // Cancel and Escape go back to the files, the ones picked still there: only the window's own
+    // Cancel lets go of them.
+    let escape = !egui::Popup::is_any_open(ui.ctx()) && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    if cancel || escape {
+        f.browse_again();
     }
-    rights::rights_fields(ui, &mut f.rights, t);
-    error_line(ui, t, f.error.as_deref());
-    let problem = f.rights.problem();
-    let (ok, cancel) = buttons(ui, t, "OK", problem.is_none());
-    if ok {
-        f.submit(true, Some(&f.rights), acts);
-    }
-    !cancel
+    true
 }
 
 fn error_line(ui: &mut Ui, t: &Tokens, e: Option<&str>) {
@@ -360,7 +385,7 @@ fn error_line(ui: &mut Ui, t: &Tokens, e: Option<&str>) {
 }
 
 /// How the files picked go: a link (offered first) or a copy, each greyed with its reason when
-/// it can't be.
+/// it can't be; whether it was cancelled.
 fn question(ui: &mut Ui, f: &mut CloudForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     let what = match f.picked.as_slice() {
         [one] => tf!("How do you want to attach {name}?", name = shown(&one.name)),
@@ -384,8 +409,10 @@ fn question(ui: &mut Ui, f: &mut CloudForm, s: &Session, t: &Tokens, acts: &mut 
     }
     error_line(ui, t, f.error.as_deref());
     let ready = if f.as_link { no_link.is_none() } else { can_copy };
+    // The third click of a fast hand is still for the file whose second one attached it.
+    let third = ui.input(|i| i.pointer.button_triple_clicked(egui::PointerButton::Primary));
     let (ok, cancel) = buttons(ui, t, "OK", ready);
-    if ok {
+    if ok && !third {
         f.error = None;
         let policy = s.cloud_policy(&f.account).cloned().unwrap_or_default();
         if f.as_link && (policy.password_enforced || policy.password_asked) {
@@ -396,7 +423,7 @@ fn question(ui: &mut Ui, f: &mut CloudForm, s: &Session, t: &Tokens, acts: &mut 
             f.submit(f.as_link, None, acts);
         }
     }
-    !cancel
+    cancel && !third
 }
 
 #[cfg(test)]

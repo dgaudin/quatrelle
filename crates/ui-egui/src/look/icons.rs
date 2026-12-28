@@ -223,16 +223,15 @@ pub enum Icon {
 pub fn of_file(mime: &str, name: &str) -> Icon {
     use quatrelle_engine::mime::{AttachmentKind, kind_of};
     let end = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
-    match (end.as_str(), kind_of(mime, name)) {
-        ("xls" | "xlsx" | "xlsm" | "ods" | "csv", _) => Icon::FileSheet,
-        ("ppt" | "pptx" | "pps" | "ppsx" | "odp", _) => Icon::FileSlides,
-        ("doc" | "docx" | "odt" | "rtf" | "txt" | "md", _) => Icon::FileText,
-        (_, AttachmentKind::Image) => Icon::Image,
-        (_, AttachmentKind::Video) => Icon::Video,
-        (_, AttachmentKind::Audio) => Icon::FileSound,
-        (_, AttachmentKind::Pdf) => Icon::FilePdf,
-        (_, AttachmentKind::Text) => Icon::FileText,
-        (_, AttachmentKind::Archive) => Icon::FileArchive,
+    match (kind_of(mime, name), end.as_str()) {
+        (AttachmentKind::Image, _) => Icon::Image,
+        (AttachmentKind::Video, _) => Icon::Video,
+        (AttachmentKind::Audio, _) => Icon::FileSound,
+        (AttachmentKind::Pdf, _) => Icon::FilePdf,
+        (_, "xls" | "xlsx" | "xlsm" | "ods" | "csv") => Icon::FileSheet,
+        (_, "ppt" | "pptx" | "pps" | "ppsx" | "odp") => Icon::FileSlides,
+        (_, "doc" | "docx" | "odt" | "rtf" | "txt" | "md") | (AttachmentKind::Text, _) => Icon::FileText,
+        (AttachmentKind::Archive, _) => Icon::FileArchive,
         _ => Icon::File,
     }
 }
@@ -618,6 +617,7 @@ mod tests {
             ("application/vnd.oasis.opendocument.text", "d.odt", Icon::FileText),
             ("text/plain", "e", Icon::FileText),
             ("image/png", "f", Icon::Image),
+            ("image/png", "f.txt", Icon::Image),
             ("video/mp4", "g", Icon::Video),
             ("audio/ogg", "h", Icon::FileSound),
             ("application/zip", "i.zip", Icon::FileArchive),

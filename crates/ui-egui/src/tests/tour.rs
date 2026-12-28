@@ -670,8 +670,6 @@ pub(crate) fn cloud_tour(a: &mut MailApp, ctx: &egui::Context) {
         Dialog::CloudFiles(Box::new(form("/Gone", CloudStep::Browse, Vec::new()))),
         typed(Place::Recent, ""),
         typed(Place::Favorites, ""),
-        Dialog::CloudFiles(Box::new(form("/Projects", CloudStep::Question, both.clone()))),
-        Dialog::CloudFiles(Box::new(form("/Projects", CloudStep::Rights, both))),
         Dialog::LinkRights(Box::new(crate::dialogs::RightsForm::for_link(&a.session, &rights_of).unwrap())),
         Dialog::BigFile(crate::dialogs::BigFileForm { path: "film.mov".into(), size: 90 << 20 }),
         Dialog::BigFile(crate::dialogs::BigFileForm { path: "film.mov".into(), size: 200 << 20 }),
@@ -681,7 +679,8 @@ pub(crate) fn cloud_tour(a: &mut MailApp, ctx: &egui::Context) {
         frame(ctx, a, vec![key(Key::Escape, Modifiers::NONE)]);
         assert!(a.ui.dialog.is_none(), "Escape closes dialogs");
     }
-    // What a search says, and the account changed with files picked: Escape first undoes those.
+    // What a search says, the account changed with files picked, how they go and their links'
+    // rights: Escape first undoes those.
     let changing = crate::dialogs::CloudForm { leaving: Some("work".into()), ..form("/Projects", CloudStep::Browse, one) };
     for d in [
         typed(Place::Folder("/Projects".into()), "plan"),
@@ -689,6 +688,8 @@ pub(crate) fn cloud_tour(a: &mut MailApp, ctx: &egui::Context) {
         typed(Place::Recent, "plan"),
         typed(Place::Favorites, "p"),
         Dialog::CloudFiles(Box::new(changing)),
+        Dialog::CloudFiles(Box::new(form("/Projects", CloudStep::Question, both.clone()))),
+        Dialog::CloudFiles(Box::new(form("/Projects", CloudStep::Rights, both))),
     ] {
         a.ui.dialog = Some(d);
         frame(ctx, a, vec![]);

@@ -10,7 +10,7 @@
 //! one it is over; in a small one, the three ways in are over the list.
 
 use egui::{Key, Modifiers, Rect, pos2};
-use quatrelle_engine::model::cloud::{TERM_MAX, search_term};
+use quatrelle_engine::model::cloud::{NO_FAVORITES, TERM_MAX, search_term};
 
 use super::list::Asked;
 use super::*;
@@ -74,8 +74,15 @@ impl CloudForm {
         }
         // Its server said files changed: the place is read again, once what is on its way is here;
         // the list stays meanwhile, and what is picked too.
-        let waiting = s.cloud.listings.values().any(|l| l.is_waiting() && l.account == self.account && l.of == self.here.of);
-        if s.cloud_changes(&self.account) != self.changes && !waiting {
+        let mut same = s.cloud.listings.iter().rev().filter(|(_, l)| l.account == self.account && l.of == self.here.of);
+        let last = same.next().map(|(ask, l)| (*ask, l));
+        let waiting = last.is_some_and(|(_, l)| l.is_waiting());
+        if last.is_some_and(|(ask, _)| s.cloud_lost(ask)) {
+            // Its answer never came: asked for again.
+            self.read(s, acts);
+        } else if last.is_some_and(|(_, l)| l.error.as_deref() == Some(NO_FAVORITES)) {
+            // This server has no such list, whatever changes.
+        } else if s.cloud_changes(&self.account) != self.changes && !waiting {
             // What looks through every folder rests in between: files may change all day long.
             let rest = if matches!(self.here.of, Place::Folder(_)) { 0 } else { READ_REST };
             if s.clock.now.saturating_sub(self.read_at) >= rest {
@@ -84,11 +91,16 @@ impl CloudForm {
                 ui.ctx().request_repaint_after(std::time::Duration::from_secs(5));
             }
         }
-        let Some(term) = search_term(&self.here.query).filter(|_| s.cloud_searches(&self.account)) else {
+        let Some(term) = search_term(&self.here.query) else {
             self.asked = None;
             return;
         };
-        if self.asked.as_ref() == Some(&term) {
+        if !self.search_again && !s.cloud_searches(&self.account) {
+            return;
+        }
+        let named = Place::Named(term.clone());
+        let lost = |(ask, l): (&u64, &quatrelle_engine::Listed)| l.account == self.account && l.of == named && s.cloud_lost(*ask);
+        if self.asked.as_ref() == Some(&term) && !s.cloud.listings.iter().any(lost) {
             return;
         }
         let left = self.typed_at + PAUSE - ui.input(|i| i.time);
@@ -96,7 +108,10 @@ impl CloudForm {
             ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(left.clamp(0.01, PAUSE)));
             return;
         }
-        let (id, p) = self.asking(&Place::Named(term.clone()));
+        let (id, mut p) = self.asking(&named);
+        if std::mem::take(&mut self.search_again) {
+            p["again"] = json!(true);
+        }
         acts.push(Action::Run(id, p));
         self.asked = Some(term);
     }
@@ -155,7 +170,7 @@ pub(super) fn draw(ui: &mut Ui, f: &mut CloudForm, s: &Session, t: &Tokens, acts
         }
         Some(Asked::ReadAgain) => f.read(s, acts),
         Some(Asked::SearchAgain) => {
-            f.asked = None;
+            (f.asked, f.search_again) = (None, true);
             f.typed_at = f64::NEG_INFINITY;
         }
         None => {}
@@ -233,7 +248,9 @@ fn search(ui: &mut Ui, f: &mut CloudForm, t: &Tokens, popup: bool) {
             // It has the keyboard as the window opens, and whenever nothing else has.
             let free = !popup && !f.to_list && ui.memory(|m| m.focused().is_none());
             if std::mem::take(&mut f.to_search) || free {
-                resp.request_focus();
+                // With its arrows at once: one pressed right after a letter typed on the list goes back
+                // down to it, not to a button.
+                ui.memory_mut(|m| m.request_focus_with_filter(resp.id, list::KEYS));
                 let end = egui::text::CCursor::new(f.here.query.chars().count());
                 let mut state = egui::TextEdit::load_state(ui.ctx(), resp.id).unwrap_or_default();
                 state.cursor.set_char_range(Some(egui::text::CCursorRange::one(end)));
@@ -533,6 +550,9 @@ fn foot(ui: &mut Ui, f: &mut CloudForm, s: &Session, t: &Tokens, acts: &mut Vec<
         1 => (tl!("Attach 1 file").to_string(), tf!("1 file, {size}", size = size)),
         _ => (tf!("Attach {n} files", n = n), tf!("{n} files, {size}", n = n, size = size)),
     };
+    // Said while they are picked, not once all are.
+    let copies = f.too_many_links(s);
+    let sum = if copies { tf!("{sum}, as copies only: a message holds at most {n} links", sum = sum, n = MAX_LINKS) } else { sum };
     let mut attach = false;
     button_row(ui, |ui| {
         attach = widgets::primary_button_as(ui, &label, t, n > 0).clicked();
@@ -541,7 +561,7 @@ fn foot(ui: &mut Ui, f: &mut CloudForm, s: &Session, t: &Tokens, acts: &mut Vec<
         }
         let (text, color) = match &f.error {
             Some(e) => (e.clone(), t.danger),
-            None => (sum, t.dim),
+            None => (sum, if copies { t.warn } else { t.dim }),
         };
         if !text.is_empty() && ui.available_width() > 60.0 {
             // In what is left of the row, without widening it: the dialog is as wide as its buttons

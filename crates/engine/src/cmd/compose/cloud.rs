@@ -18,10 +18,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"account": string (an account signed in to its Nextcloud), "path": string (a folder from the root: "/" or "/Folder")} (answers {"ask": number}; the listing comes later)"#)
         .when(has_cloud),
         CommandSpec::new("cloud.find", "Find files on Nextcloud", "Message › Attach File › Browse Nextcloud", |s, v| {
-            let ask = s.cloud_find(p::req_str(v, "account")?, p::req_str(v, "what")?, p::str(v, "text"))?;
+            let ask = s.cloud_find(p::req_str(v, "account")?, p::req_str(v, "what")?, p::str(v, "text"), p::bool(v, "again").unwrap_or(false))?;
             Ok(json!({ "ask": ask }))
         })
-        .params(r#"{"account": string (an account signed in to its Nextcloud), "what": "recent" (the files last changed)|"favorites" (the ones with a star)|"name", "text"?: string (with "name": 2 to 100 characters of it)} (across all the folders; answers {"ask": number}; the listing comes later)"#)
+        .params(r#"{"account": string (an account signed in to its Nextcloud), "what": "recent" (the files last changed)|"favorites" (the ones with a star)|"name", "text"?: string (with "name": 2 to 100 characters of it), "again"?: bool (ask a server that said it has no search, too)} (across all the folders; answers {"ask": number}; the listing comes later)"#)
         .when(has_cloud),
         CommandSpec::new("compose.attachCloud", "Attach from Nextcloud", "Message › Attach File › Browse Nextcloud", attach_cloud)
             .params(r#"{"account": string, "paths": [string] (files from the root, at most 50, and 20 links in a message), "as": "link"|"copy", "rights"?: {"edit": bool, "download": bool, "expires": "YYYY-MM-DD"|null, "note": string} (a link's; the server's defaults without them), "password"?: string (one for the links made together)} (answers {"links": [number]} or {"copies": number})"#)

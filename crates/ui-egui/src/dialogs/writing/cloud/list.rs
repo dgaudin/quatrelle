@@ -28,7 +28,7 @@ pub(super) fn list_id() -> egui::Id {
 }
 
 /// The keys the list keeps for itself while it has the keyboard.
-const KEYS: EventFilter = EventFilter { tab: false, horizontal_arrows: true, vertical_arrows: true, escape: false };
+pub(super) const KEYS: EventFilter = EventFilter { tab: false, horizontal_arrows: true, vertical_arrows: true, escape: false };
 
 /// What the list was asked to do.
 pub(super) enum Asked {
@@ -121,6 +121,11 @@ pub(super) fn draw(ui: &mut Ui, r: Rect, f: &mut CloudForm, s: &Session, t: &Tok
     let mut asked = if focused { keys(ui, r, f, &lines, s, acts) } else { None };
     let cols = Columns::of(r);
     let mut area = egui::ScrollArea::vertical().id_salt("cloud-rows").auto_shrink([false, false]).max_height(r.height());
+    // Scrolled while what was found is still on its way, it stays where it was put.
+    let turned = |i: &egui::InputState| i.smooth_scroll_delta.y != 0.0 && i.pointer.hover_pos().is_some_and(|p| r.contains(p));
+    if f.restore > 0 && !lines.is_waiting() && lines.is_searching() && (f.reveal || ui.input(turned)) {
+        f.restore = 0;
+    }
     // Back where it was, once what was there is.
     if f.restore > 0 && !lines.is_waiting() && (f.here.scroll <= 0.0 || !lines.is_searching()) {
         area = area.vertical_scroll_offset(f.here.scroll);
@@ -286,7 +291,14 @@ fn keys(ui: &mut Ui, r: Rect, f: &mut CloudForm, lines: &Lines, s: &Session, act
         return Some(Asked::Attach);
     }
     if pressed(ui, Key::Backspace) {
-        return Some(Asked::Up);
+        if f.here.query.is_empty() {
+            return Some(Asked::Up);
+        }
+        // What is typed is corrected, from its end, where the next ones go.
+        f.here.query.pop();
+        f.typed(ui);
+        f.to_search = true;
+        return None;
     }
     // Letters are for the search.
     let typed: String = ui.input(|i| i.events.iter().filter_map(|e| if let egui::Event::Text(t) = e { Some(t.as_str()) } else { None }).collect());

@@ -3644,6 +3644,7 @@ kind	Home	Privé
 	Attach {n} files	{n} bestanden bijvoegen
 	1 file, {size}	1 bestand, {size}
 	{n} files, {size}	{n} bestanden, {size}
+	{sum}, as copies only: a message holds at most {n} links	{sum}, alleen als kopie: een bericht bevat hoogstens {n} links
 	At most {n} files are attached at once.	Er worden hoogstens {n} bestanden tegelijk bijgevoegd.
 	A message holds at most {n} links.	Een bericht bevat hoogstens {n} links.
 	Elsewhere on Nextcloud	Elders op Nextcloud

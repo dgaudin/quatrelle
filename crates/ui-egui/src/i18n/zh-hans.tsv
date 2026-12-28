@@ -3654,6 +3654,7 @@ kind	Home	住宅
 	Attach {n} files	附加 {n} 个文件
 	1 file, {size}	1 个文件，{size}
 	{n} files, {size}	{n} 个文件，{size}
+	{sum}, as copies only: a message holds at most {n} links	{sum}，仅限副本：一封邮件最多包含 {n} 个链接
 	At most {n} files are attached at once.	一次最多附加 {n} 个文件。
 	A message holds at most {n} links.	一封邮件最多包含 {n} 个链接。
 	Elsewhere on Nextcloud	Nextcloud 的其他位置

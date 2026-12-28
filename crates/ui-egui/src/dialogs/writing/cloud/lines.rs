@@ -7,6 +7,7 @@
 //! Worked out when something of it changes, not at each frame ([`Lines::of`] keeps the last): a
 //! folder holds up to five thousand files.
 
+use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -87,7 +88,7 @@ impl Said {
     pub(super) fn again(&self) -> Option<bool> {
         match self {
             Said::NotAsked | Said::Refused(_) => Some(true),
-            Said::SearchNotAsked | Said::SearchFailed(_) => Some(false),
+            Said::SearchNotAsked | Said::SearchFailed(_) | Said::NoSearch => Some(false),
             _ => None,
         }
     }
@@ -180,30 +181,22 @@ fn listing(s: &Session, ask: Option<u64>) -> Option<&Listing> {
     s.cloud.listings.get(&ask?)?.listing.as_ref()
 }
 
-/// The places in `entries` of those `keep` keeps, in order: folders first, then by `sort`.
+/// The places in `entries` of those `keep` keeps, in order: folders first, then by `sort`, those
+/// it doesn't tell apart by name.
 fn ordered(entries: &[CloudEntry], sort: Sort, keep: impl Fn(&CloudEntry) -> bool) -> Vec<usize> {
-    let mut at: Vec<usize> = entries.iter().enumerate().filter(|(_, e)| keep(e)).map(|(i, _)| i).collect();
-    let of = |i: &usize| entries.get(*i);
-    // By name first, for those the column doesn't tell apart.
-    at.sort_by_cached_key(|i| of(i).map(|e| fold_word(&e.name).into_owned()));
-    match sort.by {
-        Column::Name if sort.down => at.reverse(),
-        Column::Name => {}
-        Column::Modified => at.sort_by_key(|i| of(i).map_or(0, |e| e.modified.unwrap_or(0))),
-        Column::Size => at.sort_by_key(|i| of(i).map_or(0, |e| if e.folder { 0 } else { e.size.unwrap_or(0) })),
-    }
-    if sort.by != Column::Name && sort.down {
-        // The other way, those told apart by nothing still from A.
-        at.reverse();
-        let same = |a: &usize, b: &usize| match (of(a), of(b)) {
-            (Some(a), Some(b)) if sort.by == Column::Modified => a.modified == b.modified,
-            (Some(a), Some(b)) => a.folder && b.folder || a.folder == b.folder && a.size == b.size,
-            _ => false,
+    let kept = entries.iter().enumerate().filter(|(_, e)| keep(e));
+    let mut kept: Vec<(usize, &CloudEntry, String)> = kept.map(|(at, e)| (at, e, fold_word(&e.name).into_owned())).collect();
+    kept.sort_by(|(_, a, a_name), (_, b, b_name)| {
+        let by = match sort.by {
+            Column::Name => a_name.cmp(b_name),
+            Column::Modified => a.modified.cmp(&b.modified),
+            // A folder's isn't shown.
+            Column::Size if a.folder => Ordering::Equal,
+            Column::Size => a.size.cmp(&b.size),
         };
-        at.chunk_by_mut(same).for_each(<[usize]>::reverse);
-    }
-    at.sort_by_key(|i| of(i).is_none_or(|e| !e.folder));
-    at
+        b.folder.cmp(&a.folder).then(if sort.down { by.reverse() } else { by }).then_with(|| a_name.cmp(b_name))
+    });
+    kept.into_iter().map(|(at, ..)| at).collect()
 }
 
 impl Lines {
@@ -274,7 +267,8 @@ impl Lines {
     /// What is found in the other folders, and what there is to say of it.
     fn elsewhere(lines: &mut Vec<Line>, key: &Key, s: &Session, term: Option<&str>, known: &HashSet<&str>, typed: &str, sort: Sort) {
         let refused = matches!(&key.found.1, State::Refused(why) if why == NO_SEARCH);
-        if !key.searches || refused {
+        // Asked again, it may have one after all.
+        if refused || !key.searches && !matches!(key.found.1, State::Waiting | State::Listed) {
             lines.push(Line::Said(Said::NoSearch));
             return;
         }

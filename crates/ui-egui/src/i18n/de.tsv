@@ -3646,6 +3646,7 @@ kind	Home	Privat
 	Attach {n} files	{n} Dateien anfügen
 	1 file, {size}	1 Datei, {size}
 	{n} files, {size}	{n} Dateien, {size}
+	{sum}, as copies only: a message holds at most {n} links	{sum}, nur als Kopie: Eine Nachricht enthält höchstens {n} Links
 	At most {n} files are attached at once.	Es werden höchstens {n} Dateien auf einmal angefügt.
 	A message holds at most {n} links.	Eine Nachricht enthält höchstens {n} Links.
 	Elsewhere on Nextcloud	Anderswo auf Nextcloud

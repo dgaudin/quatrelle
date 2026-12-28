@@ -3643,6 +3643,7 @@ kind	Home	בית
 	Attach {n} files	צרף {n} קבצים
 	1 file, {size}	קובץ אחד, {size}
 	{n} files, {size}	{n} קבצים, {size}
+	{sum}, as copies only: a message holds at most {n} links	{sum}, כעותק בלבד: הודעה מכילה לכל היותר {n} קישורים
 	At most {n} files are attached at once.	אפשר לצרף לכל היותר {n} קבצים בבת אחת.
 	A message holds at most {n} links.	הודעה מכילה לכל היותר {n} קישורים.
 	Elsewhere on Nextcloud	במקום אחר ב-Nextcloud

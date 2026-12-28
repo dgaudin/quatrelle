@@ -31,18 +31,21 @@ that name, in all the folders: they come under **Elsewhere on Nextcloud**, each 
 which its button (or a right-click) shows. Several words are looked for each on its own, in any
 order. Neither case nor, in what is shown already, accents count; for the other folders, accents are
 as the server compares them. Only names are looked in, never what the files contain. 200 results
-at most are shown, and a line says when there are more. A server that has no search says so: the
-folders still filter. Escape empties the search, then closes the window.
+at most are shown, and a line says when there are more. A server that has no search says so, with
+**Try again**: the folders still filter. Escape empties the search, then closes the window.
 
 **The list.** A click opens a folder; a click picks a file, or lets it go, and a double-click
 attaches (Ctrl and Shift work as elsewhere). The path over the list goes back to any of its folders;
 too long, it is cut in its middle, what is left out in a menu. The arrow at its left (Alt+Left)
 goes back to the screen before, where it was. **Name**, **Modified** and **Size** sort, folders
-always first. The keyboard does it all: the arrows from the search into the list, Enter to open or
-attach, Space to pick, Backspace to go up, Ctrl+F to come back to the search.
+always first. The keyboard does it all: the arrows from the search into the list, Enter to open a
+folder or attach (the files picked; the one it is on when none is), Space to pick, Backspace to take
+off the last letter typed, then to go up, Ctrl+F to come back to the search. A key kept down picks
+and attaches nothing more.
 
 **The files picked** stay under the list whatever it shows, each with its ×: files of several
-folders go together, 50 at most at once. They are of one account: choosing another asks before
+folders go together, 50 at most at once (past the 20 links a message holds, the window says that
+they go as copies only). They are of one account: choosing another asks before
 letting them go. The window's corner makes it bigger or smaller.
 
 Then:
@@ -50,7 +53,8 @@ Then:
 - **Attach** asks once for the files picked: **Share a link — the file stays on your Nextcloud**
   (the default) or **Attach a copy**. A choice that can't be made is greyed and says why: a file
   the server doesn't let the user share, or copies that would take the message over 25 MB. When
-  the server allows no public links, the files come as copies without a question.
+  the server allows no public links, the files come as copies without a question. **Cancel** there, or
+  Escape, comes back to the files, those picked still there.
 - What can't be listed is said in words (sign in again, the folder is gone, the server is busy),
   with **Try again**.
 

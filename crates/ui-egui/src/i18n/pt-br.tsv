@@ -3645,6 +3645,7 @@ kind	Home	Residencial
 	Attach {n} files	Anexar {n} arquivos
 	1 file, {size}	1 arquivo, {size}
 	{n} files, {size}	{n} arquivos, {size}
+	{sum}, as copies only: a message holds at most {n} links	{sum}, só como cópia: uma mensagem leva no máximo {n} links
 	At most {n} files are attached at once.	No máximo {n} arquivos são anexados de cada vez.
 	A message holds at most {n} links.	Uma mensagem leva no máximo {n} links.
 	Elsewhere on Nextcloud	Em outro lugar do Nextcloud

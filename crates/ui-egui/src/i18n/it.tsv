@@ -3645,6 +3645,7 @@ kind	Home	Casa
 	Attach {n} files	Allega {n} file
 	1 file, {size}	1 file, {size}
 	{n} files, {size}	{n} file, {size}
+	{sum}, as copies only: a message holds at most {n} links	{sum}, solo come copia: un messaggio contiene al massimo {n} link
 	At most {n} files are attached at once.	Si allegano al massimo {n} file alla volta.
 	A message holds at most {n} links.	Un messaggio contiene al massimo {n} link.
 	Elsewhere on Nextcloud	Altrove su Nextcloud

@@ -3645,6 +3645,7 @@ kind	Home	집
 	Attach {n} files	파일 {n}개 첨부
 	1 file, {size}	파일 1개, {size}
 	{n} files, {size}	파일 {n}개, {size}
+	{sum}, as copies only: a message holds at most {n} links	{sum}, 복사본으로만: 메시지 하나에는 링크를 최대 {n}개까지 넣을 수 있습니다
 	At most {n} files are attached at once.	한 번에 첨부할 수 있는 파일은 최대 {n}개입니다.
 	A message holds at most {n} links.	메시지 하나에는 링크를 최대 {n}개까지 넣을 수 있습니다.
 	Elsewhere on Nextcloud	Nextcloud의 다른 위치

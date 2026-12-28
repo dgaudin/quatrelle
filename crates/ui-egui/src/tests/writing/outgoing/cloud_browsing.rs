@@ -12,8 +12,9 @@ use quatrelle_engine::model::{NextcloudCaps, NextcloudError};
 
 use super::cloud::{ACCOUNT, allowed, click_with, connected, file, folder_entry, named_at, right_click};
 use super::*;
-use crate::dialogs::CloudStep;
 use crate::tests::writing::markdown::writing;
+
+mod astray;
 
 const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
 
@@ -26,10 +27,13 @@ fn texts(shapes: &[egui::Shape]) -> Vec<String> {
     shapes.iter().filter_map(text).collect()
 }
 
+#[track_caller]
 fn at(ctx: &egui::Context, a: &mut MailApp, text: &str) -> egui::Pos2 {
-    settled_text_at(ctx, a, text, SIZE).unwrap_or_else(|| panic!("{text:?} is drawn: {:?}", drawn(ctx, a)))
+    let Some(at) = settled_text_at(ctx, a, text, SIZE) else { panic!("{text:?} is drawn: {:?}", drawn(ctx, a)) };
+    at
 }
 
+#[track_caller]
 fn click(ctx: &egui::Context, a: &mut MailApp, text: &str) {
     let at = at(ctx, a, text);
     click_at(ctx, a, at, 1, SIZE);
@@ -273,16 +277,19 @@ fn typing_a_letter_at_a_time_asks_once() {
     pause(&ctx, &mut a);
     note(&a);
     assert_eq!(waiting(&a).iter().map(|(_, of)| of.clone()).collect::<Vec<_>>(), [named("con"), named("contrat")], "the last one waits its turn");
-    answer(&mut a, &named("contrat"), Ok(vec![file("/a", "Contrat.pdf", 1)]));
-    // The first answers after it.
+    // The first answers: what it found is shown as far as it is what is typed now.
     answer(&mut a, &named("con"), Ok(vec![file("/b", "Conseil.pdf", 1), file("/b", "Contrat.old", 1)]));
     pause(&ctx, &mut a);
     note(&a);
     let now = drawn(&ctx, &mut a);
-    assert!(
-        now.contains(&"Contrat.pdf".to_string()) && !now.contains(&"Conseil.pdf".to_string()) && !now.contains(&"Contrat.old".to_string()),
-        "{now:?}"
-    );
+    assert!(now.contains(&"Contrat.old".to_string()) && !now.contains(&"Conseil.pdf".to_string()), "{now:?}");
+    assert!(now.iter().any(|t| t.starts_with("Searching")), "{now:?}");
+    // Then the last, which alone counts.
+    answer(&mut a, &named("contrat"), Ok(vec![file("/a", "Contrat.pdf", 1)]));
+    pause(&ctx, &mut a);
+    note(&a);
+    let now = drawn(&ctx, &mut a);
+    assert!(now.contains(&"Contrat.pdf".to_string()) && !now.contains(&"Contrat.old".to_string()), "{now:?}");
     assert_eq!(asked.len(), 2, "two searches, not seven");
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -381,6 +388,18 @@ fn without_a_search_the_folders_still_filter() {
     assert!(waiting(&a).is_empty(), "never asked again");
     click(&ctx, &mut a, "Recent");
     assert!(waiting(&a).is_empty(), "greyed");
+    // It may have been a proxy's answer: asked again when the user says so, and only then.
+    click(&ctx, &mut a, "Try again");
+    answer(&mut a, &named("contrat"), Err(NextcloudError::Failed(NO_SEARCH.into())));
+    pause(&ctx, &mut a);
+    assert!(waiting(&a).is_empty() && drawn(&ctx, &mut a).iter().any(|t| t == said), "said again");
+    click(&ctx, &mut a, "Try again");
+    answer(&mut a, &named("contrat"), Ok(vec![file("/a", "Contrat 2.pdf", 1)]));
+    at(&ctx, &mut a, "Contrat 2.pdf");
+    pause(&ctx, &mut a);
+    assert!(waiting(&a).is_empty(), "found once");
+    click(&ctx, &mut a, "Recent");
+    assert_eq!(waiting(&a).last().map(|(_, of)| of.clone()), Some(Place::Recent), "offered again");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -446,66 +465,6 @@ fn the_keyboard_alone_finds_and_attaches() {
     press(&ctx, &mut a, Key::Enter);
     click(&ctx, &mut a, "OK");
     assert_eq!(attached(&a), ["/Plans/Plan A.pdf", "/Zebra.pdf"]);
-    let _ = std::fs::remove_dir_all(dir);
-}
-
-/// A key pressed and kept down: once, then again as the system repeats it, a frame each. Let go
-/// at the end.
-fn hold(ctx: &egui::Context, a: &mut MailApp, k: Key, times: usize) {
-    let event = |pressed| Event::Key { key: k, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
-    for _ in 0..times {
-        frame(ctx, a, vec![event(true)]);
-        frame(ctx, a, vec![]);
-    }
-    frame(ctx, a, vec![event(false)]);
-}
-
-/// Enter kept down in the search looks for what is typed and goes to the list, no more: no file
-/// is picked, nothing is attached. On a folder it opens that one alone; on a file it asks how,
-/// and answers neither that nor the link's rights: each takes an Enter of its own.
-#[test]
-fn enter_kept_down_attaches_nothing_nobody_chose() {
-    let (mut a, dir, ctx) = opened("cloud-held");
-    // A server that asks for a password: the rights come after the question.
-    connected(&mut a, cloud::LinkPolicy { allowed: true, password_asked: true, ..Default::default() });
-    answer(&mut a, &Place::Recent, Ok(vec![file("/Pay", "Salaries 2026.ods", 10), file("/", "x.txt", 1)]));
-    at(&ctx, &mut a, "Salaries 2026.ods");
-    type_text(&ctx, &mut a, "sal");
-    hold(&ctx, &mut a, Key::Enter, 8);
-    let form = |a: &MailApp| match &a.ui.dialog {
-        Some(Dialog::CloudFiles(f)) => (f.step, f.picked.len()),
-        _ => panic!("still open"),
-    };
-    assert_eq!(form(&a), (CloudStep::Browse, 0), "nothing picked");
-    assert!(attached(&a).is_empty());
-    // Space kept down picks it, and doesn't let it go in turn.
-    hold(&ctx, &mut a, Key::Space, 2);
-    assert_eq!(form(&a), (CloudStep::Browse, 1));
-    hold(&ctx, &mut a, Key::Enter, 8);
-    assert_eq!(form(&a).0, CloudStep::Question, "asked how, and not answered");
-    hold(&ctx, &mut a, Key::Enter, 8);
-    assert_eq!(form(&a).0, CloudStep::Rights, "the rights shown, and not agreed to");
-    assert!(attached(&a).is_empty(), "no link yet");
-    hold(&ctx, &mut a, Key::Enter, 8);
-    assert!(a.ui.dialog.is_none(), "an Enter of its own");
-    assert_eq!(attached(&a), ["/Pay/Salaries 2026.ods"]);
-    let _ = std::fs::remove_dir_all(dir);
-}
-
-/// Enter in a link's note starts a new line there: the link isn't made.
-#[test]
-fn enter_in_a_links_note_is_a_new_line() {
-    let (mut a, dir, ctx) = in_root("cloud-note", vec![file("/", "Plan.pdf", 1)]);
-    connected(&mut a, cloud::LinkPolicy { allowed: true, password_asked: true, ..Default::default() });
-    click(&ctx, &mut a, "Plan.pdf");
-    click(&ctx, &mut a, "Attach 1 file");
-    click(&ctx, &mut a, "OK");
-    click(&ctx, &mut a, "For those who open the link");
-    type_text(&ctx, &mut a, "Page 3");
-    press(&ctx, &mut a, Key::Enter);
-    let Some(Dialog::CloudFiles(f)) = &a.ui.dialog else { panic!("still open") };
-    assert_eq!(f.rights.note, "Page 3\n");
-    assert!(attached(&a).is_empty());
     let _ = std::fs::remove_dir_all(dir);
 }
 

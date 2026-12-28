@@ -3657,6 +3657,7 @@ kind	Home	住家
 	Attach {n} files	附加 {n} 個檔案
 	1 file, {size}	1 個檔案，{size}
 	{n} files, {size}	{n} 個檔案，{size}
+	{sum}, as copies only: a message holds at most {n} links	{sum}，僅限複本：一封郵件最多包含 {n} 個連結
 	At most {n} files are attached at once.	一次最多附加 {n} 個檔案。
 	A message holds at most {n} links.	一封郵件最多包含 {n} 個連結。
 	Elsewhere on Nextcloud	Nextcloud 的其他位置
