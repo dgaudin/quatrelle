@@ -275,6 +275,7 @@ impl Session {
         let encrypted = a.encrypted && can;
         // The reply's own copy (the quote's pictures are put in it), the one shown left as it is.
         let shown = Some(a.parsed.clone());
+        let read = a.parsed.clone();
         let mut parsed = Arc::unwrap_or_clone(a.parsed);
         // Answered from an account that can send (not the data file it's in).
         let account = self.sending_account(a.account.clone());
@@ -344,7 +345,7 @@ impl Session {
             quote,
             ..Default::default()
         });
-        self.place_original(original);
+        self.place_original(original, a.key, read);
         self.dress_compose();
         self.style_signature();
         if let Some(c) = self.compose.as_mut() {

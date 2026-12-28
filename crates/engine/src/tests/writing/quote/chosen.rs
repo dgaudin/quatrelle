@@ -103,39 +103,83 @@ fn a_draft_keeps_its_original_set_off() {
     done(s);
 }
 
-/// An original in plain text stays in the text: its lines, its header's too, moved in or begun with
-/// the sign; what's above the line isn't.
+/// An original in plain text: a line down its side is drawn as beside one in HTML, its header in the
+/// box, and in the plain-text version its lines begin with the sign, each as it was; moved in, it stays
+/// in the text.
 #[test]
-fn an_original_in_plain_text_is_set_off_line_by_line() {
+fn an_original_in_plain_text_is_set_off_too() {
     let mut s = sample_session("original-plain");
     open_plain(&mut s);
     sign_as(&mut s, "Sam Rivers");
     s.run("mail.reply", &json!({})).unwrap();
     let before = s.compose.clone().unwrap();
     s.run("compose.discard", &json!({})).unwrap();
-    s.run("options.original", &json!({"reply": "prefix"})).unwrap();
+    s.run("options.original", &json!({"reply": "prefix", "sign": "|"})).unwrap();
     s.run("mail.reply", &json!({})).unwrap();
     let c = s.compose.clone().unwrap();
     let at = before.body.split('\n').position(|l| l.starts_with("From: ")).unwrap();
-    for (n, (was, now)) in before.body.split('\n').zip(c.body.split('\n')).enumerate() {
-        let want = match (n < at, was.is_empty()) {
-            (true, _) => was.to_string(),
-            (false, true) => ">".into(),
-            (false, false) => format!("> {was}"),
-        };
-        assert_eq!(now, want, "line {n}");
-    }
-    assert_eq!(c.body.split('\n').count(), before.body.split('\n').count());
-    // The header's labels are bold as they were, the sign isn't.
-    let from = c.body.find("> From:").map(|b| c.body[..b].chars().count()).unwrap();
-    assert_eq!((c.styles.style(from).bold, c.styles.style(from + 2).bold), (false, true));
+    assert!(!c.body.contains("From:") && c.body.contains("Sam Rivers"), "{}", c.body);
+    let (text, html, _) = c.bodies();
+    let html = html.unwrap();
+    assert_eq!((html.matches("quatrelle-lined").count(), html.matches("<b>From:</b>").count()), (1, 1), "{html}");
+    let boxed = html.split("quatrelle-lined").nth(1).unwrap();
+    assert!(boxed.contains("From:") && !boxed.contains(">| ") && !html.split("quatrelle-lined").next().unwrap().contains("From:"), "{html}");
+    let want: Vec<String> = before.body.trim_end().split('\n').skip(at).map(|l| if l.is_empty() { "|".into() } else { format!("| {l}") }).collect();
+    let from = text.split('\n').position(|l| l.starts_with("| From: ")).unwrap();
+    assert_eq!(text.trim_end().split('\n').skip(from).collect::<Vec<_>>(), want, "each line as it was");
+    // Kept as a draft and opened again, it's set off as it was, once.
+    s.run("compose.update", &json!({"subject": "Set off in plain"})).unwrap();
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    s.compose = None;
+    s.run("folder.open", &json!({"account": "sample", "folder": "Drafts"})).unwrap();
+    let draft = key_of(&s, "Set off in plain");
+    s.run("draft.edit", &draft).unwrap();
+    let c = s.compose.clone().unwrap();
+    let (again, html, _) = c.bodies();
+    assert_eq!((again.trim(), html.unwrap().matches("quatrelle-lined").count()), (text.trim(), 1));
     s.run("compose.discard", &json!({})).unwrap();
+    open_plain(&mut s);
 
     s.run("options.original", &json!({"reply": "indent"})).unwrap();
     s.run("mail.reply", &json!({})).unwrap();
     let c = s.compose.clone().unwrap();
     assert_eq!(c.body, before.body);
     assert_eq!((c.styles.para(0).indent, c.styles.para(at).indent, c.styles.para(at + 2).indent), (0, 1, 1));
+    done(s);
+}
+
+/// Every space, tab, blank line and mark of a plain-text original is in the plain text of the reply as
+/// it came, after its sign; in its HTML what looks like a tag is text, and the editor has it so too.
+#[test]
+fn a_plain_original_marked_down_its_side_loses_nothing() {
+    let mut s = sample_session("original-exact");
+    let body = "    four spaces\r\na  b\r\n\tone tab\r\n\r\n\r\n* a star\r\n- a dash\r\n1. one\r\n<b>not bold</b> & co\r\n> older\r\n-- \r\nAnn\r\n";
+    let raw = format!(
+        "From: Ann <ann@x.example>\r\nTo: me@x.example\r\nSubject: Exact\r\nMessage-ID: <e1@x.example>\r\nDate: Mon, 26 Oct 2026 10:07:00 +0000\r\n\r\n{body}"
+    );
+    let key = open_in_inbox(&mut s, raw.as_bytes(), 9507);
+    let mut texts = Vec::new();
+    for code in ["include", "prefix"] {
+        s.run("options.original", &json!({"reply": code, "sign": "|"})).unwrap();
+        s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+        s.run("mail.reply", &json!({})).unwrap();
+        let c = s.compose.clone().unwrap();
+        let (text, html, _) = c.bodies();
+        assert!(html.unwrap().contains("&lt;b&gt;not bold&lt;/b&gt; &amp; co"), "{code}");
+        if let Some(q) = &c.quote {
+            assert_eq!((q.cells(), c.body.contains("four spaces")), (1, false));
+            assert!(q.cell(0).unwrap().0.contains("    four spaces\na  b\n"));
+        }
+        texts.push(text.trim_end().to_string());
+        s.run("compose.discard", &json!({})).unwrap();
+    }
+    let original = |text: &str, from: &str| text.split_once(from).unwrap().1.to_string();
+    let was: Vec<String> = original(&texts[0], "Subject: Exact\n").split('\n').map(str::to_string).collect();
+    let now: Vec<String> = original(&texts[1], "| Subject: Exact\n")
+        .split('\n')
+        .map(|l| l.strip_prefix("| ").or_else(|| l.strip_prefix('|')).unwrap_or("not marked").to_string())
+        .collect();
+    assert_eq!(now, was);
     done(s);
 }
 
@@ -229,8 +273,9 @@ fn the_originals_words_are_never_the_writers() {
     done(s);
 }
 
-/// An original marked with a sign is known by the one it has, not by the one chosen since: its
-/// signature isn't the reply's, its words aren't rewritten nor looked in for an attachment.
+/// An original marked with a sign in the text (a draft of 1.15's) is known by the one it has, not by
+/// the one chosen since: its signature isn't the reply's, its words aren't rewritten nor looked in
+/// for an attachment.
 #[test]
 fn an_original_marked_before_the_sign_changed_is_still_the_original() {
     let mut s = sample_session("original-sign-changed");
@@ -238,10 +283,13 @@ fn an_original_marked_before_the_sign_changed_is_still_the_original() {
     s.run("signatures.save", &json!({"name": "Short", "signature": "S."})).unwrap();
     let raw = b"From: Ann <ann@x.example>\r\nTo: me@x.example\r\nSubject: Rates\r\nMessage-ID: <s1@x.example>\r\nDate: Mon, 26 Oct 2026 10:07:00 +0000\r\n\r\nSee attached.\r\n\r\nSam Rivers\r\nGreen Lantern\r\n";
     let key = open_in_inbox(&mut s, raw, 9504);
-    s.run("options.original", &json!({"reply": "prefix", "sign": "|"})).unwrap();
     s.run("list.open", &json!({"key": key.to_id()})).unwrap();
     s.run("mail.reply", &json!({})).unwrap();
-    s.run("options.original", &json!({"sign": ">"})).unwrap();
+    let c = s.compose.as_mut().unwrap();
+    let (own, original) = c.body.split_once("From: ").unwrap();
+    let marked: Vec<String> = format!("From: {original}").split('\n').map(|l| if l.is_empty() { "|".into() } else { format!("| {l}") }).collect();
+    c.body = format!("{own}{}", marked.join("\n"));
+    c.styles.fit(&c.body.clone());
     let c = s.compose.clone().unwrap();
     assert!(c.body.contains("| From: Ann"), "{}", c.body);
     assert!(!s.has_written_text(), "nothing of the writer's to rewrite");

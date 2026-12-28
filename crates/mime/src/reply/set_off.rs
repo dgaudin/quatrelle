@@ -26,9 +26,8 @@ pub enum SetOff {
 const INDENTED: &str = "<blockquote class=\"quatrelle-indented\" style=\"margin:5pt 0 5pt 30pt\">";
 const CLOSED: &str = "</blockquote>";
 /// The line is a box's of its own inside, written the way Outlook writes its own beside an
-/// original: the one of a `blockquote` with no margin didn't show in Outlook (its recipient's
-/// window, not a page of Microsoft's, says so; that this one does is supposed). The `blockquote`
-/// stays, by which mail apps know what's quoted.
+/// original. Outlook shows it, round paragraphs and tables, as it shows the one 1.15 wrote (tried
+/// in Outlook). The `blockquote` stays, by which mail apps know what's quoted.
 const LINED: &str = "<blockquote class=\"quatrelle-lined\" style=\"margin:5pt 0; border:none; padding:0\">\
                      <div style=\"border:none; border-left:solid #2b579a 1.5pt; padding:0cm 0cm 0cm 6.0pt\">";
 const LINED_CLOSED: &str = "</div></blockquote>";

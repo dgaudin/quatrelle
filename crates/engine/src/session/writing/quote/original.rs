@@ -5,7 +5,7 @@
 //! or left out. An answer is made with its original in it; what was chosen is then done to it.
 
 use mime::SetOff;
-use mime::rich::{self, Style, Styles};
+use mime::rich::{self, Styles};
 
 use super::*;
 use crate::session::prefs::Original;
@@ -64,13 +64,21 @@ impl Session {
         self.prefs.defaults.original(mode) == Original::Leave
     }
 
-    /// The answer just started, its original as `chosen`.
-    pub(in crate::session::writing) fn place_original(&mut self, chosen: Chosen) {
+    /// The answer just started, its original (message `key`, as `shown`) as `chosen`.
+    pub(in crate::session::writing) fn place_original(&mut self, chosen: Chosen, key: MessageKey, shown: Arc<mime::Parsed>) {
         let sign = self.prefs.defaults.sign().to_string();
         let Some(c) = self.compose.as_mut() else { return };
         match chosen {
             Chosen::Included(Original::Indent) => c.set_original_off(SetOff::Indent, &sign),
-            Chosen::Included(Original::Prefix) => c.set_original_off(SetOff::Line, &sign),
+            Chosen::Included(Original::Prefix) => {
+                // One that came in plain text is kept apart as one in HTML is, its header and its
+                // text as one block, for the line down its side to be drawn: the sign before each
+                // of its lines is the plain text's alone. (The HTML had the signs, and no line.)
+                if c.quote.is_none() && c.original_start().is_some() {
+                    c.quote = Some(Arc::new(Quote { key, parsed: shown, ..Default::default() }));
+                }
+                c.set_original_off(SetOff::Line, &sign);
+            }
             Chosen::Included(_) => {}
             Chosen::Attached(file) => {
                 c.leave_original_out();
@@ -94,49 +102,29 @@ impl Compose {
         rich::splice(&mut self.body, &mut self.styles, end..usize::MAX, "", &Styles::plain(""));
     }
 
-    /// The original of a reply or forward set off. Kept in HTML, its header goes in the box with
-    /// it; in the text, its lines are.
+    /// The original of a reply or forward set off. Kept apart, its header goes in the box with it;
+    /// in the text, its lines are moved in.
     fn set_original_off(&mut self, how: SetOff, sign: &str) {
         self.styles.fit(&self.body);
         let Some(at) = self.original_start() else { return };
-        if let Some(q) = self.quote.as_mut() {
-            // After the line (an empty paragraph) and its line break: who sent it to whom and when.
-            let from = at.saturating_add(1);
-            let (header, styles) = rich::slice(&self.body, &self.styles, from..usize::MAX);
-            let q = Arc::make_mut(q);
-            q.set_off = how;
-            q.sign = if sign == mime::QUOTE_SIGN { String::new() } else { sign.to_string() };
-            q.put_first(&rich::to_html_in(&format!("{header}\n"), &styles, self.size));
-            rich::splice(&mut self.body, &mut self.styles, at..usize::MAX, "", &Styles::plain(""));
-            return;
-        }
-        let line = self.body.chars().take(at).filter(|c| *c == '\n').count();
-        if how == SetOff::Indent {
+        let Some(q) = self.quote.as_mut() else {
             let n = self.body.chars().count();
             self.styles.relayout(&self.body, at.saturating_add(1)..n, |p| p.indent = p.indent.saturating_add(1));
             return;
+        };
+        // After the line (an empty paragraph) and its line break: who sent it to whom and when.
+        let from = at.saturating_add(1);
+        let (header, styles) = rich::slice(&self.body, &self.styles, from..usize::MAX);
+        let q = Arc::make_mut(q);
+        q.set_off = how;
+        q.sign = if sign == mime::QUOTE_SIGN { String::new() } else { sign.to_string() };
+        let html = rich::to_html_in(&format!("{header}\n"), &styles, self.size);
+        // Nothing of it yet: it came in plain text, all of it here.
+        if q.blocks.is_empty() {
+            q.put_plain(&header, &styles, html)
+        } else {
+            q.put_first(&html)
         }
-        // The sign before each line under the rule, in one go: the original may be long.
-        let plain = self.styles.intern(Style::default());
-        let mark = format!("{sign} ");
-        let mut body = String::with_capacity(self.body.len().saturating_mul(2));
-        let mut chars: Vec<u16> = Vec::with_capacity(self.styles.chars.len().saturating_mul(2));
-        let mut was = self.styles.chars.iter().copied();
-        for (n, text) in self.body.split('\n').enumerate() {
-            if n > 0 {
-                body.push('\n');
-                chars.push(was.next().unwrap_or(plain));
-            }
-            if n > line {
-                let mark = if text.is_empty() { sign } else { mark.as_str() };
-                body.push_str(mark);
-                chars.extend(std::iter::repeat_n(plain, mark.chars().count()));
-            }
-            body.push_str(text);
-            chars.extend(was.by_ref().take(text.chars().count()));
-        }
-        self.body = body;
-        self.styles.chars = chars;
-        self.styles.fit(&self.body);
+        rich::splice(&mut self.body, &mut self.styles, at..usize::MAX, "", &Styles::plain(""));
     }
 }

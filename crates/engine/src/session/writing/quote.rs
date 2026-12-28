@@ -82,6 +82,28 @@ impl Quote {
         self.html.insert_str(0, html);
     }
 
+    /// An original that came in plain text, its header over it, as the one block of it: `text` as
+    /// it is, its spaces, its tabs and its blank lines (read back from its HTML, they weren't the
+    /// same), and the bold of the header's labels; `html`, the same as it goes out.
+    pub(super) fn put_plain(&mut self, text: &str, styles: &Styles, html: String) {
+        let mut at = 0usize;
+        let mut lines: mime::RichText = Vec::new();
+        for line in text.split('\n') {
+            let mut spans: Vec<mime::Span> = Vec::new();
+            for c in line.chars() {
+                let bold = styles.style(at).bold;
+                at = at.saturating_add(1);
+                match spans.last_mut().filter(|s| s.bold == bold) {
+                    Some(s) => s.text.push(c),
+                    None => spans.push(mime::Span { text: c.to_string(), bold, ..Default::default() }),
+                }
+            }
+            at = at.saturating_add(1);
+            lines.push(spans);
+        }
+        (self.blocks, self.html) = (vec![Block::Text(lines)], html);
+    }
+
     /// How many blocks of text it has.
     pub fn cells(&self) -> usize {
         text_blocks(&self.blocks).len()
