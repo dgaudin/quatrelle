@@ -158,14 +158,16 @@ A value that is not a plausible Webex id is dropped when read.
 
 ## 6. What a real account must still confirm of the meetings
 
-The tests run against a fake Webex only; no real server was called. With an integration
-registered, confirm once:
+The tests run against a fake Webex. **Seen on a real one**, with an organisation's account, on 28 December
+2026: the browser sign-in; a meeting made, its link and number in the appointment, on the site at the right
+time; the appointment deleted. It showed what the fake didn't: a time is refused unless its offset is its time
+zone's (`2026-12-29T00:00:00+01:00` with `Europe/Paris`, never the same instant in UTC); the fake refuses it too
+now. Still to be confirmed:
 
-1. The browser sign-in works on port 53683, and Options shows the account.
-2. **Create:** New Webex meeting returns a link, number, password and video address, and the
-   meeting is on the site with the title, times and time zone.
-3. **Update:** moving the appointment moves the meeting.
-4. **Delete:** deleting the appointment removes the meeting.
+1. **Update:** moving the appointment moves the meeting.
+2. That the meeting is gone from the site once its appointment is deleted.
+3. A meeting that repeats: `"recurrence"` as it's sent.
+4. A time zone at UTC's own offset (London's in winter), whose times are sent with `Z`.
 5. Removing a repeat sends `"recurrence": null` and Webex accepts it.
 6. An appointment with guests sends no second invitation from Webex.
 7. On a real on-premises Exchange, the extended property `WebexId` is stored with the
@@ -398,7 +400,10 @@ The messaging is tested against a fake Webex, and was tried once on a real one: 
 24 December 2026. **Seen there**: the sign-in with the permissions of section 1 and no full access; spaces
 and messages listed the newest first; a new message told within a minute; a mention read and written, and
 what is typed (`*`, `_`, `<@all>`) kept as text; answers, edits and deletions; files both ways, by their
-names; a first message to an address; signing out, which leaves nothing on the computer. Reading through the
+names; a first message to an address; signing out, which leaves nothing on the computer. **Seen with an
+organisation's account**, on 28 December 2026, reading only: a hundred spaces, listed the most recently active
+first; a thousand messages in one page; spaces of dozens of people; no answer about a limit in a check's
+requests; a token for 14 days, renewed for 90. Reading through the
 API leaves a space unread in the Webex application, and doesn't show you among those who read it.
 
 What is supposed of the real one is written in one place in the code
@@ -406,12 +411,12 @@ What is supposed of the real one is written in one place in the code
 
 1. Whether adding the messages' scopes to an integration keeps the meetings signed in, and the exact code
    of an administrator's refusal.
-2. A space of an organisation, with hundreds of people and thousands of messages.
+2. A space of an organisation with hundreds of people (one of fifty was read).
 3. What moves a space's `lastActivity`: a message, an edit, a deletion, someone joining. If it doesn't
    follow messages, new ones are found all the same, later (`docs/sync.md`). And whether a message shows in
    its space as soon as it moves it: `webex check --say` says after how long each does. Quatrelle allows a
    minute.
-4. The most messages in a page, and what Webex says at 20 requests a minute.
+4. What Webex says at 20 requests a minute.
 5. A mention of everyone, in a message's HTML and as it is sent.
 6. What an answer to an answer becomes, and a thread whose first message is deleted.
 7. What the 7,439 bytes of the longest message count.

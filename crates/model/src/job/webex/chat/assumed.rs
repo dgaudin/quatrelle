@@ -4,15 +4,16 @@
 //! it is known: a line of `quatrelle-cli webex check` (`docs/webex.md`, section 7), or a try. A line that
 //! proves wrong is put right here, and nowhere else.
 //!
-//! **Seen** marks what a real account (a free one) showed on 24 December 2026; the rest still waits for one.
+//! **Seen** marks what a real account showed: a free one on 24 December 2026, an organisation's on the
+//! 28th; the rest still waits for one.
 
 use crate::pim::teams::ChatMessage;
 
-/// The messages asked for in a page (`max`), and the spaces: of the listing that is read often, and of
-/// the whole one. As many as make the fewest requests: a hundred messages fill what was missed, and what is
-/// scrolled up to, in half the requests fifty would take. Webex says no more than 1,000 spaces, and nothing
-/// of the most messages: given fewer, the rest is asked for. The check: `messages, N asked for`, `spaces,
-/// the 100 most recently active`, `spaces, all`.
+/// (Seen, and 1,000 messages in one page.) The messages asked for in a page (`max`), and the spaces: of
+/// the listing that is read often, and of the whole one. As many as make the fewest requests: a hundred
+/// messages fill what was missed, and what is scrolled up to, in half the requests fifty would take. Webex
+/// says no more than 1,000 spaces, and nothing of the most messages: given fewer, the rest is asked for.
+/// The check: `messages, N asked for`, `spaces, the 100 most recently active`, `spaces, all`.
 pub const PAGE: usize = 100;
 pub const LIST: usize = 100;
 pub const WHOLE: usize = 1_000;
