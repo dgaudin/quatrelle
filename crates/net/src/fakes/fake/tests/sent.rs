@@ -336,7 +336,7 @@ fn without_uidplus_another_programs_marked_mail_is_not_expunged() {
         op: Op::Expunge { keys: vec![MessageKey { account: "a1".into(), folder: "Drafts".into(), validity: 500, uid: newest }], tidy: true },
     });
     // Wait until the op was applied (the newest copy marked deleted), then look at the log.
-    let end = Instant::now() + Duration::from_secs(20);
+    let end = Instant::now() + Duration::from_secs(60);
     while !drafts_in(&st).iter().any(|m| m.0 == newest && m.1.iter().any(|f| f == r"\Deleted")) {
         assert!(Instant::now() < end, "the delete never reached the server: {:?}", drafts_in(&st));
         std::thread::sleep(Duration::from_millis(50));

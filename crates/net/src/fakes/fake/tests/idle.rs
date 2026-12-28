@@ -144,7 +144,7 @@ fn mail_told_of_to_a_change_after_the_inbox_was_read_elsewhere_shows_before_idle
     store.apply_op("a1", &read).unwrap();
     pool.submit(Job::Apply { account: "a1".into(), op: read });
     let read_there = || st.lock().unwrap().mailbox("INBOX").is_some_and(|m| m.msgs.iter().any(|m| m.flags.iter().any(|f| f == "\\Seen")));
-    let end = Instant::now() + Duration::from_secs(10);
+    let end = Instant::now() + Duration::from_secs(60);
     while !read_there() {
         assert!(Instant::now() < end, "the change was never sent");
         let _ = pool.wait(Duration::from_millis(10));

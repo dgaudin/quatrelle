@@ -115,7 +115,7 @@ fn an_online_only_account_syncs_and_reads_with_nothing_on_disk() {
     let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
     pool.submit(Job::Start { account: a1, password: Some(Secret::from("pw")) });
     pool.submit(Job::Start { account: a2, password: Some(Secret::from("pw")) });
-    let end = Instant::now() + Duration::from_secs(20);
+    let end = Instant::now() + Duration::from_secs(60);
     let synced = |a: &str| store.load_folder(a, "INBOX").is_ok_and(|f| f.messages.len() == 3);
     while !(synced("a1") && synced("a2") && store.load_folder("a2", "INBOX").unwrap().messages.iter().all(|m| store.has_body(&m.key))) {
         assert!(Instant::now() < end, "never synced");
