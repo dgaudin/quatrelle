@@ -181,6 +181,9 @@ impl Shared {
         let came = Came(self.clone(), self.leaves(note));
         let (me, note, clicks) = (self.clone(), note.clone(), clicks.clone());
         off_thread(std::thread::Builder::new().name("notify".into()), "notification", move || {
+            // The whole of it comes along, not its number alone (a closure takes what it names, a
+            // number by a copy): left behind, it said the notification had come before it left.
+            let came = came;
             let shown = me.link(open, &clicks, locked).and_then(|link| me.show(&link, &note, came.1, words, &clicks, locked));
             if let Err(e) = shown {
                 log::warn!("notification: {e}");

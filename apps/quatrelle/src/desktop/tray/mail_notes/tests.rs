@@ -332,6 +332,26 @@ fn a_strangers_words_are_not_kept_whole() {
     held(&me.up).leaving.comes(way);
 }
 
+/// Sent as the window sends it, by a thread of its own, the server slower than the window: it stays
+/// up, and is on its way no more. (Said to have come as soon as the window had sent it, it was
+/// closed the moment it showed: its sound was heard and nothing seen.)
+#[test]
+fn one_sent_from_the_window_stays_up() {
+    let (me, _link, server, clicks) = with(&["actions"], true, None, unlocked);
+    held(&server.seen).slow = true;
+    me.send(&note(1), &clicks, || Err(zbus::Error::Unsupported), unlocked);
+    soon("asked for", || server.shown().len() == 1);
+    assert!(held(&me.up).leaving.any(), "on its way until its number is known");
+    held(&server.seen).slow = false;
+    soon("come", || !held(&me.up).leaving.any());
+    soon("up", || held(&me.up).list.len() == 1);
+    assert_eq!(server.closed(), Vec::<u32>::new());
+    // One that can't be shown is on its way no more either.
+    let nowhere = Shared::default();
+    nowhere.send(&note(2), &clicks, || Err(zbus::Error::Unsupported), unlocked);
+    soon("given up", || !held(&nowhere.up).leaving.any());
+}
+
 /// Taken back (its mail read, its account taken off, the window closed) before the server gave its
 /// number: closed as the number comes, not left up. Another account's stays.
 #[test]
