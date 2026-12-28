@@ -138,7 +138,7 @@ impl Session {
     /// be ahead or behind the user's, nor Exchange's other appointments of a series
     /// (`UID#start`). None in `account`: nothing.
     pub(super) fn answered_copy(&self, account: &str, uid: &str) -> Vec<CalEvent> {
-        let Some((found, copy)) = self.find_event(uid) else { return Vec::new() };
+        let Some((found, copy)) = self.find_event(uid).or_else(|| self.lone_part(uid)) else { return Vec::new() };
         if found != account {
             return Vec::new();
         }

@@ -503,12 +503,14 @@ impl Session {
 
     /// Answer an invitation already in the calendar (from the event form). Someone else's meeting
     /// answered, its invitations in the Inbox go to Deleted Items, as when answered in the
-    /// message; the user's own meetings are left alone. `how` the organizer is told, as
+    /// message; the user's own meetings are left alone. An occurrence they were invited to without
+    /// its series is answered too, when it's the only one. `how` the organizer is told, as
     /// [`Session::respond_to_invite`]'s.
     pub(crate) fn respond_to_event(&mut self, uid: &str, answer: &str, how: &Telling) -> CmdResult {
         let stat = partstat(answer).ok_or_else(|| CmdError::Params(format!("`{answer}`: answer accepted, tentative or declined")))?;
         let (account, calendar, theirs, real) = self
             .find_event(uid)
+            .or_else(|| self.lone_part(uid))
             .map(|(a, e)| {
                 // No organizer known (an Exchange colleague's meeting names them by an internal
                 // address) counts as someone else's.
@@ -549,11 +551,13 @@ impl Session {
     /// [`Session::respond_to_event`]'s answer, by mail: in the calendar, and to the organizer
     /// unless a new time is proposed instead ([`Session::propose_time`]).
     fn answer_event(&mut self, account: &str, uid: &str, stat: &str, how: &Telling) -> CmdResult {
-        let organized = self.pim.get(account).and_then(|p| p.events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id.is_none()));
+        let parts = || self.pim.get(account).into_iter().flat_map(|p| p.events.iter()).filter(|e| e.event.uid == uid);
+        let organized = parts().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts().next());
         let sent = self.answer_goes(account, organized.map(|e| &e.event), how)?;
         let me = self.account(account).map(|a| a.config.email.clone()).unwrap_or_default();
         let mine = self.mine(account);
-        let mut master = None;
+        // The meeting, or the one occurrence the user was invited to without its series.
+        let mut master: Option<CalEvent> = None;
         // The user's own copy: a colleague's calendar opened here has its own, theirs to answer.
         let calendars = self.calendars_answered(account, |e| e.event.uid == uid);
         let answered = |e: &StoredEvent| e.event.uid == uid && calendars.contains(&e.calendar);
@@ -569,7 +573,7 @@ impl Session {
             remote |= e.calendar != LOCAL;
             e.dirty |= e.calendar != LOCAL;
             e.reply = Default::default();
-            if e.event.recurrence_id.is_none() {
+            if e.event.recurrence_id.is_none() || master.is_none() {
                 master = Some(e.event.clone());
             }
         }

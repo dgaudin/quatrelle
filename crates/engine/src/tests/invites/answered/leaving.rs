@@ -151,3 +151,40 @@ fn a_cancellation_whose_meeting_is_gone_can_still_be_put_away() {
     assert!(listed(&s, 1) && !listed(&s, 2), "Ana's invitation stays");
     done(s);
 }
+
+/// Invited to one occurrence without its series, and answering it from the calendar: its
+/// organizer is told of that one, once; it was said not to be there. Invited to two of them, which
+/// one is meant isn't known: nothing changes.
+#[test]
+fn an_occurrence_received_alone_is_answered_from_the_calendar() {
+    use super::super::arrival::imap_session;
+    use super::super::forwarding::{keep, mailed};
+    for (answer, stat, stays) in [("accepted", "ACCEPTED", 1), ("declined", "DECLINED", 0)] {
+        let (mut s, id) = imap_session(&format!("leaving-alone-{answer}"), false);
+        let at = NOW + 2 * 86_400;
+        let one = CalEvent { recurrence_id: Some(at), start: at, end: at + 3600, ..meeting("Mix review", 1) };
+        keep(&mut s, &id, "https://dav.example.org/cal/riley/one.ics", one.clone());
+        s.take_jobs();
+        s.run("event.respond", &json!({"account": id, "uid": one.uid, "answer": answer})).unwrap();
+        let sent = mailed(&s.take_jobs());
+        assert_eq!(sent.len(), 1, "{answer}");
+        let [told] = sent[0].calendar.events.as_slice() else { panic!("one part: {}", sent[0].ics) };
+        assert_eq!((sent[0].calendar.method.as_deref(), told.recurrence_id), (Some("REPLY"), Some(at)), "{answer}");
+        assert!(told.attendees.iter().any(|a| a.partstat == stat) && sent[0].recipients == [ANA.1.to_string()], "{answer}");
+        assert_eq!(s.pim[&id].events.iter().filter(|e| e.event.uid == one.uid).count(), stays, "{answer}");
+        s.pim_mut(&id).events.clear();
+        for days in [3, 4] {
+            let at = NOW + days * 86_400;
+            keep(
+                &mut s,
+                &id,
+                &format!("https://dav.example.org/cal/riley/{days}.ics"),
+                CalEvent { recurrence_id: Some(at), start: at, ..one.clone() },
+            );
+        }
+        let before = s.pim[&id].events.clone();
+        assert!(s.run("event.respond", &json!({"account": id, "uid": one.uid, "answer": answer})).is_err());
+        assert!(mailed(&s.take_jobs()).is_empty() && s.pim[&id].events == before);
+        done(s);
+    }
+}

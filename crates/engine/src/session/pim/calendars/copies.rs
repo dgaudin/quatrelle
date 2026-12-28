@@ -100,6 +100,21 @@ impl Session {
         out
     }
 
+    /// The occurrence of the meeting `uid` the user was invited to without its series, in a
+    /// calendar of their own, where [`Session::find_event`] would look. `None` when there are
+    /// several: which one is meant isn't known.
+    pub(crate) fn lone_part(&self, uid: &str) -> Option<(&str, &StoredEvent)> {
+        let named = self.event_calendar.as_deref();
+        let lone = |p: &Pim, e: &StoredEvent| {
+            e.event.uid == uid && e.event.recurrence_id.is_some() && named_is(p, &e.calendar, named) && rank_of(p, &e.calendar) == Rank::Own
+        };
+        self.pims_of(self.event_account.as_deref()).into_iter().find_map(|(a, p)| {
+            let mut parts = p.events.iter().filter(|e| lone(p, e));
+            let one = parts.next()?;
+            parts.next().is_none().then_some((a, one))
+        })
+    }
+
     /// Where the event a dialog names is: its account and its place in that account's list.
     ///
     /// An appointment read from Exchange carries its start after a `#` in its UID (several items
