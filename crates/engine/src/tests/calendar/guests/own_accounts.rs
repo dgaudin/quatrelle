@@ -106,6 +106,7 @@ fn a_meeting_with_another_of_ones_accounts_is_called_off() {
         for e in s.pim_mut(&id).events.iter_mut() {
             (e.href, e.etag, e.dirty, e.notify) = ("I9".into(), "ck".into(), false, false);
         }
+        assert_eq!(s.agent_writes_to("event.delete", &json!({"uid": uid})), [HOME], "{kind:?}: an agent asks first");
         s.run("event.delete", &json!({"uid": uid})).unwrap();
         let gone = s.pim[&id].deleted.iter().map(|t| t.notify).collect::<Vec<_>>();
         if kind == Kind::Mail {

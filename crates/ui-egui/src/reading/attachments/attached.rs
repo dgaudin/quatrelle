@@ -114,6 +114,12 @@ pub(super) fn attached_message(
     } else if p.text.len() > long_text::LONG {
         long_text::plain(st, ui, key, &p.text, false, None, acts);
         true
+    } else if crate::bidi::has_rtl(&p.text) {
+        // Against the right edge where it starts, as in the reading pane.
+        let job = egui::text::LayoutJob::simple(p.text.clone(), theme::regular(14.5), t.text, ui.available_width());
+        let r = text_selection::rtl_run(st, ui, job);
+        crate::reading::body::rtl_copy_menu(&r, None, &p.text);
+        false
     } else {
         // In plain text, it has no formatted lines: its window was empty.
         plain::plain_body(st, ui, &p.text, None, acts);

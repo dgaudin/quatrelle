@@ -57,6 +57,11 @@ impl Session {
     /// accounts is a guest like any other: left out, a meeting with no one else was saved and its
     /// invitation never sent.
     pub fn has_guests(&self, e: &CalEvent) -> bool {
+        self.guests_to_tell(e).next().is_some()
+    }
+
+    /// The guests of `e` to tell, as [`Session::has_guests`] counts them.
+    pub(crate) fn guests_to_tell<'a>(&self, e: &'a CalEvent) -> impl Iterator<Item = &'a quatrelle_model::ical::Attendee> + use<'a> {
         let organizer = e.organizer.as_ref().map(|o| super::super::invite::without_mailto(&o.email).to_ascii_lowercase());
         let theirs = |a: &AccountState| organizer.as_ref().is_some_and(|o| self.addresses_in(&a.config.id).contains(o));
         let mut own: Vec<String> = self.accounts.iter().filter(|a| theirs(a)).flat_map(|a| self.addresses_in(&a.config.id)).collect();
@@ -64,7 +69,7 @@ impl Session {
         if own.is_empty() {
             own = self.my_addresses();
         }
-        e.attendees.iter().any(|a| {
+        e.attendees.iter().filter(move |a| {
             let email = super::super::invite::without_mailto(&a.email);
             email.contains('@') && !own.iter().any(|o| o.eq_ignore_ascii_case(email))
         })

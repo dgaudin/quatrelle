@@ -42,11 +42,11 @@ impl Session {
             "event.update" if !no(v, "send") => self.told_of_change(v, given(v)),
             "event.move" if !no(v, "send") => self.told_of_change(v, Vec::new()),
             "event.delete" if !no(v, "notify") => self.told_of_change(v, Vec::new()),
-            "invite.respond" if !no(v, "send") => self.invite().map(|i| self.organizer_of(&i.event)).unwrap_or_default(),
-            "event.respond" if !no(v, "send") => self.named_event(v).map(|(_, e)| self.organizer_of(e)).unwrap_or_default(),
+            "invite.respond" if !no(v, "send") => self.invited_here().map(|(a, e)| self.organizer_of(&a, &e)).unwrap_or_default(),
+            "event.respond" if !no(v, "send") => self.named_event(v).map(|(a, e)| self.organizer_of(a, e)).unwrap_or_default(),
             "invite.propose" => {
-                let event = self.named_event(v).map(|(_, e)| e.clone()).or_else(|| self.invite().map(|i| i.event));
-                event.map(|e| self.organizer_of(&e)).unwrap_or_default()
+                let event = self.named_event(v).map(|(a, e)| (a.to_string(), e.clone())).or_else(|| self.invited_here());
+                event.map(|(a, e)| self.organizer_of(&a, &e)).unwrap_or_default()
             }
             "invite.acceptProposal" => self.told_of_proposal(),
             "invite.forward" => p::str(v, "to").map(listed).unwrap_or_default(),
@@ -110,12 +110,22 @@ impl Session {
         moved.map(|e| self.guests_of(e)).unwrap_or_default()
     }
 
+    /// Another of the user's accounts is one of them, as it is for an invitation: it may be a
+    /// mailbox others read.
     fn guests_of(&self, e: &CalEvent) -> Vec<String> {
-        e.attendees.iter().filter(|a| !self.is_my_address(&a.email)).map(address).collect()
+        self.guests_to_tell(e).map(address).collect()
     }
 
-    fn organizer_of(&self, e: &CalEvent) -> Vec<String> {
-        e.organizer.iter().filter(|o| !o.email.trim().is_empty() && !self.is_my_address(&o.email)).map(address).collect()
+    /// The organizer of `e`, someone else for the copy `account` has.
+    fn organizer_of(&self, account: &str, e: &CalEvent) -> Vec<String> {
+        let theirs = self.organized_by_other(account, e);
+        e.organizer.iter().filter(|_| theirs).map(address).collect()
+    }
+
+    /// The meeting of the invitation in the open message, and the account it came to.
+    fn invited_here(&self) -> Option<(String, CalEvent)> {
+        let account = self.reading.as_ref().map(|r| r.key.account.clone())?;
+        self.invite().map(|i| (account, i.event))
     }
 }
 

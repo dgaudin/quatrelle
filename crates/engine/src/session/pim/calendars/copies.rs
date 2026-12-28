@@ -287,6 +287,8 @@ impl Session {
                         e.event.recurrence_id.is_none()
                             && if exact { e.event.uid == uid } else { quatrelle_model::pim::same_meeting(&e.event.uid, uid) }
                             && p.owns(&e.calendar)
+                            // Not the copy of another account invited to it: a guest's too.
+                            && self.is_organizer_in(a, &e.event)
                     })
                     .map(move |e| (a, e))
             });

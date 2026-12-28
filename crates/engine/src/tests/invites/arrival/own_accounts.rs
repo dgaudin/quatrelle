@@ -74,6 +74,7 @@ fn an_invitation_from_another_of_ones_accounts_is_answered_for_that_one() {
     s.run("list.open", &json!({"key": key.to_id()})).unwrap();
     let card = s.invite().expect("its card");
     assert!(card.problem.is_none(), "{:?}", card.problem);
+    assert_eq!(s.agent_writes_to("invite.respond", &json!({"answer": "accepted"})).len(), 1, "an agent asks first");
     s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
     let here = copy(&s, &id, &uid).unwrap();
     assert_eq!((line(here, RILEY).as_str(), line(here, CLUB).as_str()), ("ACCEPTED", "NEEDS-ACTION"), "the other account hasn't answered");

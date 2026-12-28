@@ -487,3 +487,26 @@ fn a_hostile_markdown_file_is_only_read() {
         let _ = markdown_page(&odd);
     }
 }
+
+/// The costliest files of the most read: each a page (or told it isn't one) in no time a person
+/// waits for. In a release build, `-- --ignored --nocapture what_a_page_costs`.
+#[test]
+#[ignore]
+fn what_a_page_costs() {
+    let full = |piece: &str| piece.repeat(MARKDOWN_MAX / piece.len());
+    let table = format!("| a | b | c | d |\n|---|---|---|---|\n{}", "| one | **two** | [three](https://studio.example) | 4 |\n".repeat(4000));
+    for (what, md) in [
+        ("words", full("Some words, **bold** and `code`.\n\n")),
+        ("lists", full("- item\n  - under\n")),
+        ("titles", full("# T\n")),
+        ("quotes", full("> said\n\n")),
+        ("table", table),
+        ("nested", full(&format!("{} deep\n\n", "> ".repeat(24)))),
+        ("code", full("```\nlet x = 1;\n```\n")),
+        ("unclosed", full("[a](b**_`")),
+    ] {
+        let t = std::time::Instant::now();
+        let page = markdown_page(&md);
+        println!("{what}: {} KB, {:?}, {:?} lines", md.len() / 1024, t.elapsed(), page.map(|p| p.rich.len()));
+    }
+}
