@@ -171,12 +171,27 @@ struct Scaled {
     out: Shared<MailEvent>,
     now: Arc<AtomicI64>,
     shown: Arc<Mutex<Vec<(String, String)>>>,
+    /// How many times new messages were handed out.
+    received: usize,
 }
 
 /// The middle of what a step's timed frames took.
 fn median(mut took: Vec<Duration>) -> Duration {
     took.sort();
     took.get(took.len() / 2).copied().unwrap_or_default()
+}
+
+/// `round`, until one is in time, five times at most: what makes a frame slower does so in every
+/// round; the other tests, running beside this one, in some.
+fn in_time(mut round: impl FnMut() -> Result<(), String>) {
+    let mut slow = Vec::new();
+    while slow.len() < 5 {
+        match round() {
+            Ok(()) => return,
+            Err(said) => slow.push(said),
+        }
+    }
+    panic!("slow in every round: {slow:#?}");
 }
 
 impl Scaled {
@@ -187,7 +202,7 @@ impl Scaled {
         a.backend = Box::new(Generator { made, out: out.clone() });
         let (now, shown) = (Arc::new(AtomicI64::new(NOW)), Arc::new(Mutex::new(Vec::new())));
         a.services = Box::new(Clocked { now: now.clone(), shown: shown.clone() });
-        let mut s = Scaled { a, dir, ctx: egui::Context::default(), made, out, now, shown };
+        let mut s = Scaled { a, dir, ctx: egui::Context::default(), made, out, now, shown, received: 0 };
         {
             let mut out = s.out.borrow_mut();
             out.push(MailEvent::Teams { event: teams::Event::Status { status: Status::UpToDate } });
@@ -211,6 +226,16 @@ impl Scaled {
         s.settle();
         assert_eq!(s.a.session.teams.window.len(), 200, "the last two pages");
         s
+    }
+
+    /// The first conversation opened again from another one, at its newest messages.
+    fn reopened(&mut self) {
+        for i in [1, 0] {
+            self.a.run("teams.open", json!({"chat": chat_id(i)}));
+            self.settle();
+        }
+        let newest = self.a.session.teams.window.back().map(|m| m.id.clone());
+        assert_eq!(newest, Some(format!("m{:06}", self.made.count(0) - 1)), "back at the newest");
     }
 
     /// Frames until the queue is empty, and two more.
@@ -253,7 +278,9 @@ impl Scaled {
     /// handed out together: the frame that takes them in and announces it.
     fn receiving(&mut self) -> Duration {
         let mut took = Vec::new();
-        for round in 0..5usize {
+        for _ in 0..5 {
+            let round = self.received;
+            self.received += 1;
             // Past the last announcement's span: this one goes at once.
             self.now.fetch_add(10, Ordering::SeqCst);
             let n = self.made.count(0);
@@ -322,7 +349,7 @@ impl Drop for Scaled {
 
 /// Opening Conversations, going back through a long chat and receiving new messages keep a
 /// frame's work flat from 200 conversations and a chat of 30,000 messages to 2,000 conversations
-/// and 300,000 messages (spec, Testing › Scale).
+/// and 300,000 messages (spec, Testing › Scale). In one round of five at least, for each.
 #[test]
 fn opening_scrolling_and_receiving_stay_flat_at_2000_chats_and_300000_messages() {
     // A's other conversations as long as B's: 135 messages each.
@@ -330,17 +357,21 @@ fn opening_scrolling_and_receiving_stay_flat_at_2000_chats_and_300000_messages()
     let big = Made { rows: 2_000, total: 300_000, long: 30_000 };
     let mut a = Scaled::new("teams-scale-a", small);
     let mut b = Scaled::new("teams-scale-b", big);
-    let opening = (a.opening(), b.opening());
-    let receiving = (a.receiving(), b.receiving());
-    // B's long chat gone back through 10 pages before its 50 are timed.
-    b.scrolling(10);
-    let scrolling = (a.scrolling(50), b.scrolling(50));
-    let said = format!("opening {opening:?}, scrolling {scrolling:?}, receiving {receiving:?} (A, B)");
-    eprintln!("teams scale: {said}");
-    for (what, (a, b)) in [("opening", opening), ("scrolling", scrolling), ("receiving", receiving)] {
-        assert!(b <= 2 * a + Duration::from_millis(2), "{what}: B {b:?} past twice A {a:?} and 2 ms; {said}");
-        assert!(a < Duration::from_secs(2) && b < Duration::from_secs(2), "{what}: a frame past 2 s; {said}");
-    }
+    let flat = |what: &str, (a, b): (Duration, Duration)| {
+        eprintln!("teams scale: {what} {a:?}, {b:?} (A, B)");
+        let quick = a < Duration::from_secs(2) && b < Duration::from_secs(2);
+        if quick && b <= 2 * a + Duration::from_millis(2) { Ok(()) } else { Err(format!("{what}: A {a:?}, B {b:?}")) }
+    };
+    in_time(|| flat("opening", (a.opening(), b.opening())));
+    in_time(|| flat("receiving", (a.receiving(), b.receiving())));
+    in_time(|| {
+        // Each round from the newest messages, through the same pages.
+        a.reopened();
+        b.reopened();
+        // B's long chat gone back through 10 pages before its 50 are timed.
+        b.scrolling(10);
+        flat("scrolling", (a.scrolling(50), b.scrolling(50)))
+    });
 }
 
 /// A window of 500 messages, each with five reactions of 20 people: a frame of the pane with 50
@@ -399,7 +430,7 @@ fn a_window_with_full_reactions_and_50_changes_going_out_draws_in_time() {
         pane(ctx, a, vec![], TALL);
         started.elapsed()
     };
-    let mut round = || {
+    in_time(|| {
         let (plain_ctx, busy_ctx) = (egui::Context::default(), egui::Context::default());
         settled_at(&plain_ctx, &mut plain, TALL);
         settled_at(&busy_ctx, &mut busy, TALL);
@@ -415,16 +446,7 @@ fn a_window_with_full_reactions_and_50_changes_going_out_draws_in_time() {
         assert!(texts.iter().any(|(t, _)| t == "Not edited" || t == "Editing…"), "the changes drawn: {said}");
         let quick = without.iter().chain(&with).all(|d| *d < Duration::from_millis(400));
         if quick && b <= 2 * a + Duration::from_millis(2) { Ok(()) } else { Err(said) }
-    };
-    // What makes a frame slower does so in every round; the other tests, running beside this one, in some.
-    let mut slow = Vec::new();
-    while slow.len() < 5 {
-        match round() {
-            Ok(()) => break,
-            Err(said) => slow.push(said),
-        }
-    }
-    assert!(slow.len() < 5, "slower, or a frame past 400 ms, in every round: {slow:#?}");
+    });
     let _ = std::fs::remove_dir_all(plain_dir);
     let _ = std::fs::remove_dir_all(busy_dir);
 }
