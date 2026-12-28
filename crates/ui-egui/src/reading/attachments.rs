@@ -13,13 +13,6 @@ use attached::attached_message;
 pub(crate) use attached::attached_window;
 use attached::{attached_key, keep_attached_source};
 
-pub(super) fn kind_icon(k: AttachmentKind) -> Icon {
-    match k {
-        AttachmentKind::Image => Icon::Image,
-        _ => Icon::File,
-    }
-}
-
 /// Most attachments remembered as asked for; past them, the oldest asks are forgotten together.
 const ASKED: usize = 512;
 
@@ -308,7 +301,7 @@ pub(super) fn attachment_card(
             }
             None => {
                 p.rect_filled(r, 4.0, t.accent_soft);
-                icons::paint(p, icons::centered(r, 17.0), kind_icon(kind), t.accent);
+                icons::paint(p, icons::centered(r, 17.0), icons::of_file(&a.mime, &a.name), t.accent);
             }
         }
         let text_x = r.right() + 8.0;
@@ -379,7 +372,7 @@ pub(super) fn preview_header(t: &Tokens, ui: &mut Ui, a: &mime::AttachmentInfo, 
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::hover());
-        icons::paint(ui.painter(), icons::centered(r, 22.0), kind_icon(a.kind()), t.accent);
+        icons::paint(ui.painter(), icons::centered(r, 22.0), icons::of_file(&a.mime, &a.name), t.accent);
         ui.vertical(|ui| {
             ui.add(egui::Label::new(RichText::new(&a.name).font(theme::bold(16.0)).color(t.text)).truncate());
             ui.label(RichText::new(widgets::human_size(a.size)).color(t.dim).small());
@@ -591,7 +584,7 @@ pub(super) fn no_preview(t: &Tokens, ui: &mut Ui, a: &mime::AttachmentInfo, acts
     ui.add_space(30.0);
     ui.vertical_centered(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(48.0, 48.0), Sense::hover());
-        icons::paint(ui.painter(), r, kind_icon(a.kind()), t.faint);
+        icons::paint(ui.painter(), r, icons::of_file(&a.mime, &a.name), t.faint);
         ui.add_space(8.0);
         ui.label(RichText::new(tl!("There's no preview for this file.")).color(t.dim));
         ui.label(RichText::new(tl!("Open it in its app, or save it.")).color(t.faint).small());

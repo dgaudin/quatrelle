@@ -207,6 +207,34 @@ pub enum Icon {
     Minimize,
     Maximize,
     Restore,
+    /// The kinds of files (any other is [`Icon::File`]): a PDF, a spreadsheet, slides, a text, an
+    /// archive, a sound. [`of_file`] says which.
+    FilePdf,
+    FileSheet,
+    FileSlides,
+    FileText,
+    FileArchive,
+    FileSound,
+    /// A folder open (show where a file is).
+    FolderOpen,
+}
+
+/// The icon of a file of this kind, told by its type and by the end of its name.
+pub fn of_file(mime: &str, name: &str) -> Icon {
+    use quatrelle_engine::mime::{AttachmentKind, kind_of};
+    let end = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    match (end.as_str(), kind_of(mime, name)) {
+        ("xls" | "xlsx" | "xlsm" | "ods" | "csv", _) => Icon::FileSheet,
+        ("ppt" | "pptx" | "pps" | "ppsx" | "odp", _) => Icon::FileSlides,
+        ("doc" | "docx" | "odt" | "rtf" | "txt" | "md", _) => Icon::FileText,
+        (_, AttachmentKind::Image) => Icon::Image,
+        (_, AttachmentKind::Video) => Icon::Video,
+        (_, AttachmentKind::Audio) => Icon::FileSound,
+        (_, AttachmentKind::Pdf) => Icon::FilePdf,
+        (_, AttachmentKind::Text) => Icon::FileText,
+        (_, AttachmentKind::Archive) => Icon::FileArchive,
+        _ => Icon::File,
+    }
 }
 
 /// The Fluent UI icon drawn for each icon (its 20-pixel regular outline).
@@ -355,6 +383,13 @@ fn svg(icon: Icon) -> &'static str {
         Icon::Minimize => f!("subtract"),
         Icon::Maximize => f!("maximize"),
         Icon::Restore => f!("square_multiple"),
+        Icon::FilePdf => f!("document_pdf"),
+        Icon::FileSheet => f!("document_table"),
+        Icon::FileSlides => f!("slide_text"),
+        Icon::FileText => f!("document_text"),
+        Icon::FileArchive => f!("folder_zip"),
+        Icon::FileSound => f!("music_note_2"),
+        Icon::FolderOpen => f!("folder_open"),
         Icon::Expand => f!("add_square"),
     }
 }
@@ -550,6 +585,13 @@ mod tests {
             Minimize,
             Maximize,
             Restore,
+            FilePdf,
+            FileSheet,
+            FileSlides,
+            FileText,
+            FileArchive,
+            FileSound,
+            FolderOpen,
         ];
         for icon in all {
             let img = render(icon, 32).unwrap_or_else(|| panic!("{icon:?} didn't render"));
@@ -562,5 +604,27 @@ mod tests {
         let ctx = Context::default();
         let a = texture(&ctx, Icon::Reply, 20).unwrap();
         assert_eq!(texture(&ctx, Icon::Reply, 20).unwrap().id(), a.id());
+    }
+
+    /// Each kind of file has its icon, by its name when its type says nothing.
+    #[test]
+    fn a_file_has_the_icon_of_its_kind() {
+        for (mime, name, icon) in [
+            ("application/pdf", "a", Icon::FilePdf),
+            ("", "Plan.PDF", Icon::FilePdf),
+            ("application/octet-stream", "b.ods", Icon::FileSheet),
+            ("text/csv", "b.csv", Icon::FileSheet),
+            ("", "c.odp", Icon::FileSlides),
+            ("application/vnd.oasis.opendocument.text", "d.odt", Icon::FileText),
+            ("text/plain", "e", Icon::FileText),
+            ("image/png", "f", Icon::Image),
+            ("video/mp4", "g", Icon::Video),
+            ("audio/ogg", "h", Icon::FileSound),
+            ("application/zip", "i.zip", Icon::FileArchive),
+            ("", "junk", Icon::File),
+            ("", "", Icon::File),
+        ] {
+            assert_eq!(of_file(mime, name), icon, "{mime} {name}");
+        }
     }
 }

@@ -805,5 +805,37 @@ pub(super) fn drawn(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             pen.rect(3.0, 5.0, 11.0, 13.0);
             pen.line(&[(5.0, 5.0), (5.0, 3.0), (13.0, 3.0), (13.0, 11.0), (11.0, 11.0)]);
         }
+        Icon::FilePdf | Icon::FileText | Icon::FileSheet => {
+            // A page, with lines (a table's cells for a spreadsheet, a band for a PDF).
+            pen.closed(&[(3.0, 1.5), (10.0, 1.5), (13.0, 4.5), (13.0, 14.5), (3.0, 14.5)]);
+            match icon {
+                Icon::FilePdf => pen.rect(5.0, 8.5, 11.0, 12.0),
+                Icon::FileSheet => {
+                    pen.rect(5.0, 7.0, 11.0, 12.0);
+                    pen.line(&[(8.0, 7.0), (8.0, 12.0)]);
+                    pen.line(&[(5.0, 9.5), (11.0, 9.5)]);
+                }
+                _ => [7.0, 9.5, 12.0].into_iter().for_each(|y| pen.line(&[(5.0, y), (11.0, y)])),
+            }
+        }
+        Icon::FileSlides => {
+            pen.rect(1.5, 3.0, 14.5, 13.0);
+            pen.line(&[(4.0, 6.5), (12.0, 6.5)]);
+            pen.line(&[(4.0, 9.5), (9.0, 9.5)]);
+        }
+        Icon::FileArchive => {
+            pen.closed(&[(1.5, 3.0), (6.0, 3.0), (7.5, 4.8), (14.5, 4.8), (14.5, 13.5), (1.5, 13.5)]);
+            pen.line(&[(10.5, 4.8), (10.5, 9.5)]);
+            pen.rect(9.5, 9.5, 11.5, 12.0);
+        }
+        Icon::FileSound => {
+            pen.line(&[(6.0, 12.5), (6.0, 3.5), (12.5, 2.0), (12.5, 11.0)]);
+            pen.circle(4.3, 12.5, 1.7);
+            pen.circle(10.8, 11.0, 1.7);
+        }
+        Icon::FolderOpen => {
+            pen.line(&[(13.0, 7.0), (13.0, 4.8), (7.5, 4.8), (6.0, 3.0), (1.5, 3.0), (1.5, 13.0)]);
+            pen.closed(&[(4.0, 7.0), (15.0, 7.0), (12.5, 13.5), (1.5, 13.5)]);
+        }
     }
 }

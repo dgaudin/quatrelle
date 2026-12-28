@@ -52,7 +52,10 @@ pub(crate) fn attached_window(s: &Session, st: &mut UiState, ui: &mut Ui, l: &qu
         ui.add_space(8.0);
         ui.horizontal_wrapped(|ui| {
             for a in files {
-                let chip = egui::Button::new((widgets::menu_icon(Some(kind_icon(a.kind()))), format!("{}  {}", a.name, widgets::human_size(a.size))));
+                let chip = egui::Button::new((
+                    widgets::menu_icon(Some(icons::of_file(&a.mime, &a.name))),
+                    format!("{}  {}", a.name, widgets::human_size(a.size)),
+                ));
                 let resp = ui.add(chip);
                 let open = || Action::OpenLooseAttachment { key: l.key.clone(), index: a.index };
                 if resp.clicked() {
