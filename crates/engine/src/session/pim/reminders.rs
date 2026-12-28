@@ -222,6 +222,12 @@ impl Session {
                 self.tell_server_reminder(k, None, now);
             }
         }
+        // One that would still ring (another copy of it, in a calendar that can't be changed):
+        // dismissed here all the same.
+        let left = self.due_reminders(now).into_iter().map(|r| r.key).filter(|k| keys.contains(k) && !chats::is_chat_key(k));
+        for k in left.collect::<Vec<_>>() {
+            self.prefs.reminders.insert(k, 0);
+        }
         self.forget_old_reminders(now);
         keys.len()
     }
@@ -230,32 +236,31 @@ impl Session {
     /// reminder when it's dismissed, as in Outlook (Exchange's `ReminderIsSet`): it's on the item,
     /// so every device sees it and moving the appointment doesn't bring it back. A personal
     /// matter: the guests are never told, and its `SEQUENCE` isn't raised (a CalDAV server that
-    /// schedules could take it for a change to the meeting). False for anything else (a series
-    /// or one of its occurrences, an event not found, a calendar that can't be changed): that
-    /// one is answered per occurrence.
+    /// schedules could take it for a change to the meeting). The one of the reminder's own
+    /// account: the same meeting may be in another of the user's, with a reminder of its own.
+    /// False for anything else (a series or one of its occurrences, an event not found, a
+    /// calendar that can't be changed): that one is answered per occurrence.
     fn turn_off_reminder_of_single(&mut self, key: &str) -> bool {
-        let mut parts = key.split('|');
-        let (Some(account), Some(uid)) = (parts.next(), parts.next()) else { return false };
-        let Some(p) = self.pim.get(account) else { return false };
-        let Some(stored) = p.events.iter().find(|e| e.event.uid == uid) else { return false };
+        let mut parts = key.rsplitn(3, '|');
+        let (Some(_), Some(uid), Some(account)) = (parts.next(), parts.next(), parts.next()) else { return false };
+        let Some(p) = self.pim.get_mut(account) else { return false };
         if p.events.iter().any(|e| e.event.uid == uid && (e.event.rrule.is_some() || e.event.recurrence_id.is_some())) {
             return false;
         }
-        if quatrelle_model::pim::shared_calendar_owner(&stored.calendar).is_some() || quatrelle_model::pim::is_web_calendar(&stored.calendar) {
-            return false;
+        // Those `due_reminders` lists, as far as they can be changed.
+        let own: std::collections::HashSet<&str> = p.calendars.iter().filter(|c| c.is_own() && !c.read_only).map(|c| c.id.as_str()).collect();
+        let (mut off, mut to_send) = (false, false);
+        for stored in p.events.iter_mut().filter(|e| e.event.uid == uid && own.contains(e.calendar.as_str()) && reminder_of(&e.event).is_some()) {
+            let remote = stored.calendar != quatrelle_model::pim::LOCAL;
+            stored.changing();
+            ical::set_reminder(&mut stored.event, None);
+            stored.changed_here(remote);
+            (off, to_send) = (true, to_send || remote);
         }
-        let Some((account, at)) = self.find_event_index(uid).map(|(a, at)| (a.to_string(), at)) else { return false };
-        let p = self.pim_mut(&account);
-        let read_only = |cal: &str| p.calendars.iter().any(|c| c.id == cal && c.read_only);
-        let Some(remote) = p.events.get(at).filter(|e| !read_only(&e.calendar)).map(|e| e.calendar != quatrelle_model::pim::LOCAL) else {
-            return false;
-        };
-        let Some(stored) = p.events.get_mut(at) else { return false };
-        stored.changing();
-        ical::set_reminder(&mut stored.event, None);
-        stored.changed_here(remote);
-        self.after_pim_change(&account, remote);
-        true
+        if off {
+            self.after_pim_change(account, to_send);
+        }
+        off
     }
 
     /// Snooze a reminder until `until` (Unix seconds).

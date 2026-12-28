@@ -11,6 +11,7 @@ use quatrelle_model::pim::{CalendarInfo, DavSync, ReminderAnswer, StoredEvent};
 use super::*;
 
 mod kept;
+mod several_copies;
 
 const ME: &str = "zoe@contoso.example";
 
