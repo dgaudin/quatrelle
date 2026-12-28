@@ -82,24 +82,25 @@ fn same_version(msg: &CalEvent, stored: &CalEvent) -> bool {
 
 /// The user's answer on an event, when they're among its guests (`NEEDS-ACTION` where none is
 /// written, RFC 5545's default).
-fn answer_in(e: &CalEvent, mine: &[String]) -> Option<String> {
-    let a = e.attendees.iter().find(|a| mine.contains(&without_mailto(&a.email).to_ascii_lowercase()))?;
+fn answer_in(e: &CalEvent, mine: &Mine) -> Option<String> {
+    let a = e.attendees.iter().find(|a| mine.has(e, &a.email))?;
     let stat = a.partstat.trim();
     Some(if stat.is_empty() { UNANSWERED.to_string() } else { stat.to_ascii_uppercase() })
 }
 
 /// Whether the user hasn't answered these parts of a meeting: their answer, wherever they're a
 /// guest, still `NEEDS-ACTION`.
-fn unanswered<'a>(parts: impl IntoIterator<Item = &'a StoredEvent>, mine: &[String]) -> bool {
+fn unanswered<'a>(parts: impl IntoIterator<Item = &'a StoredEvent>, mine: &Mine) -> bool {
     let mut answers = parts.into_iter().filter_map(|p| answer_in(&p.event, mine)).peekable();
     answers.peek().is_some() && answers.all(|a| a == UNANSWERED)
 }
 
 /// The user's copy of an invitation's part: their answer `stat` (still asked for while it's
 /// none), marked as their own copy as a guest when `ours`.
-fn guest_part(e: &mut CalEvent, mine: &[String], me: &str, stat: &str, ours: bool) {
+fn guest_part(e: &mut CalEvent, mine: &Mine, me: &str, stat: &str, ours: bool) {
     set_answer(e, mine, me, stat);
     if stat == UNANSWERED {
+        let mine = mine.of(e);
         for a in e.attendees.iter_mut().filter(|a| mine.contains(&without_mailto(&a.email).to_ascii_lowercase())) {
             a.rsvp = true;
         }
@@ -239,7 +240,7 @@ impl Session {
         let Some(uid) = parts.first().map(|s| s.event.uid.as_str()) else { return false };
         let by_part = parts_by_occurrence(parts);
         self.own_copy(account, uid, parts.iter().copied())
-            && unanswered(parts.iter().copied(), &self.my_addresses())
+            && unanswered(parts.iter().copied(), &self.mine(account))
             && msg.iter().all(|m| by_part.get(&m.recurrence_id).is_some_and(|s| same_version(m, &s.event)))
     }
 
@@ -292,9 +293,10 @@ impl Session {
             return;
         }
         let Some(uid) = cal.events.first().map(|e| e.uid.clone()).filter(|u| !u.trim().is_empty()) else { return };
-        let mine = self.my_addresses();
-        // The user's own meeting (a copy to themselves, or one account inviting another): theirs.
-        if cal.events.iter().any(|e| e.organizer.as_ref().is_some_and(|o| mine.contains(&without_mailto(&o.email).to_ascii_lowercase()))) {
+        let mine = self.mine(&account);
+        // The user's own meeting (a copy to themselves): theirs. One of their accounts inviting
+        // this one is an invitation as any other.
+        if cal.events.iter().any(|e| mine.organizes(e)) {
             return;
         }
         // One message brings so many parts of its meeting at most: past that, none.
@@ -344,7 +346,7 @@ impl Session {
     /// there itself (a colleague's): a second copy, the user's own, would have the answer mailed
     /// as well as sent by the server. Its cancellation read first keeps it out, or the occurrences
     /// it called off (`early`). `Some(remote)` when the calendar changed.
-    fn new_copy(&mut self, key: &MessageKey, account: &str, uid: &str, mut events: Vec<CalEvent>, mine: &[String], synced: bool) -> Option<bool> {
+    fn new_copy(&mut self, key: &MessageKey, account: &str, uid: &str, mut events: Vec<CalEvent>, mine: &Mine, synced: bool) -> Option<bool> {
         let off = match self.called_off(account, &events) {
             early::CalledOff::Whole => return None,
             early::CalledOff::Some(at) => at,
@@ -382,7 +384,7 @@ impl Session {
     /// when newer than what's there. Each part keeps the user's answer once they gave one, unless
     /// it moved: they're asked again, as Outlook asks them. Occurrences changed on their own that
     /// the message doesn't name stay, unless the series moved (they were for its old days).
-    fn update_copy(&mut self, account: &str, uid: &str, parts: &[StoredEvent], mut events: Vec<CalEvent>, mine: &[String]) -> Option<bool> {
+    fn update_copy(&mut self, account: &str, uid: &str, parts: &[StoredEvent], mut events: Vec<CalEvent>, mine: &Mine) -> Option<bool> {
         let by_part: BTreeMap<Option<i64>, &StoredEvent> = parts.iter().rev().map(|s| (s.event.recurrence_id, s)).collect();
         let counterpart = |m: &CalEvent| by_part.get(&m.recurrence_id).or_else(|| by_part.get(&None)).copied();
         if self.servers_copy(account, uid, parts) || !events.iter().any(|m| counterpart(m).is_none_or(|s| newer(m, &s.event))) {
@@ -428,7 +430,7 @@ impl Session {
     /// A cancellation from the organizer: a copy never answered goes, as if it hadn't come; an
     /// answered one is marked cancelled (shown as called off until the user removes it, out of
     /// their time), on its server too. The whole meeting, or the occurrences it names.
-    fn cancel_copy(&mut self, account: &str, uid: &str, parts: &[StoredEvent], events: &[CalEvent], mine: &[String]) -> Option<bool> {
+    fn cancel_copy(&mut self, account: &str, uid: &str, parts: &[StoredEvent], events: &[CalEvent], mine: &Mine) -> Option<bool> {
         if self.servers_copy(account, uid, parts) {
             return None;
         }

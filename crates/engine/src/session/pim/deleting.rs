@@ -29,12 +29,13 @@ impl Session {
             return Err(refused);
         }
         let guests = self.find_event(&real).is_some_and(|(a, e)| self.guests_copy(a, e));
-        let others = guests || self.find_event(&real).is_some_and(|(_, e)| self.organized_by_other(&e.event));
+        let others = guests || self.find_event(&real).is_some_and(|(a, e)| self.organized_by_other(a, &e.event));
         let quiet = !notify || !self.calendar_is_mine(&account, &calendar);
         // A meeting the user organizes, on Exchange: the server tells its guests it's off as it
         // deletes it, under the meeting's own UID (`event.delete` mails nothing then); asked to
         // tell no one, it doesn't.
-        let tell = notify && !guests && self.server_tells_guests(&account) && self.find_event(&real).is_some_and(|(_, e)| self.organizes(&e.event));
+        let tell =
+            notify && !guests && self.server_tells_guests(&account) && self.find_event(&real).is_some_and(|(a, e)| self.organizes_in(a, &e.event));
         let synced = self.account(&account).is_some_and(|a| !a.is_local());
         let p = self.pim_mut(&account);
         let here = |e: &StoredEvent| e.calendar == calendar && e.event.uid == real;

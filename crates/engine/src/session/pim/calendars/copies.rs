@@ -293,7 +293,7 @@ impl Session {
             let first = found.next();
             if exact || found.next().is_none() { first } else { None }
         };
-        own(true).or_else(|| own(false)).filter(|(_, e)| self.organizes(&e.event))
+        own(true).or_else(|| own(false)).filter(|(a, e)| self.organizes_in(a, &e.event))
     }
 
     /// The refusal of an answer to a meeting in `calendar` of `account`, a colleague's the user may

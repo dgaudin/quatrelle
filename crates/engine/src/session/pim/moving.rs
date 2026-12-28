@@ -12,39 +12,61 @@
 //! else (CalDAV, a calendar kept on this computer) the `REQUEST` goes by mail, with its
 //! `SEQUENCE` raised, as it always has.
 
+use super::super::invite::Mine;
 use super::*;
 
 impl Session {
-    /// Whether the user organizes this event and it has guests to tell.
+    /// Whether the user organizes this event, from any of their accounts, and it has guests to
+    /// tell ([`Session::organizes_in`] for one account's copy).
     pub fn organizes(&self, e: &CalEvent) -> bool {
         self.has_guests(e) && e.organizer.as_ref().is_some_and(|o| self.is_my_address(&o.email))
     }
 
-    /// Whether this is a copy of a meeting someone else organizes. `SEQUENCE` is the organizer's
+    /// Whether `account`'s copy of this event is the user's to organize, with guests to tell: not
+    /// that of an account invited by another of theirs, which is a guest's.
+    pub fn organizes_in(&self, account: &str, e: &CalEvent) -> bool {
+        self.has_guests(e) && self.is_organizer_in(account, e)
+    }
+
+    /// Whether `account`'s copy of this event is the user's to organize, guests or not.
+    pub fn is_organizer_in(&self, account: &str, e: &CalEvent) -> bool {
+        self.mine(account).organizes(e)
+    }
+
+    /// Whether `account` has a copy of a meeting someone else organizes, another of the user's
+    /// accounts too when this one is invited. `SEQUENCE` is the organizer's
     /// revision number (RFC 5545 §3.8.7.4): the user's changes to such a copy leave it as sent,
     /// else the organizer's next update would be judged older and ignored.
-    pub(crate) fn organized_by_other(&self, e: &CalEvent) -> bool {
-        e.organizer.as_ref().is_some_and(|o| !o.email.trim().is_empty() && !self.is_my_address(super::super::invite::without_mailto(&o.email)))
+    pub(crate) fn organized_by_other(&self, account: &str, e: &CalEvent) -> bool {
+        e.organizer.as_ref().is_some_and(|o| !o.email.trim().is_empty()) && !self.mine(account).organizes(e)
     }
 
     /// The user's meeting moved from `old` to `e` (its start, end, all day or repetition): its
     /// guests are asked to answer again, in the copy and so in the update sent; the user's own
     /// place never changes. A guest's copy of someone else's meeting asks no one.
-    pub(super) fn guests_answer_again(mine: &[String], old: &CalEvent, e: &mut CalEvent) {
-        let organizer = e.organizer.as_ref().map(|o| super::super::invite::without_mailto(&o.email).to_ascii_lowercase());
-        if organizer.is_some_and(|o| mine.contains(&o)) && ical::moved_for_guests(old, e) {
-            ical::ask_guests_again(e, mine);
+    pub(super) fn guests_answer_again(mine: &Mine, old: &CalEvent, e: &mut CalEvent) {
+        if mine.organizes(e) && ical::moved_for_guests(old, e) {
+            ical::ask_guests_again(e, mine.of(e).to_vec().as_slice());
         }
     }
 
-    /// Whether an event has someone to tell: an attendee with an address that isn't one of
-    /// the user's. Exchange lists the organizer among the attendees, so an appointment the user
+    /// Whether an event has someone to tell: an attendee with an address that isn't its
+    /// organizer's. Exchange lists the organizer among the attendees, so an appointment the user
     /// made alone can come back with the user as its one attendee: nobody's meeting to announce
-    /// (asked to send it, the server refuses for want of recipients).
+    /// (asked to send it, the server refuses for want of recipients). Another of the user's
+    /// accounts is a guest like any other: left out, a meeting with no one else was saved and its
+    /// invitation never sent.
     pub fn has_guests(&self, e: &CalEvent) -> bool {
+        let organizer = e.organizer.as_ref().map(|o| super::super::invite::without_mailto(&o.email).to_ascii_lowercase());
+        let theirs = |a: &AccountState| organizer.as_ref().is_some_and(|o| self.addresses_in(&a.config.id).contains(o));
+        let mut own: Vec<String> = self.accounts.iter().filter(|a| theirs(a)).flat_map(|a| self.addresses_in(&a.config.id)).collect();
+        // Organized by no account here, or by no one said: none of the user's is someone to tell.
+        if own.is_empty() {
+            own = self.my_addresses();
+        }
         e.attendees.iter().any(|a| {
             let email = super::super::invite::without_mailto(&a.email);
-            email.contains('@') && !self.is_my_address(email)
+            email.contains('@') && !own.iter().any(|o| o.eq_ignore_ascii_case(email))
         })
     }
 
@@ -122,8 +144,8 @@ impl Session {
                 // So do the occurrences changed on their own: each keeps its place in the series,
                 // a new version of itself as the series is (its guests are asked again for it).
                 if ical::is_series(&before) && delta != 0 {
-                    let mine = self.my_addresses();
-                    let others = guests || self.organized_by_other(&before);
+                    let mine = self.mine(&account);
+                    let others = guests || self.organized_by_other(&account, &before);
                     let series = self.find_event(&real).map_or(before.sequence, |(_, e)| e.event.sequence);
                     let p = self.pim_mut(&account);
                     let mut remote = false;
@@ -187,8 +209,8 @@ impl Session {
         }
         let real = master.event.uid.clone();
         let guests = self.guests_copy(&account, &master);
-        let others = guests || self.organized_by_other(&master.event);
-        let mine = self.my_addresses();
+        let others = guests || self.organized_by_other(&account, &master.event);
+        let mine = self.mine(&account);
         let p = self.pim_mut(&account);
         // The instance of the series' own calendar: a colleague's calendar opened here has its own.
         let existing = p.events.iter().position(|e| e.calendar == master.calendar && e.event.uid == real && e.event.recurrence_id == Some(at));
@@ -267,7 +289,7 @@ impl Session {
         let Some(stored) = self.pim.get(account).and_then(|p| p.events.iter().find(|e| here(e))).cloned() else {
             return Ok("none");
         };
-        if !self.organizes(&stored.event) || self.guests_copy(account, &stored) {
+        if !self.organizes_in(account, &stored.event) || self.guests_copy(account, &stored) {
             return Ok("none");
         }
         if self.server_tells_guests(account) {

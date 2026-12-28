@@ -43,9 +43,9 @@ impl Session {
             "event.move" if !no(v, "send") => self.told_of_change(v, Vec::new()),
             "event.delete" if !no(v, "notify") => self.told_of_change(v, Vec::new()),
             "invite.respond" if !no(v, "send") => self.invite().map(|i| self.organizer_of(&i.event)).unwrap_or_default(),
-            "event.respond" if !no(v, "send") => self.named_event(v).map(|e| self.organizer_of(e)).unwrap_or_default(),
+            "event.respond" if !no(v, "send") => self.named_event(v).map(|(_, e)| self.organizer_of(e)).unwrap_or_default(),
             "invite.propose" => {
-                let event = self.named_event(v).cloned().or_else(|| self.invite().map(|i| i.event));
+                let event = self.named_event(v).map(|(_, e)| e.clone()).or_else(|| self.invite().map(|i| i.event));
                 event.map(|e| self.organizer_of(&e)).unwrap_or_default()
             }
             "invite.acceptProposal" => self.told_of_proposal(),
@@ -70,17 +70,18 @@ impl Session {
         to
     }
 
-    /// The event `uid` names, in the copy the command would take (`account`, `calendar`).
-    fn named_event(&self, v: &Value) -> Option<&CalEvent> {
+    /// The event `uid` names, in the copy the command would take (`account`, `calendar`), and the
+    /// account that has it.
+    fn named_event(&self, v: &Value) -> Option<(&str, &CalEvent)> {
         let text = |k: &str| p::str(v, k).unwrap_or_default();
-        self.find_event_copy(text("account"), text("calendar"), p::str(v, "uid")?).map(|(_, e)| &e.event)
+        self.find_event_copy(text("account"), text("calendar"), p::str(v, "uid")?).map(|(a, e)| (a, &e.event))
     }
 
     /// The guests of the user's meeting `uid` names, who hear of a change of it, with those the
     /// change invites. Nobody for a meeting someone else organizes.
     fn told_of_change(&self, v: &Value, invited: Vec<String>) -> Vec<String> {
-        let Some(e) = self.named_event(v) else { return invited };
-        if self.organized_by_other(e) {
+        let Some((account, e)) = self.named_event(v) else { return invited };
+        if self.organized_by_other(account, e) {
             return Vec::new();
         }
         self.guests_of(e).into_iter().chain(invited).collect()
@@ -105,7 +106,7 @@ impl Session {
     /// The guests of the meeting whose move is what Undo puts back: they hear of it again.
     fn told_of_a_move_back(&self) -> Vec<String> {
         let Some(Undo::EventMove { account, calendar, uid, send: true, .. }) = self.undo.last() else { return Vec::new() };
-        let moved = self.find_event_copy(account, calendar, uid).map(|(_, e)| &e.event).filter(|e| !self.organized_by_other(e));
+        let moved = self.find_event_copy(account, calendar, uid).filter(|(a, e)| !self.organized_by_other(a, &e.event)).map(|(_, e)| &e.event);
         moved.map(|e| self.guests_of(e)).unwrap_or_default()
     }
 

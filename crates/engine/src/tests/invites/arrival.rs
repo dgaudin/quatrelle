@@ -12,6 +12,7 @@ use quatrelle_model::{Flags, MessageKind, ical};
 use super::*;
 
 mod checks;
+mod own_accounts;
 
 pub(super) const RILEY: &str = "riley@studio.example";
 pub(super) const OWN: &str = "https://dav.example.org/cal/riley/personal/";

@@ -12,6 +12,7 @@ use super::*;
 
 mod mail_words;
 mod many;
+mod own_accounts;
 
 const ME: &str = "zoe@contoso.example";
 

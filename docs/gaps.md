@@ -1141,6 +1141,11 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   before comes in above what is being read, which stays where it is, in Teams, Talk and Webex; the view
   stayed at the top and a turn of the wheel went through thousands of messages. So it does when that page
   comes in parts, and higher up in a full conversation as new messages come.
+- **One's own accounts as guests (1.16):** a meeting whose guests are all the user's other accounts is
+  announced, changed and called off as with anyone: it was saved without inviting them, and nothing said
+  so. The invitation comes into the other account as someone's, to be answered there, and the answer is
+  noted on that guest alone. The list of times in the appointment's window has each time on one line, and
+  opens on the one written.
 - **The keyboard (1.15):** the ribbon by its letters (Alt or F10), F6 from pane to pane, Ctrl+Y to a
   folder by its name, and Outlook's keys that make a new item from any module
   ([keyboard.md](keyboard.md)).

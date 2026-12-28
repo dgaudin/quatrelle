@@ -488,11 +488,10 @@ impl Session {
 
     /// [`Session::agenda`] of the calendars `wanted` takes (account, calendar id), shown or not.
     pub fn agenda_of(&self, from: i64, to: i64, wanted: &dyn Fn(&str, &str) -> bool) -> Vec<AgendaItem> {
-        let mine: Vec<String> =
-            self.accounts.iter().flat_map(|a| [a.config.email.to_ascii_lowercase(), a.config.username.to_ascii_lowercase()]).collect();
         let mut out = Vec::new();
         for (account, p) in &self.pim {
             let Some(acc) = self.account(account) else { continue };
+            let mine = self.mine(account);
             for cal in p.calendars.iter().filter(|c| wanted(account, &c.id)) {
                 let stored: Vec<&StoredEvent> = p.events.iter().filter(|e| e.calendar == cal.id).collect();
                 // Borrowed, not copied: this runs each frame the calendar is drawn, and an
@@ -501,7 +500,7 @@ impl Session {
                 // All-day events are dates, not times: widen the window by a day each way. A
                 // meeting someone else called off stays, as Outlook keeps it, until the user
                 // removes it (`event.removeCancelled`); the user's own is gone.
-                let kept = |e: &CalEvent| self.organized_by_other(e);
+                let kept = |e: &CalEvent| self.organized_by_other(account, e);
                 for o in ical::occurrences_keeping(&events, from.saturating_sub(86_400), to.saturating_add(86_400), &kept) {
                     let Some(e) = events.get(o.event) else { continue };
                     let (start, end) = if e.all_day { (self.clock.utc(o.start), self.clock.utc(o.end)) } else { (o.start, o.end) };
@@ -515,12 +514,12 @@ impl Session {
                     // Called off: no answer is awaited any more. Answered (the answer shown):
                     // none either, whatever the guest list says ([`ical::awaits_answer`]).
                     let cancelled = e.status.eq_ignore_ascii_case("CANCELLED");
-                    let needs_reply = answered_here && !cancelled && ical::awaits_answer(e, &mine);
+                    let needs_reply = answered_here && !cancelled && ical::awaits_answer(e, mine.of(e));
                     // The user's own meeting is theirs to move, and its guests theirs to tell, on
                     // their own copy: on a guest's, it's that guest's copy ([`Session::guests_copy`]).
-                    let organizer_is_me = e.organizer.as_ref().is_some_and(|o| mine.contains(&o.email.to_ascii_lowercase()));
+                    let organizer_is_me = mine.organizes(e);
                     let guests = stored.get(o.event).is_some_and(|s| p.guests_copy(s)) && organizer_is_me;
-                    let answer = if answered_here { self.answer_to(e, &mine) } else { None };
+                    let answer = if answered_here { self.answer_to(e, mine.of(e)) } else { None };
                     out.push(AgendaItem {
                         private: e.private,
                         show_as: e.show_as,
@@ -571,11 +570,11 @@ impl Session {
         all.iter().filter(own).find(|c| c.main).or_else(|| all.iter().filter(own).find(|c| !c.read_only)).map(|c| c.id.as_str())
     }
 
-    /// The user's answer to the meeting `e` (`NEEDS-ACTION`: still awaited), `None` when it isn't
-    /// one they answer: their own, or an appointment.
-    pub fn answer_given(&self, e: &CalEvent) -> Option<String> {
-        let mine = self.my_addresses();
-        self.answer_to(e, &mine).or_else(|| ical::awaits_answer(e, &mine).then(|| "NEEDS-ACTION".into()))
+    /// The user's answer to the meeting `e` as `account` has it (`NEEDS-ACTION`: still awaited),
+    /// `None` when it isn't one they answer: their own, or an appointment.
+    pub fn answer_given(&self, account: &str, e: &CalEvent) -> Option<String> {
+        let mine = self.mine(account);
+        self.answer_to(e, mine.of(e)).or_else(|| ical::awaits_answer(e, mine.of(e)).then(|| "NEEDS-ACTION".into()))
     }
 
     /// The user's answer to a meeting someone else organizes: the organizer is known and isn't
@@ -655,11 +654,11 @@ impl Session {
         let stored = self.pim.get(&account).and_then(|p| p.events.get(at));
         // A guest's copy asks no one again, and leaves the version the organizer set.
         let guests = stored.is_some_and(|s| self.guests_copy(&account, s));
-        let others = guests || stored.is_some_and(|s| self.organized_by_other(&s.event));
+        let others = guests || stored.is_some_and(|s| self.organized_by_other(&account, &s.event));
         if let Some(refused) = self.pim.get(&account).and_then(|p| p.events.get(at)).and_then(|e| self.read_only_refusal(&account, &e.calendar)) {
             return Err(refused);
         }
-        let mine = self.my_addresses();
+        let mine = self.mine(&account);
         let p = self.pim_mut(&account);
         let Some(stored) = p.events.get_mut(at) else {
             return Err(CmdError::Params(format!("no event `{uid}`")));

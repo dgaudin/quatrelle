@@ -14,7 +14,7 @@ impl Session {
     /// in the series) at the next sync, the series' answer left as it is. Nothing is mailed from
     /// here: the server tells the organizer as `how` says, of a new time proposed too.
     pub(crate) fn answer_occurrences_by_server(&mut self, account: &str, uid: &str, events: &[CalEvent], stat: &str, how: &Telling) -> CmdResult {
-        let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
+        let (mine, me) = (self.mine(account), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
         // The user's own copies: a colleague's calendar opened here has its own, theirs to answer.
         let calendars = self.calendars_answered(account, |e| same_meeting(&e.event.uid, uid));
         let p = self.pim_mut(account);
@@ -81,7 +81,7 @@ impl Session {
     /// from the server, and one with its own item takes the answer. Whether a change made around
     /// an answer is still to send.
     pub(super) fn settle_occurrence_answers(&mut self, account: &str, sync: &quatrelle_model::pim::DavSync) -> bool {
-        let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
+        let (mine, me) = (self.mine(account), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
         let p = self.pim_mut(account);
         let mut changed_too = false;
         for (uid, at, stat) in &sync.responded_at {

@@ -25,11 +25,10 @@ impl EventForm {
         let read_only = s.pim.get(account).is_some_and(|p| p.calendars.iter().any(|c| c.id == stored.calendar && c.read_only));
         // A recurring event is edited as a series: its first occurrence's dates.
         let (start, end) = if e.all_day { (s.clock.utc(e.start), s.clock.utc(e.end - 86_400)) } else { (e.start, e.end) };
-        let mine: Vec<String> = s.accounts.iter().map(|a| a.config.email.to_ascii_lowercase()).collect();
         // The user's own meeting is changed, its guests with it, on their own copy: a colleague's
-        // is a guest's, and offers theirs.
+        // is a guest's, and offers theirs; so is that of an account another of theirs invited.
         let guests_copy = s.guests_copy(account, stored);
-        let organized = !guests_copy && e.organizer.as_ref().is_none_or(|o| mine.contains(&o.email.to_ascii_lowercase()));
+        let organized = !guests_copy && (e.organizer.is_none() || s.is_organizer_in(account, e));
         let shown = |a: &quatrelle_engine::model::ical::Attendee| if a.name.is_empty() { a.email.clone() } else { a.name.clone() };
         let cancelled = s.cancelled_part_of(&copy.account, &copy.calendar, uid, Some(occurrence)).is_some();
         Some(EventForm {
@@ -67,7 +66,7 @@ impl EventForm {
                 .collect(),
             cancelled,
             // Answered on the user's own copy, as the calendar's menu offers it.
-            answer: s.answer_given(e).filter(|_| !cancelled && !read_only && s.calendar_is_mine(account, &stored.calendar)),
+            answer: s.answer_given(account, e).filter(|_| !cancelled && !read_only && s.calendar_is_mine(account, &stored.calendar)),
             guests: guest_list(&e.attendees, false),
             optional: guest_list(&e.attendees, true),
             inviting: e.attendees.iter().any(|a| !a.is_resource()),

@@ -110,7 +110,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             // A meeting the user organizes with guests: how they're told is asked first (issue
             // #235), unless their server tells them itself.
             let asks = s.find_event_copy(&copy.account, &copy.calendar, uid).is_some_and(|(account, e)| {
-                s.organizes(&e.event) && !s.guests_copy(account, e) && !e.event.attendees.is_empty() && !s.server_tells_guests(account)
+                s.organizes_in(account, &e.event) && !s.guests_copy(account, e) && !e.event.attendees.is_empty() && !s.server_tells_guests(account)
             });
             let mut keep = true;
             // Deleting can't be taken back: Cancel is the default button (`danger_buttons`).

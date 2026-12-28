@@ -63,7 +63,7 @@ impl Telling {
     /// What the server is handed with the answer `stat` to `was`, the meeting as it was before
     /// it. The answer it had already is sent all the same (it may have been kept quiet, there or
     /// on its way there), but the very one still waiting isn't asked for twice.
-    pub(super) fn reply(&self, was: Option<&StoredEvent>, mine: &[String], stat: &str) -> AnswerReply {
+    pub(super) fn reply(&self, was: Option<&StoredEvent>, mine: &Mine, stat: &str) -> AnswerReply {
         if self.proposed.is_some() {
             return AnswerReply::default();
         }
@@ -75,7 +75,7 @@ impl Telling {
         }
         let had = |e: &CalEvent| {
             if e.my_answer.is_empty() {
-                e.attendees.iter().any(|a| mine.contains(&a.email.to_ascii_lowercase()) && a.partstat.eq_ignore_ascii_case(stat))
+                e.attendees.iter().any(|a| mine.has(e, &a.email) && a.partstat.eq_ignore_ascii_case(stat))
             } else {
                 e.my_answer.eq_ignore_ascii_case(stat)
             }
@@ -98,7 +98,8 @@ impl Session {
         if let Some(b) = self.send_block(account) {
             return Some(b.reason());
         }
-        let reached = event.and_then(|e| e.organizer.as_ref()).is_some_and(|o| addr::is_valid_email(&o.email) && !self.is_my_address(&o.email));
+        let mine = self.mine(account);
+        let reached = event.is_some_and(|e| e.organizer.as_ref().is_some_and(|o| addr::is_valid_email(&o.email)) && !mine.organizes(e));
         (!reached).then_some("the meeting's organizer has no address to send an answer to")
     }
 

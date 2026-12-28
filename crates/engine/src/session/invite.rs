@@ -23,6 +23,7 @@ mod card;
 mod counter;
 mod exchange;
 mod finding;
+pub(crate) use finding::Mine;
 mod forward;
 mod notices;
 mod occurrences;
@@ -279,7 +280,7 @@ impl Session {
             return None;
         }
         let event = answers::answered_part(&cal)?.clone();
-        let mine = self.my_addresses();
+        let mine = self.mine(&r.key.account);
         // An answer or a cancellation finds an appointment kept by its start too.
         let kept = if method == "REQUEST" { Some(event.uid.clone()) } else { self.kept_uid(Some(&r.key.account), &event.uid, named_start(&event)) };
         // The copy in the account the invitation came to: another of the user's may have its own (the organizer's, #469).
@@ -295,7 +296,8 @@ impl Session {
         let answer = kept
             .and_then(|e| e.respond.clone())
             .or_else(|| {
-                stored.as_ref().unwrap_or(&event).attendees.iter().find(|a| mine.contains(&a.email.to_ascii_lowercase())).map(|a| a.partstat.clone())
+                let e = stored.as_ref().unwrap_or(&event);
+                e.attendees.iter().find(|a| mine.has(e, &a.email)).map(|a| a.partstat.clone())
             })
             .or_else(|| stored.as_ref().map(|e| e.my_answer.clone()).filter(|a| !a.is_empty()))
             .unwrap_or_else(|| "NEEDS-ACTION".into());
@@ -385,8 +387,9 @@ impl Session {
                 events.len()
             )));
         }
+        let mine = self.mine(&account);
         for e in &mut events {
-            set_answer(e, &self.my_addresses(), &me, stat);
+            set_answer(e, &mine, &me, stat);
         }
         if self.server_answers(&account) {
             // Some occurrences only: answered on their own items, not the whole series.
@@ -461,7 +464,7 @@ impl Session {
     /// Nothing is mailed from here: the server tells the organizer as `how` says, of a new time
     /// proposed too.
     fn answer_by_server(&mut self, account: &str, uid: &str, invitation: Option<CalEvent>, stat: &str, how: &Telling) -> CmdResult {
-        let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
+        let (mine, me) = (self.mine(account), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
         let server_copy = |e: &StoredEvent| same_meeting(&e.event.uid, uid) && !e.href.is_empty() && e.event.recurrence_id.is_none();
         // The user's own copy: a colleague's calendar opened here has its own, theirs to answer.
         let calendars = self.calendars_answered(account, server_copy);
@@ -504,11 +507,13 @@ impl Session {
     /// [`Session::respond_to_invite`]'s.
     pub(crate) fn respond_to_event(&mut self, uid: &str, answer: &str, how: &Telling) -> CmdResult {
         let stat = partstat(answer).ok_or_else(|| CmdError::Params(format!("`{answer}`: answer accepted, tentative or declined")))?;
-        let (account, calendar, organizer, real) = self
+        let (account, calendar, theirs, real) = self
             .find_event(uid)
             .map(|(a, e)| {
-                let organizer = e.event.organizer.as_ref().map(|o| without_mailto(&o.email).to_ascii_lowercase());
-                (a.to_string(), e.calendar.clone(), organizer, e.event.uid.clone())
+                // No organizer known (an Exchange colleague's meeting names them by an internal
+                // address) counts as someone else's.
+                let theirs = !self.mine(a).organizes(&e.event);
+                (a.to_string(), e.calendar.clone(), theirs, e.event.uid.clone())
             })
             .ok_or_else(|| self.no_event(uid))?;
         // The meeting by its own name from here on: one named without the start its name carries
@@ -527,9 +532,6 @@ impl Session {
         } else {
             self.answer_event(&account, uid, stat, how)?
         };
-        // No organizer known (an Exchange colleague's meeting names them by an internal
-        // address) counts as someone else's.
-        let theirs = organizer.is_none_or(|o| !self.my_addresses().contains(&o));
         let moved = if theirs {
             let upto = self.answered_copy(&account, uid);
             self.tidy_meeting_mail(&account, uid, &["REQUEST"], None, &upto, None)
@@ -548,7 +550,7 @@ impl Session {
         let organized = self.pim.get(account).and_then(|p| p.events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id.is_none()));
         let sent = self.answer_goes(account, organized.map(|e| &e.event), how)?;
         let me = self.account(account).map(|a| a.config.email.clone()).unwrap_or_default();
-        let mine = self.my_addresses();
+        let mine = self.mine(account);
         let mut master = None;
         // The user's own copy: a colleague's calendar opened here has its own, theirs to answer.
         let calendars = self.calendars_answered(account, |e| e.event.uid == uid);
@@ -578,9 +580,10 @@ impl Session {
         if organizer.email.eq_ignore_ascii_case(&me.1) {
             return Ok(());
         }
-        let mine = self.my_addresses();
+        // For the account that answers, not for the user's others invited too.
+        let mine = self.mine(account);
         let mut reply = event.clone();
-        reply.attendees.retain(|a| mine.contains(&a.email.to_ascii_lowercase()));
+        reply.attendees.retain(|a| mine.has(event, &a.email));
         if reply.attendees.is_empty() {
             reply.attendees.push(Attendee {
                 email: me.1.clone(),
@@ -740,8 +743,9 @@ impl Session {
 
 /// Set the user's answer on an event (adding them as a guest when the invitation came through a
 /// list or an alias).
-pub(super) fn set_answer(e: &mut CalEvent, mine: &[String], me: &str, stat: &str) {
+pub(super) fn set_answer(e: &mut CalEvent, mine: &Mine, me: &str, stat: &str) {
     let mut found = false;
+    let mine = mine.of(e);
     for a in e.attendees.iter_mut().filter(|a| mine.contains(&a.email.to_ascii_lowercase())) {
         a.partstat = stat.to_string();
         a.rsvp = false;

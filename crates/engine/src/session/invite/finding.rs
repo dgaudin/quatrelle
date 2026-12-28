@@ -8,7 +8,42 @@
 
 use super::*;
 
+/// The addresses that are the user's in the copies of meetings one of their accounts has
+/// ([`Session::mine`]).
+pub(crate) struct Mine {
+    /// The account's own, and those of all the user's accounts (lower case).
+    own: Vec<String>,
+    all: Vec<String>,
+}
+
+impl Mine {
+    /// The user's addresses in that account's copy of `e`: the account's own when the meeting
+    /// names it, its organizer or a guest. Another of the user's accounts in it is then someone
+    /// else there: a guest to tell, or an organizer to answer, with a place of its own. A meeting
+    /// that doesn't name the account (sent to a list, or to another account whose mail comes here)
+    /// is any of theirs.
+    pub(crate) fn of(&self, e: &CalEvent) -> &[String] {
+        let named = |a: &Attendee| self.own.iter().any(|o| o.eq_ignore_ascii_case(without_mailto(&a.email)));
+        if e.organizer.iter().chain(&e.attendees).any(named) { &self.own } else { &self.all }
+    }
+
+    /// Whether the user organizes `e`, as that account's copy has it.
+    pub(crate) fn organizes(&self, e: &CalEvent) -> bool {
+        e.organizer.as_ref().is_some_and(|o| self.has(e, &o.email))
+    }
+
+    /// Whether `address` is the user's in that account's copy of `e`.
+    pub(crate) fn has(&self, e: &CalEvent, address: &str) -> bool {
+        self.of(e).iter().any(|m| m.eq_ignore_ascii_case(without_mailto(address)))
+    }
+}
+
 impl Session {
+    /// Which addresses are the user's in `account`'s copies of meetings.
+    pub(crate) fn mine(&self, account: &str) -> Mine {
+        Mine { own: self.addresses_in(account), all: self.my_addresses() }
+    }
+
     /// The addresses of the account `account` (lower case): its own and its user name when that
     /// is one too, with none empty and none twice. Nothing for an account not known.
     pub(crate) fn addresses_in(&self, account: &str) -> Vec<String> {

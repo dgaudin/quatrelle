@@ -526,7 +526,6 @@ impl Session {
             return Err("from one day to another, a year at most".into());
         }
         let (from, to) = (self.local_midnight(first), self.local_midnight(last.saturating_add(1)));
-        let mine = self.my_addresses();
         let events: Vec<Value> = self
             .agenda(from, to)
             .into_iter()
@@ -559,8 +558,8 @@ impl Session {
                     v["organizer"] = json!(e.organizer.as_ref().map(|o| o.email.clone()));
                     v["guests"] =
                         json!(e.attendees.iter().map(|a| json!({"email": a.email, "name": a.name, "answer": a.partstat})).collect::<Vec<_>>());
-                    v["yourAnswer"] =
-                        json!(e.attendees.iter().find(|a| mine.iter().any(|m| m.eq_ignore_ascii_case(&a.email))).map(|a| a.partstat.clone()));
+                    let mine = self.mine(&i.account);
+                    v["yourAnswer"] = json!(e.attendees.iter().find(|a| mine.has(e, &a.email)).map(|a| a.partstat.clone()));
                     let _ = &i.answer;
                     v["notes"] = json!(e.description.chars().take(4000).collect::<String>());
                 }

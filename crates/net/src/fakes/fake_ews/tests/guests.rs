@@ -71,6 +71,44 @@ fn subject_of(server: &super::server::Server, id: &str) -> String {
     data.pim.iter().find(|(i, _, _)| i == id).and_then(|(_, _, el)| el.text_of("Subject")).unwrap_or_default().to_string()
 }
 
+/// A meeting whose one guest is another of the user's accounts, made in the session: the server is
+/// asked to invite them, as it is when they're added to an appointment that had no one. (Both were
+/// saved telling no one, 28/12.)
+#[test]
+fn a_meeting_with_another_of_ones_accounts_is_announced_by_the_server() {
+    use quatrelle_engine::Session;
+    use serde_json::json;
+    let (server, c, _) = calendar();
+    let mut s = Session::open(Some(quatrelle_store::Store::memory()), quatrelle_model::dates::Clock::new(1_793_600_000, 0));
+    let mut add = |params: serde_json::Value| s.run("account.add", &params).unwrap()["account"].as_str().unwrap().to_string();
+    let id = add(json!({"email": ME, "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"}));
+    add(json!({"email": "r.moreno@home.example", "password": "pw"}));
+    let calendars =
+        vec![quatrelle_model::pim::CalendarInfo { id: crate::ews_pim::CALENDAR.into(), name: "Calendar".into(), main: true, ..Default::default() }];
+    s.pim.entry(id.clone()).or_default().calendars = calendars;
+    let sync = |s: &mut Session| {
+        let out = crate::ews_pim::sync(&c, &s.pim[&id], 1_793_600_000).unwrap();
+        assert!(out.errors.is_empty(), "{:?}", out.errors);
+        s.apply(quatrelle_model::Event::DavSynced { account: id.clone(), sync: Box::new(out) });
+        std::mem::take(&mut server.data.lock().unwrap().meeting_sends)
+    };
+    let at = json!({"account": id, "start": "2026-11-12T10:00", "end": "2026-11-12T11:00"});
+    let with = |more: serde_json::Value| {
+        let mut p = at.clone();
+        more.as_object().unwrap().iter().for_each(|(k, v)| p[k] = v.clone());
+        p
+    };
+    let made = |s: &mut Session, p: serde_json::Value| s.run("event.create", &p).unwrap()["uid"].as_str().unwrap().to_string();
+    made(&mut s, with(json!({"summary": "Dentist", "attendees": "r.moreno@home.example"})));
+    assert_eq!(sync(&mut s), ["SendToAllAndSaveCopy"], "invited as it's made");
+    let alone = made(&mut s, with(json!({"summary": "Haircut"})));
+    assert_eq!(sync(&mut s), ["SendToNone"], "no one to tell");
+    // (Its server names it its own way once it has it.)
+    let uid = s.pim[&id].events.iter().find(|e| e.event.summary == "Haircut").map_or(alone, |e| e.event.uid.clone());
+    s.run("event.update", &json!({"uid": uid, "attendees": "r.moreno@home.example"})).unwrap();
+    assert_eq!(sync(&mut s), ["SendToAllAndSaveCopy"], "invited as they're added");
+}
+
 /// The user alone as attendee (Exchange lists the organizer among them): no one to tell. The
 /// change is saved telling no one, changed or new, and nothing is left to send.
 #[test]

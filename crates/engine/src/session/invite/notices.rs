@@ -157,7 +157,7 @@ impl Session {
             return Ok(());
         }
         // Nobody to tell (the user's own meeting, or no organizer to write to): as always.
-        let tells = event.organizer.as_ref().is_some_and(|o| addr::is_valid_email(&o.email) && !self.is_my_address(&o.email));
+        let tells = event.organizer.as_ref().is_some_and(|o| addr::is_valid_email(&o.email)) && !self.mine(account).organizes(event);
         let Some(p) = self.pim.get(account).filter(|_| tells) else { return self.send_reply(account, event, stat, &how.note) };
         let now = own_parts(p, &event.uid);
         let all = || now.iter().copied().chain(before.iter());

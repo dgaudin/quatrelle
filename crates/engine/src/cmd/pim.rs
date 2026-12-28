@@ -310,7 +310,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 s.teams_meeting_gone(e, occurrence);
             }
             if let Some((account, mut e, calendar, href)) = before
-                && organized_by_me(s, &e)
+                && organized_by_me(s, &account, &e)
                 && notify
             {
                 if let Some(m) = p::str(v, "message") {
@@ -825,6 +825,6 @@ fn writes(id: &str, s: &Session, v: &Value) -> bool {
 }
 
 /// The user organizes this event and it has guests to tell.
-pub(super) fn organized_by_me(s: &Session, e: &quatrelle_model::ical::CalEvent) -> bool {
-    s.organizes(e)
+pub(super) fn organized_by_me(s: &Session, account: &str, e: &quatrelle_model::ical::CalEvent) -> bool {
+    s.organizes_in(account, e)
 }

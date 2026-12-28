@@ -89,7 +89,7 @@ impl Session {
     /// first refusal goes with the answer, so a second one still lets it go. Whether there's an
     /// answer to give.
     pub(super) fn wait_on_servers_copy(&mut self, account: &str, sync: &DavSync) -> bool {
-        let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
+        let (mine, me) = (self.mine(account), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
         let Some(p) = self.pim.get_mut(account) else { return false };
         let main: Vec<String> = p.calendars.iter().filter(|c| c.main).map(|c| c.id.clone()).collect();
         let waiting: Vec<(String, i64, String, Option<Proposed>, quatrelle_model::pim::AnswerReply)> = p
@@ -169,12 +169,12 @@ impl Session {
     /// server had before, to be sent all the same, isn't told apart by that: refused, it wasn't.
     pub(super) fn answer_read_back(&self, account: &str, uid: &str, sync: &DavSync) -> bool {
         let Some(p) = self.pim.get(account) else { return false };
-        let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
+        let (mine, me) = (self.mine(account), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
         let answer_of = |e: &CalEvent| -> Option<String> {
             if !e.my_answer.is_empty() {
                 return Some(e.my_answer.clone());
             }
-            e.attendees.iter().find(|a| mine.contains(&a.email.to_ascii_lowercase()) || same_address(&a.email, &me)).map(|a| a.partstat.clone())
+            e.attendees.iter().find(|a| mine.has(e, &a.email) || same_address(&a.email, &me)).map(|a| a.partstat.clone())
         };
         if p.events.iter().any(|e| answer_for(&e.event.uid, uid) && e.respond.is_some() && e.reply.again) {
             return false;

@@ -46,7 +46,7 @@ impl Session {
         if !self.server_answers(account) {
             return false;
         }
-        let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
+        let (mine, me) = (self.mine(account), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
         let p = self.pim_mut(account);
         // A change made here around the answer (Show As, Private…): the server gave the answer
         // alone, so the change goes now, as any change does.
@@ -75,12 +75,12 @@ impl Session {
         let p = self.pim_mut(account);
         // Copies of invitations: an appointment never sent, someone else's meeting, answered by
         // the user, whose meeting the server has.
-        let mine_answer = |e: &CalEvent| e.attendees.iter().find(|a| mine.contains(&a.email.to_ascii_lowercase())).map(|a| a.partstat.clone());
+        let mine_answer = |e: &CalEvent| e.attendees.iter().find(|a| mine.has(e, &a.email)).map(|a| a.partstat.clone());
         let copies: Vec<(String, String)> = p
             .events
             .iter()
             .filter(|e| e.href.is_empty() && e.respond.is_none() && e.event.recurrence_id.is_none())
-            .filter(|e| e.event.organizer.as_ref().is_some_and(|o| !mine.contains(&o.email.to_ascii_lowercase())))
+            .filter(|e| e.event.organizer.is_some() && !mine.organizes(&e.event))
             .filter_map(|e| {
                 mine_answer(&e.event).filter(|s| matches!(s.as_str(), "ACCEPTED" | "TENTATIVE" | "DECLINED")).map(|s| (e.event.uid.clone(), s))
             })
