@@ -25,7 +25,8 @@ impl Session {
             (None, Some(at)) => self.lone_occurrence(uid, at).ok_or_else(|| self.no_event(uid))?,
             (None, None) => return Err(self.no_event(uid)),
         };
-        if let Some(refused) = self.read_only_refusal(&account, &calendar) {
+        let kept = self.find_event(&real).map(|(_, e)| e);
+        if let Some(refused) = self.read_only_refusal(&account, &calendar).or_else(|| kept.and_then(|e| self.withheld_refusal(&account, e))) {
             return Err(refused);
         }
         let guests = self.find_event(&real).is_some_and(|(a, e)| self.guests_copy(a, e));

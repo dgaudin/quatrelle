@@ -201,6 +201,9 @@ pub struct Data {
     pub url: String,
     /// People whose calendars this account may change (delegates with editor rights).
     pub editors: Vec<String>,
+    /// People whose private items it may see, as the server says (`ViewPrivateItems`): it sends them
+    /// whole to anyone all the same. `None`: a server that says nothing of it.
+    pub sees_private: Option<Vec<String>>,
     /// Addresses this account may send from (Send As or Send on Behalf on them).
     pub send_as: Vec<String>,
     /// The address each message sent said it was from (`t:From`; empty: the account's own).
@@ -554,6 +557,7 @@ impl Default for Data {
             sends_cut: 0,
             url: String::new(),
             editors: Vec::new(),
+            sees_private: Some(Vec::new()),
             send_as: Vec::new(),
             sent_from: Vec::new(),
             item_rights_only: false,

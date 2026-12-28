@@ -102,6 +102,7 @@ fn with_my_meeting(name: &str) -> (MailApp, std::path::PathBuf, egui::Context, A
     let mine = p.events.iter_mut().find(|e| e.event.uid == lunch.uid).expect("the user's lunch");
     mine.event.organizer = Some(who("riley@studio.example"));
     mine.event.attendees = vec![who("ana@example.com"), who("jun@studio.example")];
+    mine.event.private = false;
     let hers = StoredEvent { calendar: ANAS.into(), href: "AAMkItem".into(), ..mine.clone() };
     p.events.push(hers);
     a.session.pim_revision += 1;
@@ -173,5 +174,45 @@ fn the_window_of_a_colleagues_copy_reads_it_alone() {
     assert_eq!(form(&mine), (true, vec!["mine.txt".to_string()]), "the user's own");
     let card = crate::calendar::card_rows(&a.session, &hers);
     assert!(card.iter().any(|(_, t)| t == "hers.txt"), "{card:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Ana's private appointment, as Exchange sends it (whole): the grid says when, and that it's
+/// private, in every view; its card and its window say no more, its menu changes nothing, though
+/// the user may change her calendar.
+#[test]
+fn a_colleagues_private_appointment_says_when_and_no_more() {
+    use quatrelle_engine::model::pim::DavSync;
+    let (mut a, dir, ctx, lunch, theirs) = with_anas_copy("copies-private", false);
+    let mut event = copy_in(&a, &theirs, &lunch.uid).expect("her copy").event;
+    (event.uid, event.private) = ("xylophone-1".into(), true);
+    (event.summary, event.location, event.description) = ("Xylophone lesson".into(), "Xylophone hall".into(), "Bring the Xylophone".into());
+    let calendars = Some(vec![CalendarInfo { id: theirs.clone(), name: "Ana".into(), ..Default::default() }]);
+    let events = vec![StoredEvent { calendar: theirs.clone(), href: "AAMkX".into(), event, ..Default::default() }];
+    let sync = DavSync { calendars, events, synced_calendars: vec![theirs.clone()], partial: true, ..Default::default() };
+    a.session.apply(MailEvent::DavSynced { account: "sample".into(), sync: Box::new(sync) });
+    let words = |ctx: &egui::Context, a: &mut MailApp| {
+        for _ in 0..4 {
+            frame_sized(ctx, a, vec![], SIZE);
+        }
+        texts(&frame_shapes(ctx, a, vec![], SIZE))
+    };
+    for mode in ["month", "week", "workWeek", "schedule", "day"] {
+        a.run("calendar.view", json!({"mode": mode}));
+        let drawn = words(&ctx, &mut a);
+        assert!(!drawn.iter().any(|t| t.contains("Xylophone")), "{mode}: {drawn:?}");
+    }
+    let drawn = words(&ctx, &mut a);
+    assert!(drawn.iter().any(|t| t.contains("Private appointment")), "{drawn:?}");
+    let (d0, d1) = a.session.cal_days();
+    let items = a.session.agenda(a.session.local_midnight(d0), a.session.local_midnight(d1));
+    let hers = items.into_iter().find(|i| i.uid == "xylophone-1").expect("shown");
+    let card = crate::calendar::card_rows(&a.session, &hers);
+    assert!(!card.iter().any(|(_, t)| t.contains("Xylophone")), "{card:?}");
+    let menu = right_click(&ctx, &mut a, &hers);
+    assert!(!menu.iter().any(|t| t == "Delete" || t == "Private" || t == "Show As"), "{menu:?}");
+    choose(&ctx, &mut a, &["Open"]);
+    let f = super::super::calendar_clicks::form(&a).expect("its window");
+    assert!(f.read_only && f.summary == "Private appointment" && f.location.is_empty() && f.description.is_empty());
     let _ = std::fs::remove_dir_all(dir);
 }

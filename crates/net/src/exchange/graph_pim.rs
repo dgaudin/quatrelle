@@ -320,13 +320,19 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     sync_as(c, pim, now, false)
 }
 
+/// Whether the account sees the private appointments of a calendar, as Microsoft 365 says; not
+/// said, it doesn't.
+fn sees_private(calendar: &Value) -> bool {
+    calendar.get("canViewPrivateItems").and_then(Value::as_bool) == Some(true)
+}
+
 /// [`sync`], with whether the account is signed in without Microsoft To Do's permission (its
 /// organisation took it away): a 403 on a To Do list change then keeps the change waiting for the
 /// next sign-in, rather than dropping it.
 pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<DavSync> {
     let mut out = DavSync { caldav_home: Some("graph".into()), carddav_home: Some("graph".into()), checked: now, ..Default::default() };
     // The calendars.
-    let cals = c.all("/me/calendars?$top=100&$select=id,name,canEdit,hexColor,isDefaultCalendar,owner", 200)?;
+    let cals = c.all("/me/calendars?$top=100&$select=id,name,canEdit,canViewPrivateItems,hexColor,isDefaultCalendar,owner", 200)?;
     // Whose each is: the account's own are owned as its default calendar is; one someone else
     // owns, shared with it (listed among its own, editable as they let it), or one whose owner
     // isn't said, is never renamed or deleted from here.
@@ -346,6 +352,7 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
                 group: String::new(),
                 main: v.get("isDefaultCalendar").and_then(Value::as_bool) == Some(true),
                 not_own: v.get("isDefaultCalendar").and_then(Value::as_bool) != Some(true) && (me.is_none() || owner(v) != me),
+                sees_private: sees_private(v),
             })
         })
         .collect();
@@ -373,7 +380,8 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
         if gid.is_empty() {
             continue;
         }
-        let list = match c.all(&format!("/me/calendarGroups/{}/calendars?$top=100&$select=id,name,canEdit,owner", seg(&gid)), 200) {
+        let list = match c.all(&format!("/me/calendarGroups/{}/calendars?$top=100&$select=id,name,canEdit,canViewPrivateItems,owner", seg(&gid)), 200)
+        {
             Ok(list) => list,
             Err(e) => {
                 out.errors.push(format!("{gname}: {e}"));
@@ -406,6 +414,7 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
                         group: group.clone(),
                         main: false,
                         not_own: true,
+                        sees_private: sees_private(v),
                     });
                     events_at.push((id.clone(), format!("/me/calendarGroups/{}/calendars/{}/events", seg(&gid), seg(&id))));
                 }

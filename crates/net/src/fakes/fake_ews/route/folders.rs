@@ -110,10 +110,12 @@ impl Data {
                     // Someone else's calendar: what this account may do there.
                     if let Some(who) = self.folder_id(&f).and_then(|id| id.strip_prefix("mailbox:").map(str::to_string)) {
                         let edit = self.editors.contains(&who) && !self.item_rights_only;
+                        let private = self.sees_private.as_ref().map(|s| s.contains(&who));
+                        let private = private.map(|p| format!("<t:ViewPrivateItems>{p}</t:ViewPrivateItems>")).unwrap_or_default();
                         out.push(ok(format!(
                             "<m:Folders><t:CalendarFolder><t:FolderId Id=\"mailbox:{who}\"/><t:EffectiveRights><t:CreateAssociated>false</t:CreateAssociated>\
                              <t:CreateContents>{edit}</t:CreateContents><t:CreateHierarchy>false</t:CreateHierarchy><t:Delete>{edit}</t:Delete>\
-                             <t:Modify>false</t:Modify><t:Read>true</t:Read></t:EffectiveRights></t:CalendarFolder></m:Folders>"
+                             <t:Modify>false</t:Modify><t:Read>true</t:Read>{private}</t:EffectiveRights></t:CalendarFolder></m:Folders>"
                         )));
                         continue;
                     }

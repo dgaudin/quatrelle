@@ -280,7 +280,11 @@ fn row(s: &Session, t: &Tokens, ui: &mut Ui, h: &EventHit) -> egui::Response {
         icons::paint(&p, Rect::from_min_size(pos2(sx, rect.min.y + 8.0), vec2(12.0, 12.0)), Icon::Sync, t.dim);
         sx += 17.0;
     }
-    let title = if h.summary.trim().is_empty() { tl!("(no title)").to_string() } else { h.summary.clone() };
+    let title = match h.summary.trim() {
+        "" if h.private => tl!("Private appointment").to_string(),
+        "" => tl!("(no title)").to_string(),
+        _ => h.summary.clone(),
+    };
     p.with_clip_rect(rect.with_min_x(sx).shrink2(vec2(0.0, 1.0)).with_max_x(rect.max.x - 8.0)).text(
         pos2(sx, rect.min.y + 14.0),
         Align2::LEFT_CENTER,

@@ -98,6 +98,7 @@ pub(super) fn read_all(c: &Client, pim: &Pim, now: i64, refused: &[Tombstone], c
             group: String::new(),
             main: false,
             not_own: false,
+            sees_private: false,
         };
         if pim.leaves_unread(&id) {
             calendars.push(entry);

@@ -254,7 +254,8 @@ impl Session {
                     self.refresh_list();
                 }
             }
-            Event::DavSynced { account, sync } => {
+            Event::DavSynced { account, mut sync } => {
+                sync.withhold_private(self.pim.get(&account).map(|p| p.calendars.as_slice()).unwrap_or_default());
                 self.apply_dav(&account, &sync);
                 // With its calendar, the work time its mailbox keeps (once an hour at most).
                 self.read_mailbox_work(&account, false);

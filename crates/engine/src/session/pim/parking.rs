@@ -11,6 +11,8 @@
 
 use std::collections::HashSet;
 
+use quatrelle_model::pim::withhold_events;
+
 use super::*;
 
 /// Away from the calendar this long, other people's appointments are set aside (coming back to
@@ -155,6 +157,7 @@ impl Session {
         }
         doc.iter_mut().for_each(|e| e.event.adopt_kept_conference());
         let p = self.pim_mut(account);
+        withhold_events(&mut doc, &p.calendars);
         let kept: HashSet<(String, String, Option<i64>)> =
             p.events.iter().map(|e| (e.calendar.clone(), e.event.uid.clone(), e.event.recurrence_id)).collect();
         let listed: HashSet<String> = p.calendars.iter().map(|c| c.id.clone()).collect();

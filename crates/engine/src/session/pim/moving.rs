@@ -205,7 +205,7 @@ impl Session {
         if !ical::is_series(&master.event) {
             return self.update_event(uid, change);
         }
-        if let Some(refused) = self.read_only_refusal(&account, &master.calendar) {
+        if let Some(refused) = self.read_only_refusal(&account, &master.calendar).or_else(|| self.withheld_refusal(&account, &master)) {
             return Err(refused);
         }
         // The occurrence must be one the rule gives (and not taken out already).

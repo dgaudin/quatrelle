@@ -472,16 +472,28 @@ pub(crate) fn calendar_folder(owner: Option<&str>) -> String {
     }
 }
 
-/// Whether this account may add items to a folder (its EffectiveRights): `None` when the server
-/// doesn't say. A folder's `Modify` is about the folder itself (its name and permissions, the
-/// owner's alone), so an editor is known by `CreateContents`.
-fn may_edit(c: &Client, folder: &str) -> Result<bool> {
+/// What this account may do in someone else's folder.
+#[derive(Clone, Copy, Debug, Default)]
+struct Rights {
+    /// Add items to it.
+    edit: bool,
+    /// See what its owner marked private.
+    private: bool,
+}
+
+/// This account's rights on a folder (its EffectiveRights); one the server doesn't say isn't
+/// had. A folder's `Modify` is about the folder itself (its name and permissions, the
+/// owner's alone), so an editor is known by `CreateContents`; and a server that doesn't say who
+/// sees the private items (`ViewPrivateItems`) lets those who have the folder as its owner does.
+fn rights_on(c: &Client, folder: &str) -> Result<Rights> {
     let m = c.call_one(&format!(
         "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>\
          <t:FieldURI FieldURI=\"folder:EffectiveRights\"/></t:AdditionalProperties></m:FolderShape>\
          <m:FolderIds>{folder}</m:FolderIds></m:GetFolder>"
     ))?;
-    Ok(m.find("CreateContents").is_some_and(|e| e.text.trim().eq_ignore_ascii_case("true")))
+    let said = |right: &str| m.find(right).map(|e| e.text.trim().eq_ignore_ascii_case("true"));
+    let private = said("ViewPrivateItems").unwrap_or_else(|| said("Modify") == Some(true));
+    Ok(Rights { edit: said("CreateContents") == Some(true), private })
 }
 
 /// Whether an item says this account may change it (its own EffectiveRights).

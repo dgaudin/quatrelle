@@ -235,7 +235,7 @@ pub fn side_by_side<'a>(todays: &[&'a AgendaItem], least: i64) -> Vec<(&'a Agend
 impl Session {
     pub(crate) fn load_pim(&mut self) {
         let Some(store) = self.store.clone() else { return };
-        let mut unread = Vec::new();
+        let (mut unread, mut withheld) = (Vec::new(), Vec::new());
         for a in &self.accounts {
             let mut p: Pim = match store.load_account_doc(&a.config.id, PIM_DOC) {
                 Ok(p) => p,
@@ -247,6 +247,9 @@ impl Session {
             };
             p.read_as(store.load_account_doc(&a.config.id, quatrelle_model::pim::PIM_READING_DOC).unwrap_or_default());
             p.ensure_defaults();
+            if Self::withhold_kept(&store, &a.config.id, &mut p) {
+                withheld.push(a.config.id.clone());
+            }
             // Cached before the To Do read was remembered as its own flag: an account whose cache
             // already holds a To Do list or a To Do task was read on To Do.
             if a.config.graph.is_some()
@@ -287,6 +290,7 @@ impl Session {
             self.notice("Calendar and contacts couldn't be read: changes to them won't be saved", true);
         }
         self.pim_unread.extend(unread);
+        withheld.iter().for_each(|a| self.write_pim(a));
         // Away from the calendar from the start: set aside at once.
         self.away_from_calendar = Some(self.clock.now.saturating_sub(parking::PARK_AFTER));
     }
@@ -527,7 +531,9 @@ impl Session {
                         private: e.private,
                         show_as: e.show_as,
                         answer,
-                        movable: !cal.read_only && (e.attendees.is_empty() || e.organizer.is_none() || (organizer_is_me && !guests)),
+                        movable: !cal.read_only
+                            && !stored.get(o.event).is_some_and(|s| p.withheld(s))
+                            && (e.attendees.is_empty() || e.organizer.is_none() || (organizer_is_me && !guests)),
                         organized: organizer_is_me && !guests && self.has_guests(e),
                         account: account.clone(),
                         calendar: cal.id.clone(),
@@ -658,7 +664,7 @@ impl Session {
         // A guest's copy asks no one again, and leaves the version the organizer set.
         let guests = stored.is_some_and(|s| self.guests_copy(&account, s));
         let others = guests || stored.is_some_and(|s| self.organized_by_other(&account, &s.event));
-        if let Some(refused) = self.pim.get(&account).and_then(|p| p.events.get(at)).and_then(|e| self.read_only_refusal(&account, &e.calendar)) {
+        if let Some(refused) = stored.and_then(|e| self.read_only_refusal(&account, &e.calendar).or_else(|| self.withheld_refusal(&account, e))) {
             return Err(refused);
         }
         let mine = self.mine(&account);

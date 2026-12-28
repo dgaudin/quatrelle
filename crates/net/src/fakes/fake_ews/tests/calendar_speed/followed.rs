@@ -348,3 +348,29 @@ fn a_task_and_a_note_changed_here_are_kept_once() {
     assert_eq!(notes.iter().filter(|n| n.href == made).count(), 1);
     assert_eq!(notes.len(), NOTES);
 }
+
+/// Whether this account sees Ana's private items is asked with her calendar's rights. Not (or not
+/// said): her calendar says so, for what's read to be withheld. Let to since, her calendar is read
+/// whole again, as nothing but their times was kept of them; then by its changes as before.
+#[test]
+fn the_right_to_her_private_appointments_is_asked_and_another_right_reads_it_whole() {
+    let (server, c, mut pim) = read_once(big_server());
+    let ana = quatrelle_model::pim::shared_calendar_id(ANA);
+    let sees = |pim: &Pim| pim.calendars.iter().find(|k| k.id == ana).unwrap().sees_private;
+    assert!(!sees(&pim));
+    let steps = [
+        (None, false, 0),
+        (Some(vec![ANA.to_string()]), true, APPOINTMENTS),
+        (Some(vec![ANA.to_string()]), true, 0),
+        (Some(Vec::new()), false, APPOINTMENTS),
+    ];
+    for (n, (said, seen, read)) in steps.into_iter().enumerate() {
+        server.data.lock().unwrap().sees_private = said.clone();
+        let now = NOW + 60 * (i64::try_from(n).unwrap() + 1);
+        let (next, given, _, _) = cost(&server, || crate::ews_pim::sync(&c, &pim, now).unwrap());
+        assert!(next.errors.is_empty(), "{:?}", next.errors);
+        assert_eq!(given, read, "{said:?}");
+        pim = kept_after(&pim, &next);
+        assert_eq!((sees(&pim), kept(&pim).ana.len()), (seen, APPOINTMENTS), "{said:?}");
+    }
+}

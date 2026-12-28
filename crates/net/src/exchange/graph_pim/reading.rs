@@ -56,7 +56,8 @@ pub(super) fn read_all(c: &Client, pim: &Pim, mut calendars: Vec<CalendarInfo>, 
     for email in &pim.shared {
         let id = quatrelle_model::pim::shared_calendar_id(email);
         let n = calendars.len();
-        let can_edit = c.get(&format!("/users/{}/calendar?$select=canEdit", seg(email))).ok().and_then(|v| v.get("canEdit").and_then(Value::as_bool));
+        let rights = c.get(&format!("/users/{}/calendar?$select=canEdit,canViewPrivateItems", seg(email))).unwrap_or_default();
+        let can_edit = rights.get("canEdit").and_then(Value::as_bool);
         match c.all(&format!("/users/{}/calendar/events?$top=100&{}", seg(email), events_query()), MAX_ITEMS) {
             Ok(list) => {
                 let before = out.events.len();
@@ -96,6 +97,7 @@ pub(super) fn read_all(c: &Client, pim: &Pim, mut calendars: Vec<CalendarInfo>, 
             group: String::new(),
             main: false,
             not_own: true,
+            sees_private: super::sees_private(&rights),
         });
     }
     out.calendars = Some(calendars);

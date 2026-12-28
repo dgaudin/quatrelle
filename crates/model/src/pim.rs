@@ -38,7 +38,7 @@ pub use notes::{NOTE_COLORS, NOTE_MAX_SIDE, NOTE_MIN_HEIGHT, NOTE_MIN_WIDTH, NOT
 pub use notices::{AnswerStamp, EarlyCancel, MAX_ANSWER_STAMPS, MAX_EARLY_CANCELS, MAX_NOTICES, Notice};
 pub use others::{
     MAX_OTHERS_TASKS, MAX_SHARED_FOLDERS, RefusedChange, kept_with_own, owned, shared_book_id, shared_book_owner, shared_calendar_id,
-    shared_calendar_owner, shared_tasks_id, shared_tasks_owner,
+    shared_calendar_owner, shared_tasks_id, shared_tasks_owner, withhold_events, withholds_private,
 };
 pub use reply::{AnswerGiven, AnswerReply, MAX_ANSWER_NOTE, plain_note};
 pub use scheduling::GuestsWait;
@@ -108,6 +108,10 @@ pub struct CalendarInfo {
     /// each is), or one whose owner couldn't be told: never renamed or deleted from here.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub not_own: bool,
+    /// Someone else's whose private appointments the server says this account sees (their delegate
+    /// let to, a mailbox opened in full). Not said: they're withheld ([`others::withholds_private`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sees_private: bool,
 }
 
 /// The longest name a calendar made or renamed here takes, in characters.
@@ -353,6 +357,10 @@ pub struct Pim {
     /// alone counts.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub todo_read: bool,
+    /// What colleagues marked private was taken out of what's kept on disk ([`withholds_private`]):
+    /// false in what a version before that rule wrote.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub private_withheld: bool,
     #[serde(default)]
     pub calendars: Vec<CalendarInfo>,
     /// The calendar groups the server keeps, in its order (empty: none, or a server without
@@ -800,6 +808,7 @@ impl Pim {
                 group: String::new(),
                 main: false,
                 not_own: false,
+                sees_private: false,
             });
         }
         if self.books.is_empty() {

@@ -544,6 +544,7 @@ pub(super) fn sync_from(
                 group: String::new(),
                 main: false,
                 not_own: false,
+                sees_private: false,
             };
             let pushed_here = out.pushed_events.iter().any(|e| e.calendar == c.href) || reread.contains(&c.href);
             let same_events = !events_too || (known.is_some_and(|k| k.ctag == ctag) && !pushed_here);

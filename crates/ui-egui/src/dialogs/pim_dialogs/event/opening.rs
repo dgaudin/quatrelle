@@ -22,7 +22,9 @@ impl EventForm {
         let copy = EventCopy::at(account, &stored.calendar);
         let e = &stored.event;
         let calendars = writable_calendars(s);
-        let read_only = s.pim.get(account).is_some_and(|p| p.calendars.iter().any(|c| c.id == stored.calendar && c.read_only));
+        // A colleague's private one: only its time is known here, and it isn't changed.
+        let withheld = s.withheld(account, stored);
+        let read_only = withheld || s.pim.get(account).is_some_and(|p| p.calendars.iter().any(|c| c.id == stored.calendar && c.read_only));
         // A recurring event is edited as a series: its first occurrence's dates.
         let (start, end) = if e.all_day { (s.clock.utc(e.start), s.clock.utc(e.end - 86_400)) } else { (e.start, e.end) };
         // The user's own meeting is changed, its guests with it, on their own copy: a colleague's
@@ -38,7 +40,7 @@ impl EventForm {
             recurring: e.rrule.is_some(),
             calendar: calendars.iter().position(|c| c.0 == account && c.1 == stored.calendar).unwrap_or(0),
             calendars,
-            summary: e.summary.clone(),
+            summary: if withheld { tl!("Private appointment").to_string() } else { e.summary.clone() },
             location: e.location.clone(),
             description: e.description.clone(),
             date: local_date(start, s),

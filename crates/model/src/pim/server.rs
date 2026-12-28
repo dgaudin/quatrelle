@@ -85,6 +85,7 @@ impl Pim {
                         group: String::new(),
                         main: false,
                         not_own: false,
+                        sees_private: false,
                     },
                 );
             }

@@ -1146,6 +1146,15 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   so. The invitation comes into the other account as someone's, to be answered there, and the answer is
   noted on that guest alone. The list of times in the appointment's window has each time on one line, and
   opens on the one written.
+- **What colleagues marked private stays private (1.16):** in a colleague's calendar opened here, a
+  private appointment shows when it is and nothing else, as Outlook shows it. Exchange sends it whole
+  to anyone who may read the calendar and leaves it to the program to hide it: its title and place
+  showed in the day, week and month views. Nothing but its time is kept any more, on disk included,
+  and what was kept goes as Quatrelle starts; their private contacts and tasks aren't kept at all.
+  Someone let to see them (a delegate, a mailbox opened in full) sees them, where the server says so
+  (`ViewPrivateItems`, `canViewPrivateItems`); grommunio doesn't, and withholds them itself, so a
+  delegate it lets see them sees their times alone here. A message marked private in a mailbox opened
+  here isn't hidden: the server's own permissions decide who reads it.
 - **A meeting declined, or removed once called off, takes its mail with it (1.16):** declined from the
   calendar on a server other than Exchange, a meeting leaves it, as it did when declined in its
   message; it stayed there, declined. Removed from the calendar once its organizer called it off, its

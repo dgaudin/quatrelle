@@ -136,6 +136,7 @@ fn read_after_sending(c: &Client, pim: &Pim, now: i64, calendars_only: bool, ref
         group: String::new(),
         main: true,
         not_own: false,
+        sees_private: false,
     }];
     // Other people's calendars: those opened here by their address, and those Outlook keeps in
     // the groups of its Calendar pane (under the group's name). Their mailbox's calendar folder
@@ -233,6 +234,7 @@ fn read_after_sending(c: &Client, pim: &Pim, now: i64, calendars_only: bool, ref
             id,
             main: false,
             not_own: false,
+            sees_private: before.is_some_and(|k| k.sees_private),
         };
         if !*asked && !known {
             calendars.push(entry);
@@ -242,11 +244,11 @@ fn read_after_sending(c: &Client, pim: &Pim, now: i64, calendars_only: bool, ref
         // Outlook's ticks), whether this account may change it as known from before: asked of
         // the server only the first time (each of fifty colleagues' was, at every sync, 28/10).
         if pim.leaves_unread(&entry.id) {
-            let read_only = match pim.calendars.iter().find(|k| k.id == entry.id) {
-                Some(k) => k.read_only,
-                None => !matches!(may_edit(c, &calendar_folder(Some(&c.address_of(email)))), Ok(true)),
+            let (read_only, sees_private) = match pim.calendars.iter().find(|k| k.id == entry.id) {
+                Some(k) => (k.read_only, k.sees_private),
+                None => rights_on(c, &calendar_folder(Some(&c.address_of(email)))).map_or((true, false), |r| (!r.edit, r.private)),
             };
-            calendars.push(CalendarInfo { read_only, ..entry });
+            calendars.push(CalendarInfo { read_only, sees_private, ..entry });
             continue;
         }
         if let Some(info) = read_other(c, pim, email, *asked, entry, now, refused, out) {
@@ -275,7 +277,17 @@ fn read_after_sending(c: &Client, pim: &Pim, now: i64, calendars_only: bool, ref
                 if !class.starts_with("IPF.Contact") && pim.leaves_unread(&key) {
                     let ctag = pim.calendars.iter().find(|k| k.id == key).map(|k| k.ctag.clone()).unwrap_or_default();
                     if let Some(cals) = out.calendars.as_mut() {
-                        cals.push(CalendarInfo { id: key, name, color, read_only: true, ctag, group: String::new(), main: false, not_own: false });
+                        cals.push(CalendarInfo {
+                            id: key,
+                            name,
+                            color,
+                            read_only: true,
+                            ctag,
+                            group: String::new(),
+                            main: false,
+                            not_own: false,
+                            sees_private: false,
+                        });
                     }
                     continue;
                 }
@@ -301,6 +313,7 @@ fn read_after_sending(c: &Client, pim: &Pim, now: i64, calendars_only: bool, ref
                                 group: String::new(),
                                 main: false,
                                 not_own: false,
+                                sees_private: false,
                             });
                         }
                     }
@@ -434,9 +447,17 @@ fn read_other(
     let parent = calendar_folder(Some(&c.address_of(email)));
     // Editable when the folder's rights say so, or (some servers say nothing useful about
     // another mailbox's folder) when its events do, as Outlook finds by trying.
-    let folder_rights = may_edit(c, &parent);
-    let mut can_edit = matches!(&folder_rights, Ok(true));
-    match shared_calendar(c, pim, &parent, &entry.id, email, &entry.ctag, now, &again_in(refused, &entry.id), out) {
+    let folder_rights = rights_on(c, &parent);
+    let mut can_edit = folder_rights.as_ref().is_ok_and(|r| r.edit);
+    // Its private appointments: what's kept of them was read under the right of before (withheld, or
+    // whole), so another right has it read whole.
+    let sees_private = folder_rights.as_ref().map_or(entry.sees_private, |r| r.private);
+    let state = if sees_private == entry.sees_private { entry.ctag.clone() } else { String::new() };
+    if sees_private != entry.sees_private {
+        log::info!("{email}'s calendar: its private appointments are {}", if sees_private { "seen" } else { "withheld" });
+    }
+    let entry = CalendarInfo { sees_private, ..entry };
+    match shared_calendar(c, pim, &parent, &entry.id, email, &state, now, &again_in(refused, &entry.id), out) {
         Ok(read) => {
             // Read by its changes, none of them read: as it was.
             can_edit |= read.may_change || (read.nothing_read && !entry.read_only);

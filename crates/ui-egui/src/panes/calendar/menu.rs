@@ -21,7 +21,9 @@ use crate::{Action, Dialog, theme, widgets};
 /// item's calendar ([`EventCopy`]): a colleague's copy of a meeting the user also has changes,
 /// not the user's.
 pub(super) fn changeable(s: &Session, item: &AgendaItem) -> bool {
-    s.pim.get(&item.account).and_then(|p| p.calendars.iter().find(|c| c.id == item.calendar)).is_some_and(|c| !c.read_only)
+    // A colleague's private one, of which only the time is known here, isn't changed.
+    let withheld = item.private && s.find_event_copy(&item.account, &item.calendar, &item.uid).is_some_and(|(a, e)| s.withheld(a, e));
+    !withheld && s.pim.get(&item.account).and_then(|p| p.calendars.iter().find(|c| c.id == item.calendar)).is_some_and(|c| !c.read_only)
 }
 
 /// The action that deletes `item` (one `occurrence` of a series, or the series itself when

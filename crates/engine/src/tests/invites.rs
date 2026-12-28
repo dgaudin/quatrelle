@@ -160,6 +160,7 @@ fn weekly_series(s: &mut Session) -> CalEvent {
             group: String::new(),
             main: false,
             not_own: false,
+            sees_private: false,
         }]),
         events: vec![
             stored(master.clone(), &format!("{cal}weekly.ics")),

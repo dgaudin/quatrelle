@@ -7,8 +7,10 @@
 use super::{CalendarInfo, Pim, StoredEvent};
 
 mod refused;
+mod withheld;
 
 pub use refused::RefusedChange;
+pub use withheld::{withhold_events, withholds_private};
 
 /// The id of someone else's calendar opened by their address.
 pub fn shared_calendar_id(email: &str) -> String {

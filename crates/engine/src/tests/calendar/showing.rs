@@ -12,6 +12,7 @@ mod answered;
 mod cancelled;
 mod groups;
 mod second_zone;
+mod withheld;
 
 const DAY: i64 = 86_400;
 
@@ -45,6 +46,7 @@ fn put_event(s: &mut Session, read_only: bool, event: CalEvent) {
             group: String::new(),
             main: false,
             not_own: false,
+            sees_private: false,
         }]),
         events: vec![StoredEvent { calendar: cal.clone(), href: format!("{cal}x.ics"), etag: "\"1\"".into(), event, ..Default::default() }],
         synced_calendars: vec![cal],
@@ -215,6 +217,7 @@ fn put_in(s: &mut Session, cal: &str, read_only: bool, event: CalEvent) {
             group: String::new(),
             main: false,
             not_own: false,
+            sees_private: false,
         }]),
         events: vec![StoredEvent { calendar: cal.into(), href: format!("{cal}/x"), etag: "\"1\"".into(), event, ..Default::default() }],
         synced_calendars: vec![cal.into()],
