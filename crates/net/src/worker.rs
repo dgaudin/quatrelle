@@ -186,6 +186,8 @@ pub struct Pool {
     search: Arc<AtomicU64>,
     /// The search for a sign-in page still wanted, and the checks left (`pool/page_search.rs`).
     wanted: pool::Wanted,
+    /// The browser sign-in the last account check made, for the account added right after.
+    checked_sign_in: pool::CheckedSignIn,
     /// The data file imports that are running, by account: set, the flag stops the import at its
     /// next item ([`Job::StopImport`]).
     imports: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,

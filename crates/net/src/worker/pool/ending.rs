@@ -60,6 +60,7 @@ impl Pool {
 
     pub fn shutdown(&mut self) {
         self.ending.begun.store(true, Ordering::SeqCst);
+        self.checked_sign_in.let_go();
         // Every edit made is written before the app goes (closing must not drop one).
         self.workers.keys().for_each(|id| self.leave_pop_edits(id));
         drop(self.edits.take());

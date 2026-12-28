@@ -78,6 +78,10 @@ impl MailApp {
                     Some(Dialog::Templates(f)) => f.put_back(&self.session, &mut back),
                     // A question about a rule: a no, the rule's form back.
                     Some(Dialog::RuleAsk(f)) => f.put_back(&mut back),
+                    // A sign-in made in the browser to check an account goes with its window.
+                    Some(d @ (Dialog::AddAccount(_) | Dialog::EditAccount(_))) => {
+                        d.leave_the_page(&self.session, &mut back);
+                    }
                     _ => {}
                 }
                 self.ui.dialog = None;

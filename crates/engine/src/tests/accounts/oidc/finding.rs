@@ -104,8 +104,8 @@ fn an_account_that_is_set_never_changes_for_a_page_found() {
     done(s);
 }
 
-/// A check left: the network layer is told its number, and what it says later isn't heard; one
-/// that is done, or none, is left without a word.
+/// A check left: the network layer is told its number, and what it says later isn't heard; one that
+/// is done is told too (the sign-in it made goes), and with none nothing is said.
 #[test]
 fn a_check_left_is_no_longer_heard() {
     let mut s = session("page-check");
@@ -119,5 +119,10 @@ fn a_check_left_is_no_longer_heard() {
     assert!(matches!(s.take_jobs().as_slice(), [Job::StopCheck { check: c }] if *c == check));
     s.apply(Event::AccountChecked { check, incoming: quatrelle_model::Checked::Ok, outgoing: quatrelle_model::Checked::Skipped });
     assert!(s.account_check().is_none(), "what it says later isn't heard");
+    let check = s.run("account.check", &oidc_params("ana@example.org")).unwrap()["check"].as_u64().unwrap();
+    s.take_jobs();
+    s.apply(Event::AccountChecked { check, incoming: quatrelle_model::Checked::Ok, outgoing: quatrelle_model::Checked::Skipped });
+    s.run("account.stopCheck", &json!({})).unwrap();
+    assert!(matches!(s.take_jobs().as_slice(), [Job::StopCheck { check: c }] if *c == check), "over, its window closed");
     done(s);
 }

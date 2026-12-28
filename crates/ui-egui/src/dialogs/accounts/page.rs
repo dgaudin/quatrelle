@@ -294,9 +294,18 @@ impl Dialog {
     }
 
     /// Cancel or Escape while the browser is waited for: back to the client ID, the window open.
-    /// Whether it was waiting.
+    /// Whether it was waiting. Not waiting, the window closes: a sign-in its check made in the
+    /// browser goes with it.
     pub(crate) fn leave_the_page(&mut self, s: &Session, acts: &mut Vec<Action>) -> bool {
         if !self.waits_for_a_page(s) {
+            let made = match self {
+                Dialog::AddAccount(f) => f.check.answered(s),
+                Dialog::EditAccount(f) => f.check.answered(s),
+                _ => false,
+            };
+            if made {
+                acts.push(Action::Run("account.stopCheck", json!({})));
+            }
             return false;
         }
         match self {

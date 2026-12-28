@@ -167,6 +167,49 @@ fn an_older_page_of_an_openid_connect_sign_in_says_nothing_either() {
     assert!(!said.iter().any(|e| matches!(e, Event::OpenUrl { .. }) || asked_again(e)), "{said:?}");
 }
 
+/// An account checked, then added: the page its check opened is the only one, and the sign-in it
+/// made is the one kept. Signed in again later, or added after another check was left, it's asked.
+#[test]
+fn an_account_checked_is_added_with_no_second_page() {
+    let issuer = crate::fakes::fake_oidc::start(Default::default());
+    let (mut pool, creds) = pool("sign-in-checked");
+    let checked = AccountConfig {
+        email: crate::fakes::fake_oidc::EMAIL.into(),
+        username: crate::fakes::fake_oidc::EMAIL.into(),
+        oauth: Some("oidc".into()),
+        oidc_issuer: Some(format!("{}/realms/demo", issuer.base)),
+        oidc_client_id: Some(crate::fakes::fake_oidc::CLIENT.into()),
+        // (No server there: that's said, and the account may be added all the same.)
+        ews: Some("https://127.0.0.1:9/EWS/Exchange.asmx".into()),
+        ..Default::default()
+    };
+    let check = |pool: &mut Pool, n: u64| {
+        pool.submit(Job::CheckAccount { check: n, account: checked.clone(), password: None, smtp_password: None });
+        let Event::OpenUrl { url } = until(pool, "the page", |e| matches!(e, Event::OpenUrl { .. })) else { panic!("a page") };
+        crate::http::get(&url, 100_000).unwrap();
+        until(pool, "checked", |e| matches!(e, Event::AccountChecked { check, .. } if *check == n));
+    };
+    let added = AccountConfig { id: "a1".into(), ..checked.clone() };
+    let asked = |e: &Event| matches!(e, Event::OpenUrl { .. });
+    let sign_in = |pool: &mut Pool| {
+        pool.submit(Job::SignIn { account: added.clone() });
+        until(pool, "signed in, or a page", |e| signed_in(e) || asked(e))
+    };
+    check(&mut pool, 1);
+    assert!(signed_in(&sign_in(&mut pool)), "with no other page");
+    assert!(creds.get(&added).is_some_and(|t| !t.is_empty()), "its lasting sign-in is kept");
+    assert!(asked(&sign_in(&mut pool)), "it served once");
+    check(&mut pool, 2);
+    pool.submit(Job::StopCheck { check: 2 });
+    assert!(asked(&sign_in(&mut pool)), "a check left leaves nothing");
+    // An account already here, its settings checked then saved: it starts with that sign-in too.
+    creds.delete(&added);
+    check(&mut pool, 3);
+    pool.submit(Job::Start { account: added.clone(), password: None });
+    let next = until(&pool, "signed in, a page, or a password asked for", |e| signed_in(e) || asked(e) || asked_again(e));
+    assert!(signed_in(&next), "{next:?}");
+}
+
 /// A page finished after its account was removed signs nothing in: its token would stay in the
 /// keychain, for an account that is no more.
 #[test]

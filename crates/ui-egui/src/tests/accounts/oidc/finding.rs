@@ -156,6 +156,37 @@ fn cancel_goes_back_to_the_client_id_selected() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The page over, and its server not answering: the window closed then, by Cancel or Escape, the
+/// sign-in made in the browser doesn't wait for an account that isn't added.
+#[test]
+fn closed_once_checked_the_sign_in_made_goes() {
+    use quatrelle_engine::model::{Checked, CheckedAt};
+    let (mut a, dir, ctx, handed) = started("page-closed-checked");
+    for by_escape in [false, true] {
+        adding(&ctx, &mut a, "ana@example.org");
+        answered(&ctx, &mut a, &handed, Some(PAGE));
+        press(&ctx, &mut a, GO);
+        let check = a.session.account_check().unwrap().check;
+        let failed = Checked::Failed { error: "the server doesn't answer".into(), at: CheckedAt::Server };
+        a.session.apply(MailEvent::AccountChecked { check, incoming: failed, outgoing: Checked::Skipped });
+        for _ in 0..3 {
+            frame_sized(&ctx, &mut a, vec![], SIZE);
+        }
+        handed.borrow_mut().clear();
+        if by_escape {
+            frame_sized(&ctx, &mut a, key(Key::Escape), SIZE);
+        } else {
+            press(&ctx, &mut a, "Cancel");
+        }
+        for _ in 0..3 {
+            frame_sized(&ctx, &mut a, vec![], SIZE);
+        }
+        assert!(a.ui.dialog.is_none(), "closed");
+        assert!(handed.borrow().iter().any(|j| matches!(j, Job::StopCheck { check: c } if *c == check)), "by Escape: {by_escape}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// What the check says after the page (it couldn't be reached, someone else signed in) is said
 /// there, the page still proposed.
 #[test]

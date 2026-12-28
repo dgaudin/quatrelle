@@ -25,6 +25,7 @@ impl Pool {
     /// time), and answer with [`Event::AccountChecked`]. `password` as typed, or the one kept
     /// for the account; `smtp_password` the outgoing server's own likewise.
     pub(super) fn check_account(&self, check: u64, account: AccountConfig, password: Option<Secret>, smtp_password: Option<Secret>) {
+        self.checked_sign_in.begin(check);
         if self.offline {
             let why = "Quatrelle is working offline: turn Work offline off to check the settings";
             let failed = || Checked::Failed { error: why.into(), at: CheckedAt::Other };
@@ -34,16 +35,17 @@ impl Pool {
         // the issuer's page is discovered and the browser opens, exactly as the account connects;
         // the token it comes back with is checked against the account's address, then carried to
         // the Exchange server (Autodiscover when the address is to be found) and the Inbox is
-        // asked for, as `Client::connect` does for a password. Nothing is kept by the check, and
-        // the token is never logged.
+        // asked for, as `Client::connect` does for a password. The sign-in is kept a moment, for
+        // the account added right after ([`CheckedSignIn`]); the token is never logged.
         if account.oauth.as_deref() == Some("oidc") {
-            let (sink, wanted) = (self.sink.clone(), self.wanted.wants_check(check));
+            let (sink, wanted, kept) = (self.sink.clone(), self.wanted.wants_check(check), self.checked_sign_in.clone());
             let spawned = std::thread::Builder::new().name("account-check-oidc".into()).spawn(move || {
                 let mut open = |url: &str| -> std::result::Result<(), String> {
                     sink.emit(Event::OpenUrl { url: url.to_string() });
                     Ok(())
                 };
                 let done = crate::oauth::oidc::oidc_sign_in_while(&account, &mut open, &wanted, Duration::from_secs(5 * 60));
+                let mut made = None;
                 let incoming = match done {
                     Ok(s) => {
                         let probed = (|| {
@@ -62,6 +64,7 @@ impl Pool {
                             crate::ews::Client::connect_bearer(&url, &account.username, &token, &account.email, account.user_agent.as_deref())?;
                             Ok(())
                         })();
+                        made = Some(s);
                         match probed {
                             Ok(()) => Checked::Ok,
                             Err(e) => Checked::Failed { error: e.to_string(), at: CheckedAt::Server },
@@ -69,7 +72,12 @@ impl Pool {
                     }
                     Err(e) => Checked::Failed { error: e.to_string(), at: CheckedAt::Password },
                 };
+                // (Kept before it's said: the account is added as soon as it is.)
+                let made = made.is_some_and(|s| kept.keep(check, &account, s));
                 sink.emit(Event::AccountChecked { check, incoming, outgoing: Checked::Skipped });
+                if made {
+                    kept.wait_out(check);
+                }
             });
             if let Err(e) = spawned {
                 let failed = || Checked::Failed { error: format!("the check couldn't start: {e}"), at: CheckedAt::Other };

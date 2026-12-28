@@ -26,6 +26,7 @@ mod llm;
 mod page_search;
 pub(super) use page_search::Wanted;
 mod signing_in;
+pub(super) use signing_in::CheckedSignIn;
 mod signing_out;
 pub(super) mod talk;
 pub(super) mod teams;
@@ -193,6 +194,7 @@ impl Pool {
             offline: false,
             search: Arc::new(AtomicU64::new(0)),
             wanted: page_search::Wanted::default(),
+            checked_sign_in: CheckedSignIn::default(),
             imports: Arc::default(),
             teams: None,
             talk: HashMap::new(),
@@ -357,7 +359,10 @@ impl Pool {
             }
             Job::FindSignInPage { find, email } => self.find_sign_in_page(find, email),
             Job::StopFindingSignInPage => self.wanted.leave_search(),
-            Job::StopCheck { check } => self.wanted.leave_checks(check),
+            Job::StopCheck { check } => {
+                self.wanted.leave_checks(check);
+                self.checked_sign_in.let_go();
+            }
             Job::CheckAccount { check, account, password, smtp_password } => self.check_account(check, account, password, smtp_password),
             Job::ImportPst { account, path } => self.import_pst(account, path, None),
             Job::ResumeImport { account, path, allow_changed } => self.import_pst(account, path, Some(allow_changed)),
@@ -483,6 +488,7 @@ impl Pool {
                 }
             }
             Job::Remove { account } => {
+                self.checked_sign_in.let_go();
                 // Its conversations' copy goes with it.
                 self.talk_stop(&account, true);
                 self.stop(&account);
@@ -816,6 +822,11 @@ impl Pool {
             Some(auth) => auth,
             None => {
                 let Some(pw) = password.map(|p| p.0).or_else(|| self.kept_password(&account)) else {
+                    // Its settings checked just now with a sign-in in the browser: that one.
+                    if let Some(made) = self.checked_sign_in.take(&account) {
+                        self.configs.insert(account.id.clone(), account.clone());
+                        return self.sign_in_oidc(account, Some(made));
+                    }
                     // Known all the same: what is changed meanwhile is, as working offline.
                     self.sink.emit(Event::Status { account: account.id.clone(), status: SyncStatus::NeedsPassword { error: String::new() } });
                     self.configs.insert(account.id.clone(), account);

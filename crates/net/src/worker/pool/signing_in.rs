@@ -6,6 +6,9 @@
 
 use super::*;
 
+mod checked;
+pub(in crate::worker) use checked::Checked as CheckedSignIn;
+
 impl Pool {
     /// Browser sign-in for an OAuth account, on its own thread: the page opens through the UI
     /// (`Event::OpenUrl`), the refresh token goes to the keychain, then the account starts.
@@ -13,7 +16,8 @@ impl Pool {
         // An OpenID Connect account signs in through its own issuer, checked against the
         // account's address.
         if account.oauth.as_deref() == Some("oidc") {
-            return self.sign_in_oidc(account);
+            let made = self.checked_sign_in.take(&account);
+            return self.sign_in_oidc(account, made);
         }
         let Some(p) = crate::oauth::provider_for_account(&account) else {
             let error = format!("signing in with {} isn't set up in this copy of Quatrelle", account.oauth.as_deref().unwrap_or("that provider"));
@@ -51,15 +55,16 @@ impl Pool {
     /// Browser sign-in through the account's OpenID Connect issuer, on its own thread: the page
     /// opens through the UI, the ID token is checked against the account's address, and the
     /// refresh token goes to the keychain. A sign-in that came back without a lasting token
-    /// says so once: it will be asked again when the provider's session ends.
-    fn sign_in_oidc(&mut self, account: AccountConfig) {
+    /// says so once: it will be asked again when the provider's session ends. The one its check
+    /// just `made` serves, with no page to show again.
+    pub(super) fn sign_in_oidc(&mut self, account: AccountConfig, made: Option<crate::oauth::oidc::OidcSignIn>) {
         let (sink, creds, sign_ins, attempt) = (self.sink.clone(), self.creds.clone(), self.sign_ins.clone(), self.attempt(&account.id));
         let spawned = std::thread::Builder::new().name("oidc-sign-in".into()).spawn(move || {
             let mut open = |url: &str| -> std::result::Result<(), String> {
                 attempt.say(|| sink.emit(Event::OpenUrl { url: url.to_string() })).then_some(()).ok_or_else(|| "it was begun again".to_string())
             };
             let failed = |error: String| Event::Status { account: account.id.clone(), status: SyncStatus::NeedsPassword { error } };
-            match crate::oauth::oidc::oidc_sign_in(&account, &mut open, Duration::from_secs(5 * 60)) {
+            match made.map_or_else(|| crate::oauth::oidc::oidc_sign_in(&account, &mut open, Duration::from_secs(5 * 60)), Ok) {
                 Ok(s) => {
                     if !s.lasting {
                         attempt.say_finished(|| {

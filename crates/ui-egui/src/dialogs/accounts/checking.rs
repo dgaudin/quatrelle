@@ -105,6 +105,11 @@ impl Check {
         self.asked.is_some() && !self.current(s).is_some_and(AccountCheck::done)
     }
 
+    /// Asked, and answered.
+    pub(crate) fn answered(&self, s: &Session) -> bool {
+        self.current(s).is_some_and(AccountCheck::done)
+    }
+
     /// The answer, the first frame it's there (to act on once), with the params it checked.
     pub(crate) fn fresh<'a>(&mut self, s: &'a Session) -> Option<(&'a AccountCheck, serde_json::Value)> {
         let c = self.current(s).filter(|c| c.done() && c.check != self.seen)?;

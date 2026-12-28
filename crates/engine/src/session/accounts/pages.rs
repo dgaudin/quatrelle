@@ -66,10 +66,10 @@ impl Session {
         self.pages.found.push_back((email, issuer));
     }
 
-    /// Leaves the account's check under way: nothing it says is heard any more, and a page it
-    /// waits for in the browser isn't.
+    /// Leaves the account's check: nothing it says is heard any more, a page it waits for in the
+    /// browser isn't, and a sign-in it made there goes.
     pub fn stop_account_check(&mut self) {
-        if let Some(c) = self.account_check.take().filter(|c| !c.done()) {
+        if let Some(c) = self.account_check.take() {
             self.jobs.push(Job::StopCheck { check: c.check });
         }
     }
