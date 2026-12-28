@@ -869,12 +869,13 @@ pub use copying::transfer;
 pub use copying::{COPY_BATCH, COPY_MAX_DEPTH, COPY_MAX_FOLDERS, COPY_MAX_MESSAGES, CopyMark};
 mod permissions;
 pub use permissions::{
-    DELEGATES_CHANGED, Delegate, DelegateChange, DelegateDoing, DelegateFolder, DelegateGap, DelegateLevel, DelegateLevels, DelegateRefusal,
-    DelegateStill, Delegates, DelegatesAnswer, DelegatesWrite, INVITATION_CHANGED, ItemAccess, Level, MAX_DELEGATES, MAX_PERMISSIONS,
-    MAX_SHARE_INVITATIONS, MAX_SHAREES, MAX_UNKNOWN_ENTRIES, MeetingDelivery, NO_SHARING, PERMISSION_ADDRESS_BYTES, PERMISSION_EXTERNAL_BYTES,
-    PERMISSION_NAME_CHARS, PERMISSION_SID_BYTES, PERMISSIONS_CHANGED, PUBLIC_LINK_APPEARED, Permission, PermissionChange, PermissionFolder,
-    PermissionGap, PermissionSet, ReadAccess, Rights, Role, SHAREE_TEXT_CHARS, ShareAnswer, ShareInvitation, ShareInvitations, ShareReply, Sharees,
-    Terms, Who, delegate_changes, delegate_gaps, everyone_widened, permission_changes, permission_gaps, permission_steps,
+    AnswerFor, AnsweredFor, DELEGATES_CHANGED, Delegate, DelegateChange, DelegateDoing, DelegateFolder, DelegateGap, DelegateLevel, DelegateLevels,
+    DelegateRefusal, DelegateStill, Delegates, DelegatesAnswer, DelegatesWrite, INVITATION_CHANGED, ItemAccess, Level, MAX_ASKED_FOR, MAX_DELEGATES,
+    MAX_PERMISSIONS, MAX_SHARE_INVITATIONS, MAX_SHAREES, MAX_UNKNOWN_ENTRIES, MeetingDelivery, NO_SHARING, NOT_AS_SHOWN, PERMISSION_ADDRESS_BYTES,
+    PERMISSION_EXTERNAL_BYTES, PERMISSION_NAME_CHARS, PERMISSION_SID_BYTES, PERMISSIONS_CHANGED, PUBLIC_LINK_APPEARED, Permission, PermissionChange,
+    PermissionFolder, PermissionGap, PermissionSet, Principal, ReadAccess, ReceivedFor, Rights, Role, SHAREE_TEXT_CHARS, ShareAnswer,
+    ShareInvitation, ShareInvitations, ShareReply, Sharees, Terms, TheirMeeting, Who, Whose, delegate_changes, delegate_gaps, everyone_widened,
+    permission_changes, permission_gaps, permission_steps, shows_the_same,
 };
 mod pgp;
 mod policy;
