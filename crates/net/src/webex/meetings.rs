@@ -33,6 +33,17 @@ const MAX_TEXT: usize = 300;
 /// The longest meeting link taken.
 const MAX_LINK: usize = 2048;
 
+/// `t` on the clock of `zone`, with the offset it has then (`2026-12-29T00:00:00+01:00`): Webex
+/// refuses a time whose offset isn't its `timezone`'s, the same instant in UTC too.
+fn in_zone(t: i64, zone: &str) -> String {
+    let offset = quatrelle_model::zone::Zone::named(zone).map_or(0, |z| z.offset_at(t));
+    if offset == 0 {
+        return utc(t);
+    }
+    let (clock, minutes) = (utc(t.saturating_add(offset)), offset.abs() / 60);
+    format!("{}{}{:02}:{:02}", clock.trim_end_matches('Z'), if offset < 0 { '-' } else { '+' }, minutes / 60, minutes % 60)
+}
+
 /// A client of Webex's meetings.
 pub struct Webex {
     pub(crate) api: String,
@@ -54,8 +65,8 @@ impl Webex {
     pub fn create(&mut self, site: &str, fields: &WebexFields, quiet: bool) -> Result<WebexMeeting, WebexError> {
         let mut body = json!({
             "title": fields.title,
-            "start": utc(fields.start),
-            "end": utc(fields.end),
+            "start": in_zone(fields.start, &fields.timezone),
+            "end": in_zone(fields.end, &fields.timezone),
             "timezone": fields.timezone,
             "siteUrl": site,
             "sendEmail": !quiet,
@@ -75,8 +86,8 @@ impl Webex {
             body["title"] = json!(after.title);
         }
         if (after.start, after.end, &after.timezone) != (before.start, before.end, &before.timezone) {
-            body["start"] = json!(utc(after.start));
-            body["end"] = json!(utc(after.end));
+            body["start"] = json!(in_zone(after.start, &after.timezone));
+            body["end"] = json!(in_zone(after.end, &after.timezone));
             body["timezone"] = json!(after.timezone);
         }
         if after.recurrence != before.recurrence {

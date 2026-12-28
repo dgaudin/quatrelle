@@ -116,8 +116,8 @@ fn creating_posts_the_appointment_to_the_site() {
     assert_eq!(calls(&server), ["POST /v1/meetings"]);
     let body = &bodies(&server)[0];
     assert_eq!(body["title"], "Budget");
-    assert_eq!(body["start"], "2026-11-02T09:00:00Z");
-    assert_eq!(body["end"], "2026-11-02T10:00:00Z");
+    assert_eq!(body["start"], "2026-11-02T10:00:00+01:00");
+    assert_eq!(body["end"], "2026-11-02T11:00:00+01:00");
     assert_eq!(body["timezone"], "Europe/Paris");
     assert_eq!(body["siteUrl"], "acme.webex.com");
     assert_eq!(body["sendEmail"], false);
@@ -159,8 +159,8 @@ fn changing_the_time_sends_only_what_changed() {
     assert_eq!(calls(&server), ["PATCH /v1/meetings/m1"]);
     let body = &bodies(&server)[0];
     assert_eq!(names(body), ["end", "sendEmail", "start", "timezone"]);
-    assert_eq!(body["start"], "2026-11-02T10:00:00Z");
-    assert_eq!(body["end"], "2026-11-02T11:00:00Z");
+    assert_eq!(body["start"], "2026-11-02T11:00:00+01:00");
+    assert_eq!(body["end"], "2026-11-02T12:00:00+01:00");
     assert_eq!(body["timezone"], "Europe/Paris");
     assert_eq!(body["sendEmail"], false);
 
@@ -544,4 +544,22 @@ fn a_webex_token_that_cant_be_read_is_never_sent() {
     assert!(matches!(w.bearer(), Err(WebexError::Failed(_))));
     assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).map(|r| r.to_string()), refresh);
     assert!(calls(&server).is_empty(), "no request went out: {:?}", calls(&server));
+}
+
+/// The times go on the clock of the meeting's own zone, with the offset it has that day: Webex
+/// refuses any other, UTC's among them, and no meeting could be made but from a calendar in UTC.
+#[test]
+fn a_time_goes_with_the_offset_of_its_zone() {
+    for (at, zone, said) in [
+        ("2026-12-28T23:00:00Z", "Europe/Paris", "2026-12-29T00:00:00+01:00"),
+        ("2026-07-01T07:30:00Z", "Europe/Paris", "2026-07-01T09:30:00+02:00"),
+        ("2026-12-29T02:00:00Z", "America/New_York", "2026-12-28T21:00:00-05:00"),
+        ("2026-12-29T02:00:00Z", "Asia/Kolkata", "2026-12-29T07:30:00+05:30"),
+        ("2026-12-29T02:00:00Z", "UTC", "2026-12-29T02:00:00Z"),
+        // The night the clocks go forward.
+        ("2027-03-28T00:30:00Z", "Europe/Paris", "2027-03-28T01:30:00+01:00"),
+        ("2027-03-28T01:30:00Z", "Europe/Paris", "2027-03-28T03:30:00+02:00"),
+    ] {
+        assert_eq!(in_zone(utc_time(at), zone), said, "{zone}");
+    }
 }

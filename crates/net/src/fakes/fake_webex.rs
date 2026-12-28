@@ -140,6 +140,9 @@ impl Data {
     }
 
     fn make(&mut self, body: &[u8]) -> (u16, Value) {
+        if let Some(refused) = other_offset(body) {
+            return refused;
+        }
         let n = self.meetings.len() + 1;
         let id = format!("m{n}");
         let number = format!("26234567{n:02}");
@@ -154,6 +157,9 @@ impl Data {
     }
 
     fn change(&mut self, id: &str, body: &[u8]) -> (u16, Value) {
+        if let Some(refused) = other_offset(body) {
+            return refused;
+        }
         let Some(m) = self.meetings.iter_mut().find(|m| m["id"] == id) else {
             return (404, json!({"message": "The requested resource could not be found."}));
         };
@@ -178,6 +184,18 @@ pub struct Server {
     pub data: Arc<Mutex<Data>>,
     /// Ends the listening thread when the server is dropped.
     pub(crate) _stop: Stop,
+}
+
+/// What Webex answers, word for word, to a time whose offset isn't the one its `timezone` has then.
+fn other_offset(body: &[u8]) -> Option<(u16, Value)> {
+    let v: Value = serde_json::from_slice(body).ok()?;
+    let zone = v["timezone"].as_str()?;
+    ["start", "end"].iter().filter_map(|k| v[*k].as_str()).find_map(|at| {
+        let clock = at.get(..19)?;
+        let said = quatrelle_jmap::utc_date(&format!("{clock}Z"))?.saturating_sub(quatrelle_jmap::utc_date(at)?);
+        let its = quatrelle_model::zone::Zone::named(zone)?.offset_at(quatrelle_jmap::utc_date(at)?);
+        (said != its).then(|| (400, json!({"message": format!("timezone '{zone}' and timezone offset in '{at}' do not match")})))
+    })
 }
 
 /// Start the server; it runs until the test process ends.
