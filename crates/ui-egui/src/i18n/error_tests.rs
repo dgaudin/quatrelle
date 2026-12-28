@@ -585,3 +585,16 @@ fn a_contact_that_cant_be_told_from_another_is_said_in_every_catalog() {
     set_current(Lang::EN);
     assert!(said.starts_with("plusieurs contacts") && said.ends_with("Contacts (ana@studio.example), Clients (ana@lab.example)"), "{said}");
 }
+
+/// Why a message isn't saved as an Outlook message file: the wording is still the code's, and every
+/// catalog says it whole.
+#[test]
+fn why_a_message_isnt_saved_as_msg_has_a_line_in_every_catalog() {
+    let net = include_str!("../../../net/src/data_files/pst_export/msg.rs");
+    for name in ["TOO_MUCH", "NOT_MADE"] {
+        let said = net.split_once(&format!("pub const {name}: &str = \"")).and_then(|(_, rest)| rest.split_once('"')).unwrap().0;
+        for lang in LANGUAGES.iter().filter(|l| l.code != "en") {
+            assert!(lang.catalog().contains_key(said), "{}: no line for {said}", lang.code);
+        }
+    }
+}

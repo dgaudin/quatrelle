@@ -186,10 +186,13 @@ pub enum Action {
     SaveAll,
     /// Save some attachments of the open message (by index) into a folder.
     SaveAttachments(Vec<usize>),
-    /// The messages selected in the list, as `.eml` files (one where asked; several in a folder).
+    /// The messages selected in the list, as files: one where asked, of the type said there;
+    /// several in a folder, as `.eml` files, or as Outlook message files (`.msg`).
     SaveSelected,
-    /// These messages as `.eml` files (Save As on those selected, once the place is said).
-    SaveMessages(Vec<MessageKey>),
+    SaveSelectedMsg,
+    /// These messages as files (Save As on those selected, once the place is said): several as
+    /// `.msg` files when true.
+    SaveMessages(Vec<MessageKey>, bool),
     /// A yes to what a rules command asked first (whom mail would leave to).
     AgreeRules(Box<crate::dialogs::RuleAsk>),
     /// The rules to a file, or rules from one (Outlook's Export and Import Rules).

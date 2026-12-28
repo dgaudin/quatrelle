@@ -247,7 +247,7 @@
 	Save	Speichern
 	Save all…	Alle speichern…
 	Save as PDF…	Als PDF speichern…
-	Save as email (.eml)…	Als E-Mail speichern (.eml)…
+	Save as Outlook messages (.msg)…	Als Outlook-Nachrichten speichern (.msg)…
 	Save as…	Speichern unter…
 	Save draft	Entwurf speichern
 	Save draft (Ctrl+S)	Entwurf speichern (Strg+S)
@@ -659,6 +659,7 @@
 	To or Cc me	An mich oder Cc an mich
 	New items	Neue Elemente
 	Email message	E-Mail-Nachricht
+	Outlook message	Outlook-Nachricht
 	Contact	Kontakt
 	More delete options	Weitere Löschoptionen
 	Ignore the conversation	Unterhaltung ignorieren
@@ -1298,6 +1299,9 @@ month	May	Mai
 	Nothing to attach here.	Hier gibt es nichts zum Anfügen.
 	Saved {n} messages in {folder}	{n} Nachrichten in {folder} gespeichert
 	{n} not saved: not on this computer yet	{n} nicht gespeichert: noch nicht auf diesem Computer
+	{n} messages weren't saved: {error}	{n} Nachrichten wurden nicht gespeichert: {error}
+	an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead	eine Outlook-Nachrichtendatei (.msg) kann diese Nachricht nicht vollständig aufnehmen: speichern Sie sie stattdessen als E-Mail (.eml)
+	this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead	aus dieser Nachricht konnte keine Outlook-Nachrichtendatei (.msg) erstellt werden: speichern Sie sie stattdessen als E-Mail (.eml)
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	Diese Aktualisierung stammt nicht vom Organisator der Besprechung und kann Ihren Kalender daher nicht ändern.
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	Diese Antwort stammt nicht von dem Gast, in dessen Namen sie geschrieben ist, und kann daher nicht übernommen werden.
 	This invitation is out of date: your calendar has a newer version.	Diese Einladung ist veraltet: Ihr Kalender enthält eine neuere Fassung.
@@ -5327,6 +5331,7 @@ color	None	Keine
 	(This message is too complex to be printed as it reads: here is its text alone.)	(Diese Nachricht ist zu komplex, um so gedruckt zu werden, wie sie sich liest: hier steht nur ihr Text.)
 	A message here is too complex to be printed as it reads: only its text is	Eine Nachricht hier ist zu komplex, um so gedruckt zu werden, wie sie sich liest: nur ihr Text ist da
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} wurde nicht gespeichert: Quatrelle wurde geschlossen, bevor die PDF fertig war
+	{path}: Quatrelle closed before everything was saved there	{path}: Quatrelle wurde geschlossen, bevor dort alles gespeichert war
 # Sharing on CalDAV, CardDAV and Microsoft 365.
 	{name} (group)	{name} (Gruppe)
 	hasn't accepted yet	hat noch nicht angenommen

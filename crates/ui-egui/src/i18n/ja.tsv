@@ -247,7 +247,7 @@
 	Save	保存
 	Save all…	すべて保存…
 	Save as PDF…	PDF として保存…
-	Save as email (.eml)…	メール (.eml) として保存…
+	Save as Outlook messages (.msg)…	Outlook メッセージ (.msg) として保存…
 	Save as…	名前を付けて保存…
 	Save draft	下書きを保存
 	Save draft (Ctrl+S)	下書きを保存 (Ctrl+S)
@@ -661,6 +661,7 @@ month	May	5月
 	To or Cc me	宛先または CC が自分
 	New items	新しいアイテム
 	Email message	電子メール メッセージ
+	Outlook message	Outlook メッセージ
 	Contact	連絡先
 	More delete options	その他の削除オプション
 	Ignore the conversation	スレッドを無視
@@ -1296,6 +1297,9 @@ month	May	5月
 	Nothing to attach here.	ここに添付できるものはありません。
 	Saved {n} messages in {folder}	{n} 件のメッセージを {folder} に保存しました
 	{n} not saved: not on this computer yet	{n} 件は保存されていません: まだこのコンピューターにありません
+	{n} messages weren't saved: {error}	{n} 件のメッセージは保存されませんでした: {error}
+	an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead	Outlook メッセージ ファイル (.msg) にはこのメッセージのすべてを収められません。代わりにメール (.eml) として保存してください
+	this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead	このメッセージから Outlook メッセージ ファイル (.msg) を作成できませんでした。代わりにメール (.eml) として保存してください
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	この更新は会議の開催者から送られたものではないため、予定表を変更できません。
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	この回答は本人の出席者から送られたものではないため、反映できません。
 	This invitation is out of date: your calendar has a newer version.	この招待は古くなっています。予定表にはより新しい版があります。
@@ -5328,6 +5332,7 @@ color	None	なし
 	(This message is too complex to be printed as it reads: here is its text alone.)	（このメッセージは複雑すぎるため、表示どおりに印刷できません。テキストのみを印刷します。）
 	A message here is too complex to be printed as it reads: only its text is	複雑すぎて表示どおりに印刷できないメッセージがあります。テキストのみになっています
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} は保存されませんでした。PDF ができる前に Quatrelle が終了しました
+	{path}: Quatrelle closed before everything was saved there	{path}: すべてが保存される前に Quatrelle が終了しました
 # Sharing on CalDAV, CardDAV and Microsoft 365.
 	{name} (group)	{name} (グループ)
 	hasn't accepted yet	まだ承諾していません

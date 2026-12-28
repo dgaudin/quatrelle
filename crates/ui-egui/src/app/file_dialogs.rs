@@ -24,6 +24,8 @@ pub(crate) struct FileDialogs {
     /// While Quick print sends a message: what runs if it's refused (the print page, for the
     /// message it was asked for).
     printing: Option<Action>,
+    /// What came of the `.msg` files commands asked for, for the agents that wait for them.
+    pub(crate) msgs: Vec<(u64, Result<Value, String>)>,
     /// What the print page makes, and sends.
     sending: printing::Sending,
     /// The system's paper is known ([`crate::Services::paper`]): asked for as each PDF is made

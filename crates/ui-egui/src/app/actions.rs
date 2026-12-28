@@ -16,6 +16,7 @@ mod new_mail;
 pub(crate) use new_mail::mail_button_words;
 mod pictures;
 mod ruling;
+mod saving;
 mod signatures;
 mod sound;
 mod submitting;
@@ -633,23 +634,16 @@ impl MailApp {
                     self.save_as_pdf(path);
                 }
             }
-            Action::SaveMessage => {
-                if let Some(path) = self.file_answer_one(FileAsk::Save(format!("{}.eml", self.message_file_name())), Action::SaveMessage) {
-                    match self.session.run("message.saveAs", &json!({"path": path.to_string_lossy()})) {
-                        Ok(_) => self.session.notice(tf!("Saved {path}", path = path.display()), false),
-                        Err(e) => self.session.notice(e.to_string(), true),
-                    }
-                }
-            }
-            Action::SaveSelected => {
+            Action::SaveMessage => self.save_message(),
+            Action::SaveSelected | Action::SaveSelectedMsg => {
                 let keys = if self.session.selection.is_empty() {
                     self.session.reading.iter().map(|r| r.key.clone()).collect()
                 } else {
                     self.session.own_messages()
                 };
-                self.save_messages(keys);
+                self.save_messages(keys, matches!(a, Action::SaveSelectedMsg));
             }
-            Action::SaveMessages(keys) => self.save_messages(keys),
+            Action::SaveMessages(keys, msg) => self.save_messages(keys, msg),
             Action::EditSignature { account, insert } => {
                 let d = Dialog::signatures(&self.session, &account, insert);
                 self.ask_about_message(d);
@@ -856,46 +850,6 @@ impl MailApp {
     }
 
     /// A file name for the open message (its subject, made safe).
-    /// Messages (those selected, else the open one) as `.eml` files: one where the user says,
-    /// several in a folder chosen, each under its subject; in the browser, each downloaded.
-    fn save_messages(&mut self, keys: Vec<MessageKey>) {
-        let ids: Vec<String> = keys.iter().map(MessageKey::to_id).collect();
-        let saved = if self.services.downloads() {
-            let mut n = 0usize;
-            for k in &keys {
-                if let Some(raw) = self.session.source_of(k) {
-                    self.services.download(&self.session.message_file(k, "eml"), &raw);
-                    n += 1;
-                }
-            }
-            Ok(json!({"saved": vec![Value::Null; n], "missing": keys.len() - n}))
-        } else if let [k] = keys.as_slice() {
-            let ask = FileAsk::Save(self.session.message_file(k, "eml"));
-            let Some(path) = self.file_answer_one(ask, Action::SaveMessages(keys.clone())) else { return };
-            self.session.run("messages.saveAs", &json!({"keys": ids, "path": path.to_string_lossy()})).inspect(|_| {
-                self.session.notice(tf!("Saved {path}", path = path.display()), false);
-            })
-        } else {
-            if keys.is_empty() {
-                return;
-            }
-            let Some(dir) = self.file_answer_one(FileAsk::Folder, Action::SaveMessages(keys.clone())) else { return };
-            self.session.run("messages.saveAs", &json!({"keys": ids, "dir": dir.to_string_lossy()})).inspect(|v| {
-                let n = v.get("saved").and_then(Value::as_array).map_or(0, Vec::len);
-                self.session.notice(tf!("Saved {n} messages in {folder}", n = n, folder = dir.display()), false);
-            })
-        };
-        match saved {
-            Ok(v) => {
-                let missing = v.get("missing").and_then(Value::as_u64).unwrap_or(0);
-                if missing > 0 {
-                    self.session.notice(tf!("{n} not saved: not on this computer yet", n = missing), true);
-                }
-            }
-            Err(e) => self.session.notice(e.to_string(), true),
-        }
-    }
-
     pub(crate) fn message_file_name(&self) -> String {
         let subject = self.session.reading.as_ref().and_then(|r| r.parsed.as_ref()).map(|p| p.subject.clone()).unwrap_or_default();
         let name = quatrelle_engine::mime::title_filename(if subject.trim().is_empty() { "message" } else { &subject });

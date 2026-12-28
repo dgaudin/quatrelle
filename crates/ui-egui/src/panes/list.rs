@@ -646,6 +646,11 @@ fn row_input(
             }
         }
         item(ui, acts, Icon::File, tl!("Save as…"), Action::SaveSelected);
+        // For one, the system's window asks which type; for several it asks for a folder only.
+        // (The browser saves emails alone.)
+        if several && !s.jmap_only {
+            item(ui, acts, Icon::File, tl!("Save as Outlook messages (.msg)…"), Action::SaveSelectedMsg);
+        }
         ui.separator();
         item(
             ui,

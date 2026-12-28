@@ -247,7 +247,7 @@
 	Save	Opslaan
 	Save all…	Alles opslaan…
 	Save as PDF…	Opslaan als pdf…
-	Save as email (.eml)…	Opslaan als e-mail (.eml)…
+	Save as Outlook messages (.msg)…	Opslaan als Outlook-berichten (.msg)…
 	Save as…	Opslaan als…
 	Save draft	Concept opslaan
 	Save draft (Ctrl+S)	Concept opslaan (Ctrl+S)
@@ -659,6 +659,7 @@
 	To or Cc me	Aan of CC mij
 	New items	Nieuwe items
 	Email message	E-mailbericht
+	Outlook message	Outlook-bericht
 	Contact	Contactpersoon
 	More delete options	Meer verwijderopties
 	Ignore the conversation	Het gesprek negeren
@@ -1296,6 +1297,9 @@ month	May	mei
 	Nothing to attach here.	Hier is niets om bij te voegen.
 	Saved {n} messages in {folder}	{n} berichten opgeslagen in {folder}
 	{n} not saved: not on this computer yet	{n} niet opgeslagen: nog niet op deze computer
+	{n} messages weren't saved: {error}	{n} berichten zijn niet opgeslagen: {error}
+	an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead	een Outlook-berichtbestand (.msg) kan dit bericht niet helemaal bevatten: sla het in plaats daarvan op als e-mail (.eml)
+	this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead	van dit bericht kon geen Outlook-berichtbestand (.msg) worden gemaakt: sla het in plaats daarvan op als e-mail (.eml)
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	Deze update is niet door de organisator van de vergadering verstuurd en kan je agenda daarom niet wijzigen.
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	Dit antwoord is niet verstuurd door de gast van wie het afkomstig zou zijn en kan daarom niet worden vastgelegd.
 	This invitation is out of date: your calendar has a newer version.	Deze uitnodiging is verouderd: je agenda heeft een nieuwere versie.
@@ -5329,6 +5333,7 @@ color	None	Geen
 	(This message is too complex to be printed as it reads: here is its text alone.)	(Dit bericht is te complex om af te drukken zoals het eruitziet: hier staat alleen de tekst.)
 	A message here is too complex to be printed as it reads: only its text is	Een bericht is te complex om af te drukken zoals het eruitziet: hier staat alleen de tekst
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} is niet opgeslagen: Quatrelle werd gesloten voordat de pdf klaar was
+	{path}: Quatrelle closed before everything was saved there	{path}: Quatrelle werd gesloten voordat alles daar was opgeslagen
 # Sharing on CalDAV, CardDAV and Microsoft 365.
 	{name} (group)	{name} (groep)
 	hasn't accepted yet	heeft nog niet geaccepteerd

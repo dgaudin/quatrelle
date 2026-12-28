@@ -177,3 +177,5 @@ fn adding_to_a_data_file_opens_it_rather_than_asking_to_replace_it() {
     assert_eq!(notice(&a), "Adding to Old.pst… (what it already has stays)");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+mod messages;

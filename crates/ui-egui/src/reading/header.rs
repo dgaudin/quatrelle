@@ -403,7 +403,7 @@ fn action_row(
             acts.push(Action::ExportPdf);
             ui.close();
         }
-        if item(ui, Icon::Inbox, "Save as email (.eml)…") {
+        if item(ui, Icon::Inbox, "Save as…") {
             acts.push(Action::SaveMessage);
             ui.close();
         }

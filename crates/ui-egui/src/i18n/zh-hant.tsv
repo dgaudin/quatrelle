@@ -247,7 +247,7 @@
 	Save	儲存
 	Save all…	全部儲存…
 	Save as PDF…	另存為 PDF…
-	Save as email (.eml)…	另存為電子郵件 (.eml)…
+	Save as Outlook messages (.msg)…	另存為 Outlook 郵件 (.msg)…
 	Save as…	另存新檔…
 	Save draft	儲存草稿
 	Save draft (Ctrl+S)	儲存草稿 (Ctrl+S)
@@ -659,6 +659,7 @@
 	To or Cc me	收件者或副本是我
 	New items	新增項目
 	Email message	電子郵件
+	Outlook message	Outlook 郵件
 	Contact	連絡人
 	More delete options	更多刪除選項
 	Ignore the conversation	忽略此交談
@@ -1298,6 +1299,9 @@ month	May	5月
 	Nothing to attach here.	這裡沒有可附加的內容。
 	Saved {n} messages in {folder}	已將 {n} 封郵件儲存到 {folder}
 	{n} not saved: not on this computer yet	{n} 封未儲存：尚未下載到這台電腦
+	{n} messages weren't saved: {error}	{n} 封郵件未儲存：{error}
+	an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead	Outlook 郵件檔 (.msg) 無法容納此郵件的全部內容：請改為另存為電子郵件 (.eml)
+	this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead	無法將此郵件製作成 Outlook 郵件檔 (.msg)：請改為另存為電子郵件 (.eml)
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	此更新並非會議召集人寄出，因此無法變更你的行事曆。
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	此回覆並非由對應的來賓寄出，因此無法記錄。
 	This invitation is out of date: your calendar has a newer version.	此邀請已過時：你的行事曆中有較新的版本。
@@ -5342,6 +5346,7 @@ color	None	無
 	(This message is too complex to be printed as it reads: here is its text alone.)	（此郵件過於複雜，無法依顯示的樣子列印：這裡僅有其文字。）
 	A message here is too complex to be printed as it reads: only its text is	有一封郵件過於複雜，無法依顯示的樣子列印：這裡僅有其文字
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} 未儲存：Quatrelle 在 PDF 產生之前已關閉
+	{path}: Quatrelle closed before everything was saved there	{path}：Quatrelle 在全部儲存完之前已關閉
 # Sharing on CalDAV, CardDAV and Microsoft 365.
 	{name} (group)	{name}（群組）
 	hasn't accepted yet	尚未接受

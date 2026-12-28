@@ -115,20 +115,27 @@ impl MailApp {
         (!under_way && !self.session.pdfs_asked.iter().any(|a| a.id == id)).then(|| Err("the PDF wasn't made".into()))
     }
 
-    /// The files asked for that aren't written, for the next start to say so (kept with the
+    /// The files asked for (PDFs, `.msg` files) that aren't written, for the next start to say so (kept with the
     /// window's settings, which are written as it closes).
     pub(crate) fn unsaved_pdfs(&self) -> Vec<String> {
         let sending = &self.ui.files.sending;
         let making = sending.preparing.as_ref().and_then(|p| if let Way::To(to) = &p.way { Some((&to.path, to.handed)) } else { None });
         let waiting = self.session.pdfs_asked.iter().map(|a| (&a.path, a.handed));
         let theirs = making.into_iter().chain(waiting).filter(|(_, handed)| !handed).map(|(path, _)| path);
-        sending.unsaved.iter().chain(theirs).take(MOST_TOLD).map(|p| p.to_string_lossy().into_owned()).collect()
+        let pdfs = sending.unsaved.iter().chain(theirs).map(|p| p.to_string_lossy().into_owned());
+        pdfs.chain(self.session.msgs.pending.iter().map(|m| m.to.clone())).take(MOST_TOLD).collect()
     }
 
     /// Those the last start left so.
     pub(crate) fn tell_unsaved_pdfs(&mut self, paths: Vec<String>) {
         for path in paths.iter().take(MOST_TOLD) {
-            self.session.notice(tf!("{path} wasn't saved: Quatrelle closed before the PDF was made", path = short_line(path, WHY_CHARS)), true);
+            let shown = short_line(path, WHY_CHARS);
+            let said = if path.to_ascii_lowercase().ends_with(".pdf") {
+                tf!("{path} wasn't saved: Quatrelle closed before the PDF was made", path = shown)
+            } else {
+                tf!("{path}: Quatrelle closed before everything was saved there", path = shown)
+            };
+            self.session.notice(said, true);
         }
     }
 
@@ -366,9 +373,12 @@ impl MailApp {
         ctx.request_repaint();
     }
     /// As Quatrelle closes: what was asked of a printer goes on to it, its pages still being made
-    /// too. True while it isn't there yet; the app waits a moment at most. The system's own print
+    /// too, and messages saved as `.msg` files are written. True while it isn't there yet; the app waits a moment at most. The system's own print
     /// window isn't waited for: it's the user's to answer.
     pub fn printing_closing(&mut self) -> bool {
+        if self.msgs_closing() {
+            return true;
+        }
         self.make_asked();
         let sending = &mut self.ui.files.sending;
         if let Some(Preparing { pages, way: Way::To(_), .. }) = &sending.preparing {

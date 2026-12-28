@@ -247,7 +247,7 @@
 	Save	Salvar
 	Save all…	Salvar tudo…
 	Save as PDF…	Salvar como PDF…
-	Save as email (.eml)…	Salvar como email (.eml)…
+	Save as Outlook messages (.msg)…	Salvar como mensagens do Outlook (.msg)…
 	Save as…	Salvar como…
 	Save draft	Salvar rascunho
 	Save draft (Ctrl+S)	Salvar rascunho (Ctrl+S)
@@ -659,6 +659,7 @@
 	To or Cc me	Para mim ou Cc para mim
 	New items	Novos itens
 	Email message	Mensagem de email
+	Outlook message	Mensagem do Outlook
 	Contact	Contato
 	More delete options	Mais opções de exclusão
 	Ignore the conversation	Ignorar a conversa
@@ -1298,6 +1299,9 @@ month	May	maio
 	Nothing to attach here.	Nada para anexar aqui.
 	Saved {n} messages in {folder}	{n} mensagens salvas em {folder}
 	{n} not saved: not on this computer yet	{n} não salvas: ainda não estão neste computador
+	{n} messages weren't saved: {error}	{n} mensagens não foram salvas: {error}
+	an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead	um arquivo de mensagem do Outlook (.msg) não comporta toda esta mensagem: salve-a como email (.eml)
+	this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead	não foi possível converter esta mensagem em um arquivo de mensagem do Outlook (.msg): salve-a como email (.eml)
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	Esta atualização não foi enviada pelo organizador da reunião, então não pode alterar seu calendário.
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	Esta resposta não foi enviada pelo convidado a quem pertence, então não pode ser registrada.
 	This invitation is out of date: your calendar has a newer version.	Este convite está desatualizado: seu calendário tem uma versão mais recente.
@@ -5330,6 +5334,7 @@ color	None	Nenhuma
 	(This message is too complex to be printed as it reads: here is its text alone.)	(Esta mensagem é complexa demais para ser impressa como se lê: aqui está só o texto dela.)
 	A message here is too complex to be printed as it reads: only its text is	Uma mensagem é complexa demais para ser impressa como se lê: aqui está só o texto dela
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} não foi salvo: o Quatrelle foi fechado antes de o PDF ficar pronto
+	{path}: Quatrelle closed before everything was saved there	{path}: o Quatrelle foi fechado antes de salvar tudo ali
 # Sharing on CalDAV, CardDAV and Microsoft 365.
 	{name} (group)	{name} (grupo)
 	hasn't accepted yet	ainda não aceitou

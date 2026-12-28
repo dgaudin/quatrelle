@@ -247,7 +247,7 @@
 	Save	Enregistrer
 	Save all…	Tout enregistrer…
 	Save as PDF…	Enregistrer en PDF…
-	Save as email (.eml)…	Enregistrer comme e-mail (.eml)…
+	Save as Outlook messages (.msg)…	Enregistrer comme messages Outlook (.msg)…
 	Save as…	Enregistrer sous…
 	Save draft	Enregistrer le brouillon
 	Save draft (Ctrl+S)	Enregistrer le brouillon (Ctrl+S)
@@ -659,6 +659,7 @@
 	To or Cc me	À moi ou Cc moi
 	New items	Nouveaux éléments
 	Email message	Message électronique
+	Outlook message	Message Outlook
 	Contact	Contact
 	More delete options	Plus d'options de suppression
 	Ignore the conversation	Ignorer la conversation
@@ -1298,6 +1299,9 @@ month	May	mai
 	Nothing to attach here.	Rien à joindre ici.
 	Saved {n} messages in {folder}	{n} messages enregistrés dans {folder}
 	{n} not saved: not on this computer yet	{n} non enregistrés : pas encore sur cet ordinateur
+	{n} messages weren't saved: {error}	{n} messages n’ont pas été enregistrés : {error}
+	an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead	un fichier de message Outlook (.msg) ne peut pas contenir tout ce message : enregistrez-le plutôt comme e-mail (.eml)
+	this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead	ce message n’a pas pu être converti en fichier de message Outlook (.msg) : enregistrez-le plutôt comme e-mail (.eml)
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	Cette mise à jour n'a pas été envoyée par l'organisateur de la réunion : elle ne peut pas modifier votre calendrier.
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	Cette réponse n'a pas été envoyée par l'invité concerné : elle ne peut pas être enregistrée.
 	This invitation is out of date: your calendar has a newer version.	Cette invitation est périmée : votre calendrier en contient une version plus récente.
@@ -5331,6 +5335,7 @@ color	None	Aucune
 	(This message is too complex to be printed as it reads: here is its text alone.)	(Ce message est trop complexe pour être imprimé comme il se lit : voici son texte seul.)
 	A message here is too complex to be printed as it reads: only its text is	Un message ici est trop complexe pour être imprimé comme il se lit : seul son texte y est
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} n’a pas été enregistré : Quatrelle s’est fermé avant que le PDF soit prêt
+	{path}: Quatrelle closed before everything was saved there	{path} : Quatrelle s’est fermé avant que tout y soit enregistré
 # Sharing on CalDAV, CardDAV and Microsoft 365.
 	{name} (group)	{name} (groupe)
 	hasn't accepted yet	n’a pas encore accepté

@@ -247,7 +247,7 @@
 	Save	Сохранить
 	Save all…	Сохранить всё…
 	Save as PDF…	Сохранить как PDF…
-	Save as email (.eml)…	Сохранить как письмо (.eml)…
+	Save as Outlook messages (.msg)…	Сохранить как сообщения Outlook (.msg)…
 	Save as…	Сохранить как…
 	Save draft	Сохранить черновик
 	Save draft (Ctrl+S)	Сохранить черновик (Ctrl+S)
@@ -659,6 +659,7 @@
 	To or Cc me	Мне или копия мне
 	New items	Создать элемент
 	Email message	Сообщение
+	Outlook message	Сообщение Outlook
 	Contact	Контакт
 	More delete options	Другие варианты удаления
 	Ignore the conversation	Пропускать беседу
@@ -1298,6 +1299,9 @@ month	May	Май
 	Nothing to attach here.	Здесь нечего вложить.
 	Saved {n} messages in {folder}	Сохранено сообщений: {n} в {folder}
 	{n} not saved: not on this computer yet	Не сохранено: {n} — их ещё нет на этом компьютере
+	{n} messages weren't saved: {error}	Не сохранено сообщений: {n}. {error}
+	an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead	файл сообщения Outlook (.msg) не может вместить это сообщение целиком: сохраните его как письмо (.eml)
+	this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead	не удалось сделать из этого сообщения файл сообщения Outlook (.msg): сохраните его как письмо (.eml)
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	Это обновление отправил не организатор встречи, поэтому оно не может изменить ваш календарь.
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	Этот ответ отправил не тот гость, от имени которого он написан, поэтому его нельзя учесть.
 	This invitation is out of date: your calendar has a newer version.	Это приглашение устарело: в вашем календаре есть более новая версия.
@@ -5332,6 +5336,7 @@ color	None	Нет
 	(This message is too complex to be printed as it reads: here is its text alone.)	(Это сообщение слишком сложное, чтобы напечатать его как на экране: здесь только его текст.)
 	A message here is too complex to be printed as it reads: only its text is	Одно из сообщений слишком сложное, чтобы напечатать его как на экране: здесь только его текст
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} не сохранён: Quatrelle закрылся до того, как PDF был готов
+	{path}: Quatrelle closed before everything was saved there	{path}: Quatrelle закрылся до того, как всё было сохранено
 # Sharing on CalDAV, CardDAV and Microsoft 365.
 	{name} (group)	{name} (группа)
 	hasn't accepted yet	ещё не принял(а)

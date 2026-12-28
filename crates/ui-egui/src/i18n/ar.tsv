@@ -247,7 +247,7 @@
 	Save	حفظ
 	Save all…	حفظ الكل…
 	Save as PDF…	حفظ كملف PDF…
-	Save as email (.eml)…	حفظ كرسالة (.eml)…
+	Save as Outlook messages (.msg)…	حفظ كرسائل Outlook (.msg)…
 	Save as…	حفظ باسم…
 	Save draft	حفظ المسودة
 	Save draft (Ctrl+S)	حفظ المسودة (Ctrl+S)
@@ -661,6 +661,7 @@ month	May	مايو
 	To or Cc me	إليّ أو نسخة إليّ
 	New items	عناصر جديدة
 	Email message	رسالة بريد
+	Outlook message	رسالة Outlook
 	Contact	جهة اتصال
 	More delete options	خيارات حذف أخرى
 	Ignore the conversation	تجاهل المحادثة
@@ -1296,6 +1297,9 @@ month	May	مايو
 	Nothing to attach here.	لا شيء لإرفاقه هنا.
 	Saved {n} messages in {folder}	تم حفظ {n} رسائل في {folder}
 	{n} not saved: not on this computer yet	لم يُحفظ {n}: غير موجود على هذا الحاسوب بعد
+	{n} messages weren't saved: {error}	لم تُحفظ {n} رسائل: {error}
+	an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead	لا يتسع ملف رسالة Outlook (.msg) لهذه الرسالة كاملة: احفظها كرسالة بريد (.eml) بدلًا من ذلك
+	this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead	تعذّر تحويل هذه الرسالة إلى ملف رسالة Outlook (.msg): احفظها كرسالة بريد (.eml) بدلًا من ذلك
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	لم يُرسل هذا التحديث منظّم الاجتماع، لذا لا يمكنه تغيير تقويمك.
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	لم يُرسل هذا الرد الضيف الذي يُنسب إليه، لذا لا يمكن تسجيله.
 	This invitation is out of date: your calendar has a newer version.	هذه الدعوة قديمة: في تقويمك نسخة أحدث.
@@ -5336,6 +5340,7 @@ color	None	بلا لون
 	(This message is too complex to be printed as it reads: here is its text alone.)	(هذه الرسالة معقّدة جدًا فلا يمكن طباعتها كما تُقرأ: هذا نصها فقط.)
 	A message here is too complex to be printed as it reads: only its text is	توجد رسالة معقّدة جدًا فلا يمكن طباعتها كما تُقرأ: هنا نصها فقط
 	{path} wasn't saved: Quatrelle closed before the PDF was made	لم يُحفظ {path}: أُغلق Quatrelle قبل أن يكتمل ملف PDF
+	{path}: Quatrelle closed before everything was saved there	{path}: أُغلق Quatrelle قبل أن يُحفظ كل شيء هناك
 # Sharing on CalDAV, CardDAV and Microsoft 365.
 	{name} (group)	{name} (مجموعة)
 	hasn't accepted yet	لم يقبل بعد

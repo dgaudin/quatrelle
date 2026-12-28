@@ -663,6 +663,7 @@ impl MailApp {
         }
         answered |= self.ui.teams_queue.apply(&mut self.session, conversations::TEAMS_EVENTS_A_FRAME);
         self.files_filed();
+        self.msgs_saved();
         // Sign-in pages go to the browser.
         for url in std::mem::take(&mut self.session.open_urls) {
             if let Err(e) = self.services.open_url(&url) {

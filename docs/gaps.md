@@ -67,6 +67,8 @@ _Status: version 1.16.0, in development._
 | 53 | **AI agents: no organisation profile, and nothing run while Quatrelle is closed** | An organisation can't turn AI agents off for its people, keep them to reading, or keep them to its own accounts: there is no organisation profile (#245), and each person chooses in File › Options › AI agents (agents on or off, commands asked about, accounts kept from them). With Quatrelle closed, agents read its data folder but run no command and see no window: only the open window asks about a command. What they read is what's on this computer: a message not downloaded yet is listed without its text, and a search reads the text of 1,000 messages at most, saying how many it left. |
 | 58 | **Saving a message as `.msg`** | A message is saved as `.eml`; Outlook message files (`.msg`) are read, not written. |
 | 59 | **Mail merge: what a real server must confirm, and what's left** | It is built and tested against fake servers only ([docs/mail-merge.md](mail-merge.md)): how a real Exchange, grommunio or Microsoft 365 paces a few hundred messages, and what it answers when it has had enough, is still to be seen. Signed or encrypted messages, a file of their own for each person, rules ("if this, write that"), a spreadsheet read without saving it as CSV, and labels aren't offered. |
+| 58 | **Messages saved as `.msg`: not yet confirmed in Outlook** | The files follow the format Microsoft publishes and Quatrelle reads them back, but Outlook hasn't opened one yet: an invitation, signed mail, a returned mail's report and the accents of an HTML text are what to look at. A message signed with OpenPGP keeps its signed bytes in the file, as Exchange keeps them; Quatrelle reads one back with those bytes as an attachment, its signature not checked. On macOS the system's window has no list of types: the name is written with `.msg`. In a Flatpak, a type changed in the window can't rename the file outside the folders the app may write to: the error says so, and the name written with `.msg` works. Quatrelle opens message files up to 64 MB, and writes bigger ones. The browser version saves emails (`.eml`) only. |
+| 59 | **Mail merge** | One message written to each of a list of contacts, filled in with their details, isn't offered. |
 | 60 | **Exchange: assigned tasks** | A task request (`IPM.TaskRequest`) is left aside: a task someone assigns can't be accepted or declined, and no task can be assigned to someone. |
 | 62 | **RSS feeds** | Feeds aren't read. |
 | 63 | **Invitations into the calendar as they arrive: only once the message is downloaded** | On an account whose server doesn't put invitations in the calendar itself (IMAP, POP, JMAP), a meeting's request, update or cancellation goes into the calendar, and a guest's answer is recorded, once the message's source is on this computer. The sync downloads the newest mail ahead (up to 2 MB a message), so most are taken as they arrive. A message that is a calendar and nothing else says so in its header and is downloaded for it; one with parts, as most invitations come, can't be told from other mail by its header, so where it isn't downloaded ahead (an account that keeps its mail on the server, a bigger message) it is taken when it's opened. At most 1000 such messages wait, those looked at longest ago let go first, in memory: one still waiting when Quatrelle closes is answered from its card. Asking an IMAP server for each new message's parts (`BODYSTRUCTURE`) would tell the invitations apart; it isn't done. |
@@ -833,7 +835,8 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   the calendar on this computer, words typed narrowing them. Message headers (the reading pane's
   ⋯ and the File page) shows the open message's header lines, with Copy, as a message's
   Properties do in Outlook. Save as… in the list's right-click menu saves the messages selected
-  as `.eml` files: one where asked, several in a folder, each under its subject.
+  as `.eml` files: one where asked, several in a folder, each under its subject (or as Outlook
+  message files, since 1.16).
 - **Microsoft 365 categories, Focused and Other from the mailbox (1.15):** a category put on in Outlook
   shows here with its colour, one put on or taken off here goes to the mailbox and leaves the others;
   those kept on this computer before stay, and go with the next change of their message. A message
@@ -1165,6 +1168,14 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   message; it stayed there, declined. Removed from the calendar once its organizer called it off, its
   cancellation and invitations go to Deleted Items, as when it's removed from the cancellation; and the
   cancellation of a meeting that isn't in the calendar any more can be deleted from its card.
+- **A message saved as an Outlook message file (1.16):** Save as… offers *Outlook message* (`.msg`)
+  beside *Email message* (`.eml`) for the message read, and several selected go into a folder as
+  one or the other. The file holds the whole message: its text and HTML, who it is from, for and
+  to answer, its files, pictures and attached messages, its header, whether it is read, flagged
+  and categorized; an invitation as the meeting it is, signed and encrypted mail with the very
+  bytes that were signed or sealed. A text that comes after the first (a mailing list's footer) goes in as
+  an attachment, as Exchange has it. A message such a file can't hold whole isn't saved, and says
+  so. Commands, scripts and AI agents get it by a name ending in `.msg`, or `"format": "msg"`.
 - **A Markdown file attached reads as a page (1.16):** a `.md` file previews with its titles, lists,
   tables, boxes and code laid out, where its marks were shown; a link above it shows it as text. Raw
   HTML in it is dropped, its pictures are their description, and one over 256 KB is shown as text. A

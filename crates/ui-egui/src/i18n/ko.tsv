@@ -247,7 +247,7 @@
 	Save	저장
 	Save all…	모두 저장…
 	Save as PDF…	PDF로 저장…
-	Save as email (.eml)…	이메일로 저장 (.eml)…
+	Save as Outlook messages (.msg)…	Outlook 메시지로 저장 (.msg)…
 	Save as…	다른 이름으로 저장…
 	Save draft	임시 저장
 	Save draft (Ctrl+S)	임시 저장 (Ctrl+S)
@@ -659,6 +659,7 @@
 	To or Cc me	받는 사람 또는 참조가 나
 	New items	새 항목
 	Email message	전자 메일 메시지
+	Outlook message	Outlook 메시지
 	Contact	연락처
 	More delete options	추가 삭제 옵션
 	Ignore the conversation	대화 무시
@@ -1298,6 +1299,9 @@ month	May	5월
 	Nothing to attach here.	여기에는 첨부할 항목이 없습니다.
 	Saved {n} messages in {folder}	메시지 {n}개를 {folder}에 저장했습니다
 	{n} not saved: not on this computer yet	{n}개는 저장되지 않음: 아직 이 컴퓨터에 없습니다
+	{n} messages weren't saved: {error}	메시지 {n}개가 저장되지 않았습니다: {error}
+	an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead	Outlook 메시지 파일(.msg)에는 이 메시지를 모두 담을 수 없습니다. 대신 이메일(.eml)로 저장하세요
+	this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead	이 메시지를 Outlook 메시지 파일(.msg)로 만들 수 없습니다. 대신 이메일(.eml)로 저장하세요
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	이 업데이트는 모임 주최자가 보낸 것이 아니므로 일정을 변경할 수 없습니다.
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	이 회신은 해당 참석자가 보낸 것이 아니므로 기록할 수 없습니다.
 	This invitation is out of date: your calendar has a newer version.	이 초대는 오래되었습니다. 일정에 더 새로운 버전이 있습니다.
@@ -5330,6 +5334,7 @@ color	None	없음
 	(This message is too complex to be printed as it reads: here is its text alone.)	(이 메시지는 너무 복잡하여 보이는 대로 인쇄할 수 없습니다. 텍스트만 인쇄합니다.)
 	A message here is too complex to be printed as it reads: only its text is	너무 복잡하여 보이는 대로 인쇄할 수 없는 메시지가 있습니다. 텍스트만 들어 있습니다
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path}이(가) 저장되지 않았습니다. PDF가 완성되기 전에 Quatrelle이 닫혔습니다
+	{path}: Quatrelle closed before everything was saved there	{path}: 모두 저장되기 전에 Quatrelle이 닫혔습니다
 # Sharing on CalDAV, CardDAV and Microsoft 365.
 	{name} (group)	{name} (그룹)
 	hasn't accepted yet	아직 수락하지 않음

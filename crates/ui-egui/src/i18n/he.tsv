@@ -247,7 +247,7 @@
 	Save	שמור
 	Save all…	שמור הכול…
 	Save as PDF…	שמור כ-PDF…
-	Save as email (.eml)…	שמור כהודעה (.eml)…
+	Save as Outlook messages (.msg)…	שמור כהודעות Outlook (.msg)…
 	Save as…	שמור בשם…
 	Save draft	שמור טיוטה
 	Save draft (Ctrl+S)	שמור טיוטה (Ctrl+S)
@@ -661,6 +661,7 @@ month	May	מאי
 	To or Cc me	אליי או עותק אליי
 	New items	פריטים חדשים
 	Email message	הודעת דואר
+	Outlook message	הודעת Outlook
 	Contact	איש קשר
 	More delete options	אפשרויות מחיקה נוספות
 	Ignore the conversation	התעלם מהשיחה
@@ -1296,6 +1297,9 @@ month	May	מאי
 	Nothing to attach here.	אין כאן מה לצרף.
 	Saved {n} messages in {folder}	{n} הודעות נשמרו ב-{folder}
 	{n} not saved: not on this computer yet	{n} לא נשמרו: עדיין לא במחשב הזה
+	{n} messages weren't saved: {error}	{n} הודעות לא נשמרו: {error}
+	an Outlook message file (.msg) can't hold all of this message: save it as an email (.eml) instead	קובץ הודעה של Outlook (.msg) לא יכול להכיל את כל ההודעה הזאת: שמור אותה כהודעת דואר (.eml) במקום
+	this message couldn't be made an Outlook message file (.msg): save it as an email (.eml) instead	לא ניתן היה להפוך את ההודעה הזאת לקובץ הודעה של Outlook (.msg): שמור אותה כהודעת דואר (.eml) במקום
 	This update wasn't sent by the meeting's organizer, so it can't change your calendar.	העדכון הזה לא נשלח על ידי מארגן הפגישה, ולכן אינו יכול לשנות את לוח השנה שלך.
 	This answer wasn't sent by the guest it's from, so it can't be recorded.	התשובה הזו לא נשלחה על ידי המוזמן שבשמו היא נכתבה, ולכן לא ניתן לרשום אותה.
 	This invitation is out of date: your calendar has a newer version.	ההזמנה הזו אינה עדכנית: בלוח השנה שלך יש גרסה חדשה יותר.
@@ -5328,6 +5332,7 @@ color	None	ללא
 	(This message is too complex to be printed as it reads: here is its text alone.)	(ההודעה הזו מורכבת מכדי להדפיס אותה כפי שהיא נקראת: הנה הטקסט שלה בלבד.)
 	A message here is too complex to be printed as it reads: only its text is	יש כאן הודעה מורכבת מכדי להדפיס אותה כפי שהיא נקראת: רק הטקסט שלה מופיע
 	{path} wasn't saved: Quatrelle closed before the PDF was made	{path} לא נשמר: Quatrelle נסגר לפני שקובץ ה-PDF היה מוכן
+	{path}: Quatrelle closed before everything was saved there	{path}: Quatrelle נסגר לפני שהכול נשמר שם
 # Sharing on CalDAV, CardDAV and Microsoft 365.
 	{name} (group)	{name} (קבוצה)
 	hasn't accepted yet	עדיין לא אישר/ה
