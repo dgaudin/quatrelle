@@ -109,6 +109,33 @@ fn a_file_saved_as_replaces_only_once_whole() {
     }
 }
 
+/// A file another program holds for a moment (an antivirus reading it) is replaced once it lets go.
+#[cfg(windows)]
+#[test]
+fn a_file_saved_as_waits_for_the_program_holding_the_one_there() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = folder("held");
+    let at = dir.join("mine.pdf");
+    std::fs::write(&at, b"before").unwrap();
+    let mut h = sharing(&dir);
+    h.fake(|c| c.gets = vec![Got::new(200, &[PLAN], b"after")]);
+    const SHARE_READ: u32 = 1;
+    let held = std::fs::OpenOptions::new().read(true).share_mode(SHARE_READ).open(&at).unwrap();
+    let there = dir.clone();
+    let letting_go = std::thread::spawn(move || {
+        // From when the new file is beside it: the download is there well before this lets go.
+        let begun = std::time::Instant::now();
+        while within(&there).len() < 2 && begun.elapsed().as_secs() < 30 {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        drop(held);
+    });
+    assert_eq!(saved(h.gets(Some(&at), false)), at);
+    letting_go.join().unwrap();
+    assert_eq!((std::fs::read(&at).unwrap(), within(&dir)), (b"after".to_vec(), vec!["mine.pdf".to_string()]));
+}
+
 /// Hostile: the token goes with no redirect that leaves the files of the API, for another host or for
 /// another page of its own.
 #[test]

@@ -211,6 +211,33 @@ fn a_download_that_fails_keeps_the_file_it_would_have_replaced() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A file another program holds for a moment (an antivirus reading it) is replaced once it lets go.
+#[cfg(windows)]
+#[test]
+fn a_download_waits_for_the_program_holding_the_file_it_replaces() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let server = serving();
+    server.data.lock().unwrap().dav.files.insert("/Talk/ten.txt".into(), "0123456789".into());
+    let dir = scratch("held");
+    let to = written(&dir, "mine.txt", "my own notes");
+    const SHARE_READ: u32 = 1;
+    let held = std::fs::OpenOptions::new().read(true).share_mode(SHARE_READ).open(&to).unwrap();
+    let there = dir.clone();
+    let letting_go = std::thread::spawn(move || {
+        // From when the new file is beside it: the download is there well before this lets go.
+        let begun = std::time::Instant::now();
+        while std::fs::read_dir(&there).unwrap().count() < 2 && begun.elapsed().as_secs() < 30 {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        drop(held);
+    });
+    assert_eq!(signed_in(&server.base).dav_get("/Talk/ten.txt", &to, 1 << 20).unwrap(), 10);
+    letting_go.join().unwrap();
+    assert_eq!(std::fs::read_to_string(&to).unwrap(), "0123456789");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_path_that_could_leave_the_files_is_refused_before_anything_is_sent() {
     let server = serving();

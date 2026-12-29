@@ -345,7 +345,7 @@ fn kept(mut partial: Partial, place: &Place) -> Result<PathBuf, NotFetched> {
     let path = partial.0.clone().ok_or(NotFetched::Why(FileWhy::Refused, None))?;
     let at = match place {
         Place::At(to) => {
-            std::fs::rename(&path, to).map_err(|_| NotFetched::Why(FileWhy::NoRoom, None))?;
+            quatrelle_store::put_in_place(&path, to).map_err(|_| NotFetched::Why(FileWhy::NoRoom, None))?;
             to.clone()
         }
         Place::In(..) => path,

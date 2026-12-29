@@ -169,6 +169,8 @@ fn a_conversation_is_begun_in_the_sample_s_webex() {
 
 #[test]
 fn the_room_schedule_is_handed_over_or_saved() {
+    // On a busy Windows, an antivirus can hold a file just written for longer than the window waits.
+    crate::store::patient();
     let mut s = sample();
     open(&mut s, BAKERY);
     let (message, id) = s
@@ -183,7 +185,8 @@ fn the_room_schedule_is_handed_over_or_saved() {
     let _ = std::fs::remove_file(&saved.path);
     let to = std::env::temp_dir().join(format!("quatrelle-sample-rooms-{}.csv", std::process::id()));
     run(&mut s, "webex.download", json!({"message": message, "attachment": id, "to": to}));
-    assert_eq!(s.take_webex_saved().map(|f| f.path), Some(to.to_string_lossy().into_owned()));
+    let how = s.webex_file_state(&message, &id);
+    assert_eq!(s.take_webex_saved().map(|f| f.path), Some(to.to_string_lossy().into_owned()), "{how:?}");
     assert_eq!(std::fs::read_to_string(&to).unwrap(), ROOMS);
     let _ = std::fs::remove_file(&to);
 }

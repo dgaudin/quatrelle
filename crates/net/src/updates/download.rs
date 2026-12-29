@@ -116,7 +116,7 @@ fn fetch_to(url: &str, dest: &Path, size: u64, expected: &str, progress: &Progre
             return Ok(None);
         }
         if sha256_file(&part).is_ok_and(|h| h == expected) {
-            std::fs::rename(&part, dest)?;
+            quatrelle_store::put_in_place(&part, dest)?;
             return Ok(Some(dest.to_path_buf()));
         }
         let _ = std::fs::remove_file(&part);

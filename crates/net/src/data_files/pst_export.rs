@@ -234,10 +234,9 @@ pub fn export(
     };
     match result {
         Ok(()) => {
-            // `rename` replaces a file already there (MoveFileExW with MOVEFILE_REPLACE_EXISTING on
-            // Windows), so the old file stays until the new one takes its place; if it can't, the
-            // mail is still in the `.pst.part` file, and the error says so.
-            if let Err(e) = std::fs::rename(&temp, path) {
+            // The old file stays until the new one takes its place; if it can't, the mail is still in
+            // the `.pst.part` file, and the error says so.
+            if let Err(e) = quatrelle_store::put_in_place(&temp, path) {
                 return Err(format!("the data file couldn't be replaced ({e}): the mail is in {}", temp.display()));
             }
             if inside.occurrences > 0 {

@@ -119,22 +119,47 @@ pub fn patient() {
     PATIENT.set(true);
 }
 
+/// Puts `from`, a file just written whole beside `to`, in its place: a download or an export, made
+/// on a thread the window never waits on. On Windows an antivirus reads a file as soon as it is
+/// written, the more so one come from the internet, and refuses the rename meanwhile: it is tried
+/// again for up to about five seconds, as on a [`patient`] thread. Refused all the same, `from` is
+/// still there and `to` keeps what it had.
+///
+/// Unlike the cache's own renames, reads don't wait for this one ([`with_none_renaming`]): it is
+/// made where the user chose, on a network share as well, which can take as long as it likes.
+pub fn put_in_place(from: &Path, to: &Path) -> std::io::Result<()> {
+    #[cfg(windows)]
+    return tried_again(PATIENT_TRIES, || fs::rename(from, to), |ms| std::thread::sleep(std::time::Duration::from_millis(ms)));
+    #[cfg(not(windows))]
+    fs::rename(from, to)
+}
+
+/// How many times a held rename is tried again where seconds may go by: about 5 s in all.
+#[cfg(any(windows, test))]
+const PATIENT_TRIES: u32 = 30;
+
 /// How many times a held rename is tried again on this thread: 7 (about 0.7 s in all), or on a
-/// [`patient`] thread 30 (about 5 s).
+/// [`patient`] thread [`PATIENT_TRIES`].
 #[cfg(any(windows, test))]
 fn held_tries() -> u32 {
-    if PATIENT.get() { 30 } else { 7 }
+    if PATIENT.get() { PATIENT_TRIES } else { 7 }
 }
 
 /// `attempt` until it works, fails for good, or has been held up seven times (waiting 10, 20,
 /// 40… ms between, at most 200), thirty on a [`patient`] thread.
 #[cfg(any(windows, test))]
-fn patiently(mut attempt: impl FnMut() -> std::io::Result<()>, mut wait: impl FnMut(u64)) -> std::io::Result<()> {
+fn patiently(attempt: impl FnMut() -> std::io::Result<()>, wait: impl FnMut(u64)) -> std::io::Result<()> {
+    tried_again(held_tries(), attempt, wait)
+}
+
+/// [`patiently`], tried again `left` times at most.
+#[cfg(any(windows, test))]
+fn tried_again(mut left: u32, mut attempt: impl FnMut() -> std::io::Result<()>, mut wait: impl FnMut(u64)) -> std::io::Result<()> {
     const SHARING_VIOLATION: i32 = 32;
     const LOCK_VIOLATION: i32 = 33;
     let held =
         |e: &std::io::Error| e.kind() == std::io::ErrorKind::PermissionDenied || matches!(e.raw_os_error(), Some(SHARING_VIOLATION | LOCK_VIOLATION));
-    let (mut delay, mut left) = (10u64, held_tries());
+    let mut delay = 10u64;
     loop {
         match attempt() {
             Err(e) if held(&e) && left > 0 => {
@@ -275,6 +300,23 @@ mod tests {
                 d.set((now.saturating_sub(1), most));
             });
         }
+    }
+
+    /// A file put where the user chose keeps no read waiting, however long its disk takes.
+    #[test]
+    fn a_file_put_in_place_holds_no_lock() {
+        let root = std::env::temp_dir().join(format!("quatrelle-put-free-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let (made, target) = (root.join("made.part"), root.join("plan.pdf"));
+        fs::write(&made, b"new").unwrap();
+        fs::write(&target, b"old").unwrap();
+        DEPTH.with(|d| d.set((0, 0)));
+        put_in_place(&made, &target).unwrap();
+        assert_eq!(DEPTH.with(std::cell::Cell::get), (0, 0));
+        assert_eq!((fs::read(&target).unwrap().as_slice(), made.exists()), (b"new".as_slice(), false));
+        assert!(put_in_place(&made, &target).is_err() && target.exists(), "nothing to put: what is there stays");
+        let _ = fs::remove_dir_all(&root);
     }
 
     /// A write holds the renames' lock once: held twice by one thread, a read of a missing file
@@ -561,6 +603,30 @@ mod tests {
         write_atomic(&target, b"new").unwrap();
         letting_go.join().unwrap();
         assert_eq!(fs::read(&target).unwrap(), b"new");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// A download an antivirus reads for longer than a write's own retries is waited for.
+    #[cfg(windows)]
+    #[test]
+    fn a_file_held_for_seconds_is_still_put_in_place() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let d = std::env::temp_dir().join(format!("quatrelle-put-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        let (made, target) = (d.join("made.part"), d.join("plan.pdf"));
+        fs::write(&made, b"new").unwrap();
+        fs::write(&target, b"old").unwrap();
+        const SHARE_READ: u32 = 1;
+        let held = fs::OpenOptions::new().read(true).share_mode(SHARE_READ).open(&made).unwrap();
+        assert!(rename(&made, &target).is_err(), "it is held for longer than a write waits");
+        assert_eq!(fs::read(&target).unwrap(), b"old");
+        let letting_go = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+            drop(held);
+        });
+        put_in_place(&made, &target).unwrap();
+        letting_go.join().unwrap();
+        assert_eq!((fs::read(&target).unwrap().as_slice(), made.exists()), (b"new".as_slice(), false));
         let _ = fs::remove_dir_all(&d);
     }
 }

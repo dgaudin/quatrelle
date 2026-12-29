@@ -203,9 +203,9 @@ impl Nextcloud {
         let mut partial = Partial(Some(temp.clone()));
         // `file` is closed when the transfer is over, before it is moved.
         let got = self.stream_to(path, file, max.min(MAX_DOWNLOAD), TRANSFER_WITHIN)?;
-        // `rename` replaces the file there (MoveFileExW with MOVEFILE_REPLACE_EXISTING on
-        // Windows); when it can't (a file held open), `partial` takes the new one away.
-        std::fs::rename(&temp, to).map_err(unwritable)?;
+        // The file there is replaced; when it can't be (held open for long), `partial` takes the new
+        // one away.
+        quatrelle_store::put_in_place(&temp, to).map_err(unwritable)?;
         partial.0 = None;
         Ok(got)
     }
