@@ -136,6 +136,39 @@ fn a_time_chosen_is_said_and_enter_schedules() {
     assert_eq!(r.draft().go, None);
 }
 
+/// The hours open in the clock's menu: the one clicked is said, on the day chosen before, and the
+/// menu stays.
+#[test]
+fn a_time_is_picked_in_the_menu() {
+    let mut r = Rig::new("talk-later-picked");
+    r.write("See you");
+    r.click(LATER);
+    r.click("Tomorrow morning");
+    r.click(LATER);
+    r.click("Pick a time");
+    // (It comes to the hour set in a moment.)
+    for _ in 0..60 {
+        r.frame(vec![]);
+    }
+    // (In the menu: the conversation behind it says hours too.)
+    let day = r.find("Don't send before").expect("the menu");
+    let hours: Vec<(String, egui::Rect)> = r
+        .texts()
+        .into_iter()
+        .filter(|(t, at)| {
+            t.len() == 5 && (t.ends_with(":00") || t.ends_with(":30")) && at.top() > day.bottom() + 30.0 && (at.left() - day.left()).abs() < 20.0
+        })
+        .collect();
+    let before = r.draft().go.expect("chosen");
+    let at = hours.iter().find(|(t, _)| t == "09:00").map(|(_, at)| at.center()).unwrap_or_else(|| panic!("two rows under the time set: {hours:?}"));
+    let press = |pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    for e in [Event::PointerMoved(at), press(true), press(false)] {
+        r.frame(vec![e]);
+    }
+    assert_eq!(r.draft().go, Some(before + 3_600), "the day chosen before, at the time clicked");
+    assert!(r.sees("Don't send before") && r.sent.is_empty());
+}
+
 /// The time went by while the message was written: said, and it stays with its words.
 #[test]
 fn a_time_past_is_refused() {

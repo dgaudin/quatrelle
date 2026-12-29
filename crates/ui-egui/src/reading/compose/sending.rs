@@ -6,10 +6,35 @@
 //! Delivery's menu).
 
 use super::*;
+use crate::pim_dialogs::pickers;
 
 /// When to send a held-back message.
 pub(crate) fn delay_menu(ui: &mut Ui, t: &Tokens, c: &mut quatrelle_engine::Compose, clock: &dates::Clock) {
     when_menu(ui, t, egui::Id::unique(("delay-custom", c.id)), &mut c.send_after, clock);
+}
+
+/// The day and the time being written in the menu, and what is open to pick one from.
+#[derive(Clone)]
+struct OwnTime {
+    day: String,
+    time: String,
+    /// The pass they were last drawn in.
+    last: u64,
+    /// What is open under them, and since which pass.
+    picking: Option<(Picking, u64)>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Picking {
+    Day,
+    Time,
+}
+
+impl OwnTime {
+    /// `what`'s button pressed: open, in place of the other's; pressed again, closed.
+    fn pick(&mut self, what: Picking, pass: u64) {
+        self.picking = self.picking.is_none_or(|(open, _)| open != what).then_some((what, pass));
+    }
 }
 
 /// When something written is to go (`go`, in seconds since 1970; none: as it is sent): in an hour,
@@ -40,34 +65,54 @@ pub(crate) fn when_menu(ui: &mut Ui, t: &Tokens, id: egui::Id, go: &mut Option<i
     ui.separator();
     // A day and time of one's own (local), kept while the menu is open; opened again, the time set.
     let pass = ui.ctx().cumulative_pass_nr();
-    let kept = ui.data(|d| d.get_temp::<(String, String, u64)>(id)).filter(|(_, _, last)| pass.saturating_sub(*last) <= 1);
-    let (mut day, mut time, _) = kept.unwrap_or_else(|| {
+    let kept = ui.data(|d| d.get_temp::<OwnTime>(id)).filter(|o| pass.saturating_sub(o.last) <= 1);
+    let mut own = kept.unwrap_or_else(|| {
         let c0 = dates::civil(go.unwrap_or(clock.now + 3600), clock);
-        (format!("{:04}-{:02}-{:02}", c0.year, c0.month, c0.day), format!("{:02}:{:02}", c0.hour, c0.minute), pass)
+        OwnTime {
+            day: format!("{:04}-{:02}-{:02}", c0.year, c0.month, c0.day),
+            time: format!("{:02}:{:02}", c0.hour, c0.minute),
+            last: pass,
+            picking: None,
+        }
     });
+    own.last = pass;
     ui.label(RichText::new(tl!("Don't send before")).color(t.dim).small());
-    let mut done = false;
-    let typed = ui
-        .horizontal(|ui| {
-            let d = ui.add(egui::TextEdit::singleline(&mut day).desired_width(90.0).hint_text(tl!("YYYY-MM-DD")));
-            let h = ui.add(egui::TextEdit::singleline(&mut time).desired_width(50.0).hint_text("HH:MM"));
-            let when = parse_local(&day, &time).map(|(d, m)| at(d, m));
-            let ahead = when.filter(|w| *w > clock.now);
-            let entered = (d.lost_focus() || h.lost_focus()) && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            done = ahead.is_some() && entered;
-            done |= ui.add_enabled(ahead.is_some(), egui::Button::new(tl!("Set"))).clicked();
-            // What's typed counts at once: left to Set, a time typed and not set was left out
-            // without a word, and the message went at another.
-            if let Some(w) = ahead.filter(|_| done || d.changed() || h.changed()) {
-                *go = Some(w);
-            }
-            when
-        })
-        .inner;
-    if typed.is_some_and(|w| w <= clock.now) {
+    let ahead = |own: &OwnTime| parse_local(&own.day, &own.time).map(|(d, m)| at(d, m)).filter(|w| *w > clock.now);
+    let (mut done, mut changed) = (false, false);
+    ui.horizontal(|ui| {
+        let d = ui.add(egui::TextEdit::singleline(&mut own.day).desired_width(90.0).hint_text(tl!("YYYY-MM-DD")));
+        if widgets::tiny_icon_button(ui, Icon::Calendar, "Pick a day", t).clicked() {
+            own.pick(Picking::Day, pass);
+        }
+        let h = ui.add(egui::TextEdit::singleline(&mut own.time).desired_width(50.0).hint_text("HH:MM"));
+        if widgets::tiny_icon_button(ui, Icon::ChevronDown, "Pick a time", t).clicked() {
+            own.pick(Picking::Time, pass);
+        }
+        let ready = ahead(&own).is_some();
+        done = ready && (d.lost_focus() || h.lost_focus()) && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        done |= ui.add_enabled(ready, egui::Button::new(tl!("Set"))).clicked();
+        changed = d.changed() || h.changed();
+    });
+    // Under them, the month or the hours asked for, until one is clicked.
+    if let Some((what, since)) = own.picking {
+        let picked = match what {
+            Picking::Day => pickers::month_in_place(ui, t, id, &mut own.day, today, since == pass),
+            // (Measured first, then drawn: a few frames to come to the hour written.)
+            Picking::Time => pickers::hours(ui, &mut own.time, 150.0, pass.saturating_sub(since) < 3),
+        };
+        if picked {
+            (own.picking, changed) = (None, true);
+        }
+    }
+    // What's typed or picked counts at once: left to Set, a time typed and not set was left out
+    // without a word, and the message went at another.
+    if let Some(w) = ahead(&own).filter(|_| done || changed) {
+        *go = Some(w);
+    }
+    if ahead(&own).is_none() && parse_local(&own.day, &own.time).is_some() {
         ui.label(RichText::new(tl!("Pick a time in the future.")).color(t.danger).small());
     }
-    ui.data_mut(|d| d.insert_temp(id, (day, time, pass)));
+    ui.data_mut(|d| d.insert_temp(id, own));
     if done {
         ui.close();
     }

@@ -653,3 +653,57 @@ fn a_time_typed_for_delay_delivery_counts_without_set() {
     assert_eq!(after(&a), Some(NOW + 10_800), "opening it changes nothing");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Delay Delivery's day and time are picked as a meeting's are: the month and the hours open in the
+/// menu, which stays, one at a time; what's clicked is written, and counts at once.
+#[test]
+fn the_day_and_the_time_of_delay_delivery_are_picked() {
+    let (mut a, dir) = app("delay-picked");
+    a.session.prefs.new_mail_window = false;
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let id = a.session.run("account.add", &json!({"email": "zoe@example.org", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"account": id, "to": "ann@example.org", "subject": "Later", "sendAfter": NOW + 3600}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    a.ui.editor.as_mut().expect("the editor").tab = crate::rich_edit::ComposeTab::Options;
+    let after = |a: &MailApp| a.session.compose.as_ref().and_then(|c| c.send_after).expect("a time");
+    let press = |ctx: &egui::Context, a: &mut MailApp, name: &str| {
+        for _ in 0..12 {
+            frame(ctx, a, vec![]);
+        }
+        let at = shown(ctx, a).into_iter().find(|(_, n, ..)| n.starts_with(name)).map(|(_, _, r, _)| r.center());
+        click(ctx, a, at.unwrap_or_else(|| panic!("no {name}")));
+        for _ in 0..4 {
+            frame(ctx, a, vec![]);
+        }
+    };
+    let there = |ctx: &egui::Context, a: &mut MailApp, name: &str| shown(ctx, a).iter().any(|(_, n, ..)| n.starts_with(name));
+    let civil = |at: i64| quatrelle_engine::model::dates::civil(at, &Clock::new(NOW, 0));
+    press(&ctx, &mut a, "Sends ");
+    assert!(!there(&ctx, &mut a, "Next month") && !there(&ctx, &mut a, "23:30"), "closed until asked for");
+    press(&ctx, &mut a, "Pick a day");
+    press(&ctx, &mut a, "Next month");
+    // The fifteenth of the month after, whose name says it whole.
+    let c0 = civil(NOW + 3600);
+    let month = i64::from(c0.month);
+    let first = quatrelle_engine::model::dates::days_from_civil(c0.year + month / 12, u32::try_from(month % 12 + 1).unwrap(), 15);
+    press(&ctx, &mut a, &crate::calendar::long_date(first));
+    let set = civil(after(&a));
+    assert_eq!((quatrelle_engine::model::dates::days_from_civil(set.year, set.month, set.day), set.hour, set.minute), (first, c0.hour, c0.minute));
+    assert!(!there(&ctx, &mut a, "Next month") && there(&ctx, &mut a, "Don't send before"), "the month closed, the menu open");
+    press(&ctx, &mut a, "Pick a time");
+    let half = format!("{:02}:30", c0.hour);
+    press(&ctx, &mut a, &half);
+    let set = civil(after(&a));
+    assert_eq!((quatrelle_engine::model::dates::days_from_civil(set.year, set.month, set.day), set.hour, set.minute), (first, c0.hour, 30));
+    // One in place of the other, and the same button closes it.
+    press(&ctx, &mut a, "Pick a day");
+    press(&ctx, &mut a, "Pick a time");
+    assert!(!there(&ctx, &mut a, "Next month"));
+    press(&ctx, &mut a, "Pick a time");
+    assert!(there(&ctx, &mut a, "Don't send before") && !there(&ctx, &mut a, "Next month"));
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -43,9 +43,7 @@ pub(crate) fn date(ui: &mut Ui, t: &Tokens, id: &str, text: &mut String, today: 
         let r = widgets::tiny_icon_button(ui, Icon::Calendar, "Pick a day", t);
         let month_id = ui.make_persistent_id(("picker-month", id));
         if r.clicked() {
-            let day = day_of(text).unwrap_or(today);
-            let (y, m, _) = civil_from_days(day);
-            ui.data_mut(|d| d.insert_temp(month_id, y * 12 + i64::from(m) - 1));
+            show_month_of(ui, month_id, day_of(text).unwrap_or(today));
         }
         egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
             if let Some(day) = month(ui, t, month_id, day_of(text), today) {
@@ -56,6 +54,24 @@ pub(crate) fn date(ui: &mut Ui, t: &Tokens, id: &str, text: &mut String, today: 
         });
     });
     changed
+}
+
+/// The month `day` is in, the one [`month`] shows next.
+fn show_month_of(ui: &Ui, month_id: egui::Id, day: i64) {
+    let (y, m, _) = civil_from_days(day);
+    ui.data_mut(|d| d.insert_temp(month_id, y * 12 + i64::from(m) - 1));
+}
+
+/// A month to click a day in, where it stands: for a menu, which another over it would close.
+/// `opening`: on the month of the day written. `true` when a day was clicked, now in `text`.
+pub(crate) fn month_in_place(ui: &mut Ui, t: &Tokens, id: egui::Id, text: &mut String, today: i64, opening: bool) -> bool {
+    let month_id = id.with("month");
+    if opening {
+        show_month_of(ui, month_id, day_of(text).unwrap_or(today));
+    }
+    let Some(day) = month(ui, t, month_id, day_of(text), today) else { return false };
+    *text = text_of(day);
+    true
 }
 
 /// A month's days to click one in, the month changed with its arrows; the day clicked.
@@ -131,6 +147,32 @@ fn half_hour(text: &str) -> Option<usize> {
     (h < 24 && m < 60).then_some(h * 2 + m / 30)
 }
 
+/// The least height of the list of times, scrolled.
+const HOURS_LEAST: f32 = 150.0;
+
+/// The hours of the day by the half hour, to click one in, `height` high at most; `opening`: on the
+/// one written. `true` when one was clicked, now in `text`.
+pub(crate) fn hours(ui: &mut Ui, text: &mut String, height: f32, opening: bool) -> bool {
+    let mut picked = false;
+    // (Five hours in sight at least: in a menu already open, only what was left of it was taken.)
+    let scrolled = egui::ScrollArea::vertical().max_height(height).min_scrolled_height(height.min(HOURS_LEAST)).auto_shrink([false, true]);
+    scrolled.show(ui, |ui| {
+        let near = half_hour(text);
+        for half in 0..48 {
+            let at = format!("{:02}:{:02}", half / 2, (half % 2) * 30);
+            let row = ui.selectable_label(text.trim() == at, &at);
+            if opening && near == Some(half) {
+                row.scroll_to_me(Some(egui::Align::Center));
+            }
+            if row.clicked() {
+                *text = at;
+                picked = true;
+            }
+        }
+    });
+    picked
+}
+
 /// A time of day: typed, or picked among the hours by the half hour. `true` when it changed.
 pub(crate) fn time(ui: &mut Ui, t: &Tokens, text: &mut String) -> bool {
     let mut changed = false;
@@ -147,21 +189,10 @@ pub(crate) fn time(ui: &mut Ui, t: &Tokens, text: &mut String) -> bool {
             // them in two.
             ui.set_width(TIMES_W);
             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-            egui::ScrollArea::vertical().max_height(260.0).auto_shrink([false, true]).show(ui, |ui| {
-                let near = half_hour(text);
-                for half in 0..48 {
-                    let at = format!("{:02}:{:02}", half / 2, (half % 2) * 30);
-                    let row = ui.selectable_label(text.trim() == at, &at);
-                    if frames < 3 && near == Some(half) {
-                        row.scroll_to_me(Some(egui::Align::Center));
-                    }
-                    if row.clicked() {
-                        *text = at;
-                        changed = true;
-                        ui.close();
-                    }
-                }
-            });
+            if hours(ui, text, 260.0, frames < 3) {
+                changed = true;
+                ui.close();
+            }
         });
         ui.ctx().data_mut(|d| {
             if open.is_some() {
@@ -172,4 +203,32 @@ pub(crate) fn time(ui: &mut Ui, t: &Tokens, text: &mut String) -> bool {
         });
     });
     changed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// In a menu already open over what it's for, little is left under the hours: the list keeps its
+    /// height all the same (two hours showed of it), and grows no higher than asked.
+    #[test]
+    fn the_hours_keep_their_height_where_little_is_left() {
+        for (left, height, least, most) in [(70.0, 150.0, 149.0, 151.0), (70.0, 260.0, 149.0, 151.0), (600.0, 260.0, 259.0, 261.0)] {
+            let ctx = egui::Context::default();
+            let mut high = 0.0;
+            for _ in 0..4 {
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(400.0, 700.0));
+                let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                let mut out = ctx.run_ui(input, |ui| {
+                    let menu = egui::Rect::from_min_max(egui::pos2(10.0, 700.0 - left), egui::pos2(200.0, 700.0));
+                    ui.scope_builder(egui::UiBuilder::new().max_rect(menu), |ui| {
+                        hours(ui, &mut "08:00".to_string(), height, true);
+                        high = ui.min_rect().height();
+                    });
+                });
+                out.textures_delta.clear();
+            }
+            assert!((least..=most).contains(&high), "{high} high, with {left} left and {height} asked");
+        }
+    }
 }
