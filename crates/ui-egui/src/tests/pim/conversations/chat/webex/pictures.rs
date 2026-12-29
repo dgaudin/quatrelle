@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! UI tests: the images shared in a space of Webex's, shown above their cards.
+//! UI tests: the images shared in a space of Webex's, shown in their cards' place.
 
 use quatrelle_engine::model::pim::talk::PreviewAnswer;
-use quatrelle_engine::model::pim::teams::Attachment;
+use quatrelle_engine::model::pim::teams::{Attachment, FileOutcome, FileWhy};
 
 use super::super::super::pictures::{decoded, png};
 use super::*;
+use crate::conversations::TeamsAct;
 
 fn file(id: &str, name: &str, size: Option<u64>) -> Attachment {
     Attachment::Shared {
@@ -56,10 +57,10 @@ fn previews(jobs: &Shared<Job>) -> Vec<String> {
     jobs.borrow().iter().filter_map(of).collect()
 }
 
-/// The image on screen is asked for by itself, once, and drawn above its card, which stays; a click on it
-/// is "Open". A file of another kind, or whose size nobody said, is a card alone.
+/// The image on screen is asked for by itself, once, and drawn in its card's place: its name isn't written;
+/// a click on it is "Open". A file of another kind, or whose size nobody said, is a card.
 #[test]
-fn an_image_is_shown_above_its_card() {
+fn an_image_is_shown_in_its_cards_place() {
     let mut m = from("TTE", KARIM, "Karim Exemple", 1, "The roof");
     m.attachments = vec![file("UE5H", "roof.PNG", Some(2_048)), file("UERG", "plan.pdf", Some(2_048)), file("Tk8", "later.png", None)];
     let (mut a, dir, jobs) = sharing("webex-pictures", m);
@@ -73,10 +74,10 @@ fn an_image_is_shown_above_its_card() {
     drawn(&ctx, &mut a);
     let images = drawn(&ctx, &mut a);
     let [image] = images[..] else { panic!("{images:?}") };
-    assert!((image.width() - 240.0).abs() < 1.5 && (image.height() - 180.0).abs() < 1.5, "{image:?}");
+    assert!((image.width() - 320.0).abs() < 1.5 && (image.height() - 240.0).abs() < 1.5, "{image:?}");
     let shown = texts(&ctx, &mut a);
-    let card = rect_of(&shown, |t| t == "roof.PNG").unwrap();
-    assert!(image.bottom() <= card.top(), "{image:?} above {card:?}");
+    assert!(!shown.iter().any(|(t, _)| t == "roof.PNG"), "{shown:?}");
+    assert_eq!(shown.iter().filter(|(t, _)| t == "Open").count(), 2, "the two others have their cards: {shown:?}");
     assert_eq!(previews(&jobs), ["UE5H"], "once");
     jobs.borrow_mut().clear();
     click_at(&ctx, &mut a, image.center(), 1, size());
@@ -85,23 +86,61 @@ fn an_image_is_shown_above_its_card() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// One that can't be had leaves its card alone, with no word of it.
+/// Its name and size, and the button that saves it, are there for a screen reader, and under the pointer.
+#[test]
+fn an_image_says_its_name_and_saves_from_its_corner() {
+    let mut m = from("TTE", KARIM, "Karim Exemple", 1, "The roof");
+    m.attachments = vec![file("UE5H", "roof.PNG", Some(2_048))];
+    let (mut a, dir, jobs) = sharing("webex-pictures-corner", m);
+    let ctx = egui::Context::default();
+    (0..4).for_each(|_| drop(drawn(&ctx, &mut a)));
+    arrives(&mut a, &jobs, PreviewAnswer::Bytes { bytes: png(480, 360) });
+    decoded(&ctx, &mut a);
+    // The pane alone, once its own frames have settled.
+    let seen = (0..4).map(|_| pane(&ctx, &mut a, vec![])).last().unwrap();
+    let image = seen.control("Picture, roof.PNG, 2 KB").unwrap_or_else(|| panic!("{:?}", seen.named));
+    let save = seen.control("Save as…").unwrap_or_else(|| panic!("{:?}", seen.named));
+    assert!(image.contains_rect(save) && !seen.has("roof.PNG"), "{image:?} {save:?}");
+    let acts = click(&ctx, &mut a, save.center());
+    let saved = |x: &Action| matches!(x, Action::Teams(TeamsAct::SaveShared { attachment, name, unscanned: false, .. }) if attachment == "UE5H" && name == "roof.PNG");
+    assert!(acts.iter().any(saved) && asked(&acts, "webex.download").is_empty(), "saved, not opened");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// One that couldn't be fetched has its card back under it, which says why.
+#[test]
+fn an_image_that_didnt_open_says_why() {
+    let mut m = from("TTE", KARIM, "Karim Exemple", 1, "The roof");
+    m.attachments = vec![file("UE5H", "roof.png", Some(2_048))];
+    let (mut a, dir, jobs) = sharing("webex-pictures-why", m);
+    let ctx = egui::Context::default();
+    (0..4).for_each(|_| drop(drawn(&ctx, &mut a)));
+    arrives(&mut a, &jobs, PreviewAnswer::Bytes { bytes: png(480, 360) });
+    decoded(&ctx, &mut a);
+    a.run("webex.download", json!({"message": "TTE", "attachment": "UE5H"}));
+    let failed = FileOutcome::Failed { why: FileWhy::Infected, code: None };
+    super::list::says(&mut a, &jobs, webex::Event::File { chat: ROOF.into(), message: "TTE".into(), attachment: "UE5H".into(), outcome: failed });
+    drawn(&ctx, &mut a);
+    let shown = texts(&ctx, &mut a);
+    assert!(shown.iter().any(|(t, _)| t == "This file couldn't be downloaded") && shown.iter().any(|(t, _)| t == "roof.png"), "{shown:?}");
+    assert_eq!(drawn(&ctx, &mut a).len(), 1, "and the image stays");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// One that can't be had gives its card back, with no word of it.
 #[test]
 fn an_image_that_cant_be_had_leaves_its_card() {
     let mut m = from("TTE", KARIM, "Karim Exemple", 1, "The roof");
     m.attachments = vec![file("UE5H", "roof.png", Some(2_048))];
     let (mut a, dir, jobs) = sharing("webex-pictures-none", m);
     let ctx = egui::Context::default();
-    let top = |ctx: &egui::Context, a: &mut MailApp| {
-        let shown = texts(ctx, a);
-        assert!(rect_of(&shown, |t| t == "Open").is_some() && !shown.iter().any(|(t, _)| t.contains("downloaded")), "{shown:?}");
-        rect_of(&shown, |t| t == "roof.png").unwrap().top()
-    };
     (0..4).for_each(|_| drop(drawn(&ctx, &mut a)));
     assert_eq!(previews(&jobs), ["UE5H"]);
-    let held = top(&ctx, &mut a);
+    assert!(!texts(&ctx, &mut a).iter().any(|(t, _)| t == "roof.png"), "its place is held");
     arrives(&mut a, &jobs, PreviewAnswer::Refused);
     (0..2).for_each(|_| drop(drawn(&ctx, &mut a)));
-    assert!(top(&ctx, &mut a) < held - 20.0 && drawn(&ctx, &mut a).is_empty(), "its place isn't held any more");
+    let shown = texts(&ctx, &mut a);
+    assert!(["roof.png", "Open"].iter().all(|w| shown.iter().any(|(t, _)| t == w)), "{shown:?}");
+    assert!(!shown.iter().any(|(t, _)| t.contains("downloaded")) && drawn(&ctx, &mut a).is_empty(), "{shown:?}");
     let _ = std::fs::remove_dir_all(dir);
 }

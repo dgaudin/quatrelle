@@ -298,8 +298,8 @@ open them. Nothing of it is unread or announced.
   what they are.
 - **New conversation** (Ctrl+N) looks someone up in your organisation's directory, or takes a whole
   address. The conversation is made with its first message.
-- **Images** shared in the space you have open show with their messages, above the file: a click opens
-  one. **Files** are fetched when you click, never by themselves: opened, or saved where you choose, 100 MB at
+- **Images** shared in the space you have open show in their messages: a click opens one, its name comes
+  when the pointer rests on it, and the arrow in its corner saves it. **Files** are fetched when you click, never by themselves: opened, or saved where you choose, 100 MB at
   most. One that could run a program is shown in its folder, not opened. If your organisation's antivirus
   is still at it, Quatrelle waits a minute at most and says so; one it couldn't check asks first.
 - **Open in Webex** and **Call in Webex**, for a one-to-one conversation, hand over to the Webex

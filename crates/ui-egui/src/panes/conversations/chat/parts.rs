@@ -22,7 +22,7 @@ use crate::theme;
 use crate::widgets;
 
 /// The largest a thumbnail is drawn.
-pub(in crate::panes::conversations) const THUMB: Vec2 = vec2(240.0, 180.0);
+pub(in crate::panes::conversations) const THUMB: Vec2 = vec2(320.0, 240.0);
 /// A placeholder's size.
 pub(super) const HELD: Vec2 = vec2(160.0, 100.0);
 /// The narrowest a picture or its place is drawn, however narrow the bubble.

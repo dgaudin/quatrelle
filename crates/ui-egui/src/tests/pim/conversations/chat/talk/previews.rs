@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! UI tests: the previews of images shared in Talk. An image of the user's own server whose preview
-//! the server has is asked for when its message is on screen (and only then), drawn above its card
-//! in the room its shape held, with the card and its buttons still there; a click on it is "Open".
+//! the server has is asked for when its message is on screen (and only then), drawn in its card's place
+//! in the room its shape held; a click on it is "Open", its name and what else can be done with it come under
+//! the pointer.
 //! A reply that quotes such an image shows it small beside the name. Without a preview, or when it
 //! can't be had, the card alone is shown, with no word of error.
 
@@ -68,32 +69,34 @@ fn bytes(w: u32, h: u32) -> PreviewAnswer {
     PreviewAnswer::Bytes { bytes: png(w, h) }
 }
 
-/// Where the card's name is (its top), to see whether the list moved.
-fn card_top(ctx: &egui::Context, a: &mut MailApp, name: &str) -> f32 {
-    let shown = texts(ctx, a);
-    rect_of(&shown, name).unwrap_or_else(|| panic!("{name:?} in {shown:?}")).top()
+/// The frames that make the list ask for what it shows.
+fn looked_at(ctx: &egui::Context, a: &mut MailApp) -> Vec<(String, egui::Rect)> {
+    texts(ctx, a)
 }
 
+/// The message under the image's, to see whether the list moved.
+const AFTER: &str = "the one after";
+
 #[test]
-fn an_image_on_screen_is_asked_once_and_drawn_above_its_card_in_the_room_its_shape_held() {
-    let (mut a, dir, jobs) = app_with("talk-preview-shown", vec![image("42", "cat.png", Some((480, 360)))]);
+fn an_image_on_screen_is_asked_once_and_drawn_in_its_cards_place_in_the_room_its_shape_held() {
+    let (mut a, dir, jobs) =
+        app_with("talk-preview-shown", vec![image("42", "cat.png", Some((480, 360))), shared("9", AFTER, Some("/Talk/x"), None)]);
     let ctx = egui::Context::default();
-    let held_top = card_top(&ctx, &mut a, "cat.png");
+    let before = looked_at(&ctx, &mut a);
+    let held_top = rect_of(&before, AFTER).unwrap().top();
     assert_eq!(asked(&jobs), ["42"], "asked once, though several frames went by");
     assert!(drawn(&ctx, &mut a).is_empty(), "nothing drawn before it comes");
-    // It comes: a thumbnail at the shape's proportions, and the card has not moved.
+    // It comes: a thumbnail at the shape's proportions, and what is under it has not moved.
     arrives(&ctx, &mut a, "42", bytes(480, 360));
     let images = drawn(&ctx, &mut a);
-    assert_eq!(images.len(), 1, "{images:?}");
     let [thumb] = images[..] else { panic!("{images:?}") };
-    assert!((thumb.width() - 240.0).abs() < 1.5 && (thumb.height() - 180.0).abs() < 1.5, "{thumb:?}");
-    let shown = texts(&ctx, &mut a);
-    let card = rect_of(&shown, "cat.png").unwrap();
-    assert!(thumb.bottom() <= card.top(), "above the card: {thumb:?} {card:?}");
-    assert!((card.top() - held_top).abs() < 1.0, "the list didn't jump: {held_top} then {}", card.top());
-    for wanted in ["Open", "Save as…", "2 KB"] {
-        assert!(rect_of(&shown, wanted).is_some(), "{wanted:?} still on the card: {shown:?}");
-    }
+    assert!((thumb.width() - 320.0).abs() < 1.5 && (thumb.height() - 240.0).abs() < 1.5, "{thumb:?}");
+    let shown = looked_at(&ctx, &mut a);
+    let next = rect_of(&shown, AFTER).unwrap();
+    assert!(thumb.bottom() <= next.top() && (next.top() - held_top).abs() < 1.0, "the list didn't jump: {held_top} then {next:?}");
+    // No card: its name isn't written, and there is one "Open" (the other file's).
+    assert!(rect_of(&shown, "cat.png").is_none(), "{shown:?}");
+    assert_eq!(shown.iter().filter(|(t, _)| t == "Open").count(), 1, "{shown:?}");
     assert_eq!(asked(&jobs), ["42"], "not asked again");
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -102,7 +105,7 @@ fn an_image_on_screen_is_asked_once_and_drawn_above_its_card_in_the_room_its_sha
 fn without_a_shape_a_fixed_place_is_held_and_the_image_takes_its_own() {
     let (mut a, dir, jobs) = app_with("talk-preview-noshape", vec![image("42", "cat.png", Some((0, 0)))]);
     let ctx = egui::Context::default();
-    let _ = card_top(&ctx, &mut a, "cat.png");
+    looked_at(&ctx, &mut a);
     assert_eq!(asked(&jobs), ["42"]);
     arrives(&ctx, &mut a, "42", bytes(100, 50));
     let images = drawn(&ctx, &mut a);
@@ -115,7 +118,7 @@ fn without_a_shape_a_fixed_place_is_held_and_the_image_takes_its_own() {
 fn a_click_on_the_image_is_open() {
     let (mut a, dir, jobs) = app_with("talk-preview-click", vec![image("42", "cat.png", Some((480, 360)))]);
     let ctx = egui::Context::default();
-    let _ = card_top(&ctx, &mut a, "cat.png");
+    looked_at(&ctx, &mut a);
     arrives(&ctx, &mut a, "42", bytes(480, 360));
     let images = drawn(&ctx, &mut a);
     let [thumb] = images[..] else { panic!("{images:?}") };
@@ -149,12 +152,11 @@ fn a_file_without_a_preview_is_a_card_alone_and_asks_nothing() {
 fn a_preview_that_cant_be_had_leaves_the_card_alone_with_no_word_of_error() {
     let (mut a, dir, jobs) = app_with("talk-preview-refused", vec![image("42", "cat.png", Some((480, 360)))]);
     let ctx = egui::Context::default();
-    let held_top = card_top(&ctx, &mut a, "cat.png");
+    assert!(rect_of(&looked_at(&ctx, &mut a), "cat.png").is_none(), "its place is held");
     arrives(&ctx, &mut a, "42", PreviewAnswer::Refused);
     let shown = texts(&ctx, &mut a);
     assert!(drawn(&ctx, &mut a).is_empty());
-    let card = rect_of(&shown, "cat.png").unwrap();
-    assert!(card.top() < held_top, "the held place is let go: {held_top} then {}", card.top());
+    assert!(rect_of(&shown, "cat.png").is_some(), "its card is back: {shown:?}");
     for said in ["Picture not available", "This picture can't be shown.", "Picture"] {
         assert!(rect_of(&shown, said).is_none(), "{said:?} in {shown:?}");
     }
@@ -162,7 +164,7 @@ fn a_preview_that_cant_be_had_leaves_the_card_alone_with_no_word_of_error() {
     assert_eq!(asked(&jobs), ["42"], "not asked again");
     // An image that can't be decoded is the same: the card alone.
     let (mut a, dir2, jobs) = app_with("talk-preview-undecodable", vec![image("43", "dog.png", Some((480, 360)))]);
-    let _ = card_top(&ctx, &mut a, "dog.png");
+    looked_at(&ctx, &mut a);
     arrives(&ctx, &mut a, "43", PreviewAnswer::Bytes { bytes: b"\x89PNG\r\n\x1a\nnot really".to_vec() });
     let shown = texts(&ctx, &mut a);
     assert!(drawn(&ctx, &mut a).is_empty());
@@ -232,8 +234,8 @@ fn the_pictures_circuit_is_the_one_of_teams() {
     assert_eq!(p, p.clone());
 }
 
-/// The thumbnail and the small one in a quote are shrunk without grain (a preview comes with 480
-/// pixels on a side).
+/// The thumbnail and the small one in a quote are shrunk without grain (a preview comes with 640
+/// pixels on a side at most).
 #[test]
 fn previews_are_shrunk_without_grain() {
     use super::super::smooth::{drawn_at, settle};
@@ -241,16 +243,16 @@ fn previews_are_shrunk_without_grain() {
     for scale in [1.0, 1.25, 1.5] {
         let (mut a, dir, _, _) = files_app("talk-preview-smooth", vec![]);
         let bob = Sender::User { id: "bob".into(), name: "Bob".into(), identity_type: None, tenant_id: None };
-        let image_of = QuotedImage { file: "55".into(), preview: SharedPreview { width: 480, height: 360 } };
+        let image_of = QuotedImage { file: "55".into(), preview: SharedPreview { width: 640, height: 480 } };
         let quote = Quote { id: "5".into(), sender: bob.clone(), line: "cat.png".into(), deleted: false, image: Some(image_of), expires: None };
         let reply = ChatMessage { quoted: Some(quote), ..from("r1", 6, bob.clone(), "So cute") };
-        let shared = ChatMessage { attachments: vec![image("55", "cat.png", Some((480, 360)))], ..from("r1", 5, bob, "") };
+        let shared = ChatMessage { attachments: vec![image("55", "cat.png", Some((640, 480)))], ..from("r1", 5, bob, "") };
         messages(&mut a, "r1", vec![shared, reply]);
         let ctx = egui::Context::default();
         let mut screen = settle(&ctx, &mut a, scale);
-        let answer = PreviewAnswer::Bytes { bytes: fine(480, 360, 1) };
+        let answer = PreviewAnswer::Bytes { bytes: fine(640, 480, 1) };
         a.session.apply(talk_event(talk::Event::Preview { account: "sample".into(), room: "r1".into(), file: "55".into(), answer }));
-        assert_smooth(&format!("a preview at {scale}"), &drawn_at(&ctx, &mut a, &mut screen, (240.0, 180.0), 3.0));
+        assert_smooth(&format!("a preview at {scale}"), &drawn_at(&ctx, &mut a, &mut screen, (320.0, 240.0), 3.0));
         assert_smooth(&format!("a quote's preview at {scale}"), &drawn_at(&ctx, &mut a, &mut screen, (38.0, 28.5), 3.0));
         let _ = std::fs::remove_dir_all(dir);
     }

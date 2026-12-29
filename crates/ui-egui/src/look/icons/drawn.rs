@@ -100,6 +100,11 @@ pub(super) fn drawn(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             pen.arc(10.0, 11.0, 4.0, -PI / 2.0, 0.0);
             pen.line(&[(14.0, 11.0), (14.0, 13.5)]);
         }
+        Icon::Download => {
+            pen.line(&[(8.0, 2.0), (8.0, 11.0)]);
+            pen.line(&[(4.5, 7.5), (8.0, 11.0), (11.5, 7.5)]);
+            pen.line(&[(3.5, 14.0), (12.5, 14.0)]);
+        }
         Icon::Forward => {
             pen.line(&[(10.0, 3.0), (14.0, 7.0), (10.0, 11.0)]);
             pen.line(&[(14.0, 7.0), (7.0, 7.0)]);

@@ -63,7 +63,7 @@ fn the_preview_of_a_file_of_the_server_arrives_asked_with_the_accounts_own_sign_
     let calls = h.server().calls();
     let call = calls.iter().find(|c| c.target.starts_with("/index.php/core/preview")).expect("the request");
     assert_eq!(call.route(), "GET /index.php/core/preview");
-    assert!(call.target.contains("fileId=42") && call.target.contains("x=480") && call.target.contains("y=480") && call.target.contains("a=1"));
+    assert!(call.target.contains("fileId=42") && call.target.contains("x=640") && call.target.contains("y=640") && call.target.contains("a=1"));
     assert!(call.shows(crate::fake_nextcloud::LOGIN, crate::fake_nextcloud::APP_PASSWORD), "the account's own sign-in");
 }
 

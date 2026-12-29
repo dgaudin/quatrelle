@@ -376,7 +376,7 @@ pub struct RichObject {
 pub const MAX_SIDE: u32 = 65_535;
 /// How big a shared image's preview is asked for, on a side: the thumbnails of the conversations'
 /// screen.
-pub const PREVIEW_SIDE: u32 = 480;
+pub const PREVIEW_SIDE: u32 = 640;
 /// The most bytes a preview's answer is read for: 2 MiB.
 pub const PREVIEW_MAX: usize = 2 << 20;
 /// The most previews being asked of a server at once, for an account.

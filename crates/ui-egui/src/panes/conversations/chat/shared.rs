@@ -76,6 +76,11 @@ fn stands(p: &Pane, m: &ChatMessage, id: &str, path: Option<&str>) -> Stands {
     }
 }
 
+/// Whether file `a` is shown as an image, as far as its message says.
+pub(super) fn is_picture(a: &Attachment) -> bool {
+    matches!(a, Attachment::Shared { preview: Some(_), .. }) || shows_picture(a)
+}
+
 /// The message's shared files, each a card, or a player for a sound that can be listened to here
 /// (`audio.rs`).
 pub(crate) fn cards(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &mut Vec<Action>) {
@@ -103,15 +108,35 @@ fn card(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage, a: &Attachm
     if unscanned && let Some(o) = wanted.as_object_mut() {
         o.insert("unscanned".into(), Value::Bool(true));
     }
-    // An image of the user's own server, or of Webex's (which says nothing of its shape): its
-    // preview above the card, and a click on it is "Open".
+    // An image of the user's own server, or of Webex's (which says nothing of its shape): its preview in
+    // the card's place, and a click on it is "Open".
     let shape = if webex { shows_picture(a).then(SharedPreview::default) } else { *preview };
-    if let Some(shape) = shape
-        && previews::above(p, c, ui, id, shape, acts)
-        && on_server
-        && !busy
-    {
-        acts.extend(p.view.service.act("download", wanted.clone()));
+    let browser = link.as_deref().filter(|l| !webex && openable(l, false));
+    let browser_label = if on_server { tl!("Open in browser") } else { tl!("Open the link in the browser") };
+    if let Some(shape) = shape {
+        // The image says all that its card would, unless something went wrong, or it wouldn't open as one.
+        let plain = failed.is_none() && matches!(teams_open(name), TeamsOpen::Opened);
+        let open = |acts: &mut Vec<Action>| {
+            if on_server && !busy {
+                acts.extend(p.view.service.act("download", wanted.clone()));
+            }
+        };
+        if plain {
+            let said = size.map_or_else(|| line.clone(), |size| format!("{line}\n{}", widgets::size_text(size)));
+            let over =
+                previews::Over { said: &said, save: on_server && !busy && !no_save, browser: browser.map(|l| (browser_label, shown(l))), busy };
+            if let Some(did) = previews::alone(p, c, ui, id, shape, &over, acts) {
+                match did {
+                    Some(previews::Did::Open) => open(acts),
+                    Some(previews::Did::Save) => acts.push(save_as(p, m, id, name, unscanned)),
+                    Some(previews::Did::Browser) => acts.extend(browser.map(|l| Action::OpenUrl(l.to_string()))),
+                    None => {}
+                }
+                return;
+            }
+        } else if previews::above(p, c, ui, id, shape, acts) {
+            open(acts);
+        }
     }
     ui.add_space(4.0);
     egui::Frame::new().stroke(egui::Stroke::new(1.0, t.border)).corner_radius(6).inner_margin(8).show(ui, |ui| {
@@ -152,11 +177,10 @@ fn card(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage, a: &Attachm
                             acts.push(save_as(p, m, id, if named { name } else { &line }, unscanned));
                         }
                     }
-                    if let Some(link) = link.as_deref().filter(|l| !webex && openable(l, false)) {
-                        let label = if on_server { tl!("Open in browser") } else { tl!("Open the link in the browser") };
-                        if ui.button(label).on_hover_text(shown(link)).clicked() {
-                            acts.push(Action::OpenUrl(link.to_string()));
-                        }
+                    if let Some(link) = browser
+                        && ui.button(browser_label).on_hover_text(shown(link)).clicked()
+                    {
+                        acts.push(Action::OpenUrl(link.to_string()));
                     }
                 });
             });

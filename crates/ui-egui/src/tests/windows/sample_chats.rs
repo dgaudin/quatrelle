@@ -122,7 +122,9 @@ fn the_sample_s_chats_are_drawn_whole_and_ask_nothing_of_the_network() {
         a.run("talk.openThread", json!({"chat": film, "thread": thread}));
         let shown = settled(&ctx, &mut a, &mut tex);
         nothing_missing(&shown, "the thread", &[]);
-        for part in ["rooftop-at-dusk.png", "Read by everyone", "The ending, for Thursday", "Which ending do we show", "80%", "You, Zoe Park"] {
+        // The picture shared stands in its card's place: its name is written only when it can't be shown.
+        assert!(!has(&shown, "rooftop-at-dusk.png"), "{shown:?}");
+        for part in ["Read by everyone", "The ending, for Thursday", "Which ending do we show", "80%", "You, Zoe Park"] {
             assert!(has(&shown, part), "{part:?} in {shown:?}");
         }
         a.run("view.module", json!({"name": "conversations"}));

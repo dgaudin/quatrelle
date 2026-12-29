@@ -169,7 +169,7 @@ fn a_thumbnail_opens_the_picture_big() {
         _ => None,
     });
     let at = at.expect("the thumbnail drawn");
-    assert!(at.width() <= 240.0 && at.height() <= 180.0, "{at:?}");
+    assert!(at.width() <= 320.0 && at.height() <= 240.0, "{at:?}");
     click_at(&ctx, &mut a, at.center(), 1, size);
     assert_eq!(a.ui.conversations.viewing.as_ref(), Some(&picture), "opened big");
     let texts = texts_of(&frame_shapes(&ctx, &mut a, vec![], size));
@@ -306,7 +306,7 @@ fn a_picture_is_decoded_whole_only_in_the_viewer() {
     decoded(&ctx, &mut a);
     let Some(Shown::Ready(tex)) = a.ui.teams_queue.pictures.image(&picture) else { panic!("decoded") };
     let thumb = tex.size();
-    assert!(thumb.x <= 480.0 && thumb.y <= 480.0, "a thumbnail's size: {thumb:?}");
+    assert!(thumb.x <= 640.0 && thumb.y <= 640.0, "a thumbnail's size: {thumb:?}");
     a.ui.conversations.viewing = Some(picture.clone());
     // The viewer says what it shows, then the next frame asks for it whole.
     frame(&ctx, &mut a, vec![]);

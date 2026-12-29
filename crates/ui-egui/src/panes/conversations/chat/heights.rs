@@ -192,7 +192,7 @@ fn guess(m: &ChatMessage, first: bool, width: f32) -> f32 {
     };
     let runs = m.body.blocks.iter().take(MAX_BLOCKS).flat_map(|b| &b.runs);
     let pictures = runs.filter(|r| r.hosted.is_some() || r.outside.is_some()).take(40).count() as f32;
-    let files = m.attachments.len().min(20) as f32;
+    let files = m.attachments.iter().take(20).map(|a| if super::shared::is_picture(a) { 230.0 } else { 90.0 }).sum::<f32>();
     let chips = if m.reactions.is_empty() { 0.0 } else { 30.0 };
-    (if first { 42.0 } else { 20.0 }) + lines * 19.0 + (pictures / 3.0).ceil() * 130.0 + files * 90.0 + chips
+    (if first { 42.0 } else { 20.0 }) + lines * 19.0 + (pictures / 3.0).ceil() * 130.0 + files + chips
 }

@@ -48,8 +48,8 @@ fn with_picture(name: &str, png: Vec<u8>, scale: f32) -> (MailApp, std::path::Pa
 #[test]
 fn a_thumbnail_is_shrunk_without_grain() {
     for scale in [1.0, 1.25, 1.5] {
-        let (mut a, dir, ctx, mut screen, _) = with_picture("chat-smooth-thumb", fine(480, 360, 1), scale);
-        assert_smooth(&format!("a thumbnail at {scale}"), &drawn_at(&ctx, &mut a, &mut screen, (240.0, 180.0), 3.0));
+        let (mut a, dir, ctx, mut screen, _) = with_picture("chat-smooth-thumb", fine(640, 480, 1), scale);
+        assert_smooth(&format!("a thumbnail at {scale}"), &drawn_at(&ctx, &mut a, &mut screen, (320.0, 240.0), 3.0));
         let _ = std::fs::remove_dir_all(dir);
     }
 }
@@ -58,7 +58,7 @@ fn a_thumbnail_is_shrunk_without_grain() {
 fn the_picture_opened_big_is_shrunk_without_grain() {
     for (scale, squares) in [(1.0, 1), (1.25, 1)] {
         let (mut a, dir, ctx, mut screen, picture) = with_picture("chat-smooth-whole", fine(1600, 1200, squares), scale);
-        drawn_at(&ctx, &mut a, &mut screen, (240.0, 180.0), 0.0);
+        drawn_at(&ctx, &mut a, &mut screen, (320.0, 240.0), 0.0);
         a.ui.conversations.viewing = Some(picture);
         assert_smooth(&format!("opened big at {scale}"), &drawn_at(&ctx, &mut a, &mut screen, (746.7, 560.0), 3.0));
         let _ = std::fs::remove_dir_all(dir);
@@ -96,7 +96,7 @@ fn a_persons_photo_is_as_sharp_as_a_screen_at_three_times() {
 fn save_them_to_look_at() {
     let Some(path) = std::env::var_os("QUATRELLE_REDUCED_CHAT") else { return };
     let (mut a, dir, ctx, mut screen, picture) = with_picture("chat-smooth-look", scene(1600, 1200), 1.25);
-    let thumb = drawn_at(&ctx, &mut a, &mut screen, (240.0, 180.0), 0.0);
+    let thumb = drawn_at(&ctx, &mut a, &mut screen, (320.0, 240.0), 0.0);
     a.ui.conversations.viewing = Some(picture);
     let whole = drawn_at(&ctx, &mut a, &mut screen, (746.7, 560.0), 0.0);
     save_under_each_other(&[thumb, whole], std::path::Path::new(&path));

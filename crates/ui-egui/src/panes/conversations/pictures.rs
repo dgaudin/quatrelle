@@ -37,7 +37,7 @@ pub(crate) const MAX_ALLOC: u64 = 64 << 20;
 pub(crate) const CHANNEL: usize = 32;
 /// The longest side an image is kept at (its thumbnail, sharp at twice its size), one opened in
 /// the viewer, and a photo (the largest round one is 36 points: sharp at three times).
-pub(crate) const THUMB_SIDE: u32 = 480;
+pub(crate) const THUMB_SIDE: u32 = 640;
 const WHOLE_SIDE: u32 = 1600;
 const PHOTO_SIDE: u32 = 128;
 /// The most pictures waiting for the thread: past it the oldest is given up (a placeholder).
