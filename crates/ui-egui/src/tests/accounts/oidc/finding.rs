@@ -441,6 +441,82 @@ fn settings_not_published_are_said_for_imap_alone() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Nothing published for the domain and an Exchange server that answers for it: that kind of server is
+/// proposed, said with where IMAP went, and its sign-in page looked for in the same breath: the
+/// address is all that was typed. IMAP can be picked, and isn't said to be published; another
+/// address takes nothing of the first's.
+#[test]
+fn an_exchange_server_found_is_proposed_with_its_page() {
+    const PROPOSED: &str = "An Exchange server answers for this domain";
+    let (mut a, dir, ctx, handed) = started("page-exchange-found");
+    a.ui.dialog = Some(Dialog::add_account_with("ana@example.org", false));
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    assert!(!form(&mut a).ews && searches(&handed).is_empty(), "nothing known yet");
+    let exchange = quatrelle_engine::model::AccountConfig {
+        ews: Some(quatrelle_engine::model::EWS_AUTODISCOVER.into()),
+        ..quatrelle_engine::model::AccountConfig::guess("ana@example.org")
+    };
+    let source = "the Exchange server of example.org".to_string();
+    a.session.apply(MailEvent::Discovered { email: "ana@example.org".into(), config: Some(Box::new(exchange)), source, unverified: false });
+    for _ in 0..4 {
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+    }
+    assert!(form(&mut a).ews);
+    assert_eq!(searches(&handed).len(), 1, "its page is looked for");
+    let seen = texts(&ctx, &mut a);
+    assert!(seen.contains(PROPOSED) && seen.contains("Exchange server (EWS)") && !seen.contains("(IMAP 993)"), "{seen}");
+    told_of(&ctx, &mut a, &handed, Some(PAGE), false);
+    press(&ctx, &mut a, GO);
+    let asked = checks(&handed);
+    let [(account, false)] = asked.as_slice() else { panic!("one check, without a password: {}", asked.len()) };
+    assert_eq!((account.ews.as_deref(), account.oidc()), (Some(quatrelle_engine::model::EWS_AUTODISCOVER), Some((PAGE, "quatrelle"))));
+
+    // IMAP all the same.
+    a.ui.dialog = Some(Dialog::add_account_with("ana@example.org", true));
+    form(&mut a).advanced = true;
+    for _ in 0..4 {
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+    }
+    press(&ctx, &mut a, "IMAP and SMTP");
+    let seen = texts(&ctx, &mut a);
+    assert!(!form(&mut a).ews && seen.contains("No published settings") && !seen.contains("Settings found"), "{seen}");
+
+    // Another address: found for the first alone.
+    a.ui.dialog = Some(Dialog::add_account_with("ana@example.org", true));
+    for _ in 0..4 {
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+    }
+    assert!(form(&mut a).ews);
+    press(&ctx, &mut a, "ana@example.org");
+    frame_sized(&ctx, &mut a, vec![Event::Text("x".into())], SIZE);
+    assert!(!form(&mut a).ews && form(&mut a).email != "ana@example.org", "{}", form(&mut a).email);
+    // One picked by hand stays, whatever is typed and found: IMAP, then the address as it was.
+    press(&ctx, &mut a, "Exchange server (EWS)");
+    press(&ctx, &mut a, "IMAP and SMTP");
+    form(&mut a).email = "ana@example.org".into();
+    for _ in 0..4 {
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+    }
+    assert!(!form(&mut a).ews && form(&mut a).kind_picked);
+
+    // An answer that comes while Connect's check is under way changes nothing under it.
+    a.ui.dialog = Some(Dialog::add_account_with("ana@example.org", true));
+    let mut asked = Vec::new();
+    let params = form(&mut a).params();
+    let Some(Dialog::AddAccount(f)) = a.ui.dialog.as_mut() else { panic!("the window") };
+    f.check.ask(&a.session, params, &mut asked);
+    for _ in 0..4 {
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+    }
+    assert!(!form(&mut a).ews, "changed under the check");
+    form(&mut a).check.refused();
+    for _ in 0..4 {
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+    }
+    assert!(form(&mut a).ews, "once it's over");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// In a low window, the page found while its server is being chosen, further down, comes into sight.
 #[test]
 fn a_page_found_comes_into_sight() {

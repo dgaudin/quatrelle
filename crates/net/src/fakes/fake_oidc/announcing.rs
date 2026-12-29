@@ -34,11 +34,15 @@ pub(crate) struct Announced {
     /// Where it redirects instead, when it does.
     pub moved: Option<String>,
     pub doc: Doc,
+    /// The status of EWS, when it isn't that of the rest.
+    pub ews: Option<u16>,
+    /// A path that isn't there is answered as Autodiscover is, not with a `404`.
+    pub everywhere: bool,
 }
 
 impl Announced {
     pub(crate) fn new(challenges: Vec<String>, doc: Doc) -> Announced {
-        Announced { status: 401, challenges, moved: None, doc }
+        Announced { status: 401, challenges, moved: None, doc, ews: None, everywhere: false }
     }
 }
 
@@ -137,6 +141,13 @@ fn answer(mut s: TcpStream, says: &Announced, kept: &Mutex<Vec<String>>) {
     }
     let text = String::from_utf8_lossy(&raw).into_owned();
     let document = text.split(' ').nth(1).is_some_and(|p| p.contains("/.well-known/"));
+    let status = match text.split(' ').nth(1) {
+        // EWS takes nothing but a POST: grommunio says so before it asks who it is.
+        Some("/EWS/Exchange.asmx") if !text.starts_with("POST ") => 405,
+        Some("/EWS/Exchange.asmx") => says.ews.unwrap_or(says.status),
+        Some("/EWS-none/Exchange.asmx") if !says.everywhere => 404,
+        _ => says.status,
+    };
     kept.lock().unwrap().push(text);
     let end = "Connection: close\r\n\r\n";
     let moved = |to: &str| format!("HTTP/1.1 302 Found\r\nLocation: {to}\r\nContent-Length: 0\r\n{end}");
@@ -154,8 +165,8 @@ fn answer(mut s: TcpStream, says: &Announced, kept: &Mutex<Vec<String>>) {
         (_, false) => match &says.moved {
             Some(to) => moved(to),
             None => {
-                let challenges: String = says.challenges.iter().map(|c| format!("WWW-Authenticate: {c}\r\n")).collect();
-                format!("HTTP/1.1 {} X\r\n{challenges}Content-Length: 0\r\n{end}", says.status)
+                let challenges: String = says.challenges.iter().filter(|_| status != 405).map(|c| format!("WWW-Authenticate: {c}\r\n")).collect();
+                format!("HTTP/1.1 {status} X\r\n{challenges}Content-Length: 0\r\n{end}")
             }
         },
     };

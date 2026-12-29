@@ -11,7 +11,8 @@
 //!       [--imap-security tls|starttls|none] [--smtp-security tls|starttls|none]
 //!       [--jmap SESSION-URL]   (a JMAP account instead of IMAP and SMTP)
 //!       [--accept-found]       (use servers found through DNS records alone)
-//!                                  add an account (servers guessed from the address)
+//!                                  add an account (its servers, or the Exchange server that
+//!                                  answers for its domain, are looked up from the address)
 //!   test [--account ID]            sign in to IMAP and list the folders
 //!   sync [--account ID]            download new mail into the cache
 //!   list [--account ID] [--folder PATH] [--limit N]
@@ -479,6 +480,11 @@ fn command(cmd: &str, args: &Args, s: &mut Session, store: &Store) -> Result<boo
                             "the servers found for this address came from DNS records nothing vouches for: {}:{} (incoming) and {}:{} (outgoing). If they are your mail provider's, add --accept-found; otherwise give --imap and --smtp",
                             f.config.imap.host, f.config.imap.port, f.config.smtp.host, f.config.smtp.port
                         ));
+                    }
+                    // Nothing published, and an Exchange server answers for the domain.
+                    Some(f) if f.config.ews.is_some() => {
+                        errln!("no published settings; found: {} (give --imap and --smtp to use those instead)", f.source);
+                        p["ews"] = json!(true);
                     }
                     Some(f) => {
                         errln!("settings found: {}", f.source);

@@ -5761,3 +5761,4 @@ Outlook folder	Journal	Diario
 	{count} messages hadn't gone yet: they're in Drafts	{count} messaggi non erano ancora partiti: sono in Bozze
 	Undo send	Annulla l’invio
 	this server takes no password, only your organisation's own sign-in page (OpenID Connect)	questo server non accetta password, solo la pagina di accesso della tua organizzazione (OpenID Connect)
+	An Exchange server answers for this domain: Quatrelle connects to it. To use IMAP and SMTP instead, pick them under Server settings.	Un server Exchange risponde per questo dominio: Quatrelle si connette a esso. Per usare invece IMAP e SMTP, sceglili in Impostazioni server.

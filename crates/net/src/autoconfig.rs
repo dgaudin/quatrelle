@@ -29,8 +29,13 @@
 //! Autodiscover record points at Microsoft) is proposed as Exchange Online through Microsoft
 //! Graph rather than IMAP, which is often switched off there; IMAP settings found as well stay
 //! in the answer for whoever picks IMAP anyway.
+//!
+//! A domain that publishes nothing may have an Exchange server of its own: it's asked, as Outlook
+//! asks it, and proposed when it answers ([`exchange`]).
 
 use quatrelle_model::{AccountConfig, Security, ServerConfig};
+
+mod exchange;
 
 /// Largest configuration file read.
 const MAX_XML: usize = 256 << 10;
@@ -247,7 +252,7 @@ pub fn discover(email: &str) -> Option<Found> {
     };
     let mut mx = crate::dns::mx;
     let mut srv = crate::dns::srv;
-    discover_with(email, &mut Lookups { fetch: &mut fetch, mx: &mut mx, srv: &mut srv })
+    discover_with(email, &mut Lookups { fetch: &mut fetch, mx: &mut mx, srv: &mut srv }).or_else(|| exchange::found(email))
 }
 
 #[cfg(test)]

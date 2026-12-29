@@ -5759,3 +5759,4 @@ Outlook folder	Notes	פתקים
 	{count} messages hadn't gone yet: they're in Drafts	{count} הודעות עדיין לא נשלחו: הן בטיוטות
 	Undo send	ביטול השליחה
 	this server takes no password, only your organisation's own sign-in page (OpenID Connect)	שרת זה אינו מקבל סיסמה, אלא רק את דף ההתחברות של הארגון (OpenID Connect)
+	An Exchange server answers for this domain: Quatrelle connects to it. To use IMAP and SMTP instead, pick them under Server settings.	שרת Exchange עונה עבור הדומיין הזה: Quatrelle מתחבר אליו. כדי להשתמש ב‑IMAP ו‑SMTP במקום זאת, בחרו בהם תחת הגדרות שרת.

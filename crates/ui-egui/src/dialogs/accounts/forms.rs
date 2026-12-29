@@ -49,6 +49,11 @@ pub struct AccountForm {
     /// The address whose looked-up settings are filled in, and where they came from.
     pub found_for: Option<String>,
     pub found_source: Option<String>,
+    /// The kind of server (Microsoft 365, an Exchange server) is the one found for the address, not
+    /// one picked: it goes with the address.
+    pub kind_found: bool,
+    /// The kind of server was picked by hand: nothing found changes it.
+    pub kind_picked: bool,
     /// The user ticked that servers found through DNS alone are their provider's (asked for
     /// each address found: `Session::found_unconfirmed`).
     pub servers_confirmed: bool,

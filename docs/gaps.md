@@ -107,7 +107,8 @@ mailbox; packaging for every desktop.
 
 ### v0.3 — Modern sign-in
 - **QRESYNC:** expunges and flag changes arrive with the `SELECT` (`VANISHED (EARLIER)`).
-- **Autoconfig:** the domain's autoconfig, the Mozilla ISPDB, MX and SRV records (RFC 6186).
+- **Autoconfig:** the domain's autoconfig, the Mozilla ISPDB, MX and SRV records (RFC 6186); a domain that
+  publishes nothing is asked whether an Exchange server answers for it, which is then proposed (1.16).
 - **OAuth 2.0:** Gmail and Microsoft 365 through the browser (RFC 8252 + PKCE), XOAUTH2 for IMAP
   and SMTP.
 

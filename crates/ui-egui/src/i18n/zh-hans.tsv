@@ -5771,3 +5771,4 @@ Outlook folder	Notes	便笺
 	{count} messages hadn't gone yet: they're in Drafts	有 {count} 封邮件当时尚未发出：它们在草稿中
 	Undo send	撤消发送
 	this server takes no password, only your organisation's own sign-in page (OpenID Connect)	此服务器不接受密码，只接受您组织的登录页面（OpenID Connect）
+	An Exchange server answers for this domain: Quatrelle connects to it. To use IMAP and SMTP instead, pick them under Server settings.	此域有 Exchange 服务器应答：Quatrelle 会连接到它。若要改用 IMAP 和 SMTP，请在“服务器设置”中选择。

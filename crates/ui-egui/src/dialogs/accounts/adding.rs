@@ -48,6 +48,10 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
             // Another address: what was confirmed was the servers found for the last.
             f.servers_confirmed = false;
             f.page_address_changed(s, acts);
+            // Nor is its kind of server the last's, but for one picked by hand.
+            if std::mem::take(&mut f.kind_found) {
+                (f.graph, f.ews, f.oidc) = (false, false, false);
+            }
         }
         if r.changed() && !f.servers_edited {
             f.guess();
@@ -85,12 +89,21 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
             f.username = if c.username.eq_ignore_ascii_case(&email) { String::new() } else { c.username.clone() };
             f.found_for = Some(email.clone());
             f.found_source = Some(source.clone());
-            // Microsoft 365 hosts the domain's mail: Exchange Online through Graph
-            // rather than IMAP (often switched off there), unless another kind of
-            // server was picked; the IMAP settings stay under Server settings.
-            if c.graph.is_some() && !f.ews && !f.jmap && !f.pop {
-                f.graph = true;
-            }
+        }
+        // Microsoft 365 hosts the domain's mail: Exchange Online through Graph rather than IMAP (often
+        // switched off there); or nothing is published, and an Exchange server answers for the domain:
+        // that one. Unless a kind of server was picked, or while what's there is being checked; the
+        // IMAP settings stay under Server settings.
+        if !(f.kind_picked || f.servers_edited || f.graph || f.ews || f.jmap || f.pop)
+            && !f.check.running(s)
+            && let Some(Some((Some(c), _))) = s.discovered.get(&email)
+            && (c.graph.is_some() || c.ews.is_some())
+        {
+            (f.graph, f.ews, f.kind_found) = (c.graph.is_some(), c.graph.is_none(), true);
+            // A page typed by hand is still the one to sign in on; and what a check said of the
+            // servers guessed until now is no longer about anything here.
+            f.oidc = f.ews && !f.oidc_issuer.trim().is_empty();
+            f.check.refused();
         }
         // The organisation's sign-in page, as it's known for the address as it is now; looked for
         // once it's typed, never at each letter.
@@ -161,8 +174,11 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                 if kind == 4 && !f.pop && f.pop_host.is_empty() {
                     f.guess_pop();
                 }
-                let was_ews = f.ews;
+                let (was_ews, was) = (f.ews, (f.jmap, f.graph, f.ews, f.pop));
                 (f.jmap, f.graph, f.ews, f.pop) = (kind == 1, kind == 2, kind == 3, kind == 4);
+                if was != (f.jmap, f.graph, f.ews, f.pop) {
+                    (f.kind_found, f.kind_picked) = (false, true);
+                }
                 if !f.ews {
                     f.oidc = false;
                 } else if !was_ews {
@@ -328,6 +344,21 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         }
     } else if f.on_session() {
         ui.label(RichText::new(tl!("Signs in with this computer's session")).color(t.faint).small());
+    } else if f.ews {
+        ui.label(RichText::new(tl!("Exchange server (EWS)")).color(t.faint).small());
+        // Proposed because one answers for the domain: said, with where IMAP went.
+        if f.kind_found {
+            ui.add(
+                egui::Label::new(
+                    RichText::new(tl!(
+                        "An Exchange server answers for this domain: Quatrelle connects to it. To use IMAP and SMTP instead, pick them under Server settings."
+                    ))
+                    .color(t.dim)
+                    .small(),
+                )
+                .wrap(),
+            );
+        }
     } else if f.jmap && !f.jmap_url.trim().is_empty() {
         ui.label(RichText::new(tf!("Server: {url} (JMAP)", url = f.jmap_url.trim())).color(t.faint).small());
     } else if f.pop && !f.pop_host.is_empty() {
@@ -369,6 +400,8 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         (Some(_), _) if to_confirm => {}
         // What's looked up is IMAP's settings and a Microsoft 365 account's.
         _ if f.ews || f.jmap => {}
+        // An Exchange server was found, and IMAP picked all the same.
+        (_, Some(Some((Some(c), _)))) if c.ews.is_some() => not_published(ui, t),
         (Some(src), _) if f.found_for.as_deref() == Some(email.as_str()) => {
             ui.label(RichText::new(tf!("Settings found: {source}", source = src)).color(t.ok).small());
         }
@@ -378,13 +411,7 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                 ui.label(RichText::new(tl!("Looking up the server settings…")).color(t.faint).small());
             });
         }
-        (_, Some(Some((None, _)))) => {
-            ui.label(
-                RichText::new(tl!("No published settings: the usual server names are filled in. Check them under Server settings."))
-                    .color(t.faint)
-                    .small(),
-            );
-        }
+        (_, Some(Some((None, _)))) => not_published(ui, t),
         _ => {}
     }
     if !f.pop {
@@ -492,4 +519,10 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         acts.push(Action::Submit("account.add", p));
     }
     !cancel
+}
+
+/// Nothing is published for IMAP: the servers' names are guesses.
+fn not_published(ui: &mut Ui, t: &Tokens) {
+    let said = tl!("No published settings: the usual server names are filled in. Check them under Server settings.");
+    ui.label(RichText::new(said).color(t.faint).small());
 }

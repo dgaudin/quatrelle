@@ -98,6 +98,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 return Err(CmdError::Params(format!("`{email}` is not an email address")));
             }
             match s.discovered.get(&email) {
+                // Nothing published, and an Exchange server answers for the domain.
+                Some(Some((Some(c), source))) if c.ews.is_some() => Ok(json!({"found": true, "source": source, "ews": true})),
                 Some(Some((Some(c), source))) => Ok(json!({
                     "found": true,
                     "source": source,
@@ -119,7 +121,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 }
             }
         })
-        .params(r#"{"email": string} (asks once; call again for the answer)"#).asks(),
+        .params(r#"{"email": string} (asks once; call again for the answer; {"found": true, "source", "ews": true}: nothing published, and an Exchange server answers for the domain, which account.add takes as "ews": true)"#).asks(),
         CommandSpec::new("account.move", "Move account", "Folder pane › account menu", |s, v| {
             let id = p::req_str(v, "account")?.to_string();
             let by = p::i64(v, "by").ok_or_else(|| CmdError::Params("`by` is required: -1 (up) or 1 (down)".into()))?;

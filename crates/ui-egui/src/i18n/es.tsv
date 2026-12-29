@@ -5762,3 +5762,4 @@ Outlook folder	Journal	Diario
 	{count} messages hadn't gone yet: they're in Drafts	{count} mensajes aún no habían salido: están en Borradores
 	Undo send	Deshacer el envío
 	this server takes no password, only your organisation's own sign-in page (OpenID Connect)	este servidor no acepta contraseñas, solo la página de inicio de sesión de su organización (OpenID Connect)
+	An Exchange server answers for this domain: Quatrelle connects to it. To use IMAP and SMTP instead, pick them under Server settings.	Un servidor Exchange responde por este dominio: Quatrelle se conecta a él. Para usar IMAP y SMTP en su lugar, elíjalos en Configuración del servidor.

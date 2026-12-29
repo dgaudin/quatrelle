@@ -5758,3 +5758,4 @@ Outlook folder	Journal	Journal
 	{count} messages hadn't gone yet: they're in Drafts	{count} Nachrichten waren noch nicht abgegangen: Sie sind in Entwürfe
 	Undo send	Senden rückgängig machen
 	this server takes no password, only your organisation's own sign-in page (OpenID Connect)	dieser Server nimmt kein Kennwort an, nur die eigene Anmeldeseite Ihrer Organisation (OpenID Connect)
+	An Exchange server answers for this domain: Quatrelle connects to it. To use IMAP and SMTP instead, pick them under Server settings.	Für diese Domäne antwortet ein Exchange-Server: Quatrelle verbindet sich mit ihm. Für IMAP und SMTP stattdessen wählen Sie diese unter Servereinstellungen.

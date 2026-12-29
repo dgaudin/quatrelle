@@ -5759,3 +5759,4 @@ Junk level	High	Hoog
 	{count} messages hadn't gone yet: they're in Drafts	{count} berichten waren nog niet weg: ze staan in Concepten
 	Undo send	Verzenden ongedaan maken
 	this server takes no password, only your organisation's own sign-in page (OpenID Connect)	deze server accepteert geen wachtwoord, alleen de eigen inlogpagina van uw organisatie (OpenID Connect)
+	An Exchange server answers for this domain: Quatrelle connects to it. To use IMAP and SMTP instead, pick them under Server settings.	Een Exchange-server antwoordt voor dit domein: Quatrelle verbindt ermee. Kies IMAP en SMTP onder Serverinstellingen om die in plaats daarvan te gebruiken.

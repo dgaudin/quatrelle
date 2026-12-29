@@ -205,6 +205,15 @@ fn server_settings_are_looked_up_once() {
     s.apply(Event::Discovered { email: "zoe@example.org".into(), config: Some(Box::new(c)), source: "example.org".into(), unverified: false });
     let r = s.run("account.discover", &json!({"email": "zoe@example.org"})).unwrap();
     assert_eq!((r["found"].as_bool(), r["imap"]["host"].as_str()), (Some(true), Some("imap.example.org")));
+    // Nothing published, and an Exchange server: no IMAP name is given, which would be a guess.
+    s.run("account.discover", &json!({"email": "ana@example.net"})).unwrap();
+    let c = quatrelle_model::AccountConfig {
+        ews: Some(quatrelle_model::EWS_AUTODISCOVER.into()),
+        ..quatrelle_model::AccountConfig::guess("ana@example.net")
+    };
+    s.apply(Event::Discovered { email: "ana@example.net".into(), config: Some(Box::new(c)), source: "example.net".into(), unverified: false });
+    let r = s.run("account.discover", &json!({"email": "ana@example.net"})).unwrap();
+    assert_eq!(r, json!({"found": true, "source": "example.net", "ews": true}));
 }
 
 #[test]

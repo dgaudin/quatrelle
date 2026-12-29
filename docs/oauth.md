@@ -99,8 +99,9 @@ password is asked or stored. They're kept with the account (`oidc_issuer`, `oidc
 `accounts.json`, no secret among them), and changing either forgets the sign-in kept for the
 old one and asks for a new one.
 
-**The page is found by itself.** Add an account, choose **Exchange server (EWS)**, type the address:
-before it asks for a password, Quatrelle looks for the page, as Outlook and phones do, and shows
+**The page is found by itself.** Add an account and type the address. When its domain publishes no
+settings and an Exchange server answers for it, **Exchange server (EWS)** is chosen by itself (else it's
+under *Server settings*); before it asks for a password, Quatrelle looks for the page, as Outlook and phones do, and shows
 where it is — "You are going to sign in on auth.example.org". Nothing opens until **Sign in on this
 page** is clicked; **Use a password** and the page typed by hand stay there. Where the server takes no
 password at all, one typed before is put away and isn't tried. A page that isn't on the

@@ -37,7 +37,7 @@ const MAX_AUTHORITY: usize = 512;
 
 /// An Autodiscover question (MS-OXDSCLI) that doesn't say about whom: whoever asks for a sign-in
 /// refuses it before reading it.
-const QUESTION: &str = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\
+pub(crate) const QUESTION: &str = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\
     <Autodiscover xmlns=\"http://schemas.microsoft.com/exchange/autodiscover/outlook/requestschema/2006\"><Request>\
     <AcceptableResponseSchema>http://schemas.microsoft.com/exchange/autodiscover/outlook/responseschema/2006a</AcceptableResponseSchema>\
     </Request></Autodiscover>";

@@ -5767,3 +5767,4 @@ Outlook folder	Journal	دفتر اليومية
 	{count} messages hadn't gone yet: they're in Drafts	لم تكن {count} من الرسائل قد أُرسلت بعد: هي في المسودات
 	Undo send	التراجع عن الإرسال
 	this server takes no password, only your organisation's own sign-in page (OpenID Connect)	لا يقبل هذا الخادم كلمة مرور، بل صفحة تسجيل الدخول الخاصة بمؤسستك فقط (OpenID Connect)
+	An Exchange server answers for this domain: Quatrelle connects to it. To use IMAP and SMTP instead, pick them under Server settings.	يستجيب خادم Exchange لهذا النطاق: يتصل Quatrelle به. لاستخدام IMAP وSMTP بدلًا من ذلك، اخترهما ضمن إعدادات الخادم.

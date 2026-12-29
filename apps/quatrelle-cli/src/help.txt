@@ -4,7 +4,8 @@ quatrelle-cli [--data DIR] <command>
   add --email E [--name N] [--username U] [--imap HOST:PORT] [--smtp HOST:PORT]
       [--imap-security tls|starttls|none] [--smtp-security tls|starttls|none]
       [--accept-found]       (use servers found through DNS records alone)
-                                 add an account (servers guessed from the address)
+                                 add an account (its servers, or the Exchange server that
+                                 answers for its domain, are looked up from the address)
   test [--account ID]            sign in to IMAP and list the folders
   sync [--account ID]            download new mail into the cache
   list [--account ID] [--folder PATH] [--limit N]
