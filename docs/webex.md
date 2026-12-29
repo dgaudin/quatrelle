@@ -298,7 +298,8 @@ open them. Nothing of it is unread or announced.
   what they are.
 - **New conversation** (Ctrl+N) looks someone up in your organisation's directory, or takes a whole
   address. The conversation is made with its first message.
-- **Files** are fetched when you click, never by themselves: opened, or saved where you choose, 100 MB at
+- **Images** shared in the space you have open show with their messages, above the file: a click opens
+  one. **Files** are fetched when you click, never by themselves: opened, or saved where you choose, 100 MB at
   most. One that could run a program is shown in its folder, not opened. If your organisation's antivirus
   is still at it, Quatrelle waits a minute at most and says so; one it couldn't check asks first.
 - **Open in Webex** and **Call in Webex**, for a one-to-one conversation, hand over to the Webex
@@ -345,7 +346,7 @@ Nothing is lost, and nothing goes twice, without a word:
 
 - **Webex doesn't tell it**: what you have already read elsewhere, who has read, the reactions. What is
   read is this computer's own.
-- **Not yet**: searching the messages, who is available, photos and previews, threads in a column,
+- **Not yet**: searching the messages, who is available, people's photos, threads in a column,
   forwarding, a reminder on a message, archiving.
 - **Not planned**, as it would take more permissions: creating a group, managing its members, teams.
 - **Left out**: real time (Webex pushes only to a public web address, or through its own software, so
@@ -381,7 +382,10 @@ name.
 
 **What goes out**: requests to `webexapis.com`, and, for a file you fetch, to the address Webex sends
 Quatrelle to, without your sign-in when it isn't Webex's API. Nothing goes anywhere else: not to
-Quatrelle's authors, not to a statistics service, and no picture or link in a message is loaded by itself.
+Quatrelle's authors, not to a statistics service. The images shared in the space you have open are asked of
+Webex as they come on screen, as its own application does: PNG, JPEG, GIF and WebP, 10 MB at most each. They
+are kept in memory only, until you leave the space, wait when Webex has been asked much already, and one that Webex's antivirus stopped or couldn't look
+into isn't shown. No link in a message is followed by itself.
 
 **How it ends**:
 

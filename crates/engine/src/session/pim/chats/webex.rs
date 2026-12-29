@@ -11,7 +11,7 @@
 //! * `reading.rs`: the list, the space opened, how far it is read.
 //! * `announcing.rs`: the desktop's notifications.
 //! * `keeping.rs`: a space's settings, which Webex doesn't know of: kept on this computer.
-//! * `writing.rs`, `starting.rs`, `files.rs`: what is written, a new conversation, the files.
+//! * `writing.rs`, `starting.rs`, `files.rs`: what is written, a new conversation, the files. `pictures.rs`: the images shown.
 //! * `asked.rs`: what a command an agent asks for would do.
 //!
 //! What is hostile here: everything an event carries came from Webex, or from a member of a space (the
@@ -32,6 +32,7 @@ mod apply;
 mod asked;
 mod files;
 mod keeping;
+mod pictures;
 mod reading;
 mod running;
 mod starting;
@@ -97,6 +98,8 @@ pub struct WebexChats {
     writing: writing::Writing,
     starts: starting::Starts,
     files: files::Files,
+    /// The images shared in the open space.
+    previews: super::previews::Previews,
 }
 
 impl WebexChats {

@@ -132,6 +132,7 @@ const WEBEX_COMMANDS: &[&str] = &[
     "webex.people",
     "webex.startWith",
     "webex.download",
+    "webex.preview",
     "webex.openInWebex",
     "webex.call",
 ];
@@ -284,7 +285,7 @@ impl Abilities {
     };
 
     /// What Webex offers: words written with their looks, answered, edited and deleted, people mentioned,
-    /// a new conversation of two; files once they can be sent. It says nothing here of reactions, of who
+    /// a new conversation of two; files once they can be sent, and the images shared. It says nothing here of reactions, of who
     /// is there, nor of who read.
     pub(crate) const WEBEX: Abilities = Abilities {
         reply: true,
@@ -305,7 +306,7 @@ impl Abilities {
         rooms: false,
         local_ids: true,
         edit_waiting: false,
-        previews: false,
+        previews: true,
         more_reactions: false,
         copy_unsent: true,
     };
@@ -548,7 +549,7 @@ mod tests {
     #[test]
     fn webex_offers_what_it_has() {
         let w = Abilities::WEBEX;
-        assert_eq!([w.reply, w.edit, w.delete, w.mention, w.new_chat, w.rich, w.local_ids, w.copy_unsent], [true; 8]);
+        assert_eq!([w.reply, w.edit, w.delete, w.mention, w.new_chat, w.rich, w.local_ids, w.copy_unsent, w.previews], [true; 9]);
         let without = Abilities {
             reply: false,
             edit: false,
@@ -558,6 +559,7 @@ mod tests {
             rich: false,
             local_ids: false,
             copy_unsent: false,
+            previews: false,
             attach: false,
             ..w
         };

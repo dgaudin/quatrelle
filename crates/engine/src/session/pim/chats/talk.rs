@@ -178,7 +178,7 @@ pub struct TalkChats {
     /// The files going down and up.
     files: files::Files,
     /// The previews of the open room's shared images.
-    previews: previews::Previews,
+    previews: super::previews::Previews,
     /// The open room's polls.
     pub polls: Polls,
     /// The voice messages sent and the sounds fetched.

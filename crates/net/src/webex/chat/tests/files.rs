@@ -13,6 +13,7 @@ use crate::fake_webex::chat::Got;
 
 mod download;
 mod names;
+mod pictures;
 mod upload;
 
 /// A folder of the test's own, empty.

@@ -8,6 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{DirectTo, Mark, MayWrite, NewText, WebexMe};
+use crate::pim::talk::PreviewAnswer;
 use crate::pim::teams::{ChatMessage, ChatRow, ChatSetting, FileOutcome, LocalChat, Member, News, NotCreated, Outgoing, Part, Person, Status};
 
 /// A job for the Webex worker.
@@ -56,6 +57,9 @@ pub enum Job {
     /// handed to other applications; `unscanned`: though Webex couldn't check it, which the user was
     /// told. Answered by [`Event::File`].
     File { chat: String, message: String, attachment: String, to: Option<String>, unscanned: bool },
+    /// The image `attachment` of message `message` of the open space ([`super::shows_picture`]), for the
+    /// window to show: kept in memory alone. Answered by [`Event::Preview`].
+    Preview { chat: String, message: String, attachment: String },
 }
 
 /// Whom the first message `local` is for, while no space has it.
@@ -109,4 +113,6 @@ pub enum Event {
     Started { local: String, result: Result<String, NotCreated> },
     /// How [`Job::File`] ended.
     File { chat: String, message: String, attachment: String, outcome: FileOutcome },
+    /// What [`Job::Preview`] came to: at most [`super::WEBEX_PICTURE_MAX`] bytes.
+    Preview { chat: String, attachment: String, answer: PreviewAnswer },
 }

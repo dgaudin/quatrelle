@@ -54,6 +54,8 @@ impl Session {
                     let run = self.fresh_id();
                     let c = &mut self.webex_chats;
                     (c.run, c.running) = (run, Some((client_id.clone(), me.clone())));
+                    // The images the one before was asked for are nobody's now: the window asks again.
+                    c.previews = Default::default();
                     if c.first_run == 0 {
                         c.first_run = run;
                     }

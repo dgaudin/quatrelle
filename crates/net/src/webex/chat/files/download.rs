@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use quatrelle_model::pim::teams::{FileOutcome, FileWhy, PATH_MAX};
+use quatrelle_model::pim::teams::{FileOutcome, PATH_MAX};
 use quatrelle_model::pim::webex::{Event, WEBEX_FILE_MAX};
 
 use super::*;

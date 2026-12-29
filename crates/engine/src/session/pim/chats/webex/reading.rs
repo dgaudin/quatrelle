@@ -104,7 +104,7 @@ impl Session {
     pub(crate) fn webex_show(&mut self, chat: Option<String>) {
         let c = &mut self.webex_chats;
         (c.newer_left_out, c.more_before, c.unread_kept, c.may_write) = (false, false, None, MayWrite::default());
-        (c.window, c.members) = Default::default();
+        (c.window, c.members, c.previews) = Default::default();
         let r = &mut c.reading;
         (r.fresh, r.scrolled_back, r.asked_before, r.marked, r.told_looked) = (false, false, None, None, !c.background);
         c.open = chat;

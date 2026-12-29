@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! The files shared: their names ([`names`]), one fetched when the person asks ([`download`]), one sent
-//! with its message ([`upload`]); each of the two on a thread of its own, one at a time, so that the list
-//! and the open space go on being read meanwhile. The requests themselves are in [`super::api::contents`].
+//! The files shared: their names ([`names`]), the images shown with their messages ([`pictures`]), one
+//! fetched when the person asks ([`download`]), one sent with its message ([`upload`]); each of these three
+//! on a thread of its own, one at a time, so that the list and the open space go on being read meanwhile. The requests themselves are in [`super::api::contents`].
 //!
 //! What is hostile here: the address, the name and the size of a file, and its bytes. The address is
 //! asked only when it is a file's of the API, the name is made safe, the size is counted as it comes.
@@ -17,7 +17,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use quatrelle_model::pim::teams::{Attachment, ChatMessage};
+use quatrelle_model::pim::teams::{Attachment, ChatMessage, FileWhy};
 use serde_json::Value;
 
 use super::api::ApiError;
@@ -28,10 +28,12 @@ use crate::worker::connect::fenced;
 
 mod download;
 mod names;
+mod pictures;
 mod upload;
 
 pub(super) use download::fetch;
 pub(super) use names::shown;
+pub(super) use pictures::show;
 
 /// What `files` keeps between turns.
 #[derive(Default)]
@@ -40,6 +42,7 @@ pub(super) struct Files {
     /// The file on its way, and those that wait.
     getting: Option<download::Get>,
     waiting: VecDeque<download::Get>,
+    pictures: pictures::Pictures,
     /// The place in the outbox of the message going up.
     sending: Option<u64>,
     /// The worker ended.
@@ -69,6 +72,7 @@ pub(crate) struct FileNews(News);
 #[derive(Debug)]
 enum News {
     Fetched(Result<PathBuf, NotFetched>),
+    Seen(Result<Vec<u8>, NotFetched>),
     /// The message at this place in the outbox: Webex's answer.
     Sent(u64, Result<Value, ApiError>),
 }
@@ -77,7 +81,7 @@ enum News {
 impl Files {
     /// Whether a thread is fetching one, or sending one.
     pub(super) fn on_its_way(&self) -> bool {
-        self.getting.is_some() || self.sending.is_some()
+        self.getting.is_some() || self.sending.is_some() || self.pictures.on_its_way()
     }
 }
 
@@ -106,6 +110,7 @@ fn on_a_thread(w: &mut Worker, name: &str, panicked: News, work: impl FnOnce() -
 pub(super) fn heard(w: &mut Worker, FileNews(news): FileNews) {
     match news {
         News::Fetched(result) => download::fetched(w, result),
+        News::Seen(result) => pictures::seen(w, result),
         News::Sent(seq, result) => upload::sent(w, seq, result),
     }
 }
@@ -122,14 +127,21 @@ pub(super) fn held_up(w: &mut Worker) {
     if !w.files.waiting.is_empty() {
         download::next(w);
     }
+    pictures::next(w);
 }
 
-/// The files that wait, then the names, types and sizes of those on screen, one at a time.
+/// The files that wait, the images on screen, then the names, types and sizes of those there, one at a
+/// time.
 pub(super) fn turn(w: &mut Worker) -> Turn {
-    match (download::next(w), names::turn(w)) {
-        (Turn::Worked, _) | (_, Turn::Worked) => Turn::Worked,
-        (Turn::Idle(a), Turn::Idle(b)) => Turn::Idle([a, b].into_iter().flatten().min()),
+    let turns = [download::next(w), pictures::next(w), names::turn(w)];
+    let mut soonest = None;
+    for turn in turns {
+        match turn {
+            Turn::Worked => return Turn::Worked,
+            Turn::Idle(wait) => soonest = [soonest, wait].into_iter().flatten().min(),
+        }
     }
+    Turn::Idle(soonest)
 }
 
 /// The file `id` of `m`: its address, its name (empty: not known yet) and its size.

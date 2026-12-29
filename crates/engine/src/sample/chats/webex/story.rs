@@ -20,6 +20,9 @@ const DELIVERIES: &str = "sample-deliveries";
 /// The file shared in the bakery's space, and what is in it.
 pub(super) const ROOMS_FILE: &str = "sample-room-schedule";
 pub(super) const ROOMS_NAME: &str = "room-schedule.csv";
+/// The picture the bakery's space shares.
+pub(super) const ROOF_FILE: &str = "sample-roof-at-dusk";
+pub(super) const ROOF_NAME: &str = "from-the-roof-at-dusk.png";
 pub(in crate::sample) const ROOMS: &str = "Room,Floor,Area (m2),Height (m),Light,For\r\n\
 North room,1,42,3.4,Skylight,Drawing\r\n\
 Edit room,1,14,3.4,None (glass wall),Editing\r\n\
@@ -82,6 +85,9 @@ pub(super) fn spaces(now: i64) -> (Vec<Space>, Vec<LocalChat>) {
 
     let mut b = story(BAKERY, Some("Old bakery"), &[&RILEY, &ZOE, &SAM, &JUN]);
     b.say(&ZOE, 60 * 26, "<p>The keys are on my desk. The old bakery is ours from the first of the month, oven included.</p>");
+    if let Some(m) = b.space.messages.last_mut() {
+        m.attachments.push(shared(ROOF_FILE, ROOF_NAME, Some(1_080_598)));
+    }
     b.say(
         &ZOE,
         200,

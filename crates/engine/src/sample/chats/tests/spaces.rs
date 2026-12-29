@@ -167,6 +167,22 @@ fn a_conversation_is_begun_in_the_sample_s_webex() {
     assert_eq!(s.webex_chats.starting, Some(WebexStarting::Failed { why: NotCreated::Refused }));
 }
 
+/// The picture of the bakery's space is shown with its message, and nothing else of it is.
+#[test]
+fn the_view_from_the_roof_is_shown() {
+    let mut s = sample();
+    open(&mut s, BAKERY);
+    let shown = |a: &Attachment| match a {
+        Attachment::Shared { id, .. } if quatrelle_model::pim::webex::shows_picture(a) => Some(id.clone()),
+        _ => None,
+    };
+    let files: Vec<String> = s.webex_chats.window.iter().flat_map(|m| m.attachments.iter().filter_map(shown)).collect();
+    let [file] = &files[..] else { panic!("{files:?}") };
+    run(&mut s, "webex.preview", json!({ "file": file }));
+    let taken = s.webex_chats.take_previews();
+    assert!(matches!(&taken[..], [(_, png)] if png.starts_with(b"\x89PNG")), "{} taken", taken.len());
+}
+
 #[test]
 fn the_room_schedule_is_handed_over_or_saved() {
     // On a busy Windows, an antivirus can hold a file just written for longer than the window waits.
@@ -177,7 +193,12 @@ fn the_room_schedule_is_handed_over_or_saved() {
         .webex_chats
         .window
         .iter()
-        .find_map(|m| m.attachments.iter().find_map(|a| if let Attachment::Shared { id, .. } = a { Some((m.id.clone(), id.clone())) } else { None }))
+        .find_map(|m| {
+            m.attachments.iter().find_map(|a| match a {
+                Attachment::Shared { id, name, .. } if name.ends_with(".csv") => Some((m.id.clone(), id.clone())),
+                _ => None,
+            })
+        })
         .unwrap();
     run(&mut s, "webex.download", json!({"message": message, "attachment": id}));
     let saved = s.take_webex_saved().unwrap();

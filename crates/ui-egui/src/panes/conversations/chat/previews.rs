@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! The previews of images shared in a Talk conversation: a thumbnail above the file's card, and a
-//! small one beside the name in the quote of a reply to such a message. They come without a click
-//! (the owner's decision: only for files of the user's own server, which Quatrelle already talks
-//! to for the conversation), through the same circuit as Teams' pictures: asked of the engine
-//! (`talk.preview`) for what is on screen, decoded off the window's thread within its limits,
+//! The previews of images shared in a conversation of Talk's or of Webex's: a thumbnail above the file's
+//! card, and, in Talk, a small one beside the name in the quote of a reply to such a message. They come
+//! without a click (the owner's decision: only for files of the user's own server, or of Webex, which
+//! Quatrelle already talks to for the conversation), through the same circuit as Teams' pictures: asked
+//! of the engine (`talk.preview`, `webex.preview`) for what is on screen, decoded off the window's thread within its limits,
 //! kept in the same budget.
 //!
 //! What is hostile here: the image (the other person chose it), its shape and its number (a
@@ -20,7 +20,7 @@ use quatrelle_engine::model::pim::teams::{Picture, SharedPreview};
 use serde_json::json;
 
 use super::parts::{HELD, PICTURE_MIN, THUMB};
-use super::{ConversationsUi, Pane, Shown};
+use super::{ConversationsUi, Pane, Service, Shown};
 use crate::Action;
 use crate::icons::{self, Icon};
 use crate::look::portraits::Portrait;
@@ -28,7 +28,7 @@ use crate::look::portraits::Portrait;
 /// The side of the small thumbnail in a quote.
 pub(super) const SMALL: f32 = 38.0;
 
-/// The preview's picture for the open Talk room's file `file`.
+/// The preview's picture for the open conversation's file `file`.
 fn picture(p: &Pane, file: &str) -> Option<Picture> {
     if !p.view.can.previews {
         return None;
@@ -142,13 +142,21 @@ pub(crate) fn thumbnail(p: &Pane, c: &ConversationsUi, ui: &mut Ui, file: &str, 
     true
 }
 
+/// Whether the engine was asked for `picture` already.
+fn asked(p: &Pane, picture: &Picture) -> bool {
+    match p.view.service {
+        Service::Webex => p.s.webex_chats.preview_asked(picture),
+        Service::Teams | Service::Talk => p.s.talk_chats.preview_asked(picture),
+    }
+}
+
 /// The preview asked of the engine when it is on screen, the chat settled, and nothing has it
 /// yet: not shown, not being decoded, not asked, not answered.
 fn ask(p: &Pane, c: &ConversationsUi, picture: &Picture, file: &str, visible: bool, acts: &mut Vec<Action>) {
     let Picture::Shared { room, .. } = picture else { return };
     // What was shared, in the messages' place: there is no list to settle.
     let settled = c.reading.chat_view.as_ref().is_some_and(|v| v.chat == *room) || c.shared.alone;
-    if !visible || !settled || p.pics.image(picture).is_some() || p.pics.decoding(picture) || p.s.talk_chats.preview_asked(picture) {
+    if !visible || !settled || p.pics.image(picture).is_some() || p.pics.decoding(picture) || asked(p, picture) {
         return;
     }
     acts.extend(p.view.service.act("preview", json!({ "file": file })));

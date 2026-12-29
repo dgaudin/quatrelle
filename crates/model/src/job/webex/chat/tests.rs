@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::*;
+use crate::pim::talk::PreviewAnswer;
 use crate::pim::teams::{
     ChatMessage, ChatRow, ChatSetting, FileOutcome, FileWhy, LocalChat, News, NotCreated, NotifyLevel, OutKind, Outgoing, Part, Person, Status,
     ThreadMark,
@@ -81,6 +82,7 @@ fn every_job_is_read_back_as_it_was_written() {
         Job::StartDirect { local: local(), to: DirectTo::Address("bruno@studio.example".into()), text: text() },
         Job::File { chat: chat(), message: message(), attachment: "Q09OVEVOVA".into(), to: Some("/tmp/plan.pdf".into()), unscanned: false },
         Job::File { chat: chat(), message: message(), attachment: "Q09OVEVOVA".into(), to: None, unscanned: true },
+        Job::Preview { chat: chat(), message: message(), attachment: "Q09OVEVOVA".into() },
     ];
     for job in jobs {
         // As it travels: in the pool's own job.
@@ -120,6 +122,7 @@ fn every_event_is_read_back_as_it_was_written() {
     };
     let person =
         Person { id: "UEVPUExF".into(), name: "Ana Exemple".into(), address: "ana@studio.example".into(), guest: false, ..Default::default() };
+    let preview = |answer| Event::Preview { chat: chat(), attachment: "Q09OVEVOVA".into(), answer };
     let file = |outcome| Event::File { chat: chat(), message: "TUVTU0FHRQ".into(), attachment: "Q09OVEVOVA".into(), outcome };
     let mut events = vec![
         Event::Status { status: Status::Offline, again: Some(1_793_000_000) },
@@ -127,6 +130,9 @@ fn every_event_is_read_back_as_it_was_written() {
         Event::Chats { rows: vec![row("Uk9PTQ")], whole: true },
         Event::Kept { chats: vec![LocalChat { chat: chat(), favorite: true, level: NotifyLevel::Mentions, ..LocalChat::default() }] },
         Event::Gone { chat: chat() },
+        preview(PreviewAnswer::Bytes { bytes: vec![1, 2] }),
+        preview(PreviewAnswer::Refused),
+        preview(PreviewAnswer::Later),
         Event::Messages { chat: chat(), messages: vec![message.clone()], fresh: true, older: true },
         Event::Changed { chat: chat(), messages: vec![message] },
         Event::Outbox {
@@ -264,5 +270,37 @@ fn a_member_whose_organisation_isnt_said_is_external() {
     assert!(is_internal(&of(Some("T1JH")), "T1JH"));
     for (theirs, mine) in [(None, "T1JH"), (Some("other"), "T1JH"), (Some("t1jh"), "T1JH"), (Some(""), ""), (None, "")] {
         assert!(!is_internal(&of(theirs), mine), "{theirs:?} {mine:?}");
+    }
+}
+
+/// An image is shown by what Webex says of it: its type, or its name when the type says nothing, and a
+/// size within the bound. Hostile: another kind under an image's name, no size, no address.
+#[test]
+fn only_an_image_of_a_known_size_is_shown() {
+    let file = |name: &str, mime: Option<&str>, size: Option<u64>, path: Option<&str>| Attachment::Shared {
+        id: "F1".into(),
+        name: name.into(),
+        path: path.map(str::to_string),
+        link: None,
+        size,
+        mime: mime.map(str::to_string),
+        preview: None,
+        audio: false,
+        voice: false,
+        no_save: false,
+    };
+    let at = Some("https://api.example.com/v1/contents/F1");
+    for (name, mime) in
+        [("a.PNG", None), ("a.jpg", Some("application/octet-stream")), ("a.jpeg", None), ("a.gif", None), ("a.webp", None), ("a", Some("image/png"))]
+    {
+        assert!(shows_picture(&file(name, mime, Some(5), at)), "{name} {mime:?}");
+    }
+    for (name, mime) in [("a.pdf", None), ("a.svg", None), ("png", None), ("", None), ("a.png", Some("image/svg+xml")), ("a.exe", Some("text/plain"))]
+    {
+        assert!(!shows_picture(&file(name, mime, Some(5), at)), "{name} {mime:?}");
+    }
+    assert!(shows_picture(&file("a.png", None, Some(WEBEX_PICTURE_MAX), at)));
+    for (size, path) in [(None, at), (Some(0), at), (Some(WEBEX_PICTURE_MAX + 1), at), (Some(5), None), (Some(5), Some(""))] {
+        assert!(!shows_picture(&file("a.png", None, size, path)), "{size:?} {path:?}");
     }
 }

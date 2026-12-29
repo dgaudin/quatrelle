@@ -14,6 +14,7 @@ mod adrift;
 mod asked;
 mod changing;
 mod files;
+mod pictures;
 mod sending;
 mod starting;
 

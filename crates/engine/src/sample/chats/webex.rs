@@ -8,6 +8,7 @@
 //! The people have their addresses, as Webex gives them, and nothing is made of them: the engine hands
 //! nothing over to the Webex application while this one is shown ([`crate::Session::sample_webex`]).
 
+use quatrelle_model::pim::talk::PreviewAnswer;
 use quatrelle_model::pim::teams::{
     Attachment, ChatKind, ChatMessage, ChatRow, ChatSetting, FileOutcome, FileWhy, LocalChat, NotCreated, Outgoing, Part, QUOTE_CHARS, Quote,
     Requote, Sender, Status, ThreadMark, one_line, short_line,
@@ -16,7 +17,7 @@ use quatrelle_model::pim::webex::{AppLink, DirectTo, Event as Said, Job as Asked
 use quatrelle_model::{Event, Job, WebexError};
 
 use super::cast::{self, RILEY, Who};
-use super::{SAMPLE_NO_SERVER, kept_for_an_app};
+use super::{SAMPLE_NO_SERVER, art, kept_for_an_app};
 use crate::Prefs;
 
 pub(super) mod story;
@@ -324,13 +325,22 @@ impl Webex {
             }
             Asked::StartDirect { local, to, text } => self.start_with(local, &to, text, now),
             Asked::File { chat, message, attachment, to, .. } => {
-                let there = (attachment == story::ROOMS_FILE).then(|| kept_for_an_app(story::ROOMS_NAME, to.as_deref(), story::ROOMS.as_bytes()));
+                let there = match attachment.as_str() {
+                    story::ROOMS_FILE => Some(kept_for_an_app(story::ROOMS_NAME, to.as_deref(), story::ROOMS.as_bytes())),
+                    story::ROOF_FILE => Some(kept_for_an_app(story::ROOF_NAME, to.as_deref(), &art::rooftop_png())),
+                    _ => None,
+                };
                 let outcome = match there {
                     Some(Ok(path)) => FileOutcome::Saved { path },
                     Some(Err(_)) => FileOutcome::Failed { why: FileWhy::NoRoom, code: None },
                     None => FileOutcome::Failed { why: FileWhy::Gone, code: None },
                 };
                 vec![Said::File { chat, message, attachment, outcome }]
+            }
+            Asked::Preview { chat, attachment, .. } => {
+                let shown = attachment == story::ROOF_FILE;
+                let answer = if shown { PreviewAnswer::Bytes { bytes: art::rooftop_png() } } else { PreviewAnswer::Refused };
+                vec![Said::Preview { chat, attachment, answer }]
             }
             Asked::Open { chat: Some(chat), .. } => self.of_space(&chat, |s| {
                 let members = s.people.iter().map(|w| w.in_space()).collect();

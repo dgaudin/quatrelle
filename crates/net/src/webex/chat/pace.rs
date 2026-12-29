@@ -42,10 +42,16 @@ impl Default for Pace {
 impl Pace {
     /// How long to wait at `now` before asking; none: ask.
     pub(super) fn may_ask(&self, now: Duration) -> Option<Duration> {
+        self.may_ask_leaving(0, now)
+    }
+
+    /// [`Pace::may_ask`], for what can wait: `spare` requests of the minute are left to the others.
+    pub(super) fn may_ask_leaving(&self, spare: usize, now: Duration) -> Option<Duration> {
         let told = self.until.saturating_sub(now);
-        let over = self.asked.len().saturating_sub(PER_MINUTE);
+        let most = PER_MINUTE.saturating_sub(spare);
+        let over = self.asked.len().saturating_sub(most);
         // Once this one is a minute old, there is room for one more.
-        let first = self.asked.get(over).filter(|_| self.asked.len() >= PER_MINUTE);
+        let first = self.asked.get(over).filter(|_| self.asked.len() >= most);
         let full = first.map_or(Duration::ZERO, |at| at.saturating_add(MINUTE).saturating_sub(now));
         Some(told.max(full)).filter(|wait| !wait.is_zero())
     }
@@ -111,6 +117,18 @@ mod tests {
             }
         }
         assert_eq!(made, 600);
+    }
+
+    /// What can wait leaves the others their share, and goes once there is more than that.
+    #[test]
+    fn what_can_wait_leaves_room_for_the_rest() {
+        let mut p = Pace::default();
+        for n in 0..40 {
+            assert_eq!(p.may_ask_leaving(20, at(n)), None, "{n}");
+            p.asked(at(n));
+        }
+        assert_eq!((p.may_ask_leaving(20, at(40)), p.may_ask(at(40))), (Some(Duration::from_secs(20)), None));
+        assert_eq!(p.may_ask_leaving(20, at(60)), None);
     }
 
     #[test]

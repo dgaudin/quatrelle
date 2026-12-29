@@ -24,6 +24,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use quatrelle_model::pim::talk::PreviewAnswer;
 use quatrelle_model::pim::teams::{FileOutcome, FileWhy, NotCreated, Status};
 use quatrelle_model::pim::webex::{COPY_UNWRITTEN, Event, Job, WHOSE_UNKNOWN, WebexMe};
 use quatrelle_store::Store;
@@ -516,6 +517,7 @@ impl Worker {
             Job::Keep { chat, setting } => sync::keep(self, &chat, &setting),
             Job::People { ask, query } => people::search(self, ask, query),
             Job::File { chat, message, attachment, to, unscanned } => files::fetch(self, files::Wanted { chat, message, attachment, to, unscanned }),
+            Job::Preview { chat, message, attachment } => files::show(self, chat, &message, attachment),
             job @ (Job::Send { .. } | Job::Edit { .. } | Job::Delete { .. } | Job::Retry { .. } | Job::Discard { .. } | Job::StartDirect { .. }) => {
                 outbox::job(self, job);
             }
@@ -569,6 +571,9 @@ pub(crate) fn unanswered(job: &Job) -> Option<Event> {
         Job::File { chat, message, attachment, .. } => {
             let outcome = FileOutcome::Failed { why: FileWhy::Offline, code: None };
             Some(Event::File { chat: chat.clone(), message: message.clone(), attachment: attachment.clone(), outcome })
+        }
+        Job::Preview { chat, attachment, .. } => {
+            Some(Event::Preview { chat: chat.clone(), attachment: attachment.clone(), answer: PreviewAnswer::Later })
         }
         _ => None,
     }

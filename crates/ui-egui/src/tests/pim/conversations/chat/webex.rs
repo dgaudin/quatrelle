@@ -17,6 +17,7 @@ mod chat;
 pub(super) mod list;
 mod new;
 mod options;
+mod pictures;
 mod unsent;
 mod writing;
 

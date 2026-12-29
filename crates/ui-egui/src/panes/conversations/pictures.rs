@@ -293,9 +293,9 @@ pub(crate) struct TeamsPictures {
     /// The account and the chat they were for.
     account: String,
     open: Option<String>,
-    /// The Talk room (its row's id) whose shared images' previews are kept, and those whose bytes
-    /// came and aren't textures yet (waiting for the thread, or with it).
-    talk_open: Option<String>,
+    /// The Talk room (its row's id) and the Webex space whose shared images' previews are kept, and
+    /// those whose bytes came and aren't textures yet (waiting for the thread, or with it).
+    rooms_open: [Option<String>; 2],
     decoding: HashSet<Picture>,
 }
 
@@ -319,15 +319,16 @@ impl TeamsPictures {
             self.waiting.retain(|w| !other(&w.picture));
             self.forget(other);
         }
-        // Talk's previews: the room left, the previews of its images go with it.
-        if self.talk_open != s.talk_chats.open {
-            self.talk_open.clone_from(&s.talk_chats.open);
-            let open = self.talk_open.clone();
-            let other = move |p: &Picture| matches!(p, Picture::Shared { room, .. } if Some(room) != open.as_ref());
+        // Talk's previews and Webex's: the room left, the previews of its images go with it.
+        let open = [&s.talk_chats.open, &s.webex_chats.open];
+        if self.rooms_open.iter().ne(open) {
+            self.rooms_open = open.map(Clone::clone);
+            let open = self.rooms_open.clone();
+            let other = move |p: &Picture| matches!(p, Picture::Shared { room, .. } if !open.iter().flatten().any(|o| o == room));
             self.waiting.retain(|w| !other(&w.picture));
             self.forget(other);
         }
-        for (picture, bytes) in s.talk_chats.take_previews() {
+        for (picture, bytes) in s.talk_chats.take_previews().into_iter().chain(s.webex_chats.take_previews()) {
             // Only the open room's; a preview isn't kept to open big (a click opens the file).
             if self.wanted(&picture) {
                 self.decoding.insert(picture.clone());
@@ -341,7 +342,7 @@ impl TeamsPictures {
                 self.waiting.push_back(Work { picture, bytes: bytes.into(), side: PHOTO_SIDE, whole: false });
             }
         }
-        for picture in s.talk_chats.take_no_previews() {
+        for picture in s.talk_chats.take_no_previews().into_iter().chain(s.webex_chats.take_no_previews()) {
             if self.wanted(&picture) {
                 self.waiting.retain(|w| w.picture != picture);
                 self.keep(picture, Shown::Unavailable, 0);
@@ -502,7 +503,7 @@ impl TeamsPictures {
             Picture::Hosted { chat, .. } => self.open.as_deref() == Some(chat.as_str()),
             // An avatar is of the list's, whatever conversation is open.
             Picture::Photo { .. } | Picture::Outside { .. } | Picture::Avatar { .. } => true,
-            Picture::Shared { room, .. } => self.talk_open.as_deref() == Some(room.as_str()),
+            Picture::Shared { room, .. } => self.rooms_open.iter().flatten().any(|o| o == room),
         }
     }
 

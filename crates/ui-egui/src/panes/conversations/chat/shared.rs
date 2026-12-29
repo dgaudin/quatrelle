@@ -13,14 +13,15 @@
 //! line without bidi or control characters, cut. A file without a path on the user's server (a
 //! conversation of another server, a file not shared with the user) offers its link alone, opened
 //! only on a click and only if a browser may be handed it (`parts::openable`); nothing is
-//! downloaded without a click. A file that could run a program says so on its card: it is shown in
+//! downloaded without a click, but the image of a message on screen (`previews.rs`). A file that could run a program says so on its card: it is shown in
 //! its folder, not opened; one whose kind Quatrelle doesn't know says that instead. A share that asks
 //! that its file not be saved has no "Save as…". A link of a file of Webex's is never offered: Webex gives
 //! it to its own application, with the user's sign-in.
 
 use egui::{RichText, Sense, Ui, vec2};
 use quatrelle_engine::mime::{self, AttachmentKind};
-use quatrelle_engine::model::pim::teams::{Attachment, ChatMessage, ChatText, FileWhy, is_bidi, one_line};
+use quatrelle_engine::model::pim::teams::{Attachment, ChatMessage, ChatText, FileWhy, SharedPreview, is_bidi, one_line};
+use quatrelle_engine::model::pim::webex::shows_picture;
 use quatrelle_engine::{TeamsFileState, TeamsOpen, teams_open};
 use serde_json::{Value, json};
 
@@ -102,10 +103,11 @@ fn card(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage, a: &Attachm
     if unscanned && let Some(o) = wanted.as_object_mut() {
         o.insert("unscanned".into(), Value::Bool(true));
     }
-    // An image of the user's own server: its preview above the card, and a click on it is
-    // "Open".
-    if let Some(shape) = preview
-        && previews::above(p, c, ui, id, *shape, acts)
+    // An image of the user's own server, or of Webex's (which says nothing of its shape): its
+    // preview above the card, and a click on it is "Open".
+    let shape = if webex { shows_picture(a).then(SharedPreview::default) } else { *preview };
+    if let Some(shape) = shape
+        && previews::above(p, c, ui, id, shape, acts)
         && on_server
         && !busy
     {

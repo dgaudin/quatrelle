@@ -12,7 +12,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::pim::teams::{ChatKind, ChatText, Member, Mention};
+use crate::pim::teams::{Attachment, ChatKind, ChatText, Member, Mention};
 
 pub mod assumed;
 mod job;
@@ -41,6 +41,8 @@ pub const FIRST_SPACES: usize = 30;
 pub const MAX_WRITTEN: usize = 32 << 10;
 /// The most bytes of a file fetched or sent (100 MiB).
 pub const WEBEX_FILE_MAX: u64 = 100 << 20;
+/// The most bytes of an image shown with its message (10 MiB): Webex has no smaller one to give.
+pub const WEBEX_PICTURE_MAX: u64 = 10 << 20;
 /// How long a message may have waited to be read and still be announced, in milliseconds: one older
 /// (the computer slept) is counted, not announced.
 pub const ANNOUNCED_WITHIN_MS: i64 = 10 * 60 * 1_000;
@@ -56,6 +58,18 @@ pub const COPY_UNWRITTEN: &str = "The copy of the conversations can't be written
 /// Whether `id` could be one of Webex's: 1 to [`MAX_WEBEX_ID`] ASCII letters, digits, `_`, `-` and `=`.
 pub fn webex_id_ok(id: &str) -> bool {
     (1..=MAX_WEBEX_ID).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'='))
+}
+
+/// Whether `file` is an image shown with its message, without a click: Webex says that it is one the
+/// window can draw, by its type or else by its name, and that it has at most [`WEBEX_PICTURE_MAX`]
+/// bytes. What its bytes are is only known once they came.
+pub fn shows_picture(file: &Attachment) -> bool {
+    let Attachment::Shared { path: Some(path), name, size: Some(size), mime, .. } = file else { return false };
+    let drawn = match mime.as_deref() {
+        Some(m) if m.starts_with("image/") => matches!(m, "image/png" | "image/jpeg" | "image/gif" | "image/webp"),
+        _ => name.rsplit_once('.').is_some_and(|(_, e)| ["png", "jpg", "jpeg", "gif", "webp"].iter().any(|k| e.eq_ignore_ascii_case(k))),
+    };
+    drawn && !path.is_empty() && (1..=WEBEX_PICTURE_MAX).contains(size)
 }
 
 /// Who is signed in to Webex.

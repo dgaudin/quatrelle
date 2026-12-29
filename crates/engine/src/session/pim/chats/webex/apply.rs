@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! What the Webex worker reports. An event of another start than the last (`run`) is let go: a worker
 //! that is ending, or one started before, still says what it had to. But the answer to one thing asked (a
-//! conversation begun, a search, a file) names what it answers: given under a start before this one, the
+//! conversation begun, a search, a file, an image) names what it answers: given under a start before this one, the
 //! person the same, it is taken, or what waits for it would without end.
 //!
 //! The rows and the members are bounded again as they come in: by count, their ids and links checked,
@@ -35,7 +35,7 @@ impl Session {
     pub fn webex_apply(&mut self, run: u64, event: Event) {
         self.stir();
         let c = &self.webex_chats;
-        let answers = matches!(event, Event::Started { .. } | Event::People { .. } | Event::File { .. });
+        let answers = matches!(event, Event::Started { .. } | Event::People { .. } | Event::File { .. } | Event::Preview { .. });
         if c.running.is_none() || !(run == c.run || answers && (c.first_run..c.run).contains(&run)) {
             return;
         }
@@ -52,6 +52,7 @@ impl Session {
             Event::People { ask, people, failed } => self.webex_found(ask, people, failed),
             Event::Started { local, result } => self.webex_started(&local, result),
             Event::File { chat, message, attachment, outcome } => self.webex_file(&chat, &message, &attachment, outcome),
+            Event::Preview { chat, attachment, answer } => self.webex_previewed(chat, attachment, answer),
         }
     }
 
@@ -60,6 +61,9 @@ impl Session {
         if status == Status::UpToDate && c.status != Status::UpToDate {
             // The page asked for while Webex couldn't be reached may be asked for again.
             c.reading.asked_before = None;
+        }
+        if status == Status::UpToDate {
+            c.previews.again(|_| true);
         }
         (c.status, c.again) = (status, again);
     }

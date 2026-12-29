@@ -695,7 +695,8 @@ pub enum Event {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "answer", rename_all = "camelCase")]
 pub enum PreviewAnswer {
-    /// The image's bytes: a PNG, JPEG, GIF or WebP, at most [`super::PREVIEW_MAX`].
+    /// The image's bytes: a PNG, JPEG, GIF or WebP, at most [`super::PREVIEW_MAX`] (an image of Webex's
+    /// has its own bound).
     Bytes { bytes: Vec<u8> },
     /// It can't be had (refused, too big, not an image): not asked again in this run.
     Refused,

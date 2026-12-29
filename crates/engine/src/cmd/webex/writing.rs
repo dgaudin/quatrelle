@@ -44,6 +44,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"message": string (a message of the open space), "attachment": string (its shared file's id), "to"?: string (a full path to save it at; without it, it is opened with the system's app), "unscanned"?: bool (though the organisation's antivirus couldn't check it)} → {"asked": bool}"#)
             .when(ready)
             .asks(),
+        CommandSpec::new("webex.preview", "Show a shared image's preview", MODULE, |s, v| Ok(json!({"asked": s.webex_preview(id_param(v, "file")?)?})))
+            .params(r#"{"file": string (the id of an image the open space shares)} → {"asked": bool}; it comes without a click, from Webex alone, only for what the window shows"#)
+            .when(ready),
         CommandSpec::new("webex.openInWebex", "Open in Webex", MODULE, |s, v| app(s, v, AppLink::Im))
             .params(r#"{"chat": string (a listed one-to-one conversation)} → {"url": string} (opened in the Webex application)"#)
             .when(ready)

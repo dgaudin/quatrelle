@@ -11,7 +11,7 @@
 
 use std::cell::Cell;
 use std::fs::File;
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,7 +21,7 @@ use quatrelle_mime::{mime_from_name, part_name};
 use quatrelle_model::WebexError;
 use quatrelle_model::pim::teams::FileWhy;
 use quatrelle_model::pim::webex::assumed::{CONTENTS, FILE_FIELD, FILE_INFECTED, FILE_NAMED_BY, FILE_SCANNING, FILE_UNSCANNABLE, UNSCANNED};
-use quatrelle_model::pim::webex::{WEBEX_FILE_MAX, webex_id_ok};
+use quatrelle_model::pim::webex::{WEBEX_FILE_MAX, WEBEX_PICTURE_MAX, webex_id_ok};
 use serde_json::Value;
 
 use super::super::outbox::{OutFile, OutRecord, changed_at};
@@ -224,6 +224,42 @@ impl Line {
     /// alone: where. `unscanned`: though the antivirus couldn't look into it. Whatever goes wrong leaves
     /// no file, and one that was there as it was.
     pub(in crate::webex::chat) fn fetch(&mut self, address: &str, unscanned: bool, place: &Place) -> Result<PathBuf, NotFetched> {
+        let (went, mut partial) = (Went::default(), Partial(None));
+        self.follow(address, unscanned, WEBEX_FILE_MAX, &went, |head| {
+            let said = said(&head.headers);
+            let made = match place {
+                Place::At(to) => temp_beside(to),
+                Place::In(dir, name) => create(dir, if name.is_empty() { said.name.as_deref().unwrap_or_default() } else { name }),
+            };
+            let (file, path) = made.inspect_err(|_| went.disk.set(true))?;
+            mark_from_internet(&path);
+            partial.0 = Some(path);
+            Ok(Out { file, disk: &went.disk, written: &went.written })
+        })?;
+        kept(partial, place)
+    }
+
+    /// The bytes of the image at `address`, [`WEBEX_PICTURE_MAX`] at most: nothing is written to the
+    /// disk. One the antivirus stopped, or couldn't look into, isn't had.
+    pub(in crate::webex::chat) fn picture(&mut self, address: &str) -> Result<Vec<u8>, NotFetched> {
+        let (went, bytes) = (Went::default(), Cell::new(Vec::new()));
+        self.follow(address, false, WEBEX_PICTURE_MAX, &went, |_| {
+            bytes.set(Vec::new());
+            Ok(InMemory { bytes: &bytes, written: &went.written })
+        })?;
+        Ok(bytes.into_inner())
+    }
+
+    /// The file at `address`, `max` bytes at most, written to what `open` gives for the answer that has
+    /// it. A redirect is followed, without the token but to another file's address of the API.
+    fn follow<W: Write>(
+        &mut self,
+        address: &str,
+        unscanned: bool,
+        max: u64,
+        went: &Went,
+        mut open: impl FnMut(&Response) -> crate::Result<W>,
+    ) -> Result<(), NotFetched> {
         self.paused().map_err(NotFetched::Api)?;
         let refused = || NotFetched::Why(FileWhy::Refused, None);
         if !is_file(&self.own, address) {
@@ -232,10 +268,9 @@ impl Line {
         let first = if unscanned { format!("{address}?{UNSCANNED}") } else { address.to_string() };
         let mut url = Url::parse(&first).map_err(|_| refused())?;
         let mut with_token = true;
-        let (went, mut partial) = (Went::default(), Partial(None));
         for _ in 0..=HOPS {
             let (base, stop) = (&self.base, &self.stop);
-            let mut ask = |bearer: Option<&str>| asked(base, stop, &url, bearer, place, &went, &mut partial).map_err(|e| went.why(&e));
+            let mut ask = |bearer: Option<&str>| asked(base, stop, &url, bearer, max, &mut open).map_err(|e| went.why(&e));
             let r = if with_token { signed(&mut self.sign_in, |bearer| ask(Some(bearer)))? } else { ask(None)? };
             if let Some(location) = redirected(&r) {
                 let next = url.join(location).map_err(|_| refused())?;
@@ -248,7 +283,7 @@ impl Line {
                 continue;
             }
             return match r.status {
-                200 => kept(partial, place),
+                200 => Ok(()),
                 // Another host's word isn't Webex's.
                 status if !with_token => Err(NotFetched::Why(FileWhy::Refused, Some(format!("HTTP {status}")))),
                 FILE_SCANNING => Err(NotFetched::Scanning(wait_of(&r.headers))),
@@ -305,39 +340,44 @@ impl From<WebexError> for Posted {
     }
 }
 
-/// One request for a file, on a connection of its own; its bytes go to `place`, in `partial` till they
-/// are all there.
-fn asked(
+/// An image's bytes as they come, kept in memory and counted.
+struct InMemory<'a> {
+    bytes: &'a Cell<Vec<u8>>,
+    written: &'a Cell<u64>,
+}
+
+impl Write for InMemory<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let mut bytes = self.bytes.take();
+        bytes.extend_from_slice(buf);
+        self.written.set(u64::try_from(bytes.len()).unwrap_or(u64::MAX));
+        self.bytes.set(bytes);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// One request for a file, `max` bytes at most, on a connection of its own; its bytes go to what `open`
+/// gives for the answer that has it.
+fn asked<W: Write>(
     base: &str,
     stop: &Arc<AtomicBool>,
     url: &Url,
     bearer: Option<&str>,
-    place: &Place,
-    went: &Went,
-    partial: &mut Partial,
+    max: u64,
+    open: &mut impl FnMut(&Response) -> crate::Result<W>,
 ) -> crate::Result<Response> {
     #[cfg(test)]
     http::not_the_real_webex(url)?;
-    let max = WEBEX_FILE_MAX;
     let mut req = Request::get(&format!("{}{}", url.origin(), url.path), usize::try_from(max).unwrap_or(usize::MAX));
     if let Some(bearer) = bearer {
         req = req.header("Authorization", bearer);
     }
     let mut s = transfer(base, url, stop)?;
-    http::exchange_into(&mut s, &req, url, |head| {
-        if head.status != 200 {
-            return Ok(None);
-        }
-        let said = said(&head.headers);
-        let made = match place {
-            Place::At(to) => temp_beside(to),
-            Place::In(dir, name) => create(dir, if name.is_empty() { said.name.as_deref().unwrap_or_default() } else { name }),
-        };
-        let (file, path) = made.inspect_err(|_| went.disk.set(true))?;
-        mark_from_internet(&path);
-        partial.0 = Some(path);
-        Ok(Some(Out { file, disk: &went.disk, written: &went.written }))
-    })
+    http::exchange_into(&mut s, &req, url, |head| if head.status == 200 { open(head).map(Some) } else { Ok(None) })
 }
 
 /// A file fetched whole, put where it goes.

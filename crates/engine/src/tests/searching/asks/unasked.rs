@@ -469,6 +469,10 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
         &["talk.preview", "talk.avatar"],
     ),
     (
+        "asks Webex, whom the conversation is read from, for an image the open space shares (only the file's id is sent, only for what the window shows; its bytes go to the window alone, and nothing is changed or said to anyone)",
+        &["webex.preview"],
+    ),
+    (
         "asks the user's own Nextcloud server for a poll the open conversation shows, or for the bytes of a sound shared in it, which the window plays (nothing is saved, changed or said to anyone, no microphone is opened)",
         &["talk.poll", "talk.listen"],
     ),
