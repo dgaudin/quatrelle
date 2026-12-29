@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Outlook's message files (.msg). The desktops' own list of file types (shared-mime-info) doesn't
+     have them: they were taken for any OLE document, and no program was offered to open one. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.ms-outlook">
+    <comment>Outlook message</comment>
+    <comment xml:lang="fr">message Outlook</comment>
+    <sub-class-of type="application/x-ole-storage"/>
+    <generic-icon name="text-x-generic"/>
+    <glob pattern="*.msg"/>
+  </mime-type>
+</mime-info>

@@ -59,6 +59,8 @@ install -Dm755 "$BIN/quatrelle" "$STAGE/usr/bin/quatrelle"
 install -Dm755 "$BIN/quatrelle-cli" "$STAGE/usr/bin/quatrelle-cli"
 "${CROSS_COMPILE:-}strip" "$STAGE/usr/bin/quatrelle" "$STAGE/usr/bin/quatrelle-cli" 2>/dev/null || true
 install -Dm644 "$HERE/$APP_ID.desktop" "$STAGE/usr/share/applications/$APP_ID.desktop"
+# What .msg files are, which the system's own list doesn't say.
+install -Dm644 "$HERE/$APP_ID.mime.xml" "$STAGE/usr/share/mime/packages/$APP_ID.xml"
 mkdir -p "$STAGE/usr/share/metainfo"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$QUATRELLE_BUILD_DATE/g" \
   "$HERE/$APP_ID.metainfo.xml.in" >"$STAGE/usr/share/metainfo/$APP_ID.metainfo.xml"

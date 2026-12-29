@@ -815,6 +815,25 @@ mod tests {
         assert!(wxs.contains("<Launch Condition=\"Installed OR ALLUSERS = 1\""), "a per-user install isn't refused");
     }
 
+    /// `.msg` files aren't in the Linux desktops' own list of file types: every package that takes
+    /// them (its desktop entry) says what they are too, or no program is offered to open one.
+    #[test]
+    fn linux_packages_say_what_a_msg_file_is() {
+        const MSG: &str = "application/vnd.ms-outlook";
+        let entry = include_str!("../../../packaging/linux/ai.storyteller.quatrelle.desktop");
+        assert!(entry.lines().any(|l| l.starts_with("MimeType=") && l.split([';', '=']).any(|t| t == MSG)));
+        let types = include_str!("../../../packaging/linux/ai.storyteller.quatrelle.mime.xml");
+        assert!(types.contains(&format!("<mime-type type=\"{MSG}\">")) && types.contains("<glob pattern=\"*.msg\"/>"));
+        for (name, script) in [
+            ("package.sh", include_str!("../../../packaging/linux/package.sh")),
+            ("the Flatpak", include_str!("../../../packaging/linux/flatpak/ai.storyteller.quatrelle.yml")),
+            ("the Flatpak bundle", include_str!("../../../packaging/linux/flatpak/ai.storyteller.quatrelle.bundle.yml")),
+            ("FreeBSD's", include_str!("../../../packaging/freebsd/package.sh")),
+        ] {
+            assert!(script.contains("share/mime/packages/"), "{name} doesn't install it");
+        }
+    }
+
     /// A window that can't open says why, in plain sentences (no gaps left from the source).
     #[test]
     fn a_window_that_cant_open_says_why() {

@@ -226,7 +226,7 @@ mailbox; packaging for every desktop.
     Clear flag (the ribbon's Flag ▾ and the right-click menu); the reading pane says when it's
     due (red once overdue) and when mail came with high or low importance. The day is kept on
     this computer, as Outlook keeps it for IMAP accounts.
-  - **Delay delivery** (held in the Outbox until its time, dated when it goes; Quatrelle has to
+  - **Delay delivery** (its day picked in a month and its time in a list, or typed; held in the Outbox until its time, dated when it goes; Quatrelle has to
     be running, except on Microsoft 365 and on an Exchange server reached through MAPI over
     HTTP, which keep it in the account's Outbox until then) and **Replies to** (a Reply-To) while writing.
   - **Menus as Outlook's:** Quick print, Ignore and Find related on a message; Reply with
@@ -1181,7 +1181,9 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   its signature verifies and it opens once Quatrelle reads the file back. A text that comes after
   the first (a mailing list's footer) goes in as an attachment, as Exchange has it. A message such
   a file can't hold whole isn't saved, and says why. Commands, scripts and AI agents get it by a
-  name ending in `.msg`, or `"format": "msg"`.
+  name ending in `.msg`, or `"format": "msg"`. On Linux and FreeBSD, the packages say what such a
+  file is, which the desktops' own list of file types doesn't: double-clicked, it opens in Quatrelle
+  (from an archive unpacked by hand, once `update-mime-database` was run on its `share/mime`).
 - **What a saved message holds, and how it is written (1.16):** saved as `.eml` or `.msg`, a
   message keeps who was in blind copy: it is its sender's own copy, as Outlook keeps it, and worth
   a thought before the file is given to someone (attached to a message or forwarded, it goes
