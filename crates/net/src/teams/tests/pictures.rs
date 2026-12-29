@@ -17,12 +17,15 @@ use quatrelle_store::Store;
 use sha2::{Digest, Sha256};
 
 use super::worker::{AtDesk, CLIENT, Kept, Seen, account, desk, emit_into, grant, said, teams_of, turn_until};
-use super::{CHAT, MINUTE, T0, TENANT, chat, hits, serve_teams, teams_with};
+use super::{CHAT, MINUTE, T0, TENANT, chat, headers, hits, serve_teams, teams_with};
 use crate::fake_graph::outside::{FakeOutside, HOME, OTTO, OTTO_ID, ZOE_ID, with_clients};
 use crate::fake_graph::{FakeChat, FakeTeams, FakeUser, Server};
 use crate::http::Response;
 use crate::teams::store::{Copy, Identity};
 use crate::teams::worker::Worker;
+
+/// The images of the files shared.
+mod files;
 
 const DAY: i64 = 24 * 60 * MINUTE;
 /// The fake's clock: 40 days after the fixtures' messages.

@@ -13,7 +13,8 @@
 //! range mid-way can have its answer held back (`hold_range`) or its connection cut (`cut_range`).
 //!
 //! A file shared in a chat: its first hop (`shares`, with the token) redirects to its download
-//! (`download`, without), which serves its bytes.
+//! (`download`, without), which serves its bytes. So does its thumbnail's (`thumbnail`, then `small`: the
+//! bytes of [`small_of`]).
 
 use super::*;
 
@@ -89,6 +90,8 @@ pub(crate) struct FakeDrive {
     pub(crate) made: u32,
     /// A shared file's first hop redirects there, in place of the fake's own download address.
     pub(crate) share_location: Option<String>,
+    /// A file's thumbnail redirects there, in place of the fake's own address.
+    pub(crate) thumbnail_location: Option<String>,
     /// A download answers a redirect (to itself) in place of the file: a second hop.
     pub(crate) download_redirect: bool,
     /// A download's body stops after this many bytes, its connection left open, saying nothing.
@@ -112,6 +115,11 @@ pub(crate) struct FakeDrive {
     pub(crate) item_size: Option<u64>,
     /// Items are answered in this folder (their `parentReference.path`), in place of Teams' own.
     pub(crate) item_parent: Option<String>,
+}
+
+/// What the fake makes of a file's bytes as its thumbnail: told from the file's own.
+pub(crate) fn small_of(bytes: &[u8]) -> Vec<u8> {
+    [b"small: ", bytes].concat()
 }
 
 /// `bytes a-b/total`.
@@ -238,10 +246,10 @@ impl FakeTeams {
     }
 
     /// A shared file's first hop (`shares`: a redirect to its download, or to `share_location`)
-    /// and its download (`download`: its bytes, a redirect again, or a body that stalls); `None`
-    /// for the other routes.
+    /// and its download (`download`: its bytes, a redirect again, or a body that stalls), the same of
+    /// its thumbnail (`thumbnail`, `thumbnail_location`; `small`); `None` for the other routes.
     pub(super) fn share_route(&self, name: &str, p: &[&str], base: &str) -> Option<Reply> {
-        if !matches!(name, "shares" | "download") {
+        if !matches!(name, "shares" | "download" | "thumbnail" | "small") {
             return None;
         }
         let Some(bytes) = p.get(1).and_then(|id| self.shared_bytes(id)) else { return Some(Reply::error(404, "NotFound", "Not found.")) };
@@ -250,7 +258,9 @@ impl FakeTeams {
         let d = &self.drive_files;
         Some(match name {
             "shares" => to(d.share_location.clone().unwrap_or_else(|| format!("{base}/download/{token}"))),
+            "thumbnail" => to(d.thumbnail_location.clone().unwrap_or_else(|| format!("{base}/small/{token}"))),
             _ if d.download_redirect => to(format!("{base}/download/{token}")),
+            "small" => Reply { stall: d.stall_after, ..Reply::bytes(200, small_of(&bytes), "image/jpeg") },
             _ => Reply { stall: d.stall_after, ..Reply::bytes(200, bytes, "application/octet-stream") },
         })
     }

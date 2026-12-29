@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The Teams worker's files: a file someone shared in a chat, downloaded through Graph and saved
-//! for the user alone, and a file's bytes sent up to an upload session of the user's OneDrive.
+//! for the user alone; the image of one shown with its message (`pictures.rs` asks for it), held in
+//! memory; and a file's bytes sent up to an upload session of the user's OneDrive.
 //!
 //! * Each transfer runs on a lane, a thread started at its first use (`teams-download`,
-//!   `teams-upload`), one transfer at a time a lane, behind `fenced`. A lane is handed an address
+//!   `teams-shown`, `teams-upload`), one transfer at a time a lane, behind `fenced`. A lane is handed an address
 //!   that carries its own authorisation and nothing else: the token never leaves the worker's
 //!   thread.
 //! * A file asked for is the copy's: its message, of that chat, not deleted, carrying a file of
@@ -27,7 +28,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
-use quatrelle_model::pim::teams::{Attachment, Event, FILE_MAX, FileOutcome, FileWhy};
+use quatrelle_model::pim::teams::{Attachment, Event, FILE_MAX, FileOutcome, FileWhy, Picture};
 
 use super::backfill::room;
 use super::graph::{UploadSession, host_tail, transfer_stream_at};
@@ -41,11 +42,16 @@ use crate::stream::Stream;
 use crate::worker::connect::fenced;
 
 mod download;
+mod shown;
 mod upload;
 mod watched;
 
 pub(crate) use download::save;
 pub(crate) use download::{Out, Partial, create, mark_from_internet, saved_name};
+use shown::Look;
+pub(crate) use shown::Missed;
+#[cfg(test)]
+pub(crate) use shown::fetch_image;
 pub(crate) use upload::modified_of;
 pub(crate) use upload::send_up;
 use watched::Watched;
@@ -116,6 +122,13 @@ pub(crate) enum Done {
         part: usize,
         why: UploadFail,
     },
+    /// The image of a file shared, asked for for the `tries`-th time after the first: its bytes, or why
+    /// they didn't come.
+    Shown {
+        picture: Picture,
+        tries: u8,
+        got: Result<Vec<u8>, Missed>,
+    },
 }
 
 /// A file asked for, waiting for its download address: what the copy's message says of it.
@@ -136,20 +149,33 @@ struct Flight<K> {
 /// A lane's word: its transfer's ticket, and what it says.
 type Word = (u64, Done);
 
-/// The two lanes, what they run or hold, and the files waiting for their download address.
+/// The three lanes, what they run or hold, and the files waiting for their download address.
 pub(crate) struct Transfers {
     waiting: VecDeque<Wanted>,
     downloads: Vec<Flight<FileKey>>,
     uploads: Vec<Flight<(u64, usize)>>,
+    /// The one image under way, and the tries it has had.
+    shown: Option<Flight<(Picture, u8)>>,
     down: Option<Sender<Fetch>>,
     up: Option<Sender<Put>>,
+    look: Option<Sender<Look>>,
     tickets: u64,
     words: (Sender<Word>, Receiver<Word>),
 }
 
 impl Default for Transfers {
     fn default() -> Self {
-        Transfers { waiting: VecDeque::new(), downloads: Vec::new(), uploads: Vec::new(), down: None, up: None, tickets: 0, words: mpsc::channel() }
+        Transfers {
+            waiting: VecDeque::new(),
+            downloads: Vec::new(),
+            uploads: Vec::new(),
+            shown: None,
+            down: None,
+            up: None,
+            look: None,
+            tickets: 0,
+            words: mpsc::channel(),
+        }
     }
 }
 
@@ -213,6 +239,7 @@ impl Transfers {
             cancel.store(true, Ordering::SeqCst);
         }
         self.uploads.clear();
+        self.let_go_shown();
         let mut asked: Vec<FileKey> = self.downloads.drain(..).map(|f| f.key).collect();
         asked.extend(self.waiting.drain(..).map(|w| w.key));
         asked
@@ -220,7 +247,7 @@ impl Transfers {
 
     /// Whether a transfer runs or waits on a lane.
     pub(crate) fn busy(&self) -> bool {
-        !self.downloads.is_empty() || !self.uploads.is_empty()
+        !self.downloads.is_empty() || !self.uploads.is_empty() || self.shown.is_some()
     }
 
     /// Whether an upload of the message `seq` runs or waits on its lane.
@@ -240,6 +267,9 @@ impl Transfers {
                 if !matches!(done, Done::Sent { .. }) {
                     self.uploads.remove(i);
                 }
+                return Some(done);
+            }
+            if self.shown.take_if(|f| f.ticket == ticket).is_some() {
                 return Some(done);
             }
         }
@@ -504,7 +534,8 @@ pub(crate) fn code_of(e: &NetError) -> Option<String> {
     }
 }
 
-/// Every word of the lanes: a file saved or not, said; the uploads' words, for the outbox.
+/// Every word of the lanes: a file saved or not, said; the uploads' words, for the outbox; an image's, for
+/// the pictures.
 pub(crate) fn done(w: &mut Worker, now: Instant) {
     while let Some(word) = w.transfers.take() {
         match word {
@@ -514,6 +545,7 @@ pub(crate) fn done(w: &mut Worker, now: Instant) {
                 tell(w, key, FileOutcome::Failed { why, code });
             }
             Done::Sent { .. } | Done::Uploaded { .. } | Done::NotUploaded { .. } => super::outbox::uploaded(w, word, now),
+            Done::Shown { picture, tries, got } => super::pictures::came(w, picture, tries, got),
         }
     }
 }
@@ -536,8 +568,11 @@ fn saved(w: &Worker, key: FileKey, path: PathBuf) {
 
 /// Teams switched off, signed out or signing in again: every transfer cancelled at once (a lane
 /// stops at its next slice, a partial file removed, an upload's session cancelled), and each file
-/// asked for said "Offline".
+/// asked for said "Offline". The image under way waits again, when the pictures still do.
 pub(crate) fn stop(w: &mut Worker) {
+    if let Some((picture, tries)) = w.transfers.let_go_shown() {
+        super::pictures::again(w, picture, tries);
+    }
     let asked = w.transfers.cancel_all();
     if !asked.is_empty() {
         log::info!("teams: {} files asked for were stopped", asked.len());

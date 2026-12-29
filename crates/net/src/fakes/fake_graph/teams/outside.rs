@@ -162,7 +162,7 @@ impl FakeTeams {
                 Some(f) => Reply::json(200, &json!({"id": f.id})),
                 None => not_found(),
             },
-            "sharedItem" | "shares" if self.outside.no_shares && !p.get(1).is_some_and(|id| self.on_own_drive(id)) => {
+            "sharedItem" | "shares" | "thumbnail" if self.outside.no_shares && !p.get(1).is_some_and(|id| self.on_own_drive(id)) => {
                 self.outside.refused(403, "accessDenied")
             }
             "sharedItem" => match p.get(1).and_then(|id| self.shared_bytes(id)) {

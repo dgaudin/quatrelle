@@ -353,7 +353,7 @@ switch Teams off while it is open, Quatrelle returns to Mail.
   their links are plain words and their files and pictures from elsewhere have no button. **Accept**
   turns all of it on; **Ignore** hides the conversation; **Block or report in Teams** opens Teams, where
   both are done. Reading, accepting or ignoring isn't told to them: the conversation is marked read in
-  Teams only once accepted. Leaving their group is told by Teams to everyone in it; you can leave it all
+  Teams only once accepted. The images among their files aren't shown before then either. Leaving their group is told by Teams to everyone in it; you can leave it all
   the same. This band is Quatrelle's own: Graph doesn't tell of the one Teams may show.
 - **A meeting's conversation has no such band**, as in Teams: one comes in it by the meeting, and anyone who
   has your address can invite you to one. There, the links and the files of someone outside work at once, and
@@ -385,7 +385,8 @@ switch Teams off while it is open, Quatrelle returns to Mail.
   (out of a redirect, as links are). A link to your own OneDrive or your organization's SharePoint
   is shown as such; any other host is written on the card, "Link to another site", as is a link
   that goes through a link check (a click opens the check's address, whatever it names). Nothing opens until you click it; **Open** and
-  **Open in browser** are on the card (see Pictures and files).
+  **Open in browser** are on the card (see Pictures and files). An image on your own OneDrive or your
+  organization's SharePoint is shown in its card's place.
 
 ### Replying
 
@@ -483,6 +484,17 @@ They go with the text, the pictures first and then the files, each in the order 
 
 **Files others shared.** A file card shows its name, size and where its link goes.
 
+- **Images** (PNG, JPEG, GIF and WebP, by the file's name) on your own OneDrive or your organization's
+  SharePoint are shown in their card's place, in the conversation you have open, as they come on screen; a
+  click on one is **Open**, its name comes when the pointer rests on it, and **Open in browser** is in its
+  corner. Quatrelle asks Microsoft Graph for each, with your own sign-in and no
+  permission more than section 1's, and fetches it made small, 10 MB at most, one at a time. The address
+  Graph gives is followed only on Microsoft's file hosts (`….sharepoint.com`), without your sign-in; when a small image is
+  on another host, the file itself is fetched instead, within the same 10 MB. The image is kept with the
+  message in the local copy, and goes with it. One that can't be had has its card and isn't asked
+  for again until Quatrelle starts again. An image of another organization, on any other site, or from
+  someone you haven't accepted yet is never asked for by itself: its sender chose the address, and would
+  know that you read the message.
 - **Open** downloads the file, with your own sign-in and not by the link on the card, into a
   folder of Quatrelle's that only you can read, and opens it with your computer's program for
   that type of file; the card says "Downloading…" meanwhile. Files of 100 MB or less are
@@ -983,6 +995,21 @@ Channels, teams, the other options of a meeting set from Quatrelle, co-organizer
 someone to a conversation there already, a meeting begun at once from a conversation, and pictures placed
 between two paragraphs of a message (they go with the message, not in its text) are not there yet. For
 those, use Open in Teams.
+
+**To confirm on a real account: the images of the files.** Shown with their messages against a fake Graph
+only, from what Microsoft documents: a file's thumbnail is asked for at
+`/shares/{the file's address, encoded}/driveItem/thumbnails/0/large/content` (the biggest of the sizes
+Graph names, 800 pixels on its longest side), and answered by a redirect to its address.
+
+- That `/shares/…/driveItem` takes `thumbnails` as `/me/drive/items/…` does: Microsoft's page lists the
+  latter only. If it doesn't, the file itself is fetched, as **Open** fetches it, and an image over 10 MB
+  isn't shown.
+- The host of a thumbnail's address in OneDrive for work and SharePoint. Microsoft's examples are of its personal
+  OneDrive (`….files.1drv.com`), and its list of Microsoft 365 addresses has `*.svc.ms` beside
+  `*.sharepoint.com`. Quatrelle follows the latter alone, as for any download: elsewhere, it says so in its
+  log ("a file's thumbnail isn't on Microsoft's file hosts") and fetches the files themselves in that run, so an
+  image over 10 MB isn't shown.
+- That `Files.Read.All` is enough for a file a colleague shared in the conversation, as it is to open it.
 
 ## 9. Sending the result back
 

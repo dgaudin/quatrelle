@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! The copy's pictures: messages' hosted images and people's photos, each kept once under its
-//! bytes' hash (`img/<sha256>`) and pointed at from where it's shown — `imgref/<hash>` for a
-//! message's hosted image, `photos/<hash>.json` for someone's photo (which says too until when
-//! Graph's word that they have none holds).
+//! The copy's pictures: messages' hosted images, the images of the files shared in them and people's
+//! photos, each kept once under its bytes' hash (`img/<sha256>`) and pointed at from where it's shown —
+//! `imgref/<hash>` for a message's hosted image or a file's, `photos/<hash>.json` for someone's photo
+//! (which says too until when Graph's word that they have none holds).
 //!
 //! An image cache of at most [`IMAGE_CACHE`] bytes and [`MAX_IMAGES`] pictures, counted on their
 //! sizes: `imguse/<sha256>` keeps a picture's size and when it was last used (a number that only
@@ -158,22 +158,42 @@ impl Copy {
         self.put_by_sum(imgref_key(chat, message, hosted), |sum| Ok(sum.as_bytes().to_vec()), bytes)
     }
 
+    /// The image of the file at `url` shared in a message, kept as [`Copy::put_hosted`] keeps one.
+    pub(crate) fn put_file_image(&self, chat: &str, message: &str, url: &str, bytes: &[u8]) -> Result<()> {
+        if ![chat, message].into_iter().all(id_ok) || url.is_empty() {
+            return Err(refused("a file's image without usable ids"));
+        }
+        self.put_by_sum(fileref_key(chat, message, url), |sum| Ok(sum.as_bytes().to_vec()), bytes)
+    }
+
     /// A message's hosted image, when it's kept: only bytes that are the ones it was kept as.
     pub(crate) fn hosted(&self, chat: &str, message: &str, hosted: &str) -> Option<Vec<u8>> {
         if ![chat, message, hosted].into_iter().all(id_ok) {
             return None;
         }
-        let sum = self.store.account_file_within(TEAMS_ACCOUNT, &imgref_key(chat, message, hosted), SUM_MAX).ok()??;
+        self.pointed(&imgref_key(chat, message, hosted))
+    }
+
+    /// The image of the file at `url` shared in a message, when it's kept, as [`Copy::hosted`].
+    pub(crate) fn file_image(&self, chat: &str, message: &str, url: &str) -> Option<Vec<u8>> {
+        if ![chat, message].into_iter().all(id_ok) {
+            return None;
+        }
+        self.pointed(&fileref_key(chat, message, url))
+    }
+
+    /// The picture `at` points at, when it's kept.
+    fn pointed(&self, at: &str) -> Option<Vec<u8>> {
+        let sum = self.store.account_file_within(TEAMS_ACCOUNT, at, SUM_MAX).ok()??;
         let sum = String::from_utf8(sum).ok().filter(|s| is_sum(s))?;
         self.by_sum(&sum)
     }
 
-    /// A message's hosted image gone from the copy: where it was said to be, and the picture. One
-    /// kept for another message with the same bytes goes too (it's fetched again if wanted): what
-    /// a deleted message showed doesn't stay.
-    pub(super) fn forget_hosted(&self, chat: &str, message: &str, hosted: &str) -> Result<()> {
-        let at = imgref_key(chat, message, hosted);
-        let kept = match self.store.account_file_within(TEAMS_ACCOUNT, &at, SUM_MAX) {
+    /// A message's image (a hosted one, a file's) gone from the copy: where it was said to be (`at`),
+    /// and the picture. One kept for another message with the same bytes goes too (it's fetched again
+    /// if wanted): what a deleted message showed doesn't stay.
+    pub(super) fn forget_image(&self, at: &str) -> Result<()> {
+        let kept = match self.store.account_file_within(TEAMS_ACCOUNT, at, SUM_MAX) {
             Err(e) if e.too_large() => None,
             kept => kept?,
         };
@@ -187,7 +207,7 @@ impl Copy {
                 images.forget(&sum);
             }
         }
-        self.store.remove_account_files(TEAMS_ACCOUNT, &at)
+        self.store.remove_account_files(TEAMS_ACCOUNT, at)
     }
 
     /// Someone's photo as the copy has it: the picture, when it's kept; and until when Graph's

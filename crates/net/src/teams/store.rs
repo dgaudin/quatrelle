@@ -10,7 +10,7 @@
 //! * `msgs/<hash>/<n>.json`: its messages, in pages of at most [`PAGE`] in creation order
 //!   (`pages.rs`);
 //! * `img/<sha256>`: a picture, by its bytes' hash, and `imguse/<sha256>` its size and last use;
-//!   `imgref/<hash>`: which picture a message's hosted image is; `photos/<hash>.json`: someone's
+//!   `imgref/<hash>`: which picture a message's hosted image, or a file's shown with it, is; `photos/<hash>.json`: someone's
 //!   photo, or that they have none (`images.rs`);
 //! * the chat's words, for the search, kept with its pages (`search.rs`): `index/<hash>/<n>.json`,
 //!   a tranche of them; `index/<hash>.json`, the stub at the head of its tranches, or its words in
@@ -292,13 +292,25 @@ fn sender_ok(s: &Sender) -> bool {
     }
 }
 
-/// The hosted images a message shows or carries.
-fn hosted_ids(m: &ChatMessage) -> Vec<String> {
-    let mut ids: Vec<String> = m.attachments.iter().filter_map(|a| if let Attachment::Hosted { id } = a { Some(id.clone()) } else { None }).collect();
-    ids.extend(m.body.blocks.iter().flat_map(|b| &b.runs).filter_map(|r| r.hosted.clone()));
-    ids.sort();
-    ids.dedup();
-    ids
+/// Where the image of a file shared in a message is said to be: by the file's address, so an edit that
+/// changes it asks for the new one's. Its empty part is what no hosted image's has ([`imgref_key`]).
+pub(crate) fn fileref_key(chat: &str, message: &str, url: &str) -> String {
+    format!("imgref/{}", hash32(format!("{chat}\0{message}\0\0{url}").as_bytes()))
+}
+
+/// Where the images of a message of `chat` are said to be: the hosted ones it shows or carries, and
+/// those of its files.
+fn image_keys(chat: &str, m: &ChatMessage) -> Vec<String> {
+    let shown = m.body.blocks.iter().flat_map(|b| &b.runs).filter_map(|r| r.hosted.as_deref()).map(|h| imgref_key(chat, &m.id, h));
+    let carried = m.attachments.iter().filter_map(|a| match a {
+        Attachment::Hosted { id } => Some(imgref_key(chat, &m.id, id)),
+        Attachment::File { url, .. } if !url.is_empty() => Some(fileref_key(chat, &m.id, url)),
+        _ => None,
+    });
+    let mut keys: Vec<String> = shown.chain(carried).collect();
+    keys.sort();
+    keys.dedup();
+    keys
 }
 
 impl Copy {

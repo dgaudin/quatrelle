@@ -8,6 +8,8 @@
 //!   deleted or doesn't hold. The client builds the address from the message's own chat and ids
 //!   (`TeamsClient::hosted`, which checks them again), reads [`MAX_PICTURE`] bytes at most, a
 //!   chat's at most one a second. Kept in the copy's image cache under its bytes' hash.
+//! * The image of a file shared in a message ([`Picture::File`]), from the organisation's own drives
+//!   alone: `pictures/files.rs`, on a lane of its own. Kept the same way.
 //! * Someone's photo ([`Picture::Photo`]): kept the same way. None (404) means initials, and is
 //!   remembered a day on Graph's clock.
 //! * An image from another site ([`Picture::Outside`]): the user clicked it, Teams being on. Over
@@ -56,6 +58,10 @@ use crate::NetError;
 use crate::http::{self, Url};
 use crate::stream::is_public;
 use crate::worker::connect::fenced;
+
+mod files;
+
+pub(crate) use files::{again, came};
 
 /// The most pictures waiting to be fetched: past it, the oldest asked for is let go (what the
 /// screen shows now matters more).
@@ -115,6 +121,13 @@ pub(crate) struct Pictures {
     found: Option<(String, u32)>,
     /// A picture's request just failed: the next turn is the cadences'.
     failed: bool,
+    /// Graph gave a file's thumbnail an address that isn't on Microsoft's file hosts: the files
+    /// themselves are asked for, in this run.
+    whole: bool,
+    /// Those Graph has no thumbnail of: the file itself is asked for.
+    unshrunk: HashSet<Picture>,
+    /// The address of the file whose image is under way, as its message had it.
+    under_way: String,
     /// Where outside pictures go to be fetched: their thread, started at the first click.
     outside: Option<SyncSender<(String, Fetch, Duration)>>,
 }
@@ -128,6 +141,7 @@ impl Pictures {
             elsewhere: std::mem::take(&mut self.elsewhere),
             ours: std::mem::take(&mut self.ours),
             apart_refused: self.apart_refused,
+            whole: self.whole,
             outside: self.outside.take(),
             ..Pictures::default()
         };
@@ -174,6 +188,7 @@ impl Pictures {
 pub(crate) fn picture(w: &mut Worker, picture: Picture) {
     let usable = match &picture {
         Picture::Hosted { chat, message, hosted } => [chat, message, hosted].into_iter().all(|id| id_ok(id)),
+        Picture::File { chat, message, attachment } => [chat, message, attachment].into_iter().all(|id| id_ok(id)),
         Picture::Photo { user } => id_ok(user),
         Picture::Outside { url } => return outside(w, url),
         // A Talk preview is the Talk worker's, never Graph's.
@@ -193,6 +208,12 @@ pub(crate) fn picture(w: &mut Worker, picture: Picture) {
             None => return,
         }
     }
+    if let Picture::File { chat, message, attachment } = &picture
+        && files::shown(w, chat, message, attachment).is_none()
+    {
+        // Not remembered: the user's drive may not be known yet.
+        return w.say(teams::Event::NoPicture { picture });
+    }
     if let Some(bytes) = kept(w, &picture) {
         return say(w, picture, bytes);
     }
@@ -201,7 +222,7 @@ pub(crate) fn picture(w: &mut Worker, picture: Picture) {
     if never || p.refused.contains(&picture) {
         return w.say(teams::Event::NoPicture { picture });
     }
-    if p.pending.iter().any(|(q, _)| *q == picture) {
+    if p.pending.iter().any(|(q, _)| *q == picture) || w.transfers.shows(&picture) {
         return;
     }
     if p.pending.len() >= MAX_PENDING {
@@ -213,7 +234,14 @@ pub(crate) fn picture(w: &mut Worker, picture: Picture) {
 /// Whether a picture waits that may be fetched at `now`, as far as the disk goes, or the presence of the
 /// people outside: the loop comes back to it at once.
 pub(crate) fn waiting(w: &Worker, now: Instant) -> bool {
-    !w.pictures.apart.is_empty() || (!w.pictures.pending.is_empty() && w.pictures.not_before.is_none_or(|at| now >= at))
+    let picture = || w.pictures.pending.iter().any(|(p, _)| its_turn(w, p));
+    !w.pictures.apart.is_empty() || (w.pictures.not_before.is_none_or(|at| now >= at) && picture())
+}
+
+/// Whether `p`'s turn can come now, whatever the limiter says: a file's image waits for the one under way,
+/// whose end wakes the loop (`files::wake`).
+fn its_turn(w: &Worker, p: &Picture) -> bool {
+    !matches!(p, Picture::File { .. }) || !w.transfers.showing()
 }
 
 /// One picture fetched: the first one waiting whose route the limiter lets go now. Whether a
@@ -227,16 +255,18 @@ pub(crate) fn step(w: &mut Worker, now: Instant) -> bool {
         return false;
     }
     w.pictures.not_before = None;
-    let routes: Vec<Route> = w.pictures.pending.iter().map(|(p, _)| route(w, p)).collect();
-    let Some(at) = routes.iter().position(|r| w.limiter.wait(*r, now).is_zero()) else {
+    let routes: Vec<(usize, Route)> =
+        w.pictures.pending.iter().enumerate().filter(|(_, (p, _))| its_turn(w, p)).map(|(i, (p, _))| (i, route(w, p))).collect();
+    let Some(at) = routes.iter().find(|(_, r)| w.limiter.wait(*r, now).is_zero()).map(|(i, _)| *i) else {
         // Told when the first may go: the loop doesn't turn again before.
-        if let Some(r) = routes.first() {
+        if let Some((_, r)) = routes.first() {
             w.may(*r, now);
         }
         return false;
     };
     match w.pictures.pending.remove(at) {
         Some((Picture::Hosted { chat, message, hosted }, tries)) => fetch_hosted(w, chat, message, hosted, tries, now),
+        Some((Picture::File { chat, message, attachment }, tries)) => files::fetch(w, chat, message, attachment, tries, now),
         Some((Picture::Photo { user }, tries)) => fetch_photo(w, user, tries, now),
         Some((Picture::Outside { .. } | Picture::Shared { .. } | Picture::Avatar { .. }, _)) | None => false,
     }
@@ -318,21 +348,25 @@ fn ask_presence(w: &mut Worker, ids: &[String], apart: bool, now: Instant) -> bo
     true
 }
 
-/// What limits a picture's request: its chat's hosted contents, or the photos.
+/// What limits a picture's request: its chat's images, hosted or of its files, or the photos.
 fn route(w: &Worker, p: &Picture) -> Route {
     match p {
-        Picture::Hosted { chat, .. } => Route::Hosted(w.key_of(chat)),
+        Picture::Hosted { chat, .. } | Picture::File { chat, .. } => Route::Hosted(w.key_of(chat)),
         Picture::Photo { .. } | Picture::Outside { .. } | Picture::Shared { .. } | Picture::Avatar { .. } => Route::Photo,
     }
 }
 
 /// A picture as the copy has it.
-fn kept(w: &Worker, picture: &Picture) -> Option<Vec<u8>> {
+fn kept(w: &mut Worker, picture: &Picture) -> Option<Vec<u8>> {
+    if let Picture::File { chat, message, attachment } = picture {
+        let url = files::shown(w, chat, message, attachment)?;
+        return w.copy.as_ref()?.file_image(chat, message, &url);
+    }
     let copy = w.copy.as_ref()?;
     match picture {
         Picture::Hosted { chat, message, hosted } => copy.hosted(chat, message, hosted),
         Picture::Photo { user } => copy.photo(user).0,
-        Picture::Outside { .. } | Picture::Shared { .. } | Picture::Avatar { .. } => None,
+        Picture::Outside { .. } | Picture::File { .. } | Picture::Shared { .. } | Picture::Avatar { .. } => None,
     }
 }
 

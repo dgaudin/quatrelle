@@ -22,6 +22,10 @@
 //!
 //! A file on another organisation's OneDrive isn't asked for: Graph refuses it, though the browser
 //! opens it ([`assumed::FOREIGN_FILES`]).
+//!
+//! The image of a file is asked for without a click, for what the window shows (`teams.picture`): under the
+//! same rules as the file ([`TeamsState::sharing`]), and only when it is named as an image on the user's own
+//! organisation's drives ([`shown_image`]).
 
 use std::path::Path;
 
@@ -29,7 +33,7 @@ use quatrelle_mime::{mime_from_name, runs_code, sanitize_filename, teams_write_p
 use quatrelle_model::addr::trust::url_host;
 use quatrelle_model::pim::teams::outside::assumed;
 use quatrelle_model::pim::teams::{
-    Attachment, ChatText, FileOutcome, FileWhy, Mention, OUTBOX_MAX, OutPart, PARTS_MAX, PATH_MAX, Part, foreign_drive,
+    Attachment, ChatText, FileOutcome, FileWhy, Mention, OUTBOX_MAX, OutPart, PARTS_MAX, PATH_MAX, Part, foreign_drive, shown_image,
 };
 
 use super::*;
@@ -323,6 +327,21 @@ impl TeamsState {
     pub fn file_state(&self, message: &str, attachment: &str) -> Option<&TeamsFileState> {
         self.files.at(message, attachment).and_then(|i| self.files.states.get(i)).map(|(.., s)| s)
     }
+
+    /// The message `message` of the chat `chat`, when what it shares may be fetched: the chat is open, Teams
+    /// lets it be read here (a chat left is read only: its files still open), it isn't a stranger's, and the
+    /// message is in the window, not deleted.
+    fn sharing(&self, chat: &str, message: &str) -> Result<&ChatMessage, CmdError> {
+        if self.open.as_deref() != Some(chat) {
+            return Err(CmdError::Disabled("that conversation isn't open".into()));
+        }
+        if self.row(chat).is_none_or(|r| r.unreadable) {
+            return Err(CmdError::Disabled("Teams doesn't let this conversation be read here".into()));
+        }
+        self.past_the_barrier(chat)?;
+        let m = self.window.iter().find(|m| m.id == message && m.deleted.is_none());
+        m.ok_or_else(|| CmdError::Disabled("that message isn't in the open conversation".into()))
+    }
 }
 
 impl Session {
@@ -340,23 +359,30 @@ impl Session {
         }
     }
 
+    /// Whether the image of `a`, a file shared, is shown with its message, without a click ([`shown_image`]).
+    pub fn teams_shows_image(&self, a: &Attachment) -> bool {
+        let drive = self.teams.drive_host.as_deref().or(self.prefs.teams.drive_host.as_deref());
+        shown_image(a, drive).is_some()
+    }
+
+    /// The image of the open chat's file `attachment` of its message `message`, to ask for: refused where the
+    /// file couldn't be opened ([`TeamsState::sharing`]), and for one that isn't shown.
+    pub(crate) fn teams_file_image(&self, chat: &str, message: &str, attachment: &str) -> Result<Picture, CmdError> {
+        let m = self.teams.sharing(chat, message)?;
+        let file = m.attachments.iter().find(|a| matches!(a, Attachment::File { id, .. } if id == attachment));
+        if !file.is_some_and(|a| self.teams_shows_image(a)) {
+            return Err(CmdError::Disabled("that isn't a file of the message".into()));
+        }
+        Ok(Picture::File { chat: chat.to_string(), message: message.to_string(), attachment: attachment.to_string() })
+    }
+
     /// The open chat's file `attachment` of its message `message` opened: asked of the worker
     /// ([`teams::Job::File`]) unless it's being downloaded already, or handed to the window again
-    /// when it was saved (never downloaded twice). Only a file with an address of a message in the
-    /// window, not deleted, of a chat Teams lets be read here (a chat left is read only: its files
-    /// still open) and that isn't a stranger's; not one of another organisation's OneDrive. Whether it was
-    /// asked.
+    /// when it was saved (never downloaded twice). Only a file with an address, of a message that shares
+    /// here ([`TeamsState::sharing`]); not one of another organisation's OneDrive. Whether it was asked.
     pub fn teams_open_file(&mut self, chat: &str, message: &str, attachment: &str) -> Result<bool, CmdError> {
         let t = &self.teams;
-        if t.open.as_deref() != Some(chat) {
-            return Err(CmdError::Disabled("that conversation isn't open".into()));
-        }
-        if t.row(chat).is_none_or(|r| r.unreadable) {
-            return Err(CmdError::Disabled("Teams doesn't let this conversation be read here".into()));
-        }
-        t.past_the_barrier(chat)?;
-        let m = t.window.iter().find(|m| m.id == message && m.deleted.is_none());
-        let m = m.ok_or_else(|| CmdError::Disabled("that message isn't in the open conversation".into()))?;
+        let m = t.sharing(chat, message)?;
         let file = m.attachments.iter().find_map(|a| match a {
             Attachment::File { id, url, .. } if id == attachment && !url.is_empty() => Some(url),
             _ => None,

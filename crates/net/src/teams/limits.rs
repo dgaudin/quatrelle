@@ -46,7 +46,7 @@ pub(crate) enum Route {
     ChatList,
     /// A chat's messages: once a second per chat.
     Messages(u64),
-    /// A chat's hosted contents (images): once a second per chat.
+    /// A chat's hosted contents (images), and the images of its files: once a second per chat.
     Hosted(u64),
     /// A message sent to a chat, or the chat marked read: once a second per chat.
     Send(u64),

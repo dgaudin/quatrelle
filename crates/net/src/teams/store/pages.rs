@@ -364,9 +364,8 @@ impl Copy {
     }
 
     /// Messages of a chat put in the copy, by (chat, message id): a new one where its creation
-    /// time puts it, a known one replaced (an edit replaces the body and the hosted images it no
-    /// longer shows go, a deletion leaves only its id, times and sender, and all its hosted images
-    /// go). The search's index follows (`search.rs`): an edit replaces the message's words, a
+    /// time puts it, a known one replaced (an edit replaces the body and the images it no longer
+    /// shows go, a deletion leaves only its id, times and sender, and all its images go). The search's index follows (`search.rs`): an edit replaces the message's words, a
     /// deletion takes them out. Messages of another chat, or without a
     /// usable id, are passed over; of an id twice, the last counts. Only the pages that change are
     /// written, with the chat's record when its pages do, in one go. Returns what changed, as
@@ -411,7 +410,7 @@ impl Copy {
         }
         let mut slots: Vec<Slot> = r.pages.iter().zip(&r.page_keys).map(|(first, key)| Slot::kept(*first, *key)).collect();
         let (mut changed, mut new) = (Vec::new(), HashSet::new());
-        let mut forget: Vec<(String, String)> = Vec::new();
+        let mut forget: Vec<String> = Vec::new();
         for m in incoming {
             match self.find(&mut slots, chat, &hash, &m) {
                 Some((p, i)) => {
@@ -423,8 +422,8 @@ impl Copy {
                     }
                     // What the old version showed and this one doesn't goes: all of it for a
                     // deletion, a picture an edit took away.
-                    let still = if m.deleted.is_some() { Vec::new() } else { hosted_ids(&m) };
-                    forget.extend(hosted_ids(old).into_iter().filter(|h| !still.contains(h)).map(|h| (m.id.clone(), h)));
+                    let still = if m.deleted.is_some() { Vec::new() } else { image_keys(chat, &m) };
+                    forget.extend(image_keys(chat, old).into_iter().filter(|at| !still.contains(at)));
                     slot.dirty = true;
                     if old.created == m.created {
                         if let Some(o) = msgs.get_mut(i) {
@@ -458,8 +457,8 @@ impl Copy {
         }
         // What a deleted message showed goes first: should its page fail to be written, the
         // deletion comes again with the next read, and nothing of it is left meanwhile.
-        for (message, hosted) in forget {
-            self.forget_hosted(chat, &message, &hosted)?;
+        for at in forget {
+            self.forget_image(&at)?;
         }
         // The words of what changed, written with the pages, in the same transaction: an edit's
         // replace the old ones, a deletion's leave.

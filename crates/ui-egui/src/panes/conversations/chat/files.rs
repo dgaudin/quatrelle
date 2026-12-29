@@ -16,6 +16,9 @@
 //! "Open" asks the engine, which downloads by the file's id through the user's own sign-in, never
 //! by the link. A file that could run a program says so on its card: it is shown in its folder,
 //! not opened; one whose kind Quatrelle doesn't know says that instead.
+//!
+//! The image of a file on the organisation's own drives stands in its card's place (`files/image.rs`): a click
+//! on it is "Open", and "Open in browser" is in its corner.
 
 use egui::{RichText, Sense, Ui, vec2};
 use quatrelle_engine::mime::{self, AttachmentKind};
@@ -26,10 +29,13 @@ use quatrelle_engine::{TeamsFileState, TeamsOpen, teams_open};
 use serde_json::json;
 
 use super::parts::{destination, openable, shown};
-use super::{Pane, Service};
+use super::previews::{Did, Over};
+use super::{ConversationsUi, Pane, Service};
 use crate::icons::{self, Icon};
 use crate::theme;
 use crate::{Action, widgets};
+
+mod image;
 
 /// Whose drive a file is on, by the host its link goes to.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -82,8 +88,8 @@ pub(super) fn why_said(service: Service, why: FileWhy, code: Option<&str>) -> St
 /// The message's files, each a card: its icon by type, its name, its size when known and the host
 /// its link goes to; whose it is when that isn't the user's own; "Open" (not while it
 /// downloads: "Downloading…"; a failure says why, and "Open" tries again; not for one of another
-/// organisation's OneDrive) and "Open in browser".
-pub(super) fn files(p: &Pane, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &mut Vec<Action>) {
+/// organisation's OneDrive) and "Open in browser"; or, for one that has it, its image alone.
+pub(super) fn files(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &mut Vec<Action>) {
     let t = &p.t;
     let stranger = p.view.service == Service::Teams && p.s.teams.row(&m.chat).is_some_and(|r| r.stranger);
     for a in &m.attachments {
@@ -98,6 +104,33 @@ pub(super) fn files(p: &Pane, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &m
         let here = assumed::FOREIGN_FILES || whose(p, url) != Whose::Foreign;
         let host = url_host(&goes).map(|h| shown(&h.to_ascii_lowercase()));
         let state = p.s.teams.file_state(&m.id, id);
+        // Not while it downloads (it would be asked twice); nothing to ask for without an address to a
+        // file. (Nor in the browser, which has no folder to put it in: the sample's there.)
+        let asks = here && !stranger && !url.is_empty() && !matches!(state, Some(TeamsFileState::Asked)) && !cfg!(target_arch = "wasm32");
+        let open = || p.view.service.act("openFile", json!({"chat": m.chat, "message": m.id, "attachment": id}));
+        // The sample's files are on no server.
+        let browser = !stranger && openable(url, clean) && !p.s.sample_teams();
+        if !stranger {
+            // The image says all that its card would, unless something went wrong.
+            if matches!(state, Some(TeamsFileState::Failed { .. })) {
+                if image::above(p, c, ui, m, a, acts) && asks {
+                    acts.extend(open());
+                }
+            } else {
+                let line = shown(&one_line(name));
+                let said = size.map_or_else(|| line.clone(), |size| format!("{line}\n{}", widgets::size_text(size)));
+                let busy = matches!(state, Some(TeamsFileState::Asked));
+                let over = Over { said: &said, save: false, browser: browser.then(|| (tl!("Open in browser"), shown(&goes))), busy };
+                if let Some(did) = image::alone(p, c, ui, m, a, &over, acts) {
+                    match did {
+                        Some(Did::Open) if asks => acts.extend(open()),
+                        Some(Did::Browser) => acts.push(Action::OpenUrl(url.clone())),
+                        _ => {}
+                    }
+                    continue;
+                }
+            }
+        }
         ui.add_space(4.0);
         egui::Frame::new().stroke(egui::Stroke::new(1.0, t.border)).corner_radius(6).inner_margin(8).show(ui, |ui| {
             ui.set_max_width(width.min(340.0));
@@ -156,20 +189,10 @@ pub(super) fn files(p: &Pane, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &m
                         _ => {}
                     }
                     ui.horizontal_wrapped(|ui| {
-                        // Not while it downloads (it would be asked twice); nothing to ask for
-                        // without an address to a file.
-                        // (Nor in the browser, which has no folder to put it in: the sample's there.)
-                        let asks =
-                            here && !stranger && !url.is_empty() && !matches!(state, Some(TeamsFileState::Asked)) && !cfg!(target_arch = "wasm32");
                         if asks && ui.button(tl!("Open")).clicked() {
-                            acts.extend(p.view.service.act("openFile", json!({"chat": m.chat, "message": m.id, "attachment": id})));
+                            acts.extend(open());
                         }
-                        // The sample's files are on no server.
-                        if !stranger
-                            && openable(url, clean)
-                            && !p.s.sample_teams()
-                            && ui.button(tl!("Open in browser")).on_hover_text(shown(&goes)).clicked()
-                        {
+                        if browser && ui.button(tl!("Open in browser")).on_hover_text(shown(&goes)).clicked() {
                             acts.push(Action::OpenUrl(url.clone()));
                         }
                     });

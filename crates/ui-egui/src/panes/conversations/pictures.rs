@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! The pictures the Teams worker sends (images kept with a message, people's photos, images from
-//! elsewhere the user clicked), decoded on a thread of their own ([`Decoder`]) and kept as
+//! The pictures the Teams worker sends (images kept with a message, those of the files shared, people's
+//! photos, images from elsewhere the user clicked), decoded on a thread of their own ([`Decoder`]) and kept as
 //! [`Portrait`]s, shrunk smoothly to the pixels they cover: photos by user for the session, images
 //! by picture at a thumbnail's size within a budget of bytes (the least recently shown let go,
 //! asked for again once back on screen), and the one opened big decoded whole only then. The
@@ -315,7 +315,7 @@ impl TeamsPictures {
         if self.open != s.teams.open {
             self.open.clone_from(&s.teams.open);
             let open = self.open.clone();
-            let other = move |p: &Picture| matches!(p, Picture::Hosted { chat, .. } if Some(chat) != open.as_ref());
+            let other = move |p: &Picture| p.of_chat().is_some_and(|chat| Some(chat) != open.as_deref());
             self.waiting.retain(|w| !other(&w.picture));
             self.forget(other);
         }
@@ -350,11 +350,20 @@ impl TeamsPictures {
         }
         for (picture, bytes) in s.teams.take_pictures() {
             let bytes: Arc<[u8]> = bytes.into();
-            let side = if matches!(picture, Picture::Photo { .. }) {
-                PHOTO_SIDE
-            } else {
-                self.keep_source(&picture, bytes.clone());
-                THUMB_SIDE
+            let side = match picture {
+                Picture::Photo { .. } => PHOTO_SIDE,
+                // Not opened big: a click opens the file.
+                Picture::File { .. } => {
+                    if !self.wanted(&picture) {
+                        continue;
+                    }
+                    self.decoding.insert(picture.clone());
+                    THUMB_SIDE
+                }
+                _ => {
+                    self.keep_source(&picture, bytes.clone());
+                    THUMB_SIDE
+                }
             };
             self.waiting.push_back(Work { picture, bytes, side, whole: false });
         }
@@ -500,14 +509,14 @@ impl TeamsPictures {
     /// chat or from elsewhere, a Talk conversation's avatar.
     fn wanted(&self, p: &Picture) -> bool {
         match p {
-            Picture::Hosted { chat, .. } => self.open.as_deref() == Some(chat.as_str()),
+            Picture::Hosted { chat, .. } | Picture::File { chat, .. } => self.open.as_deref() == Some(chat.as_str()),
             // An avatar is of the list's, whatever conversation is open.
             Picture::Photo { .. } | Picture::Outside { .. } | Picture::Avatar { .. } => true,
             Picture::Shared { room, .. } => self.rooms_open.iter().flatten().any(|o| o == room),
         }
     }
 
-    /// Whether a preview's bytes came and it isn't a texture (or a placeholder) yet.
+    /// Whether a preview's bytes, or a file's image, came and it isn't a texture (or a placeholder) yet.
     pub(crate) fn decoding(&self, p: &Picture) -> bool {
         self.decoding.contains(p)
     }

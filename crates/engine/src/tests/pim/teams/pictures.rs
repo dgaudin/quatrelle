@@ -13,6 +13,7 @@ fn hosted(i: usize) -> Picture {
 fn ask(s: &mut Session, p: &Picture) {
     let params = match p {
         Picture::Hosted { chat, message, hosted } => json!({"kind": "hosted", "chat": chat, "message": message, "hosted": hosted}),
+        Picture::File { chat, message, attachment } => json!({"kind": "file", "chat": chat, "message": message, "attachment": attachment}),
         Picture::Photo { user } => json!({"kind": "photo", "user": user}),
         Picture::Outside { url } => json!({"kind": "outside", "url": url}),
         // Never Teams': `teams.picture` takes none (see `a_talk_preview_is_not_asked_of_teams`).

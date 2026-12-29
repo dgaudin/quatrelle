@@ -301,8 +301,8 @@ impl TeamsState {
         self.go_to = None;
         self.asked_before = None;
         // The images of the chat left aren't waited for any more.
-        self.asked.retain(|p| !matches!(p, Picture::Hosted { .. }));
-        self.no_pictures.retain(|p| !matches!(p, Picture::Hosted { .. }));
+        self.asked.retain(|p| p.of_chat().is_none());
+        self.no_pictures.retain(|p| p.of_chat().is_none());
     }
 
     /// The open chat's members, in parts (`first`: they begin here), and its link; another chat's
@@ -355,13 +355,13 @@ impl TeamsState {
         self.asked.contains(picture)
     }
 
-    /// The pictures answered, for the window to take. An image kept with a message, once taken,
-    /// may be asked for again: the window lets images go past its room and asks for them again
+    /// The pictures answered, for the window to take. An image of a message (kept with it, or a file's),
+    /// once taken, may be asked for again: the window lets images go past its room and asks for them again
     /// when they're back on screen (a photo isn't: the window keeps photos for the session).
     pub fn take_pictures(&mut self) -> Vec<(Picture, Vec<u8>)> {
         let taken: Vec<(Picture, Vec<u8>)> = self.pictures.drain(..).collect();
         for (p, _) in &taken {
-            if matches!(p, Picture::Hosted { .. }) {
+            if p.of_chat().is_some() {
                 self.asked.remove(p);
             }
         }

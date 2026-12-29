@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Files through Graph: OneDrive's upload sessions and the ranges sent to them, a file's item,
 //! its share with a chat's members, a post with pictures and files, a file shared in a chat (its
-//! address, its bytes counted), and the readers of what Graph answers about them.
+//! address, its thumbnail's, its bytes counted), and the readers of what Graph answers about them.
 //!
 //! An upload session's or a download's address carries its own authorisation: it is taken only
 //! on Microsoft's file hosts ([`transfer_url`]), gets no `Authorization` header and is never
@@ -34,6 +34,11 @@ const NAME_MAX: usize = 180;
 const EXTENSION_MAX: usize = 16;
 /// The most bytes of an eTag looked through for its GUID.
 const ETAG_MAX: usize = 1 << 10;
+/// What is asked of a shared file: its bytes, or its image made small (its first set of thumbnails, the
+/// biggest of the sizes Graph names, 800 pixels on the longest side). Each is answered by a redirect.
+/// (That a file shared has the second no real account has said yet: `docs/teams.md`, section 8.)
+const CONTENT: &str = "content";
+const THUMBNAIL: &str = "thumbnails/0/large/content";
 /// The most bytes of an answer to a range, a status or a cancel.
 const MAX_RANGE_ANSWER: usize = 1 << 20;
 
@@ -328,9 +333,22 @@ impl TeamsClient {
     /// [`transfer_url`] and its body never read. A file Graph serves itself has no address: an
     /// error, as any other answer is.
     pub fn shared_location(&self, content_url: &str) -> Result<Url> {
-        match self.share_hop(content_url, None)? {
+        match self.share_hop(content_url, CONTENT, None)? {
             Hop::To(url) => Ok(url),
             Hop::Served(_) => Err(NetError::Protocol("Graph: a shared file without its address".into())),
+        }
+    }
+
+    /// The address of a shared image's thumbnail (800 pixels on its longest side), asked as
+    /// [`Self::shared_location`] asks the file's own, and taken by the same rule. An error when Graph
+    /// refuses.
+    pub(crate) fn shared_thumbnail(&self, content_url: &str) -> Result<Thumbnail> {
+        match self.share_hop(content_url, THUMBNAIL, None) {
+            Ok(Hop::To(url)) => Ok(Thumbnail::At(url)),
+            Ok(Hop::Served(_)) => Ok(Thumbnail::Missing),
+            Err(NetError::Refused(_)) => Ok(Thumbnail::Elsewhere),
+            Err(NetError::Protocol(said)) if matches!(said.split(' ').nth(1), Some("400" | "404" | "405" | "406")) => Ok(Thumbnail::Missing),
+            Err(e) => Err(e),
         }
     }
 
@@ -338,7 +356,7 @@ impl TeamsClient {
     /// its bytes and keeping none: [`Self::shared_location`]'s first hop, then its one redirect,
     /// on Microsoft's file hosts, followed without the token. More than `max` bytes is refused.
     pub fn download_shared(&self, content_url: &str, max: usize) -> Result<usize> {
-        let to = match self.share_hop(content_url, Some(max))? {
+        let to = match self.share_hop(content_url, CONTENT, Some(max))? {
             // Graph served the file itself.
             Hop::Served(bytes) => return Ok(bytes),
             Hop::To(to) => to,
@@ -370,15 +388,15 @@ impl TeamsClient {
     }
 
     /// The first hop of a shared file's download, with the token, waited out while busy: Graph's
-    /// `/shares/u!…/driveItem/content`. A file Graph serves itself is counted, at most `max` bytes
-    /// (`None`: its body left unread); a redirect's address is taken through [`transfer_url`];
-    /// any other answer is an error with its status.
-    fn share_hop(&self, content_url: &str, max: Option<usize>) -> Result<Hop> {
+    /// `/shares/u!…/driveItem/` and `what` of it ([`CONTENT`], [`THUMBNAIL`]). A file Graph serves
+    /// itself is counted, at most `max` bytes (`None`: its body left unread); a redirect's address is
+    /// taken through [`transfer_url`]; any other answer is an error with its status.
+    fn share_hop(&self, content_url: &str, what: &str, max: Option<usize>) -> Result<Hop> {
         let content_url = content_url.trim();
         if content_url.is_empty() || content_url.len() > MAX_SHARE_URL {
             return Err(NetError::Refused("not a shared file's address".into()));
         }
-        let first = self.at(&format!("/shares/{}/driveItem/content", share_id(content_url)));
+        let first = self.at(&format!("/shares/{}/driveItem/{what}", share_id(content_url)));
         let req = Request::get(&first, max.unwrap_or(KEEP_ERROR)).header("Authorization", &self.bearer()?);
         let mut round = 0;
         let (head, tally) = loop {
@@ -409,6 +427,16 @@ impl TeamsClient {
 /// A shared file's address as Graph's `/shares` takes it: `u!` and its base64url, unpadded.
 pub(crate) fn share_id(content_url: &str) -> String {
     format!("u!{}", crate::imap::base64(content_url.as_bytes()).trim_end_matches('=').replace('/', "_").replace('+', "-"))
+}
+
+/// Where a shared image's thumbnail is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Thumbnail {
+    At(Url),
+    /// Not on Microsoft's file hosts ([`transfer_url`]): it isn't followed.
+    Elsewhere,
+    /// Graph has none of this file, or none to give so.
+    Missing,
 }
 
 /// Where the first hop of a shared file's download ends.

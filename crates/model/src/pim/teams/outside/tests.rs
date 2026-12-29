@@ -326,6 +326,45 @@ fn a_files_page_is_on_the_users_own_drive() {
     assert!(!own_drive_page("https:///x", "") && !own_drive_page("https://localhost/x", "localhost"));
 }
 
+/// The image of a file is shown without a click only from the user's own organisation's drives, by its
+/// name: any other address is one its sender chose, to be told of who reads.
+#[test]
+fn a_files_image_is_shown_from_the_organisations_own_drives_alone() {
+    const DRIVE: &str = "contoso-my.sharepoint.com";
+    let file = |name: &str, url: &str| Attachment::File { id: "f1".into(), name: name.into(), url: url.into(), size: None };
+    let on_drive = "https://contoso-my.sharepoint.com/personal/ana/roof";
+    for name in ["roof.png", "roof.JPG", "roof.jpeg", "roof.gif", "roof.WebP", "a.b.png"] {
+        assert_eq!(shown_image(&file(name, on_drive), Some(DRIVE)), Some(on_drive), "{name}");
+    }
+    for name in ["roof.svg", "roof.pdf", "roof.png.exe", "roof.heic", "png", "roof", ""] {
+        assert_eq!(shown_image(&file(name, on_drive), Some(DRIVE)), None, "{name:?}");
+    }
+    let site = "HTTPS://Contoso.SharePoint.com/sites/team/roof.png";
+    assert_eq!(shown_image(&file("roof.png", site), Some(DRIVE)), Some(site), "the organisation's SharePoint");
+    for url in [
+        "https://fabrikam-my.sharepoint.com/personal/ana/roof.png",
+        "https://fabrikam.sharepoint.com/roof.png",
+        "https://pictures.example/roof.png",
+        "http://contoso-my.sharepoint.com/roof.png",
+        "https://contoso-my.sharepoint.com:8443/roof.png",
+        "https://contoso-my.sharepoint.com@pictures.example/roof.png",
+        "https://ana@contoso-my.sharepoint.com/roof.png",
+        "https://contoso-my.sharepoint.com.pictures.example/roof.png",
+        "https://pictures.example\\@contoso-my.sharepoint.com/roof.png",
+        "https://pictures.example/?u=https://contoso-my.sharepoint.com/roof.png",
+        "contoso-my.sharepoint.com/roof.png",
+        "",
+    ] {
+        assert_eq!(shown_image(&file("roof.png", url), Some(DRIVE)), None, "{url:?}");
+    }
+    // Whose drive is the user's isn't known: nothing is.
+    assert_eq!(shown_image(&file("roof.png", on_drive), None), None);
+    assert_eq!(shown_image(&file("roof.png", on_drive), Some("")), None);
+    let unnamed = Attachment::File { id: String::new(), name: "roof.png".into(), url: on_drive.into(), size: None };
+    assert_eq!(shown_image(&unnamed, Some(DRIVE)), None);
+    assert_eq!(shown_image(&Attachment::Hosted { id: "h1".into() }, Some(DRIVE)), None);
+}
+
 #[test]
 fn a_link_to_begin_a_conversation_names_who_was_asked_for_and_no_one_else() {
     let link = teams_new_chat_link(&["ana@client.example", " vera.o'neil+work@client.example", "ANA@client.example"], OURS).unwrap();

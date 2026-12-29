@@ -14,7 +14,7 @@
 use std::collections::HashSet;
 use std::net::IpAddr;
 
-use super::{Member, NEW_CHAT_PEOPLE, Person, TeamsSettings, is_invisible, is_object_id, one_line, person_name_ok, plain_address};
+use super::{Attachment, Member, NEW_CHAT_PEOPLE, Person, TeamsSettings, is_invisible, is_object_id, one_line, person_name_ok, plain_address};
 use crate::addr::trust::url_host;
 use crate::ical::{is_teams_chat_link, launchable_link};
 
@@ -33,6 +33,8 @@ const LABEL_MAX: usize = 63;
 const REFUSED: &[char] = &[',', ':', '/', '\\', '?', '#', '&', '=', '%', '"', '<', '>', '(', ')'];
 /// Where every organisation's OneDrive and SharePoint are.
 const SHAREPOINT: &str = ".sharepoint.com";
+/// What the name of a file ends with when its image is shown with its message: the kinds the window draws.
+const SHOWN_TYPES: [&str; 5] = ["png", "jpg", "jpeg", "gif", "webp"];
 
 /// Whether `label` is one of a DNS name's: 1 to 63 ASCII letters, digits and `-`, none at an end.
 fn label_ok(label: &str) -> bool {
@@ -235,14 +237,31 @@ pub fn own_drive(host: &str, drive: &str) -> bool {
     !drive.is_empty() && (host.eq_ignore_ascii_case(drive) || site.is_some_and(|s| host.eq_ignore_ascii_case(&s)))
 }
 
-/// Whether `url` is a page on the user's own OneDrive (`drive`, its host) a browser may be handed: what
-/// Graph says the page of a file of theirs is must be one. `https`, that host alone (no port, nobody before
-/// an `@`), the same whoever reads it ([`url_host`]: no `\`, which a browser takes for a `/`), and
-/// [`launchable_link`].
-pub fn own_drive_page(url: &str, drive: &str) -> bool {
+/// The host of an `https` address, when it is that host alone (no port, nobody before an `@`), the same
+/// whoever reads it ([`url_host`]: no `\`, which a browser takes for a `/`).
+fn https_host(url: &str) -> Option<&str> {
     let rest = url.get(..8).filter(|s| s.eq_ignore_ascii_case("https://")).and_then(|_| url.get(8..));
     let host = rest.and_then(|r| r.split(['/', '?', '#', '\\']).next()).unwrap_or_default();
-    plain_domain(host).is_some() && host.eq_ignore_ascii_case(drive) && url_host(url).as_deref() == Some(host) && launchable_link(url)
+    (plain_domain(host).is_some() && url_host(url).as_deref() == Some(host)).then_some(host)
+}
+
+/// Whether `url` is a page on the user's own OneDrive (`drive`, its host) a browser may be handed: what
+/// Graph says the page of a file of theirs is must be one. That host alone ([`https_host`]), and
+/// [`launchable_link`].
+pub fn own_drive_page(url: &str, drive: &str) -> bool {
+    https_host(url).is_some_and(|host| host.eq_ignore_ascii_case(drive)) && launchable_link(url)
+}
+
+/// The address of `a`, a file shared in a message, when its image is shown with the message, without a
+/// click: named as one the window can draw ([`SHOWN_TYPES`]), and on the user's own OneDrive or their
+/// organisation's SharePoint (`drive`, the host of that OneDrive: [`own_drive`]). Its sender wrote the
+/// address: one of another organisation, or of any other site, would tell someone there that the message
+/// is read. So without the user's own host nothing is shown. What the file is, only its bytes will say.
+pub fn shown_image<'a>(a: &'a Attachment, drive: Option<&str>) -> Option<&'a str> {
+    let Attachment::File { id, name, url, .. } = a else { return None };
+    let drawn = name.rsplit_once('.').is_some_and(|(_, e)| SHOWN_TYPES.iter().any(|t| e.eq_ignore_ascii_case(t)));
+    let ours = drive.is_some_and(|drive| https_host(url).is_some_and(|host| own_drive(host, drive)));
+    (drawn && ours && !id.is_empty()).then_some(url)
 }
 
 /// Whether a file's `host` is another organisation's OneDrive or SharePoint: a name under

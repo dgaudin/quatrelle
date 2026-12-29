@@ -687,3 +687,91 @@ fn the_files_go_with_the_chat() {
     assert_eq!(s.take_teams_saved(), None);
     assert_eq!(s.teams.file_state("m1", G), None);
 }
+
+/// The user's own OneDrive.
+const DRIVE: &str = "contoso-my.sharepoint.com";
+const ROOF: &str = "https://contoso-my.sharepoint.com/personal/ana/roof.png";
+
+/// [`opened`], its window one message of Ana's with these files (id, name, address).
+fn sharing(files: &[(&str, &str, &str)]) -> Session {
+    let mut s = opened();
+    s.teams.drive_host = Some(DRIVE.into());
+    let attachments = files.iter().map(|(id, name, url)| file(id, name, url)).collect();
+    window(&mut s, CHAT, vec![ChatMessage { sender: from("u-ana"), attachments, ..msg(CHAT, 3) }]);
+    s.take_jobs();
+    s
+}
+
+fn image(s: &mut Session, chat: &str, message: &str, attachment: &str) -> CmdResult {
+    s.run("teams.picture", &json!({"kind": "file", "chat": chat, "message": message, "attachment": attachment}))
+}
+
+/// The image of a file is asked for once, for the open chat; taken by the window, or the chat opened again, it
+/// may be asked for again.
+#[test]
+fn a_files_image_is_asked_for_once() {
+    let mut s = sharing(&[(G, "roof.png", ROOF)]);
+    let m = msg(CHAT, 3).id;
+    let picture = Picture::File { chat: CHAT.into(), message: m.clone(), attachment: G.into() };
+    assert_eq!(image(&mut s, CHAT, &m, G).unwrap(), json!({"asked": true}));
+    assert_eq!(image(&mut s, CHAT, &m, G).unwrap(), json!({"asked": false}));
+    assert_eq!(teams_jobs(&mut s), [teams::Job::Picture { picture: picture.clone(), chat: None }]);
+    let came = |bytes: usize| teams_event(teams::Event::Picture { picture: picture.clone(), bytes: vec![1; bytes] });
+    s.apply(came(teams::MAX_PICTURE + 1));
+    assert!(s.teams.take_pictures().is_empty(), "more than a picture may have");
+    s.apply(came(3));
+    assert_eq!(s.teams.take_pictures(), [(picture.clone(), vec![1; 3])]);
+    assert_eq!(image(&mut s, CHAT, &m, G).unwrap(), json!({"asked": true}), "let go by the window, on screen again");
+    s.apply(teams_event(teams::Event::NoPicture { picture: picture.clone() }));
+    assert_eq!(s.teams.take_no_pictures(), [picture]);
+    assert_eq!(image(&mut s, CHAT, &m, G).unwrap(), json!({"asked": false}), "not to be had");
+    // Another chat, then this one again: asked afresh, the worker answering what it knows.
+    open(&mut s, OTHER);
+    open(&mut s, CHAT);
+    window(&mut s, CHAT, vec![ChatMessage { sender: from("u-ana"), attachments: vec![file(G, "roof.png", ROOF)], ..msg(CHAT, 3) }]);
+    assert_eq!(image(&mut s, CHAT, &m, G).unwrap(), json!({"asked": true}));
+}
+
+/// Its sender wrote the name and the address: by command too, nothing is asked for a file of another
+/// organisation or another site, one that isn't an image, a message deleted or not in the window, a chat that
+/// isn't open, can't be read here or is a stranger's; nor while the user's own drive isn't known.
+#[test]
+fn a_files_image_is_asked_of_the_organisations_drives_alone() {
+    let files = [
+        (G, "roof.png", ROOF),
+        ("theirs", "roof.png", "https://fabrikam-my.sharepoint.com/personal/vera/roof.png"),
+        ("site", "roof.png", "https://pictures.example/roof.png"),
+        ("pdf", "plan.pdf", ROOF),
+        ("none", "roof.png", ""),
+    ];
+    let m = msg(CHAT, 3).id;
+    let refused = |s: &mut Session, chat: &str, message: &str, attachment: &str| {
+        assert!(matches!(image(s, chat, message, attachment), Err(CmdError::Disabled(_))), "{chat} {message} {attachment}");
+        assert!(teams_jobs(s).is_empty());
+    };
+    let mut s = sharing(&files);
+    for id in ["theirs", "site", "pdf", "none", "nobody's"] {
+        refused(&mut s, CHAT, &m, id);
+    }
+    refused(&mut s, OTHER, &m, G);
+    refused(&mut s, CHAT, "m-unknown", G);
+    let row_of = |s: &mut Session, change: fn(&mut ChatRow)| {
+        let mut r = s.teams.row(CHAT).unwrap().clone();
+        change(&mut r);
+        s.apply(teams_event(teams::Event::Chats { rows: vec![r] }));
+    };
+    row_of(&mut s, |r| r.stranger = true);
+    refused(&mut s, CHAT, &m, G);
+    row_of(&mut s, |r| (r.stranger, r.unreadable) = (false, true));
+    refused(&mut s, CHAT, &m, G);
+    row_of(&mut s, |r| r.unreadable = false);
+    s.teams.drive_host = None;
+    refused(&mut s, CHAT, &m, G);
+    s.teams.drive_host = Some(DRIVE.into());
+    let of = |deleted| ChatMessage { sender: from("u-ana"), attachments: vec![file(G, "roof.png", ROOF)], deleted, ..msg(CHAT, 3) };
+    s.teams.window.back_mut().unwrap().deleted = Some(9);
+    refused(&mut s, CHAT, &m, G);
+    s.teams.window.pop_back();
+    s.teams.window.push_back(of(None));
+    assert_eq!(image(&mut s, CHAT, &m, G).unwrap(), json!({"asked": true}), "with none of it in the way");
+}

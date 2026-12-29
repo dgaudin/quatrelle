@@ -264,6 +264,7 @@ pub(crate) fn show(
 fn picture_params(p: &Picture) -> serde_json::Value {
     match p {
         Picture::Hosted { chat, message, hosted } => json!({"kind": "hosted", "chat": chat, "message": message, "hosted": hosted}),
+        Picture::File { chat, message, attachment } => json!({"kind": "file", "chat": chat, "message": message, "attachment": attachment}),
         Picture::Photo { user } => json!({"kind": "photo", "user": user}),
         Picture::Outside { url } => json!({"kind": "outside", "url": url}),
         // A Talk preview or avatar is never asked for as a Teams picture, nor opened big.
@@ -574,7 +575,7 @@ fn bubble(
                 if p.stranger {
                     parts::files_off(p, ui, m, width - 20.0);
                 } else {
-                    files::files(p, ui, m, width - 20.0, acts);
+                    files::files(p, c, ui, m, width - 20.0, acts);
                 }
                 shared::cards(p, c, ui, m, width - 20.0, acts);
                 poll::cards(p, c, ui, m, width - 20.0, acts);

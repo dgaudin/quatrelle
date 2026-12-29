@@ -62,10 +62,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(ready),
         CommandSpec::new("teams.visible", "People shown", MODULE, visible).params(r#"{"users": [string] (at most 650 user ids)}"#).when(ready),
         CommandSpec::new("teams.picture", "Show a picture", MODULE, picture)
-            .params(r#"{"kind": "hosted", "chat": string, "message": string, "hosted": string} | {"kind": "photo", "user": string} | {"kind": "outside", "url": string (https)}"#)
+            .params(r#"{"kind": "hosted", "chat": string, "message": string, "hosted": string} | {"kind": "file", "chat": string (the open conversation's id), "message": string, "attachment": string (an image shared from the organization's own OneDrive or SharePoint)} | {"kind": "photo", "user": string} | {"kind": "outside", "url": string (https)}"#)
             .when(ready)
             // An address of the agent's choosing, asked for at once: what it read could go in it.
-            .asks_when(|_, v| p::str(v, "kind").is_none_or(|k| k != "hosted" && k != "photo")),
+            .asks_when(|_, v| p::str(v, "kind").is_none_or(|k| k != "hosted" && k != "file" && k != "photo")),
         CommandSpec::new("teams.send", "Send a message", MODULE, send)
             .params(r#"{"chat": string (a listed conversation's id), "text": string ("" with files or pictures), "bold"?: [[from, to]] (byte ranges of the text, at most 1,000), "italic"?: [[from, to]] (the same), "mentions"?: [[from, to, "user id"]] (at most 50 byte ranges of the text, each a name on one line, apart: the open conversation's members of the organisation), "files"?: [string] (the full paths of files to send with it), "pictures"?: [string] (the full paths of pictures pasted, PNG or JPEG; at most 10 files and pictures together)}"#)
             .when(ready).asks(),
@@ -502,6 +502,7 @@ fn picture(s: &mut Session, v: &Value) -> CmdResult {
             message: id_param(v, "message")?.to_string(),
             hosted: id_param(v, "hosted")?.to_string(),
         },
+        "file" => s.teams_file_image(id_param(v, "chat")?, id_param(v, "message")?, id_param(v, "attachment")?)?,
         "photo" => Picture::Photo { user: id_param(v, "user")?.to_string() },
         "outside" => match p::str(v, "url") {
             // A stranger's picture: fetching it would tell them that somebody looked.

@@ -423,7 +423,9 @@ fn route_name(method: &str, p: &[&str]) -> Option<&'static str> {
         ("POST", ["chats", _, "messages", _, "undoSoftDelete"]) => "undoSoftDelete",
         ("GET", ["shares", _, "driveItem"]) => "sharedItem",
         ("GET", ["shares", _, "driveItem", "content"]) => "shares",
+        ("GET", ["shares", _, "driveItem", "thumbnails", "0", "large", "content"]) => "thumbnail",
         ("GET", ["download", _]) => "download",
+        ("GET", ["small", _]) => "small",
         ("GET", ["chats", _, "messages", _, "hostedContents", _, "$value"]) => "hosted",
         ("GET", ["users", _, "photo", "$value"]) => "photo",
         ("POST", ["communications", "getPresencesByUserId"]) => "presence",
@@ -447,6 +449,7 @@ fn route_name(method: &str, p: &[&str]) -> Option<&'static str> {
             ["chats", ..]
             | ["shares", ..]
             | ["download", ..]
+            | ["small", ..]
             | ["upload", ..]
             | ["me", "drive", ..]
             | ["me", "onlineMeetings", ..]
@@ -750,7 +753,7 @@ impl FakeTeams {
     /// a failure asked for in `fail_next` or `not_found_next`. A download is never refused, an
     /// upload never throttled, and refused only a token (they are other servers than Graph).
     fn refusal(&mut self, name: &str, authorized: bool, someone_else: bool) -> Option<Reply> {
-        if name == "download" {
+        if matches!(name, "download" | "small") {
             return None;
         }
         let graph = name != "upload";
@@ -762,7 +765,7 @@ impl FakeTeams {
         if self.forbid_list && name == "chats" && authorized {
             return Some(Reply::error(403, "Forbidden", "This account has no Teams chats."));
         }
-        let counted: u32 = self.hits.iter().filter(|(k, _)| !matches!(k.as_str(), "download" | "upload")).map(|(_, n)| *n).sum();
+        let counted: u32 = self.hits.iter().filter(|(k, _)| !matches!(k.as_str(), "download" | "small" | "upload")).map(|(_, n)| *n).sum();
         if graph && counted > self.throttle_from && self.throttle_every.is_some_and(|n| n > 0 && counted.is_multiple_of(n)) {
             return Some(throttled());
         }

@@ -555,6 +555,40 @@ fn nothing_goes_to_a_stranger_whoever_asks() {
     assert_eq!((r.hits("post"), r.w.copy.as_ref().unwrap().ops().len()), (3, 0));
 }
 
+/// Nor is the image of a file they shared fetched, though it is on the organisation's own drive, until they are
+/// accepted.
+#[test]
+fn a_files_image_isnt_fetched_for_a_stranger() {
+    const ROOF: &str = "https://contoso-my.sharepoint.com/personal/quixote_contoso_example/Documents/roof.png";
+    let mut r = run_as(with_clients(), HOME, |_| {});
+    let chat = writes(&r, DESK, NOW + MINUTE, "<p>Look</p>");
+    let message = r.fake(|t| {
+        t.shares.insert(ROOF.into(), b"PNG".to_vec());
+        let m = t.chats.iter_mut().find(|c| c.id == chat).and_then(|c| c.messages.last_mut()).unwrap();
+        m.files.push(("f1".into(), "roof.png".into(), ROOF.into()));
+        m.id.clone()
+    });
+    r.turns(Duration::from_secs(11));
+    r.w.job(Job::Open { chat: Some(chat.clone()) });
+    r.turns(Duration::from_secs(4));
+    assert!(r.row(&chat).stranger);
+    let picture = Picture::File { chat: chat.clone(), message, attachment: "f1".into() };
+    let ask = Job::Picture { picture: picture.clone(), chat: None };
+    r.w.job(ask.clone());
+    r.turns(Duration::from_secs(5));
+    assert!(r.events().iter().any(|e| matches!(e, model::Event::NoPicture { picture: p } if *p == picture)));
+    assert_eq!((r.hits("thumbnail"), r.hits("shares")), (0, 0));
+    r.w.job(Job::Vet { chat });
+    r.w.job(ask);
+    let until = Instant::now() + Duration::from_secs(20);
+    while !r.events().iter().any(|e| matches!(e, model::Event::Picture { picture: p, .. } if *p == picture)) {
+        assert!(Instant::now() < until, "{:?}", r.events());
+        r.turns(STEP);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(r.hits("thumbnail"), 1);
+}
+
 /// A picture from elsewhere is judged by the chat it is asked for in, whichever the worker has open by then.
 #[test]
 fn a_picture_from_elsewhere_is_judged_by_the_chat_it_is_asked_for_in() {

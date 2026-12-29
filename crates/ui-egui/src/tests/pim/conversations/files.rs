@@ -293,3 +293,80 @@ fn the_cards_in_light_and_dark() {
     }
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The images drawn: the rectangles painted with a texture, wider than an icon.
+fn images(ctx: &egui::Context, a: &mut MailApp) -> Vec<egui::Rect> {
+    let image = |s: &egui::Shape| match s {
+        egui::Shape::Rect(r) if r.brush.is_some() && r.rect.width() > 60.0 => Some(r.rect),
+        _ => None,
+    };
+    frame_shapes(ctx, a, vec![], egui::vec2(1280.0, 800.0)).iter().filter_map(image).collect()
+}
+
+fn asked_images(jobs: &Shared<Job>) -> usize {
+    picture_jobs(jobs, |p| matches!(p, teams::Picture::File { .. }))
+}
+
+/// The image of a file on the organisation's drive is asked for once, by itself, and drawn in its card's
+/// place; a click on it is "Open", and one that didn't open has its card back under it, which says why.
+#[test]
+fn an_image_shared_is_shown_in_its_cards_place() {
+    let (mut a, dir, jobs) = chat_app("teams-file-image", group_row(), TEAMS_LINK, vec![with_file("roof.PNG")]);
+    let ctx = egui::Context::default();
+    settled_at(&ctx, &mut a, (1280, 800));
+    assert!(images(&ctx, &mut a).is_empty(), "nothing before it comes");
+    assert_eq!(asked_images(&jobs), 1);
+    let picture = teams::Picture::File { chat: CHAT.into(), message: "m1".into(), attachment: G.into() };
+    a.session.teams_apply(teams::Event::Picture { picture, bytes: super::pictures::png(480, 360) });
+    super::pictures::decoded(&ctx, &mut a);
+    let texts = settled_at(&ctx, &mut a, (1280, 800));
+    let drawn = images(&ctx, &mut a);
+    let [image] = drawn[..] else { panic!("{drawn:?}") };
+    assert!((image.width() - 320.0).abs() < 1.5 && !has_text(&texts, "roof.PNG") && !has_text(&texts, "Open"), "{image:?} {texts:?}");
+    assert_eq!(asked_images(&jobs), 1, "once");
+    jobs.borrow_mut().clear();
+    click_at(&ctx, &mut a, image.center(), 1, egui::vec2(1280.0, 800.0));
+    let opened = |j: &Job| matches!(j, Job::Teams { job: teams::Job::File { chat, message, attachment, .. } } if (chat.as_str(), message.as_str(), attachment.as_str()) == (CHAT, "m1", G));
+    assert!(jobs.borrow().iter().any(opened), "{:?}", jobs.borrow());
+    let outcome = FileOutcome::Failed { why: FileWhy::Offline, code: None };
+    a.session.teams_apply(teams::Event::File { chat: CHAT.into(), message: "m1".into(), attachment: G.into(), outcome });
+    let texts = settled_at(&ctx, &mut a, (1280, 800));
+    let card = rect_of(&texts, |t| t == "roof.PNG").expect("its card is back");
+    let drawn = images(&ctx, &mut a);
+    assert!(drawn.len() == 1 && drawn[0].bottom() <= card.top() && has_text(&texts, "This file couldn't be downloaded"), "{drawn:?} {texts:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// One that can't be had leaves its card alone, without a word; one of another kind, another organisation or
+/// another site is never asked for, nor its place held.
+#[test]
+fn a_file_without_an_image_is_its_card_alone() {
+    let ctx = egui::Context::default();
+    let (mut a, dir, jobs) = chat_app("teams-file-image-none", group_row(), TEAMS_LINK, vec![with_file("roof.png")]);
+    let place = |ctx: &egui::Context, a: &mut MailApp| {
+        let texts = settled_at(ctx, a, (1280, 800));
+        assert!(has_text(&texts, "Open") && !has_text(&texts, "Picture not available"), "{texts:?}");
+        let said = rect_of(&texts, |t| t == "The file").unwrap();
+        rect_of(&texts, |t| t.starts_with("roof") || t.starts_with("plan")).unwrap().top() - said.bottom()
+    };
+    assert!(!has_text(&settled_at(&ctx, &mut a, (1280, 800)), "roof.png"), "its place is held");
+    let picture = teams::Picture::File { chat: CHAT.into(), message: "m1".into(), attachment: G.into() };
+    a.session.teams_apply(teams::Event::NoPicture { picture });
+    let alone = place(&ctx, &mut a);
+    assert_eq!(asked_images(&jobs), 1);
+    let _ = std::fs::remove_dir_all(dir);
+    for (name, url) in [
+        ("plan.pdf", "https://contoso-my.sharepoint.com/personal/riley/plan.pdf"),
+        ("roof.png", "https://fabrikam-my.sharepoint.com/personal/vera/roof.png"),
+        ("roof.png", "https://pictures.example/roof.png"),
+    ] {
+        let mut m = with_file(name);
+        m.attachments = vec![Attachment::File { id: G.into(), name: name.into(), url: url.into(), size: None }];
+        let (mut a, dir, jobs) = chat_app("teams-file-image-never", group_row(), TEAMS_LINK, vec![m]);
+        let texts = settled_at(&ctx, &mut a, (1280, 800));
+        let top = rect_of(&texts, |t| t == name).unwrap().top() - rect_of(&texts, |t| t == "The file").unwrap().bottom();
+        assert!((top - alone).abs() < 2.0, "{url}: no place held: {top} for {alone}");
+        assert_eq!(asked_images(&jobs), 0, "{url}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

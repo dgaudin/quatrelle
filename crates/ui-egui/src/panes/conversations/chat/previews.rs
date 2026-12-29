@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! The previews of images shared in a conversation of Talk's or of Webex's: a thumbnail in the file's
+//! The previews of images shared in a conversation of Talk's or of Webex's (those of Teams' files are drawn
+//! by the same, `files/image.rs`): a thumbnail in the file's
 //! card's place ([`alone`]), or above it when the card has something to say ([`above`]), and, in Talk, a small one beside the name in the quote of a reply to such a message. They come
 //! without a click (the owner's decision: only for files of the user's own server, or of Webex, which
 //! Quatrelle already talks to for the conversation), through the same circuit as Teams' pictures: asked
@@ -70,23 +71,12 @@ fn held(shape: SharedPreview, room: f32) -> Vec2 {
     fitted(vec2(shape.width as f32, shape.height as f32), room).max(vec2(1.0, 1.0))
 }
 
-/// The preview of the image file `file`, `label` its name to a screen reader: the image, or its place held
-/// while it comes, `room_for` points at least kept free on its right; nothing when it can't be had. Where
-/// it is, and what was done with it.
-#[allow(clippy::too_many_arguments)]
-fn image(
-    p: &Pane,
-    c: &ConversationsUi,
-    ui: &mut Ui,
-    file: &str,
-    shape: SharedPreview,
-    label: &str,
-    room_for: Vec2,
-    acts: &mut Vec<Action>,
-) -> Option<(Rect, egui::Response)> {
-    let picture = picture(p, file)?;
+/// `picture`, `label` its name to a screen reader: the image, or its place held while it comes, `room_for`
+/// points at least kept free on its right; nothing when it can't be had. Where it is, and what was done
+/// with it.
+fn image(p: &Pane, ui: &mut Ui, picture: &Picture, shape: SharedPreview, label: &str, room_for: Vec2) -> Option<(Rect, egui::Response)> {
     let room = ui.max_rect().width();
-    let (image, size) = match state(p, &picture) {
+    let (image, size) = match state(p, picture) {
         State::Nothing => return None,
         State::Ready(image) => {
             let own = fitted(image.size(), room);
@@ -110,7 +100,9 @@ fn image(
             icons::paint(ui.painter(), Rect::from_center_size(rect.center(), vec2(22.0, 22.0)), Icon::Image, p.t.faint);
         }
     }
-    ask(p, c, &picture, file, ui.is_rect_visible(rect), acts);
+    if resp.has_focus() {
+        ui.painter().rect_stroke(rect, 4.0, egui::Stroke::new(2.0, p.t.accent), egui::StrokeKind::Inside);
+    }
     if resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
@@ -119,7 +111,15 @@ fn image(
 
 /// The preview of the image file `file`, above its card, when it has one. Whether it was clicked.
 pub(super) fn above(p: &Pane, c: &ConversationsUi, ui: &mut Ui, file: &str, shape: SharedPreview, acts: &mut Vec<Action>) -> bool {
-    image(p, c, ui, file, shape, tl!("Picture"), Vec2::ZERO, acts).is_some_and(|(_, r)| r.clicked())
+    let Some(picture) = picture(p, file) else { return false };
+    let Some((rect, clicked)) = plain(p, ui, &picture, shape) else { return false };
+    ask(p, c, &picture, file, ui.is_rect_visible(rect), acts);
+    clicked
+}
+
+/// `picture` with nothing laid over it: where it is, and whether it was clicked.
+pub(super) fn plain(p: &Pane, ui: &mut Ui, picture: &Picture, shape: SharedPreview) -> Option<(Rect, bool)> {
+    image(p, ui, picture, shape, tl!("Picture"), Vec2::ZERO).map(|(rect, r)| (rect, r.clicked()))
 }
 
 /// What is laid over an image shown in its card's place.
@@ -146,9 +146,8 @@ pub(super) enum Did {
 const BUTTON: f32 = 26.0;
 const GAP: f32 = 4.0;
 
-/// The preview of the image file `file` in its card's place: a click opens it, the file's name comes when
-/// the pointer rests on it, and what else it offers is in its corner while the pointer, or the keyboard, is
-/// on it. None: it can't be had, its card is to be drawn.
+/// The preview of the image file `file` in its card's place ([`laid`]). None: it can't be had, its card is
+/// to be drawn.
 pub(super) fn alone(
     p: &Pane,
     c: &ConversationsUi,
@@ -158,14 +157,24 @@ pub(super) fn alone(
     over: &Over,
     acts: &mut Vec<Action>,
 ) -> Option<Option<Did>> {
+    let picture = picture(p, file)?;
+    let (rect, did) = laid(p, ui, &picture, shape, over)?;
+    ask(p, c, &picture, file, ui.is_rect_visible(rect), acts);
+    Some(did)
+}
+
+/// `picture` in its card's place: a click opens it, the file's name comes when the pointer rests on it, and
+/// what else it offers is in its corner while the pointer, or the keyboard, is on it (always on a touch
+/// screen, which has neither). Where it is, and what was done with it; none when it can't be had.
+pub(super) fn laid(p: &Pane, ui: &mut Ui, picture: &Picture, shape: SharedPreview, over: &Over) -> Option<(Rect, Option<Did>)> {
     let save = over.save.then(|| (Icon::Download, tl!("Save as…"), None, Did::Save));
     let browser = over.browser.as_ref().map(|(label, to)| (Icon::PopOut, *label, Some(to), Did::Browser));
     let buttons: Vec<_> = [save, browser].into_iter().flatten().collect();
     let room_for = if buttons.is_empty() { Vec2::ZERO } else { vec2(buttons.len() as f32 * (BUTTON + GAP) + GAP, BUTTON + 2.0 * GAP) };
     let label = format!("{}, {}", tl!("Picture"), over.said.replace('\n', ", "));
-    let (rect, resp) = image(p, c, ui, file, shape, &label, room_for, acts)?;
+    let (rect, resp) = image(p, ui, picture, shape, &label, room_for)?;
     let mut did = resp.clicked().then_some(Did::Open);
-    let pointed = ui.rect_contains_pointer(rect) || resp.has_focus();
+    let pointed = ui.rect_contains_pointer(rect) || resp.has_focus() || ui.input(egui::InputState::has_touch_screen);
     let mut right = rect.right() - GAP;
     for (icon, label, to, what) in buttons {
         let at = Rect::from_min_size(egui::pos2(right - BUTTON, rect.bottom() - GAP - BUTTON), vec2(BUTTON, BUTTON));
@@ -188,7 +197,7 @@ pub(super) fn alone(
         ui.painter().galley(at.min + vec2(5.0, 3.0), g, p.t.text);
     }
     resp.on_hover_text(over.said);
-    Some(did)
+    Some((rect, did))
 }
 
 /// Whether a quote has a slot for the small preview of `file`: unless it can't be had.

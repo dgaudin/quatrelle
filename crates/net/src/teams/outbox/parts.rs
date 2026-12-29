@@ -439,7 +439,7 @@ fn not_sent(w: &mut Worker, op: &mut OpRecord, why: Unsent, code: Option<String>
 pub(crate) fn uploaded(w: &mut Worker, done: Done, now: Instant) {
     let (seq, part) = match &done {
         Done::Sent { seq, part, .. } | Done::Uploaded { seq, part, .. } | Done::NotUploaded { seq, part, .. } => (*seq, *part),
-        Done::Saved { .. } | Done::NotSaved { .. } => return,
+        Done::Saved { .. } | Done::NotSaved { .. } | Done::Shown { .. } => return,
     };
     let going = |o: &OpRecord| o.state == OpState::Waiting && matches!(o.parts.get(part), Some(PartRecord::File { up: None, .. }));
     let Some(mut op) = w.copy.as_ref().and_then(|c| c.op_at(seq)).filter(going) else {
@@ -501,7 +501,7 @@ pub(crate) fn uploaded(w: &mut Worker, done: Done, now: Instant) {
                 UploadFail::Cancelled => {}
             }
         }
-        Done::Saved { .. } | Done::NotSaved { .. } => {}
+        Done::Saved { .. } | Done::NotSaved { .. } | Done::Shown { .. } => {}
     }
 }
 

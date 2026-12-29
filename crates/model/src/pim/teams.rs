@@ -22,7 +22,7 @@ pub use meeting::*;
 pub use op::*;
 pub use outside::{
     OUTSIDE_MAX, OutsideAddress, Reached, chat_of_meeting, foreign_drive, member_person, once_each, outside_address, outside_address_ok, own_domains,
-    own_drive, own_drive_page, person_key, person_ok, personal_address, plain_domain, same_meeting, teams_new_chat_link, typed_person,
+    own_drive, own_drive_page, person_key, person_ok, personal_address, plain_domain, same_meeting, shown_image, teams_new_chat_link, typed_person,
 };
 pub use settings::*;
 pub use text::{Block, BlockKind, ChatText, Run};
@@ -376,7 +376,8 @@ impl<'a> Requote<'a> {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Attachment {
-    /// A shared file (OneDrive, SharePoint): its address, never fetched without the user's action.
+    /// A shared file (OneDrive, SharePoint): its address, never fetched without the user's action, but
+    /// for the image of one that is shown with its message ([`shown_image`]).
     File { id: String, name: String, url: String, size: Option<u64> },
     /// A file shared through Talk: where it lives on the server (`path`), a link to it, never
     /// fetched without the user's action.
@@ -608,6 +609,13 @@ pub enum Picture {
     Outside {
         url: String,
     },
+    /// The image of a file shared in a message, small when it can be had so ([`shown_image`] says which
+    /// files have one): `attachment` is the file's id in the message.
+    File {
+        chat: String,
+        message: String,
+        attachment: String,
+    },
     /// The preview of an image shared in a Talk room (`room`: its row's id), asked of the user's
     /// own server by the file's number, for what the window shows.
     Shared {
@@ -619,6 +627,16 @@ pub enum Picture {
     Avatar {
         hash: String,
     },
+}
+
+impl Picture {
+    /// The Teams chat whose message shows it: it is shown, and asked for, only while that chat is open.
+    pub fn of_chat(&self) -> Option<&str> {
+        match self {
+            Picture::Hosted { chat, .. } | Picture::File { chat, .. } => Some(chat),
+            Picture::Photo { .. } | Picture::Outside { .. } | Picture::Shared { .. } | Picture::Avatar { .. } => None,
+        }
+    }
 }
 
 /// Where the connection to Teams stands.
