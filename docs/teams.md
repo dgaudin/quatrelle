@@ -996,10 +996,11 @@ someone to a conversation there already, a meeting begun at once from a conversa
 between two paragraphs of a message (they go with the message, not in its text) are not there yet. For
 those, use Open in Teams.
 
-**To confirm on a real account: the images of the files.** Shown with their messages against a fake Graph
-only, from what Microsoft documents: a file's thumbnail is asked for at
+**The images of the files** were seen with their messages on a work account: a file one shared oneself, and
+one a colleague shared, so `Files.Read.All` is enough for both. A file's thumbnail is asked for at
 `/shares/{the file's address, encoded}/driveItem/thumbnails/0/large/content` (the biggest of the sizes
-Graph names, 800 pixels on its longest side), and answered by a redirect to its address.
+Graph names, 800 pixels on its longest side), and answered by a redirect to its address. Another
+organisation's may answer otherwise:
 
 - That `/shares/…/driveItem` takes `thumbnails` as `/me/drive/items/…` does: Microsoft's page lists the
   latter only. If it doesn't, the file itself is fetched, as **Open** fetches it, and an image over 10 MB
@@ -1009,7 +1010,6 @@ Graph names, 800 pixels on its longest side), and answered by a redirect to its 
   `*.sharepoint.com`. Quatrelle follows the latter alone, as for any download: elsewhere, it says so in its
   log ("a file's thumbnail isn't on Microsoft's file hosts") and fetches the files themselves in that run, so an
   image over 10 MB isn't shown.
-- That `Files.Read.All` is enough for a file a colleague shared in the conversation, as it is to open it.
 
 ## 9. Sending the result back
 
