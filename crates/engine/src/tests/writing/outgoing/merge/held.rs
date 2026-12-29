@@ -132,3 +132,15 @@ fn what_doesnt_wait_and_an_account_gone() {
     assert!(s.compose.iter().chain(&s.composes).any(|c| c.merge.is_some() && c.error.is_some()), "written again, with why");
     done_with(s);
 }
+
+/// One kept back with nothing agreed to isn't taken for one that went: it's there again.
+#[test]
+fn with_nothing_agreed_to_it_comes_back() {
+    let (mut s, _) = held("merge-held-unagreed");
+    s.held_sends[0].held_accept = None;
+    later(&mut s, 10);
+    assert!(s.outbox.is_empty() && s.held_sends().is_empty());
+    let back = s.compose.iter().chain(&s.composes).find(|c| c.merge.is_some()).expect("written again");
+    assert_eq!(back.error.as_deref(), Some(why("the mail merge's list changed")));
+    done_with(s);
+}

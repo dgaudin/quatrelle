@@ -115,10 +115,14 @@ impl Session {
         Ok(serde_json::json!({ "merging": id, "messages": count }))
     }
 
-    /// The mail merge being written, kept back until now, goes. What was agreed to is what goes:
-    /// its list or its text another since (a contact changed), none of it does, and it's said.
-    pub(in crate::session) fn send_held_merge(&mut self, accepted: &str) -> CmdResult {
-        let said = self.send_merge(true, Some(accepted), false)?;
+    /// The message being written, kept back until now, goes. Of a mail merge, what was `accepted`
+    /// is what goes: its list or its text another since (a contact changed), or nothing agreed to,
+    /// none of it does, and it's said (its summary is no departure).
+    pub(in crate::session) fn send_held(&mut self, accepted: Option<&str>) -> CmdResult {
+        let said = match accepted {
+            Some(accepted) => self.send_merge(true, Some(accepted), false)?,
+            None => self.send_compose(true, true, false)?,
+        };
         if said.get("merge").is_some() { Err(CmdError::Failed(refusals::CHANGED.into())) } else { Ok(said) }
     }
 

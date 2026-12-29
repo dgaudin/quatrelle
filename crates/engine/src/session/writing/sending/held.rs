@@ -122,14 +122,17 @@ impl Session {
     fn let_go_held(&mut self, id: u64) {
         let Some(mut c) = self.take_held(id) else { return };
         let accepted = c.held_accept.take();
+        // Shown encrypted as it was sent: never in clear since, were someone's key gone meanwhile.
+        if c.encrypt {
+            c.encrypt_auto = false;
+        }
         let removed = self.account(&c.account).is_none();
         let writing = self.compose.as_ref().map(|c| c.id);
         self.composes.push(c);
         self.activate_compose(id);
         let gone = match accepted {
             _ if removed => Err(CmdError::Failed("the sending account is gone".into())),
-            Some(accepted) => self.send_held_merge(&accepted),
-            None => self.send_compose(true, true, false),
+            _ => self.send_held(accepted.as_deref()),
         };
         if self.compose.as_ref().is_some_and(|c| c.id == id) {
             match gone {

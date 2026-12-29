@@ -534,3 +534,27 @@ fn a_version_6_key_kept_from_before_is_read_again() {
     assert_eq!(people.keys["vera@example.org"].info.key_id, fingerprint[..16], "written so: read once");
     done(s);
 }
+
+/// Encrypted because everyone could be written to so, as it was sent. Someone's key forgotten while
+/// it was kept back, it doesn't go in clear: it's there again, still to be encrypted, with why.
+#[test]
+fn a_key_gone_while_kept_back_sends_nothing_in_clear() {
+    let (mut s, _) = with_key("pgp-held-gone");
+    s.interactive = true;
+    s.run("options.undoSend", &json!({"seconds": 5})).unwrap();
+    s.run("pgp.importPublic", &json!({"data": bo_key().public})).unwrap();
+    s.run("view.encryptWhenPossible", &json!({"on": true})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "Bo <bo@studio.example>", "subject": "Plan", "body": "Hi."})).unwrap();
+    let said = s.run("compose.send", &json!({"undoable": true})).unwrap();
+    assert!(said.get("held").is_some() && s.held_sends()[0].encrypt && s.held_sends()[0].encrypt_auto, "encrypted without being asked: {said}");
+    s.run("pgp.forgetPublic", &json!({"email": "bo@studio.example"})).unwrap();
+    let before = last_sent(&s);
+    s.set_clock(s.clock.now + 5, 0);
+    s.tick();
+    assert!(s.held_sends().is_empty() && last_sent(&s) == before, "nothing went");
+    assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::Pgp { .. })));
+    let c = s.all_composes().find(|c| c.subject == "Plan").expect("written again");
+    assert!(c.encrypt && !c.sending && c.error.as_deref().is_some_and(|e| e.contains("bo@studio.example")), "{:?}", c.error);
+    done(s);
+}
