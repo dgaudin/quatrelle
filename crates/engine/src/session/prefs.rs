@@ -551,8 +551,8 @@ pub struct Prefs {
     /// The accounts kept from agents, by id: what agents read leaves them out.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub agents_hidden: Vec<String>,
-    /// The highest number an account removed had (`a5`: 5): no account added later has its id, which
-    /// rules and settings may still name.
+    /// The highest number an account added or removed had (`a5`: 5): none added later has the id of one
+    /// removed, which rules and settings may still name.
     #[serde(skip_serializing_if = "is_zero")]
     pub accounts_gone: usize,
     /// The items of saved lists that this version couldn't read (written by a newer one), as

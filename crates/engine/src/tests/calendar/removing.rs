@@ -248,5 +248,12 @@ fn an_account_gone_takes_what_was_chosen_for_it() {
     let mut old = Session::blank();
     let rule = quatrelle_model::organize::Rule { name: "To the office".into(), account: Some("a1".into()), ..Default::default() };
     old.rules.push(rule);
-    assert_ne!(add(&mut old, "dan@example.org"), "a1");
+    old.prefs.scam_accounts.insert("a2".into());
+    old.prefs.hidden_calendars.insert("a2/shared:bob@example.org".into());
+    assert_eq!(add(&mut old, "dan@example.org"), "a2");
+    assert!(old.prefs.scam_accounts.is_empty() && old.prefs.hidden_calendars.is_empty(), "nor what it left under this one");
+    // A count no one could have come to: a damaged file. Accounts are still added, each its own.
+    old.prefs.accounts_gone = usize::MAX;
+    let (one, other) = (add(&mut old, "eve@example.org"), add(&mut old, "fay@example.org"));
+    assert!(one != other && old.accounts.len() == 3, "{one} {other}");
 }

@@ -8,7 +8,8 @@ use super::*;
 
 impl Prefs {
     /// Forgets what is kept of account `id`: the scam check's reading of its mail (allowed account
-    /// by account), its calendars' marks, its folders' lists, its Nextcloud's folders.
+    /// by account), its calendars' marks, its folders' lists, its Nextcloud's folders. Its number is
+    /// counted.
     pub(crate) fn forget_account(&mut self, id: &str) {
         if let Some(n) = id.strip_prefix('a').and_then(|n| n.parse::<u32>().ok()) {
             self.accounts_gone = self.accounts_gone.max(usize::try_from(n).unwrap_or(0));

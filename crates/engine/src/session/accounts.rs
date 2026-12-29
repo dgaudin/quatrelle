@@ -38,6 +38,9 @@ pub(super) enum Leaves {
     Outbox,
 }
 
+/// The most accounts ever counted as removed.
+const MOST_ACCOUNTS: usize = 1_000_000;
+
 impl Session {
     /// Add an account (the password goes to the keychain through the `Start` job).
     /// Whether an account for `email` on these servers would send its password to one found
@@ -116,15 +119,19 @@ impl Session {
     /// An id no account has, nor one whose Outbox is being handed over ([`Session::outbox_moves`]):
     /// its files are still there.
     /// The id of an account to add: never that of one removed, whose rules (one may forward mail), marks
-    /// and permissions would be taken for the new one's.
-    pub(super) fn new_account_id(&self) -> String {
-        let mut n = self.accounts.len().max(self.prefs.accounts_gone).saturating_add(1);
+    /// and permissions would be taken for the new one's. Those an earlier version left under it, when it
+    /// gave the ids again, are forgotten.
+    pub(super) fn new_account_id(&mut self) -> String {
+        // (Bounded: a damaged settings file may count anything.)
+        let mut n = self.accounts.len().max(self.prefs.accounts_gone.min(MOST_ACCOUNTS)).saturating_add(1);
         let ruled = |id: &str| self.rules.iter().any(|r| r.account.as_deref() == Some(id));
         let taken = |id: &str| self.accounts.iter().any(|a| a.config.id == id) || self.outbox_moves.iter().any(|(f, t)| f == id || t == id);
         while taken(&format!("a{n}")) || ruled(&format!("a{n}")) {
             n = n.saturating_add(1);
         }
-        format!("a{n}")
+        let id = format!("a{n}");
+        self.prefs.forget_account(&id);
+        id
     }
 
     /// Open an Outlook data file (`.pst`): a new account on this computer, named after the file,
