@@ -34,6 +34,23 @@ fn a_teams_invitations_join_link_survives_as_text() {
     assert!(event.links().contains(&"https://aka.ms/JoinTeamsMeeting".to_string()), "{text}");
 }
 
+/// A link's address says what it likes: made text, it brings none of the control characters a terminal
+/// would take for orders (RUSTSEC-2026-0736), and stays as it was written otherwise.
+#[test]
+fn a_links_address_brings_no_control_character_into_the_text() {
+    for html in [
+        "<p>Hi</p><a href=\"https://x.example/\u{1b}]8;;https://y.example\u{7}?a=%3a&b=1\">words</a>",
+        "<p>Hi</p><a href=\"https://x.example/&#27;[2J&#7;?a=%3a&b=1\">words</a>",
+        "<p>H\u{1b}[31mi</p><a href=\"https://x.example/?a=%3a&b=1\">wor\u{8}ds</a>",
+    ] {
+        let text = html_to_text(html);
+        assert!(text.contains("https://x.example/") && text.contains("?a=%3a&b=1") && text.contains("words"), "{text:?}");
+        for said in [text, html_to_plain(html), crate::html::html_preview(html)] {
+            assert!(!said.chars().any(|c| c.is_control() && c != '\n'), "{said:?}");
+        }
+    }
+}
+
 use super::outgoing::{MAX_CID, seven_bit};
 use super::*;
 

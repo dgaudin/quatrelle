@@ -19,7 +19,7 @@ pub(crate) fn html_to_words(html: &str) -> String {
         html2text::config::with_decorator(html2text::render::TrivialDecorator::new()).raw_mode(true).string_from_read(html.as_bytes(), 400)
     });
     match result {
-        Ok(Ok(s)) => tidy_text(&s),
+        Ok(Ok(s)) => as_text(&s),
         _ => String::new(),
     }
 }
@@ -52,6 +52,13 @@ pub(crate) fn html_preview(html: &str) -> String {
     out
 }
 
+/// What the converter wrote, tidied ([`tidy_text`]) and without control characters: a link's address,
+/// written whole as a footnote, can hold some, which a terminal takes for orders (RUSTSEC-2026-0736).
+fn as_text(s: &str) -> String {
+    let of_text = |c: char| !c.is_control() || matches!(c, '\n' | '\t');
+    if s.chars().all(of_text) { tidy_text(s) } else { tidy_text(&s.chars().filter(|c| of_text(*c)).collect::<String>()) }
+}
+
 /// HTML → readable text. Never panics; returns an empty string when conversion fails.
 pub fn html_to_text(html: &str) -> String {
     let html = match html.char_indices().nth(HTML_MAX) {
@@ -66,7 +73,7 @@ pub fn html_to_text(html: &str) -> String {
     // `│` rules (issue #41).
     let result = std::panic::catch_unwind(|| html2text::config::plain().no_table_borders().string_from_read(html.as_bytes(), 400));
     match result {
-        Ok(Ok(s)) => tidy_text(&s),
+        Ok(Ok(s)) => as_text(&s),
         _ => String::new(),
     }
 }
@@ -88,7 +95,7 @@ pub(crate) fn html_to_plain_max(html: &str, max: usize) -> String {
     let html = html.as_ref();
     let result = std::panic::catch_unwind(|| html2text::config::plain_no_decorate().string_from_read(html.as_bytes(), 400));
     match result {
-        Ok(Ok(s)) => tidy_text(&s),
+        Ok(Ok(s)) => as_text(&s),
         _ => String::new(),
     }
 }

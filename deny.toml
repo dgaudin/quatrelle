@@ -44,13 +44,16 @@ ignore = [
     # gtk 0.18 brings in glib 0.18 for the `drag` crate (dragging mail out to other Linux apps).
     # The flagged `VariantStrIter` is never called here, and no `drag` release has moved on yet.
     { id = "RUSTSEC-2024-0429", reason = "glib via drag's gtk 0.18; VariantStrIter unused" },
-    # A D-Bus message with a header field nobody knows (or, before zbus 6, a flag) cuts a program off
+    # A D-Bus message with a header field nobody knows (or, before the fix, a flag) cuts a program off
     # from the bus. Quatrelle's own zbus, its notifications' and its tray icon's, is one with the fix
-    # (6.9, tried in `desktop/tray/unknown_field.rs`). Two older ones have no fix and wait for the
-    # crates that bring them: zbus 5 with AccessKit (a program of the same user could cut the screen
-    # reader off until the next start), and zbus 4 with keyring 3.6 (which connects anew for each
-    # password).
-    { id = "RUSTSEC-2026-0724", reason = "zbus 5 via AccessKit and zbus 4 via keyring; the bus is the user's own" },
+    # (6.9, tried in `desktop/tray/unknown_field.rs`), and so is AccessKit's (5.19.1). An older one has
+    # none and waits for the crate that brings it: zbus 4 with keyring 3.6, which connects anew for
+    # each password.
+    { id = "RUSTSEC-2026-0724", reason = "zbus 4 via keyring; the bus is the user's own" },
+    # html2text writes a link's address in its footnotes as it came, control characters included, and
+    # its fix (0.17.5) escapes the address again: `%3a` becomes `%253a`, and a meeting's link no longer
+    # joins it. Kept at 0.17.4, the text it makes stripped of them (`mime/src/html/plain.rs`, `as_text`).
+    { id = "RUSTSEC-2026-0736", reason = "control characters removed from html2text's text; its fix breaks links" },
 ]
 
 # Licences (see CLAUDE.md, clean room): only the permissive ones below pass. Copyleft licences
