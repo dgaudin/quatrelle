@@ -162,11 +162,13 @@
               session</em> under logon security: Quatrelle uses the ticket <code>kinit</code> gave you. This was tried on Linux with
               a grommunio server and a domain run by Samba. The steps are on the page about
               <a href="../exchange-linux/#own-server">Exchange on Linux</a>.</p>
-            <p><strong>On your organisation’s own sign-in page, in principle.</strong> When grommunio runs in its <code>oidc</code> mode, with
-              Keycloak for instance, tick <strong>Sign in on your organisation’s own page</strong> and give the page’s address and the
-              client ID. The administrator creates a public client with PKCE (S256), as
-              <a href="https://github.com/dgaudin/quatrelle/blob/main/docs/oauth.md">described here</a>. This has been tested against simulated servers only: a real grommunio must
-              still confirm it.</p>
+            <p><strong>On your organisation’s own sign-in page, yes, with gromox 3.15 or later.</strong> gromox is grommunio’s mail server.
+              Its administrator sets <code>http_auth_outlook</code> to <code>mixed</code> or <code>oidc</code>, names the page to trust (a
+              Keycloak realm, for instance) and creates a public client with PKCE (S256) there for Quatrelle, as
+              <a href="https://github.com/dgaudin/quatrelle/blob/main/docs/oauth.md">described here</a>. You then type your address: Quatrelle finds the page, says where it is, and
+              opens it once you agree.</p>
+            <p>This was tried on a real grommunio server, with Keycloak. That server’s gromox had changes of its own. From its source
+              code, the published 3.15 has all that Quatrelle needs, but it hasn’t been tried unchanged.</p>
           </section>
 
           <section aria-labelledby="works">

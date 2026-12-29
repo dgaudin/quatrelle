@@ -163,11 +163,14 @@
               <em>Session de cet ordinateur</em> dans la sécurité de la connexion&nbsp;: Quatrelle se sert du ticket donné par
               <code>kinit</code>. Cela a été essayé sous Linux, avec un serveur grommunio et un domaine tenu par Samba. La marche à
               suivre est sur la page <a href="../../fr/exchange-linux/#serveur">Exchange sous Linux</a>.</p>
-            <p><strong>Sur la page de connexion de votre organisation, en principe.</strong> Quand grommunio fonctionne en mode
-              <code>oidc</code>, avec Keycloak par exemple, cochez <strong>Se connecter sur la page de votre organisation</strong>, puis
-              donnez l’adresse de cette page et l’ID du client. L’administrateur crée un client public avec PKCE (S256), comme
-              <a href="https://github.com/dgaudin/quatrelle/blob/main/docs/oauth.md">expliqué ici</a> (en anglais). Cela n’a été essayé que sur des serveurs simulés&nbsp;: un vrai grommunio
-              doit encore le confirmer.</p>
+            <p><strong>Sur la page de connexion de votre organisation, oui, à partir de gromox 3.15.</strong> gromox est le serveur de
+              courrier de grommunio. Son administrateur règle <code>http_auth_outlook</code> sur <code>mixed</code> ou <code>oidc</code>,
+              indique la page à laquelle se fier (un domaine Keycloak, par exemple) et y crée un client public avec PKCE (S256) pour
+              Quatrelle, comme <a href="https://github.com/dgaudin/quatrelle/blob/main/docs/oauth.md">expliqué ici</a> (en anglais). Il vous suffit ensuite de taper votre adresse&nbsp;:
+              Quatrelle trouve la page, dit où elle se trouve et l’ouvre quand vous acceptez.</p>
+            <p>Cela a été essayé sur un vrai serveur grommunio, avec Keycloak. Le gromox de ce serveur avait des modifications qui lui
+              sont propres. D’après son code source, la version 3.15 publiée contient tout ce qu’il faut à Quatrelle, mais elle n’a pas
+              été essayée telle quelle.</p>
           </section>
 
           <section aria-labelledby="ce-qui-marche">

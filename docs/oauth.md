@@ -143,8 +143,10 @@ What the administrator creates at the provider (Keycloak, Entra ID, grommunio's 
    token is for, and an **`email` claim** in the ID token: Quatrelle checks the token's issuer,
    audience, expiry and nonce, and that its `email` is the account's own address, before it uses
    it. A token for anyone else is refused.
-4. For grommunio: the server run in its `oidc` mode, with the provider's realm as the issuer and
-   EWS set to answer `Bearer`.
+4. For grommunio, gromox 3.15 or later: `http_auth_outlook` set to `mixed` (a password is still
+   taken) or `oidc` (it no longer is), with the provider's realm as `oidc_issuer` and the
+   audience above in `oidc_audiences`. It is off by default. A proxy in front of it has to pass
+   `/adfs/` on, with the `Host` header, or the page isn't found.
 
 Once the page is confirmed, Quatrelle asks the issuer only for `https://<issuer>/.well-known/openid-configuration`, and sends
 the token only to the issuer's own token endpoint (and its own revocation endpoint, below), the
