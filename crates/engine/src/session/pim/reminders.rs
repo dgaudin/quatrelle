@@ -45,8 +45,16 @@ const REMINDERS_MAX: usize = 200;
 /// An event's reminder, in minutes before its start: its own field (`CalEvent::reminder`, which
 /// its `VALARM` is read into and written from, and which Exchange reads and writes); or, for one
 /// made elsewhere with an alarm still among its `extra` lines, that alarm.
-fn reminder_of(e: &CalEvent) -> Option<i64> {
+pub(super) fn reminder_of(e: &CalEvent) -> Option<i64> {
     e.reminder.or_else(|| ical::reminder_minutes(e))
+}
+
+/// What the reminder's key of an event or a task names: its account, its uid (which may hold any
+/// character), and its time. `None` for a message's.
+fn named(key: &str) -> Option<(&str, &str, i64)> {
+    let (account, rest) = key.split_once('|')?;
+    let (uid, at) = rest.rsplit_once('|')?;
+    (!uid.starts_with("mail|")).then_some((account, uid, at.parse().ok()?))
 }
 
 impl Session {
@@ -210,9 +218,10 @@ impl Session {
                 continue;
             }
             // A task's reminder is taken off the task, as Outlook does (and Exchange learns it).
-            let uid = k.split('|').nth(1).unwrap_or_default();
-            let off = (self.task_ref(uid).is_some() && self.update_task(uid, TaskChange { reminder: Some(None), ..Default::default() }).is_ok())
-                || self.turn_off_reminder_of_single(k);
+            let task = named(k).filter(|(account, uid, _)| self.task_in(account, uid).is_some());
+            let off = task.is_some_and(|(account, uid, _)| {
+                self.update_task_in(account, uid, TaskChange { reminder: Some(None), ..Default::default() }).is_ok()
+            }) || self.turn_off_reminder_of_single(k);
             if off {
                 self.prefs.reminders.remove(k);
                 // A snooze still waiting for the server is overtaken.
@@ -241,14 +250,15 @@ impl Session {
     /// False for anything else (a series or one of its occurrences, an event not found, a
     /// calendar that can't be changed): that one is answered per occurrence.
     fn turn_off_reminder_of_single(&mut self, key: &str) -> bool {
-        let mut parts = key.rsplitn(3, '|');
-        let (Some(_), Some(uid), Some(account)) = (parts.next(), parts.next(), parts.next()) else { return false };
-        let Some(p) = self.pim.get_mut(account) else { return false };
+        let Some((account, uid, _)) = named(key) else { return false };
+        let Some(p) = self.pim.get(account) else { return false };
         if p.events.iter().any(|e| e.event.uid == uid && (e.event.rrule.is_some() || e.event.recurrence_id.is_some())) {
             return false;
         }
         // Those `due_reminders` lists, as far as they can be changed.
-        let own: std::collections::HashSet<&str> = p.calendars.iter().filter(|c| c.is_own() && !c.read_only).map(|c| c.id.as_str()).collect();
+        let listed = |c: &&quatrelle_model::pim::CalendarInfo| c.is_own() && !c.read_only && !self.calendar_removed(account, &c.id);
+        let own: std::collections::HashSet<String> = p.calendars.iter().filter(listed).map(|c| c.id.clone()).collect();
+        let Some(p) = self.pim.get_mut(account) else { return false };
         let (mut off, mut to_send) = (false, false);
         for stored in p.events.iter_mut().filter(|e| e.event.uid == uid && own.contains(e.calendar.as_str()) && reminder_of(&e.event).is_some()) {
             let remote = stored.calendar != quatrelle_model::pim::LOCAL;
@@ -261,6 +271,18 @@ impl Session {
             self.after_pim_change(account, to_send);
         }
         off
+    }
+
+    /// An event of `account`'s given a reminder (`is`), or another than it had (`was`): the one
+    /// dismissed before was not this one, which rings. Not for what has begun already: an
+    /// occurrence that's over isn't said again.
+    pub(super) fn reminder_changed(&mut self, account: &str, uid: &str, was: Option<i64>, is: Option<i64>) {
+        if is.is_none() || was == is {
+            return;
+        }
+        let now = self.clock.now;
+        let its = |k: &str| named(k).is_some_and(|(a, u, at)| (a, u) == (account, uid) && at > now);
+        self.prefs.reminders.retain(|k, answer| *answer != 0 || !its(k));
     }
 
     /// Snooze a reminder until `until` (Unix seconds).
@@ -283,10 +305,7 @@ impl Session {
     /// ([`Self::turn_off_reminder_of_single`]). Nor is a calendar this account can't change.
     fn tell_server_reminder(&mut self, key: &str, snooze_until: Option<i64>, now: i64) {
         use quatrelle_model::pim::{LOCAL, MAX_REMINDER_ANSWERS, ReminderAnswer, is_web_calendar, shared_calendar_owner};
-        let mut parts = key.rsplitn(3, '|');
-        let (Some(occurrence), Some(uid), Some(account)) = (parts.next().and_then(|o| o.parse::<i64>().ok()), parts.next(), parts.next()) else {
-            return;
-        };
+        let Some((account, uid, occurrence)) = named(key) else { return };
         let Some(config) = self.account(account).map(|a| a.config.clone()) else { return };
         if config.is_local() {
             return;
@@ -344,10 +363,7 @@ impl Session {
 
     /// The answer waiting for the server for this reminder, if any, goes.
     fn forget_reminder_answer(&mut self, key: &str) {
-        let mut parts = key.rsplitn(3, '|');
-        let (Some(occurrence), Some(uid), Some(account)) = (parts.next().and_then(|o| o.parse::<i64>().ok()), parts.next(), parts.next()) else {
-            return;
-        };
+        let Some((account, uid, occurrence)) = named(key) else { return };
         if let Some(p) = self.pim.get_mut(account)
             && p.reminder_answers.iter().any(|a| a.uid == uid && a.occurrence == occurrence)
         {
@@ -394,10 +410,7 @@ impl Session {
     /// occurrence hasn't ended more than [`REMINDER_KEPT_AFTER_END`] ago (and a day to spare),
     /// the task isn't done and still reminds at that time.
     fn reminder_may_be_listed(&self, key: &str, now: i64) -> bool {
-        let mut parts = key.rsplitn(3, '|');
-        let (Some(at), Some(uid), Some(account)) = (parts.next().and_then(|t| t.parse::<i64>().ok()), parts.next(), parts.next()) else {
-            return false;
-        };
+        let Some((account, uid, at)) = named(key) else { return false };
         let Some(p) = self.pim.get(account) else { return false };
         let since = now.saturating_sub(REMINDER_KEPT_AFTER_END).saturating_sub(86_400);
         if let Some(t) = p.tasks.iter().map(|t| &t.task).find(|t| t.uid == uid) {

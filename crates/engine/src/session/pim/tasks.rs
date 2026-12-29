@@ -149,6 +149,12 @@ impl Session {
         self.pim.iter().find_map(|(a, p)| p.tasks.iter().find(|t| t.task.uid == uid).map(|t| TaskAt { account: a, task: &t.task, list: &t.list }))
     }
 
+    /// Task `uid` of `account`: the same one may be in another of the user's accounts too.
+    pub(super) fn task_in(&self, account: &str, uid: &str) -> Option<TaskAt<'_>> {
+        let (account, p) = self.pim.get_key_value(account)?;
+        p.tasks.iter().find(|t| t.task.uid == uid).map(|t| TaskAt { account, task: &t.task, list: &t.list })
+    }
+
     /// A copy of a task by its uid, with its account, to change or to keep
     /// ([`Session::task_ref`] to look at it).
     pub fn find_task(&self, uid: &str) -> Option<TaskRef> {
@@ -249,9 +255,11 @@ impl Session {
     /// kept on this computer): To Do keeps neither Private nor how far along it is, but done or
     /// not ([`TODO_DOESNT_KEEP`]), so the window doesn't offer them.
     pub fn task_on_to_do(&self, uid: &str) -> bool {
-        self.task_ref(uid).is_some_and(|t| {
-            matches!(self.task_list_server(t.account), Some(TaskListServer::Graph)) && !quatrelle_model::pim::is_local_task_list(t.list)
-        })
+        self.task_ref(uid).is_some_and(|t| self.list_on_to_do(t.account, t.list))
+    }
+
+    fn list_on_to_do(&self, account: &str, list: &str) -> bool {
+        matches!(self.task_list_server(account), Some(TaskListServer::Graph)) && !quatrelle_model::pim::is_local_task_list(list)
     }
 
     /// A new task in `list` of `account` (empty: the account's own); returns its uid.
@@ -293,22 +301,31 @@ impl Session {
 
     /// Change a task.
     pub fn update_task(&mut self, uid: &str, change: TaskChange) -> CmdResult {
+        let account = self.task_account(uid)?;
+        self.update_task_in(&account, uid, change)
+    }
+
+    /// Change task `uid` of `account` ([`Session::task_in`]).
+    pub(super) fn update_task_in(&mut self, account: &str, uid: &str, change: TaskChange) -> CmdResult {
         if change.subject.as_deref().is_some_and(|s| s.trim().is_empty()) {
             return Err(CmdError::Params("a task needs a subject".into()));
         }
-        let account = self.task_account(uid)?;
-        self.may_change(uid)?;
-        let list = self.task_ref(uid).map(|t| t.list.to_string()).unwrap_or_default();
-        self.not_kept(&account, &list, &change)?;
-        if let Some(parent) = change.parent.as_deref() {
-            self.may_be_step(uid, &account, &list, parent)?;
+        let Some(list) = self.task_in(account, uid).map(|t| t.list.to_string()) else {
+            return Err(CmdError::Params(format!("no task `{uid}`")));
+        };
+        if self.list_read_only(account, &list) {
+            return Err(CmdError::Disabled(LIST_READ_ONLY.into()));
         }
-        let remote = self.list_syncs(&account, &list);
-        let to_do = self.task_on_to_do(uid);
-        let makes_next = !self.server_repeats(&account) || quatrelle_model::pim::is_local_task_list(&list);
+        self.not_kept(account, &list, &change)?;
+        if let Some(parent) = change.parent.as_deref() {
+            self.may_be_step(uid, account, &list, parent)?;
+        }
+        let remote = self.list_syncs(account, &list);
+        let to_do = self.list_on_to_do(account, &list);
+        let makes_next = !self.server_repeats(account) || quatrelle_model::pim::is_local_task_list(&list);
         let clock = self.clock;
         let (now, today) = (clock.now, quatrelle_model::dates::today(&clock));
-        let p = self.pim_mut(&account);
+        let p = self.pim_mut(account);
         let Some(t) = p.tasks.iter_mut().find(|t| t.task.uid == uid) else { return Err(CmdError::Params(format!("no task `{uid}`"))) };
         // What To Do doesn't keep: taken, the next read undid it without a word. (It reads a
         // task completed as 100 %, any other as 0 %: those two are kept.)
@@ -353,7 +370,7 @@ impl Session {
             said["next"] = t.task.first_day().into();
             repeating::leave_done(p, copy, &list, remote);
         }
-        self.after_pim_change(&account, remote);
+        self.after_pim_change(account, remote);
         Ok(said)
     }
 

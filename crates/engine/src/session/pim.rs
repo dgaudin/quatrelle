@@ -685,7 +685,9 @@ impl Session {
             e.sequence = e.sequence.saturating_add(1);
         }
         let remote = stored.calendar != LOCAL;
+        let (was, is) = (reminders::reminder_of(&stored.event), reminders::reminder_of(&e));
         stored.change_to(e, remote);
+        self.reminder_changed(&account, &real, was, is);
         self.after_pim_change(&account, remote);
         Ok(serde_json::json!({"uid": real}))
     }
