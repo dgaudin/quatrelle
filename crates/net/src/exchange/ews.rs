@@ -39,6 +39,10 @@ pub const AUTODISCOVER: &str = quatrelle_model::EWS_AUTODISCOVER;
 /// Why a bearer client's 401 is final when the server offers no `Bearer` challenge: its words,
 /// matched so the worker doesn't refresh and replay once for nothing.
 pub(crate) const EWS_NO_BEARER: &str = "this server no longer takes your organisation's sign-in";
+
+/// What an account that signs in with a password says when the server announces its
+/// organisation's sign-in page alone.
+pub const EWS_NO_PASSWORD: &str = "this server takes no password, only your organisation's own sign-in page (OpenID Connect)";
 /// Largest answer accepted (message sources come base64-encoded inside).
 const MAX_ANSWER: usize = 96 << 20;
 /// Items asked about in one request.

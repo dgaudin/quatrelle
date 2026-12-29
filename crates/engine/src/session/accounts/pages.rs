@@ -17,8 +17,19 @@ pub(crate) struct Pages {
     asked: u64,
     /// The search under way, by its number, and its address (lower case).
     sought: Option<(u64, String)>,
-    /// The issuer found for an address (lower case), or none; oldest first.
-    found: VecDeque<(String, Option<String>)>,
+    /// What was found for the last addresses; oldest first.
+    found: VecDeque<Answer>,
+}
+
+/// What a search found.
+#[derive(Clone, Debug)]
+struct Answer {
+    /// The address (lower case).
+    email: String,
+    /// The page's issuer, or none.
+    issuer: Option<String>,
+    /// Its server takes a password too.
+    password: bool,
 }
 
 impl Session {
@@ -28,7 +39,7 @@ impl Session {
         let email = email.trim().to_ascii_lowercase();
         self.pages.asked = self.pages.asked.saturating_add(1);
         let find = self.pages.asked;
-        self.pages.found.retain(|(e, _)| *e != email);
+        self.pages.found.retain(|a| a.email != email);
         self.pages.sought = Some((find, email.clone()));
         self.jobs.push(Job::FindSignInPage { find, email });
         find
@@ -49,13 +60,22 @@ impl Session {
     /// The issuer found for `email`: `None` while it isn't known, `Some(None)` when its server
     /// announces none that can be proposed.
     pub fn sign_in_page(&self, email: &str) -> Option<Option<&str>> {
+        self.page_answer(email).map(|a| a.issuer.as_deref())
+    }
+
+    /// Whether the page found for `email` is the only way in: its server takes no password.
+    pub fn sign_in_page_alone(&self, email: &str) -> bool {
+        self.page_answer(email).is_some_and(|a| a.issuer.is_some() && !a.password)
+    }
+
+    fn page_answer(&self, email: &str) -> Option<&Answer> {
         let email = email.trim().to_ascii_lowercase();
-        self.pages.found.iter().find(|(e, _)| *e == email).map(|(_, i)| i.as_deref())
+        self.pages.found.iter().find(|a| a.email == email)
     }
 
     /// The network layer's answer to search `find`: kept only when that one is still under way,
     /// for that address.
-    pub(crate) fn sign_in_page_found(&mut self, find: u64, email: String, issuer: Option<String>) {
+    pub(crate) fn sign_in_page_found(&mut self, find: u64, email: String, issuer: Option<String>, password: bool) {
         if self.pages.sought.as_ref() != Some(&(find, email.clone())) {
             return;
         }
@@ -63,7 +83,7 @@ impl Session {
         while self.pages.found.len() >= PAGES_MAX {
             self.pages.found.pop_front();
         }
-        self.pages.found.push_back((email, issuer));
+        self.pages.found.push_back(Answer { email, issuer, password });
     }
 
     /// Leaves the account's check: nothing it says is heard any more, a page it waits for in the

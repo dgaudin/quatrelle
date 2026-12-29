@@ -333,7 +333,7 @@ impl Client {
             // A password client whose 401 offers only Bearer: the server wants the
             // organisation's sign-in page; nothing else is tried.
             if starts("Bearer") && !starts("NTLM") && !starts("Negotiate") && !starts("Basic") {
-                return Err(NetError::Auth("this server wants your organisation's sign-in page (its 401 offers only Bearer)".into()));
+                return Err(NetError::Auth(EWS_NO_PASSWORD.into()));
             }
             // An account set to Négocier or Kerberos tries Kerberos first when the server
             // offers `Negotiate`, even beside `NTLM` (Exchange offers both): Kerberos when its

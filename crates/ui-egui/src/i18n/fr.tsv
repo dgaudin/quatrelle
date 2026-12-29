@@ -5760,3 +5760,4 @@ Junk level	High	Élevé
 	A message hadn't gone yet: it's in Drafts	Un message n’était pas encore parti : il est dans Brouillons
 	{count} messages hadn't gone yet: they're in Drafts	{count} messages n’étaient pas encore partis : ils sont dans Brouillons
 	Undo send	Annuler l’envoi
+	this server takes no password, only your organisation's own sign-in page (OpenID Connect)	ce serveur n’accepte aucun mot de passe, seulement la page de connexion de votre organisation (OpenID Connect)

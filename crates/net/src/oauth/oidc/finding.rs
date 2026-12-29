@@ -42,15 +42,24 @@ const QUESTION: &str = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\
     <AcceptableResponseSchema>http://schemas.microsoft.com/exchange/autodiscover/outlook/responseschema/2006a</AcceptableResponseSchema>\
     </Request></Autodiscover>";
 
-/// The issuer of the page `email`'s organisation signs its accounts in on, when its Exchange server
+/// A page found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Found {
+    /// Its issuer.
+    pub issuer: String,
+    /// The server that announces it takes a password too.
+    pub password: bool,
+}
+
+/// The page `email`'s organisation signs its accounts in on, when its Exchange server
 /// announces one that can be proposed. `wanted` is asked before each request: another address
 /// typed meanwhile, nothing more is asked about this one.
-pub fn find_page(email: &str, wanted: &dyn Fn() -> bool) -> Option<String> {
+pub fn find_page(email: &str, wanted: &dyn Fn() -> bool) -> Option<Found> {
     find_page_within(email, wanted, SEARCH_DEADLINE)
 }
 
 /// [`find_page`], given up `within` that long.
-pub(crate) fn find_page_within(email: &str, wanted: &dyn Fn() -> bool, within: Duration) -> Option<String> {
+pub(crate) fn find_page_within(email: &str, wanted: &dyn Fn() -> bool, within: Duration) -> Option<Found> {
     let until = Instant::now().checked_add(within)?;
     let left = || until.checked_duration_since(Instant::now()).filter(|d| !d.is_zero());
     let domain = address_domain(email).filter(|d| d.contains('.'))?;
@@ -70,7 +79,8 @@ pub(crate) fn find_page_within(email: &str, wanted: &dyn Fn() -> bool, within: D
             continue;
         }
         // The first that asks for a sign-in is the domain's Exchange server: what it says stands.
-        let authority = authority_of(&authority_announced(&asked_by(&resp))?, &domain, &hosts)?;
+        let asked = asked_by(&resp);
+        let authority = authority_of(&authority_announced(&asked)?, &domain, &hosts)?;
         if !wanted() {
             return None;
         }
@@ -78,9 +88,15 @@ pub(crate) fn find_page_within(email: &str, wanted: &dyn Fn() -> bool, within: D
         let doc = send_within_unfollowed(&Request::get(&url, DISCOVERY_MAX), left()?).ok().filter(|r| r.status == 200)?;
         let issuer = issuer_in(&doc.body)?;
         log::info!("sign-in page: {} announces {}", url_host(&authority).unwrap_or_default(), url_host(&issuer).unwrap_or_default());
-        return Some(issuer);
+        return Some(Found { issuer, password: takes_a_password(&asked) });
     }
     None
+}
+
+/// Whether these `WWW-Authenticate` headers offer a sign-in that a password makes (NTLM,
+/// Kerberos, Basic).
+fn takes_a_password(headers: &[String]) -> bool {
+    challenges(headers).iter().any(|c| ["ntlm", "negotiate", "basic"].iter().any(|s| c.scheme.eq_ignore_ascii_case(s)))
 }
 
 /// An answer's `WWW-Authenticate` headers.

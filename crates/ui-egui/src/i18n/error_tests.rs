@@ -598,3 +598,18 @@ fn why_a_message_isnt_saved_as_msg_has_a_line_in_every_catalog() {
         }
     }
 }
+
+/// What a server that takes no password answers one: every catalog says it, whoever puts it (an
+/// account's check, or a sign-in).
+#[test]
+fn a_server_that_takes_no_password_is_said_in_every_catalog() {
+    let net = include_str!("../../../net/src/exchange/ews.rs");
+    let said = net.split_once("pub const EWS_NO_PASSWORD: &str = \"").and_then(|(_, rest)| rest.split_once('"')).unwrap().0;
+    for lang in LANGUAGES.iter().filter(|l| l.code != "en") {
+        assert!(lang.catalog().contains_key(said), "{}: no line for {said}", lang.code);
+    }
+    set_current(Lang::from_code("fr").unwrap_or(Lang::EN));
+    let told = error(&format!("sign-in failed: {said}"));
+    set_current(Lang::EN);
+    assert!(told.starts_with("l’identification a échoué : ce serveur n’accepte aucun mot de passe"), "{told}");
+}

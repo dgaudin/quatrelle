@@ -5758,3 +5758,4 @@ Outlook folder	Journal	履歴
 	A message hadn't gone yet: it's in Drafts	まだ送信されていなかったメッセージが 1 件あります。下書きにあります
 	{count} messages hadn't gone yet: they're in Drafts	まだ送信されていなかったメッセージが {count} 件あります。下書きにあります
 	Undo send	送信を取り消す
+	this server takes no password, only your organisation's own sign-in page (OpenID Connect)	このサーバーはパスワードを受け付けず、組織のサインインページ（OpenID Connect）だけを受け付けます

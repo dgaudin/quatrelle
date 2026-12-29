@@ -253,10 +253,12 @@ pub enum Event {
     /// The page an address's organisation signs its accounts in on ([`Job::FindSignInPage`] with
     /// this `find`): the issuer its Exchange server announces, or `None` when it announces none
     /// that can be proposed. Nothing was sent to the issuer yet: the user confirms it first.
+    /// `password`: that server takes a password too.
     SignInPageFound {
         find: u64,
         email: String,
         issuer: Option<String>,
+        password: bool,
     },
     /// Show this page in the browser (an OAuth sign-in page).
     OpenUrl {

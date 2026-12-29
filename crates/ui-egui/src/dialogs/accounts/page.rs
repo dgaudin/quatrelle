@@ -32,6 +32,8 @@ pub struct PageSearch {
     filled: Option<String>,
     /// The box was ticked: the fields are filled in once the page is known.
     fill: bool,
+    /// The page has just been found: brought into sight, wherever the window is scrolled.
+    into_sight: bool,
     /// The client ID's field takes the keyboard, what it holds selected.
     select_id: bool,
     /// The password's box takes the keyboard; and whether it had it last frame.
@@ -188,11 +190,18 @@ impl AccountForm {
         let found = found.to_string();
         if self.page.offered.as_deref() != Some(&email) {
             self.page.offered = Some(email);
+            self.page.into_sight = true;
             if self.oidc_client_id.trim().is_empty() {
                 self.oidc_client_id = OIDC_CLIENT_ID.to_string();
             }
         }
         Page::Found(found, shown)
+    }
+
+    /// Whether `page`, as it's shown, is the only way in: its server takes no password, so none is
+    /// asked for or tried unless the user says so.
+    pub(super) fn page_alone(&self, s: &Session, page: &Page) -> bool {
+        page.found() && s.sign_in_page_alone(&self.email)
     }
 
     /// A password instead: the search is left, the page put away, the password's box ready.
@@ -225,14 +234,18 @@ impl AccountForm {
             }
             Page::Found(issuer, shown) => {
                 ui.add_space(6.0);
-                self.found_ui(ui, s, t, issuer, shown, acts);
+                let at = self.found_ui(ui, s, t, issuer, shown, acts);
+                if std::mem::take(&mut self.page.into_sight) {
+                    ui.scroll_to_rect(at, None);
+                }
             }
         }
     }
 
-    /// The page found: where it is, the client ID it knows Quatrelle by, and its button.
-    fn found_ui(&mut self, ui: &mut Ui, s: &Session, t: &Tokens, issuer: &str, shown: &PageShown, acts: &mut Vec<Action>) {
-        egui::Frame::new().fill(t.chrome).corner_radius(8).inner_margin(Margin::same(10)).show(ui, |ui| {
+    /// The page found: where it is, the client ID it knows Quatrelle by, and its button. Where
+    /// it's drawn.
+    fn found_ui(&mut self, ui: &mut Ui, s: &Session, t: &Tokens, issuer: &str, shown: &PageShown, acts: &mut Vec<Action>) -> egui::Rect {
+        let frame = egui::Frame::new().fill(t.chrome).corner_radius(8).inner_margin(Margin::same(10)).show(ui, |ui| {
             let w = ui.available_width();
             ui.set_width(w);
             // Off the address's domain, whose page it is isn't known: only who announced it.
@@ -267,6 +280,7 @@ impl AccountForm {
                 }
             });
         });
+        frame.response.rect
     }
 }
 

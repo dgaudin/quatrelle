@@ -5760,3 +5760,4 @@ Outlook folder	Journal	Diario
 	A message hadn't gone yet: it's in Drafts	Un messaggio non era ancora partito: è in Bozze
 	{count} messages hadn't gone yet: they're in Drafts	{count} messaggi non erano ancora partiti: sono in Bozze
 	Undo send	Annulla l’invio
+	this server takes no password, only your organisation's own sign-in page (OpenID Connect)	questo server non accetta password, solo la pagina di accesso della tua organizzazione (OpenID Connect)

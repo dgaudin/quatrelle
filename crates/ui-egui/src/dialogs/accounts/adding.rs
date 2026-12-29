@@ -111,8 +111,8 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
             || f.on_session()
             || (!f.jmap && !f.ews && quatrelle_engine::model::microsoft_consumer(&f.email) && s.oauth_available.iter().any(|p| p == "microsoft"));
         // Nor is one asked while the organisation's page is looked for or shown, unless one is
-        // being typed.
-        let asked = page == Page::None || f.page.in_password || !f.password.0.is_empty();
+        // being typed; where the server takes none, one typed before is put away with its box.
+        let asked = page == Page::None || !f.page_alone(s, &page) && (f.page.in_password || !f.password.0.is_empty());
         f.page.in_password = false;
         if !browser_only && asked {
             ui.label(tl!("Password"));
@@ -367,6 +367,8 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
     let confirmed = !to_confirm || f.servers_confirmed;
     match (&f.found_source, s.discovered.get(&email)) {
         (Some(_), _) if to_confirm => {}
+        // What's looked up is IMAP's settings and a Microsoft 365 account's.
+        _ if f.ews || f.jmap => {}
         (Some(src), _) if f.found_for.as_deref() == Some(email.as_str()) => {
             ui.label(RichText::new(tf!("Settings found: {source}", source = src)).color(t.ok).small());
         }
@@ -459,8 +461,8 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         && !f.email.trim().is_empty()
         // A password, or the organisation's sign-in page with both its fields checked (typed: one
         // found has its own button, so that Enter never opens the browser there), or this
-        // computer's session, which needs nothing more.
-        && (!f.password.0.is_empty() && !f.oidc || f.oidc_ready() && !page.found() || f.on_session())
+        // computer's session, which needs nothing more. No password where the server takes none.
+        && (!f.password.0.is_empty() && !f.oidc && !f.page_alone(s, &page) || f.oidc_ready() && !page.found() || f.on_session())
         && (!f.jmap || !f.jmap_url.trim().is_empty())
         && confirmed;
     // Only while the form says what was checked: a field changed, Connect checks again.

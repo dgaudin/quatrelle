@@ -5770,3 +5770,4 @@ Outlook folder	Notes	便笺
 	A message hadn't gone yet: it's in Drafts	有一封邮件当时尚未发出：它在草稿中
 	{count} messages hadn't gone yet: they're in Drafts	有 {count} 封邮件当时尚未发出：它们在草稿中
 	Undo send	撤消发送
+	this server takes no password, only your organisation's own sign-in page (OpenID Connect)	此服务器不接受密码，只接受您组织的登录页面（OpenID Connect）

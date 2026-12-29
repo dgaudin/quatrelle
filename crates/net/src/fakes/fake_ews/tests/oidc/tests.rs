@@ -234,7 +234,7 @@ fn the_oidc_mode_refuses_a_password_even_on_an_open_connection() {
     until(
         &pool,
         "the sign-in page asked",
-        |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { error }, .. } if error.contains("organisation's sign-in page")),
+        |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { error }, .. } if error.contains(crate::ews::EWS_NO_PASSWORD)),
     );
     let d = data.lock().unwrap();
     assert_eq!(d.authorizations.len(), 1, "one attempt, nothing else tried: {:?}", d.authorizations);

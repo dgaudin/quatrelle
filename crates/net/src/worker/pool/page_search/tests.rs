@@ -76,7 +76,7 @@ fn the_pages_host_hears_nothing_before_the_click() {
     p.submit(Job::FindSignInPage { find: 7, email: email.into() });
     let seen = until(&p, "the page", |e| matches!(e, Event::SignInPageFound { .. }));
     assert!(
-        matches!(seen.as_slice(), [Event::SignInPageFound { find: 7, email: m, issuer: Some(i) }] if m == email && *i == issuer(&oidc)),
+        matches!(seen.as_slice(), [Event::SignInPageFound { find: 7, email: m, issuer: Some(i), .. }] if m == email && *i == issuer(&oidc)),
         "one event, the page"
     );
     std::thread::sleep(Duration::from_millis(300));

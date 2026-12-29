@@ -5760,3 +5760,4 @@ Outlook folder	Journal	업무 일지
 	A message hadn't gone yet: it's in Drafts	아직 나가지 않은 메시지가 있습니다. 임시 보관함에 있습니다
 	{count} messages hadn't gone yet: they're in Drafts	아직 나가지 않은 메시지가 {count}개 있습니다. 임시 보관함에 있습니다
 	Undo send	보내기 취소
+	this server takes no password, only your organisation's own sign-in page (OpenID Connect)	이 서버는 암호를 받지 않으며 조직의 로그인 페이지(OpenID Connect)만 받습니다

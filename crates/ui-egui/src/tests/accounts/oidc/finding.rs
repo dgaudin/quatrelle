@@ -71,10 +71,14 @@ fn checks(handed: &Handed) -> Vec<(quatrelle_engine::model::AccountConfig, bool)
     handed.borrow().iter().filter_map(checked).collect()
 }
 
-/// The network layer's answer to the last search.
+/// The network layer's answer to the last search, its server taking a password too.
 fn answered(ctx: &egui::Context, a: &mut MailApp, handed: &Handed, issuer: Option<&str>) {
+    told_of(ctx, a, handed, issuer, true);
+}
+
+fn told_of(ctx: &egui::Context, a: &mut MailApp, handed: &Handed, issuer: Option<&str>, password: bool) {
     let (find, email) = searches(handed).pop().expect("a search");
-    a.session.apply(MailEvent::SignInPageFound { find, email, issuer: issuer.map(str::to_string) });
+    a.session.apply(MailEvent::SignInPageFound { find, email, issuer: issuer.map(str::to_string), password });
     for _ in 0..3 {
         frame_sized(ctx, a, vec![], SIZE);
     }
@@ -330,7 +334,7 @@ fn another_address_leaves_the_search_and_what_it_found() {
     assert_eq!(form(&mut a).email, "ana@example.org.example");
     assert_eq!(searches(&handed).len(), 1, "looked for at each letter");
     assert!(handed.borrow().iter().any(|j| matches!(j, Job::StopFindingSignInPage)), "the first goes on");
-    a.session.apply(MailEvent::SignInPageFound { find: first, email: "ana@example.org".into(), issuer: Some(PAGE.into()) });
+    a.session.apply(MailEvent::SignInPageFound { find: first, email: "ana@example.org".into(), issuer: Some(PAGE.into()), password: true });
     frame_sized(&ctx, &mut a, key(Key::Tab), SIZE);
     for _ in 0..3 {
         frame_sized(&ctx, &mut a, vec![], SIZE);
@@ -381,6 +385,92 @@ fn a_password_typed_never_goes_with_the_page() {
     assert!(matches!(asked.as_slice(), [(_, false)]), "the password went with the page");
     assert!(crate::tests::wiped::was("typed-before"));
     assert!(form(&mut a).params().get("password").is_none(), "nor with the account");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A server that announces its page alone, chosen once the password was typed: the password isn't
+/// asked for any more, and neither Connect nor Enter tries it, until it's asked for by its button.
+#[test]
+fn a_server_that_takes_no_password_isnt_given_one() {
+    let (mut a, dir, ctx, handed) = started("page-alone");
+    a.ui.dialog = Some(Dialog::add_account_with("ana@example.org", true));
+    (form(&mut a).advanced, form(&mut a).password) = (true, "typed-before".into());
+    press(&ctx, &mut a, "Exchange server (EWS)");
+    assert!(form(&mut a).ews);
+    told_of(&ctx, &mut a, &handed, Some(PAGE), false);
+    let seen = texts(&ctx, &mut a);
+    assert!(seen.contains(GO) && seen.contains(BY_PASSWORD) && !seen.lines().any(|l| l == "Password"), "{seen}");
+    press(&ctx, &mut a, "Connect");
+    for _ in 0..3 {
+        frame_sized(&ctx, &mut a, key(Key::Enter), SIZE);
+    }
+    assert!(checks(&handed).is_empty(), "a password tried on a server that takes none");
+
+    // Asked for all the same: as it was typed, and Connect tries it.
+    press(&ctx, &mut a, BY_PASSWORD);
+    assert!(texts(&ctx, &mut a).lines().any(|l| l == "Password") && form(&mut a).password.0.as_str() == "typed-before");
+    press(&ctx, &mut a, "Connect");
+    assert!(matches!(checks(&handed).as_slice(), [(account, true)] if account.oidc().is_none()));
+
+    // A server that takes both: the password typed is there, and Connect goes with it.
+    handed.borrow_mut().clear();
+    adding(&ctx, &mut a, "bob@example.org");
+    form(&mut a).password = "typed-before".into();
+    told_of(&ctx, &mut a, &handed, Some(PAGE), true);
+    assert!(texts(&ctx, &mut a).lines().any(|l| l == "Password"));
+    press(&ctx, &mut a, "Connect");
+    assert!(matches!(checks(&handed).as_slice(), [(account, true)] if account.oidc().is_none()));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The mail settings no provider published are IMAP's: said for that kind of server, not for an
+/// Exchange or JMAP one.
+#[test]
+fn settings_not_published_are_said_for_imap_alone() {
+    const NONE: &str = "No published settings";
+    let (mut a, dir, ctx, _) = started("page-imap-words");
+    a.session.discovered.insert("ana@example.org".into(), Some((None, String::new())));
+    for (ews, jmap, said) in [(false, false, true), (true, false, false), (false, true, false)] {
+        a.ui.dialog = Some(Dialog::add_account_with("ana@example.org", true));
+        (form(&mut a).ews, form(&mut a).jmap) = (ews, jmap);
+        for _ in 0..4 {
+            frame_sized(&ctx, &mut a, vec![], SIZE);
+        }
+        assert_eq!(texts(&ctx, &mut a).contains(NONE), said, "ews {ews}, jmap {jmap}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// In a low window, the page found while its server is being chosen, further down, comes into sight.
+#[test]
+fn a_page_found_comes_into_sight() {
+    let low = egui::vec2(900.0, 480.0);
+    let (mut a, dir, ctx, handed) = started("page-in-sight");
+    a.ui.dialog = Some(Dialog::add_account_with("ana@example.org", true));
+    (form(&mut a).advanced, form(&mut a).ews) = (true, true);
+    for _ in 0..4 {
+        frame_sized(&ctx, &mut a, vec![], low);
+    }
+    // Down to the end of the window.
+    frame_sized(&ctx, &mut a, vec![Event::PointerMoved(egui::pos2(low.x / 2.0, low.y / 2.0))], low);
+    for _ in 0..30 {
+        let down = Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, -300.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Trackpad,
+            modifiers: Modifiers::NONE,
+        };
+        frame_sized(&ctx, &mut a, vec![down], low);
+    }
+    assert!(settled_text_at(&ctx, &mut a, "Email address", low).is_none(), "the window isn't low enough for this test");
+    let (find, email) = searches(&handed).pop().expect("a search");
+    a.session.apply(MailEvent::SignInPageFound { find, email, issuer: Some(PAGE.into()), password: false });
+    for _ in 0..60 {
+        frame_sized(&ctx, &mut a, vec![], low);
+    }
+    let at = settled_text_at(&ctx, &mut a, GO, low);
+    assert!(at.is_some_and(|at| (0.0..low.y).contains(&at.y)), "out of sight: {at:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -560,6 +650,7 @@ fn an_account_on_a_page_keeps_it() {
         find,
         email: "ana@example.org".into(),
         issuer: Some("https://login.example.net/realms/other".into()),
+        password: true,
     });
     frame_sized(&ctx, &mut a, vec![], SIZE);
     handed.borrow_mut().clear();
@@ -606,7 +697,7 @@ fn shown(a: &mut MailApp, state: &str, draw: &mut dyn FnMut(&mut MailApp)) {
     draw(a);
     let find = a.session.find_sign_in_page(EMAIL);
     if state != "searching" {
-        a.session.apply(MailEvent::SignInPageFound { find, email: EMAIL.into(), issuer: issuer.map(str::to_string) });
+        a.session.apply(MailEvent::SignInPageFound { find, email: EMAIL.into(), issuer: issuer.map(str::to_string), password: true });
     }
     draw(a);
     if state.contains("waiting") {

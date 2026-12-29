@@ -36,7 +36,7 @@ impl Pool {
     pub(super) fn find_sign_in_page(&self, find: u64, email: String) {
         self.wanted.search.store(find, Ordering::Relaxed);
         let (sink, last) = (self.sink.clone(), self.wanted.search.clone());
-        let none = Event::SignInPageFound { find, email: email.clone(), issuer: None };
+        let none = Event::SignInPageFound { find, email: email.clone(), issuer: None, password: true };
         // Working offline: nothing is asked of anyone.
         if self.offline {
             return self.sink.emit(none);
@@ -45,11 +45,12 @@ impl Pool {
             // What answers is a stranger's: a parser that gives up on it finds nothing, and the
             // window doesn't wait for ever.
             let looked = std::panic::AssertUnwindSafe(|| crate::oauth::oidc::finding::find_page(&email, &|| last.load(Ordering::Relaxed) == find));
-            let issuer = std::panic::catch_unwind(looked).unwrap_or_else(|_| {
+            let found = std::panic::catch_unwind(looked).unwrap_or_else(|_| {
                 log::warn!("sign-in page: looking for it stopped on an answer that couldn't be read");
                 None
             });
-            sink.emit(Event::SignInPageFound { find, email, issuer });
+            let (issuer, password) = found.map_or((None, true), |p| (Some(p.issuer), p.password));
+            sink.emit(Event::SignInPageFound { find, email, issuer, password });
         });
         if let Err(e) = spawned {
             log::warn!("sign-in page: {e}");

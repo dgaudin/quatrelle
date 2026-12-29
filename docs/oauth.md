@@ -102,7 +102,8 @@ old one and asks for a new one.
 **The page is found by itself.** Add an account, choose **Exchange server (EWS)**, type the address:
 before it asks for a password, Quatrelle looks for the page, as Outlook and phones do, and shows
 where it is — "You are going to sign in on auth.example.org". Nothing opens until **Sign in on this
-page** is clicked; **Use a password** and the page typed by hand stay there. A page that isn't on the
+page** is clicked; **Use a password** and the page typed by hand stay there. Where the server takes no
+password at all, one typed before is put away and isn't tried. A page that isn't on the
 address's own domain says so: that is usual, and worth a look. Nothing found, or no answer within 15
 seconds, leaves the window as it is without a search. In the settings of an account that is there
 already, ticking *Sign in on your organisation's own page* looks for it and fills in the two fields

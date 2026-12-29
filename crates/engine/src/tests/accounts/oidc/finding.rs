@@ -8,7 +8,7 @@ use super::*;
 const PAGE: &str = "https://auth.example.org/realms/exemple";
 
 fn found(find: u64, email: &str, issuer: Option<&str>) -> Event {
-    Event::SignInPageFound { find, email: email.into(), issuer: issuer.map(str::to_string) }
+    Event::SignInPageFound { find, email: email.into(), issuer: issuer.map(str::to_string), password: true }
 }
 
 fn ask(s: &mut Session, email: &str) -> Value {
@@ -39,6 +39,25 @@ fn a_page_is_asked_for_once_and_told() {
     assert_eq!(ask(&mut s, "ana@example.org"), off, "off the address's domain: said");
     assert_eq!(s.accounts.len(), accounts);
     assert!(s.run("account.findSignInPage", &json!({"email": "nobody"})).is_err() && s.run("account.findSignInPage", &json!({"email": 4})).is_err());
+    done(s);
+}
+
+/// A page is the only way in when its server takes no password: said for that address alone, and
+/// never when there's no page.
+#[test]
+fn a_page_whose_server_takes_no_password_is_the_only_way_in() {
+    let mut s = session("page-alone");
+    for (email, issuer, password, alone) in
+        [("ana@example.org", Some(PAGE), false, true), ("bob@example.org", Some(PAGE), true, false), ("cleo@example.org", None, false, false)]
+    {
+        assert!(!s.sign_in_page_alone(email), "not known yet");
+        let find = s.find_sign_in_page(email);
+        s.apply(Event::SignInPageFound { find, email: email.into(), issuer: issuer.map(str::to_string), password });
+        assert_eq!(s.sign_in_page_alone(email), alone, "{email}");
+    }
+    assert!(s.sign_in_page_alone(" Ana@Example.org ") && !s.sign_in_page_alone("other@example.org"));
+    s.find_sign_in_page("ana@example.org");
+    assert!(!s.sign_in_page_alone("ana@example.org"), "looked for anew");
     done(s);
 }
 

@@ -677,7 +677,7 @@ impl Session {
             }
             Event::AccountChecked { check, incoming, outgoing } => self.account_checked(check, incoming, outgoing),
             Event::KdcsProposed { email, proposal } => self.kdcs_proposed(email, proposal),
-            Event::SignInPageFound { find, email, issuer } => self.sign_in_page_found(find, email, issuer),
+            Event::SignInPageFound { find, email, issuer, password } => self.sign_in_page_found(find, email, issuer, password),
             Event::Discovered { email, config, source, unverified } => {
                 let email = email.trim().to_ascii_lowercase();
                 if unverified && config.is_some() {

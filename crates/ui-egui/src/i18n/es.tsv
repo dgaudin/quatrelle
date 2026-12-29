@@ -5761,3 +5761,4 @@ Outlook folder	Journal	Diario
 	A message hadn't gone yet: it's in Drafts	Un mensaje aún no había salido: está en Borradores
 	{count} messages hadn't gone yet: they're in Drafts	{count} mensajes aún no habían salido: están en Borradores
 	Undo send	Deshacer el envío
+	this server takes no password, only your organisation's own sign-in page (OpenID Connect)	este servidor no acepta contraseñas, solo la página de inicio de sesión de su organización (OpenID Connect)

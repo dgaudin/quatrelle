@@ -35,8 +35,12 @@ fn announces(doc: Doc) -> Front {
     Front::start(|port| Announced::new(vec![bearer(&format!("{}/oauth2/authorize", authority(port))), BASIC.into()], doc))
 }
 
-/// A search for an address whose Autodiscover hosts are these servers', in turn.
+/// The issuer a search finds for an address whose Autodiscover hosts are these servers', in turn.
 fn search(fronts: &[&Front], within: Duration) -> Option<String> {
+    searched(fronts, within).map(|p| p.issuer)
+}
+
+fn searched(fronts: &[&Front], within: Duration) -> Option<Found> {
     crate::stream::test_loopback(&[FRONT, MAIL, ELSEWHERE]);
     let email = address();
     let urls = fronts.iter().map(|f| f.autodiscover(FRONT)).collect();
@@ -72,6 +76,27 @@ fn the_page_is_found_from_the_challenge() {
             assert_eq!(find(&front).as_deref(), Some(ISSUER), "{what}, order {order}");
             assert_eq!(front.documents(), ["/adfs/.well-known/openid-configuration"], "{what}, order {order}: one document, the authority's");
         }
+    }
+}
+
+/// Whether the server takes a password too is told with its page: any sign-in a password makes,
+/// however it's written; one Quatrelle doesn't know isn't.
+#[test]
+fn a_page_says_whether_a_password_is_taken_too() {
+    for (beside, password) in [
+        (vec![], false),
+        (vec!["NTLM"], true),
+        (vec!["negotiate"], true),
+        (vec!["NTLM", "Negotiate"], true),
+        (vec![BASIC], true),
+        (vec!["Digest realm=\"mail\""], false),
+    ] {
+        let front = Front::start(|port| {
+            let mut all = vec![bearer(&format!("{}/oauth2/authorize", authority(port)))];
+            all.extend(beside.iter().map(ToString::to_string));
+            Announced::new(all, document(ISSUER))
+        });
+        assert_eq!(searched(&[&front], Duration::from_secs(10)), Some(Found { issuer: ISSUER.into(), password }), "{beside:?}");
     }
 }
 
