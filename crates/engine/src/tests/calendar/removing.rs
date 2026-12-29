@@ -180,3 +180,73 @@ fn an_exchange_accounts_removed_calendars_go_to_its_sync() {
     assert_eq!(s.pim.get("sample").map(|p| p.removed.len()), Some(3), "away from the calendar too");
     done(s);
 }
+
+/// A colleague's calendar removed from the list, then opened by their address: listed and drawn
+/// again. It was read, and stayed out of sight.
+#[test]
+fn a_removed_calendar_opened_again_comes_back_to_the_list() {
+    let mut s = ews_session("removing-reopened");
+    let ana = "shared:ana@contoso.example";
+    ews_synced(&mut s, vec![ews_main(), CalendarInfo { group: "Team".into(), ..cal(ana, "Ana Exemple", 4) }], vec![sent("train", ana)], false);
+    s.run("view.module", &json!({"name": "calendar"})).unwrap();
+    s.run("calendar.remove", &json!({"account": "sample", "calendar": ana})).unwrap();
+    assert_eq!(removed_names(&s, "sample"), ["Ana Exemple"]);
+    s.take_jobs();
+    s.run("calendar.openShared", &json!({"account": "sample", "email": "Ana@Contoso.example"})).unwrap();
+    assert!(removed_names(&s, "sample").is_empty() && s.calendar_shown("sample", ana));
+    assert!(s.ordered_calendars("sample").iter().any(|c| c.id == ana) && shown_ids(&s).contains(&ana.to_string()));
+    assert!(s.agenda(NOW, NOW + 86_400).iter().any(|i| i.calendar == ana), "drawn");
+    s.take_jobs();
+    let p = s.pim.get("sample").unwrap();
+    assert!(!p.not_read.contains(&ana.to_string()) && !p.removed.contains(&ana.to_string()), "read by the next syncs");
+}
+
+/// An account gone takes what was chosen for it, and another's, of a longer id, stays. The next one
+/// doesn't have its id, now or once Quatrelle was started again: a rule it had, which forwards mail,
+/// is nobody's.
+#[test]
+fn an_account_gone_takes_what_was_chosen_for_it() {
+    let mut s = Session::blank();
+    let add = |s: &mut Session, email: &str| {
+        s.run("account.add", &json!({"email": email, "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string()
+    };
+    let id = add(&mut s, "ana@example.org");
+    let longer = format!("{id}0");
+    for account in [&id, &longer] {
+        let key = |rest: &str| format!("{account}/{rest}");
+        let p = &mut s.prefs;
+        for marks in [&mut p.hidden_calendars, &mut p.known_calendars, &mut p.removed_calendars, &mut p.folded_calendar_groups] {
+            marks.insert(key("shared:bob@example.org"));
+        }
+        p.calendar_colors.insert(key("local"), 3);
+        p.calendar_order.insert(account.clone(), vec!["local".into()]);
+        p.cloud_folders.insert(account.clone(), "/Plans".into());
+        p.cloud_upload_folders.insert(account.clone(), "/Sent".into());
+        p.scam_accounts.insert(account.clone());
+        p.server_sorted.insert(account.clone());
+        p.folder_lists.insert(format!("folder:{account}/INBOX"), Default::default());
+        p.collapsed.extend([format!("folder:{account}/Projects"), format!("account:{account}")]);
+    }
+    let left = |s: &Session, account: &str| {
+        let all = serde_json::to_string(&s.prefs).unwrap();
+        ["\"", "folder:"].iter().map(|before| all.matches(&format!("{before}{account}/")).count()).sum::<usize>()
+            + [format!("\"{account}\""), format!("\"account:{account}\"")].iter().map(|key| all.matches(key.as_str()).count()).sum::<usize>()
+    };
+    let before = left(&s, &longer);
+    assert!(before >= 13 && left(&s, &id) == before, "{before}");
+    s.run("account.remove", &json!({"account": id})).unwrap();
+    assert_eq!((left(&s, &id), left(&s, &longer)), (0, before));
+    let next = add(&mut s, "ben@example.org");
+    assert!(next != id && s.calendar_shown(&next, "shared:bob@example.org"), "{next}");
+    s.run("account.remove", &json!({"account": next})).unwrap();
+    // The settings, read back.
+    let mut later = Session::blank();
+    later.prefs = serde_json::from_value(serde_json::to_value(&s.prefs).unwrap()).unwrap();
+    let after = add(&mut later, "cleo@example.org");
+    assert!(after != id && after != next, "{after}");
+    // Removed by an earlier version, which kept no count: its rule still names it.
+    let mut old = Session::blank();
+    let rule = quatrelle_model::organize::Rule { name: "To the office".into(), account: Some("a1".into()), ..Default::default() };
+    old.rules.push(rule);
+    assert_ne!(add(&mut old, "dan@example.org"), "a1");
+}

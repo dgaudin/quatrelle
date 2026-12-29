@@ -10,6 +10,7 @@ pub use checking::AccountCheck;
 mod downloading;
 mod kerberos;
 pub(crate) use downloading::DownloadAll;
+mod gone;
 mod graph;
 pub(crate) use graph::OUTBOX_MOVES;
 mod importing;
@@ -114,11 +115,14 @@ impl Session {
 
     /// An id no account has, nor one whose Outbox is being handed over ([`Session::outbox_moves`]):
     /// its files are still there.
+    /// The id of an account to add: never that of one removed, whose rules (one may forward mail), marks
+    /// and permissions would be taken for the new one's.
     pub(super) fn new_account_id(&self) -> String {
-        let mut n = self.accounts.len() + 1;
+        let mut n = self.accounts.len().max(self.prefs.accounts_gone).saturating_add(1);
+        let ruled = |id: &str| self.rules.iter().any(|r| r.account.as_deref() == Some(id));
         let taken = |id: &str| self.accounts.iter().any(|a| a.config.id == id) || self.outbox_moves.iter().any(|(f, t)| f == id || t == id);
-        while taken(&format!("a{n}")) {
-            n += 1;
+        while taken(&format!("a{n}")) || ruled(&format!("a{n}")) {
+            n = n.saturating_add(1);
         }
         format!("a{n}")
     }
@@ -358,6 +362,7 @@ impl Session {
         self.forget_expansions(id);
         self.forget_name_checks(id);
         self.prefs.notifying.set_mail_of(id, None);
+        self.prefs.forget_account(id);
         self.forget_tracks(id);
         self.unshared.retain(|(a, ..)| a != id);
         self.prefs.unread_folders.retain(|f| f.account != id);

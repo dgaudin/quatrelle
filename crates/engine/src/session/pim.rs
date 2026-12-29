@@ -394,6 +394,16 @@ impl Session {
         format!("{account}/{calendar}")
     }
 
+    /// A calendar asked for by name (someone's opened, one subscribed to): ticked, and back in the
+    /// list when it had been removed from it.
+    pub(crate) fn show_calendar_asked_for(&mut self, account: &str, calendar: &str) {
+        let key = Session::calendar_key(account, calendar);
+        self.prefs.hidden_calendars.remove(&key);
+        if self.prefs.removed_calendars.remove(&key) {
+            self.pim_revision = self.pim_revision.wrapping_add(1);
+        }
+    }
+
     /// Whether a calendar is shown (ticked) in the calendar: not hidden, nor removed from the list.
     pub fn calendar_shown(&self, account: &str, calendar: &str) -> bool {
         !self.prefs.hidden_calendars.contains(&Session::calendar_key(account, calendar)) && !self.calendar_removed(account, calendar)

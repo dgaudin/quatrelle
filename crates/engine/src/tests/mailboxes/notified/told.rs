@@ -292,6 +292,8 @@ fn another_accounts_message_under_the_same_key_is_left_alone() {
     add(&mut s, "one@example.org", "Stays");
     let told = add(&mut s, "two@example.org", "Gone");
     s.run("account.remove", &json!({"account": told.key.account})).unwrap();
+    // (Only once the settings, which count the ids given, are lost.)
+    s.prefs.accounts_gone = 0;
     let now = add(&mut s, "three@example.org", "Another");
     assert_eq!(told.key, now.key, "the id is given again");
     for action in ["read", "flag", "delete"] {

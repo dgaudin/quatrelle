@@ -231,6 +231,8 @@ fn an_answer_to_an_older_request_is_let_go() {
         panic!("no read asked")
     };
     s.run("account.remove", &json!({"account": id})).unwrap();
+    // (Its id is given again only once the settings, which count them, are lost.)
+    s.prefs.accounts_gone = 0;
     let again = another(&mut s, "zoe@contoso.example");
     assert_eq!(again, id, "the same id");
     s.apply(Event::WorkTime { account: id.clone(), request: old, work: Some(mailbox(0b111_1111, 6 * 60, 22 * 60, 0)), error: None, written: false });

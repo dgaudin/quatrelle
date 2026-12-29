@@ -46,7 +46,7 @@ impl Session {
         }
         // Asked for: shown, even when it came unticked with a calendar group.
         let id = quatrelle_model::pim::shared_calendar_id(&email);
-        self.prefs.hidden_calendars.remove(&Session::calendar_key(&account, &id));
+        self.show_calendar_asked_for(&account, &id);
         self.read_opened_calendars(&account, vec![id.clone()]);
         Ok(serde_json::json!({"account": account, "calendar": id}))
     }

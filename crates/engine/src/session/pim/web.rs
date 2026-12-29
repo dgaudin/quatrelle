@@ -54,9 +54,8 @@ impl Session {
         });
         p.subscribed.push(WebCalendar { id: id.clone(), url: link, named: !name.is_empty(), ..Default::default() });
         // Asked for: shown (ticked), as a calendar opened by address is.
-        let key = Session::calendar_key(&account, &id);
-        self.prefs.hidden_calendars.remove(&key);
-        self.prefs.known_calendars.insert(key);
+        self.show_calendar_asked_for(&account, &id);
+        self.prefs.known_calendars.insert(Session::calendar_key(&account, &id));
         self.fetch_web_calendar(&account, &id);
         self.after_pim_change(&account, false);
         Ok(serde_json::json!({"account": account, "calendar": id}))

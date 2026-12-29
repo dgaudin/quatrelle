@@ -50,7 +50,7 @@ impl Session {
                 }
             }
             for e in &people {
-                self.prefs.hidden_calendars.remove(&Session::calendar_key(account, &shared_calendar_id(e)));
+                self.show_calendar_asked_for(account, &shared_calendar_id(e));
             }
             let max = OPEN_MAX.to_string();
             if opened == 0 {
