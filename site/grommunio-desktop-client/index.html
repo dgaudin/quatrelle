@@ -140,13 +140,14 @@
           <section aria-labelledby="connect">
             <h2 id="connect">How do I connect?</h2>
             <ol>
-              <li>In <strong>File</strong>, choose <strong>Add account…</strong> and type your address and your password.</li>
-              <li>Tick <strong>Server settings</strong> and choose <strong>Exchange server (EWS)</strong>, rather than IMAP: the
-                calendar, the contacts and the tasks come with the mail.</li>
-              <li>Leave the server’s address empty: Autodiscover gives it. If it doesn’t, type
-                <code>https://mail.company.example/EWS/Exchange.asmx</code>, with your server’s name.</li>
+              <li>In <strong>File</strong>, choose <strong>Add account…</strong> and type your address.</li>
+              <li>Quatrelle looks for your server. When it finds it, it says that an Exchange server answers for your domain: the
+                calendar, the contacts and the tasks will come with the mail.</li>
+              <li>Type your password, or sign in on your organisation’s page if one is proposed.</li>
               <li>Choose <strong>Connect</strong>. The settings are checked before the account is added.</li>
             </ol>
+            <p>If your server isn’t found, tick <strong>Server settings</strong> and choose <strong>Exchange server (EWS)</strong> rather
+              than IMAP. Its address looks like <code>https://mail.company.example/EWS/Exchange.asmx</code>.</p>
             <p>There is no grommunio setting to look for: Quatrelle treats every server that speaks EWS alike, and goes by what it
               answers.</p>
             <figure>
