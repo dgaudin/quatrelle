@@ -169,7 +169,7 @@ impl Session {
             }
         }
         // The index keeps its own order (`people.rs`): an answer cut here stays in it.
-        self.index_directory(&indexed);
+        self.index_directory(&account, &indexed);
         self.contacts.changed();
         self.ask_directory(&account);
         self.directory_checked(&account, &q);

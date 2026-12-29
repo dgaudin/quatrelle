@@ -34,9 +34,15 @@ pub(crate) fn prepare(people: &mut PeopleFields, s: &mut Session, d: &mut Dialog
                 f.with.settle(s, f.what.folders(), people.first_address(field).as_deref());
             }
             let account = f.with.id();
-            if people.asked_of(s, field, &f.with.account, f.with.chosen) {
+            let another = people.asked_of(s, field, &f.with.account, f.with.chosen);
+            // With several accounts, the people listed are those of the one shown, whose server is
+            // asked: as the window opens, and with each other account. (Another list picked in the
+            // window stays until then.)
+            let opening = f.search.source.is_empty();
+            f.search.open(s);
+            if another || opening && s.sharing_accounts(f.what.folders()).nth(1).is_some() {
                 let directory = s.own_directory(&f.with.account).is_some();
-                f.search.follow(&f.with.account, directory, f.with.chosen);
+                f.search.follow(&f.with.account, directory);
             }
             f.search.refresh(s);
             people.prepare(s, field, account.as_deref(), accepts_of("calendar"), &f.text);

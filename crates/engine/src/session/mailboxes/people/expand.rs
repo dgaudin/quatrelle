@@ -148,7 +148,7 @@ impl Session {
             self.overlay_group(account, id, &mut members);
         }
         members.truncate(MAX_SHOWN_MEMBERS);
-        self.index_directory(&members);
+        self.index_directory(account, &members);
         let total = total.min(MAX_TOTAL).max(received.min(MAX_TOTAL));
         let more = more || total > members.len();
         self.people.expansions.insert(k, Fetched::Ready(Expansion { members, more, total, unreadable: 0 }));

@@ -95,6 +95,8 @@ impl Session {
             trash_refused: Vec::new(),
             connections: Vec::new(),
         });
+        // Whom a window offers depends on the accounts there are.
+        self.contacts.changed();
         self.adopt_signatures();
         self.save_accounts()?;
         self.move_to_sending_account();

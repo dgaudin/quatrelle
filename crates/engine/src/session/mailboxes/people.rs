@@ -86,6 +86,8 @@ pub(crate) struct People {
 pub(crate) struct Indexed {
     pub(crate) who: Addressee,
     pub(crate) name_folded: String,
+    /// The accounts whose directory answered with them.
+    pub(crate) accounts: Vec<String>,
 }
 
 /// An entry's place in the index: its address in lower case, or a contact group's reference.
@@ -189,14 +191,18 @@ impl Session {
         self.people.index.get(&key).map(|e| &e.who)
     }
 
-    /// Keep what the directory answered in the index (only answers fill it, never suggestions):
-    /// an entry known already is brought up to date, a new one goes in last, and past
+    /// Keep what `account`'s directory answered in the index (only answers fill it, never
+    /// suggestions): an entry known already is brought up to date, a new one goes in last, and past
     /// [`INDEX_MAX`] the oldest go.
-    pub(crate) fn index_directory(&mut self, people: &[Addressee]) {
+    pub(crate) fn index_directory(&mut self, account: &str, people: &[Addressee]) {
         let p = &mut self.people;
         for a in people {
             let Some(key) = index_key(a) else { continue };
-            let entry = Indexed { who: a.clone(), name_folded: quatrelle_model::search::fold_word(&a.name).into_owned() };
+            let mut accounts = p.index.get_mut(&key).map(|e| std::mem::take(&mut e.accounts)).unwrap_or_default();
+            if !accounts.iter().any(|x| x == account) {
+                accounts.push(account.to_string());
+            }
+            let entry = Indexed { who: a.clone(), name_folded: quatrelle_model::search::fold_word(&a.name).into_owned(), accounts };
             if p.index.insert(key.clone(), entry).is_none() {
                 p.index_order.push_back(key);
             }
@@ -217,8 +223,8 @@ impl Session {
         self.people.suggest_cache.remove(&field);
     }
 
-    /// An account is gone: what its directory answered goes too (the index doesn't say whose
-    /// directory an entry came from, so it goes whole).
+    /// An account is gone: what its directory answered goes too (whole: which of the accounts said
+    /// an entry's name last isn't kept).
     pub(crate) fn clear_directory_index(&mut self) {
         self.people.index.clear();
         self.people.index_order.clear();

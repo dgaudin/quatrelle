@@ -103,10 +103,11 @@ fn an_account_chosen_isnt_changed_by_an_address() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// The list of people shown is that of the account chosen, in place of everyone's; one only
-/// proposed leaves everyone's there, and another account's directory gives way to its own.
+/// The people listed are those of the account shown, from the first: the one the window opens with,
+/// the one an address typed proposes, the one chosen. Another list picked in the window stays until
+/// the account is another.
 #[test]
-fn the_people_listed_are_those_of_the_account_chosen() {
+fn the_people_listed_are_those_of_the_account_shown() {
     let (mut a, dir) = app("open-with-list");
     let (first, second) = (with_exchange(&mut a), another(&mut a));
     let ctx = egui::Context::default();
@@ -115,9 +116,15 @@ fn the_people_listed_are_those_of_the_account_chosen() {
         _ => panic!("the window is open"),
     };
     open_dialog(&ctx, &mut a, Dialog::open_calendars());
-    assert_eq!(listed(&a), "all");
+    assert_eq!((with(&a), listed(&a)), ((first.as_str(), false), format!("directory:{first}")), "as it opens");
+    if let Some(Dialog::OpenSharedCalendar(f)) = &mut a.ui.dialog {
+        assert!(f.search.books.iter().any(|(b, _, _)| *b == format!("directory:{second}")), "the other books are there to pick");
+        (f.search.source, f.search.stale) = ("all".into(), true);
+    }
+    frames(&ctx, &mut a, 3);
+    assert_eq!(listed(&a), "all", "picked in the window");
     type_in(&ctx, &mut a, dialog_field(0, "calendar"), "ana@example.org");
-    assert_eq!((with(&a), listed(&a).as_str()), ((second.as_str(), false), "all"), "only proposed");
+    assert_eq!((with(&a), listed(&a)), ((second.as_str(), false), format!("directory:{second}")), "the account proposed");
     choose(&ctx, &mut a, "riley@example.org", "riley@contoso.example");
     assert_eq!(listed(&a), format!("directory:{first}"));
     a.ui.dialog = None;
@@ -131,14 +138,14 @@ fn the_people_listed_are_those_of_the_account_chosen() {
     for x in a.session.accounts.iter_mut().filter(|x| x.config.id == second) {
         (x.config.graph, x.config.ews) = (Some(quatrelle_engine::model::GRAPH_URL.into()), None);
     }
-    for (preferred, before) in [("all".to_string(), "all".to_string()), (format!("directory:{first}"), format!("directory:{first}"))] {
+    for preferred in ["all".to_string(), format!("directory:{first}")] {
         a.ui.dialog = None;
         a.session.prefs.address_book = preferred;
         frames(&ctx, &mut a, 2);
         open_dialog(&ctx, &mut a, Dialog::open_calendars());
-        assert_eq!(listed(&a), before);
+        assert_eq!(listed(&a), format!("directory:{first}"));
         choose(&ctx, &mut a, "riley@contoso.example", "riley@example.org");
-        assert_eq!(listed(&a), "all", "from {before}");
+        assert_eq!(listed(&a), "all");
     }
     let _ = std::fs::remove_dir_all(dir);
 }

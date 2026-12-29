@@ -343,8 +343,11 @@ impl Session {
 
     /// The index of people was emptied: those the address books showed come back to it.
     pub(super) fn reindex_seen(&mut self) {
-        let seen: Vec<Addressee> = self.contacts.directory.browsed.values().flat_map(|b| b.kept.people()).collect();
-        self.index_directory(&seen);
+        let seen: Vec<(String, Vec<Addressee>)> =
+            self.contacts.directory.browsed.iter().map(|(account, b)| (account.clone(), b.kept.people().collect())).collect();
+        for (account, people) in seen {
+            self.index_directory(&account, &people);
+        }
     }
 }
 

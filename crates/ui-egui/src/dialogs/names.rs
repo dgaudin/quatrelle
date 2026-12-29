@@ -47,10 +47,21 @@ impl AddressSearch {
         AddressSearch { stale: true, ..Default::default() }
     }
 
+    /// The first time: the address books there are, and the one to open with (one gone is everyone).
+    pub(crate) fn open(&mut self, s: &Session) {
+        if !self.source.is_empty() {
+            return;
+        }
+        self.books = s.address_books();
+        self.default_source = s.prefs.address_book.clone();
+        let known = self.default_source == "people" || self.books.iter().any(|(b, _, _)| *b == self.default_source);
+        self.source = if known { self.default_source.clone() } else { "all".into() };
+    }
+
     /// The list from what the session's address book knows now: when the search changed, or
-    /// the book did (it's read a slice a frame, the first time). The first time, with the book
-    /// to open with (one gone is everyone).
+    /// the book did (it's read a slice a frame, the first time).
     pub fn refresh(&mut self, s: &mut Session) {
+        self.open(s);
         // The directory's rows are what's in sight of it: looked at each frame, as it scrolls.
         if let Some(account) = self.source.strip_prefix("directory:").map(str::to_string) {
             if std::mem::take(&mut self.stale) {
@@ -63,15 +74,6 @@ impl AddressSearch {
         if !self.stale && self.revision == s.contacts_revision() {
             return;
         }
-        if self.source.is_empty() {
-            self.books = s.address_books();
-            self.default_source = s.prefs.address_book.clone();
-            let known = self.default_source == "people" || self.books.iter().any(|(b, _, _)| *b == self.default_source);
-            self.source = if known { self.default_source.clone() } else { "all".into() };
-            if self.source.starts_with("directory:") {
-                return self.refresh(s);
-            }
-        }
         self.list = s.address_book_now(&self.source, &self.query);
         self.revision = s.contacts_revision();
         self.stale = false;
@@ -82,13 +84,12 @@ impl AddressSearch {
         self.source.strip_prefix("directory:").or_else(|| self.source.strip_prefix("book:")?.split_once(':').map(|(a, _)| a))
     }
 
-    /// `account`'s `directory` in place of another account's; in place of any list, everyone's too,
-    /// when the user `chose` the account. One without a directory to read: everyone's in place of
-    /// another account's.
-    pub fn follow(&mut self, account: &str, directory: bool, chose: bool) {
+    /// `account`'s `directory` in place of any other list. One without a directory to read:
+    /// everyone's, in place of another account's.
+    pub fn follow(&mut self, account: &str, directory: bool) {
         let anothers = self.source.starts_with("directory:");
         let its = if directory { format!("directory:{account}") } else { "all".to_string() };
-        if (anothers || chose && directory) && self.source != its {
+        if (anothers || directory) && self.source != its {
             self.source = its;
             self.stale = true;
             self.selected = None;

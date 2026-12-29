@@ -233,7 +233,7 @@ impl Session {
         if kept.opening {
             self.jobs.push(Job::Directory { account: account.to_string(), ask: DirectoryAsk::Open });
         }
-        self.index_directory(&people);
+        self.index_directory(account, &people);
         self.contacts.changed();
     }
 
@@ -250,15 +250,17 @@ impl Session {
         }
     }
 
-    /// The copies kept, for the suggestions: `account`'s alone when it's one that has one. None for
-    /// an agent, which the whole organisation would be given to a few at a time, unasked.
-    pub(crate) fn copies(&self, account: Option<&str>) -> Vec<&Book> {
+    /// The copies kept, for the suggestions: `account`'s alone when it's one that has one, or when
+    /// `only` its people are offered. None for an agent, which the whole organisation would be given
+    /// to a few at a time, unasked.
+    pub(crate) fn copies(&self, account: Option<&str>, only: bool) -> Vec<&Book> {
         if self.for_agent() {
             return Vec::new();
         }
         let of = |id: &str| self.contacts.directory.browsed.get(id).and_then(|b| b.kept.copy());
         match account.and_then(of) {
             Some(book) => vec![book],
+            None if only => Vec::new(),
             None => self.accounts.iter().filter_map(|a| of(&a.config.id)).collect(),
         }
     }
@@ -270,7 +272,7 @@ impl Session {
         }
         self.open_kept(account);
         let who: Vec<Addressee> = people.iter().map(Colleague::who).collect();
-        self.index_directory(&who);
+        self.index_directory(account, &who);
         let now = self.clock.now;
         let Some(b) = self.contacts.directory.browsed.get_mut(account) else { return };
         b.kept.saw(people, now);

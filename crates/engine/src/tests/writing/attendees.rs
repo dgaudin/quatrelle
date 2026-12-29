@@ -13,7 +13,7 @@ use quatrelle_model::{Addressee, AddresseeKind};
 #[test]
 fn a_known_list_is_refused_as_a_room_and_an_unknown_address_goes_through() {
     let mut s = sample_session("rooms-refuse-list");
-    s.index_directory(&[Addressee::new("Team", "team@contoso.example", AddresseeKind::DistributionList)]);
+    s.index_directory("work", &[Addressee::new("Team", "team@contoso.example", AddresseeKind::DistributionList)]);
     let refused = s.run("event.create", &json!({"summary": "Sync", "start": "2026-10-16T14:00", "rooms": "Team <team@contoso.example>"}));
     assert!(matches!(&refused, Err(CmdError::Params(m)) if m == "not a room: team@contoso.example"), "{refused:?}");
     let uid = s.run("event.create", &json!({"summary": "Sync", "start": "2026-10-16T14:00", "rooms": "beamer@contoso.example"})).unwrap()["uid"]

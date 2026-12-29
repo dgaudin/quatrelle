@@ -291,7 +291,9 @@ Microsoft sign-in, tried end to end once the release builds carried a registrati
 - **With which account someone's calendar, contacts, tasks or mailbox open (1.16):** the window shows it
   when several accounts can, and it's the user's to choose. Until then the address's own domain
   proposes one, or the account whose address book the person was picked in. Only that account's server is
-  asked, for the names typed too, and a refusal names it. Closing one leaves the same person's open in
+  asked, for the names typed too, and a refusal names it; the people listed are its
+  directory's, another list being one click away, and those offered as a name is typed are its own
+  first, never another account's. Closing one leaves the same person's open in
   another account. Without an account, the commands take the first, as before.
 - **Other people's calendars can be changed** where their owner made this account an editor:
   Graph reads the calendar's `canEdit` (with `Calendars.ReadWrite.Shared`), EWS the folder's

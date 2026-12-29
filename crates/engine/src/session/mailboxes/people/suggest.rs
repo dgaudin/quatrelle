@@ -16,6 +16,7 @@
 
 use quatrelle_model::addr::Accepts;
 use quatrelle_model::addr::directory::Colleague;
+use quatrelle_model::lookalike::domain_of;
 use quatrelle_model::search::fold_word;
 use quatrelle_model::{Addressee, AddresseeKind};
 use serde::Serialize;
@@ -89,7 +90,8 @@ impl FieldId {
     }
 
     /// Whether its window shows the account it's for, the user's to choose (whose calendar, contacts
-    /// or tasks, or which mailbox to open): what's typed there goes to no other's server.
+    /// or tasks, or which mailbox to open): what's typed there goes to no other's server, and only
+    /// that account's people are offered.
     pub fn shows_its_account(&self) -> bool {
         matches!(self.name, "calendar" | "mailbox")
     }
@@ -188,6 +190,9 @@ fn words(name: &str) -> impl Iterator<Item = &str> {
     name.split(|c: char| c.is_whitespace() || matches!(c, '-' | '.' | ',')).filter(|w| !w.is_empty())
 }
 
+/// What someone who isn't of the account shown adds to how well they fit ([`fit`]): past the worst.
+const FURTHER: u8 = 3;
+
 /// How well a name and an address (both [folded](fold_word)) fit `q`: 0 one of them exactly, 1 the start of
 /// the first or the last name or of the address, 2 anything else that matched.
 fn fit(name: &str, address: &str, q: &str) -> u8 {
@@ -218,7 +223,7 @@ impl Session {
         }
         // An agent isn't given all the user is, nor is what it's given shown to them.
         if self.for_agent() {
-            return self.suggestion_pass(account, kinds, &q);
+            return self.suggestion_pass(field, account, kinds, &q);
         }
         let (revision, now) = (self.contacts_revision(), self.clock.now);
         let reading = self.contacts_pending();
@@ -230,7 +235,7 @@ impl Session {
         {
             return c.list.clone();
         }
-        let list = self.suggestion_pass(account, kinds, &q);
+        let list = self.suggestion_pass(field, account, kinds, &q);
         let cache = &mut self.people.suggest_cache;
         if cache.len() >= CACHED_FIELDS && !cache.contains_key(&field) {
             cache.clear();
@@ -250,20 +255,27 @@ impl Session {
     /// One pass: the book's people, the directory's answers, the rooms and the shared mailboxes
     /// that `q` ([folded](fold_word)) matches, of the kinds taken, each address once, ordered, cut. Every
     /// match is ranked (how well it fits, then how much it's used) before anything is cut, and
-    /// only what is kept is cloned.
-    fn suggestion_pass(&mut self, account: Option<&str>, kinds: &[AddresseeKind], q: &str) -> Vec<Suggestion> {
+    /// only what is kept is cloned. Where `field`'s window shows the account it's for, chosen among
+    /// several, that one's people come first, and another's aren't offered ([`Session::further`]).
+    fn suggestion_pass(&mut self, field: FieldId, account: Option<&str>, kinds: &[AddresseeKind], q: &str) -> Vec<Suggestion> {
         self.contacts_step(0);
         self.open_all_kept();
         let now = self.clock.now;
+        let shown = account.filter(|_| field.shows_its_account() && self.sharing_accounts(false).nth(1).is_some());
+        let domains: Vec<(&str, String)> =
+            shown.iter().flat_map(|_| self.sharing_accounts(false)).map(|a| (a.config.id.as_str(), domain_of(&a.config.email))).collect();
+        let further = |address: &str| shown.map_or(Some(0), |a| self.further(a, &domains, address));
         let book: Vec<Candidate> = self
             .contacts_book()
             .map(|b| {
                 b.matches(q)
-                    .map(|c| Candidate {
-                        fit: fit(c.name_folded(), &fold_word(&c.address.email), q),
-                        score: c.score(now),
-                        key: &c.address.email,
-                        from: From::Book(c),
+                    .filter_map(|c| {
+                        Some(Candidate {
+                            fit: fit(c.name_folded(), &fold_word(&c.address.email), q) + further(&c.address.email)?,
+                            score: c.score(now),
+                            key: &c.address.email,
+                            from: From::Book(c),
+                        })
                     })
                     .collect()
             })
@@ -280,12 +292,10 @@ impl Session {
                 // A contact group's key is its reference, not an address.
                 let address = if e.who.address.is_empty() { "" } else { key.as_str() };
                 let address = fold_word(address);
-                starts_with(&e.name_folded, &address, q).then(|| Candidate {
-                    fit: fit(&e.name_folded, &address, q),
-                    score: 0.0,
-                    key,
-                    from: From::Index(&e.who),
-                })
+                if !starts_with(&e.name_folded, &address, q) {
+                    return None;
+                }
+                Some(Candidate { fit: fit(&e.name_folded, &address, q) + further(key)?, score: 0.0, key, from: From::Index(&e.who) })
             })
             .collect();
         let mut rooms_scanned = 0usize;
@@ -315,7 +325,7 @@ impl Session {
             .collect();
         // The copies of the organisation's address book: the best of the many that fit.
         let copied: Vec<(Colleague, String)> = self
-            .copies(account)
+            .copies(account, shown.is_some())
             .into_iter()
             .flat_map(|b| b.find(q, COPY_MATCHES).0)
             .map(|c| (c.address.to_ascii_lowercase(), c))
@@ -332,7 +342,7 @@ impl Session {
             hits.extend(self.best_of(candidates, account, kinds, &mut seen));
         }
         if Accepts::taken_by(kinds, AddresseeKind::SharedMailbox) {
-            for m in self.accounts.iter().flat_map(|a| &a.config.shared_mailboxes) {
+            for m in self.accounts.iter().filter(|a| shown.is_none_or(|x| x == a.config.id)).flat_map(|a| &a.config.shared_mailboxes) {
                 let address = m.trim().to_ascii_lowercase();
                 let folded = fold_word(&address);
                 if starts_with("", &folded, q) && seen.insert(address.clone()) {
@@ -353,6 +363,23 @@ impl Session {
         p.passes = p.passes.saturating_add(1);
         p.scanned = p.scanned.saturating_add(u64::try_from(scanned).unwrap_or(u64::MAX));
         hits.into_iter().map(|h| h.s).collect()
+    }
+
+    /// How far `address` is from `account`, among those that can open someone's calendar or mailbox
+    /// (`domains`: each one's id and domain): 0, at its domain or in what its directory answered;
+    /// none, another's in the same way, whose server alone knows them; else [`FURTHER`], after every
+    /// one of its own (a colleague at another domain of the organisation, a correspondent).
+    fn further(&self, account: &str, domains: &[(&str, String)], address: &str) -> Option<u8> {
+        let domain = domain_of(address);
+        let answered = self.people.index.get(&address.to_ascii_lowercase()).map(|e| e.accounts.as_slice()).unwrap_or_default();
+        let at = |own: bool| domains.iter().any(|(id, d)| (*id == account) == own && !d.is_empty() && *d == domain);
+        if at(true) || answered.iter().any(|a| a == account) {
+            Some(0)
+        } else if at(false) || !answered.is_empty() {
+            None
+        } else {
+            Some(FURTHER)
+        }
     }
 
     /// The best [`MAX_SUGGESTIONS`] of one source's candidates whose kind the field takes, best

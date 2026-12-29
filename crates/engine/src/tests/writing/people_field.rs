@@ -10,7 +10,7 @@ use crate::{FieldId, INDEX_MAX, MAX_SHOWN_MEMBERS, MAX_TOTAL, Outcome, Source};
 use quatrelle_model::addr::Accepts;
 use quatrelle_model::pim::{CalendarInfo, DavSync, shared_calendar_id};
 use quatrelle_model::scheduling::{Room, RoomList};
-use quatrelle_model::{Addressee, AddresseeKind};
+use quatrelle_model::{AccountConfig, Addressee, AddresseeKind};
 
 /// The accounts whose room lists are being asked.
 fn asked_rooms(s: &mut Session) -> Vec<String> {
@@ -202,6 +202,58 @@ fn a_shared_mailbox_typed_exactly_comes_first_whatever_its_case() {
     let got = s.people_suggest(f, Some(&gal), &Accepts::RECIPIENTS, "shared@contoso.example");
     assert_eq!(got.first().map(|x| x.who.address.as_str()), Some("shared@contoso.example"), "{got:?}");
     assert_eq!(got.get(1).map(|x| x.who.address.as_str()), Some("shared@contoso.example.org"), "{got:?}");
+    done(s);
+}
+
+/// Where the window shows the account it opens someone's calendar or mailbox with, among several,
+/// that one's people come first (at its domain, or in what its directory answered) and another's
+/// aren't offered; whoever is neither's comes last: they may be colleagues at another domain.
+/// Everyone in a message's To, and with one account that can.
+#[test]
+fn whose_calendar_to_open_is_offered_among_the_people_of_the_account_shown() {
+    let (mut s, work) = with_exchange("suggest-account");
+    s.contacts_step(usize::MAX);
+    let anna = |at: &str| format!("anna@{at}");
+    s.contacts_sent(&[
+        EmailAddress::new("Anna Work", anna("contoso.example")),
+        EmailAddress::new("Anna Home", anna("example.org")),
+        EmailAddress::new("Anna Client", anna("client.example")),
+    ]);
+    answer(&mut s, &work, "ann", &[("Anna Branch", "anna@branch.example")]);
+    let shared = |s: &mut Session, account: &str, address: &str| {
+        s.accounts.iter_mut().filter(|a| a.config.id == account).for_each(|a| a.config.shared_mailboxes.push(address.into()));
+    };
+    shared(&mut s, &work, "anna.team@contoso.example");
+    let offered = |s: &mut Session, name: &'static str, account: &str| {
+        let f = FieldId { window: 0, name };
+        s.people_suggest(f, Some(account), f.accepts(), "ann").into_iter().map(|x| x.who.address.to_lowercase()).collect::<Vec<String>>()
+    };
+    let everyone = offered(&mut s, "to", &work);
+    assert!(["contoso.example", "example.org", "client.example", "branch.example"].iter().all(|d| everyone.contains(&anna(d))), "{everyone:?}");
+    assert!(offered(&mut s, "calendar", &work).contains(&anna("client.example")), "one account: everyone, as before");
+
+    let home = AccountConfig {
+        name: "Riley".into(),
+        email: "riley@example.org".into(),
+        username: "riley".into(),
+        ews: Some("https://mail.example.org/EWS/Exchange.asmx".into()),
+        ..Default::default()
+    };
+    let home = s.add_account(home, Some("pw".into())).unwrap();
+    s.take_jobs();
+    for name in ["calendar", "mailbox"] {
+        let theirs = offered(&mut s, name, &work);
+        assert!(theirs.contains(&anna("contoso.example")) && theirs.contains(&anna("branch.example")), "{name}: {theirs:?}");
+        assert!(!theirs.contains(&anna("example.org")), "another account's: {name}: {theirs:?}");
+        assert_eq!(theirs.last(), Some(&anna("client.example")), "neither's, last though written to: {name}");
+        assert_eq!(offered(&mut s, name, &home), [anna("example.org"), anna("client.example")], "{name}");
+    }
+    assert_eq!(offered(&mut s, "to", &work), everyone, "a message goes to anyone");
+    // The same person, in the directory of both.
+    answer(&mut s, &home, "ann", &[("Anna Branch", "Anna@Branch.example")]);
+    for account in [&work, &home] {
+        assert!(offered(&mut s, "calendar", account).contains(&anna("branch.example")), "in both directories");
+    }
     done(s);
 }
 
