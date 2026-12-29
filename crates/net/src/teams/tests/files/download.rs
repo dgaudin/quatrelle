@@ -477,7 +477,7 @@ fn stopping_teams_stops_a_transfer_and_leaves_no_file() {
 /// Final review, net I-2: "Work offline" stops a download under way as switching Teams off does.
 #[test]
 fn working_offline_stops_a_transfer_and_leaves_no_file() {
-    stopped_mid_way("offline", |r| r.w.work_offline(true));
+    stopped_mid_way("offline-mid-way", |r| r.w.work_offline(true));
 }
 
 /// A download under way (its body stalled after 1000 bytes, that much written), then `stop`: said
