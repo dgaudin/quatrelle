@@ -45,11 +45,15 @@ ignore = [
     # The flagged `VariantStrIter` is never called here, and no `drag` release has moved on yet.
     { id = "RUSTSEC-2024-0429", reason = "glib via drag's gtk 0.18; VariantStrIter unused" },
     # A D-Bus message with a header field nobody knows (or, before the fix, a flag) cuts a program off
-    # from the bus. Quatrelle's own zbus, its notifications' and its tray icon's, is one with the fix
-    # (6.9, tried in `desktop/tray/unknown_field.rs`), and so is AccessKit's (5.19.1). An older one has
-    # none and waits for the crate that brings it: zbus 4 with keyring 3.6, which connects anew for
-    # each password.
+    # from the bus, and so does one of an unknown type or an invalid one; in zbus 5 and 6, one made for
+    # it also takes up gigabytes (the other two notices). Quatrelle's own zbus, its notifications' and
+    # its tray icon's, is one with the fixes (6.10; two of the cut-offs are tried in
+    # `desktop/tray/unknown_field.rs`), and so is AccessKit's (5.19.2, with zvariant 5.15.2). An older
+    # one has none and waits for the crate that brings it: zbus 4 with keyring 3.6, which connects anew
+    # for each password, so a cut-off fails that one call. All three go once keyring leaves zbus 4.
     { id = "RUSTSEC-2026-0724", reason = "zbus 4 via keyring; the bus is the user's own" },
+    { id = "RUSTSEC-2026-0740", reason = "zbus 4 via keyring; the bus is the user's own" },
+    { id = "RUSTSEC-2026-0741", reason = "zvariant 4 via keyring's zbus 4; the bus is the user's own" },
     # html2text writes a link's address in its footnotes as it came, control characters included, and
     # its fix (0.17.5) escapes the address again: `%3a` becomes `%253a`, and a meeting's link no longer
     # joins it. Kept at 0.17.4, the text it makes stripped of them (`mime/src/html/plain.rs`, `as_text`).

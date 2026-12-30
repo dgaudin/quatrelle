@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! RUSTSEC-2026-0724, replayed: a D-Bus message whose header has a field nobody knows once cut a
-//! program off from the bus for good. The specification says to ignore such a field.
+//! D-Bus messages that once cut a program off from the bus for good, replayed: one whose header has a
+//! field nobody knows (RUSTSEC-2026-0724), and one of a type nobody knows (RUSTSEC-2026-0740). The
+//! specification says to ignore both.
 
 use std::io::{Read, Write};
 use std::os::fd::OwnedFd;
@@ -60,11 +61,12 @@ fn send(mut peer: UnixStream, messages: &[Vec<u8>]) {
     }
 }
 
-#[test]
-fn a_header_field_nobody_knows_leaves_the_bus_connected() {
+/// The serial numbers of the `messages` a program reads from a peer, until number 3 or until it's
+/// cut off.
+fn read_of(messages: [Vec<u8>; 3]) -> Vec<u32> {
     let (here, there) = UnixStream::pair().unwrap();
     there.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
-    let sent = std::thread::spawn(move || send(there, &[call(1, false), call(2, true), call(3, false)]));
+    let sent = std::thread::spawn(move || send(there, &messages));
     let guid = zbus::Guid::generate();
     let read = zbus::block_on(async {
         // The stream from the start: a message read before there is one is lost.
@@ -82,5 +84,18 @@ fn a_header_field_nobody_knows_leaves_the_bus_connected() {
         read
     });
     sent.join().unwrap();
-    assert_eq!(read, [1, 2, 3]);
+    read
+}
+
+#[test]
+fn a_header_field_nobody_knows_leaves_the_bus_connected() {
+    assert_eq!(read_of([call(1, false), call(2, true), call(3, false)]), [1, 2, 3]);
+}
+
+#[test]
+fn a_message_of_a_type_nobody_knows_is_passed_over() {
+    let mut odd = call(2, false);
+    // The second byte is the message's type: 1 to 4 are the ones there are.
+    odd[1] = 42;
+    assert_eq!(read_of([call(1, false), odd, call(3, false)]), [1, 3]);
 }
